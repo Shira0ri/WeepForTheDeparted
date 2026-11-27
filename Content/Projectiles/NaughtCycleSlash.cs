@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using InnoVault;
 using InnoVault.PRT;
@@ -5,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.Audio;
 using Terraria.DataStructures;
 using Terraria.ID;
@@ -21,7 +23,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 	/// on Shadow Clone cycle completion. Uses ShaderLoader.SlashShader (OniCrimsonSlash.fxc)
 	/// without screen-wide lines, camera punches, screen flashes, or domain darkening.
 	/// </summary>
-	public class NaughtCycleSlash : ModProjectile
+	public class NaughtCycleSlash : WeepProjectile
 	{
 		public const int Lifetime = 28;
 		private const int SweepFrames = 5;
@@ -32,7 +34,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		public override string Texture => "WeepForTheDeparted/Content/Projectiles/SlashBrush01";
 
-		public Player Owner => Main.player[Projectile.owner];
+		public Player Owner => CasterProjectile.GetCaster(Projectile);
 
 		public int TargetWhoAmI
 		{
@@ -89,7 +91,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				return null;
 
 			float packedAi2 = (flip < 0 ? -1f : 1f) * (0.01f + MathHelper.Clamp(escalate, 0f, 1f));
-			int idx = Projectile.NewProjectile(
+			int idx = CasterProjectile.Spawn(
 				source,
 				target.Center,
 				Vector2.Zero,
@@ -152,8 +154,32 @@ namespace WeepForTheDeparted.Content.Projectiles
 			localJitter = new Vector2(MathF.Cos(seed * 41.3f), MathF.Sin(seed * 27.9f)) * 10f;
 		}
 
+		private WeepNpcRef targetRef;
+
+		internal override void WriteState(BinaryWriter writer)
+		{
+			targetRef.Write(writer);
+			writer.Write((ushort)timer);
+			writer.Write(seed);
+		}
+
+		internal override void ReadState(BinaryReader reader, bool accepted)
+		{
+			WeepNpcRef target = WeepNpcRef.Read(reader);
+			ushort elapsed = reader.ReadUInt16();
+			float suppliedSeed = reader.ReadSingle();
+			if (!accepted || elapsed > Lifetime || !float.IsFinite(suppliedSeed))
+				return;
+
+			targetRef = target;
+			timer = elapsed;
+			seed = suppliedSeed;
+		}
+
 		private NPC ResolveTarget()
 		{
+			if (Main.netMode != NetmodeID.SinglePlayer)
+				return targetRef.Resolve();
 			if (TargetWhoAmI >= 0 && TargetWhoAmI < Main.maxNPCs)
 			{
 				NPC npc = Main.npc[TargetWhoAmI];
@@ -182,6 +208,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 				return;
 			}
 
+			if (WeepNet.Authority && !initialized)
+				targetRef = WeepNpcRef.Of(TargetWhoAmI);
 			NPC target = ResolveTarget();
 
 			if (!initialized)
@@ -213,7 +241,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			float lightFade = 1f - MathHelper.Clamp(timer / (float)Lifetime, 0f, 1f);
 			Vector3 lightCol = Vector3.Lerp(new Vector3(0.55f, 0.14f, 0.95f), new Vector3(0.85f, 0.28f, 1.25f), Escalate);
-			Lighting.AddLight(Projectile.Center, lightCol * lightFade * 0.65f);
+			if (!Main.dedServ)
+				Lighting.AddLight(Projectile.Center, lightCol * lightFade * 0.65f);
 
 			if (timer >= Lifetime)
 			{
@@ -224,9 +253,12 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private void ExecuteStrikeAndInitialAudio(ref NPC target)
 		{
 			float escalate = Escalate;
-			SoundEngine.PlaySound(SoundID.Item71 with { Pitch = -0.05f + 0.14f * escalate, Volume = 0.55f }, Projectile.Center);
+			if (Main.netMode == NetmodeID.Server)
+				DomainNet.SendCue(Owner.GetModPlayer<NaughtPlayer>(), 32, Projectile.Center, variant: (byte)Math.Clamp(escalate * 10f, 0, 255));
+			else if (Main.netMode == NetmodeID.SinglePlayer)
+				SoundEngine.PlaySound(SoundID.Item71 with { Pitch = -0.05f + 0.14f * escalate, Volume = 0.55f }, Projectile.Center);
 
-			if (Main.myPlayer != Projectile.owner)
+			if (!WeepNet.Authority)
 				return;
 
 			if (target == null)
@@ -235,6 +267,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 				if (target != null)
 				{
 					TargetWhoAmI = target.whoAmI;
+					targetRef = WeepNpcRef.Of(target.whoAmI);
+					Projectile.netUpdate = Main.netMode == NetmodeID.Server;
 					Projectile.Center = target.Center + localJitter;
 				}
 			}
@@ -260,7 +294,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			if (damageDone > 0)
 			{
-				SoundEngine.PlaySound(WeepSound.KatanaHit with { Pitch = -0.05f + 0.10f * escalate, Volume = 0.50f }, target.Center);
+				if (Main.netMode == NetmodeID.Server)
+					DomainNet.SendCue(naughtPlayer, 23, target.Center);
+				else if (!Main.dedServ)
+					SoundEngine.PlaySound(WeepSound.KatanaHit with { Pitch = -0.05f + 0.10f * escalate, Volume = 0.50f }, target.Center);
 
 				if (!Main.dedServ)
 				{

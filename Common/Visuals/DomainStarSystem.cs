@@ -39,8 +39,16 @@ namespace WeepForTheDeparted.Common.Visuals
 		public static readonly Vector2 BlackHoleCenter = new Vector2(0.65f, 0.45f);
 		public const float HorizonY = 0.45f;
 
+		internal static void Clear()
+		{
+			stars.Clear();
+			initialized = false;
+		}
+
 		public static void EnsureInitialized()
 		{
+			if (Main.dedServ)
+				return;
 			if (initialized && stars.Count > 0)
 				return;
 
@@ -111,6 +119,8 @@ namespace WeepForTheDeparted.Common.Visuals
 
 		public static void Update()
 		{
+			if (Main.dedServ)
+				return;
 			if (!initialized)
 				EnsureInitialized();
 
@@ -177,9 +187,9 @@ namespace WeepForTheDeparted.Common.Visuals
 			}
 		}
 
-		public static void Draw(SpriteBatch sb, Vector2 screenSize, float domainOpacity, Vector2? rippleCenter = null, float rippleRadius = 0f, bool rippleActive = false)
+		public static void Draw(SpriteBatch sb, Vector2 screenSize, float domainOpacity, Vector2? rippleCenter = null, float rippleRadius = 0f, bool rippleActive = false, (Vector2 Center, float Radius)? audience = null)
 		{
-			if (domainOpacity <= 0.01f)
+			if (Main.dedServ || domainOpacity <= 0.01f)
 				return;
 
 			if (!initialized)
@@ -197,6 +207,8 @@ namespace WeepForTheDeparted.Common.Visuals
 			{
 				float screenX = star.Position.X * screenSize.X;
 				float screenY = star.Position.Y * screenSize.Y;
+				if (!WithinAudience(star.Position, aspect, audience))
+					continue;
 
 				// Skip stars inside the black hole event horizon (0.32 normalized radius)
 				Vector2 delta = star.Position - BlackHoleCenter;
@@ -243,9 +255,20 @@ namespace WeepForTheDeparted.Common.Visuals
 					float refX = screenX + ripple;
 
 					Color refCol = col * 0.42f;
-					DrawSingleStar(sb, pixel, new Vector2(refX, refY), size * 0.85f, refCol);
+					if (WithinAudience(new Vector2(refX, refY) / screenSize, aspect, audience))
+						DrawSingleStar(sb, pixel, new Vector2(refX, refY), size * 0.85f, refCol);
 				}
 			}
+		}
+
+		private static bool WithinAudience(Vector2 uv, float aspect, (Vector2 Center, float Radius)? mask)
+		{
+			if (!mask.HasValue)
+				return true;
+
+			Vector2 offset = uv - mask.Value.Center;
+			offset.X *= aspect;
+			return offset.LengthSquared() <= mask.Value.Radius * mask.Value.Radius;
 		}
 
 		private static void DrawSingleStar(SpriteBatch sb, Texture2D pixel, Vector2 pos, float size, Color col)

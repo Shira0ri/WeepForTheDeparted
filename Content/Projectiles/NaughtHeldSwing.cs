@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Collections.Generic;
 using InnoVault;
@@ -6,6 +7,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.Audio;
 using Terraria.GameContent;
 using Terraria.ID;
@@ -18,12 +20,12 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles
 {
-	public class NaughtHeldSwing : ModProjectile
+	public class NaughtHeldSwing : WeepProjectile
 	{
 		// Points to the drawn blade texture rather than the sheathed inventory item
 		public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";
 
-		public Player Owner => Main.player[Projectile.owner];
+		public Player Owner => CasterProjectile.GetCaster(Projectile);
 
 		public int ComboStep
 		{
@@ -108,6 +110,50 @@ namespace WeepForTheDeparted.Content.Projectiles
 		public virtual void OnFinisherRelease(int beat, Vector2 aimDir, int beatDamage) { }
 		public virtual void OnComboInterrupt(Vector2 cancelPosition) { }
 
+		internal override void WriteState(BinaryWriter writer)
+		{
+			writer.Write((byte)ComboStep);
+			writer.Write((sbyte)lockedDirection);
+			writer.Write((sbyte)swingDirection);
+			writer.Write(timer);
+			writer.Write(speedMult);
+			writer.Write(currentRotation);
+			writer.Write(beatAimAngle);
+			writer.Write(startAngle);
+			writer.Write(endAngle);
+		}
+
+		internal override void ReadState(BinaryReader reader, bool accepted)
+		{
+			byte beat = reader.ReadByte();
+			sbyte facing = reader.ReadSByte(), swing = reader.ReadSByte();
+			float elapsed = reader.ReadSingle(), speed = reader.ReadSingle(), rotation = reader.ReadSingle();
+			float aim = reader.ReadSingle(), start = reader.ReadSingle(), end = reader.ReadSingle();
+			if (!accepted || beat > 3 || facing is not (-1 or 1) || swing is not (-1 or 1)
+				|| !float.IsFinite(elapsed) || elapsed < 0f || !float.IsFinite(speed) || speed <= 0f
+				|| !float.IsFinite(rotation) || !float.IsFinite(aim) || !float.IsFinite(start) || !float.IsFinite(end))
+				return;
+
+			ComboStep = beat;
+			lockedDirection = facing;
+			swingDirection = swing;
+			timer = elapsed;
+			speedMult = speed;
+			lastRotation = currentRotation = rotation;
+			beatAimAngle = aim;
+			startAngle = start;
+			endAngle = end;
+			if (Owner is { } player)
+				Projectile.scale = (IsFinisher ? 1.30f : 1.10f) * player.GetModPlayer<NaughtPlayer>().GetOdachiReachMultiplier();
+			if (!receivedBeat || beat != lastSoundBeat)
+				soundPlayed = elapsed >= WindupTime;
+			lastSoundBeat = beat;
+			receivedBeat = true;
+		}
+
+		private bool receivedBeat;
+		private byte lastSoundBeat;
+
 		public override void AI()
 		{
 			if (Owner == null || !Owner.active || Owner.dead || Owner.CCed || Owner.noItems)
@@ -123,14 +169,14 @@ namespace WeepForTheDeparted.Content.Projectiles
 			}
 
 			// Right-click Flash Step dash-cancel during combo
-			if (Owner.whoAmI == Main.myPlayer && Main.mouseRight && Main.mouseRightRelease)
+			if (!Main.dedServ && Main.netMode == NetmodeID.SinglePlayer && Owner.whoAmI == Main.myPlayer && Main.mouseRight && Main.mouseRightRelease)
 			{
 				var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
 				if (naughtPlayer.DashCooldown <= 0)
 				{
 					OnComboInterrupt(Owner.MountedCenter);
 					Projectile.Kill();
-					Projectile.NewProjectile(
+					CasterProjectile.Spawn(
 						Projectile.GetSource_FromThis(),
 						Owner.MountedCenter,
 						(Main.MouseWorld - Owner.MountedCenter).SafeNormalize(Vector2.UnitX * Owner.direction),
@@ -144,13 +190,17 @@ namespace WeepForTheDeparted.Content.Projectiles
 			}
 
 			// First tick initialization for this combo beat
-			if (timer == 0f)
+			if (!WeepNet.Authority && !receivedBeat)
+				return;
+
+			if (WeepNet.Authority && timer == 0f)
 			{
 				InitComboBeat();
 			}
 
 			lastRotation = currentRotation;
-			timer += speedMult;
+			if (WeepNet.Authority || timer < TotalTime)
+				timer += speedMult;
 
 			// Handle Swing Progression
 			float slashStart = WindupTime;
@@ -226,9 +276,9 @@ namespace WeepForTheDeparted.Content.Projectiles
 			UpdatePlayerPose();
 
 			// Combo transition or exit
-			if (timer >= TotalTime)
+			if (WeepNet.Authority && timer >= TotalTime)
 			{
-				if (Owner.channel && !Owner.noItems && !Owner.CCed)
+				if (Owner.GetModPlayer<NaughtPlayer>().SwingHeld && !Owner.noItems && !Owner.CCed)
 				{
 					// Progress to next combo step (0 -> 1 -> 2 -> 3 -> 0)
 					ComboStep = (ComboStep + 1) % 4;
@@ -256,7 +306,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			exWaveSpawned = false;
 
 			// Face cursor when starting a swing using InnoVault .To() extension
-			Vector2 aim = Owner.MountedCenter.To(Main.MouseWorld);
+			Vector2 aim = Owner.MountedCenter.To(Owner.GetModPlayer<NaughtPlayer>().AimWorld);
 			if (aim == Vector2.Zero)
 				aim = Vector2.UnitX * Owner.direction;
 
@@ -294,6 +344,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 			}
 
 			// Windup air breath
+			if (Main.netMode == NetmodeID.Server)
+			{
+				Projectile.netUpdate = true;
+				return;
+			}
 			if (ComboStep == 0)
 			{
 				SoundEngine.PlaySound(WeepSound.KatanaA with { Volume = 0.28f, Pitch = 0.1f }, Owner.MountedCenter);
@@ -306,11 +361,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void SpawnSlashVisual()
 		{
-			if (Main.netMode == NetmodeID.Server)
+			if (!WeepNet.Authority)
 				return;
 
-			Vector2 aim = Owner.MountedCenter.To(Main.MouseWorld);
-			float aimAngle = aim.ToRotation();
+			Vector2 aim = Owner.MountedCenter.To(Owner.GetModPlayer<NaughtPlayer>().AimWorld);
+			float aimAngle = Main.netMode == NetmodeID.SinglePlayer ? aim.ToRotation() : beatAimAngle;
 			// Spawns arc at ~85% point of the blade, acting as a trailing crescent rather than an extension past the tip
 			float radius = BladeReach * Projectile.scale * 0.85f;
 			int duration = (int)(SlashTime / speedMult) + 6;
@@ -343,7 +398,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void SpawnExWave()
 		{
-			if (Main.myPlayer != Projectile.owner)
+			if (!WeepNet.Authority)
 				return;
 
 			var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
@@ -355,7 +410,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			Vector2 waveVel = aimDir * NaughtExWave.InitialSpeed;
 			int waveDamage = naughtPlayer.GetNaughtDamage(NaughtExWave.DamageMult);
 
-			Projectile waveProj = Projectile.NewProjectileDirect(
+			Projectile waveProj = CasterProjectile.SpawnDirect(
 				Projectile.GetSource_FromThis(),
 				spawnPos,
 				waveVel,
@@ -378,6 +433,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void PlayMelodicSlashSound()
 		{
+			if (Main.dedServ)
+				return;
 			// Melodic cadence progression matching Onikiri's musical tuning:
 			// Beat 0: 0.18f (Lower crisp draw note)
 			// Beat 1: 0.38f (Rising melodious step)
@@ -462,6 +519,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (hitNPCs.Add(target.whoAmI))
 			{
 				OnBeatHit(ComboStep, target, hit, damageDone);
+			if (Main.netMode == NetmodeID.Server)
+				DomainNet.SendCue(Owner.GetModPlayer<NaughtPlayer>(), 22, target.Center, variant: (byte)ComboStep);
 
 				if (IsFinisher)
 				{

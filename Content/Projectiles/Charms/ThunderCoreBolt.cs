@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.Audio;
 using Terraria.Graphics.CameraModifiers;
 using Terraria.ID;
@@ -19,7 +20,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms
 {
-	public class ThunderCoreBolt : ModProjectile
+	public class ThunderCoreBolt : WeepProjectile
 	{
 		public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
@@ -58,18 +59,27 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			seed = Main.rand.NextFloat();
 		}
 
-		public override void SendExtraAI(BinaryWriter writer)
+		internal override void WriteState(BinaryWriter writer)
 		{
 			writer.WriteVector2(TargetPos);
 			writer.WriteVector2(StrikeStart);
 			writer.Write(seed);
+			writer.Write((ushort)Math.Clamp(MaxLifetime - Projectile.timeLeft, 0, MaxLifetime));
+			writer.Write((byte)(struck ? 1 : 0));
 		}
 
-		public override void ReceiveExtraAI(BinaryReader reader)
+		internal override void ReadState(BinaryReader reader, bool accepted)
 		{
-			TargetPos = reader.ReadVector2();
-			StrikeStart = reader.ReadVector2();
-			seed = reader.ReadSingle();
+			Vector2 target = reader.ReadFiniteVector(), launch = reader.ReadFiniteVector();
+			float visualSeed = reader.ReadSingle();
+			ushort age = reader.ReadUInt16();
+			byte spent = reader.ReadByte();
+			if (!accepted || !float.IsFinite(visualSeed) || age > MaxLifetime || spent > 1)
+				return;
+			TargetPos = target;
+			StrikeStart = launch;
+			seed = visualSeed;
+			struck = spent == 1;
 		}
 
 		public override void AI()
@@ -79,7 +89,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 				seed = (Projectile.identity * 0.6180339887f) % 1f;
 			}
 
-			if (!struck)
+			if (WeepNet.Authority && !struck)
 			{
 				struck = true;
 				ExecuteStrike();
@@ -87,7 +97,8 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 
 			float age = MathHelper.Clamp(1f - (Projectile.timeLeft / (float)MaxLifetime), 0f, 1f);
 			float lightFade = 1f - age;
-			Lighting.AddLight(TargetPos, new Vector3(0.55f, 0.16f, 0.78f) * lightFade);
+			if (!Main.dedServ)
+				Lighting.AddLight(TargetPos, new Vector3(0.55f, 0.16f, 0.78f) * lightFade);
 		}
 
 		private void ExecuteStrike()
@@ -98,7 +109,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 				SoundEngine.PlaySound(SoundID.Thunder with { Pitch = 0.35f, Volume = 0.42f }, TargetPos);
 			}
 
-			Player owner = Projectile.owner >= 0 && Projectile.owner < Main.maxPlayers ? Main.player[Projectile.owner] : null;
+			Player owner = CasterProjectile.GetCaster(Projectile);
 			NaughtPlayer np = owner != null && owner.active ? owner.GetModPlayer<NaughtPlayer>() : null;
 
 			if (np != null)
@@ -111,7 +122,10 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 				Main.instance.CameraModifiers.Add(new PunchCameraModifier(TargetPos, Vector2.UnitY, 3.5f, 6f, 8, 1200f, "ThunderCoreBolt"));
 			}
 
-			if (Main.netMode != NetmodeID.MultiplayerClient && np != null && !owner.dead && !owner.ghost)
+			if (Main.netMode == NetmodeID.Server && np != null)
+				DomainNet.SendCue(np, 24, TargetPos);
+
+			if (WeepNet.Authority && np != null && !owner.dead && !owner.ghost)
 				StrikeTargets(np);
 
 			if (!Main.dedServ)

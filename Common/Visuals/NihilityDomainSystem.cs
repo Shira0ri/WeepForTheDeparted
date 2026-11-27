@@ -3,6 +3,10 @@ using InnoVault;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Mono.Cecil.Cil;
+using MonoMod.Cil;
+using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Content.Projectiles;
 using Terraria.Audio;
 using Terraria.Graphics.Effects;
 using Terraria.Graphics.Shaders;
@@ -38,9 +42,17 @@ namespace WeepForTheDeparted.Common.Visuals
 
 				bool waveActive = NihilityDomainSystem.DomainRevealActive || NihilityDomainSystem.DomainClosingActive;
 
-				Vector2 rippleScreenPos = NihilityDomainSystem.DomainRevealOrigin - Main.screenPosition;
-				Vector2 rippleUV = new Vector2(rippleScreenPos.X / screenSize.X, rippleScreenPos.Y / screenSize.Y);
-				float rippleRadiusNorm = NihilityDomainSystem.DomainRevealRadius / screenSize.Y;
+				Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
+				var (rippleUV, rippleRadiusNorm) = NihilityDomainSystem.ProjectMask(NihilityDomainSystem.DomainRevealOrigin,
+					NihilityDomainSystem.DomainRevealRadius, Main.screenPosition, screenSize, matrix);
+				var (audienceUV, audienceRadius) = NihilityDomainSystem.ProjectMask(NihilityDomainSystem.DomainRevealOrigin,
+					DomainNet.MaxRadius, Main.screenPosition, screenSize, matrix);
+				bool multiplayer = Main.netMode == NetmodeID.MultiplayerClient;
+				effect.Parameters["uAudienceActive"]?.SetValue(multiplayer ? 1f : 0f);
+				effect.Parameters["uAudienceCenter"]?.SetValue(audienceUV);
+				effect.Parameters["uAudienceRadius"]?.SetValue(audienceRadius);
+				effect.Parameters["uMaskAmbient"]?.SetValue(multiplayer && !DomainNet.ViewportInside(NihilityDomainSystem.DomainRevealOrigin)
+					? (WeepCompatibility.HasNotQuiteNitrate ? 0.50f : 0.28f) : 0f);
 
 				effect.Parameters["uRippleCenter"]?.SetValue(rippleUV);
 				effect.Parameters["uRippleRadius"]?.SetValue(rippleRadiusNorm);
@@ -55,6 +67,7 @@ namespace WeepForTheDeparted.Common.Visuals
 	{
 		public const string FilterName = "WeepForTheDeparted:NihilityDomain";
 		private static Filter domainFilter;
+		private static bool skyRegistered;
 
 		public static bool IsDomainActive { get; private set; }
 		public static float DomainIntensity { get; set; } = 0f;
@@ -84,8 +97,57 @@ namespace WeepForTheDeparted.Common.Visuals
 		public static float UltWaveProgress { get; set; } = 0f;
 		public static float UltWaveStep { get; set; } = 1f / 180f;
 		public static float UltWaveCloseStep { get; set; } = 1f / 154f;
+		internal static Vector3 FallbackRed => Vector3.Lerp(Vector3.One, new Vector3(1.18f, 1f, 1.04f),
+			WeepCompatibility.HasNotQuiteNitrate ? 0f : DomainIntensity * MathHelper.Clamp(DomainRevealRadius / 1200f, 0f, 1f));
 		public static float WorldDarkenAmount { get; set; } = 0f;
 		public static float TargetWorldDarken { get; set; } = 0f;
+
+		internal static (Vector2 Center, float Radius) ProjectMask(Vector2 worldCenter, float radius,
+			Vector2 viewOrigin, Vector2 targetSize, Matrix matrix)
+		{
+			Vector2 center = worldCenter - viewOrigin;
+			if (Main.netMode == NetmodeID.MultiplayerClient)
+			{
+				center = Vector2.Transform(center, matrix);
+				radius *= Vector2.TransformNormal(Vector2.UnitY, matrix).Length();
+			}
+			return (center / targetSize, radius / targetSize.Y);
+		}
+
+		private static int visibleCaster = -1;
+
+		private static void ApplySpectatorField()
+		{
+			DomainNet.Select();
+			bool changed = visibleCaster != DomainNet.SelectedCaster;
+			visibleCaster = DomainNet.SelectedCaster;
+			if (changed)
+				NegativeFlash = AnomalyPulse = 0f;
+
+			if (DomainNet.Selected is not { } field)
+			{
+				if (IsDomainActive) DeactivateDomain();
+				TargetMusicSilence = 0f;
+				return;
+			}
+
+			if (!IsDomainActive && skyRegistered)
+				SkyManager.Instance.Activate(BlackHoleSky.Name);
+			IsDomainActive = true;
+			DomainIntensity = TargetIntensity = 1f;
+			DomainRevealActive = field.Phase == 1;
+			DomainClosingActive = field.Phase == 3;
+			DomainRevealOrigin = field.AudienceOrigin(visibleCaster);
+			DomainRevealRadius = field.Radius;
+			DomainRevealProgress = field.Progress;
+			UltWaveActive = field.Wave == 1;
+			UltWaveClosingActive = field.Wave == 3;
+			UltWaveOrigin = field.WaveOrigin;
+			UltWaveRadius = field.WaveRadius;
+			UltWaveProgress = field.WaveProgress;
+			WorldDarkenAmount = TargetWorldDarken = field.Wave > 0 ? 1f : 0f;
+			TargetMusicSilence = CasterProjectile.Find<SlashedDreamUltimate>(visibleCaster) is { Timer: >= 60 } ? 1f : 0f;
+		}
 
 		public static void StartDomainReveal(Vector2 origin, float durationTicks = 300f)
 		{
@@ -99,7 +161,7 @@ namespace WeepForTheDeparted.Common.Visuals
 
 		public static void StartDomainClosing(Vector2? origin = null)
 		{
-			if (!IsDomainActive || DomainClosingActive)
+			if (Main.dedServ || !IsDomainActive || DomainClosingActive)
 				return;
 
 			DomainClosingActive = true;
@@ -185,7 +247,7 @@ namespace WeepForTheDeparted.Common.Visuals
 		public static void ActivateDomain(Vector2? origin = null)
 		{
 			// If already active and not closing, do not re-trigger domain activation
-			if (IsDomainActive && !DomainClosingActive)
+			if (Main.dedServ || (IsDomainActive && !DomainClosingActive))
 				return;
 
 			IsDomainActive = true;
@@ -199,10 +261,8 @@ namespace WeepForTheDeparted.Common.Visuals
 			// Domain activation ripple: 5.0 seconds (300 ticks), gradually reveals background domain without unrendering terrain
 			StartDomainReveal(ripplePos, durationTicks: 300f);
 
-			if (!Main.dedServ)
-			{
+			if (skyRegistered)
 				SkyManager.Instance.Activate(BlackHoleSky.Name);
-			}
 		}
 
 		public static void DeactivateDomain()
@@ -218,10 +278,8 @@ namespace WeepForTheDeparted.Common.Visuals
 			TargetMusicSilence = 0f;
 			ResetReflectionRipple();
 
-			if (!Main.dedServ)
-			{
+			if (!Main.dedServ && skyRegistered)
 				SkyManager.Instance.Deactivate(BlackHoleSky.Name);
-			}
 		}
 
 		public override void Load()
@@ -230,12 +288,15 @@ namespace WeepForTheDeparted.Common.Visuals
 				return;
 
 			WeepCompatibility.Load();
+			IL_Main.UpdateAudio += ScaleWorldAudio;
+			IL_ActiveSound.Update += ScaleAmbientSound;
 
 			try
 			{
 				On_FilterManager.EndCapture += Hook_FilterManager_EndCapture;
 
 				SkyManager.Instance[BlackHoleSky.Name] = new BlackHoleSky();
+				skyRegistered = true;
 				Filters.Scene[BlackHoleSky.Name] = new Filter(new ScreenShaderData("FilterMiniTower").UseColor(0.03f, 0.03f, 0.06f).UseOpacity(0f), EffectPriority.High);
 
 				Effect domainShader = ShaderLoader.NihilityDomainShader;
@@ -260,7 +321,39 @@ namespace WeepForTheDeparted.Common.Visuals
 			}
 		}
 
-		public override void OnWorldUnload() => UpdateDomainFilter(0f);
+		public override void OnWorldUnload()
+		{
+			if (Main.dedServ)
+				return;
+
+			foreach (Projectile projectile in Main.ActiveProjectiles)
+				if (projectile.ModProjectile is SlashedDreamUltimate ultimate)
+					ultimate.StopUltMusic();
+			DeactivateDomain();
+			UpdateDomainFilter(0f);
+			NegativeFlash = AnomalyPulse = MusicSilenceFactor = 0f;
+			visibleCaster = -1;
+			DomainStarSystem.Clear();
+		}
+
+		private static float ScaleVolume(float volume) => Main.netMode == NetmodeID.MultiplayerClient
+			? volume * (1f - MusicSilenceFactor) : volume;
+
+		private static void ScaleWorldAudio(ILContext il)
+		{
+			var cursor = new ILCursor(il);
+			if (cursor.TryGotoNext(MoveType.After, i => i.MatchLdsfld<Main>(nameof(Main.musicVolume)),
+				i => i.OpCode == OpCodes.Mul))
+				cursor.EmitDelegate<Func<float, float>>(ScaleVolume);
+			ScaleAmbientSound(il);
+		}
+
+		private static void ScaleAmbientSound(ILContext il)
+		{
+			var cursor = new ILCursor(il);
+			while (cursor.TryGotoNext(MoveType.After, i => i.MatchLdsfld<Main>(nameof(Main.ambientVolume))))
+				cursor.EmitDelegate<Func<float, float>>(ScaleVolume);
+		}
 
 		public override void Unload()
 		{
@@ -270,16 +363,22 @@ namespace WeepForTheDeparted.Common.Visuals
 
 			if (!Main.dedServ)
 			{
-				UpdateDomainFilter(0f);
+				OnWorldUnload();
+				IL_Main.UpdateAudio -= ScaleWorldAudio;
+				IL_ActiveSound.Update -= ScaleAmbientSound;
 				domainFilter = null;
+				skyRegistered = false;
 				On_FilterManager.EndCapture -= Hook_FilterManager_EndCapture;
 			}
 		}
 
 		private static void UpdateDomainFilter(float opacity)
 		{
-			if (domainFilter == null)
+			if (Main.dedServ || domainFilter == null)
 				return;
+			if (Main.netMode == NetmodeID.MultiplayerClient && domainFilter.GetShader() is not NihilityDomainShaderData
+				&& !DomainNet.ViewportInside(DomainRevealOrigin))
+				opacity = 0f;
 
 			if (opacity > 0.01f)
 			{
@@ -309,10 +408,11 @@ namespace WeepForTheDeparted.Common.Visuals
 				for (int i = 0; i < Main.maxNPCs; i++)
 				{
 					NPC npc = Main.npc[i];
-					if (npc.active && !npc.friendly && !npc.isLikeATownNPC && npc.Hitbox.Intersects(screenRect))
+					if (npc.active && !npc.friendly && !npc.isLikeATownNPC && npc.Hitbox.Intersects(screenRect)
+						&& (Main.netMode == NetmodeID.SinglePlayer || DomainNet.IsNearby(npc.Center, DomainRevealOrigin)))
 					{
 						// Do not redraw whole intact NPC over active dismemberment slices!
-						if (NihilityDismember.IsDismembered(npc.whoAmI))
+						if (NihilityDismemberNPC.CanTakeOverDraw(npc))
 							continue;
 
 						Main.instance.DrawNPCDirect(sb, npc, false, Main.screenPosition);
@@ -325,7 +425,8 @@ namespace WeepForTheDeparted.Common.Visuals
 
 		public override void ModifySunLightColor(ref Color tileColor, ref Color backgroundColor)
 		{
-			if ((!IsDomainActive && !DomainClosingActive) || DomainIntensity <= 0.005f)
+			if (Main.dedServ || (!IsDomainActive && !DomainClosingActive) || DomainIntensity <= 0.005f
+				|| !DomainNet.ViewportInside(DomainRevealOrigin))
 				return;
 
 			// Dim ambient lighting with the reveal and closing waves.
@@ -355,6 +456,9 @@ namespace WeepForTheDeparted.Common.Visuals
 			if (Main.dedServ)
 				return;
 
+			if (Main.netMode == NetmodeID.MultiplayerClient)
+				ApplySpectatorField();
+
 			// Smooth transition for domain intensity
 			DomainIntensity = MathHelper.Lerp(DomainIntensity, TargetIntensity, 0.12f);
 			if (Math.Abs(DomainIntensity - TargetIntensity) < 0.005f)
@@ -363,7 +467,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			}
 
 			// Advance domain reveal wave expansion (Wave 1 Opening: 5.0s)
-			if (DomainRevealActive)
+			if (Main.netMode == NetmodeID.SinglePlayer && DomainRevealActive)
 			{
 				DomainRevealProgress = Math.Min(DomainRevealProgress + DomainRevealStep, 1f);
 				float t = 1f - DomainRevealProgress;
@@ -377,7 +481,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			}
 
 			// Advance domain reverse closing wave contraction (Wave 1 Reverse: 2.5s)
-			if (DomainClosingActive)
+			if (Main.netMode == NetmodeID.SinglePlayer && DomainClosingActive)
 			{
 				DomainRevealProgress = Math.Max(0f, DomainRevealProgress - DomainCloseStep);
 
@@ -403,10 +507,8 @@ namespace WeepForTheDeparted.Common.Visuals
 					TargetMusicSilence = 0f;
 					ResetReflectionRipple();
 
-					if (!Main.dedServ)
-					{
+					if (skyRegistered)
 						SkyManager.Instance.Deactivate(BlackHoleSky.Name);
-					}
 
 					domainFilter?.GetShader().UseOpacity(0f);
 					UpdateDomainFilter(0f);
@@ -418,7 +520,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			}
 
 			// Advance ultimate terrain darkening wave expansion (Wave 2: 3.0s)
-			if (UltWaveActive)
+			if (Main.netMode == NetmodeID.SinglePlayer && UltWaveActive)
 			{
 				UltWaveProgress = Math.Min(UltWaveProgress + UltWaveStep, 1f);
 				float t = 1f - UltWaveProgress;
@@ -432,7 +534,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			}
 
 			// Advance ultimate reverse wave contraction during sheathing to restore terrain rendering
-			if (UltWaveClosingActive)
+			if (Main.netMode == NetmodeID.SinglePlayer && UltWaveClosingActive)
 			{
 				UltWaveProgress = Math.Max(0f, UltWaveProgress - UltWaveCloseStep);
 
@@ -458,7 +560,7 @@ namespace WeepForTheDeparted.Common.Visuals
 				MusicSilenceFactor = TargetMusicSilence;
 			}
 
-			if (MusicSilenceFactor > 0.001f && Main.musicFade != null)
+			if (Main.netMode == NetmodeID.SinglePlayer && MusicSilenceFactor > 0.001f && Main.musicFade != null)
 			{
 				float maxMusicVol = 1f - MusicSilenceFactor;
 				for (int i = 0; i < Main.musicFade.Length; i++)
@@ -505,8 +607,11 @@ namespace WeepForTheDeparted.Common.Visuals
 				if (!DomainClosingActive && (!DomainRevealActive || DomainRevealProgress > 0.35f) && Main.rand.NextBool(2))
 				{
 					Vector2 spawnPos = Main.screenPosition + new Vector2(Main.rand.NextFloat(Main.screenWidth), -20f);
-					Dust d = Dust.NewDustPerfect(spawnPos, DustID.CrimsonTorch, new Vector2(Main.rand.NextFloat(-2f, -1f), Main.rand.NextFloat(8f, 16f)), 0, Color.Lerp(Color.Crimson, Color.White, Main.rand.NextFloat(0.3f)), Main.rand.NextFloat(0.8f, 1.4f));
-					d.noGravity = true;
+					if (Main.netMode != NetmodeID.MultiplayerClient || DomainNet.IsNearby(spawnPos, DomainRevealOrigin))
+					{
+						Dust d = Dust.NewDustPerfect(spawnPos, DustID.CrimsonTorch, new Vector2(Main.rand.NextFloat(-2f, -1f), Main.rand.NextFloat(8f, 16f)), 0, Color.Lerp(Color.Crimson, Color.White, Main.rand.NextFloat(0.3f)), Main.rand.NextFloat(0.8f, 1.4f));
+						d.noGravity = true;
+					}
 				}
 
 				// Spawn suction convergence particles collapsing into the player during the reverse closing wave!

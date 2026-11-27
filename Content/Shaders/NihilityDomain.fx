@@ -9,16 +9,28 @@ float2 uRippleCenter;
 float uRippleRadius;
 float uRippleActive;
 float uFallbackGrade;
+float uAudienceActive;
+float2 uAudienceCenter;
+float uAudienceRadius;
+float uMaskAmbient;
 
 float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
 {
     float2 uv = coords;
+    float aspect = uScreenSize.x / uScreenSize.y;
+    float2 audienceDelta = uv - uAudienceCenter;
+    audienceDelta.x *= aspect;
+    float audienceDistance = length(audienceDelta);
+    float audience = uAudienceActive > 0.5
+        ? 1.0 - smoothstep(uAudienceRadius - 2.0 / uScreenSize.y, uAudienceRadius, audienceDistance) : 1.0;
+    float3 original = tex2D(uImage0, uv).rgb;
+    float pulse = uAnomalyPulse * audience;
     
     // Chromatic anomaly pulse during slashes
     float3 src;
-    if (uAnomalyPulse > 0.001)
+    if (pulse > 0.001)
     {
-        float shift = (3.5 / uScreenSize.x) * uAnomalyPulse;
+        float shift = (3.5 / uScreenSize.x) * pulse;
         float r = tex2D(uImage0, uv + float2(shift, 0.0)).r;
         float g = tex2D(uImage0, uv).g;
         float b = tex2D(uImage0, uv - float2(shift, 0.0)).b;
@@ -26,7 +38,7 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
     }
     else
     {
-        src = tex2D(uImage0, uv).rgb;
+        src = original;
     }
     
     // Luminance calculation
@@ -94,7 +106,6 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
 
     if (uRippleActive > 0.5)
     {
-        float aspect = uScreenSize.x / uScreenSize.y;
         float2 rDelta = uv - uRippleCenter;
         rDelta.x *= aspect;
         float rDist = length(rDelta);
@@ -108,7 +119,7 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
 
     // Ahead of wave: 100% normal bright vanilla world (src).
     // Inside wave: 100% graded domain world (domainGraded).
-    float3 finalColor = lerp(src, domainGraded, waveMask);
+    float3 finalColor = lerp(src, domainGraded * (1.0 - uMaskAmbient), waveMask);
 
     // Brilliant glowing reflection shockwave line at the wave boundary!
     finalColor += float3(1.0, 0.92, 0.96) * (shockwave * uOpacity);
@@ -116,7 +127,7 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
     // Negative flash on activation
     finalColor = lerp(finalColor, 1.0 - finalColor, uNegativeFlash * 0.88);
     
-    return float4(finalColor, 1.0);
+    return float4(lerp(original, finalColor, audience), 1.0);
 }
 
 technique Technique1

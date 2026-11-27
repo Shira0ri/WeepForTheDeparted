@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Collections.Generic;
 using InnoVault;
@@ -5,6 +6,7 @@ using InnoVault.PRT;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.GameContent;
 using Terraria.Graphics;
 using Terraria.Graphics.Shaders;
@@ -18,7 +20,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms
 {
-	public class MirageWeftThread : ModProjectile
+	public class MirageWeftThread : WeepProjectile
 	{
 		public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
@@ -26,7 +28,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 		private const float HitboxPadding = 16f;
 		private const int StripSamples = 18;
 
-		public Player Owner => Main.player[Projectile.owner];
+		public Player Owner => CasterProjectile.GetCaster(Projectile);
 
 		private readonly struct ThreadSegment
 		{
@@ -94,7 +96,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			}
 
 			var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-			if (naughtPlayer == null || !naughtPlayer.HasMirageWeft)
+			if (naughtPlayer == null || (WeepNet.Authority && !naughtPlayer.HasMirageWeft))
 			{
 				Projectile.Kill();
 				return;
@@ -103,7 +105,10 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			RebuildChainSegments();
 			if (segments.Count == 0)
 			{
-				Projectile.Kill();
+				if (WeepNet.Authority)
+					Projectile.Kill();
+				else
+					Projectile.timeLeft = 2;
 				return;
 			}
 
@@ -117,19 +122,44 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			UpdateSegmentBoundingBox();
 		}
 
+		private readonly List<WeepProjectileRef> chain = new(6);
+
+		internal override void WriteState(BinaryWriter writer)
+		{
+			writer.Write((byte)chain.Count);
+			foreach (WeepProjectileRef clone in chain) clone.Write(writer);
+		}
+
+		internal override void ReadState(BinaryReader reader, bool accepted)
+		{
+			int count = reader.ReadByte();
+			if (count > 6)
+				throw new InvalidDataException();
+			if (accepted)
+				chain.Clear();
+			for (int i = 0; i < count; i++)
+			{
+				WeepProjectileRef clone = WeepProjectileRef.Read(reader);
+				if (accepted) chain.Add(clone);
+			}
+		}
+
 		private void RebuildChainSegments()
 		{
 			activeClones.Clear();
 			segments.Clear();
 
 			int cloneType = ModContent.ProjectileType<NaughtClone>();
-			for (int i = 0; i < Main.maxProjectiles; i++)
+			if (WeepNet.Authority)
 			{
-				Projectile p = Main.projectile[i];
-				if (p.active && p.owner == Projectile.owner && p.type == cloneType && p.ModProjectile is NaughtClone clone)
-				{
-					activeClones.Add(clone);
-				}
+				foreach (Projectile p in Main.ActiveProjectiles)
+					if (p.type == cloneType && CasterProjectile.Slot(p) == CasterProjectile.Slot(Projectile) && p.ModProjectile is NaughtClone clone)
+						activeClones.Add(clone);
+			}
+			else
+			{
+				foreach (WeepProjectileRef reference in chain)
+					if (reference.Find<NaughtClone>() is { } clone) activeClones.Add(clone);
 			}
 
 			if (activeClones.Count == 0)
@@ -147,6 +177,19 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 
 				return a.Projectile.whoAmI.CompareTo(b.Projectile.whoAmI);
 			});
+
+			if (Main.netMode == NetmodeID.Server)
+			{
+				bool dirty = chain.Count != activeClones.Count;
+				for (int i = 0; !dirty && i < chain.Count; i++)
+					dirty = chain[i] != WeepProjectileRef.Of(activeClones[i].Projectile);
+				if (dirty)
+				{
+					chain.Clear();
+					foreach (NaughtClone clone in activeClones) chain.Add(WeepProjectileRef.Of(clone.Projectile));
+					Projectile.netUpdate = true;
+				}
+			}
 
 			for (int i = 0; i < activeClones.Count - 1; i++)
 			{

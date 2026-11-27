@@ -15,11 +15,11 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 	public sealed class NihilityDismemberRender : RenderHandle
 	{
 		private const int MaxCapturesPerFrame = 24;
-		private static readonly List<int> pruneScratch = new List<int>();
+		private static readonly List<(int Index, uint Cast)> pruneScratch = new List<(int Index, uint Cast)>();
 
 		public override void UpdateBySystem(int index)
 		{
-			if (Main.gameMenu && NihilityDismember.SnapRTs.Count > 0)
+			if (!Main.dedServ && Main.gameMenu && NihilityDismember.SnapRTs.Count > 0)
 			{
 				NihilityDismember.DisposeAllSnapshots();
 			}
@@ -27,7 +27,7 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 
 		public override void DrawNPCsOverTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice, RenderTarget2D screenSwap)
 		{
-			if (Main.gameMenu)
+			if (Main.dedServ || Main.gameMenu)
 				return;
 
 			PruneOrphanRTs();
@@ -138,7 +138,7 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 				{
 					entry.SnapWidth = 0;
 					entry.SnapHeight = 0;
-					if (NihilityDismember.SnapRTs.Remove(entry.NpcIndex, out RenderTarget2D failedRT))
+					if (NihilityDismember.SnapRTs.Remove(entry.Key, out RenderTarget2D failedRT))
 					{
 						failedRT?.SafeDispose();
 					}
@@ -162,16 +162,16 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 				return;
 
 			pruneScratch.Clear();
-			foreach (int npcIndex in NihilityDismember.SnapRTs.Keys)
+			foreach (var key in NihilityDismember.SnapRTs.Keys)
 			{
-				if (NihilityDismember.GetEntry(npcIndex) == null)
+				if (!NihilityDismember.Entries.Exists(entry => entry.Key == key))
 				{
-					pruneScratch.Add(npcIndex);
+					pruneScratch.Add(key);
 				}
 			}
-			foreach (int npcIndex in pruneScratch)
+			foreach (var key in pruneScratch)
 			{
-				if (NihilityDismember.SnapRTs.Remove(npcIndex, out RenderTarget2D rt))
+				if (NihilityDismember.SnapRTs.Remove(key, out RenderTarget2D rt))
 				{
 					rt?.SafeDispose();
 				}

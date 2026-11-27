@@ -178,7 +178,7 @@ namespace WeepForTheDeparted.Common.UI.NihilityLedger
 				Key = "FleetingStep", Slot = 0,
 				Title = "Fleeting Petal Step",
 				Subtitle = "Soul Inscription · Evasion & Projectile Stasis",
-				Description = "Flash Step cooldown reduced by 25%. Dashing through enemies restores 1 Slashed Dream and freezes hostile projectiles in place for 3s (30s cd).",
+				Description = "Dashing through enemies grants 1 Slashed Dream and freezes hostile projectiles worldwide for 3s. They fall harmlessly when the freeze expires.",
 				Lore = "\"Steps like falling cherry blossoms; between blade and void, neither is touched.\""
 			},
 			new CharmInfo {
@@ -384,9 +384,9 @@ namespace WeepForTheDeparted.Common.UI.NihilityLedger
 				{
 					int cdReducePct = ToPercent(1f - p.FleetingStepDashCdMult);
 					float cdSec = p.DashCooldownTicks * p.FleetingStepDashCdMult / 60f;
-					string slowSec = FormatSeconds(p.FleetingStepSlowTicks);
+					string freezeSec = FormatSeconds(p.FleetingStepSlowTicks);
 					string icdSec = FormatSeconds(p.FleetingStepCooldownTicks);
-					return $"Flash Step cooldown reduced by {cdReducePct}% ({cdSec:0.##}s). Dashing through enemies restores 1 Slashed Dream and slows hostile projectiles by 50% for {slowSec}s ({icdSec}s cd).";
+					return $"Flash Step cooldown reduced by {cdReducePct}% ({cdSec:0.##}s). Dashing through enemies restores 1 Slashed Dream and freezes hostile projectiles for {freezeSec}s ({icdSec}s cd). Frozen projectiles drop harmlessly on expiry.";
 				}
 
 				case "MirageWeft":
@@ -1168,7 +1168,7 @@ namespace WeepForTheDeparted.Common.UI.NihilityLedger
 					var charm = currentSlotCharms[HoveredTraceCard];
 					if (BossTrackerSystem.IsCharmUnlocked(charm.Key))
 					{
-						naughtPlayer.EquippedCharms[charm.Slot] = charm.Key;
+						naughtPlayer.SetCharmPreference(charm.Slot, charm.Key);
 						SoundEngine.PlaySound(SoundID.Item71 with { Pitch = 0.15f, Volume = 0.95f });
 					}
 					else
@@ -1183,7 +1183,7 @@ namespace WeepForTheDeparted.Common.UI.NihilityLedger
 					if (naughtPlayer.IsEidolonUnlocked(HoveredEidolon))
 					{
 						bool nowEnabled = !naughtPlayer.EnabledEidolons[HoveredEidolon];
-						naughtPlayer.EnabledEidolons[HoveredEidolon] = nowEnabled;
+						naughtPlayer.SetEidolonPreference(HoveredEidolon, nowEnabled);
 						if (nowEnabled)
 						{
 							eidolonStampFlash[HoveredEidolon] = 1f;
@@ -1210,7 +1210,7 @@ namespace WeepForTheDeparted.Common.UI.NihilityLedger
 				{
 					if (!string.IsNullOrEmpty(naughtPlayer.EquippedCharms[HoveredSocket]))
 					{
-						naughtPlayer.EquippedCharms[HoveredSocket] = "";
+						naughtPlayer.SetCharmPreference(HoveredSocket, "");
 						SoundEngine.PlaySound(SoundID.Item37 with { Pitch = -0.2f, Volume = 0.75f });
 					}
 				}
@@ -1219,7 +1219,7 @@ namespace WeepForTheDeparted.Common.UI.NihilityLedger
 					var charm = currentSlotCharms[HoveredTraceCard];
 					if (naughtPlayer.EquippedCharms[charm.Slot] == charm.Key)
 					{
-						naughtPlayer.EquippedCharms[charm.Slot] = "";
+						naughtPlayer.SetCharmPreference(charm.Slot, "");
 						SoundEngine.PlaySound(SoundID.Item37 with { Pitch = -0.2f, Volume = 0.75f });
 					}
 				}

@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using InnoVault;
 using InnoVault.PRT;
@@ -5,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.Audio;
 using Terraria.DataStructures;
 using Terraria.ID;
@@ -15,7 +17,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles
 {
-	public class NaughtSlashVisual : ModProjectile
+	public class NaughtSlashVisual : WeepProjectile
 	{
 		// ai[0] = Direction / Flip (+1 or -1)
 		public int FlipDirection
@@ -41,12 +43,14 @@ namespace WeepForTheDeparted.Content.Projectiles
 		public Vector3 ColDeep = new Vector3(0.42f, 0.02f, 0.65f);
 		public Vector3 ColDark = new Vector3(0.08f, 0.01f, 0.14f);
 
-		public Player Owner => Main.player[Projectile.owner];
+		public Player Owner => CasterProjectile.GetCaster(Projectile);
 
 		public NaughtHeldSwing ParentSwing
 		{
 			get
 			{
+				if (Main.netMode != NetmodeID.SinglePlayer)
+					return parentRef.Find<NaughtHeldSwing>();
 				if (ParentSwingWhoAmI >= 0 && ParentSwingWhoAmI < Main.maxProjectiles)
 				{
 					Projectile p = Main.projectile[ParentSwingWhoAmI];
@@ -91,17 +95,50 @@ namespace WeepForTheDeparted.Content.Projectiles
 			ColDeep = deep;
 			ColDark = dark;
 			ParentSwingWhoAmI = parentWhoAmI;
+			Projectile.ai[2] = angle;
+			if ((uint)parentWhoAmI < Main.maxProjectiles)
+				parentRef = WeepProjectileRef.Of(Main.projectile[parentWhoAmI]);
 		}
 
 		public static NaughtSlashVisual SpawnSlashArc(IEntitySource source, Vector2 center, float angle, float radius, float span, int direction, int duration, Vector3 hot, Vector3 bright, Vector3 deep, Vector3 dark, int damage, float knockback, int parentWhoAmI, int owner)
 		{
-			int p = Projectile.NewProjectile(source, center, Vector2.Zero, ModContent.ProjectileType<NaughtSlashVisual>(), damage, knockback, owner, (float)direction, parentWhoAmI);
+			int p = CasterProjectile.Spawn(source, center, Vector2.Zero, ModContent.ProjectileType<NaughtSlashVisual>(), damage, knockback, owner, (float)direction, parentWhoAmI);
 			if (p >= 0 && p < Main.maxProjectiles && Main.projectile[p].ModProjectile is NaughtSlashVisual slash)
 			{
 				slash.InitArc(center, angle, radius, span, direction, duration, hot, bright, deep, dark, parentWhoAmI);
 				return slash;
 			}
 			return null;
+		}
+
+		private WeepProjectileRef parentRef = new(0, -1, 0, 0);
+
+		internal override void WriteState(BinaryWriter writer)
+		{
+			parentRef.Write(writer);
+			writer.Write((byte)((AnchorToOwner ? 1 : 0) | (VisualOnly ? 2 : 0)));
+			writer.Write((ushort)MaxTime);
+			writer.Write(SlashRadius);
+			writer.Write(SlashSpan);
+		}
+
+		internal override void ReadState(BinaryReader reader, bool accepted)
+		{
+			WeepProjectileRef parent = WeepProjectileRef.Read(reader);
+			byte flags = reader.ReadByte();
+			ushort lifetime = reader.ReadUInt16();
+			float radius = reader.ReadSingle(), span = reader.ReadSingle();
+			if (!accepted || flags > 3 || lifetime == 0 || !float.IsFinite(radius) || radius <= 0f
+				|| !float.IsFinite(span) || span <= 0f)
+				return;
+
+			parentRef = parent;
+			AnchorToOwner = (flags & 1) != 0;
+			VisualOnly = (flags & 2) != 0;
+			MaxTime = lifetime;
+			SlashRadius = radius;
+			SlashSpan = span;
+			Projectile.rotation = Projectile.ai[2];
 		}
 
 		public override void AI()
@@ -115,7 +152,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		public override bool? CanHitNPC(NPC target)
 		{
-			if (VisualOnly)
+			if (VisualOnly || (Main.netMode != NetmodeID.SinglePlayer && ParentSwing == null))
 				return false;
 
 			if (ParentSwing != null && ParentSwing.HasHitNPC(target.whoAmI))
@@ -204,7 +241,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			{
 				ParentSwing.RegisterHitFromVisual(target, hit, damageDone);
 			}
-			else
+			else if (!Main.dedServ)
 			{
 				SoundEngine.PlaySound(WeepSound.KatanaHit with { Pitch = -0.05f }, target.Center);
 

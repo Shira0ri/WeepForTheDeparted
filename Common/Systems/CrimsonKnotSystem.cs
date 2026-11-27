@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using InnoVault.PRT;
 using Microsoft.Xna.Framework;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
@@ -25,12 +26,12 @@ namespace WeepForTheDeparted.Common.Systems
 		internal static ulong DebuffTick { get; private set; }
 
 		private int vanillaEoWPeakTotalLife = 0;
-		private byte vanillaEoWMilestonesCrossed = 0;
+		private readonly Dictionary<uint, byte> vanillaEoWMilestones = new();
 
 		public override void ClearWorld()
 		{
 			vanillaEoWPeakTotalLife = 0;
-			vanillaEoWMilestonesCrossed = 0;
+			vanillaEoWMilestones.Clear();
 			DebuffTick = 0;
 			BloodLotusShockwave.ResetGlobalHitCooldowns();
 		}
@@ -58,23 +59,29 @@ namespace WeepForTheDeparted.Common.Systems
 
 				if (npc.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var knotData))
 				{
-					knotData.MarionetteTetherCount = 0;
-					knotData.MarionetteTetherAnchorSum = Vector2.Zero;
+					if (WeepNet.Authority)
+					{
+						knotData.MarionetteTetherCount = 0;
+						knotData.MarionetteTetherAnchorSum = Vector2.Zero;
+					}
 
 					knotData.UpdateFromSystem(npc);
 				}
 			}
 
-			if (Main.netMode != NetmodeID.MultiplayerClient)
+			if (WeepNet.Authority)
+			{
 				PropagateMarionetteDebuffs();
+				UpdateMarionetteTetherCrowdControl();
+				foreach (Player player in Main.ActivePlayers)
+					if (!player.dead && !player.ghost)
+						ProcessRedOniBossPass(player, player.GetModPlayer<NaughtPlayer>());
+				foreach (NPC npc in Main.ActiveNPCs)
+					npc.GetGlobalNPC<CrimsonKnotGlobalNPC>().MarkNetChanges(npc);
+			}
 
-			if (Main.dedServ || Main.LocalPlayer is not { active: true, dead: false } localPlayer)
-				return;
-
-			NaughtPlayer naughtPlayer = localPlayer.GetModPlayer<NaughtPlayer>();
-			UpdateCrucibleVisualHeatAndParticles(localPlayer, naughtPlayer);
-			UpdateMarionetteTetherCrowdControl(localPlayer, naughtPlayer);
-			ProcessRedOniBossPass(localPlayer, naughtPlayer);
+			if (!Main.dedServ && Main.LocalPlayer is { active: true, dead: false } listener)
+				UpdateCrucibleVisualHeatAndParticles(listener, listener.GetModPlayer<NaughtPlayer>());
 		}
 
 		private static bool IsInternalWeepDebuff(int buffType)
@@ -256,16 +263,15 @@ namespace WeepForTheDeparted.Common.Systems
 			}
 		}
 
-		private static void UpdateMarionetteTetherCrowdControl(Player localPlayer, NaughtPlayer naughtPlayer)
+		private static void UpdateMarionetteTetherCrowdControl()
 		{
-			if (naughtPlayer == null || !naughtPlayer.HasShadowMarionette)
-				return;
 
 			int cloneType = ModContent.ProjectileType<NaughtClone>();
 			for (int i = 0; i < Main.maxProjectiles; i++)
 			{
 				Projectile p = Main.projectile[i];
-				if (!p.active || p.owner != localPlayer.whoAmI || p.type != cloneType || p.ModProjectile is not NaughtClone clone)
+				if (!p.active || p.type != cloneType || p.ModProjectile is not NaughtClone clone
+					|| clone.Owner is not { active: true, dead: false } caster || !caster.GetModPlayer<NaughtPlayer>().HasShadowMarionette)
 					continue;
 
 				for (int t = 0; t < clone.MarionetteTetherNPCs.Count; t++)
@@ -285,12 +291,14 @@ namespace WeepForTheDeparted.Common.Systems
 			for (int i = 0; i < Main.maxNPCs; i++)
 			{
 				NPC npc = Main.npc[i];
-				if (!npc.active || npc.friendly || npc.isLikeATownNPC || npc.type == NPCID.TargetDummy || CrimsonKnotGlobalNPC.IsBossTarget(npc))
+				if (!npc.active || npc.friendly || npc.isLikeATownNPC || npc.immortal || npc.CountsAsACritter || npc.type == NPCID.TargetDummy || CrimsonKnotGlobalNPC.IsBossTarget(npc))
 					continue;
 
 				if (!npc.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var kd) || kd.MarionetteTetherCount <= 0)
 					continue;
 
+				if (Main.netMode == NetmodeID.Server && WeepNet.Tick % 10 == 0)
+					npc.netUpdate = true;
 				int effectiveClones = Math.Min(kd.MarionetteTetherCount, NaughtClone.MaxMarionetteClones);
 
 				// 1. Puppet-String Snare: 25%..40% movement slow via safe position rollback (preserves gravity)
@@ -383,7 +391,7 @@ namespace WeepForTheDeparted.Common.Systems
 				if (anchor.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var knotData))
 				{
 					float currentRatio = MathHelper.Clamp(anchor.life / (float)anchor.lifeMax, 0f, 1f);
-					int crossed = knotData.EvaluateRedOniMilestones(currentRatio, canAward);
+					int crossed = knotData.EvaluateRedOniMilestones(currentRatio, canAward, naughtPlayer);
 					if (crossed > 0)
 					{
 						int dreamGain = crossed * WeepBalance.Active.RedOniMilestoneDream;
@@ -404,14 +412,16 @@ namespace WeepForTheDeparted.Common.Systems
 				if (vanillaEoWPeakTotalLife > 0 && vanillaEoWNearestDistSq < 2400f * 2400f)
 				{
 					float eowRatio = MathHelper.Clamp(vanillaEoWCurrentLife / (float)vanillaEoWPeakTotalLife, 0f, 1f);
+					naughtPlayer.EnsureSession();
+					vanillaEoWMilestones.TryGetValue(naughtPlayer.NetworkSession, out byte mask);
 					int crossed = 0;
 					for (int t = 0; t < CrimsonKnotGlobalNPC.RedOniThresholds.Length; t++)
 					{
 						byte bit = (byte)(1 << t);
 						float threshold = CrimsonKnotGlobalNPC.RedOniThresholds[t];
-						if ((vanillaEoWMilestonesCrossed & bit) == 0 && eowRatio <= threshold)
+						if ((mask & bit) == 0 && eowRatio <= threshold)
 						{
-							vanillaEoWMilestonesCrossed |= bit;
+							mask |= bit;
 							if (canAward)
 							{
 								crossed++;
@@ -419,6 +429,7 @@ namespace WeepForTheDeparted.Common.Systems
 						}
 					}
 
+					vanillaEoWMilestones[naughtPlayer.NetworkSession] = mask;
 					if (crossed > 0)
 					{
 						int dreamGain = crossed * WeepBalance.Active.RedOniMilestoneDream;
@@ -430,7 +441,7 @@ namespace WeepForTheDeparted.Common.Systems
 			else
 			{
 				vanillaEoWPeakTotalLife = 0;
-				vanillaEoWMilestonesCrossed = 0;
+				vanillaEoWMilestones.Clear();
 			}
 
 			// 3. Boss Combat Opener: fires once per boss encounter when entering range (1800f px)

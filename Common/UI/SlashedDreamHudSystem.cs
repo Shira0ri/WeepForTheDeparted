@@ -14,11 +14,16 @@ namespace WeepForTheDeparted.Common.UI
 	{
 		public override void PostUpdateEverything()
 		{
-			SlashedDreamHud.Instance?.UpdateState();
+			if (!Main.dedServ && !Main.gameMenu)
+				SlashedDreamHud.Instance?.UpdateState();
 		}
+
+		public override void Unload() => CalamityOverhaulHudIntegration.Unload();
 
 		public override void ModifyInterfaceLayers(List<GameInterfaceLayer> layers)
 		{
+			if (Main.dedServ)
+				return;
 			// Check if InnoVault's UIHandleLoader is already rendering UIHandle layers
 			bool innoVaultHandling = layers.Exists(layer => layer != null && layer.Name != null && layer.Name.StartsWith("UIHander: Vanilla: Mouse Text"));
 			if (innoVaultHandling)

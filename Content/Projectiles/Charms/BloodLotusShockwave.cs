@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using InnoVault;
 using InnoVault.PRT;
@@ -5,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -14,7 +16,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms
 {
-	public class BloodLotusShockwave : ModProjectile
+	public class BloodLotusShockwave : WeepProjectile
 	{
 		public override string Texture => "WeepForTheDeparted/Content/Visuals/BloodLotusBloom";
 
@@ -68,7 +70,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			if (target == null || !target.active || target.whoAmI < 0 || target.whoAmI >= Main.maxNPCs)
 				return false;
 
-			int ownerIdx = Projectile.owner;
+			int ownerIdx = CasterProjectile.Slot(Projectile);
 			if (ownerIdx < 0 || ownerIdx >= Main.maxPlayers)
 				return null;
 
@@ -87,6 +89,26 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			Vector2 closestPoint = Vector2.Clamp(center, targetHitbox.TopLeft(), targetHitbox.BottomRight());
 			return Vector2.DistanceSquared(center, closestPoint) <= currentRadius * currentRadius;
 		}
+
+		internal override void WriteState(BinaryWriter writer)
+		{
+			writer.Write((ushort)Math.Clamp(MaxLifetime - Projectile.timeLeft, 0, MaxLifetime));
+			writer.Write(baseRotation);
+		}
+
+		internal override void ReadState(BinaryReader reader, bool accepted)
+		{
+			ushort age = reader.ReadUInt16();
+			float rotation = reader.ReadSingle();
+			if (accepted && age <= MaxLifetime && float.IsFinite(rotation))
+			{
+				if (!replicaRotation)
+					baseRotation = rotation;
+				replicaRotation = true;
+			}
+		}
+
+		private bool replicaRotation;
 
 		public override void AI()
 		{
@@ -126,7 +148,8 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			}
 
 			float lightFade = 1f - progress;
-			Lighting.AddLight(anchorCenter, new Vector3(0.55f, 0.08f, 0.25f) * lightFade);
+			if (!Main.dedServ)
+				Lighting.AddLight(anchorCenter, new Vector3(0.55f, 0.08f, 0.25f) * lightFade);
 		}
 
 		private void SpawnInitialBloomBurst()
@@ -160,7 +183,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 
 		public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
 		{
-			int ownerIdx = Projectile.owner;
+			int ownerIdx = CasterProjectile.Slot(Projectile);
 			if (ownerIdx >= 0 && ownerIdx < Main.maxPlayers && target != null && target.whoAmI >= 0 && target.whoAmI < Main.maxNPCs)
 			{
 				lastGlobalHitTick[ownerIdx, target.whoAmI] = Main.GameUpdateCount + 1u;

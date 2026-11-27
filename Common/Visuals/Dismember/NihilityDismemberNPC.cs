@@ -49,7 +49,7 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 			if (entry == null || entry.NpcType != npc.type || !entry.Captured || entry.SnapWidth <= 0)
 				return false;
 
-			if (!NihilityDismember.SnapRTs.TryGetValue(npc.whoAmI, out rt) || rt == null || rt.IsDisposed)
+			if (!NihilityDismember.SnapRTs.TryGetValue(entry.Key, out rt) || rt == null || rt.IsDisposed)
 				return false;
 
 			fx = ShaderLoader.DismemberShader;

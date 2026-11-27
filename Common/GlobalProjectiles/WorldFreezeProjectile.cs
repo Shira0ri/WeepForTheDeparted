@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Systems;
 
@@ -19,6 +20,8 @@ namespace WeepForTheDeparted.Common.GlobalProjectiles
 
 		public override bool PreAI(Projectile projectile)
 		{
+			if (Main.netMode != NetmodeID.SinglePlayer || projectile.GetGlobalProjectile<FleetingStepProjectile>().Controlled)
+				return true;
 			if (WorldFreezeSystem.IsActive && !WorldFreezeSystem.IsExempt(projectile))
 			{
 				if (!wasFrozen)
@@ -54,6 +57,8 @@ namespace WeepForTheDeparted.Common.GlobalProjectiles
 
 		public override bool ShouldUpdatePosition(Projectile projectile)
 		{
+			if (Main.netMode != NetmodeID.SinglePlayer)
+				return true;
 			if (WorldFreezeSystem.IsActive && !WorldFreezeSystem.IsExempt(projectile))
 				return false;
 			return true;

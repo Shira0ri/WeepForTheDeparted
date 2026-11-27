@@ -4,6 +4,8 @@ using InnoVault;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common.GlobalNPCs;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.Audio;
 using Terraria.GameContent;
 using Terraria.ID;
@@ -30,6 +32,9 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 	public class DismemberEntry
 	{
 		public int NpcIndex;
+		public uint Cast, Generation;
+		public int Caster = -1;
+		public (int Index, uint Cast) Key => (NpcIndex, Cast);
 		public int NpcType;
 		public int Timer;
 		public int Duration;
@@ -63,7 +68,7 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 		private const int MaxCaptureDimension = 1600;
 
 		public static readonly List<DismemberEntry> Entries = new List<DismemberEntry>();
-		public static readonly Dictionary<int, RenderTarget2D> SnapRTs = new Dictionary<int, RenderTarget2D>();
+		public static readonly Dictionary<(int Index, uint Cast), RenderTarget2D> SnapRTs = new Dictionary<(int Index, uint Cast), RenderTarget2D>();
 
 		/// <summary>
 		/// Normalized reassembly progress [0, 1] during ultimate sheathing animation.
@@ -82,7 +87,7 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 		{
 			for (int i = 0; i < Entries.Count; i++)
 			{
-				if (Entries[i].NpcIndex == npcIndex)
+				if (Entries[i].NpcIndex == npcIndex && (Entries[i].Cast == 0 || Entries[i].Caster == DomainNet.SelectedCaster))
 					return Entries[i];
 			}
 			return null;
@@ -90,29 +95,34 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 
 		public static bool IsDismembered(int npcIndex) => GetEntry(npcIndex) != null;
 
-		public static bool Trigger(NPC npc, Vector2 cutPointWorld, float cutAngle, int duration = DefaultDuration, int holdFrames = DefaultHoldFrames)
+		public static bool Trigger(NPC npc, Vector2 cutPointWorld, float cutAngle, int duration = DefaultDuration, int holdFrames = DefaultHoldFrames,
+			uint cast = 0, int caster = -1, uint generation = 0, int age = 0)
 		{
-			if (npc == null || !npc.active)
+			if (Main.dedServ || npc == null || !npc.active)
 				return false;
 
-			bool isBossOrMoving = npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || npc.realLife >= 0 || npc.type == NPCID.TargetDummy || !npc.noGravity || npc.velocity != Vector2.Zero;
+			bool isBossOrMoving = cast != 0 || npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || npc.realLife >= 0 || npc.type == NPCID.TargetDummy || !npc.noGravity || npc.velocity != Vector2.Zero;
 
-			DismemberEntry entry = GetEntry(npc.whoAmI);
-			if (entry == null || entry.NpcType != npc.type)
+			DismemberEntry entry = Entries.Find(entry => entry.NpcIndex == npc.whoAmI && entry.Cast == cast);
+			if (entry == null || entry.NpcType != npc.type || entry.Generation != generation)
 			{
 				if (entry != null)
 				{
-					Entries.Remove(entry);
+					RemoveEntry(entry);
 				}
 
 				entry = CreateEntry(npc, npc.Center, duration, holdFrames);
+				entry.Cast = cast;
+				entry.Caster = caster;
+				entry.Generation = generation;
+				entry.Timer = age;
 				entry.VisualOnly = isBossOrMoving;
 				entry.BehindTiles = npc.behindTiles;
 				Entries.Add(entry);
 			}
 			else
 			{
-				entry.Duration = Math.Max(entry.Duration, entry.Timer + duration);
+				entry.Duration = Math.Max(entry.Duration, entry.Timer + duration - age);
 				if (isBossOrMoving)
 				{
 					entry.VisualOnly = true;
@@ -121,7 +131,27 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 			}
 
 			AddCut(entry, cutPointWorld, cutAngle, holdFrames);
+			if (age > 0 && entry.Cuts.Count > 0)
+			{
+				DismemberCut cut = entry.Cuts[^1];
+				cut.Birth = entry.Timer - age;
+				entry.Cuts[^1] = cut;
+			}
 			return true;
+		}
+
+		internal static void RemoveCast(uint cast)
+		{
+			for (int i = Entries.Count - 1; i >= 0; i--)
+				if (Entries[i].Cast == cast)
+					RemoveEntry(Entries[i]);
+		}
+
+		private static void RemoveEntry(DismemberEntry entry)
+		{
+			if (SnapRTs.Remove(entry.Key, out RenderTarget2D target))
+				target?.SafeDispose();
+			Entries.Remove(entry);
 		}
 
 		public static void CollectGroup(NPC root, List<NPC> output)
@@ -446,19 +476,19 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 
 		public static RenderTarget2D EnsureSnapshotRT(GraphicsDevice gd, DismemberEntry entry)
 		{
-			if (SnapRTs.TryGetValue(entry.NpcIndex, out RenderTarget2D existing) && existing != null && !existing.IsDisposed)
+			if (SnapRTs.TryGetValue(entry.Key, out RenderTarget2D existing) && existing != null && !existing.IsDisposed)
 			{
 				if (existing.Width == entry.SnapWidth && existing.Height == entry.SnapHeight)
 					return existing;
 
 				existing.SafeDispose();
-				SnapRTs.Remove(entry.NpcIndex);
+				SnapRTs.Remove(entry.Key);
 			}
 
 			try
 			{
 				RenderTarget2D rt = new RenderTarget2D(gd, entry.SnapWidth, entry.SnapHeight, false, SurfaceFormat.Color, DepthFormat.None, 0, RenderTargetUsage.PreserveContents);
-				SnapRTs[entry.NpcIndex] = rt;
+				SnapRTs[entry.Key] = rt;
 				return rt;
 			}
 			catch
@@ -514,12 +544,13 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 				}
 
 				NPC npc = Main.npc[entry.NpcIndex];
-				if (!npc.active || npc.type != entry.NpcType || entry.Timer >= entry.Duration)
+				if (!npc.active || npc.type != entry.NpcType || entry.Timer >= entry.Duration
+					|| (entry.Cast != 0 && npc.GetGlobalNPC<CrimsonKnotGlobalNPC>().SpawnGeneration != entry.Generation))
 				{
-					if (SnapRTs.TryGetValue(entry.NpcIndex, out RenderTarget2D rt))
+					if (SnapRTs.TryGetValue(entry.Key, out RenderTarget2D rt))
 					{
 						rt?.SafeDispose();
-						SnapRTs.Remove(entry.NpcIndex);
+						SnapRTs.Remove(entry.Key);
 					}
 					Entries.RemoveAt(i);
 					continue;
@@ -541,6 +572,8 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 				}
 			}
 		}
+
+		public override void OnWorldUnload() => SnapBackAll();
 
 		public override void Unload()
 		{

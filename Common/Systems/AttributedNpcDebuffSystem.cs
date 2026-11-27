@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.Collections.Generic;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.Net.Sockets;
@@ -315,10 +316,10 @@ namespace WeepForTheDeparted.Common.Systems
 			if (Main.netMode == NetmodeID.MultiplayerClient || applyingProjectileReplica
 				|| projectile.trap || projectile.npcProj
 				|| projectile.hostile || !(projectile.friendly || projectile.minion || projectile.sentry)
-				|| (uint)projectile.owner >= Main.maxPlayers)
+				|| CasterProjectile.GetCaster(projectile) is not { } caster)
 				return EnterSource(null);
 
-			return EnterSource(Main.player[projectile.owner],
+			return EnterSource(caster,
 				projectile.ModProjectile is MirageWeftThread ? DebuffRewardSource.MirageWeft : DebuffRewardSource.Normal);
 		}
 
@@ -431,7 +432,10 @@ namespace WeepForTheDeparted.Common.Systems
 				&& ReferenceEquals(receive.Target.Npc, npc) && receive.Target.IsCurrent;
 			int damageDone = orig(npc, hit, fromNet, noPlayerInteraction);
 			if (matches && damageDone > 0)
+			{
 				receive.AcceptedHit = true;
+				receive.Key.Peer.Player.GetModPlayer<NaughtPlayer>().MarkE2CombatActivity(npc, damageDone);
+			}
 			return damageDone;
 		}
 

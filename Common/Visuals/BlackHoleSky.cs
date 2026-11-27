@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.GameContent;
 using Terraria.Graphics.Effects;
 using Terraria.ModLoader;
@@ -35,6 +36,6 @@ namespace WeepForTheDeparted.Common.Visuals
 		public override void Deactivate(params object[] args) => _isActive = false;
 		public override void Reset() { _isActive = false; _opacity = 0f; }
 		public override bool IsActive() => _isActive || _opacity > 0.001f;
-		public override float GetCloudAlpha() => 1f - _opacity;
+		public override float GetCloudAlpha() => DomainNet.ViewportInside(NihilityDomainSystem.DomainRevealOrigin) ? 1f - _opacity : 1f;
 	}
 }

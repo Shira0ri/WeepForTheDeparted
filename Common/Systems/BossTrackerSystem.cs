@@ -16,6 +16,7 @@ namespace WeepForTheDeparted.Common.Systems
 	{
 		public static HashSet<string> DefeatedBosses { get; private set; } = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 		public static bool DefeatedPostMoonLordBoss { get; private set; } = false;
+		private static bool worldDataDirty;
 
 		private static bool calamityStageFieldsInitialized = false;
 		private static FieldInfo downedProvidenceField;
@@ -47,6 +48,7 @@ namespace WeepForTheDeparted.Common.Systems
 		{
 			DefeatedBosses.Clear();
 			DefeatedPostMoonLordBoss = false;
+			worldDataDirty = false;
 		}
 
 		public static bool HasPostMoonLordContentMod =>
@@ -75,14 +77,11 @@ namespace WeepForTheDeparted.Common.Systems
 
 		public static void MarkPostMoonLordBossDefeated()
 		{
-			if (DefeatedPostMoonLordBoss)
+			if (Main.netMode == NetmodeID.MultiplayerClient || DefeatedPostMoonLordBoss)
 				return;
 
 			DefeatedPostMoonLordBoss = true;
-			if (Main.netMode == NetmodeID.Server)
-			{
-				NetMessage.SendData(MessageID.WorldData);
-			}
+			worldDataDirty = true;
 		}
 
 		private static bool HasAnyCalamityPostMoonLordBossDowned()
@@ -214,7 +213,7 @@ namespace WeepForTheDeparted.Common.Systems
 
 		public static void RegisterDefeatedBoss(NPC npc)
 		{
-			if (npc == null)
+			if (Main.netMode == NetmodeID.MultiplayerClient || npc == null)
 				return;
 
 			bool universal = WeepConfig.Instance?.UniversalBossScaling ?? false;
@@ -230,17 +229,86 @@ namespace WeepForTheDeparted.Common.Systems
 					return;
 			}
 
-			string key;
-			if (npc.ModNPC != null)
+			string key = npc.ModNPC != null
+				? NormalizeBossKey("Mod:" + npc.ModNPC.FullName)
+				: NormalizeBossKey("Vanilla:" + NPCID.Search.GetName(npc.type));
+			if (DefeatedBosses.Add(key))
+				worldDataDirty = true;
+		}
+
+		public override void PostUpdateEverything()
+		{
+			if (Main.netMode != NetmodeID.Server || !worldDataDirty)
+				return;
+			worldDataDirty = false;
+			NetMessage.SendData(MessageID.WorldData);
+		}
+
+		private static string NormalizeBossKey(string key)
+		{
+			if (key.StartsWith("Vanilla:", StringComparison.OrdinalIgnoreCase))
 			{
-				key = "Mod:" + npc.ModNPC.FullName;
-			}
-			else
-			{
-				key = "Vanilla:" + npc.TypeName;
+				string name = string.Concat(key[8..].Where(char.IsLetterOrDigit));
+				string canonical = name.ToLowerInvariant() switch
+				{
+					"eaterofworlds" or "eaterofworldshead" or "eaterofworldsbody" or "eaterofworldstail"
+						or "brainofcthulhu" => "EvilBoss",
+					"retinazer" or "spazmatism" or "thetwins" => "TheTwins",
+					"destroyer" or "destroyerbody" or "destroyertail" or "thedestroyerbody" or "thedestroyertail" => "TheDestroyer",
+					"wallofflesheye" => "WallOfFlesh",
+					"skeletronhead" => "Skeletron",
+					"golemhead" or "golemfistleft" or "golemfistright" => "Golem",
+					"cultistboss" => "LunaticCultist",
+					"hallowboss" => "EmpressOfLight",
+					"moonlordcore" or "moonlordhead" or "moonlordhand" => "MoonLord",
+					"pirateship" => "FlyingDutchman",
+					"martiansaucercore" or "martiansaucer" => "MartianSaucer",
+					"dd2darkmaget1" or "dd2darkmaget3" => "DarkMage",
+					"dd2ogret2" or "dd2ogret3" => "Ogre",
+					"dd2betsy" => "Betsy",
+					_ => name,
+				};
+				return "Vanilla:" + canonical;
 			}
 
-			DefeatedBosses.Add(key);
+			const string calamityPrefix = "Mod:CalamityMod/";
+			if (!key.StartsWith(calamityPrefix, StringComparison.OrdinalIgnoreCase))
+				return key;
+
+			string npc = key[calamityPrefix.Length..];
+			string knownFlag = npc switch
+			{
+				"DesertScourgeHead" => "desertScourge",
+				"GiantClam" => "clam",
+				"Crabulon" => "crabulon",
+				"HiveMind" => "hiveMind",
+				"PerforatorHive" => "perforator",
+				"SlimeGodCore" or "CrimulanPaladin" or "EbonianPaladin" => "slimeGod",
+				"Cryogen" => "cryogen",
+				"AquaticScourgeHead" => "aquaticScourge",
+				"BrimstoneElemental" => "brimstoneElemental",
+				"CalamitasClone" or "Cataclysm" or "Catastrophe" => "calamitasClone",
+				"Leviathan" or "Anahita" => "leviathan",
+				"AstrumAureus" => "astrageldon",
+				"PlaguebringerGoliath" => "plaguebringer",
+				"RavagerBody" => "scavenger",
+				"AstrumDeusHead" => "starGod",
+				"ProfanedGuardianCommander" or "ProfanedGuardianDefender" or "ProfanedGuardianHealer" => "guardians",
+				"Bumblefuck" or "Dragonfolly" => "dragonfolly",
+				"Providence" => "providence",
+				"CeaselessVoid" => "ceaselessVoid",
+				"StormWeaverHead" => "stormWeaver",
+				"Signus" => "signus",
+				"Polterghast" => "polterghast",
+				"OldDuke" => "boomerDuke",
+				"DevourerofGodsHead" => "DoG",
+				"Yharon" => "yharon",
+				"AresBody" or "ThanatosHead" or "Artemis" or "Apollo" => "exoMechs",
+				"SupremeCalamitas" => "calamitas",
+				"PrimordialWyrmHead" or "AdultEidolonWyrmHead" => "primordialWyrm",
+				_ => null,
+			};
+			return knownFlag == null ? key : "Calamity:downed" + knownFlag;
 		}
 
 		public static int GetTotalBossesDefeated()
@@ -263,7 +331,9 @@ namespace WeepForTheDeparted.Common.Systems
 			{
 				foreach (string key in DefeatedBosses)
 				{
-					uniqueBosses.Add(key);
+					if (includeCalamity || (!key.StartsWith("Calamity:", StringComparison.OrdinalIgnoreCase)
+						&& !key.StartsWith("Mod:CalamityMod/", StringComparison.OrdinalIgnoreCase)))
+						uniqueBosses.Add(key);
 				}
 			}
 
@@ -517,7 +587,7 @@ namespace WeepForTheDeparted.Common.Systems
 		{
 			if (tag.ContainsKey("DefeatedBosses"))
 			{
-				DefeatedBosses = new HashSet<string>(tag.GetList<string>("DefeatedBosses"), StringComparer.OrdinalIgnoreCase);
+				DefeatedBosses = new HashSet<string>(tag.GetList<string>("DefeatedBosses").Select(NormalizeBossKey), StringComparer.OrdinalIgnoreCase);
 			}
 
 			DefeatedPostMoonLordBoss = tag.ContainsKey("DefeatedPostMoonLordBoss") && tag.GetBool("DefeatedPostMoonLordBoss");
@@ -537,15 +607,21 @@ namespace WeepForTheDeparted.Common.Systems
 
 		public override void NetReceive(BinaryReader reader)
 		{
-			BitsByte flags = reader.ReadByte();
-			DefeatedPostMoonLordBoss = flags[0];
-
-			DefeatedBosses.Clear();
+			byte flags = reader.ReadByte();
 			int count = reader.ReadInt32();
+			if (flags > 1 || count < 0 || count > 4096)
+				throw new InvalidDataException("Invalid Weep boss progression payload.");
+
+			var keys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 			for (int i = 0; i < count; i++)
 			{
-				DefeatedBosses.Add(reader.ReadString());
+				string key = reader.ReadString();
+				if (string.IsNullOrEmpty(key) || key.Length > 512)
+					throw new InvalidDataException("Invalid Weep boss key.");
+				keys.Add(NormalizeBossKey(key));
 			}
+			DefeatedBosses = keys;
+			DefeatedPostMoonLordBoss = (flags & 1) != 0;
 		}
 	}
 }

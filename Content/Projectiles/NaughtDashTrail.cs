@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using InnoVault;
 using InnoVault.PRT;
@@ -5,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Content.Shaders;
@@ -12,7 +14,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles
 {
-	public class NaughtDashTrail : ModProjectile
+	public class NaughtDashTrail : WeepProjectile
 	{
 		public const int TrailLifetime = 22;
 
@@ -40,6 +42,19 @@ namespace WeepForTheDeparted.Content.Projectiles
 			endPos = end;
 			Projectile.Center = (start + end) * 0.5f;
 			initialized = true;
+		}
+
+		internal override void WriteState(BinaryWriter writer)
+		{
+			writer.WriteVector(startPos);
+			writer.WriteVector(endPos);
+		}
+
+		internal override void ReadState(BinaryReader reader, bool accepted)
+		{
+			Vector2 start = reader.ReadFiniteVector(), end = reader.ReadFiniteVector();
+			if (accepted)
+				InitTrail(start, end);
 		}
 
 		public override void AI()

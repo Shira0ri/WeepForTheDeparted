@@ -36,7 +36,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		public static void SpawnBeam(IEntitySource source, Vector2 fromPos, int targetWhoAmI)
 		{
-			if (Main.netMode == NetmodeID.Server)
+			if (Main.dedServ || Main.netMode == NetmodeID.Server)
 				return;
 
 			int idx = Projectile.NewProjectile(source, fromPos, Vector2.Zero, ModContent.ProjectileType<CrimsonKnotTransferBeam>(), 0, 0f, Main.myPlayer, targetWhoAmI);

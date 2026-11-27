@@ -3,16 +3,15 @@ using System.Collections.Generic;
 using InnoVault.PRT;
 using Microsoft.Xna.Framework;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.Audio;
 using Terraria.DataStructures;
-using Terraria.GameInput;
 using Terraria.ID;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Systems;
-using WeepForTheDeparted.Common.UI.NihilityLedger;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Buffs;
 using WeepForTheDeparted.Content.Items.Weapons;
@@ -145,200 +144,6 @@ namespace WeepForTheDeparted.Common.Players
 		private uint nextCloneSequence = 0;
 		public uint AllocateCloneSequence() => ++nextCloneSequence;
 
-		// Ultimate 3D choreography damped cinematic camera, dynamic zoom, & offscreen warped player state
-		public bool UltCameraLocked { get; private set; }
-		public Vector2 UltLockedScreenPos => ClampScreenPosition(ultCamCurrentScreenPos);
-		public Vector2 UltBaseAnchorScreenPos => ultBaseAnchorScreenPos;
-		public Vector2 UltCameraVelocity => ultCamVelocity;
-		public Vector2 UltCameraRecoil { get; private set; }
-		public float UltCameraZoom { get; private set; } = 1f;
-		public float UltCameraVignetteIntensity { get; private set; }
-
-		private Vector2 ultBaseAnchorScreenPos;
-		private Vector2 ultCamCurrentScreenPos;
-		private Vector2 ultCamDesiredScreenPos;
-		private Vector2 ultCamVelocity;
-		private float ultCamStiffness = 7.5f;
-		private float ultCamDesiredZoom = 1f;
-		private float ultCamZoomVel = 0f;
-		private float ultCamZoomStiffness = 6.5f;
-		private float ultCamDesiredVignette = 0f;
-		private Vector2 ultReleaseStartScreenPos;
-		private float ultReleaseStartZoom = 1f;
-		private float ultReleaseStartVignette = 0f;
-		private int ultCameraReleaseTicks = 0;
-		private int ultCameraReleaseDuration = 18;
-		private ulong lastUltCameraTick = ulong.MaxValue;
-
-		public bool IsUltVisualActive { get; set; }
-		public int ActiveUltProjIndex { get; set; } = -1;
-
-		internal Content.Projectiles.SlashedDreamUltimate FindActiveUltimate()
-		{
-			if (ActiveUltProjIndex >= 0 && ActiveUltProjIndex < Main.maxProjectiles)
-			{
-				Projectile cached = Main.projectile[ActiveUltProjIndex];
-				if (cached.active && cached.ModProjectile is Content.Projectiles.SlashedDreamUltimate cachedUlt && cachedUlt.Owner == Player)
-					return cachedUlt;
-			}
-
-			int ultType = ModContent.ProjectileType<Content.Projectiles.SlashedDreamUltimate>();
-			for (int i = 0; i < Main.maxProjectiles; i++)
-			{
-				Projectile p = Main.projectile[i];
-				if (p.active && p.type == ultType && p.ModProjectile is Content.Projectiles.SlashedDreamUltimate scannedUlt && scannedUlt.Owner == Player)
-				{
-					ActiveUltProjIndex = i;
-					return scannedUlt;
-				}
-			}
-
-			return null;
-		}
-
-		public static Vector2 ClampScreenPosition(Vector2 pos)
-		{
-			float maxX = Math.Max(0f, Main.maxTilesX * 16f - Main.screenWidth);
-			float maxY = Math.Max(0f, Main.maxTilesY * 16f - Main.screenHeight);
-			return new Vector2(MathHelper.Clamp(pos.X, 0f, maxX), MathHelper.Clamp(pos.Y, 0f, maxY));
-		}
-
-		public void BeginUltCamera(Vector2 initialScreenPos, Vector2 baseAnchorScreenPos)
-		{
-			Ult3DRenderHandle.ResetSessionHealth();
-			UltCameraLocked = true;
-			ultBaseAnchorScreenPos = ClampScreenPosition(baseAnchorScreenPos);
-			ultCamCurrentScreenPos = ClampScreenPosition(initialScreenPos);
-			ultCamDesiredScreenPos = ultBaseAnchorScreenPos;
-			ultCamVelocity = Vector2.Zero;
-			ultCamStiffness = 6.2f;
-			UltCameraRecoil = Vector2.Zero;
-			UltCameraZoom = 1f;
-			ultCamDesiredZoom = 1.04f;
-			ultCamZoomVel = 0f;
-			ultCamZoomStiffness = 5.5f;
-			UltCameraVignetteIntensity = 0f;
-			ultCamDesiredVignette = 0.28f;
-			ultCameraReleaseTicks = 0;
-			lastUltCameraTick = Main.GameUpdateCount;
-		}
-
-		public void SetUltCameraTarget(
-			Vector2 desiredScreenPos,
-			float posStiffness,
-			float desiredZoom,
-			float zoomStiffness,
-			float desiredVignette)
-		{
-			ultCamDesiredScreenPos = ClampScreenPosition(desiredScreenPos);
-			ultCamStiffness = MathHelper.Clamp(posStiffness, 2.5f, 16f);
-			ultCamDesiredZoom = MathHelper.Clamp(desiredZoom, 0.95f, 1.09f);
-			ultCamZoomStiffness = MathHelper.Clamp(zoomStiffness, 2.5f, 16f);
-			ultCamDesiredVignette = MathHelper.Clamp(desiredVignette, 0f, 1f);
-		}
-
-		public void UpdateUltBaseAnchor(Vector2 baseAnchorScreenPos)
-		{
-			ultBaseAnchorScreenPos = ClampScreenPosition(baseAnchorScreenPos);
-		}
-
-		public void PunchUltCameraZoom(float zoomVelocityKick, float immediateDelta = 0f)
-		{
-			UltCameraZoom = MathHelper.Clamp(UltCameraZoom + immediateDelta, 0.94f, 1.10f);
-			ultCamZoomVel += zoomVelocityKick;
-		}
-
-		public void LockUltCamera(Vector2 screenPos)
-		{
-			BeginUltCamera(screenPos, screenPos);
-		}
-
-		public void AddUltCameraRecoil(Vector2 impulse)
-		{
-			UltCameraRecoil += impulse;
-			if (UltCameraRecoil.LengthSquared() > 34f * 34f)
-			{
-				UltCameraRecoil = Vector2.Normalize(UltCameraRecoil) * 34f;
-			}
-		}
-
-		private static Vector2 StepCriticallyDampedSpring(Vector2 current, ref Vector2 velocity, Vector2 target, float omega, float dt)
-		{
-			float f = 1f + 2f * dt * omega;
-			float oo = omega * omega;
-			float hoo = dt * oo;
-			float hhoo = dt * hoo;
-			float detInv = 1f / (f + hhoo);
-			Vector2 nextPos = (f * current + dt * velocity + hhoo * target) * detInv;
-			velocity = (velocity + hoo * (target - current)) * detInv;
-			return nextPos;
-		}
-
-		private static float StepCriticallyDampedSpring(float current, ref float velocity, float target, float omega, float dt)
-		{
-			float f = 1f + 2f * dt * omega;
-			float oo = omega * omega;
-			float hoo = dt * oo;
-			float hhoo = dt * hoo;
-			float detInv = 1f / (f + hhoo);
-			float nextVal = (f * current + dt * velocity + hhoo * target) * detInv;
-			velocity = (velocity + hoo * (target - current)) * detInv;
-			return nextVal;
-		}
-
-		public void ReleaseUltCamera(bool immediate = false)
-		{
-			if (immediate || !UltCameraLocked)
-			{
-				UltCameraLocked = false;
-				UltCameraRecoil = Vector2.Zero;
-				ultCamVelocity = Vector2.Zero;
-				ultCamZoomVel = 0f;
-				UltCameraZoom = 1f;
-				ultCamDesiredZoom = 1f;
-				UltCameraVignetteIntensity = 0f;
-				ultCamDesiredVignette = 0f;
-				ultCameraReleaseTicks = 0;
-				return;
-			}
-
-			ultReleaseStartScreenPos = ClampScreenPosition(ultCamCurrentScreenPos + UltCameraRecoil);
-			ultReleaseStartZoom = UltCameraZoom;
-			ultReleaseStartVignette = UltCameraVignetteIntensity;
-			UltCameraLocked = false;
-			UltCameraRecoil = Vector2.Zero;
-			ultCamVelocity = Vector2.Zero;
-			ultCamZoomVel = 0f;
-			ultCameraReleaseDuration = 18;
-			ultCameraReleaseTicks = ultCameraReleaseDuration;
-			lastUltCameraTick = Main.GameUpdateCount;
-		}
-
-		public void ResetUltVisualAndCameraState(bool immediateCamera = true)
-		{
-			IsUltVisualActive = false;
-			ActiveUltProjIndex = -1;
-			ReleaseUltCamera(immediateCamera);
-		}
-
-		public static bool IsAnyFleetingStepSlowActive()
-		{
-			if (Main.netMode == NetmodeID.SinglePlayer)
-			{
-				Player p = Main.LocalPlayer;
-				return p != null && p.active && !p.dead && p.TryGetModPlayer<NaughtPlayer>(out var np) && np.IsFleetingStepSlowActive;
-			}
-
-			for (int i = 0; i < Main.maxPlayers; i++)
-			{
-				Player p = Main.player[i];
-				if (p != null && p.active && !p.dead && p.TryGetModPlayer<NaughtPlayer>(out var np) && np.IsFleetingStepSlowActive)
-					return true;
-			}
-
-			return false;
-		}
-
 		public delegate void HitModifierCallback(ref NPC.HitModifiers modifiers);
 
 		public bool IsNaughtEquipped => Player.HeldItem?.type == ModContent.ItemType<Naught>();
@@ -354,7 +159,7 @@ namespace WeepForTheDeparted.Common.Players
 			if (Player.HeldItem != null && !Player.HeldItem.IsAir && Player.HeldItem.type == naughtType)
 				return true;
 
-			if (Player.whoAmI == Main.myPlayer && Main.mouseItem != null && !Main.mouseItem.IsAir && Main.mouseItem.type == naughtType)
+			if (!Main.dedServ && Player.whoAmI == Main.myPlayer && Main.mouseItem != null && !Main.mouseItem.IsAir && Main.mouseItem.type == naughtType)
 				return true;
 
 			if (Player.inventory != null)
@@ -391,19 +196,25 @@ namespace WeepForTheDeparted.Common.Players
 		/// Resolves the player's Naught item instance (HeldItem -> cursor/inventory -> cached -> default fallback)
 		/// so lingering clones and projectiles preserve prefix and boss-scaling stats even during brief weapon swaps.
 		/// </summary>
+		private void RememberNaught(Item item)
+		{
+			if (lastKnownNaughtItem == null || lastKnownNaughtItem.prefix != item.prefix || lastKnownNaughtItem.damage != item.damage)
+				lastKnownNaughtItem = item.Clone();
+		}
+
 		public Item ResolveNaughtItem()
 		{
 			int naughtType = ModContent.ItemType<Naught>();
 
 			if (Player.HeldItem != null && !Player.HeldItem.IsAir && Player.HeldItem.type == naughtType)
 			{
-				lastKnownNaughtItem = Player.HeldItem;
+				RememberNaught(Player.HeldItem);
 				return Player.HeldItem;
 			}
 
-			if (Player.whoAmI == Main.myPlayer && Main.mouseItem != null && !Main.mouseItem.IsAir && Main.mouseItem.type == naughtType)
+			if (!Main.dedServ && Player.whoAmI == Main.myPlayer && Main.mouseItem != null && !Main.mouseItem.IsAir && Main.mouseItem.type == naughtType)
 			{
-				lastKnownNaughtItem = Main.mouseItem;
+				RememberNaught(Main.mouseItem);
 				return Main.mouseItem;
 			}
 
@@ -414,7 +225,7 @@ namespace WeepForTheDeparted.Common.Players
 					Item inv = Player.inventory[i];
 					if (inv != null && !inv.IsAir && inv.type == naughtType)
 					{
-						lastKnownNaughtItem = inv;
+						RememberNaught(inv);
 						return inv;
 					}
 				}
@@ -516,6 +327,9 @@ namespace WeepForTheDeparted.Common.Players
 
 		public override void OnEnterWorld()
 		{
+			if (Main.netMode == NetmodeID.MultiplayerClient)
+				preferredLoadout ??= CaptureLoadout();
+			SlashedDream = OverflowDream = 0;
 			ResetUltVisualAndCameraState(immediateCamera: true);
 			ClearPendingCycleVolley();
 			LastCloneCycleFrame = -1;
@@ -541,7 +355,7 @@ namespace WeepForTheDeparted.Common.Players
 			e2PassiveDreamTimer = 0;
 			prevStatLife = Player.statLife;
 
-			if (Player.whoAmI == Main.myPlayer && HasRedOniTrace)
+			if (WeepNet.Authority && HasRedOniTrace)
 			{
 				TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
 			}
@@ -571,7 +385,7 @@ namespace WeepForTheDeparted.Common.Players
 			e2PassiveDreamTimer = 0;
 			prevStatLife = Player.statLife;
 
-			if (Player.whoAmI == Main.myPlayer && HasRedOniTrace)
+			if (WeepNet.Authority && HasRedOniTrace)
 			{
 				TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
 			}
@@ -584,46 +398,20 @@ namespace WeepForTheDeparted.Common.Players
 
 		public override void PlayerDisconnect()
 		{
+			if (Main.netMode == NetmodeID.Server)
+				DomainNet.Remove(this);
+			ResetNetworkState();
+			preferredLoadout = null;
+			SlashedDream = OverflowDream = 0;
+			FleetingStepSlowTimer = 0;
+			ClearPendingThunderBarrage();
+			ClearPendingCycleVolley();
 			ResetUltVisualAndCameraState(immediateCamera: true);
 			debuffCooldowns.Clear();
 			DebuffSession++;
 			MirageWeftDebuffReadyAt = 0;
 			thunderBarrageId = 0;
 			LastRewardedThunderBarrage = 0;
-		}
-
-		public override void ModifyScreenPosition()
-		{
-			if (Main.dedServ || Main.gameMenu || Player.whoAmI != Main.myPlayer)
-				return;
-
-			if (UltCameraLocked)
-			{
-				Main.screenPosition = ClampScreenPosition(ultCamCurrentScreenPos + UltCameraRecoil);
-			}
-			else if (ultCameraReleaseTicks > 0)
-			{
-				if (lastUltCameraTick != Main.GameUpdateCount && !Main.gamePaused)
-				{
-					lastUltCameraTick = Main.GameUpdateCount;
-					ultCameraReleaseTicks--;
-					float releaseProg = 1f - (ultCameraReleaseTicks / (float)Math.Max(1, ultCameraReleaseDuration));
-					float releaseEase = Ult3DProjection.EaseOutCubic(releaseProg);
-					UltCameraZoom = MathHelper.Lerp(ultReleaseStartZoom, 1f, releaseEase);
-					UltCameraVignetteIntensity = MathHelper.Lerp(ultReleaseStartVignette, 0f, releaseEase);
-				}
-
-				float progress = 1f - (ultCameraReleaseTicks / (float)Math.Max(1, ultCameraReleaseDuration));
-				float eased = Ult3DProjection.EaseOutCubic(progress);
-				Vector2 blended = Vector2.Lerp(ultReleaseStartScreenPos, Main.screenPosition, eased);
-				Main.screenPosition = ClampScreenPosition(blended);
-
-				if (ultCameraReleaseTicks <= 0)
-				{
-					UltCameraZoom = 1f;
-					UltCameraVignetteIntensity = 0f;
-				}
-			}
 		}
 
 		public void StartUltimateRecastCooldown()
@@ -656,7 +444,7 @@ namespace WeepForTheDeparted.Common.Players
 		/// </summary>
 		public void TryTriggerRedOniOpener(bool applyKnots = true)
 		{
-			if (Player.whoAmI != Main.myPlayer || Main.netMode == NetmodeID.Server || !HasRedOniTrace)
+			if (!WeepNet.Authority || !HasRedOniTrace)
 				return;
 
 			int floor = WeepBalance.Active.RedOniOpenerFloor;
@@ -676,7 +464,7 @@ namespace WeepForTheDeparted.Common.Players
 					int toAdd = Math.Max(0, floor - knotData.CrimsonKnotStacks);
 					if (toAdd > 0)
 					{
-						CrimsonKnotGlobalNPC.AddKnot(target, toAdd, target.Center);
+						CrimsonKnotGlobalNPC.AddKnot(target, toAdd, target.Center, this);
 						CrimsonKnotTransferBeam.SpawnBeam(Player.GetSource_FromThis(), Player.MountedCenter, target.whoAmI);
 						appliedKnots = true;
 					}
@@ -692,7 +480,7 @@ namespace WeepForTheDeparted.Common.Players
 		public override void SetControls()
 		{
 			// Completely freeze the player in place during the Ultimate!
-			if (Player.ownedProjectileCounts[ModContent.ProjectileType<SlashedDreamUltimate>()] > 0)
+			if (IsInUltimate)
 			{
 				Player.controlLeft = false;
 				Player.controlRight = false;
@@ -703,21 +491,17 @@ namespace WeepForTheDeparted.Common.Players
 				Player.controlMount = false;
 				Player.controlUseItem = false;
 				Player.controlUseTile = false;
+				Player.controlThrow = false;
+				Player.HotbarOffset = 0;
+				Player.changeItem = -1;
 			}
 
-			if (Player.whoAmI == Main.myPlayer
-				&& NihilityLedgerUI.Instance != null
-				&& NihilityLedgerUI.Instance.IsOpen)
-			{
-				Main.playerInventory = false;
-				Player.releaseInventory = false;
-				Player.controlInv = false;
-				Player.controlUseItem = false;
-				Player.controlUseTile = false;
-			}
+			ApplyLedgerInputBlock();
 		}
 
-		public bool IsInUltimate => Player.ownedProjectileCounts[ModContent.ProjectileType<SlashedDreamUltimate>()] > 0;
+		public bool IsInUltimate => Main.netMode == NetmodeID.MultiplayerClient
+			? replicaUltimate || CasterProjectile.Find<SlashedDreamUltimate>(Player.whoAmI) != null
+			: CasterProjectile.Find<SlashedDreamUltimate>(Player.whoAmI) != null;
 
 		public override bool ImmuneTo(PlayerDeathReason damageSource, int cooldownCounter, bool dodgeable)
 		{
@@ -743,12 +527,16 @@ namespace WeepForTheDeparted.Common.Players
 
 		private int GetRainleafThresholdHp() => Math.Max(1, (int)(Player.statLifeMax2 * WeepBalance.Active.RainleafLethalHpRatio));
 
+		private int rainleafRescueFloor;
+
 		private void TriggerVoidPhasing()
 		{
 			VoidPhasingTimer = VoidPhasingDuration;
 			VoidPhasingCooldown = VoidPhasingCooldownDuration;
 			AddSlashedDream(WeepBalance.Active.RainleafDreamGrant);
 			Player.AddBuff(ModContent.BuffType<RainleafCooldownBuff>(), VoidPhasingCooldown);
+			if (Main.netMode == NetmodeID.Server)
+				DomainNet.SendCue(this, 25, Player.Center, variant: 1);
 
 			if (!Main.dedServ)
 			{
@@ -799,7 +587,7 @@ namespace WeepForTheDeparted.Common.Players
 			}
 
 			// Rainleaf Phasing: Trigger Void Phasing when incoming damage drops HP to or below 25% max HP
-			if (HasRainleafPhasing && VoidPhasingCooldown <= 0)
+			if (Main.netMode != NetmodeID.Server && HasRainleafPhasing && VoidPhasingCooldown <= 0)
 			{
 				modifiers.ModifyHurtInfo += (ref Player.HurtInfo info) =>
 				{
@@ -830,6 +618,17 @@ namespace WeepForTheDeparted.Common.Players
 			if (info.Damage > 0)
 			{
 				e2CombatActivityTimer = E2CombatTimeoutTicks;
+				if (Main.netMode == NetmodeID.Server)
+				{
+					ResetStillWaterOnDamage();
+					int after = Player.statLife - info.Damage;
+					if (!IsInUltimate && HasRainleafPhasing && VoidPhasingCooldown <= 0 && after <= GetRainleafThresholdHp())
+					{
+						if (after <= 0)
+							rainleafRescueFloor = GetRainleafThresholdHp();
+						TriggerVoidPhasing();
+					}
+				}
 			}
 		}
 
@@ -840,6 +639,7 @@ namespace WeepForTheDeparted.Common.Players
 				if (Player.statLife <= 0)
 				{
 					Player.statLife = VoidPhasingTimer > 0 ? GetRainleafThresholdHp() : 1;
+					if (Main.netMode == NetmodeID.Server) SendVitals(1, 0);
 				}
 				return false;
 			}
@@ -853,6 +653,7 @@ namespace WeepForTheDeparted.Common.Players
 					Player.statLife = thresholdHp;
 				}
 				TriggerVoidPhasing();
+				if (Main.netMode == NetmodeID.Server) SendVitals(1, 0);
 				return false;
 			}
 
@@ -872,6 +673,7 @@ namespace WeepForTheDeparted.Common.Players
 
 		public override void PreUpdateMovement()
 		{
+			PredictDash();
 			// Eliminate all velocity and gravity during the Ultimate
 			if (IsInUltimate)
 			{
@@ -882,31 +684,18 @@ namespace WeepForTheDeparted.Common.Players
 
 		public override void PostUpdate()
 		{
-			if (!Main.gamePaused)
+			UpdateClientPresentation();
+			if (Main.netMode == NetmodeID.Server && rainleafRescueFloor > 0)
 			{
-				if (UltCameraRecoil.LengthSquared() > 0.01f)
-				{
-					UltCameraRecoil *= 0.80f;
-					if (UltCameraRecoil.LengthSquared() < 0.04f)
-						UltCameraRecoil = Vector2.Zero;
-				}
-
-				if (UltCameraLocked)
-				{
-					const float dt = 1f / 60f;
-					ultCamCurrentScreenPos = ClampScreenPosition(
-						StepCriticallyDampedSpring(ultCamCurrentScreenPos, ref ultCamVelocity, ultCamDesiredScreenPos, ultCamStiffness, dt));
-					UltCameraZoom = MathHelper.Clamp(
-						StepCriticallyDampedSpring(UltCameraZoom, ref ultCamZoomVel, ultCamDesiredZoom, ultCamZoomStiffness, dt),
-						0.94f,
-						1.10f);
-					UltCameraVignetteIntensity = MathHelper.Lerp(UltCameraVignetteIntensity, ultCamDesiredVignette, 0.14f);
-				}
+				Player.statLife = Math.Max(Player.statLife, rainleafRescueFloor);
+				rainleafRescueFloor = 0;
+				SendVitals(1, 0);
 			}
 
-			if (!IsInUltimate && (IsUltVisualActive || UltCameraLocked || ActiveUltProjIndex >= 0))
+			if (!WeepNet.Authority)
 			{
-				ResetUltVisualAndCameraState(immediateCamera: false);
+				TickReplicaTimers();
+				return;
 			}
 
 			if (!WorldFreezeSystem.IsActive)
@@ -1073,7 +862,8 @@ namespace WeepForTheDeparted.Common.Players
 			}
 			else if (FleetingStepSlowTimer > 0 && !WorldFreezeSystem.IsActive)
 			{
-				FleetingStepSlowTimer--;
+				if (--FleetingStepSlowTimer == 0)
+					GlobalProjectiles.FleetingStepSystem.WindowExpired();
 
 				if (!Main.dedServ && Player.whoAmI == Main.myPlayer && FleetingStepSlowTimer % 8 == 0)
 				{
@@ -1137,7 +927,7 @@ namespace WeepForTheDeparted.Common.Players
 			{
 				marionetteCycleTimer = 0;
 			}
-			else if (Player.whoAmI == Main.myPlayer)
+			else
 			{
 				int activeClones = 0;
 				uint latestSeq = 0;
@@ -1146,7 +936,7 @@ namespace WeepForTheDeparted.Common.Players
 				for (int i = 0; i < Main.maxProjectiles; i++)
 				{
 					Projectile p = Main.projectile[i];
-					if (p.active && p.owner == Player.whoAmI && p.type == cloneType && p.ModProjectile is NaughtClone clone)
+					if (p.active && CasterProjectile.Slot(p) == Player.whoAmI && p.type == cloneType && p.ModProjectile is NaughtClone clone)
 					{
 						activeClones++;
 						if (clone.SpawnSequence >= latestSeq)
@@ -1180,7 +970,7 @@ namespace WeepForTheDeparted.Common.Players
 			}
 			else
 			{
-				if (pendingCycleSlashes > 0 && !WorldFreezeSystem.IsActive && Player.whoAmI == Main.myPlayer)
+				if (pendingCycleSlashes > 0 && !WorldFreezeSystem.IsActive)
 				{
 					if (cycleSlashCooldown > 0)
 						cycleSlashCooldown--;
@@ -1189,7 +979,7 @@ namespace WeepForTheDeparted.Common.Players
 						TryDispatchNextCycleSlash();
 				}
 
-				if (pendingThunderBolts > 0 && !WorldFreezeSystem.IsActive && Player.whoAmI == Main.myPlayer)
+				if (pendingThunderBolts > 0 && !WorldFreezeSystem.IsActive)
 				{
 					if (thunderBoltCooldown > 0)
 						thunderBoltCooldown--;
@@ -1225,9 +1015,10 @@ namespace WeepForTheDeparted.Common.Players
 					if (e2PassiveDreamTimer >= E2SlashedDreamInterval)
 					{
 						e2PassiveDreamTimer = 0;
-						if (Player.whoAmI == Main.myPlayer)
 						{
 							AddSlashedDream(1);
+							if (Main.netMode == NetmodeID.Server)
+								DomainNet.SendCue(this, 31, Player.Center, value: 1);
 							if (!Main.dedServ)
 							{
 								SoundEngine.PlaySound(SoundID.Item29 with { Pitch = 0.3f, Volume = 0.35f }, Player.MountedCenter);
@@ -1260,7 +1051,7 @@ namespace WeepForTheDeparted.Common.Players
 			return false;
 		}
 
-		private void MarkE2CombatActivity(NPC target, int damageDone)
+		internal void MarkE2CombatActivity(NPC target, int damageDone)
 		{
 			if (damageDone <= 0)
 				return;
@@ -1271,41 +1062,17 @@ namespace WeepForTheDeparted.Common.Players
 			e2CombatActivityTimer = E2CombatTimeoutTicks;
 		}
 
-		public override void ProcessTriggers(TriggersSet triggersSet)
-		{
-			if (WeepKeybinds.DomainKeybind != null && WeepKeybinds.DomainKeybind.JustPressed)
-			{
-				ToggleDomain();
-			}
-
-			if (WeepKeybinds.UltimateKeybind != null && WeepKeybinds.UltimateKeybind.JustPressed)
-			{
-				// If ultimate is not running, attempt to start it
-				if (Player.ownedProjectileCounts[ModContent.ProjectileType<SlashedDreamUltimate>()] == 0)
-				{
-					TryActivateUltimate();
-				}
-			}
-
-			if (WeepKeybinds.LedgerKeybind != null && WeepKeybinds.LedgerKeybind.JustPressed)
-			{
-				ToggleLedgerUI();
-			}
-		}
-
-		public void ToggleLedgerUI()
-		{
-			if (NihilityLedgerUI.Instance == null)
-				return;
-
-			if (NihilityLedgerUI.Instance.IsOpen)
-				NihilityLedgerUI.Instance.Close();
-			else
-				NihilityLedgerUI.Instance.Open();
-		}
-
 		public override void SaveData(TagCompound tag)
 		{
+			if (preferredLoadout is { } preferences)
+			{
+				tag["EquippedCharms"] = new List<string> { CharmOrder[0][preferences.Soul], CharmOrder[1][preferences.Tide], CharmOrder[2][preferences.Ruin] };
+				var enabled = new List<bool>(EidolonCount);
+				for (int i = 0; i < EidolonCount; i++) enabled.Add((preferences.Eidolons & (1 << i)) != 0);
+				tag["EnabledEidolons"] = enabled;
+				return;
+			}
+
 			if (EquippedCharms != null)
 			{
 				tag["EquippedCharms"] = new List<string>(EquippedCharms);
@@ -1344,16 +1111,23 @@ namespace WeepForTheDeparted.Common.Players
 
 		public void ToggleDomain()
 		{
-			if (Player.whoAmI != Main.myPlayer || !Player.active || Player.dead || Player.ghost)
+			if (!WeepNet.Authority || !Player.active || Player.dead || Player.ghost)
 				return;
 
 			if (!IsNaughtEquipped)
 				return;
 
+			if (Main.netMode == NetmodeID.Server)
+			{
+				if (!IsInUltimate)
+					DomainNet.Toggle(this);
+				return;
+			}
+
 			if (NihilityDomainSystem.IsDomainActive)
 			{
 				// Do not close domain during active ultimate execution
-				if (Player.ownedProjectileCounts[ModContent.ProjectileType<SlashedDreamUltimate>()] > 0)
+				if (IsInUltimate)
 					return;
 
 				// If already in closing reverse wave, re-triggering re-opens the domain
@@ -1379,7 +1153,7 @@ namespace WeepForTheDeparted.Common.Players
 
 		public bool TryActivateUltimate()
 		{
-			if (Player.whoAmI != Main.myPlayer)
+			if (!WeepNet.Authority)
 				return false;
 
 			if (!Player.active || Player.dead || Player.ghost || Player.CCed)
@@ -1389,7 +1163,7 @@ namespace WeepForTheDeparted.Common.Players
 				return false;
 
 			// Ultimate is strictly restricted to being cast inside the Nihility Domain!
-			if (!NihilityDomainSystem.IsDomainActive)
+			if (!(Main.netMode == NetmodeID.SinglePlayer ? NihilityDomainSystem.IsDomainActive : DomainNet.CanCast(Player.whoAmI)))
 			{
 				return false;
 			}
@@ -1399,23 +1173,24 @@ namespace WeepForTheDeparted.Common.Players
 				return false;
 			}
 
-			if (Player.ownedProjectileCounts[ModContent.ProjectileType<SlashedDreamUltimate>()] > 0)
+			if (IsInUltimate)
 				return false;
 
 			// Spawn Ultimate execution projectile
 			int damage = GetNaughtDamage();
 			float knockback = 8f;
-			int projIdx = Projectile.NewProjectile(Player.GetSource_FromThis(), Player.MountedCenter, Vector2.Zero, ModContent.ProjectileType<SlashedDreamUltimate>(), damage, knockback, Player.whoAmI);
+			int projIdx = CasterProjectile.Spawn(Player.GetSource_FromThis(), Player.MountedCenter, Vector2.Zero, ModContent.ProjectileType<SlashedDreamUltimate>(), damage, knockback, Player.whoAmI);
 			if (projIdx >= 0 && projIdx < Main.maxProjectiles)
 			{
 				Main.projectile[projIdx].CritChance = GetNaughtCritChance();
+				return true;
 			}
-			return true;
+			return false;
 		}
 
 		public void AddSlashedDream(int amount = 1)
 		{
-			if (amount <= 0)
+			if (!WeepNet.Authority || amount <= 0)
 				return;
 
 			int prevDream = SlashedDream;
@@ -1508,7 +1283,7 @@ namespace WeepForTheDeparted.Common.Players
 
 			Vector2 strikePos = baseOrigin + new Vector2(Main.rand.NextFloat(-68f, 68f), Main.rand.NextFloat(-24f, 24f));
 			int boltDamage = GetNaughtDamage(WeepBalance.Active.ThunderCoreBoltMult);
-			int boltIdx = Projectile.NewProjectile(Player.GetSource_FromThis(), strikePos, Vector2.Zero,
+			int boltIdx = CasterProjectile.Spawn(Player.GetSource_FromThis(), strikePos, Vector2.Zero,
 				ModContent.ProjectileType<ThunderCoreBolt>(), boltDamage, 4f, Player.whoAmI, ai0: thunderBarrageId);
 			if (boltIdx >= 0 && boltIdx < Main.maxProjectiles && Main.projectile[boltIdx].ModProjectile is ThunderCoreBolt bolt)
 			{
@@ -1536,7 +1311,7 @@ namespace WeepForTheDeparted.Common.Players
 			if (knotTarget != null)
 			{
 				int knotStacks = 1 + (HasNamelessDecoy ? 1 : 0);
-				CrimsonKnotGlobalNPC.AddKnot(knotTarget, knotStacks, knotTarget.Center);
+				CrimsonKnotGlobalNPC.AddKnot(knotTarget, knotStacks, knotTarget.Center, this);
 
 				// Spawn tether beam from clone to enemy
 				CrimsonKnotTransferBeam.SpawnBeam(Player.GetSource_FromThis(), clonePosition, knotTarget.whoAmI);
@@ -1554,7 +1329,7 @@ namespace WeepForTheDeparted.Common.Players
 			{
 				QueueCycleSlashVolley(totalSlashes, slashTarget.whoAmI);
 
-				if (!WorldFreezeSystem.IsActive && Player.whoAmI == Main.myPlayer)
+				if (!WorldFreezeSystem.IsActive && WeepNet.Authority)
 				{
 					TryDispatchNextCycleSlash();
 				}
@@ -1841,14 +1616,15 @@ namespace WeepForTheDeparted.Common.Players
 
 		public void TryApplyTideHitDebuffs(NPC target)
 		{
+			if (!WeepNet.Authority)
+				return;
 			TryApplyAbyssGripDebuff(target);
 			TryApplyWitheredRiverDebuff(target);
 		}
 
 		public void TryApplyAbyssGripDebuff(NPC target)
 		{
-			if (!HasAbyssGrip || !CrimsonKnotGlobalNPC.IsDebuffTarget(target)
-				|| (Main.netMode == NetmodeID.MultiplayerClient && Player.whoAmI != Main.myPlayer))
+			if (!WeepNet.Authority || !HasAbyssGrip || !CrimsonKnotGlobalNPC.IsDebuffTarget(target))
 				return;
 
 			NPC anchor = CrimsonKnotGlobalNPC.ResolveKnotAnchor(target) ?? target;
@@ -1857,8 +1633,7 @@ namespace WeepForTheDeparted.Common.Players
 
 		public void TryApplyWitheredRiverDebuff(NPC target)
 		{
-			if (!HasWitheredRiver || !CrimsonKnotGlobalNPC.IsDebuffTarget(target)
-				|| (Main.netMode == NetmodeID.MultiplayerClient && Player.whoAmI != Main.myPlayer))
+			if (!WeepNet.Authority || !HasWitheredRiver || !CrimsonKnotGlobalNPC.IsDebuffTarget(target))
 				return;
 
 			NPC anchor = CrimsonKnotGlobalNPC.ResolveKnotAnchor(target) ?? target;
@@ -2001,7 +1776,7 @@ namespace WeepForTheDeparted.Common.Players
 			bool isAnyUlt = isTrueUlt || isE6InheritedUlt;
 
 			// E4 (Shrine in Flame): +8% Ultimate damage inside Nihility Domain (full 1.08x on both true Ult & E6-inherited strikes)
-			if (HasEidolon4 && isAnyUlt && NihilityDomainSystem.IsPositionInsideDomain(target.Center))
+			if (HasEidolon4 && isAnyUlt && (Main.netMode == NetmodeID.SinglePlayer ? NihilityDomainSystem.IsPositionInsideDomain(target.Center) : DomainNet.Contains(Player.whoAmI, target.Center)))
 			{
 				modifiers.FinalDamage *= 1.08f;
 			}
@@ -2070,7 +1845,8 @@ namespace WeepForTheDeparted.Common.Players
 			Projectile sourceProj = null,
 			HitModifierCallback modifyHit = null,
 			bool noPlayerInteraction = false,
-			bool isUltimate = false)
+			bool isUltimate = false,
+			bool nativeProjectileHit = false)
 		{
 			if (target == null || !target.active || target.friendly || damage <= 0)
 				return 0;
@@ -2078,7 +1854,7 @@ namespace WeepForTheDeparted.Common.Players
 			if (target.dontTakeDamage && target.type != NPCID.TargetDummy)
 				return 0;
 
-			if (Main.netMode == NetmodeID.MultiplayerClient && Player.whoAmI != Main.myPlayer)
+			if (!WeepNet.Authority)
 				return 0;
 
 			damageType ??= sourceProj?.DamageType ?? WeepCompatibility.TrueMelee;
@@ -2123,14 +1899,14 @@ namespace WeepForTheDeparted.Common.Players
 						if (applyHitModifiers)
 						{
 							// CombinedHooks.ModifyHitNPCWithProj invokes PlayerLoader.ModifyHitNPCWithProj -> NaughtPlayer.ModifyHitNPCWithProj -> ApplyNaughtHitModifiers once.
-							CombinedHooks.ModifyHitNPCWithProj(sourceProj, target, ref modifiers);
+							ModifyProjectileStrike(sourceProj, target, ref modifiers);
 						}
 						else
 						{
 							suppressNaughtHitModifiers = true;
 							try
 							{
-								CombinedHooks.ModifyHitNPCWithProj(sourceProj, target, ref modifiers);
+								ModifyProjectileStrike(sourceProj, target, ref modifiers);
 							}
 							finally
 							{
@@ -2187,9 +1963,14 @@ namespace WeepForTheDeparted.Common.Players
 				modifyHit?.Invoke(ref modifiers);
 
 				NPC.HitInfo hit = modifiers.ToHitInfo(damage, resolvedCrit, knockBack, damageVariation, Player.luck);
+				if (Main.netMode == NetmodeID.Server && !noPlayerInteraction)
+					target.PlayerInteraction(Player.whoAmI);
+				if (nativeProjectileHit)
+					CasterProjectile.ApplyNativeContactEffects(sourceProj, Player, target);
 				damageDone = target.StrikeNPC(hit, fromNet: false, noPlayerInteraction: noPlayerInteraction);
-				if (Main.netMode != NetmodeID.SinglePlayer)
+				if (Main.netMode == NetmodeID.Server)
 				{
+					if (damageDone > 0 && hit.Crit) CritFeedbackSystem.Send(this, target);
 					NetMessage.SendStrikeNPC(target, in hit);
 				}
 
@@ -2197,13 +1978,29 @@ namespace WeepForTheDeparted.Common.Players
 				{
 					MarkE2CombatActivity(target, damageDone);
 
-					if (applyHitModifiers && WeepCompatibility.IsNaughtDamageClass(damageType))
+					if (!nativeProjectileHit && applyHitModifiers && WeepCompatibility.IsNaughtDamageClass(damageType))
 					{
 						TryApplyTideHitDebuffs(target);
 					}
 
 					// Runs ModPlayer.OnHitNPC (e.g. ImprovedCrits tier combat text indicators) without triggering OnHitByProjectile / ShadowMarionette recursion.
-					PlayerLoader.OnHitNPC(Player, target, in hit, damageDone);
+					bool previousDispatch = CritFeedbackSystem.DispatchingWeepHit;
+					CritFeedbackSystem.DispatchingWeepHit = Main.dedServ;
+					try
+					{
+						if (nativeProjectileHit)
+						{
+							ProjectileLoader.OnHitNPC(sourceProj, target, hit, damageDone);
+							NPCLoader.OnHitByProjectile(target, sourceProj, hit, damageDone);
+							PlayerLoader.OnHitNPCWithProj(Player, sourceProj, target, in hit, damageDone);
+						}
+						else
+							PlayerLoader.OnHitNPC(Player, target, in hit, damageDone);
+					}
+					finally
+					{
+						CritFeedbackSystem.DispatchingWeepHit = previousDispatch;
+					}
 				}
 			}
 			finally
@@ -2212,12 +2009,25 @@ namespace WeepForTheDeparted.Common.Players
 				isInsideStrikeNPC = prevInsideStrikeNPC;
 			}
 
-			if (allowDamageShare && !isPropagatingMarionette && damageDone > 0 && HasShadowMarionette && WeepCompatibility.IsNaughtDamageClass(damageType))
+			if (!nativeProjectileHit && allowDamageShare && !isPropagatingMarionette && damageDone > 0 && HasShadowMarionette && WeepCompatibility.IsNaughtDamageClass(damageType))
 			{
 				RunMarionetteDamageShare(target, damageDone, isTrueUltForShare);
 			}
 
 			return damageDone;
+		}
+
+		private void ModifyProjectileStrike(Projectile projectile, NPC target, ref NPC.HitModifiers modifiers)
+		{
+			if (Main.netMode != NetmodeID.Server || !CasterProjectile.IsWeep(projectile.ModProjectile))
+			{
+				CombinedHooks.ModifyHitNPCWithProj(projectile, target, ref modifiers);
+				return;
+			}
+
+			ProjectileLoader.ModifyHitNPC(projectile, target, ref modifiers);
+			NPCLoader.ModifyHitByProjectile(target, projectile, ref modifiers);
+			PlayerLoader.ModifyHitNPCWithProj(Player, projectile, target, ref modifiers);
 		}
 
 		public void RunMarionetteDamageShare(NPC sourceNpc, int damageDone, bool isTrueUltimateStrike = false)
@@ -2246,111 +2056,8 @@ namespace WeepForTheDeparted.Common.Players
 		public int CountUniqueDebuffsAcrossTarget(NPC target, int excludeBuffType = -1)
 			=> CrimsonKnotGlobalNPC.CountUniqueDebuffs(target, excludeBuffType);
 
-		public override void HideDrawLayers(PlayerDrawSet drawInfo)
-		{
-			if (!drawInfo.headOnlyRender
-				&& IsUltVisualActive
-				&& drawInfo.drawPlayer.whoAmI == Player.whoAmI
-				&& Ult3DRenderHandle.IsUltShaderAndRenderHealthy)
-			{
-				PlayerDrawLayers.HeldItem.Hide();
-			}
-		}
 
-		public override void TransformDrawData(ref PlayerDrawSet drawInfo)
-		{
-			if (!drawInfo.headOnlyRender
-				&& IsUltVisualActive
-				&& drawInfo.drawPlayer.whoAmI == Player.whoAmI
-				&& !PlayerCloneRenderer.TryGetActiveTint(drawInfo.drawPlayer, out _))
-			{
-				Content.Projectiles.SlashedDreamUltimate ult = FindActiveUltimate();
-				if (ult != null)
-				{
-					Vector2 sourceCenterScreen = Player.MountedCenter - Main.screenPosition;
-					Vector2 targetWorld = Ult3DProjection.Project(ult.PlayerPos3D, ult.SafeFrameOrigin, ult.LockedFacingDir, out float perspScale);
-					Vector2 targetCenterScreen = targetWorld - Main.screenPosition;
-
-					Ult3DProjection.ComputeAnisotropicScale(
-						perspScale,
-						ult.PlayerWidthScale,
-						ult.PlayerSquashY,
-						ult.PlayerStretchDir2D,
-						ult.PlayerStretchAmount,
-						out float scaleX,
-						out float scaleY);
-
-					float farFactor = MathHelper.Clamp(-ult.PlayerPos3D.Z / 340f, 0f, 1f);
-					Color depthTint = Color.Lerp(Color.White, new Color(155, 108, 138), farFactor * 0.55f);
-
-					Ult3DProjection.TransformPlayerDrawData(
-						ref drawInfo,
-						sourceCenterScreen,
-						targetCenterScreen,
-						scaleX,
-						scaleY,
-						ult.PlayerLeanShear,
-						ult.PlayerBodyTilt,
-						depthTint,
-						tintStrength: 0f,
-						alpha: 1f,
-						minOpaqueFloor: 0.72f);
-				}
-				return;
-			}
-
-			if (VoidPhasingTimer <= 0 || drawInfo.headOnlyRender || PlayerCloneRenderer.TryGetActiveTint(drawInfo.drawPlayer, out _))
-				return;
-
-			float pulse = 0.38f + MathF.Sin(Main.GlobalTimeWrappedHourly * 14f) * 0.06f;
-			float alpha = VoidPhasingTimer < 15
-				? MathHelper.Lerp(1f, pulse, VoidPhasingTimer / 15f)
-				: pulse;
-
-			Color ghostTint = new Color(175, 115, 255);
-			float tintStrength = VoidPhasingTimer < 15
-				? MathHelper.Lerp(0f, 0.45f, VoidPhasingTimer / 15f)
-				: 0.45f;
-
-			for (int i = 0; i < drawInfo.DrawDataCache.Count; i++)
-			{
-				DrawData data = drawInfo.DrawDataCache[i];
-				Color src = data.color;
-				Color blended = Color.Lerp(src, ghostTint, tintStrength);
-				blended.A = src.A;
-				data.color = blended * alpha;
-				drawInfo.DrawDataCache[i] = data;
-			}
-		}
 	}
 
-	public sealed class UltCameraSystem : ModSystem
-	{
-		public override void ModifyTransformMatrix(ref Terraria.Graphics.SpriteViewMatrix Transform)
-		{
-			if (Main.dedServ || Main.gameMenu)
-				return;
 
-			Player localPlayer = Main.LocalPlayer;
-			if (localPlayer == null || !localPlayer.active)
-				return;
-
-			if (!localPlayer.TryGetModPlayer<NaughtPlayer>(out var np))
-				return;
-
-			float zoom = np.UltCameraZoom;
-			if (Math.Abs(zoom - 1f) > 0.0005f)
-			{
-				Transform.Zoom *= zoom;
-			}
-		}
-
-		public override void OnWorldUnload()
-		{
-			if (!Main.dedServ && Main.LocalPlayer != null && Main.LocalPlayer.TryGetModPlayer<NaughtPlayer>(out var np))
-			{
-				np.ResetUltVisualAndCameraState(immediateCamera: true);
-			}
-		}
-	}
 }

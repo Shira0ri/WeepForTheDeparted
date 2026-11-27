@@ -7,6 +7,10 @@ float uOpacity;
 float2 uRippleCenter;
 float uRippleRadius;
 float uRippleActive;
+float uFallbackGrade;
+float uAudienceActive;
+float2 uAudienceCenter;
+float uAudienceRadius;
 
 float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
@@ -84,8 +88,11 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         totalLight += exp(-abs(coords.y - horizonY) * 70.0) * 0.40; // Horizon seam glow
     }
 
-    float3 baseVoid = float3(0.012, 0.012, 0.016);
+    float3 baseVoid = uFallbackGrade > 0.5 ? float3(0.040, 0.028, 0.037) : float3(0.012, 0.012, 0.016);
     float3 finalColor = saturate(lerp(baseVoid, float3(1.0, 1.0, 1.0), totalLight));
+
+    if (uFallbackGrade > 0.5)
+        finalColor += float3(0.055, 0.004, 0.012) * saturate(accretionArc * 2.0) * (1.0 - saturate(totalLight));
 
     // Core remains pure black void
     finalColor *= outsideCore;
@@ -111,6 +118,12 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         finalColor = (finalColor * waveEdge + float3(1.0, 0.94, 0.98) * shockwave);
     }
 
+    if (uAudienceActive > 0.5)
+    {
+        float2 audienceDelta = coords - uAudienceCenter;
+        audienceDelta.x *= aspect;
+        finalAlpha *= 1.0 - smoothstep(uAudienceRadius - 2.0 / uResolution.y, uAudienceRadius, length(audienceDelta));
+    }
     return float4(finalColor * finalAlpha, finalAlpha);
 }
 

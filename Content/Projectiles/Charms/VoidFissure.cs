@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using InnoVault;
 using InnoVault.PRT;
@@ -5,6 +6,8 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.GlobalNPCs;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
@@ -17,7 +20,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms
 {
-	public class VoidFissure : ModProjectile
+	public class VoidFissure : WeepProjectile
 	{
 		public const int PortalLifetime = 540; // 9.0 seconds @ 60 ticks/sec
 		public const float PullRadius = 220f;
@@ -40,7 +43,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 
 		private bool IsFallbackPortal => Projectile.ai[0] >= 0.5f;
 
-		public Player Owner => Main.player[Projectile.owner];
+		public Player Owner => CasterProjectile.GetCaster(Projectile);
 
 		public override void SetDefaults()
 		{
@@ -73,6 +76,43 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			initialized = true;
 		}
 
+		private Vector2 drift;
+		private static readonly uint[] npcGenerations = new uint[Main.maxNPCs];
+
+		internal static void ClearCooldowns()
+		{
+			Array.Clear(lastPullTick);
+			Array.Clear(lastDamageTick);
+			Array.Clear(npcGenerations);
+		}
+
+		internal override void WriteState(BinaryWriter writer)
+		{
+			writer.WriteVector(anchorCenter);
+			writer.WriteVector(drift);
+			writer.Write(portalSeed);
+			writer.Write(portalRotation);
+			writer.Write((ushort)age);
+			writer.Write((byte)(IsFallbackPortal ? 1 : 0));
+		}
+
+		internal override void ReadState(BinaryReader reader, bool accepted)
+		{
+			Vector2 anchor = reader.ReadFiniteVector(), velocity = reader.ReadFiniteVector();
+			float seed = reader.ReadSingle(), rotation = reader.ReadSingle();
+			ushort elapsed = reader.ReadUInt16();
+			byte flags = reader.ReadByte();
+			if (!accepted || !float.IsFinite(seed) || !float.IsFinite(rotation) || elapsed > PortalLifetime || flags > 1)
+				return;
+
+			anchorCenter = anchor;
+			drift = velocity;
+			portalSeed = seed;
+			portalRotation = rotation;
+			age = elapsed;
+			initialized = true;
+		}
+
 		public override void AI()
 		{
 			if (!initialized)
@@ -82,7 +122,8 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			else
 			{
 				float driftSpeed = WeepBalance.Active.VoidHorizonFallbackDriftSpeed;
-				if (IsFallbackPortal && driftSpeed > 0f && !WorldFreezeSystem.IsActive)
+				drift = WeepNet.Authority ? Vector2.Zero : drift;
+				if (WeepNet.Authority && IsFallbackPortal && driftSpeed > 0f && !WorldFreezeSystem.IsActive)
 				{
 					NPC nearestBoss = FindNearestBoss(anchorCenter, FallbackBossSearchRange);
 					if (nearestBoss != null)
@@ -92,28 +133,38 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 						if (dist > 1f)
 						{
 							float step = Math.Min(driftSpeed, dist);
-							anchorCenter += (toBoss / dist) * step;
+							drift = (toBoss / dist) * step;
 						}
 					}
 				}
+				anchorCenter += drift;
 				Projectile.Center = anchorCenter;
 			}
 
 			age++;
 
 			NaughtPlayer naughtPlayer = Owner != null && Owner.active ? Owner.GetModPlayer<NaughtPlayer>() : null;
-			bool canStrike = Main.netMode != NetmodeID.MultiplayerClient;
+			bool canStrike = WeepNet.Authority;
+			if (Main.netMode == NetmodeID.Server && age % 10 == 0 && IsFallbackPortal)
+				Projectile.netUpdate = true;
 
 			float damageRadius = WeepBalance.Active.VoidHorizonRadiusPx;
 			float pullRadiusSq = PullRadius * PullRadius;
 			float dmgRadiusSq = damageRadius * damageRadius;
 			uint currentTick = Main.GameUpdateCount;
 
-			for (int i = 0; i < Main.maxNPCs; i++)
+			for (int i = 0; canStrike && i < Main.maxNPCs; i++)
 			{
 				NPC npc = Main.npc[i];
 				if (!npc.active || npc.friendly)
 					continue;
+
+				uint generation = npc.GetGlobalNPC<CrimsonKnotGlobalNPC>().SpawnGeneration;
+				if (npcGenerations[i] != generation)
+				{
+					npcGenerations[i] = generation;
+					lastPullTick[i] = lastDamageTick[i] = 0;
+				}
 
 				bool isDummy = npc.type == NPCID.TargetDummy;
 				if (npc.dontTakeDamage && !isDummy)
@@ -131,6 +182,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 					{
 						lastPullTick[i] = currentTick;
 						ApplyVortexPull(npc, (float)Math.Sqrt(centerDistSq));
+						if (Main.netMode == NetmodeID.Server && currentTick % 10 == 0) npc.netUpdate = true;
 					}
 
 					if (closestDistSq <= dmgRadiusSq)
@@ -162,7 +214,8 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 				PRTLoader.NewParticle<VoidSparkPRT>(anchorCenter + offset, inwardVel, col, 0.65f);
 			}
 
-			Lighting.AddLight(anchorCenter, new Vector3(0.38f, 0.06f, 0.30f));
+			if (!Main.dedServ)
+				Lighting.AddLight(anchorCenter, new Vector3(0.38f, 0.06f, 0.30f));
 		}
 
 		private static NPC FindNearestBoss(Vector2 origin, float maxRange)

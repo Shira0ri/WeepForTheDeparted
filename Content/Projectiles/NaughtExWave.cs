@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Collections.Generic;
 using InnoVault;
@@ -6,6 +7,8 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
@@ -19,7 +22,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 	/// Shares hit deduplication with its originating NaughtHeldSwing beat so targets hit by the
 	/// odachi blade or crescent arc cannot be double-hit by the wave on the same beat.
 	/// </summary>
-	public class NaughtExWave : ModProjectile
+	public class NaughtExWave : WeepProjectile
 	{
 		public const int MaxLifetime = 20;
 		public const float InitialSpeed = 26f;
@@ -94,7 +97,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 			}
 
 			float fade = MathHelper.Clamp(Projectile.timeLeft / 7f, 0f, 1f);
-			Lighting.AddLight(Projectile.Center, new Vector3(0.75f, 0.14f, 0.45f) * fade);
+			if (!Main.dedServ)
+				Lighting.AddLight(Projectile.Center, new Vector3(0.75f, 0.14f, 0.45f) * fade);
 		}
 
 		private float GetTiltAngle()
@@ -194,9 +198,9 @@ namespace WeepForTheDeparted.Content.Projectiles
 			fx.Parameters["uSeed"]?.SetValue((Projectile.identity * 0.618f) % 1f);
 
 			fx.Parameters["uColHot"]?.SetValue(new Vector3(1.0f, 0.94f, 0.96f));
-			fx.Parameters["uColBright"]?.SetValue(new Vector3(0.98f, 0.14f, 0.34f));
-			fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.55f, 0.04f, 0.45f));
-			fx.Parameters["uColDark"]?.SetValue(new Vector3(0.12f, 0.01f, 0.14f));
+			fx.Parameters["uColBright"]?.SetValue(new Vector3(0.98f, 0.14f, 0.34f) * NihilityDomainSystem.FallbackRed);
+			fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.55f, 0.04f, 0.45f) * NihilityDomainSystem.FallbackRed);
+			fx.Parameters["uColDark"]?.SetValue(new Vector3(0.12f, 0.01f, 0.14f) * NihilityDomainSystem.FallbackRed);
 
 			fx.Parameters["uMode"]?.SetValue(0f);
 			fx.Parameters["uSweep"]?.SetValue(1f);

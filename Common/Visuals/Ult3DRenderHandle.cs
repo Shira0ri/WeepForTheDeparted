@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -71,7 +72,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			for (int i = 0; i < Main.maxProjectiles; i++)
 			{
 				Projectile p = Main.projectile[i];
-				if (p.active && p.type == ultType)
+				if (p.active && p.type == ultType && p.ModProjectile is SlashedDreamUltimate ult && DomainNet.CanPresent(ult.Owner))
 					return true;
 			}
 			return false;
@@ -85,7 +86,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			{
 				Projectile p = Main.projectile[i];
 				if (p.active && p.type == ultType && p.ModProjectile is SlashedDreamUltimate ult
-					&& ult.Owner != null && ult.Owner.active && !ult.Owner.dead && !ult.Owner.ghost)
+					&& DomainNet.CanPresent(ult.Owner) && ult.Owner.active && !ult.Owner.dead && !ult.Owner.ghost)
 				{
 					activeUltsScratch.Add(ult);
 				}
@@ -310,7 +311,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			DrawCleavedSeams(gd, transformMatrix, ult);
 
 			// 7. Subtle Dark-Crimson Edge Vignette Anchoring Smooth Camera Glides
-			if (ult.Owner.TryGetModPlayer<NaughtPlayer>(out var np) && np.UltCameraVignetteIntensity > 0.01f)
+			if (ult.Owner.whoAmI == Main.myPlayer && ult.Owner.TryGetModPlayer<NaughtPlayer>(out var np) && np.UltCameraVignetteIntensity > 0.01f)
 			{
 				DrawFramingVignette(gd, ultQuad, np.UltCameraVignetteIntensity);
 			}
@@ -829,23 +830,23 @@ namespace WeepForTheDeparted.Common.Visuals
 				if (rib.IsPreemptive)
 				{
 					fx.Parameters["uColHot"]?.SetValue(new Vector3(0.95f, 0.72f, 0.80f) * palDim);
-					fx.Parameters["uColBright"]?.SetValue(new Vector3(0.88f, 0.14f, 0.30f) * palDim);
-					fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.48f, 0.04f, 0.18f) * palDim);
-					fx.Parameters["uColDark"]?.SetValue(new Vector3(0.14f, 0.01f, 0.05f) * palDim);
+					fx.Parameters["uColBright"]?.SetValue(new Vector3(0.88f, 0.14f, 0.30f) * palDim * NihilityDomainSystem.FallbackRed);
+					fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.48f, 0.04f, 0.18f) * palDim * NihilityDomainSystem.FallbackRed);
+					fx.Parameters["uColDark"]?.SetValue(new Vector3(0.14f, 0.01f, 0.05f) * palDim * NihilityDomainSystem.FallbackRed);
 				}
 				else if (rib.IsResurge)
 				{
 					fx.Parameters["uColHot"]?.SetValue(new Vector3(1.15f, 1.04f, 1.08f) * palDim);
-					fx.Parameters["uColBright"]?.SetValue(new Vector3(1.08f, 0.16f, 0.28f) * palDim);
-					fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.76f, 0.04f, 0.16f) * palDim);
-					fx.Parameters["uColDark"]?.SetValue(new Vector3(0.22f, 0.01f, 0.04f) * palDim);
+					fx.Parameters["uColBright"]?.SetValue(new Vector3(1.08f, 0.16f, 0.28f) * palDim * NihilityDomainSystem.FallbackRed);
+					fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.76f, 0.04f, 0.16f) * palDim * NihilityDomainSystem.FallbackRed);
+					fx.Parameters["uColDark"]?.SetValue(new Vector3(0.22f, 0.01f, 0.04f) * palDim * NihilityDomainSystem.FallbackRed);
 				}
 				else
 				{
 					fx.Parameters["uColHot"]?.SetValue(new Vector3(1.02f, 0.94f, 0.96f) * palDim);
-					fx.Parameters["uColBright"]?.SetValue(new Vector3(1.00f, 0.12f, 0.25f) * palDim);
-					fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.70f, 0.04f, 0.14f) * palDim);
-					fx.Parameters["uColDark"]?.SetValue(new Vector3(0.20f, 0.01f, 0.04f) * palDim);
+					fx.Parameters["uColBright"]?.SetValue(new Vector3(1.00f, 0.12f, 0.25f) * palDim * NihilityDomainSystem.FallbackRed);
+					fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.70f, 0.04f, 0.14f) * palDim * NihilityDomainSystem.FallbackRed);
+					fx.Parameters["uColDark"]?.SetValue(new Vector3(0.20f, 0.01f, 0.04f) * palDim * NihilityDomainSystem.FallbackRed);
 				}
 
 				VertexPositionColorTexture[] triArray = activeVerts.ToArray();
@@ -911,9 +912,9 @@ namespace WeepForTheDeparted.Common.Visuals
 				fx.Parameters["uFrontGlow"]?.SetValue(1.1f);
 				fx.Parameters["uRazorTailWiden"]?.SetValue(0.35f);
 				fx.Parameters["uColHot"]?.SetValue(new Vector3(1.25f, 1.15f, 1.18f));
-				fx.Parameters["uColBright"]?.SetValue(new Vector3(1.05f, 0.14f, 0.26f));
-				fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.70f, 0.03f, 0.14f));
-				fx.Parameters["uColDark"]?.SetValue(new Vector3(0.18f, 0.01f, 0.04f));
+				fx.Parameters["uColBright"]?.SetValue(new Vector3(1.05f, 0.14f, 0.26f) * NihilityDomainSystem.FallbackRed);
+				fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.70f, 0.03f, 0.14f) * NihilityDomainSystem.FallbackRed);
+				fx.Parameters["uColDark"]?.SetValue(new Vector3(0.18f, 0.01f, 0.04f) * NihilityDomainSystem.FallbackRed);
 
 				VertexPositionColorTexture[] verts = new VertexPositionColorTexture[4]
 				{

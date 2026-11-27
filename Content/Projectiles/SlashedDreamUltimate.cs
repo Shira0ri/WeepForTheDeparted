@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Utilities;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.Audio;
 using Terraria.Graphics.CameraModifiers;
 using Terraria.ID;
@@ -21,11 +22,11 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles
 {
-	public class SlashedDreamUltimate : ModProjectile
+	public partial class SlashedDreamUltimate : WeepProjectile
 	{
 		public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtUltBlade";
 
-		public Player Owner => Main.player[Projectile.owner];
+		public Player Owner => CasterProjectile.GetCaster(Projectile);
 
 		public int Timer
 		{
@@ -144,6 +145,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private struct PendingResurgeHit
 		{
 			public int NpcWhoAmI;
+			public uint Generation;
 			public int Damage;
 			public int DetonatedKnots;
 		}
@@ -171,7 +173,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		public override void AI()
 		{
-			if (!Owner.active || Owner.dead || Owner.ghost)
+			if (Owner is not { active: true, dead: false, ghost: false })
 			{
 				Projectile.Kill();
 				return;
@@ -180,9 +182,15 @@ namespace WeepForTheDeparted.Content.Projectiles
 			// Strictly lock projectile scale to 1.0f so external accessories/modifiers cannot scale the ultimate sword
 			Projectile.scale = 1f;
 
-			Timer++;
-			Owner.heldProj = Projectile.whoAmI;
 			var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
+			if (!WeepNet.Authority)
+			{
+				SampleReplica(naughtPlayer);
+				return;
+			}
+
+			CastId = CasterProjectile.Generation(Projectile);
+			Timer++;
 
 			// Lock initial freeze position, 3D origin, facing axis, and camera anchor on activation
 			if (!hasSetFreezePos)
@@ -194,9 +202,9 @@ namespace WeepForTheDeparted.Content.Projectiles
 				VisualDrawDirection = LockedFacingDir;
 				Owner.direction = LockedFacingDir;
 
-				Vector2 capturedScreenPos = Main.screenPosition;
-				Vector2 baseAnchorScreenPos = ComputeCombatAnchorScreenPos();
-				if (naughtPlayer != null)
+				Vector2 capturedScreenPos = Main.dedServ ? Vector2.Zero : Main.screenPosition;
+				Vector2 baseAnchorScreenPos = Main.dedServ ? UltOrigin : ComputeCombatAnchorScreenPos();
+				if (naughtPlayer != null && !Main.dedServ)
 				{
 					if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
 					{
@@ -204,31 +212,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 					}
 					naughtPlayer.IsUltVisualActive = true;
 				}
-				SafeFrameOrigin = Ult3DProjection.ComputeSafeFrameOrigin(UltOrigin, baseAnchorScreenPos);
+				SafeFrameOrigin = Main.dedServ ? UltOrigin : Ult3DProjection.ComputeSafeFrameOrigin(UltOrigin, baseAnchorScreenPos);
 			}
 
-			// Keep logical Owner.position safely anchored at ultStartPos (zero tile clipping)
-			Owner.position = freezePosition;
-			Owner.velocity = Vector2.Zero;
-			Owner.gravity = 0f;
-			Owner.gfxOffY = 0f;
-			Owner.fallStart = (int)(Owner.position.Y / 16f);
-			Owner.immune = false;
-			Owner.immuneTime = 0;
-			Owner.immuneAlpha = 0;
-			Owner.immuneNoBlink = true;
-			Owner.itemAnimation = 2;
-			Owner.itemTime = 2;
-			Projectile.Center = UltOrigin;
-
-			if (naughtPlayer != null)
-			{
-				naughtPlayer.IsUltVisualActive = true;
-				naughtPlayer.ActiveUltProjIndex = Projectile.whoAmI;
-			}
-
-			// Keep player well-lit in dark caves and Nihility Domain dimness
-			Lighting.AddLight((int)(Owner.position.X + Owner.width * 0.5f) / 16, (int)(Owner.position.Y + Owner.height * 0.5f) / 16, 0.95f, 1.0f, 1.0f);
+			LockCaster(naughtPlayer);
 
 			UpdateUltMusic();
 
@@ -247,15 +234,14 @@ namespace WeepForTheDeparted.Content.Projectiles
 			{
 				WorldFreezeSystem.Activate("SlashedDreamUltimate");
 
-				for (int i = 0; i < 35; i++)
+				for (int i = 0; !Main.dedServ && i < 35; i++)
 				{
 					Vector2 randPos = Main.screenPosition + new Vector2(Main.rand.NextFloat(Main.screenWidth), Main.rand.NextFloat(Main.screenHeight));
 					Vector2 randVel = new(Main.rand.NextFloat(-1.8f, -0.4f), Main.rand.NextFloat(0.6f, 1.8f));
 					PRTLoader.NewParticle<CrimsonPetalPRT>(randPos, randVel, new Color(245, 30, 55, 230), Main.rand.NextFloat(0.7f, 1.2f));
 				}
 
-				SoundEngine.PlaySound(SoundID.Item29 with { Pitch = -0.3f, Volume = 0.95f }, Owner.Center);
-				SoundEngine.PlaySound(SoundID.Item4 with { Pitch = -0.2f, Volume = 0.9f }, Owner.Center);
+				Cue(4);
 				if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
 				{
 					naughtPlayer.AddUltCameraRecoil(new Vector2(-LockedFacingDir * 7f, 0f));
@@ -268,21 +254,25 @@ namespace WeepForTheDeparted.Content.Projectiles
 			// Unsheath sound cue on frame 35
 			if (Timer == 35)
 			{
-				SoundEngine.PlaySound(WeepSound.AcheronUnsheath, Owner.Center);
-				SoundEngine.PlaySound(SoundID.Item37 with { Pitch = 0.35f, Volume = 1.0f }, Owner.Center);
+				Cue(5);
 			}
 
 			// Unsheath blade draw begins on frame 60
 			if (Timer == 60)
 			{
-				NihilityDomainSystem.StartReflectionRipple(Owner.Bottom);
-				NihilityDomainSystem.TargetMusicSilence = 1f;
+				if (Main.netMode == NetmodeID.Server)
+					DomainNet.SetWave(naughtPlayer, 1, Owner.Bottom);
+				else
+				{
+					NihilityDomainSystem.StartReflectionRipple(Owner.Bottom);
+					NihilityDomainSystem.TargetMusicSilence = 1f;
+				}
 			}
 
 			// At frame 240: blade fully drawn, enter Ready Zanshin stance
 			if (Timer == UnsheathDuration)
 			{
-				SoundEngine.PlaySound(SoundID.Item30 with { Pitch = 0.35f, Volume = 1.0f }, Owner.Center);
+				Cue(6);
 				if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
 				{
 					naughtPlayer.AddUltCameraRecoil(new Vector2(LockedFacingDir * 9f, 0f));
@@ -346,8 +336,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 				{
 					remainingSlashingTime--;
 
-					bool isHolding = WeepKeybinds.UltimateKeybind != null && WeepKeybinds.UltimateKeybind.Current;
-					bool justPressed = WeepKeybinds.UltimateKeybind != null && WeepKeybinds.UltimateKeybind.JustPressed;
+					bool isHolding = naughtPlayer.UltimateHeld;
+					bool justPressed = naughtPlayer.ConsumeUltimatePress();
 
 					if (isHolding)
 					{
@@ -391,18 +381,21 @@ namespace WeepForTheDeparted.Content.Projectiles
 							sheathDamageDone = false;
 							sheathStartPos3D = PlayerPos3D;
 							sheathStartLean = PlayerLeanShear;
-							SoundEngine.PlaySound(WeepSound.AcheronSheath, Owner.Center);
-							NihilityDomainSystem.StartReflectionRippleReverse(Owner.Bottom, SheathSlideDuration);
+							Cue(11);
+							if (Main.netMode == NetmodeID.Server)
+								DomainNet.SetWave(naughtPlayer, 3, Owner.Bottom);
+							else
+								NihilityDomainSystem.StartReflectionRippleReverse(Owner.Bottom, SheathSlideDuration);
 						}
 
 						sheathTimer++;
-						NihilityDismember.ReassembleFactor = 0f;
+						if (Main.netMode == NetmodeID.SinglePlayer)
+							NihilityDismember.ReassembleFactor = 0f;
 
 						if (sheathTimer >= SheathSlideDuration && !sheathClickDone)
 						{
 							sheathClickDone = true;
-							SoundEngine.PlaySound(SoundID.Unlock with { Pitch = 0.20f, Volume = 0.85f }, Owner.Center);
-							SoundEngine.PlaySound(SoundID.Item37 with { Pitch = 0.45f, Volume = 1.0f }, Owner.Center);
+							Cue(12);
 							SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 120f, 30, 0.70f, doubleRing: false);
 						}
 
@@ -426,6 +419,35 @@ namespace WeepForTheDeparted.Content.Projectiles
 			Owner.direction = VisualDrawDirection >= 0 ? 1 : -1;
 			UpdateUltCameraDirector(naughtPlayer);
 			UpdatePlayerStance();
+		}
+
+		private void LockCaster(NaughtPlayer naughtPlayer)
+		{
+			// Keep logical Owner.position safely anchored at ultStartPos (zero tile clipping)
+			Owner.position = freezePosition;
+			Owner.velocity = Vector2.Zero;
+			Owner.gravity = 0f;
+			Owner.gfxOffY = 0f;
+			Owner.fallStart = (int)(Owner.position.Y / 16f);
+			Owner.immune = Main.netMode != NetmodeID.SinglePlayer;
+			Owner.immuneTime = Main.netMode != NetmodeID.SinglePlayer ? 2 : 0;
+			Owner.immuneAlpha = 0;
+			Owner.immuneNoBlink = true;
+			Owner.itemAnimation = 2;
+			Owner.itemTime = 2;
+			Projectile.Center = UltOrigin;
+
+			if (!Main.dedServ && naughtPlayer != null)
+			{
+				naughtPlayer.IsUltVisualActive = DomainNet.CanPresent(Owner);
+				naughtPlayer.ActiveUltProjIndex = Projectile.whoAmI;
+			}
+
+			// Keep player well-lit in dark caves and Nihility Domain dimness
+			Owner.heldProj = Projectile.whoAmI;
+			if (!Main.dedServ)
+				Lighting.AddLight((int)(Owner.position.X + Owner.width * 0.5f) / 16, (int)(Owner.position.Y + Owner.height * 0.5f) / 16, 0.95f, 1.0f, 1.0f);
+
 		}
 
 		private Vector2 ComputeCombatAnchorScreenPos()
@@ -601,9 +623,9 @@ namespace WeepForTheDeparted.Content.Projectiles
 					return dx >= 0f ? 1 : -1;
 			}
 
-			if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
+			if (WeepNet.Authority)
 			{
-				float dx = Main.MouseWorld.X - Owner.MountedCenter.X;
+				float dx = Owner.GetModPlayer<NaughtPlayer>().AimWorld.X - Owner.MountedCenter.X;
 				if (Math.Abs(dx) > 4f)
 					return dx >= 0f ? 1 : -1;
 			}
@@ -614,8 +636,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private void AdvanceSlash()
 		{
 			holdTimer = 0;
-			bool isHolding = WeepKeybinds.UltimateKeybind != null && WeepKeybinds.UltimateKeybind.Current;
 			var np = Owner.GetModPlayer<NaughtPlayer>();
+			bool isHolding = np.UltimateHeld;
 			bool hasBladesong = np != null && np.HasBladesongRain;
 			bool hasSync = np != null && np.HasSynchronizedExecution;
 
@@ -627,12 +649,14 @@ namespace WeepForTheDeparted.Content.Projectiles
 				for (int i = 0; i < Main.maxProjectiles; i++)
 				{
 					Projectile p = Main.projectile[i];
-					if (p.active && p.owner == Owner.whoAmI && p.type == cloneType && p.ModProjectile is NaughtClone clone)
+					if (p.active && CasterProjectile.Slot(p) == Owner.whoAmI && p.type == cloneType && p.ModProjectile is NaughtClone clone)
 					{
-						syncClones.Add(clone);
+						if (!clone.SyncDissipating)
+							syncClones.Add(clone);
 					}
 				}
 
+				syncClones.Sort(static (a, b) => a.SpawnSequence.CompareTo(b.SpawnSequence));
 				float syncScale = NaughtPlayer.GetSynchronizedCloneScale(syncClones.Count);
 				Vector2 mirrorDir = new(LockedFacingDir, 0f);
 				for (int i = 0; i < syncClones.Count; i++)
@@ -709,7 +733,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 				SlashStage = 3;
 				slashCooldown = Math.Max(impactDelay + 2, duration - 4);
 
-				SoundEngine.PlaySound(SoundID.Item30 with { Pitch = 0.45f, Volume = 0.75f }, Owner.Center);
+				if (!Main.dedServ)
+					SoundEngine.PlaySound(SoundID.Item30 with { Pitch = 0.45f, Volume = 0.75f }, Owner.Center);
 			}
 			else if (SlashStage == 3)
 			{
@@ -772,13 +797,15 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void PlayWindupSounds()
 		{
-			SoundEngine.PlaySound(WeepSound.AcheronWindup, Owner.Center);
-			SoundEngine.PlaySound(SoundID.Item71 with { Pitch = -0.25f, Volume = 0.65f }, Owner.Center);
+			Cue(7);
 		}
 
 		private void ExecuteSheathingSnap(NaughtPlayer np)
 		{
-			NihilityDismember.SnapBackAll();
+			if (Main.netMode == NetmodeID.SinglePlayer)
+				NihilityDismember.SnapBackAll();
+			else
+				DismemberNet.EndCast(CastId);
 
 			// Shatter persistent dimensional cleave seams upon sheathing snap
 			for (int i = ActiveSeams.Count - 1; i >= 0; i--)
@@ -793,8 +820,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				}
 			}
 
-			SoundEngine.PlaySound(SoundID.Item71 with { Pitch = -0.15f, Volume = 1.0f }, Owner.Center);
-			SoundEngine.PlaySound(WeepSound.KatanaHitB with { Pitch = -0.20f, Volume = 1.0f }, Owner.Center);
+			Cue(13);
 
 			bool hasThunder = np != null && np.HasThunderCore;
 			bool hasSync = np != null && np.HasSynchronizedExecution;
@@ -811,7 +837,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 				if (hit.NpcWhoAmI >= 0 && hit.NpcWhoAmI < Main.maxNPCs)
 				{
 					NPC target = Main.npc[hit.NpcWhoAmI];
-					if (target.active && !target.friendly && (!target.dontTakeDamage || target.type == NPCID.TargetDummy))
+					if (target.active && target.life > 0 && !target.friendly && (!target.dontTakeDamage || target.type == NPCID.TargetDummy)
+						&& target.GetGlobalNPC<CrimsonKnotGlobalNPC>().SpawnGeneration == hit.Generation)
 					{
 						if (primaryTarget == null || target.boss)
 							primaryTarget = target;
@@ -837,6 +864,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 				}
 			}
 			pendingResurgeHits.Clear();
+			if (primaryTarget is not { active: true, life: > 0 })
+				primaryTarget = FindPrimaryTarget();
 
 			if (hasThunder)
 			{
@@ -852,9 +881,9 @@ namespace WeepForTheDeparted.Content.Projectiles
 				for (int i = 0; i < Main.maxProjectiles; i++)
 				{
 					Projectile p = Main.projectile[i];
-					if (p.active && p.owner == Owner.whoAmI && p.type == cloneType)
+					if (p.active && CasterProjectile.Slot(p) == Owner.whoAmI && p.type == cloneType)
 					{
-						int fIdx = Projectile.NewProjectile(Owner.GetSource_FromThis(), p.Center, Vector2.Zero, ModContent.ProjectileType<VoidFissure>(), fissureDmg, 0f, Owner.whoAmI, ai0: 0f);
+						int fIdx = CasterProjectile.Spawn(Owner.GetSource_FromThis(), p.Center, Vector2.Zero, ModContent.ProjectileType<VoidFissure>(), fissureDmg, 0f, Owner.whoAmI, ai0: 0f);
 						if (fIdx >= 0 && fIdx < Main.maxProjectiles && Main.projectile[fIdx].ModProjectile is VoidFissure vf)
 						{
 							vf.Init(p.Center, seed: 0.37f * (portalCount + 1), rotation: Main.rand.NextFloat(-0.35f, 0.35f), isFallbackPortal: false);
@@ -868,7 +897,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 					Vector2 fallbackPos = primaryTarget != null
 						? primaryTarget.Center
 						: Owner.MountedCenter + new Vector2(LockedFacingDir * 160f, 0f);
-					int fIdx = Projectile.NewProjectile(Owner.GetSource_FromThis(), fallbackPos, Vector2.Zero, ModContent.ProjectileType<VoidFissure>(), fissureDmg, 0f, Owner.whoAmI, ai0: 1f);
+					int fIdx = CasterProjectile.Spawn(Owner.GetSource_FromThis(), fallbackPos, Vector2.Zero, ModContent.ProjectileType<VoidFissure>(), fissureDmg, 0f, Owner.whoAmI, ai0: 1f);
 					if (fIdx >= 0 && fIdx < Main.maxProjectiles && Main.projectile[fIdx].ModProjectile is VoidFissure vf)
 					{
 						vf.Init(fallbackPos, seed: 1.15f, rotation: Main.rand.NextFloat(-0.25f, 0.25f), isFallbackPortal: true);
@@ -890,7 +919,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				for (int i = 0; i < Main.maxProjectiles; i++)
 				{
 					Projectile p = Main.projectile[i];
-					if (p.active && p.owner == Owner.whoAmI && p.type == cloneType && p.ModProjectile is NaughtClone clone)
+					if (p.active && CasterProjectile.Slot(p) == Owner.whoAmI && p.type == cloneType && p.ModProjectile is NaughtClone clone)
 					{
 						syncClones.Add(clone);
 					}
@@ -1081,6 +1110,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void EmitSheathMouthGleam(float slideAdvance, float flashAlpha)
 		{
+			if (Main.dedServ)
+				return;
 			if (flashAlpha <= 0.002f)
 				return;
 
@@ -1202,7 +1233,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 				if (swingTimer == 1)
 				{
-					SoundEngine.PlaySound(WeepSound.KatanaA with { Volume = 0.62f, Pitch = 0.25f }, Owner.Center);
+					if (Main.netMode == NetmodeID.SinglePlayer)
+						SoundEngine.PlaySound(WeepSound.KatanaA with { Volume = 0.62f, Pitch = 0.25f }, Owner.Center);
+					else if (Main.netMode == NetmodeID.Server)
+						Cue(29, 0);
 					SpawnWaterRipple(new UltCoord3D(stageStartPos3D.F, WaterPlaneU, stageStartPos3D.Z), 95f, 24, 0.55f, doubleRing: false);
 				}
 
@@ -1386,7 +1420,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 				if (swingTimer == 1)
 				{
-					SoundEngine.PlaySound(WeepSound.KatanaB with { Volume = 0.62f, Pitch = 0.28f }, Owner.Center);
+					if (Main.netMode == NetmodeID.SinglePlayer)
+						SoundEngine.PlaySound(WeepSound.KatanaB with { Volume = 0.62f, Pitch = 0.28f }, Owner.Center);
+					else if (Main.netMode == NetmodeID.Server)
+						Cue(29, 1);
 					SpawnWaterRipple(new UltCoord3D(stageStartPos3D.F, WaterPlaneU, stageStartPos3D.Z), 110f, 24, 0.60f, doubleRing: false);
 				}
 
@@ -1689,7 +1726,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 					if (!resurgeWindupFlashSpawned)
 					{
 						resurgeWindupFlashSpawned = true;
-						SoundEngine.PlaySound(SoundID.Item29 with { Pitch = 0.65f, Volume = 0.65f }, Owner.Center);
+						if (Main.netMode == NetmodeID.SinglePlayer)
+							SoundEngine.PlaySound(SoundID.Item29 with { Pitch = 0.65f, Volume = 0.65f }, Owner.Center);
+						else if (Main.netMode == NetmodeID.Server)
+							Cue(29, 2);
 					}
 				}
 			}
@@ -1782,7 +1822,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void EmitDashEchoes(UltCoord3D fromPos, UltCoord3D toPos, int count, bool starkLead, float initialAlpha)
 		{
-			if (count <= 0)
+			if (Main.dedServ || count <= 0)
 				return;
 
 			for (int i = 0; i < count; i++)
@@ -1830,6 +1870,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void SpawnWaterRipple(UltCoord3D center3D, float maxRadius, int maxAge, float opacity, bool doubleRing)
 		{
+			if (Main.dedServ)
+				return;
 			WaterRipples.Add(new UltWaterRipple3D
 			{
 				Center3D = center3D,
@@ -1843,7 +1885,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private static bool IsValidUltimateTarget(NPC npc)
 		{
-			if (npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC)
+			if (npc == null || !npc.active || npc.life <= 0 || npc.friendly || npc.isLikeATownNPC)
 				return false;
 
 			if (npc.type == NPCID.TargetDummy)
@@ -1870,7 +1912,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 					float dist = Vector2.Distance(Owner.MountedCenter, target.Center);
 					if (dist < 2200f)
 					{
-						var knotNPC = target.GetGlobalNPC<CrimsonKnotGlobalNPC>();
+						NPC root = CrimsonKnotGlobalNPC.ResolveKnotAnchor(target) ?? target;
+						var knotNPC = root.GetGlobalNPC<CrimsonKnotGlobalNPC>();
 						int knots = knotNPC != null ? knotNPC.CrimsonKnotStacks : 0;
 						bool isBoss = target.boss || NPCID.Sets.ShouldBeCountedAsBoss[target.type] || (target.realLife >= 0 && Main.npc[target.realLife].boss);
 						int priority = isBoss ? 2 : (target.type != NPCID.TargetDummy ? 1 : 0);
@@ -1891,6 +1934,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void SpawnImpactVisuals(Vector2 impactPos, bool isResurge)
 		{
+			if (Main.dedServ)
+				return;
 			float expScale = (isResurge ? 1.8f : 1.25f) * Main.rand.NextFloat(0.95f, 1.30f);
 			PRTLoader.NewParticle<DimensionalExplosionPRT>(impactPos, Vector2.Zero, new Color(255, 45, 75), expScale);
 
@@ -1939,8 +1984,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void ExecutePreemptiveRainblade(int preIndex, float angle)
 		{
-			SoundEngine.PlaySound(WeepSound.KatanaHit with { Volume = 0.72f, Pitch = 0.22f + preIndex * 0.08f }, Owner.Center);
-			SoundEngine.PlaySound(SoundID.Item71 with { Pitch = 0.50f, Volume = 0.55f }, Owner.Center);
+			if (Main.netMode == NetmodeID.SinglePlayer)
+				Cue(8, (byte)preIndex);
 
 			var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
 			if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
@@ -1957,8 +2002,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 			NPC primaryTarget = FindPrimaryTarget();
 			Vector2 forwardAnchor = UltOrigin + new Vector2(LockedFacingDir * 120f, preIndex == 2 ? 28f : -6f);
 			Vector2 cutCenter = primaryTarget != null ? primaryTarget.Center : forwardAnchor;
+			SendImpact(8, (byte)preIndex, cutCenter, primaryTarget);
 
-			ActiveSeams.Add(new UltCleaveSeam3D
+			if (!Main.dedServ)
+				ActiveSeams.Add(new UltCleaveSeam3D
 			{
 				WorldCenter = cutCenter,
 				Angle = angle,
@@ -2024,14 +2071,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void ExecuteRainblade(int index, float angle, float tilt)
 		{
-			if (index == 1)
-				SoundEngine.PlaySound(WeepSound.AcheronSlash1, Owner.Center);
-			else if (index == 2)
-				SoundEngine.PlaySound(WeepSound.AcheronSlash2, Owner.Center);
-			else
-				SoundEngine.PlaySound(WeepSound.AcheronSlash3, Owner.Center);
-
-			SoundEngine.PlaySound(SoundID.Item37 with { Pitch = 0.18f * index, Volume = 0.85f }, Owner.Center);
+			var uniqueKnotRoots = new HashSet<int>();
+			var cutRoots = new HashSet<int>();
+			if (Main.netMode == NetmodeID.SinglePlayer)
+				Cue(9, (byte)index);
 
 			var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
 			if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
@@ -2053,10 +2096,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 			hitstopFrames = index == 3 ? 5 : 3;
 
 			NPC primaryTarget = FindPrimaryTarget();
-			Vector2 lockedCenter = naughtPlayer != null && naughtPlayer.UltCameraLocked
-				? naughtPlayer.UltLockedScreenPos + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f)
+			Vector2 lockedCenter = Main.netMode != NetmodeID.SinglePlayer ? UltOrigin + new Vector2(LockedFacingDir * 160f, 0f)
+				: naughtPlayer.UltCameraLocked ? naughtPlayer.UltLockedScreenPos + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f)
 				: Main.screenPosition + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
 			Vector2 cutCenter = primaryTarget != null ? primaryTarget.Center : lockedCenter;
+			SendImpact(9, (byte)index, cutCenter, primaryTarget);
 
 			// Crisp shader-rendered dimensional scar across cut angle
 			ActiveSeams.Add(new UltCleaveSeam3D
@@ -2090,8 +2134,9 @@ namespace WeepForTheDeparted.Content.Projectiles
 					float dist = Vector2.Distance(Owner.MountedCenter, target.Center);
 					if (dist < 1800f)
 					{
-						var knotNPC = target.GetGlobalNPC<CrimsonKnotGlobalNPC>();
-						int detonated = knotNPC != null ? knotNPC.DetonateKnots(3) : 0;
+						NPC root = CrimsonKnotGlobalNPC.ResolveKnotAnchor(target) ?? target;
+						var knotNPC = root.GetGlobalNPC<CrimsonKnotGlobalNPC>();
+						int detonated = uniqueKnotRoots.Add(root.whoAmI) ? knotNPC.DetonateKnots(3) : 0;
 						totalKnotsDetonatedInUlt += detonated;
 						if (detonated > 0)
 						{
@@ -2112,7 +2157,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 								float fanAngle = baseFanAngle + MathHelper.TwoPi * (n / (float)detonated) + Main.rand.NextFloat(-0.28f, 0.28f);
 								Vector2 needleVel = fanAngle.ToRotationVector2() * Main.rand.NextFloat(12f, 16f);
 								float launchUpdates = Main.rand.Next(30, 42);
-								int nIdx = Projectile.NewProjectile(
+								int nIdx = CasterProjectile.Spawn(
 									Owner.GetSource_FromThis(),
 									target.Center,
 									needleVel,
@@ -2155,7 +2200,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 							}
 						}
 
-						NihilityDismember.TriggerGroup(target, target.Center, angle, duration: 240, holdFrames: 14);
+						if (Main.netMode == NetmodeID.SinglePlayer || cutRoots.Add(root.whoAmI))
+							DismemberNet.TriggerGroup(naughtPlayer, CastId, target, angle, 240, 14);
 
 						for (int d = 0; d < 12 + detonated * 6; d++)
 						{
@@ -2170,12 +2216,12 @@ namespace WeepForTheDeparted.Content.Projectiles
 				}
 			}
 
-			if (enemiesHit == 0)
+			if (!Main.dedServ && enemiesHit == 0)
 			{
 				Vector2 dir = angle.ToRotationVector2();
 				Vector2 slashStart = cutCenter - dir * (Main.screenWidth * 0.65f);
 				Vector2 slashEnd = cutCenter + dir * (Main.screenWidth * 0.65f);
-				for (int d = 0; d < 20; d++)
+				for (int d = 0; !Main.dedServ && d < 20; d++)
 				{
 					Vector2 pos = Vector2.Lerp(slashStart, slashEnd, Main.rand.NextFloat());
 					Dust dust = Dust.NewDustPerfect(pos, DustID.CrimsonTorch, Main.rand.NextVector2Circular(3f, 3f), 100, default, 1.4f);
@@ -2186,8 +2232,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void ExecuteStygianResurge(float resurgeAngle, float tilt)
 		{
-			SoundEngine.PlaySound(WeepSound.AcheronResurge, Owner.Center);
-			SoundEngine.PlaySound(SoundID.Item14 with { Pitch = -0.50f, Volume = 1.0f }, Owner.Center);
+			var uniqueKnotRoots = new HashSet<int>();
+			var cutRoots = new HashSet<int>();
+			if (Main.netMode == NetmodeID.SinglePlayer)
+				Cue(10);
 
 			var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
 			if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
@@ -2201,10 +2249,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 			hitstopFrames = 5;
 
 			NPC primaryTarget = FindPrimaryTarget();
-			Vector2 lockedCenter = naughtPlayer != null && naughtPlayer.UltCameraLocked
-				? naughtPlayer.UltLockedScreenPos + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f)
+			Vector2 lockedCenter = Main.netMode != NetmodeID.SinglePlayer ? UltOrigin + new Vector2(LockedFacingDir * 160f, 0f)
+				: naughtPlayer.UltCameraLocked ? naughtPlayer.UltLockedScreenPos + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f)
 				: Main.screenPosition + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
 			Vector2 cleaveCenter = primaryTarget != null ? primaryTarget.Center : lockedCenter;
+			SendImpact(10, 0, cleaveCenter, primaryTarget);
 
 			// Monumental screen-splitting horizontal cleave seam held until sheathing snap
 			ActiveSeams.Add(new UltCleaveSeam3D
@@ -2232,9 +2281,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 					float dist = Vector2.Distance(Owner.MountedCenter, target.Center);
 					if (dist < 2200f)
 					{
-						var knotNPC = target.GetGlobalNPC<CrimsonKnotGlobalNPC>();
-						int remainingKnots = knotNPC?.CrimsonKnotStacks ?? 0;
-						if (knotNPC != null)
+						NPC root = CrimsonKnotGlobalNPC.ResolveKnotAnchor(target) ?? target;
+						var knotNPC = root.GetGlobalNPC<CrimsonKnotGlobalNPC>();
+						int remainingKnots = uniqueKnotRoots.Add(root.whoAmI) ? knotNPC.CrimsonKnotStacks : 0;
+						if (remainingKnots > 0)
 						{
 							knotNPC.ClearCrimsonKnot();
 						}
@@ -2255,13 +2305,15 @@ namespace WeepForTheDeparted.Content.Projectiles
 						pendingResurgeHits.Add(new PendingResurgeHit
 						{
 							NpcWhoAmI = target.whoAmI,
+							Generation = target.GetGlobalNPC<CrimsonKnotGlobalNPC>().SpawnGeneration,
 							Damage = resurgeDamage,
 							DetonatedKnots = remainingKnots
 						});
 
-						NihilityDismember.TriggerGroup(target, target.Center, resurgeAngle, duration: 280, holdFrames: 2);
+						if (Main.netMode == NetmodeID.SinglePlayer || cutRoots.Add(root.whoAmI))
+							DismemberNet.TriggerGroup(naughtPlayer, CastId, target, resurgeAngle, 280, 2);
 
-						for (int d = 0; d < 25; d++)
+						for (int d = 0; !Main.dedServ && d < 25; d++)
 						{
 							Vector2 vel = Main.rand.NextVector2Circular(8f, 8f);
 							Dust dust = Dust.NewDustPerfect(target.Center, DustID.CrimsonTorch, vel, 100, default, 1.8f);
@@ -2279,7 +2331,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 				if (refundedCharges > 0)
 				{
-					SoundEngine.PlaySound(SoundID.Item4 with { Pitch = 0.35f, Volume = 0.85f }, Owner.Center);
+					if (!Main.dedServ)
+						SoundEngine.PlaySound(SoundID.Item4 with { Pitch = 0.35f, Volume = 0.85f }, Owner.Center);
 				}
 
 				if (naughtPlayer.HasEmancipatorWill)
@@ -2290,7 +2343,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 						naughtPlayer.AddSlashedDream(knotRefund);
 						if (refundedCharges == 0)
 						{
-							SoundEngine.PlaySound(SoundID.Item4 with { Pitch = 0.45f, Volume = 0.85f }, Owner.Center);
+							if (!Main.dedServ)
+								SoundEngine.PlaySound(SoundID.Item4 with { Pitch = 0.45f, Volume = 0.85f }, Owner.Center);
 						}
 						if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
 						{
@@ -2334,11 +2388,19 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (healNow > 0)
 			{
 				siphonHealedHpInUlt += healNow;
-				Owner.Heal(healNow);
+				int before = Owner.statLife;
+				if (Main.netMode == NetmodeID.Server)
+				{
+					Owner.statLife = Math.Min(Owner.statLifeMax2, before + healNow);
+					naughtPlayer.SendVitals(2, Owner.statLife - before);
+				}
+				else
+					Owner.Heal(healNow);
 
 				if (!Main.dedServ)
 				{
-					SoundEngine.PlaySound(SoundID.Item4 with { Pitch = 0.55f, Volume = 0.55f }, Owner.Center);
+					if (!Main.dedServ)
+						SoundEngine.PlaySound(SoundID.Item4 with { Pitch = 0.55f, Volume = 0.55f }, Owner.Center);
 					for (int i = 0; i < 6; i++)
 					{
 						Vector2 burstVel = Main.rand.NextVector2Circular(3.2f, 3.2f);
@@ -2406,20 +2468,30 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			if (Owner != null && Owner.TryGetModPlayer<NaughtPlayer>(out var np))
 			{
-				np.StartUltimateRecastCooldown();
+				if (WeepNet.Authority)
+					np.StartUltimateRecastCooldown();
 				bool immediateCam = !Owner.active || Owner.dead || Owner.ghost;
 				np.ResetUltVisualAndCameraState(immediateCamera: immediateCam);
 
-				if (Owner.active && !Owner.dead && sheathDamageDone && np.HasThunderCore)
+				if (WeepNet.Authority && Owner.active && !Owner.dead && sheathDamageDone && np.HasThunderCore)
 				{
 					np.ThunderCoreBuffTimer = WeepBalance.Active.ThunderCoreBuffTicks;
 				}
 			}
 
-			NihilityDomainSystem.TargetMusicSilence = 0f;
-			NihilityDomainSystem.ResetReflectionRipple();
+			if (Main.netMode == NetmodeID.Server && Owner != null)
+			{
+				Publish(ended: true);
+				DomainNet.SetWave(Owner.GetModPlayer<NaughtPlayer>(), 0, Owner.Bottom);
+			}
+			else if (Main.netMode == NetmodeID.SinglePlayer)
+			{
+				NihilityDomainSystem.TargetMusicSilence = 0f;
+				NihilityDomainSystem.ResetReflectionRipple();
+			}
 			NihilityDismember.SnapBackAll();
-			NihilityDismember.ReassembleFactor = 0f;
+			if (Main.netMode == NetmodeID.SinglePlayer)
+				NihilityDismember.ReassembleFactor = 0f;
 			pendingResurgeHits.Clear();
 			Afterimages.Clear();
 			BladeGhosts.Clear();
@@ -2428,7 +2500,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			ActiveSeams.Clear();
 			ActiveGleams.Clear();
 
-			if (Owner != null && Owner.active && !Owner.dead && !Owner.ghost && totalKnotsDetonatedInUlt > 0)
+			if (WeepNet.Authority && Owner != null && Owner.active && !Owner.dead && !Owner.ghost && totalKnotsDetonatedInUlt > 0)
 			{
 				var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
 				if (naughtPlayer != null && naughtPlayer.HasDepartedSiphon)
@@ -2455,14 +2527,30 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			StopUltMusic();
 			ultMusicFade = 1f;
-			ultMusicSlot = Owner.whoAmI == Main.myPlayer
-				? SoundEngine.PlaySound(WeepSound.AcheronUltMusic)
-				: SoundEngine.PlaySound(WeepSound.AcheronUltMusic, Owner.Center);
+			ultMusicSlot = SoundEngine.PlaySound(WeepSound.AcheronUltMusic);
 		}
 
 		private void UpdateUltMusic()
 		{
-			if (Main.dedServ || !ultMusicSlot.IsValid)
+			if (Main.dedServ)
+				return;
+
+			if (Main.netMode == NetmodeID.MultiplayerClient)
+			{
+				if (!DomainNet.CanPresent(Owner))
+				{
+					StopUltMusic();
+					musicStartedForAudience = false;
+					return;
+				}
+				if (!musicStartedForAudience && Timer >= UnsheathDuration && !isSheathing)
+				{
+					musicStartedForAudience = true;
+					StartUltMusic();
+				}
+			}
+
+			if (!ultMusicSlot.IsValid)
 				return;
 
 			if (!SoundEngine.TryGetActiveSound(ultMusicSlot, out ActiveSound activeSound))
@@ -2484,7 +2572,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			}
 		}
 
-		private void StopUltMusic()
+		internal void StopUltMusic()
 		{
 			if (!Main.dedServ && ultMusicSlot.IsValid && SoundEngine.TryGetActiveSound(ultMusicSlot, out ActiveSound activeSound))
 			{

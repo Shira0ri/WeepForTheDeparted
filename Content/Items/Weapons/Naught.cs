@@ -4,6 +4,7 @@ using InnoVault;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -90,7 +91,7 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 
 		public override bool CanUseItem(Player player)
 		{
-			if (player.ownedProjectileCounts[ModContent.ProjectileType<SlashedDreamUltimate>()] > 0)
+			if (player.GetModPlayer<NaughtPlayer>().IsInUltimate)
 				return false;
 
 			if (player.altFunctionUse == 2)
@@ -99,15 +100,21 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 				if (naughtPlayer.DashCooldown > 0)
 					return false;
 
-				return player.ownedProjectileCounts[ModContent.ProjectileType<NaughtDash>()] == 0;
+				return CasterProjectile.Find<NaughtDash>(player.whoAmI) == null;
 			}
 
-			return player.ownedProjectileCounts[ModContent.ProjectileType<NaughtHeldSwing>()] == 0
-				&& player.ownedProjectileCounts[ModContent.ProjectileType<NaughtDash>()] == 0;
+			return CasterProjectile.Find<NaughtHeldSwing>(player.whoAmI) == null
+				&& CasterProjectile.Find<NaughtDash>(player.whoAmI) == null;
 		}
 
 		public override bool Shoot(Player player, EntitySource_ItemUse_WithAmmo source, Vector2 position, Vector2 velocity, int type, int damage, float knockback)
 		{
+			if (Main.netMode != NetmodeID.SinglePlayer)
+			{
+				player.GetModPlayer<NaughtPlayer>().SendWeaponInput(player.altFunctionUse == 2);
+				return false;
+			}
+
 			if (player.altFunctionUse == 2)
 			{
 				// Right-Click: Flash Step Dash (leaves a 9-second decoy clone at start)
@@ -121,6 +128,9 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 
 		public override void ModifyShootStats(Player player, ref Vector2 position, ref Vector2 velocity, ref int type, ref int damage, ref float knockback)
 		{
+			if (Main.dedServ || player.whoAmI != Main.myPlayer)
+				return;
+
 			Vector2 toMouse = player.MountedCenter.To(Main.MouseWorld);
 			if (toMouse == Vector2.Zero)
 				toMouse = Vector2.UnitX * player.direction;

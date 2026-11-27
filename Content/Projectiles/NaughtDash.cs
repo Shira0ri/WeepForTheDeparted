@@ -1,8 +1,10 @@
+using System.IO;
 using System;
 using InnoVault;
 using InnoVault.PRT;
 using Microsoft.Xna.Framework;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.Audio;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -14,17 +16,16 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles
 {
-	public class NaughtDash : ModProjectile
+	public class NaughtDash : WeepProjectile
 	{
 		public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
-		public Player Owner => Main.player[Projectile.owner];
+		public Player Owner => CasterProjectile.GetCaster(Projectile);
 
-		private const int DashDuration = 7;
+		internal const int DashDuration = 7;
 		private Vector2 startPos;
 		private Vector2 targetPos;
 		private Vector2 dashDir;
-		private float totalDist;
 		private bool initialized = false;
 		private bool fleetingStepTriggeredThisDash = false;
 
@@ -42,6 +43,61 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		public override bool? CanDamage() => false;
 
+		internal override void WriteState(BinaryWriter writer)
+		{
+			writer.WriteVector(startPos);
+			writer.WriteVector(targetPos);
+			writer.Write((byte)Math.Clamp(DashDuration - Projectile.timeLeft, 0, DashDuration));
+			writer.Write((byte)(fleetingStepTriggeredThisDash ? 1 : 0));
+		}
+
+		internal override void ReadState(BinaryReader reader, bool accepted)
+		{
+			Vector2 start = reader.ReadFiniteVector(), end = reader.ReadFiniteVector();
+			byte elapsed = reader.ReadByte(), flags = reader.ReadByte();
+			if (!accepted || elapsed > DashDuration || flags > 1)
+				return;
+
+			startPos = start;
+			targetPos = end;
+			dashDir = (end - start).SafeNormalize(Projectile.velocity.SafeNormalize(Vector2.UnitX));
+			fleetingStepTriggeredThisDash = flags == 1;
+			initialized = true;
+			if (Owner is { } owner && owner.whoAmI == Main.myPlayer)
+				owner.GetModPlayer<NaughtPlayer>().ConfirmDashController();
+		}
+
+		public override bool ShouldUpdatePosition() => false;
+
+		public override void OnKill(int timeLeft)
+		{
+			if (initialized && timeLeft <= 0 && Main.netMode != NetmodeID.SinglePlayer && Owner is { active: true, dead: false } player)
+			{
+				player.position = targetPos;
+				if (Main.netMode == NetmodeID.Server)
+					NetMessage.SendData(MessageID.PlayerControls, number: player.whoAmI);
+			}
+		}
+
+		internal static (Vector2 Direction, Vector2 End) FindPath(Player player, Vector2 aim)
+		{
+			Vector2 offset = aim - player.MountedCenter;
+			Vector2 direction = offset.SafeNormalize(Vector2.UnitX * player.direction);
+			Vector2 start = player.position;
+			Vector2 end = start;
+			var profile = WeepBalance.Active;
+			float reach = MathHelper.Clamp(offset.Length(), profile.DashMinDistPx, profile.DashMaxDistPx);
+			for (float distance = 16f; distance <= reach; distance += 12f)
+			{
+				Vector2 sample = start + direction * distance;
+				Vector2 step = direction * 0.1f;
+				if (Collision.TileCollision(sample, step, player.width, player.height, true, true) != step)
+					return (direction, start + direction * Math.Max(0f, distance - 12f));
+				end = sample;
+			}
+			return (direction, end);
+		}
+
 		public override void AI()
 		{
 			if (Owner == null || !Owner.active || Owner.dead)
@@ -52,39 +108,19 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			if (!initialized)
 			{
+				if (!WeepNet.Authority)
+					return;
 				initialized = true;
 				startPos = Owner.position;
 
-				Vector2 toMouse = Owner.MountedCenter.To(Main.MouseWorld);
-				if (toMouse == Vector2.Zero)
-					toMouse = Vector2.UnitX * Owner.direction;
-
-				dashDir = Vector2.Normalize(toMouse);
-				Owner.direction = dashDir.X >= 0 ? 1 : -1;
-
-				// Calculate safe dash distance stopping at solid terrain
-				var profile = WeepBalance.Active;
-				float maxReach = MathHelper.Clamp(toMouse.Length(), profile.DashMinDistPx, profile.DashMaxDistPx);
-				totalDist = maxReach;
-				targetPos = startPos;
-
-				for (float d = 16f; d <= maxReach; d += 12f)
-				{
-					Vector2 checkPos = startPos + dashDir * d;
-					Vector2 resolvedVel = Collision.TileCollision(checkPos, dashDir * 0.1f, Owner.width, Owner.height, true, true);
-					if (resolvedVel != dashDir * 0.1f)
-					{
-						totalDist = Math.Max(0f, d - 12f);
-						targetPos = startPos + dashDir * totalDist;
-						break;
-					}
-					targetPos = checkPos;
-				}
-
 				var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
+				(dashDir, targetPos) = FindPath(Owner, naughtPlayer.AimWorld);
+				Owner.direction = dashDir.X >= 0 ? 1 : -1;
+				var profile = WeepBalance.Active;
+
 
 				// 1. Leave the decoy clone at the dash origin!
-				if (Main.myPlayer == Owner.whoAmI)
+				if (WeepNet.Authority)
 				{
 					int cloneType = ModContent.ProjectileType<NaughtClone>();
 					int existingRemaining = -1;
@@ -96,7 +132,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 					for (int i = 0; i < Main.maxProjectiles; i++)
 					{
 						Projectile p = Main.projectile[i];
-						if (p.active && p.owner == Owner.whoAmI && p.type == cloneType && p.ModProjectile is NaughtClone existingClone)
+						if (p.active && CasterProjectile.Slot(p) == Owner.whoAmI && p.type == cloneType && p.ModProjectile is NaughtClone existingClone)
 						{
 							if (naughtPlayer.HasShadowMarionette)
 							{
@@ -134,7 +170,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 						}
 					}
 
-					int cloneIdx = Projectile.NewProjectile(
+					int cloneIdx = CasterProjectile.Spawn(
 						Projectile.GetSource_FromThis(),
 						Owner.position,
 						Vector2.Zero,
@@ -160,11 +196,12 @@ namespace WeepForTheDeparted.Content.Projectiles
 						}
 
 						clone.SpawnSequence = naughtPlayer.AllocateCloneSequence();
+						clone.CycleId = existingRemaining > 0 && activeClones.Count > 0 ? activeClones[^1].CycleId : clone.SpawnSequence;
 						clone.CapturePose(Owner);
 					}
 
 					// 2. Spawn the OniKamui flowing spatial ribbon trail!
-					int trailIdx = Projectile.NewProjectile(
+					int trailIdx = CasterProjectile.Spawn(
 						Projectile.GetSource_FromThis(),
 						(startPos + targetPos) * 0.5f,
 						Vector2.Zero,
@@ -183,7 +220,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 				}
 
 				// 3. Play Onikiri's katana sprint audio!
-				SoundEngine.PlaySound(WeepSound.KatanaSprint with { Volume = 0.85f, Pitch = 0.05f }, Owner.MountedCenter);
+				if (Main.netMode == NetmodeID.Server)
+					DomainNet.SendCue(naughtPlayer, 20, Owner.Center);
+				else if (!Main.dedServ)
+					SoundEngine.PlaySound(WeepSound.KatanaSprint with { Volume = 0.85f, Pitch = 0.05f }, Owner.MountedCenter);
 
 				// Set dash cooldown from active balance profile scaled by Soul mobility charms
 				float cdMult = naughtPlayer.HasMirageWeft
@@ -191,13 +231,13 @@ namespace WeepForTheDeparted.Content.Projectiles
 					: (naughtPlayer.HasFleetingStep ? profile.FleetingStepDashCdMult : 1f);
 				naughtPlayer.DashCooldown = Math.Max(1, (int)MathF.Round(profile.DashCooldownTicks * cdMult));
 
-				if (Main.myPlayer == Owner.whoAmI)
+				if (WeepNet.Authority)
 				{
 					// Mirage Weft: Maintain a single active thread controller while clones persist
 					if (naughtPlayer.HasMirageWeft && !HasActiveMirageWeftThread(Owner.whoAmI))
 					{
 						int threadDmg = naughtPlayer.GetNaughtDamage(profile.MirageWeftDamageMult);
-						int threadIdx = Projectile.NewProjectile(
+						int threadIdx = CasterProjectile.Spawn(
 							Projectile.GetSource_FromThis(),
 							Owner.Center,
 							Vector2.Zero,
@@ -224,6 +264,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			// Smooth interpolation from start to destination using InnoVault easing
 			float progress = 1f - (Projectile.timeLeft / (float)DashDuration);
 			float ease = VaultUtils.EaseInOutQuad(progress);
+			Owner.direction = dashDir.X < 0f ? -1 : 1;
 			Owner.position = Vector2.Lerp(startPos, targetPos, ease);
 			Owner.velocity = dashDir * 3f;
 
@@ -256,7 +297,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void TryTriggerFleetingStep(NaughtPlayer naughtPlayer, bool checkSweptPath)
 		{
-			if (naughtPlayer == null || Main.myPlayer != Owner.whoAmI || !naughtPlayer.HasFleetingStep)
+			if (naughtPlayer == null || !WeepNet.Authority || !naughtPlayer.HasFleetingStep)
 				return;
 
 			if (fleetingStepTriggeredThisDash || naughtPlayer.FleetingStepDreamCooldown > 0)
@@ -299,8 +340,12 @@ namespace WeepForTheDeparted.Content.Projectiles
 				naughtPlayer.AddSlashedDream(1);
 				naughtPlayer.FleetingStepDreamCooldown = profile.FleetingStepCooldownTicks;
 				naughtPlayer.FleetingStepSlowTimer = profile.FleetingStepSlowTicks;
+				Common.GlobalProjectiles.FleetingStepSystem.WindowStarted();
 
-				SoundEngine.PlaySound(SoundID.Item29 with { Pitch = 0.65f, Volume = 0.7f }, Owner.MountedCenter);
+				if (Main.netMode == NetmodeID.Server)
+					DomainNet.SendCue(naughtPlayer, 19, Owner.Center);
+				else if (!Main.dedServ)
+					SoundEngine.PlaySound(SoundID.Item29 with { Pitch = 0.65f, Volume = 0.7f }, Owner.MountedCenter);
 
 				if (!Main.dedServ)
 				{
@@ -329,7 +374,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			for (int i = 0; i < Main.maxProjectiles; i++)
 			{
 				Projectile p = Main.projectile[i];
-				if (p.active && p.owner == ownerWhoAmI && p.type == threadType)
+				if (p.active && CasterProjectile.Slot(p) == ownerWhoAmI && p.type == threadType)
 					return true;
 			}
 			return false;

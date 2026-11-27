@@ -70,6 +70,8 @@ namespace WeepForTheDeparted.Common.UI
 
 		public void UpdateState()
 		{
+			if (Main.dedServ || Main.gameMenu)
+				return;
 			CalamityOverhaulHudIntegration.EnsureRegistered();
 
 			Player player = Main.LocalPlayer;

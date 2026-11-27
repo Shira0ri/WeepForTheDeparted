@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Collections.Generic;
 using InnoVault;
@@ -6,6 +7,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -16,7 +18,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms
 {
-	public class BloodBlossomNeedle : ModProjectile
+	public class BloodBlossomNeedle : WeepProjectile
 	{
 		public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
@@ -27,7 +29,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 		private const float CruiseSpeed = 18f;
 
 		private readonly List<Vector2> trailPoints = new List<Vector2>(MaxTrailPoints);
-		private readonly Dictionary<int, int> perNpcHits = new Dictionary<int, int>();
+		private readonly Dictionary<WeepNpcRef, int> perNpcHits = new();
 		private bool initialized;
 		private int ageUpdates;
 		private int launchBurstUpdates = DefaultLaunchUpdates;
@@ -58,7 +60,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			for (int i = 0; i < Main.maxProjectiles; i++)
 			{
 				Projectile p = Main.projectile[i];
-				if (p.active && p.owner == ownerWhoAmI && p.type == needleType)
+				if (p.active && CasterProjectile.Slot(p) == ownerWhoAmI && p.type == needleType)
 				{
 					activeCount++;
 					if (p.timeLeft < minTimeLeft)
@@ -98,7 +100,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 
 		public override bool? CanHitNPC(NPC target)
 		{
-			if (perNpcHits.TryGetValue(target.whoAmI, out int hits) && hits >= WeepBalance.Active.BladesongMaxHitsPerNpc)
+			if (perNpcHits.TryGetValue(WeepNpcRef.Of(target.whoAmI), out int hits) && hits >= WeepBalance.Active.BladesongMaxHitsPerNpc)
 				return false;
 
 			// Prevent tagging the originating enemy on spawn before clearing the outward blossom arc
@@ -108,24 +110,56 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			return null;
 		}
 
+		private WeepNpcRef originRef, homingRef;
+		private Vector2 launchDirection;
+
+		internal override void WriteState(BinaryWriter writer)
+		{
+			originRef.Write(writer);
+			homingRef.Write(writer);
+			writer.Write((ushort)ageUpdates);
+			writer.Write((ushort)launchBurstUpdates);
+			writer.WriteVector(launchDirection);
+			writer.Write(shaderSeed);
+		}
+
+		internal override void ReadState(BinaryReader reader, bool accepted)
+		{
+			WeepNpcRef origin = WeepNpcRef.Read(reader), homing = WeepNpcRef.Read(reader);
+			ushort age = reader.ReadUInt16(), launch = reader.ReadUInt16();
+			Vector2 direction = reader.ReadFiniteVector();
+			float seed = reader.ReadSingle();
+			if (!accepted || launch is < 28 or > 44 || !float.IsFinite(seed))
+				return;
+
+			originRef = origin;
+			homingRef = homing;
+			ageUpdates = age;
+			launchBurstUpdates = launch;
+			launchDirection = direction;
+			shaderSeed = seed;
+			initialized = true;
+		}
+
 		public override void AI()
 		{
 			if (!initialized)
 			{
 				initialized = true;
 				shaderSeed = Main.rand.NextFloat(10f);
+				originRef = WeepNpcRef.Of(OriginRootWhoAmI);
+				launchDirection = Projectile.velocity.SafeNormalize(Vector2.UnitX.RotatedBy(shaderSeed));
 				launchBurstUpdates = Projectile.ai[1] > 0f
 					? Math.Clamp((int)Projectile.ai[1], 28, 44)
 					: DefaultLaunchUpdates;
 
-				for (int i = 0; i < MaxTrailPoints; i++)
+				for (int i = 0; !Main.dedServ && i < MaxTrailPoints; i++)
 				{
 					trailPoints.Add(Projectile.Center);
 				}
 
-				if (Projectile.owner >= 0 && Projectile.owner < Main.maxPlayers)
+				if (WeepNet.Authority && CasterProjectile.GetCaster(Projectile) is { active: true } owner)
 				{
-					Player owner = Main.player[Projectile.owner];
 					if (owner.active && owner.TryGetModPlayer<NaughtPlayer>(out var np))
 					{
 						Projectile.damage = np.GetNaughtDamage(WeepBalance.Active.BladesongNeedleMult);
@@ -146,13 +180,19 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 				}
 				else if (speed < 0.1f)
 				{
-					Projectile.velocity = Vector2.UnitX.RotatedBy(Main.rand.NextFloat(MathHelper.TwoPi)) * 10f;
+					Projectile.velocity = launchDirection * 10f;
 				}
 			}
 			else
 			{
 				// Prioritize other valid enemies first; fall back to origin target only in 1v1 fights
-				NPC target = FindHomingTarget();
+				NPC target = WeepNet.Authority ? FindHomingTarget() : homingRef.Resolve();
+				if (Main.netMode == NetmodeID.Server)
+				{
+					WeepNpcRef targetRef = WeepNpcRef.Of(target?.whoAmI ?? -1);
+					if (targetRef != homingRef || ageUpdates % 12 == 0) Projectile.netUpdate = true;
+					homingRef = targetRef;
+				}
 				if (target != null)
 				{
 					Vector2 toTarget = target.Center - Projectile.Center;
@@ -181,10 +221,10 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 				: Projectile.rotation;
 
 			// Record trail points (head at index 0)
-			trailPoints.Insert(0, Projectile.Center);
-			if (trailPoints.Count > MaxTrailPoints)
+			if (!Main.dedServ)
 			{
-				trailPoints.RemoveAt(trailPoints.Count - 1);
+				trailPoints.Insert(0, Projectile.Center);
+				if (trailPoints.Count > MaxTrailPoints) trailPoints.RemoveAt(trailPoints.Count - 1);
 			}
 
 			// Crimson petal trail
@@ -193,7 +233,8 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 				PRTLoader.NewParticle<CrimsonPetalPRT>(Projectile.Center, -Projectile.velocity * 0.18f, new Color(245, 30, 60), 0.50f);
 			}
 
-			Lighting.AddLight(Projectile.Center, new Vector3(0.35f, 0.05f, 0.15f));
+			if (!Main.dedServ)
+				Lighting.AddLight(Projectile.Center, new Vector3(0.35f, 0.05f, 0.15f));
 		}
 
 		private NPC FindHomingTarget()
@@ -216,7 +257,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 				if (!npc.CanBeChasedBy() && npc.type != NPCID.TargetDummy)
 					continue;
 
-				if (perNpcHits.TryGetValue(npc.whoAmI, out int hits) && hits >= WeepBalance.Active.BladesongMaxHitsPerNpc)
+				if (perNpcHits.TryGetValue(WeepNpcRef.Of(npc.whoAmI), out int hits) && hits >= WeepBalance.Active.BladesongMaxHitsPerNpc)
 					continue;
 
 				float dSq = Vector2.DistanceSquared(Projectile.Center, npc.Center);
@@ -247,8 +288,8 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 
 		public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
 		{
-			perNpcHits.TryGetValue(target.whoAmI, out int hits);
-			perNpcHits[target.whoAmI] = hits + 1;
+			perNpcHits.TryGetValue(WeepNpcRef.Of(target.whoAmI), out int hits);
+			perNpcHits[WeepNpcRef.Of(target.whoAmI)] = hits + 1;
 
 			if (Main.dedServ)
 				return;

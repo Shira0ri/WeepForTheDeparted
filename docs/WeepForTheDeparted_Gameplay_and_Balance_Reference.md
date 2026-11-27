@@ -145,38 +145,40 @@ This section describes Naught's baseline behavior with **no Charms or Eidolons a
 - **Base Overflow Capacity**: **`0–3`** stacks (`12` total stored stacks max before Eidolons). Any Slashed Dream gained at `9/9` spills automatically into Overflow Dream up to the cap.
 - **Debuff Rewards**
   - Hold Naught within **`112.5 tiles`** of the debuffed enemy or its shared anchor. A debuff inflicted by you or an ally can grant **`+1` Slashed Dream** to each eligible Naught wielder and add **`+1` Crimson Knot** to the shared mark. Allied weapons, minions, sentries, and abilities count. Traps, world hazards, town NPCs, and enemy effects are excluded.
-  - Each Naught wielder tracks a **`9.00s`** cooldown for each inflictor and debuff type, across all targets. **Balefire Bind** uses **`5.00s`** in both balance modes. These cooldowns pause during Time-Stop.
-  - A new debuff or a refresh that increases the same inflictor's remaining duration can trigger when that cooldown is ready. When another ally owns the active debuff, the duration must increase by **more than `1.00s`**. That ally takes ownership when the refresh earns a reward.
+  - Each Naught wielder tracks a **`9.00s`** cooldown for each inflictor and debuff type, across all targets. **Balefire Bind** uses **`5.00s`** in both balance modes. These cooldowns pause during single-player Time-Stop and reset on world entry, respawn, or disconnect.
+  - A new debuff or a refresh that increases the same inflictor's remaining duration can trigger when that cooldown is ready. When another ally owns the active debuff, the duration must increase by **more than `1.00s`**. That ally takes ownership when the refresh earns a reward. Grip of the Abyss and Withered River can refresh whenever a hit extends their effects. Balefire Bind also refreshes on every effective hit, including on buff-immune enemies.
   - Balefire Bind from Forge Domain contacts credits the active Forge caster. Rain of Blades and Tenax credit their ability caster. The same reward rules apply when Bind takes effect on a buff-immune enemy.
 - **Crimson Knot Mark Rules**:
-  - **Max Stacks**: **`9`** stacks per enemy (`0–9`). *(Visual flower shifts from purple at `1–5` stacks to red at `6–9` stacks.)*
+  - **Max Stacks**: **`9`** stacks per enemy (`0–9`), shared by all Naught wielders. *(Visual flower shifts from purple at `1–5` stacks to red at `6–9` stacks.)*
   - **Multi-Segment Boss Pooling**: Enemies linked to a shared parent body (worms and multi-part bosses) pool all Crimson Knots onto the primary head/root entity (`0–9` total). *(Segments without a shared parent entity—such as Vanilla Eater of Worlds segments—track Crimson Knot stacks individually.)*
-  - **Death Transfer**: When a marked enemy dies in basekit, **all** of its Crimson Knot stacks transfer to the highest-priority valid enemy within **`112.5 tiles`** of the dying enemy that is below `9` Crimson Knots (`Boss > Normal > Dummy`, tie-broken by highest current HP), and stacks on the dead enemy clear.
+  - **Death Transfer**: When a marked enemy dies in basekit, **all** of its Crimson Knot stacks transfer to the highest-priority valid enemy within **`112.5 tiles`** of the dying enemy that is below `9` Crimson Knots (`Boss > Normal > Dummy`, tie-broken by highest current HP), and stacks on the dead enemy clear. Blood Lotus and Shadow Marionette use the most recent contributor’s eligible charm effects. Base transfer still works if that player leaves.
 
 ### Nihility Domain & World Time-Stop Rules
 
 - **Nihility Domain Rules**:
-  - **Activation**: Toggleable at any time via **`[B]`** while alive and holding Naught. Expands from `0` to **`175 tiles`** over **`5.00s (300 frames)`** and contracts back to `0` over **`2.50s (150 frames)`** when toggled off.
+  - **Activation**: Toggleable at any time via **`[B]`** while alive and holding Naught. Expands from the cast position to **175 tiles** over **5.00 s**. Closing contracts the current field toward the moving caster in up to **2.50 s**. Pressing **[B]** again during closing reopens the field.
   - **Combat Role**: Required active field to cast *Slashed Dream Cries in Red* (and required by Domain-conditional Eidolons). The Domain alone does **not** slow or freeze enemies, projectiles, or timers (`1.00x` world speed).
-  - **Persistence**: Cannot be closed during an active Ultimate; remains open after the Ultimate ends until manually toggled off with `[B]`.
-- **World Time-Stop Rules (Active During *Slashed Dream Cries in Red*)**:
+  - **Persistence**: Cannot be closed during an active Ultimate; remains open after the Ultimate ends until manually toggled off with `[B]`. A multiplayer Domain ends if its caster dies or disconnects.
+- **Multiplayer spectators**. Within **175 tiles** of the field’s opening origin or its closing caster, viewers see the opening and closing ripples, sky, monochrome grade, and Ultimate darkening. The viewer’s own eligible Domain takes priority, followed by an eligible Domain with an active Ultimate, then the closest eligible Domain. Nearby viewers hear live cues and enter the current music and darkening phase even when joining mid-cast. Cinematic camera, zoom, and controls apply to the caster.
+- **World Time-Stop Rules (Single-Player)**:
   - Engages on Frame 1 of the Ultimate and remains active until the Ultimate ends.
   - **Frozen Entities & World**:
     - **Enemies & Bosses**: All enemies and bosses (including modded/reworked bosses) are completely frozen (`0` velocity, AI halted), deal `0` contact damage, take `0` damage-over-time (life regeneration drain suspended), and have their despawn timers and active buff/debuff durations paused (`+1` frame restored per frame so debuffs never expire during the Ultimate).
     - **Projectiles**: Non-exempt projectiles freeze position, rotation, animation, and lifetime. Only Ultimate slashes, held combo/dash/clone/transfer visuals, Mirage Weft thread geometry (with damage disabled), and Blood Lotus shockwaves continue updating; Cycle Slashes, Blood Blossom Needles, Void Fissures, and Thunder Core Bolts remain paused until time-stop ends.
-    - **World & Timers**: Liquid flow physics freeze. **All Naught cooldowns and ICDs pause during World Time-Stop**: Flash Step Dash cooldown, the per-ally debuff cooldowns (`9.00s`, or `5.00s` for Balefire Bind), post-Ultimate Recast Cooldown, Mirage Weft's `9.00s` debuff-resource ICD, Fleeting Petal Step's trigger ICD and `2.50s` projectile slowdown, Rainleaf Phasing's cooldown, pending Cycle Volley dispatches, clone cycle timers, DoT accumulation, E2's combat/passive timers, Red Oni's `5.00s` out-of-combat encounter reset timer, and post-Ultimate buff timers all pause cleanly while Time-Stop is active.
+    - **World & Timers**: Liquid flow physics freeze. **All Naught cooldowns and ICDs pause during World Time-Stop**: Flash Step Dash cooldown, the per-ally debuff cooldowns (`9.00s`, or `5.00s` for Balefire Bind), post-Ultimate Recast Cooldown, Mirage Weft's `9.00s` debuff-resource ICD, Fleeting Petal Step's trigger cooldown and **3.00 s** projectile freeze, Rainleaf Phasing's cooldown, pending Cycle Volley dispatches, clone cycle timers, DoT accumulation, E2's combat/passive timers, Red Oni's `5.00s` out-of-combat encounter reset timer, and post-Ultimate buff timers all pause cleanly while Time-Stop is active.
   - **Player Restrictions & Protection**:
     - Player is locked to their cast position (`0` velocity, `0` gravity) and cannot move, jump, grapple, mount, use items/tiles, swing, dash, or scroll the hotbar.
     - Player has **true non-blinking invincibility**: immune to all hits, projectiles, lethal bypasses, and negative life-regeneration damage-over-time.
+- **Live multiplayer Ultimate**. The caster stays in place, loses movement and combat control, and remains invulnerable. Enemies, other players, liquids, hostile projectiles, and ordinary cooldowns continue to advance. Sliced enemies continue moving and keep their slices attached as they fight.
 
 ### Ultimate: *Slashed Dream Cries in Red*
 
 - **Activation Conditions**: Alive, not crowd-controlled, holding Naught, **Nihility Domain active**, **Slashed Dream at `9/9`**, **off Post-Ultimate Recast Cooldown** (`12.00s` Vanilla / `14.00s` Calamity starting when the previous Ultimate ends), and no Ultimate already active. Press **`[V]`** to cast.
 - **Phase Timeline**:
   1. **Phase 0 — Unsheathing (`0.00s–4.00s` / Frames `1–240`)**:
-     - `0.02s` (Frame `1`): Locks player in place and activates **World Time-Stop**.
-     - Frame `60` (`1.00s`): Terrain-darkening wave expands (`0` -> `175 tiles` over `3.00s / 180 frames`) and normal world music fades to silence.
-     - Frame `240` (`4.00s`): Blade finishes drawing; enters Ready stance.
+     - `0.02s` (Frame `1`): Locks the caster in place and starts **World Time-Stop** in single-player.
+     - Frame `60` (`1.00s`): Terrain-darkening wave expands (`0` -> `175 tiles` over `3.00s / 180 frames`) and world audio fades for the caster and eligible spectators.
+     - Frame `240` (`4.00s`): The blade finishes drawing, the Ready stance begins, and Ultimate music starts for eligible listeners.
   2. **Phase 1 — Slashing Window (`Max 9.00s` / `540 frames` starting after Frame `240`)**:
      - Executes **Rainblade 1 -> Rainblade 2 -> Rainblade 3 -> Stygian Resurge**.
      - **Tap vs. Hold**: Tapping `[V]` after each strike's cooldown triggers the next strike at Tap speed; holding `[V]` triggers faster Hold animations and auto-advances at each stage's Hold threshold; letting the `9.00s` window expire auto-advances remaining strikes. Ultimate animation timings are fixed and do **not** scale with Melee Attack Speed.
@@ -184,8 +186,8 @@ This section describes Naught's baseline behavior with **no Charms or Eidolons a
   3. **Phase 2 — Reverse Sheathing & Snap (`4.12s` / `247 frames` total real time after Resurge follow-through ends)**:
      - **`0.00s–2.57s` (Sheath frames `1–154`)**: Blade slides back into scabbard (`2.57s / 154 frames`), terrain-darkening wave reverses (`2.57s`), and scabbard locks at `2.57s` (frame `154`).
      - **`2.57s–3.57s` (Sheath frames `154–214`)**: `1.00s (60 frames)` tension hold.
-     - **`3.57s` (Sheath frame `214`)**: **Sheathing Snap** — delivers all queued **Stygian Resurge** hits (`0.13s / 8 frames` hitstop pause) and reassembles sliced targets.
-     - **`3.57s–4.12s` (Sheath frames `215–239` + `8` hitstop frames)**: `0.42s (25 frames)` post-snap linger (`0.55s / 33 frames` real time including hitstop), then Ultimate ends, World Time-Stop deactivates, world music resumes, and the **Post-Ultimate Recast Cooldown** (`12.00s` Vanilla / `14.00s` Calamity) begins.
+     - **`3.57s` (Sheath frame `214`)**: **Sheathing Snap** — delivers queued **Stygian Resurge** hits at surviving targets’ current positions and reassembles the slices. Dead and despawned targets drop out of the queue.
+     - **`3.57s–4.12s` (Sheath frames `215–239` + `8` hitstop frames)**: `0.42s (25 frames)` post-snap linger (`0.55s / 33 frames` real time including hitstop), then the Ultimate ends, single-player Time-Stop releases, world audio resumes, and the **Post-Ultimate Recast Cooldown** (`12.00s` Vanilla / `14.00s` Calamity) begins.
 
 #### Ultimate Strike-by-Strike Table (Basekit)
 
@@ -241,20 +243,17 @@ Naught has three mutually exclusive Charm sockets in the **Nihility Ledger**: **
 
 #### 3. Fleeting Petal Step
 - **Unlock Requirement**: Defeat **Eye of Cthulhu**.
-- **Summary**: Reduces Flash Step cooldown and rewards dashing through an enemy with +1 Slashed Dream and a 2.50s global hostile projectile slowdown.
+- **Summary**: Reduces Flash Step cooldown and rewards dashing through an enemy with **+1 Slashed Dream** and a **3.00 s** worldwide hostile projectile freeze.
 - **Effects & Numbers**:
   - **Dash Cooldown Reduction**:
     - **Vanilla Mode**: Reduces Flash Step cooldown by **`15%`**, from `2.00s (120 frames)` to **`1.70s (102 frames)`**.
     - **Calamity Mode**: Reduces Flash Step cooldown by **`20%`**, from `1.50s (90 frames)` to **`1.20s (72 frames)`**.
   - **Pass-Through Trigger**: Passing through any valid enemy along the dash path (start hitbox, end hitbox, swept line, or mid-dash contact; includes armored worm segments, Target Dummies, and invulnerable boss phases; excludes friendly/town NPCs and `<= 5` max HP critters) triggers once per **`30.00s` (Vanilla)** / **`35.00s` (Calamity)** shared cooldown:
     - Grants `+1` Slashed Dream (overflows into Overflow Dream if at `9/9`).
-    - Slows all active and newly spawned hostile projectiles worldwide for **`2.50s (150 frames)`**.
-  - **Hostile Projectile Slowdown**: Slowed hostile projectiles advance AI at `50%` cadence (every other sub-update), glide at `50%` velocity every frame, preserve remaining lifetime on skipped AI steps, and immediately restore `100%` velocity when the `2.50s` window ends.
-  - **Visual Cue**: Slowed hostile projectiles tint rose-crimson while active.
-- **Restrictions & Synergies**:
-  - The `+1` Slashed Dream and `2.50s` slowdown share a single `30.00s` (**Vanilla**) / `35.00s` (**Calamity**) cooldown and can trigger at most once per dash.
-  - During Ultimate time-stop, **both** the `2.50s` slowdown timer and the `30.00s` / `35.00s` trigger cooldown **pause** (restoring unscaled projectile velocities before time-stop freezes them, then resuming afterward).
-  - The active `2.50s` slowdown clears immediately upon death, world entry, respawn, or unequipping the charm.
+    - Freezes all active and newly spawned hostile projectiles worldwide for **3.00 s**. Frozen projectiles keep their lifetime and cannot hit players.
+  - **Drop on expiry**. When the last active freeze expires naturally, each projectile falls harmlessly from its frozen position and disappears on terrain contact or within **1.00 s**, whichever comes first. Projectiles already falling finish that drop through later activations.
+  - **Overlapping activations**. The freeze lasts until the longest remaining window ends. If the last caster dies, removes the charm, or disconnects early, frozen projectiles resume normal flight.
+  - **Single-player Time-Stop** pauses the freeze, the drop, and the **30.00 s / 35.00 s** trigger cooldown. Multiplayer Ultimate leaves Fleeting Petal Step’s timers running.
 
 #### 4. Mirage Weft
 - **Unlock Requirement**: Defeat **The Destroyer**.
@@ -430,7 +429,7 @@ Naught has three mutually exclusive Charm sockets in the **Nihility Ledger**: **
 - **Unlock Requirement**: Unlocked at journey's start (Pre-Boss).
 - **Summary**: Calls down a staggered 9-bolt sky barrage after Stygian Resurge while granting a sustained post-Ultimate weapon damage buff.
 - **Effects & Numbers**:
-  - **9-Bolt Sky Barrage**: Queued at the Ultimate's delayed sheathing snap (`3.57s (214 frames)` after sheathing begins) and begins dispatching once the Ultimate time-stop ends.
+  - **9-Bolt Sky Barrage**: Queued at the Ultimate's delayed sheathing snap (`3.57s (214 frames)` after sheathing begins) and begins dispatching at the snap in multiplayer and once time-stop ends in single-player.
   - **Dispatch Cadence**: Fires `9` bolts sequentially, `1` bolt every `0.30s (18 frames)` (`2.40s` span from first to ninth bolt).
   - **Bolt Damage & Crit**: Each bolt deals **`45%` weapon damage** (**Vanilla**) or **`60%` weapon damage** (**Calamity**) as **True Melee** (or Melee in Vanilla) with a **guaranteed critical hit**, `6.0` knockback, and counts as a **true Ultimate strike**.
   - **Bolt Strike Radius & Scatter**: Strikes all valid enemies within **`6.88 tiles`** (`6.875 tiles`) of each bolt's impact point; each bolt lands with random scatter of **`±4.25 tiles`** horizontally and **`±1.5 tiles`** vertically around the target's center.
@@ -462,7 +461,7 @@ Naught has three mutually exclusive Charm sockets in the **Nihility Ledger**: **
 - **Effects & Numbers**:
   - **Portal Manifestation**: At Stygian Resurge's delayed sheathing snap (`3.57s (214 frames)` after sheathing begins), spawns a Void Fissure portal at the center of **every active Shadow Clone**. If **`0` clones** are active, spawns **`1` fallback portal** on the primary target's center (or **`10.0 tiles`** in front of the player if no target exists).
   - **Calamity Fallback Drift**: In **Calamity** mode, when spawned as a `0`-clone fallback portal, the portal smoothly drifts toward the nearest alive boss within `112.5 tiles` at **`3.0 tiles/s`** (paused during World Time-Stop); in **Vanilla** mode, fallback portals remain stationary.
-  - **Duration**: **`9.00s` (`540 frames`)**; pauses during time-stop so portals operate for their full `9.00s` after the Ultimate concludes.
+  - **Duration**: **`9.00s` (`540 frames`)**; starts at the snap in multiplayer. In single-player, time-stop holds portals until the cast ends.
   - **Damage, Radius & Hit Rate**:
     - **Vanilla Mode**: Strikes enemies overlapping within **`7.50 tiles`** for **`45%` weapon damage** every `0.40s (24 frames)`.
     - **Calamity Mode**: Strikes enemies overlapping within **`8.50 tiles`** for **`60%` weapon damage** every `0.40s (24 frames)`.
@@ -491,7 +490,7 @@ Naught has three mutually exclusive Charm sockets in the **Nihility Ledger**: **
   - **Active Needle Cap**: Maximum **`36` active needles** per player; spawning additional needles immediately retires the oldest needle.
 - **Restrictions & Synergies**:
   - Needles spawn **only** on Rainblade 1–3 detonations — Stygian Resurge's knot purge does **not** spawn needles.
-  - Needles are **not** exempt from the Ultimate time-stop; they remain suspended in mid-air during the Ultimate and begin flying/homing once reality resumes.
+  - Needles start flying immediately in multiplayer. Single-player time-stop suspends them until the Ultimate ends.
   - Counts as a **true Ultimate strike**, inheriting **E4** (`+8%` Domain damage) and **Severance of Karma** (`35%/40%` defense pen & `15%/12%` Boss bonus/DR peel).
 
 #### 5. Synchronized Execution
@@ -503,7 +502,7 @@ Naught has three mutually exclusive Charm sockets in the **Nihility Ledger**: **
     - **`1–3` clones**: **`100%` (`1.00×`)** per-clone damage (`1.00×` / `2.00×` / `3.00×` total output).
     - **`4+` clones**: Total effective clones follow $3 + (\text{SoftCap} - 3) \times \left(1 - e^{-(n - 3)/4}\right)$, asymptotically soft-capping total output at **`4.5` effective clones** (**Vanilla**) or **`5.0` effective clones** (**Calamity**). Per-clone multiplier equals $\frac{\text{Effective Clones}}{n}$.
   - **Mirror Rainblades (Stages 1–3)**: Whenever the player initiates Rainblade 1, 2, or 3, each active clone slashes all valid enemies within **`13.75 tiles`** of itself for **`35% × per-clone scale`** (**Vanilla**) or **`45% × per-clone scale`** (**Calamity**) weapon damage (`True Melee` or `Melee` in Vanilla, normal crit roll, `4.0` knockback, counts as a **true Ultimate strike**).
-  - **Sheathing Cross-Slash**: At Stygian Resurge's delayed snap (`3.57s (214 frames)` into sheathing), each active clone dashes through the primary target (re-acquiring a live target or `12.5 tiles` ahead of the player if Resurge killed it), exiting **`4.0` to `15.0 tiles`** past the target's center and dealing **`95% × per-clone scale`** (**Vanilla**) or **`115% × per-clone scale`** (**Calamity**) weapon damage as a **guaranteed critical hit** (`True Melee` or `Melee` in Vanilla, `8.0` knockback, counts as a **true Ultimate strike**).
+  - **Sheathing Cross-Slash**: At Stygian Resurge's delayed snap (`3.57s (214 frames)` into sheathing), each active clone dashes through the primary target (using the target’s current position at the snap, then another valid target or **12.5 tiles** ahead of the caster if the primary target dies or despawns), exiting **`4.0` to `15.0 tiles`** past the target's center and dealing **`95% × per-clone scale`** (**Vanilla**) or **`115% × per-clone scale`** (**Calamity**) weapon damage as a **guaranteed critical hit** (`True Melee` or `Melee` in Vanilla, `8.0` knockback, counts as a **true Ultimate strike**).
   - **Petal Dissipation**: Participating clones dissipate over **`0.30s (18 frames)`** after the cross-slash with their normal expiry payout suppressed.
 - **Restrictions & Synergies**:
   - Mirror Rainblades do **not** detonate Crimson Knots.
@@ -616,7 +615,7 @@ Equipping charms and toggling Eidolons persist per character, while unlocks are 
 | :--- | :--- | :--- |
 | **Slashed Dream** | `9` active stacks | Required to cast Ultimate (`9/9`). Excess spills into Overflow Dream. |
 | **Overflow Dream** | `3` base (`5` with **E5**) | `12` (`14` with **E5**) total stored Dream. Refunded into Slashed Dream on Stygian Resurge cleave impact (`0` Overflow afterward). Toggling **E5** off immediately clamps Overflow down to `3`. |
-| **Crimson Knots** | `9` stacks per enemy anchor | Parent-linked multi-segment bosses/worms pool onto 1 anchor (`0–9`); Vanilla Eater of Worlds segments store knots individually. Rainblades 1–3 detonate up to `3` per enemy; Stygian Resurge purges all remaining (`0–9`). |
+| **Crimson Knots** | `9` stacks per enemy anchor | All Naught wielders and linked segments share one pool (`0–9`). Vanilla Eater of Worlds segments store knots individually. Rainblades 1–3 detonate up to `3` per enemy; Stygian Resurge purges all remaining (`0–9`). |
 | **Shadow Clones** | **`6` concurrent** basekit (`4` cap with **Shadow Marionette Tethers**) | Basekit clones sync lifetime to the active `9.00s` cycle and grant **1 cycle payout per frame**. Spawning past the cap (`7th` basekit / `5th` Marionette) silently evicts the oldest clone without cycle payout. |
 | **Blood Blossom Needles** | `36` active needles per player; **`2` hits/enemy/needle** | Spawns on Rainblades 1–3 only (not Stygian Resurge); exceeding `36` retires the oldest needle immediately. Preserves infinite pierce against crowds. |
 | **Shadow Crucible** | `3` overlapping clones (**`2.25×` / `1.55×`** DoT amp); **`500%` / `600%`** weapon dmg & **`5%` / `4%`** boss max HP detonation cap | Ignores `100%` enemy defense, cannot crit, skips hit modifiers; **Shadow Crucible** excluded from its own non-DoT floor (`4 × 30% = 120%` Vanilla / `4 × 35% = 140%` Calamity). |
@@ -628,13 +627,15 @@ Equipping charms and toggling Eidolons persist per character, while unlocks are 
 
 ### 6.2 Cooldowns, Internal Cooldowns (ICDs) & Shared Cooldowns
 
+Time-Stop in this table applies to single-player. Multiplayer Ultimates leave the world and its timers running.
+
 | Mechanic | Duration / Rate *(Vanilla / Calamity)* | Scope & Time-Stop Behavior |
 | :--- | :--- | :--- |
 | **Flash Step Dash** | **`2.00s`** base (`1.70s` Petal; `1.60s` Weft) / **`1.50s`** base (`1.20s` Petal; `1.13s` Weft) | Player dash cooldown; **pauses** during World Time-Stop. |
 | **Debuff Dream and Knot Cooldown** | `9.00s` (`5.00s` for Balefire Bind) | Each Naught wielder tracks each inflictor and debuff type across all targets. Hold Naught within `112.5 tiles` of the enemy or anchor. A refresh of another ally's active debuff must add more than `1.00s`. **Pauses** during Time-Stop. |
-| **Post-Ultimate Recast Cooldown** | **`12.00s`** *(Vanilla)* / **`14.00s`** *(Calamity)* | Begins when World Time-Stop ends after the Ultimate; blocks recasting `[V]`. **Pauses** during any active Time-Stop. |
+| **Post-Ultimate Recast Cooldown** | **`12.00s`** *(Vanilla)* / **`14.00s`** *(Calamity)* | Begins when the caster’s Ultimate ends and blocks recasting `[V]`. **Pauses** during any active Time-Stop. |
 | **Mark of the Red Oni Boss Opener** | Once per boss encounter (`5.00s` no-boss-alive reset) | Resets on world entry, respawn, or `>= 5.00s` with no boss alive anywhere in the world (`5.00s` timer **pauses** during Time-Stop). |
-| **Fleeting Petal Step Trigger** | **`30.00s`** *(Vanilla)* / **`35.00s`** *(Calamity)* shared CD (`+1` Dream + **`2.50s`** slow) | Max `1` trigger per dash; both trigger CD and `2.50s` slow **pause** during Time-Stop. |
+| **Fleeting Petal Step Trigger** | **30.00 s** / **35.00 s** for **+1** Dream and a **3.00 s** freeze | One trigger per dash. Natural expiry starts the harmless drop. Cancellation restores ordinary flight. The window, drop and cooldown pause during Time-Stop. |
 | **Mirage Weft Threads** | **`1.00s`** / **`0.85s`** per-target hit CD; `9.00s` shared debuff-resource CD | Thread-applied debuffs grant at most `+1` Dream and `+1` Knot per `9.00s` across all thread hits, also subject to normal debuff cooldowns. The CD **pauses** during Time-Stop while thread damage is `0`. |
 | **Rainleaf Phasing** | **`1.75s` / `2.00s`** phasing; **`120.0s` / `105.0s`** non-removable CD | Resets on world entry or respawn; cooldown **pauses** during Time-Stop. |
 | **Shadow Marionette Tethers** | `15.00s` cycle pulse; `0.20s` tether refresh | Shared debuffs credit the tether's caster and follow the normal debuff cooldown. All Marionette timers **pause** during Time-Stop. |

@@ -1,5 +1,6 @@
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Systems;
 
@@ -61,6 +62,8 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 
 		public override bool PreAI(NPC npc)
 		{
+			if (Main.netMode != NetmodeID.SinglePlayer)
+				return true;
 			if (WorldFreezeSystem.IsActive)
 			{
 				Freeze(npc);
@@ -76,6 +79,8 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 
 		public override void PostAI(NPC npc)
 		{
+			if (Main.netMode != NetmodeID.SinglePlayer)
+				return;
 			if (WorldFreezeSystem.IsActive && wasFrozen)
 			{
 				npc.position = frozenPosition;

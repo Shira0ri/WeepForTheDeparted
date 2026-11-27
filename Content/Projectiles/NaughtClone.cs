@@ -1,3 +1,4 @@
+using System.IO;
 using System;
 using System.Collections.Generic;
 using InnoVault;
@@ -5,6 +6,7 @@ using InnoVault.PRT;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.Audio;
 using Terraria.GameContent;
 using Terraria.ID;
@@ -21,7 +23,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles
 {
-	public class NaughtClone : ModProjectile
+	public class NaughtClone : WeepProjectile
 	{
 		public const int DefaultLifetime = 540; // 9 seconds @ 60 ticks/sec
 		public const int MaxMarionetteClones = 4;
@@ -33,7 +35,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
-		public Player Owner => Main.player[Projectile.owner];
+		public Player Owner => CasterProjectile.GetCaster(Projectile);
 
 		public int Age = 0;
 		public uint SpawnSequence = 0;
@@ -102,6 +104,88 @@ namespace WeepForTheDeparted.Content.Projectiles
 			snapshotFullRotationOrigin = player.fullRotationOrigin;
 		}
 
+		internal uint CycleId;
+
+		internal override void WriteState(BinaryWriter writer)
+		{
+			writer.Write(SpawnSequence);
+			writer.Write(CycleId);
+			writer.Write(Age);
+			writer.Write((byte)((poseCaptured ? 1 : 0) | (SuppressCycleOnKill ? 2 : 0) | (IsMarionetteIndefinite ? 4 : 0)
+				| (SyncDissipating ? 8 : 0) | (CrucibleHasBurningTarget ? 16 : 0)));
+			writer.Write((sbyte)snapshotDirection);
+			writer.Write((sbyte)snapshotGravDir);
+			writer.WriteVector(snapshotDrawOffset);
+			writer.WriteVector(snapshotFullRotationOrigin);
+			writer.Write(snapshotFullRotation);
+			WriteRectangle(writer, snapshotBodyFrame);
+			WriteRectangle(writer, snapshotLegFrame);
+			writer.Write((byte)Math.Clamp(syncDissipateTimer, 0, SyncDissipateDuration));
+			writer.Write((byte)Math.Clamp(syncCrossSlashTimer, 0, SyncCrossSlashDuration));
+			writer.WriteVector(syncCrossSlashStart);
+			writer.WriteVector(syncCrossSlashEnd);
+			writer.WriteVector(syncCrossSlashTargetCenter);
+			writer.Write((byte)MarionetteTetherNPCs.Count);
+			foreach (int slot in MarionetteTetherNPCs) WeepNpcRef.Of(slot).Write(writer);
+		}
+
+		internal override void ReadState(BinaryReader reader, bool accepted)
+		{
+			uint sequence = reader.ReadUInt32(), cycle = reader.ReadUInt32();
+			int age = reader.ReadInt32();
+			byte flags = reader.ReadByte();
+			sbyte facing = reader.ReadSByte(), gravity = reader.ReadSByte();
+			Vector2 offset = reader.ReadFiniteVector(), origin = reader.ReadFiniteVector();
+			float rotation = reader.ReadSingle();
+			Rectangle body = ReadRectangle(reader), legs = ReadRectangle(reader);
+			byte dissipate = reader.ReadByte(), cross = reader.ReadByte();
+			Vector2 start = reader.ReadFiniteVector(), end = reader.ReadFiniteVector(), target = reader.ReadFiniteVector();
+			byte count = reader.ReadByte();
+			if (count > MaxMarionetteTethersPerClone)
+				throw new InvalidDataException();
+			replicaTethers.Clear();
+			for (int i = 0; i < count; i++) replicaTethers.Add(WeepNpcRef.Read(reader));
+			if (!accepted || age < 0 || flags > 31 || facing is not (-1 or 1) || gravity is not (-1 or 1)
+				|| !float.IsFinite(rotation) || dissipate > SyncDissipateDuration || cross > SyncCrossSlashDuration)
+				return;
+
+			SpawnSequence = sequence;
+			CycleId = cycle;
+			Age = age;
+			poseCaptured = (flags & 1) != 0;
+			SuppressCycleOnKill = (flags & 2) != 0;
+			IsMarionetteIndefinite = (flags & 4) != 0;
+			SyncDissipating = (flags & 8) != 0;
+			CrucibleHasBurningTarget = (flags & 16) != 0;
+			snapshotDirection = facing;
+			snapshotGravDir = gravity;
+			snapshotDrawOffset = offset;
+			snapshotFullRotationOrigin = origin;
+			snapshotFullRotation = rotation;
+			snapshotBodyFrame = body;
+			snapshotLegFrame = legs;
+			syncDissipateTimer = dissipate;
+			syncCrossSlashTimer = cross;
+			syncCrossSlashStart = start;
+			syncCrossSlashEnd = end;
+			syncCrossSlashTargetCenter = target;
+			syncEmitRuptureFlash = cross > 0 && SpawnSequence % 2 == 1;
+			syncShaderSeed = (Projectile.identity % 17) * 0.19f;
+		}
+
+		private readonly List<WeepNpcRef> replicaTethers = new(MaxMarionetteTethersPerClone);
+
+		private static void WriteRectangle(BinaryWriter writer, Rectangle value)
+		{
+			writer.Write(value.X);
+			writer.Write(value.Y);
+			writer.Write(value.Width);
+			writer.Write(value.Height);
+		}
+
+		private static Rectangle ReadRectangle(BinaryReader reader) =>
+			new(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+
 		public override void AI()
 		{
 			if (Owner == null || !Owner.active || Owner.dead || Owner.ghost)
@@ -113,7 +197,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 					return;
 				}
 			}
-			else if (!poseCaptured)
+			else if (WeepNet.Authority && !poseCaptured)
 			{
 				CapturePose(Owner);
 			}
@@ -150,7 +234,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 			}
 
 			// Soft ethereal purple lighting
-			Lighting.AddLight(Projectile.Center, new Vector3(0.25f, 0.08f, 0.35f));
+			if (!Main.dedServ)
+				Lighting.AddLight(Projectile.Center, new Vector3(0.25f, 0.08f, 0.35f));
 
 			var naughtPlayer = Owner?.GetModPlayer<NaughtPlayer>();
 			if (naughtPlayer != null)
@@ -163,6 +248,15 @@ namespace WeepForTheDeparted.Content.Projectiles
 						Projectile.timeLeft = 2;
 				}
 
+				if (!WeepNet.Authority)
+				{
+					MarionetteTetherNPCs.Clear();
+					foreach (WeepNpcRef tether in replicaTethers)
+						if (tether.Resolve() is { } npc) MarionetteTetherNPCs.Add(npc.whoAmI);
+					if (IsMarionetteIndefinite) Projectile.timeLeft = DefaultLifetime;
+					return;
+				}
+
 				// Shadow Marionette: Indefinite lifetime while equipped + deduplicated tethers to up to 3 nearest enemy anchors
 				if (naughtPlayer.HasShadowMarionette)
 				{
@@ -172,6 +266,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 					if (Age == 1 || Age % 12 == 0)
 					{
 						RefreshMarionetteTethers();
+						Projectile.netUpdate = Main.netMode == NetmodeID.Server;
 					}
 					else
 					{
@@ -261,13 +356,13 @@ namespace WeepForTheDeparted.Content.Projectiles
 		public override void OnKill(int timeLeft)
 		{
 			bool hasCrucible = false;
-			if (!SuppressCycleOnKill && Owner != null && Owner.active)
+			if (!SuppressCycleOnKill && Owner is { active: true, dead: false } && timeLeft <= 0)
 			{
 				var np = Owner.GetModPlayer<NaughtPlayer>();
 				if (np != null)
 				{
 					hasCrucible = np.HasShadowCrucible;
-					if (Main.myPlayer == Owner.whoAmI)
+					if (WeepNet.Authority)
 					{
 						int expiringCount = CountExpiringCycleClones();
 						np.OnCloneCycleComplete(Projectile.Center, expiringCount);
@@ -312,7 +407,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 					continue;
 
 				Projectile p = Main.projectile[i];
-				if (p.active && p.owner == Projectile.owner && p.type == cloneType && p.timeLeft <= 2)
+				if (p.active && CasterProjectile.Slot(p) == CasterProjectile.Slot(Projectile) && p.type == cloneType && p.timeLeft <= 2
+					&& p.ModProjectile is NaughtClone clone && clone.CycleId == CycleId && !clone.SuppressCycleOnKill)
 				{
 					count++;
 				}
@@ -323,13 +419,16 @@ namespace WeepForTheDeparted.Content.Projectiles
 		public void PerformMirrorRainblade(int slashStage, Vector2 dir, float damageScale = 1f)
 		{
 			var naughtPlayer = Owner?.GetModPlayer<NaughtPlayer>();
-			if (Owner == null || !Owner.active || naughtPlayer == null || !naughtPlayer.HasSynchronizedExecution)
+			if (!WeepNet.Authority || Owner == null || !Owner.active || naughtPlayer == null || !naughtPlayer.HasSynchronizedExecution)
 				return;
 
 			int damage = Math.Max(1, naughtPlayer.GetNaughtDamage(WeepBalance.Active.SyncMirrorRainbladeMult * damageScale));
 			Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
 
-			SoundEngine.PlaySound(SoundID.Item71 with { Pitch = 0.35f, Volume = 0.75f }, Projectile.Center);
+			if (Main.netMode == NetmodeID.Server)
+				DomainNet.SendCue(naughtPlayer, 14, Projectile.Center, variant: (byte)slashStage);
+			else if (!Main.dedServ)
+				SoundEngine.PlaySound(SoundID.Item71 with { Pitch = 0.35f, Volume = 0.75f }, Projectile.Center);
 
 			if (Main.myPlayer == Owner.whoAmI)
 			{
@@ -386,10 +485,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 		public void PerformSheathingCrossSlash(NPC target, Vector2? fallbackCenter = null, float damageScale = 1f, bool emitRuptureFlash = false)
 		{
 			var naughtPlayer = Owner?.GetModPlayer<NaughtPlayer>();
-			if (Owner == null || !Owner.active || naughtPlayer == null || !naughtPlayer.HasSynchronizedExecution)
+			if (!WeepNet.Authority || Owner == null || !Owner.active || naughtPlayer == null || !naughtPlayer.HasSynchronizedExecution)
 				return;
 
-			bool hasLiveTarget = target != null && target.active;
+			bool hasLiveTarget = target is { active: true, life: > 0 };
 			if (!hasLiveTarget && !fallbackCenter.HasValue)
 				return;
 
@@ -408,7 +507,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 			syncEmitRuptureFlash = emitRuptureFlash;
 			syncShaderSeed = (Projectile.whoAmI % 17) * 0.19f;
 
-			SoundEngine.PlaySound(WeepSound.KatanaHitB with { Pitch = 0.1f, Volume = 0.95f }, centerPos);
+			if (Main.netMode == NetmodeID.Server)
+				DomainNet.SendCue(naughtPlayer, 15, centerPos);
+			else if (!Main.dedServ)
+				SoundEngine.PlaySound(WeepSound.KatanaHitB with { Pitch = 0.1f, Volume = 0.95f }, centerPos);
 
 			if (hasLiveTarget && (!target.dontTakeDamage || target.type == NPCID.TargetDummy))
 			{
@@ -417,7 +519,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				naughtPlayer.StrikeNPC(target, damage, Math.Sign(dashDir.X), crit: true, knockBack: 8f, sourceProj: Projectile, isUltimate: true);
 			}
 
-			for (int p = 0; p < 6; p++)
+			for (int p = 0; !Main.dedServ && p < 6; p++)
 			{
 				PRTLoader.NewParticle<CrimsonPetalPRT>(centerPos, Main.rand.NextVector2Circular(4f, 4f), new Color(238, 26, 56), 0.90f);
 			}
@@ -427,6 +529,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			SyncDissipating = true;
 			syncDissipateTimer = 0;
 			Projectile.timeLeft = SyncDissipateDuration;
+			Projectile.netUpdate = Main.netMode == NetmodeID.Server;
 		}
 
 		public override bool PreDraw(ref Color lightColor)

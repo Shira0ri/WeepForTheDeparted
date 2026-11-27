@@ -4,6 +4,7 @@ using System.Reflection;
 using InnoVault.GameSystem;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Content.Projectiles;
@@ -19,7 +20,7 @@ namespace WeepForTheDeparted.Common.Systems
 	{
 		private static readonly HashSet<string> activeReasons = new HashSet<string>();
 
-		public static bool IsActive => activeReasons.Count > 0;
+		public static bool IsActive => Main.netMode == NetmodeID.SinglePlayer && activeReasons.Count > 0;
 
 		private delegate void Hook_UpdateLiquid(Action orig);
 		private delegate void Hook_ScrollHotbar(Action<Player, int> orig, Player self, int offset);
@@ -28,7 +29,7 @@ namespace WeepForTheDeparted.Common.Systems
 
 		public static void Activate(string reason)
 		{
-			if (string.IsNullOrEmpty(reason))
+			if (Main.netMode != NetmodeID.SinglePlayer || string.IsNullOrEmpty(reason))
 				return;
 
 			activeReasons.Add(reason);
@@ -36,7 +37,7 @@ namespace WeepForTheDeparted.Common.Systems
 
 		public static void Deactivate(string reason)
 		{
-			if (string.IsNullOrEmpty(reason))
+			if (Main.netMode != NetmodeID.SinglePlayer || string.IsNullOrEmpty(reason))
 				return;
 
 			if (activeReasons.Remove(reason) && activeReasons.Count == 0)

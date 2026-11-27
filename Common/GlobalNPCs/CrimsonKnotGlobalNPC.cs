@@ -1,4 +1,7 @@
 using System;
+using System.IO;
+using Terraria.ModLoader.IO;
+using WeepForTheDeparted.Common.Networking;
 using System.Collections.Generic;
 using InnoVault;
 using InnoVault.PRT;
@@ -26,6 +29,108 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 	public class CrimsonKnotGlobalNPC : GlobalNPC
 	{
 		public override bool InstancePerEntity => true;
+
+		private static uint nextGeneration;
+		internal uint SpawnGeneration { get; private set; }
+		private uint netRevision;
+		private int syncedStacks, syncedTethers, syncedFallback, syncedOverlap, syncedOwner = -1;
+		private float syncedCharge;
+		private NaughtPlayer contributor;
+		private uint contributorSession;
+		private readonly Dictionary<uint, byte> redOniBySession = new();
+
+		internal static void ResetGenerations()
+		{
+			nextGeneration = 0;
+			lastCrucibleOverlapFrame = uint.MaxValue;
+			crucibleTouchedAnchors.Clear();
+			crucibleActiveClones.Clear();
+			marionetteShareCounts.Clear();
+			uniqueDebuffScratch.Clear();
+			ClearPendingWitheredDrPeel();
+		}
+
+		public override void SetDefaults(NPC npc)
+		{
+			if (WeepNet.Authority)
+				SpawnGeneration = ++nextGeneration;
+		}
+
+		internal void MarkNetChanges(NPC npc)
+		{
+			if (Main.netMode != NetmodeID.Server)
+				return;
+			int fallback = WitheredRiverFallbackTimer;
+			if (syncedStacks != CrimsonKnotStacks || syncedTethers != MarionetteTetherCount
+				|| (syncedFallback == 0) != (fallback == 0) || fallback > syncedFallback + 1
+				|| syncedOverlap != CrucibleOverlapCount || syncedOwner != CrucibleOwnerWhoAmI
+				|| Math.Abs(syncedCharge - CrucibleDisplayedChargeRatio) >= 0.05f)
+			{
+				npc.netUpdate = true;
+				syncedCharge = CrucibleDisplayedChargeRatio;
+			}
+			syncedStacks = CrimsonKnotStacks;
+			syncedTethers = MarionetteTetherCount;
+			syncedFallback = fallback;
+			syncedOverlap = CrucibleOverlapCount;
+			syncedOwner = CrucibleOwnerWhoAmI;
+		}
+
+		public override void SendExtraAI(NPC npc, BitWriter bits, BinaryWriter writer)
+		{
+			writer.Write(SpawnGeneration);
+			writer.Write(++netRevision);
+			writer.Write((byte)CrimsonKnotStacks);
+			writer.Write((byte)Math.Clamp(MarionetteTetherCount, 0, NaughtClone.MaxMarionetteClones));
+			writer.Write((ushort)Math.Clamp(WitheredRiverFallbackTimer, 0, ushort.MaxValue));
+			writer.Write((byte)CrucibleOverlapCount);
+			if ((uint)CrucibleOwnerWhoAmI < Main.maxPlayers)
+			{
+				var caster = Main.player[CrucibleOwnerWhoAmI].GetModPlayer<NaughtPlayer>();
+				caster.EnsureSession();
+				caster.WritePlayerRef(writer);
+			}
+			else
+			{
+				writer.Write(byte.MaxValue);
+				writer.Write(0u);
+			}
+			writer.Write(CrucibleDisplayedChargeRatio);
+		}
+
+		public override void ReceiveExtraAI(NPC npc, BitReader bits, BinaryReader reader)
+		{
+			uint generation = reader.ReadUInt32(), revision = reader.ReadUInt32();
+			byte stacks = reader.ReadByte(), tethers = reader.ReadByte();
+			ushort fallback = reader.ReadUInt16();
+			byte overlap = reader.ReadByte();
+			var owner = WeepNet.ReadPlayer(reader, out uint session);
+			float charge = reader.ReadSingle();
+			if (WeepNet.Authority || generation == 0 || stacks > MaxKnotStacks || tethers > NaughtClone.MaxMarionetteClones
+				|| overlap > NaughtClone.MaxCrucibleClones || !float.IsFinite(charge) || charge is < 0f or > 1f
+				|| (generation == SpawnGeneration ? !WeepNet.Newer(revision, netRevision)
+					: SpawnGeneration != 0 && !WeepNet.Newer(generation, SpawnGeneration)))
+				return;
+
+			if (stacks != CrimsonKnotStacks)
+				PopTimer = MaxPopTimer;
+			if (fallback > WitheredRiverFallbackTimer + 1)
+				WitheredRiverApplyFlash = 1f;
+			SpawnGeneration = generation;
+			netRevision = revision;
+			CrimsonKnotStacks = stacks;
+			MarionetteTetherCount = tethers;
+			WitheredRiverFallbackTimer = fallback;
+			CrucibleOverlapCount = overlap;
+			CrucibleOwnerWhoAmI = owner != null && (owner.NetworkSession == 0 || owner.MatchesSession(session)) ? owner.Player.whoAmI : -1;
+			CrucibleDisplayedChargeRatio = charge;
+		}
+
+		private void SetContributor(NaughtPlayer player)
+		{
+			contributor = player;
+			contributorSession = player?.DebuffSession ?? 0;
+		}
 
 		public int CrimsonKnotStacks = 0;
 		public const int MaxKnotStacks = 9;
@@ -152,7 +257,9 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			else if (source == DebuffRewardSource.ThunderCore)
 				inflictorData.LastRewardedThunderBarrage = barrageId;
 
+			anchorData.SetContributor(inflictorData);
 			anchorData.AddCrimsonKnot(1, target.Center);
+			anchor.netUpdate = Main.netMode == NetmodeID.Server || anchor.netUpdate;
 			return true;
 		}
 
@@ -173,12 +280,16 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 				return false;
 
 			NaughtPlayer recipient = receiver.GetModPlayer<NaughtPlayer>();
-			return recipient.IsNaughtEquipped && recipient.TryAwardDebuffDream(source, debuffType, cooldown, applicationTick);
+			if (!recipient.IsNaughtEquipped || !recipient.TryAwardDebuffDream(source, debuffType, cooldown, applicationTick))
+				return false;
+
+			WeepNet.SendDebuff(recipient, anchor, debuffType, 1);
+			return true;
 		}
 
-		public static void AddKnot(NPC target, int count = 1, Vector2? visualPos = null)
+		public static void AddKnot(NPC target, int count = 1, Vector2? visualPos = null, NaughtPlayer source = null)
 		{
-			if (target == null || !target.active || count <= 0)
+			if (!WeepNet.Authority || target == null || !target.active || count <= 0)
 				return;
 
 			NPC anchor = ResolveKnotAnchor(target) ?? target;
@@ -188,12 +299,14 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			if (!anchor.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var knotData))
 				return;
 
+			if (source != null)
+				knotData.SetContributor(source);
 			knotData.AddCrimsonKnot(count, visualPos ?? target.Center);
 		}
 
 		public void AddCrimsonKnot(int count = 1, Vector2? visualPos = null)
 		{
-			if (count <= 0)
+			if (!WeepNet.Authority || count <= 0)
 				return;
 
 			CrimsonKnotStacks = Math.Clamp(CrimsonKnotStacks + count, 0, MaxKnotStacks);
@@ -229,7 +342,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 
 		public int DetonateKnots(int maxToDetonate)
 		{
-			if (CrimsonKnotStacks <= 0)
+			if (!WeepNet.Authority || CrimsonKnotStacks <= 0)
 				return 0;
 
 			int count = Math.Min(CrimsonKnotStacks, maxToDetonate);
@@ -240,7 +353,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 
 		public override bool PreAI(NPC npc)
 		{
-			if (NihilityDomainSystem.IsDomainActive && NihilityDomainSystem.TimeStopFactor < 0.9f)
+			if (Main.netMode == NetmodeID.SinglePlayer && NihilityDomainSystem.IsDomainActive && NihilityDomainSystem.TimeStopFactor < 0.9f)
 			{
 				// Heavy hitstop slowdown during Slashed Dream domain: slow motion
 				if (Main.GameUpdateCount % 6 != 0)
@@ -264,7 +377,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			if (PopTimer > 0)
 				PopTimer--;
 
-			if (Main.netMode != NetmodeID.MultiplayerClient && WitheredRiverFallbackTimer > 0 && !WorldFreezeSystem.IsActive)
+			if (WitheredRiverFallbackTimer > 0 && !WorldFreezeSystem.IsActive)
 				WitheredRiverFallbackTimer--;
 
 			bool hasWitheredRiver = HasWitheredRiverDebuff(npc);
@@ -319,7 +432,8 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 				d.noGravity = true;
 			}
 
-			SyncCrucibleState(npc);
+			if (WeepNet.Authority)
+				SyncCrucibleState(npc);
 		}
 
 		public void PruneExpiredMarionetteDebuffs(NPC npc)
@@ -334,7 +448,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 
 		public override void OnKill(NPC npc)
 		{
-			if (npc == null)
+			if (!WeepNet.Authority || npc == null)
 				return;
 
 			CrucibleAccumulatedDot = 0f;
@@ -346,27 +460,28 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			WitheredRiverVisualFade = 0f;
 			WitheredRiverApplyFlash = 0f;
 
-			// Mark of the Red Oni: award any remaining crossed 25% HP milestones on a lethal burst kill
-			if (Main.netMode != NetmodeID.Server && npc.lifeMax > 5 && IsBossTarget(npc) && !IsVanillaEoWSegment(npc))
+			if (npc.lifeMax > 5 && IsBossTarget(npc) && !IsVanillaEoWSegment(npc) && (ResolveKnotAnchor(npc) ?? npc) == npc)
 			{
-				NPC anchor = ResolveKnotAnchor(npc);
-				if (anchor != null && anchor.whoAmI == npc.whoAmI)
+				foreach (Player player in Main.ActivePlayers)
 				{
-					Player localPlayer = Main.LocalPlayer;
-					var np = (localPlayer != null && localPlayer.active && !localPlayer.dead) ? localPlayer.GetModPlayer<NaughtPlayer>() : null;
-					bool canAward = np != null && np.HasRedOniTrace && np.HasNaughtInInventory();
-					int crossed = EvaluateRedOniMilestones(0f, canAward);
+					var naught = player.GetModPlayer<NaughtPlayer>();
+					if (player.dead || !naught.HasRedOniTrace || !naught.HasNaughtInInventory()
+						|| Vector2.DistanceSquared(player.Center, npc.Center) > 2400f * 2400f)
+						continue;
+					int crossed = EvaluateRedOniMilestones(0f, true, naught);
 					if (crossed > 0)
 					{
-						int dreamGain = crossed * WeepBalance.Active.RedOniMilestoneDream;
-						np.AddSlashedDream(dreamGain);
-						TriggerMilestoneFeedback(localPlayer, anchor, dreamGain);
+						int gain = crossed * WeepBalance.Active.RedOniMilestoneDream;
+						naught.AddSlashedDream(gain);
+						TriggerMilestoneFeedback(player, npc, gain);
 					}
 				}
 			}
 
 			NPC deadAnchor = ResolveKnotAnchor(npc) ?? npc;
 			int deadAnchorId = deadAnchor.whoAmI;
+			var naughtPlayer = contributor?.Player is { active: true, dead: false } && contributor.DebuffSession == contributorSession
+				? contributor : null;
 			var marionetteSurvivors = new HashSet<int>();
 			int cloneProjType = ModContent.ProjectileType<NaughtClone>();
 			for (int i = 0; i < Main.maxProjectiles; i++)
@@ -376,6 +491,8 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 				{
 					if (clone.MarionetteTetherNPCs.Remove(deadAnchorId) || (npc.whoAmI != deadAnchorId && clone.MarionetteTetherNPCs.Remove(npc.whoAmI)))
 					{
+						if (clone.Owner != naughtPlayer?.Player)
+							continue;
 						foreach (int tetherId in clone.MarionetteTetherNPCs)
 						{
 							if (tetherId >= 0 && tetherId < Main.maxNPCs && tetherId != deadAnchorId && tetherId != npc.whoAmI && Main.npc[tetherId].active)
@@ -390,7 +507,6 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			if (CrimsonKnotStacks <= 0)
 				return;
 
-			var naughtPlayer = Main.LocalPlayer?.GetModPlayer<NaughtPlayer>();
 			bool hasBloodLotus = naughtPlayer != null && naughtPlayer.HasBloodLotus;
 			int basekitTargetWhoAmI = -1;
 
@@ -400,15 +516,15 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 				List<NPC> targets = FindTopHpEnemies(npc.Center, 2, 1800f, npc.whoAmI);
 				foreach (var target in targets)
 				{
-					AddKnot(target, CrimsonKnotStacks, target.Center);
-					CrimsonKnotTransferBeam.SpawnBeam(naughtPlayer.Player.GetSource_FromThis(), npc.Center, target.whoAmI);
+					AddKnot(target, CrimsonKnotStacks, target.Center, naughtPlayer);
+					SendTransfer(naughtPlayer, npc, target);
 				}
 
 				// Spawn expanding Blood Lotus Shockwave scaled via NaughtPlayer True Melee damage
 				var profile = WeepBalance.Active;
 				float dmgMult = profile.BloodLotusBaseMult + profile.BloodLotusKnotMult * CrimsonKnotStacks;
 				int shockDmg = naughtPlayer.GetNaughtDamage(dmgMult);
-				int projIdx = Projectile.NewProjectile(
+				int projIdx = CasterProjectile.Spawn(
 					naughtPlayer.Player.GetSource_FromThis(),
 					npc.Center,
 					Vector2.Zero,
@@ -430,8 +546,8 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 				if (target != null && target.whoAmI != npc.whoAmI)
 				{
 					basekitTargetWhoAmI = target.whoAmI;
-					AddKnot(target, CrimsonKnotStacks, target.Center);
-					CrimsonKnotTransferBeam.SpawnBeam(Main.LocalPlayer.GetSource_FromThis(), npc.Center, target.whoAmI);
+					AddKnot(target, CrimsonKnotStacks, target.Center, naughtPlayer);
+					SendTransfer(naughtPlayer, npc, target);
 				}
 			}
 
@@ -446,13 +562,32 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 					NPC survivor = Main.npc[survivorId];
 					if (survivor.active)
 					{
-						AddKnot(survivor, CrimsonKnotStacks, survivor.Center);
-						CrimsonKnotTransferBeam.SpawnBeam(Main.LocalPlayer.GetSource_FromThis(), npc.Center, survivorId);
+						AddKnot(survivor, CrimsonKnotStacks, survivor.Center, naughtPlayer);
+						SendTransfer(naughtPlayer, npc, survivor);
 					}
 				}
 			}
 
 			ClearCrimsonKnot();
+		}
+
+		private static void SendTransfer(NaughtPlayer source, NPC origin, NPC target)
+		{
+			if (Main.netMode == NetmodeID.SinglePlayer)
+			{
+				CrimsonKnotTransferBeam.SpawnBeam(origin.GetSource_FromThis(), origin.Center, target.whoAmI);
+				return;
+			}
+
+			if (source == null)
+				foreach (Player player in Main.ActivePlayers)
+				{
+					source = player.GetModPlayer<NaughtPlayer>();
+					break;
+				}
+			if (source != null)
+				DomainNet.SendCue(source, 16, origin.Center, target: (ushort)target.whoAmI,
+					targetGeneration: target.GetGlobalNPC<CrimsonKnotGlobalNPC>().SpawnGeneration);
 		}
 
 		public static List<NPC> FindTopHpEnemies(Vector2 searchOrigin, int count, float maxDistance = 1800f, int excludeWhoAmI = -1)
@@ -568,7 +703,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 
 		public static void RefreshCrucibleOverlapsIfNeeded()
 		{
-			if (lastCrucibleOverlapFrame == Main.GameUpdateCount)
+			if (!WeepNet.Authority || lastCrucibleOverlapFrame == Main.GameUpdateCount)
 				return;
 
 			lastCrucibleOverlapFrame = Main.GameUpdateCount;
@@ -643,8 +778,9 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 					if (!anchor.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var anchorData))
 						continue;
 
+					if (anchorData.CrucibleOverlapCount == 0 || ownerWhoAmI < anchorData.CrucibleOwnerWhoAmI)
+						anchorData.CrucibleOwnerWhoAmI = ownerWhoAmI;
 					anchorData.CrucibleOverlapCount = Math.Min(NaughtClone.MaxCrucibleClones, anchorData.CrucibleOverlapCount + 1);
-					anchorData.CrucibleOwnerWhoAmI = ownerWhoAmI;
 					anchorData.CrucibleExposedThisCycle = true;
 
 					if (Main.netMode != NetmodeID.MultiplayerClient
@@ -734,7 +870,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 				return;
 
 			int ownerWhoAmI = naughtPlayer.Player.whoAmI;
-			if (Main.netMode == NetmodeID.MultiplayerClient && ownerWhoAmI != Main.myPlayer)
+			if (!WeepNet.Authority)
 				return;
 
 			var profile = WeepBalance.Active;
@@ -859,6 +995,8 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 
 		public override void UpdateLifeRegen(NPC npc, ref int damage)
 		{
+			if (!WeepNet.Authority)
+				return;
 			if (WorldFreezeSystem.IsActive || npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC)
 				return;
 
@@ -904,10 +1042,10 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			if (damageDone <= 0 || projectile == null || !WeepCompatibility.IsNaughtDamageClass(projectile.DamageType))
 				return;
 
-			if (projectile.owner < 0 || projectile.owner >= Main.maxPlayers)
+			if (!WeepNet.Authority)
 				return;
 
-			Player owner = Main.player[projectile.owner];
+			Player owner = CasterProjectile.GetCaster(projectile);
 			var naughtPlayer = (owner != null && owner.active) ? owner.GetModPlayer<NaughtPlayer>() : null;
 			if (naughtPlayer != null && naughtPlayer.HasShadowMarionette && !naughtPlayer.IsPropagatingMarionette)
 			{
@@ -917,7 +1055,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 
 		public override void OnHitByItem(NPC npc, Player player, Item item, NPC.HitInfo hit, int damageDone)
 		{
-			if (damageDone <= 0 || item == null || !WeepCompatibility.IsNaughtDamageClass(item.DamageType))
+			if (!WeepNet.Authority || damageDone <= 0 || item == null || !WeepCompatibility.IsNaughtDamageClass(item.DamageType))
 				return;
 
 			var naughtPlayer = (player != null && player.active) ? player.GetModPlayer<NaughtPlayer>() : null;
@@ -942,7 +1080,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			for (int i = 0; i < Main.maxProjectiles; i++)
 			{
 				Projectile p = Main.projectile[i];
-				if (!p.active || p.owner != ownerWhoAmI || p.type != cloneProjType || p.ModProjectile is not NaughtClone clone)
+				if (!p.active || CasterProjectile.Slot(p) != ownerWhoAmI || p.type != cloneProjType || p.ModProjectile is not NaughtClone clone)
 					continue;
 
 				if (!clone.MarionetteTetherNPCs.Contains(sourceAnchorId))
@@ -1236,21 +1374,23 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			return false;
 		}
 
-		public int EvaluateRedOniMilestones(float currentRatio, bool canAward)
+		public int EvaluateRedOniMilestones(float currentRatio, bool canAward, NaughtPlayer player)
 		{
 			if (currentRatio > HighestObservedHpRatio)
 			{
 				HighestObservedHpRatio = currentRatio;
 			}
 
+			player.EnsureSession();
+			redOniBySession.TryGetValue(player.NetworkSession, out byte mask);
 			int newlyCrossed = 0;
 			for (int i = 0; i < RedOniThresholds.Length; i++)
 			{
 				byte bit = (byte)(1 << i);
 				float threshold = RedOniThresholds[i];
-				if ((RedOniMilestonesCrossed & bit) == 0 && HighestObservedHpRatio > threshold && currentRatio <= threshold)
+				if ((mask & bit) == 0 && HighestObservedHpRatio > threshold && currentRatio <= threshold)
 				{
-					RedOniMilestonesCrossed |= bit;
+					mask |= bit;
 					if (canAward)
 					{
 						newlyCrossed++;
@@ -1258,13 +1398,20 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 				}
 			}
 
+			redOniBySession[player.NetworkSession] = mask;
 			return newlyCrossed;
 		}
 
 		public static void TriggerMilestoneFeedback(Player player, NPC bossAnchor, int dreamGain)
 		{
-			if (Main.netMode == NetmodeID.Server || player == null || !player.active)
+			if (player == null || !player.active)
 				return;
+			if (Main.netMode == NetmodeID.Server)
+			{
+				DomainNet.SendCue(player.GetModPlayer<NaughtPlayer>(), 18, bossAnchor.Center, value: dreamGain,
+					target: (ushort)bossAnchor.whoAmI, targetGeneration: bossAnchor.GetGlobalNPC<CrimsonKnotGlobalNPC>().SpawnGeneration);
+				return;
+			}
 
 			// Crisp two-layer chime + blade resonance at player
 			SoundEngine.PlaySound(SoundID.Item4 with { Pitch = 0.45f, Volume = 0.85f }, player.MountedCenter);

@@ -1,5 +1,6 @@
 using InnoVault.GameSystem;
 using Terraria;
+using Terraria.ID;
 using WeepForTheDeparted.Common.Systems;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs
@@ -16,6 +17,8 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 
 		public override bool AI()
 		{
+			if (Main.netMode != NetmodeID.SinglePlayer)
+				return true;
 			if (WorldFreezeSystem.IsActive)
 			{
 				if (npc != null && npc.active)

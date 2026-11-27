@@ -28,14 +28,19 @@ namespace WeepForTheDeparted.Content.Items.Debug
 			Item.accessory = true; // Can be equipped as accessory OR swung as weapon!
 		}
 
+		public override bool CanUseItem(Player player) => Main.netMode == NetmodeID.SinglePlayer;
+
 		public override void UpdateAccessory(Player player, bool hideVisual)
 		{
+			if (Main.netMode != NetmodeID.SinglePlayer)
+				return;
 			player.GetModPlayer<NihilityDebugPlayer>().DebuffInflictionActive = true;
 		}
 
 		public override void OnHitNPC(Player player, NPC target, NPC.HitInfo hit, int damageDone)
 		{
-			WeepCompatibility.ApplyDebugDebuffs(player, target);
+			if (Main.netMode == NetmodeID.SinglePlayer)
+				WeepCompatibility.ApplyDebugDebuffs(player, target);
 		}
 
 		public override void ModifyTooltips(List<TooltipLine> tooltips)

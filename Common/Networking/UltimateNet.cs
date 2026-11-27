@@ -1,0 +1,81 @@
+using System;
+using System.IO;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Content.Projectiles;
+
+namespace WeepForTheDeparted.Common.Networking
+{
+	internal static class UltimateNet
+	{
+		internal readonly record struct State(byte Slot, uint Session, uint Cast, uint Revision, uint Tick,
+			byte Owner, int Identity, int Type, uint Generation, byte Phase, byte Stage, sbyte Facing,
+			Vector2 FreezePosition, Vector2 Origin, ushort Timer, ushort SwingTimer, ushort SwingDuration,
+			ushort SheathTimer, ushort SlashingRemaining, ushort Hitstop, byte SwingType, byte Flags,
+			Vector2 StageXY, float StageZ, float StageLean, Vector2 SheathXY, float SheathZ, float SheathLean);
+
+		private static readonly State[] states = new State[Main.maxPlayers];
+		private static readonly uint[] receiptTicks = new uint[Main.maxPlayers];
+
+		internal static void Clear()
+		{
+			Array.Clear(states);
+			Array.Clear(receiptTicks);
+		}
+
+		internal static uint EstimateAge(uint birth, int caster)
+		{
+			State state = states[caster];
+			if (state.Cast == 0)
+				return 0;
+			int age = unchecked((int)(state.Tick + (WeepNet.Tick - receiptTicks[caster]) - birth));
+			return (uint)Math.Clamp(age, 0, 600);
+		}
+
+		internal static void Receive(BinaryReader r)
+		{
+			State state = new(r.ReadByte(), r.ReadUInt32(), r.ReadUInt32(), r.ReadUInt32(), r.ReadUInt32(),
+				r.ReadByte(), r.ReadInt32(), r.ReadInt32(), r.ReadUInt32(), r.ReadByte(), r.ReadByte(), r.ReadSByte(),
+				r.ReadFiniteVector(), r.ReadFiniteVector(), r.ReadUInt16(), r.ReadUInt16(), r.ReadUInt16(), r.ReadUInt16(),
+				r.ReadUInt16(), r.ReadUInt16(), r.ReadByte(), r.ReadByte(), r.ReadFiniteVector(), r.ReadSingle(), r.ReadSingle(),
+				r.ReadFiniteVector(), r.ReadSingle(), r.ReadSingle());
+			if (!WeepNet.Complete(r) || state.Slot >= Main.maxPlayers || state.Session == 0 || state.Cast == 0
+				|| state.Phase > 4 || state.Stage > 4 || state.Facing is not (-1 or 1) || state.SwingType > 3 || state.Flags > 3
+				|| state.Timer > 1200 || state.SwingTimer > 120 || state.SwingDuration > 120 || state.SheathTimer > 250 || state.Hitstop > 30
+				|| !float.IsFinite(state.StageZ) || !float.IsFinite(state.StageLean) || !float.IsFinite(state.SheathZ) || !float.IsFinite(state.SheathLean)
+				|| (state.Phase == 0 ? state.Identity != -1 || state.Owner != 0 || state.Type != 0 || state.Generation != 0
+					: state.Owner != Main.maxPlayers || state.Identity < 0
+						|| state.Type != Terraria.ModLoader.ModContent.ProjectileType<SlashedDreamUltimate>() || state.Generation == 0))
+				return;
+
+			State previous = states[state.Slot];
+			if (previous.Cast != 0 && (previous.Cast == state.Cast ? !WeepNet.Newer(state.Revision, previous.Revision)
+				: !WeepNet.Newer(state.Cast, previous.Cast)))
+				return;
+
+			states[state.Slot] = state;
+			receiptTicks[state.Slot] = WeepNet.Tick;
+			if (state.Phase == 0 || (state.Flags & 2) != 0)
+				DismemberNet.EndCast(state.Cast);
+		}
+
+		internal static bool TryGet(SlashedDreamUltimate ultimate, uint replicaRevision, out State state, out int elapsed)
+		{
+			int slot = CasterProjectile.Slot(ultimate.Projectile);
+			elapsed = 0;
+			state = (uint)slot < Main.maxPlayers ? states[slot] : default;
+			if (state.Cast == 0 || state.Cast != ultimate.CastId || !WeepNet.Newer(state.Revision, replicaRevision)
+				|| ultimate.Owner?.GetModPlayer<NaughtPlayer>() is not { } caster
+				|| (caster.NetworkSession != 0 && !caster.MatchesSession(state.Session)))
+				return false;
+
+			if (state.Phase != 0 && (state.Identity != ultimate.Projectile.identity
+				|| state.Generation != CasterProjectile.Generation(ultimate.Projectile)))
+				return false;
+			elapsed = (int)Math.Min(120, unchecked(WeepNet.Tick - receiptTicks[slot]));
+			return true;
+		}
+	}
+}

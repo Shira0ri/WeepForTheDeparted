@@ -5,6 +5,8 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
+using Terraria.ID;
+using WeepForTheDeparted.Common.Networking;
 using Terraria.GameContent;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Content.Shaders;
@@ -22,11 +24,11 @@ namespace WeepForTheDeparted.Common.Visuals
 
 		public override void DrawSky(SpriteBatch spriteBatch, in SkySlice slice)
 		{
-			if (!NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainIntensity <= 0.005f)
+			if (Main.dedServ || !NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainIntensity <= 0.005f)
 				return;
 
 			// Draw on the final background slice so it covers mountains, parallax layers, and clouds
-			if (!slice.Final)
+			if (!slice.Final || slice.Capturing)
 				return;
 
 			// Safely end whatever batch was currently active
@@ -36,27 +38,27 @@ namespace WeepForTheDeparted.Common.Visuals
 
 			// Wave 1: Domain Activation Reveal & Reverse Closing Wave
 			bool revealActive = NihilityDomainSystem.DomainRevealActive || NihilityDomainSystem.DomainClosingActive;
-			Vector2 revealScreenPos = NihilityDomainSystem.DomainRevealOrigin - Main.screenPosition;
-			Vector2 revealUV = new Vector2(revealScreenPos.X / screenSize.X, revealScreenPos.Y / screenSize.Y);
-			float revealRadiusNorm = NihilityDomainSystem.DomainRevealRadius / screenSize.Y;
+			var (revealUV, revealRadiusNorm) = NihilityDomainSystem.ProjectMask(NihilityDomainSystem.DomainRevealOrigin,
+				NihilityDomainSystem.DomainRevealRadius, slice.RealScreenPosition, screenSize, slice.BackgroundMatrix);
+			var audience = AudienceMask(slice.RealScreenPosition, screenSize, slice.BackgroundMatrix);
 
 			// 1. Draw Black Hole background with custom shader (masked by reveal wave if active)
 			spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearWrap, DepthStencilState.None, RasterizerState.CullNone, ShaderLoader.BlackHoleSkyShader, Matrix.Identity);
-			DrawBlackHole(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive);
+			DrawBlackHole(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive, audience);
 			spriteBatch.End();
 
 			// 2. Draw persistent celestial stars with Additive blend (masked by reveal wave if active)
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Matrix.Identity);
-			DomainStarSystem.Draw(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive);
+			DomainStarSystem.Draw(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive, audience);
 			spriteBatch.End();
 
 			// 3. Re-open standard background batch for vanilla's subsequent background passes
-			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp, DepthStencilState.None, Main.Rasterizer, null, slice.BackgroundMatrix);
+			slice.RestoreBatch(spriteBatch);
 		}
 
 		public override void DrawBeforeTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice, RenderTarget2D screenSwap)
 		{
-			if (!NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainIntensity <= 0.005f)
+			if (Main.dedServ || !NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainIntensity <= 0.005f)
 				return;
 
 			SpriteBatchState state = spriteBatch.Capture();
@@ -66,17 +68,17 @@ namespace WeepForTheDeparted.Common.Visuals
 
 			// Wave 1: Domain Activation Reveal & Reverse Closing Wave
 			bool revealActive = NihilityDomainSystem.DomainRevealActive || NihilityDomainSystem.DomainClosingActive;
-			Vector2 revealScreenPos = NihilityDomainSystem.DomainRevealOrigin - Main.screenPosition;
-			Vector2 revealUV = new Vector2(revealScreenPos.X / screenSize.X, revealScreenPos.Y / screenSize.Y);
-			float revealRadiusNorm = NihilityDomainSystem.DomainRevealRadius / screenSize.Y;
+			var (revealUV, revealRadiusNorm) = NihilityDomainSystem.ProjectMask(NihilityDomainSystem.DomainRevealOrigin,
+				NihilityDomainSystem.DomainRevealRadius, Main.screenPosition, screenSize, state.IsValid ? state.Matrix : Main.GameViewMatrix.TransformationMatrix);
+			var audience = AudienceMask(Main.screenPosition, screenSize, state.IsValid ? state.Matrix : Main.GameViewMatrix.TransformationMatrix);
 
 			spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearWrap, DepthStencilState.None, RasterizerState.CullNone, ShaderLoader.BlackHoleSkyShader, Matrix.Identity);
-			DrawBlackHole(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive);
+			DrawBlackHole(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive, audience);
 			spriteBatch.End();
 
 			// Draw persistent celestial stars with Additive blend (masked by reveal wave if active)
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Matrix.Identity);
-			DomainStarSystem.Draw(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive);
+			DomainStarSystem.Draw(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive, audience);
 			spriteBatch.End();
 
 			if (state.IsValid)
@@ -94,7 +96,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			// When blade is drawn in the Ultimate, darken and unrender mundane tiles/walls,
 			// replacing the terrain with the cosmic domain void and water reflection!
 			// This leaves ONLY the player, enemies, and slashes visible on top of the domain.
-			if (NihilityDomainSystem.WorldDarkenAmount <= 0.005f)
+			if (Main.dedServ || NihilityDomainSystem.WorldDarkenAmount <= 0.005f)
 				return;
 
 			float darkenAlpha = NihilityDomainSystem.WorldDarkenAmount;
@@ -105,18 +107,19 @@ namespace WeepForTheDeparted.Common.Visuals
 			// Wave 2: Ultimate Terrain Darkening Wave (expands on unsheath, contracts on sheath to restore terrain)
 			bool ultWaveActive = (NihilityDomainSystem.UltWaveActive && NihilityDomainSystem.UltWaveProgress < 0.98f)
 				|| NihilityDomainSystem.UltWaveClosingActive;
-			Vector2 ultScreenPos = NihilityDomainSystem.UltWaveOrigin - Main.screenPosition;
-			Vector2 ultUV = new Vector2(ultScreenPos.X / screenSize.X, ultScreenPos.Y / screenSize.Y);
-			float ultRadiusNorm = NihilityDomainSystem.UltWaveRadius / screenSize.Y;
+			Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
+			var (ultUV, ultRadiusNorm) = NihilityDomainSystem.ProjectMask(NihilityDomainSystem.UltWaveOrigin,
+				NihilityDomainSystem.UltWaveRadius, Main.screenPosition, screenSize, matrix);
+			var audience = AudienceMask(Main.screenPosition, screenSize, matrix);
 
 			// 1. Draw Black Hole Sky directly over tiles, dynamically masked by the expanding ult wave
 			spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearWrap, DepthStencilState.None, RasterizerState.CullNone, ShaderLoader.BlackHoleSkyShader, Matrix.Identity);
-			DrawBlackHole(spriteBatch, screenSize, darkenAlpha, ultUV, ultRadiusNorm, ultWaveActive);
+			DrawBlackHole(spriteBatch, screenSize, darkenAlpha, ultUV, ultRadiusNorm, ultWaveActive, audience);
 			spriteBatch.End();
 
 			// 2. Draw Stars over the void
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Matrix.Identity);
-			DomainStarSystem.Draw(spriteBatch, screenSize, darkenAlpha, ultUV, ultRadiusNorm, ultWaveActive);
+			DomainStarSystem.Draw(spriteBatch, screenSize, darkenAlpha, ultUV, ultRadiusNorm, ultWaveActive, audience);
 			spriteBatch.End();
 
 			// Note: The stage contract for DrawNPCsOverTiles requires SpriteBatch to be inactive on exit (activeOnExit = false),
@@ -126,7 +129,12 @@ namespace WeepForTheDeparted.Common.Visuals
 		private static Texture2D noiseTex = null;
 		private static bool attemptedNoiseLoad = false;
 
-		private static void DrawBlackHole(SpriteBatch sb, Vector2 screenSize, float opacity = 1f, Vector2? rippleCenter = null, float rippleRadius = 0f, bool rippleActive = false)
+		private static (Vector2 Center, float Radius)? AudienceMask(Vector2 screenPosition, Vector2 screenSize, Matrix matrix) =>
+			Main.netMode == NetmodeID.MultiplayerClient ? NihilityDomainSystem.ProjectMask(NihilityDomainSystem.DomainRevealOrigin,
+				DomainNet.MaxRadius, screenPosition, screenSize, matrix) : null;
+
+		private static void DrawBlackHole(SpriteBatch sb, Vector2 screenSize, float opacity, Vector2 rippleCenter,
+			float rippleRadius, bool rippleActive, (Vector2 Center, float Radius)? audience)
 		{
 			Effect shader = ShaderLoader.BlackHoleSkyShader;
 			if (shader == null)
@@ -146,7 +154,11 @@ namespace WeepForTheDeparted.Common.Visuals
 			shader.Parameters["uResolution"]?.SetValue(screenSize);
 			shader.Parameters["uCenter"]?.SetValue(new Vector2(0.65f, 0.45f)); // Offset upper right
 			shader.Parameters["uOpacity"]?.SetValue(opacity);
-			shader.Parameters["uRippleCenter"]?.SetValue(rippleCenter ?? new Vector2(0.5f, 0.5f));
+			shader.Parameters["uFallbackGrade"]?.SetValue(WeepCompatibility.HasNotQuiteNitrate ? 0f : 1f);
+			shader.Parameters["uAudienceActive"]?.SetValue(audience.HasValue ? 1f : 0f);
+			shader.Parameters["uAudienceCenter"]?.SetValue(audience?.Center ?? Vector2.Zero);
+			shader.Parameters["uAudienceRadius"]?.SetValue(audience?.Radius ?? 0f);
+			shader.Parameters["uRippleCenter"]?.SetValue(rippleCenter);
 			shader.Parameters["uRippleRadius"]?.SetValue(rippleRadius);
 			shader.Parameters["uRippleActive"]?.SetValue(rippleActive ? 1.0f : 0.0f);
 
