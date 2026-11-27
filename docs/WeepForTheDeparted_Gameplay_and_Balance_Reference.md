@@ -702,3 +702,7 @@ For $n$ active clones participating in the Ultimate:
 - **Crowd-Control Exclusions**: **Shadow Marionette Tethers** snare/leash/micro-yank and **Rift of the Void Horizon** vortex pull/`35%` slow exclude bosses, boss-flagged enemies, Target Dummies, town NPCs, immortal targets, `<= 5` max HP critters, and knockback-immune enemies (Void Fissures also exclude non-head worm segments and all boss-worm segments).
 - **Shadow Marionette Debuff Exclusions**: **Grip of the Abyss**, **Withered River**, **Shadow Crucible**, and **Rainleaf Cooldown** never propagate via debuff sharing; shared debuffs are strictly 1-hop and grant `0` Slashed Dream.
 - **Cycle Payout Suppression**: Clones consumed by **Synchronized Execution**'s Sheathing Cross-Slash or silently evicted by **Shadow Marionette Tethers**'s `4`-clone cap or basekit's `6`-clone cap do **not** trigger cycle completion payouts (`+1` Dream, `+1/+2` Knots, Cycle Slashes, or **Shadow Crucible** detonation).
+
+### Forge Domain cooperation
+
+When Brand of the Undying's Forge Domain is active, its Dual Path and Eidolon effects can also benefit Naught. Dual Path recognizes a living ally actively holding Naught: Naught gains 15% / 18% Ultimate damage in Vanilla / Calamity balance. Nearby E2 Forge Domains add 10% / 12% Ultimate damage, and eligible Domains also grant their additive damage bonuses. A Naught Ultimate cast grants each eligible nearby E2 Forge Domain 2 Charge. These bonuses require both mods and the corresponding Forge selections and world unlocks.

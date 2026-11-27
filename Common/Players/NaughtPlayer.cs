@@ -147,6 +147,21 @@ namespace WeepForTheDeparted.Common.Players
 		public delegate void HitModifierCallback(ref NPC.HitModifiers modifiers);
 
 		public bool IsNaughtEquipped => Player.HeldItem?.type == ModContent.ItemType<Naught>();
+		private int bladeUltimateCastId;
+
+		private (float additive, float ultimate, float peel, bool synergy) GetBladeDomainBonuses()
+		{
+			if (!ModLoader.TryGetMod("NowIAmBecomeBlade", out Mod blade)) return default;
+			try
+			{
+				if (blade.Call("GetAllyDomainBonusesV1", Player) is ValueTuple<float, float, float, bool> value
+					&& float.IsFinite(value.Item1) && float.IsFinite(value.Item2) && float.IsFinite(value.Item3)
+					&& value.Item1 >= 0f && value.Item2 >= 0f && value.Item3 >= 0f)
+					return value;
+			}
+			catch (Exception) { }
+			return default;
+		}
 
 		/// <summary>
 		/// Returns true if the player currently carries Naught in hand, on the cursor, or in their inventory.
@@ -1183,6 +1198,15 @@ namespace WeepForTheDeparted.Common.Players
 			if (projIdx >= 0 && projIdx < Main.maxProjectiles)
 			{
 				Main.projectile[projIdx].CritChance = GetNaughtCritChance();
+				if (bladeUltimateCastId < int.MaxValue)
+				{
+					bladeUltimateCastId++;
+					if (ModLoader.TryGetMod("NowIAmBecomeBlade", out Mod blade))
+					{
+						try { _ = blade.Call("NotifyAllyUltimateCastV2", Player, Player.Center, bladeUltimateCastId); }
+						catch (Exception) { }
+					}
+				}
 				return true;
 			}
 			return false;
@@ -1774,6 +1798,14 @@ namespace WeepForTheDeparted.Common.Players
 			bool isTrueUlt = IsTrueUltimateStrike(sourceProj);
 			bool isE6InheritedUlt = IsE6InheritedUltimateStrike(sourceProj);
 			bool isAnyUlt = isTrueUlt || isE6InheritedUlt;
+			// Blade's player hook already adds the general aura damage, and its
+			// incoming-hit hook applies E1 to bound targets. Only apply the Ultimate
+			// component here; the other tuple fields must not be stacked a second time.
+			var bladeBonuses = GetBladeDomainBonuses();
+			// Manual StrikeNPC dispatches the item/projectile-specific hooks directly,
+			// so it does not run Blade's general ModifyHitNPC hook.
+			if (isInsideStrikeNPC) modifiers.SourceDamage += bladeBonuses.additive;
+			if (isAnyUlt) modifiers.FinalDamage *= 1f + bladeBonuses.ultimate;
 
 			// E4 (Shrine in Flame): +8% Ultimate damage inside Nihility Domain (full 1.08x on both true Ult & E6-inherited strikes)
 			if (HasEidolon4 && isAnyUlt && (Main.netMode == NetmodeID.SinglePlayer ? NihilityDomainSystem.IsPositionInsideDomain(target.Center) : DomainNet.Contains(Player.whoAmI, target.Center)))
