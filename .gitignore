@@ -33,3 +33,5 @@ ehthumbs.db
 
 # Developer local shortcuts
 *.lnk
+
+.codex-prompts/
