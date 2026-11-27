@@ -22,6 +22,8 @@ namespace WeepForTheDeparted.Common.Systems
 	/// </summary>
 	public class CrimsonKnotSystem : ModSystem
 	{
+		internal static ulong DebuffTick { get; private set; }
+
 		private int vanillaEoWPeakTotalLife = 0;
 		private byte vanillaEoWMilestonesCrossed = 0;
 
@@ -29,7 +31,7 @@ namespace WeepForTheDeparted.Common.Systems
 		{
 			vanillaEoWPeakTotalLife = 0;
 			vanillaEoWMilestonesCrossed = 0;
-			MirageWeftThread.ResetPendingDebuffCheck();
+			DebuffTick = 0;
 			BloodLotusShockwave.ResetGlobalHitCooldowns();
 		}
 
@@ -38,23 +40,14 @@ namespace WeepForTheDeparted.Common.Systems
 			BloodLotusShockwave.ResetGlobalHitCooldowns();
 		}
 
-		public override void PostUpdateProjectiles()
+		public override void PreUpdateEntities()
 		{
-			MirageWeftThread.FlushPendingDebuffCheck();
+			if (Main.netMode != NetmodeID.MultiplayerClient && !WorldFreezeSystem.IsActive)
+				DebuffTick++;
 		}
 
 		public override void PostUpdateNPCs()
 		{
-			if (Main.netMode == NetmodeID.Server)
-				return;
-
-			Player localPlayer = Main.LocalPlayer;
-			if (localPlayer == null || !localPlayer.active || localPlayer.dead)
-				return;
-
-			var naughtPlayer = localPlayer.GetModPlayer<NaughtPlayer>();
-			bool hasNaught = naughtPlayer != null && naughtPlayer.IsNaughtEquipped;
-
 			CrimsonKnotGlobalNPC.RefreshCrucibleOverlapsIfNeeded();
 
 			for (int i = 0; i < Main.maxNPCs; i++)
@@ -68,41 +61,47 @@ namespace WeepForTheDeparted.Common.Systems
 					knotData.MarionetteTetherCount = 0;
 					knotData.MarionetteTetherAnchorSum = Vector2.Zero;
 
-					knotData.UpdateFromSystem(npc, naughtPlayer, localPlayer, hasNaught);
+					knotData.UpdateFromSystem(npc);
 				}
 			}
 
+			if (Main.netMode != NetmodeID.MultiplayerClient)
+				PropagateMarionetteDebuffs();
+
+			if (Main.dedServ || Main.LocalPlayer is not { active: true, dead: false } localPlayer)
+				return;
+
+			NaughtPlayer naughtPlayer = localPlayer.GetModPlayer<NaughtPlayer>();
 			UpdateCrucibleVisualHeatAndParticles(localPlayer, naughtPlayer);
 			UpdateMarionetteTetherCrowdControl(localPlayer, naughtPlayer);
-			PropagateMarionetteDebuffs(localPlayer, naughtPlayer);
 			ProcessRedOniBossPass(localPlayer, naughtPlayer);
 		}
-
-		private static readonly HashSet<int> marionetteDebuffRecipients = new HashSet<int>();
 
 		private static bool IsInternalWeepDebuff(int buffType)
 		{
 			return buffType == ModContent.BuffType<AbyssGripDebuff>()
 				|| buffType == ModContent.BuffType<WitheredRiverDebuff>()
 				|| buffType == ModContent.BuffType<ShadowCrucibleDebuff>()
-				|| buffType == ModContent.BuffType<RainleafCooldownBuff>();
+				|| buffType == ModContent.BuffType<RainleafCooldownBuff>()
+				|| AttributedNpcDebuffSystem.IsBalefireBind(buffType);
 		}
 
-		private static void PropagateMarionetteDebuffs(Player localPlayer, NaughtPlayer naughtPlayer)
+		private static void PropagateMarionetteDebuffs()
 		{
-			if (WorldFreezeSystem.IsActive || naughtPlayer == null || !naughtPlayer.HasShadowMarionette)
+			if (WorldFreezeSystem.IsActive)
 				return;
 
-			marionetteDebuffRecipients.Clear();
 			int cloneType = ModContent.ProjectileType<NaughtClone>();
 
 			for (int i = 0; i < Main.maxProjectiles; i++)
 			{
 				Projectile p = Main.projectile[i];
-				if (!p.active || p.owner != localPlayer.whoAmI || p.type != cloneType || p.ModProjectile is not NaughtClone clone)
+				if (!p.active || p.type != cloneType || p.ModProjectile is not NaughtClone clone)
 					continue;
 
-				if (clone.MarionetteTetherNPCs.Count < 2)
+				Player owner = clone.Owner;
+				if (owner is not { active: true, dead: false, ghost: false }
+					|| !owner.GetModPlayer<NaughtPlayer>().HasShadowMarionette || clone.MarionetteTetherNPCs.Count < 2)
 					continue;
 
 				for (int s = 0; s < clone.MarionetteTetherNPCs.Count; s++)
@@ -152,48 +151,14 @@ namespace WeepForTheDeparted.Common.Systems
 
 							targetData.PruneExpiredMarionetteDebuffs(targetNpc);
 
-							int existingIdx = targetNpc.FindBuffIndex(debuffType);
-							if (existingIdx < 0)
-							{
-								targetData.MarionetteSharedDebuffs.Add(debuffType);
-								targetNpc.AddBuff(debuffType, duration, quiet: true);
+							int before = AttributedNpcDebuffSystem.ReadRemaining(targetNpc, debuffType);
+							if (before > 0 && !targetData.MarionetteSharedDebuffs.Contains(debuffType))
+								continue;
 
-								int appliedIdx = targetNpc.FindBuffIndex(debuffType);
-								if (appliedIdx >= 0)
-								{
-									targetData.RecordMarionetteSharedDebuff(debuffType, targetNpc.buffTime[appliedIdx]);
-									marionetteDebuffRecipients.Add(targetId);
-								}
-								else
-								{
-									targetData.MarionetteSharedDebuffs.Remove(debuffType);
-								}
-							}
-							else if (targetData.MarionetteSharedDebuffs.Contains(debuffType))
-							{
-								if (targetNpc.buffTime[existingIdx] < duration)
-								{
-									targetNpc.buffTime[existingIdx] = duration;
-								}
-								targetData.RecordMarionetteSharedDebuff(debuffType, targetNpc.buffTime[existingIdx]);
-								marionetteDebuffRecipients.Add(targetId);
-							}
+							if (AttributedNpcDebuffSystem.Apply(owner, targetNpc, debuffType, duration) > 0)
+								targetData.MarionetteSharedDebuffs.Add(debuffType);
 						}
 					}
-				}
-			}
-
-			// Count shared debuffs as strictly 1 Crimson Knot instance per tethered enemy (9s CD), never Slashed Dream
-			foreach (int targetId in marionetteDebuffRecipients)
-			{
-				NPC targetNpc = Main.npc[targetId];
-				if (!targetNpc.active || !targetNpc.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var targetData))
-					continue;
-
-				if (targetData.MarionetteSharedKnotCooldown <= 0 && targetData.CrimsonKnotStacks < CrimsonKnotGlobalNPC.MaxKnotStacks)
-				{
-					CrimsonKnotGlobalNPC.AddKnot(targetNpc, 1, targetNpc.Center);
-					targetData.MarionetteSharedKnotCooldown = NaughtPlayer.DebuffCooldownTicks;
 				}
 			}
 		}

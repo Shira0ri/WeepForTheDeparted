@@ -35,7 +35,7 @@ namespace WeepForTheDeparted.Content.Items.Debug
 
 		public override void OnHitNPC(Player player, NPC target, NPC.HitInfo hit, int damageDone)
 		{
-			WeepCompatibility.ApplyDebugDebuffs(target);
+			WeepCompatibility.ApplyDebugDebuffs(player, target);
 		}
 
 		public override void ModifyTooltips(List<TooltipLine> tooltips)

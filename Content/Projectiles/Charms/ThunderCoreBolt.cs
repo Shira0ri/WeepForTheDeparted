@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using InnoVault;
 using InnoVault.PRT;
@@ -13,6 +12,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.UI.NihilityLedger;
 using WeepForTheDeparted.Content.Shaders;
 using WeepForTheDeparted.Content.Visuals.Particles;
@@ -33,7 +33,6 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 		public Vector2 StrikeStart;
 		private bool struck = false;
 		private float seed = -1f;
-		private readonly Dictionary<int, int> preHitDebuffs = new Dictionary<int, int>();
 
 		public override void SetDefaults()
 		{
@@ -93,8 +92,11 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 
 		private void ExecuteStrike()
 		{
-			SoundEngine.PlaySound(SoundID.Item122 with { Pitch = 0.15f + Main.rand.NextFloat(-0.10f, 0.15f), Volume = 0.80f }, TargetPos);
-			SoundEngine.PlaySound(SoundID.Thunder with { Pitch = 0.35f, Volume = 0.42f }, TargetPos);
+			if (!Main.dedServ)
+			{
+				SoundEngine.PlaySound(SoundID.Item122 with { Pitch = 0.15f + Main.rand.NextFloat(-0.10f, 0.15f), Volume = 0.80f }, TargetPos);
+				SoundEngine.PlaySound(SoundID.Thunder with { Pitch = 0.35f, Volume = 0.42f }, TargetPos);
+			}
 
 			Player owner = Projectile.owner >= 0 && Projectile.owner < Main.maxPlayers ? Main.player[Projectile.owner] : null;
 			NaughtPlayer np = owner != null && owner.active ? owner.GetModPlayer<NaughtPlayer>() : null;
@@ -109,65 +111,8 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 				Main.instance.CameraModifiers.Add(new PunchCameraModifier(TargetPos, Vector2.UnitY, 3.5f, 6f, 8, 1200f, "ThunderCoreBolt"));
 			}
 
-			// Deal damage around TargetPos via shared NaughtPlayer scaled TrueMelee StrikeNPC API
-			for (int i = 0; i < Main.maxNPCs; i++)
-			{
-				NPC npc = Main.npc[i];
-				if (!npc.active || npc.friendly || (npc.dontTakeDamage && npc.type != NPCID.TargetDummy))
-					continue;
-
-				if (Vector2.Distance(TargetPos, npc.Center) > StrikeRadius)
-					continue;
-
-				preHitDebuffs.Clear();
-				for (int b = 0; b < NPC.maxBuffs; b++)
-				{
-					int bType = npc.buffType[b];
-					int bTime = npc.buffTime[b];
-					if (bType > 0 && bType < Main.debuff.Length && Main.debuff[bType] && bTime > 0)
-					{
-						preHitDebuffs[bType] = bTime;
-					}
-				}
-
-				int hitDir = owner != null && npc.Center.X >= owner.Center.X ? 1 : -1;
-				int strikeDamage = np != null
-					? np.GetNaughtDamage(WeepBalance.Active.ThunderCoreBoltMult)
-					: Projectile.damage;
-				int damageDone;
-				if (np != null)
-				{
-					damageDone = np.StrikeNPC(npc, strikeDamage, hitDir, crit: true, knockBack: 6f, sourceProj: Projectile, isUltimate: true);
-				}
-				else
-				{
-					damageDone = npc.SimpleStrikeNPC(strikeDamage, hitDir, true, 6f, WeepCompatibility.TrueMelee);
-				}
-
-				if (damageDone > 0 && npc.active)
-				{
-					npc.AddBuff(BuffID.Electrified, 180);
-
-					// Gate all newly applied or refreshed debuffs through the per-barrage +1 Dream / +1 Knot cap
-					if (np != null)
-					{
-						for (int b = 0; b < NPC.maxBuffs; b++)
-						{
-							int bType = npc.buffType[b];
-							int bTime = npc.buffTime[b];
-							if (bType > 0 && bType < Main.debuff.Length && Main.debuff[bType] && bTime > 0)
-							{
-								bool isNew = !preHitDebuffs.TryGetValue(bType, out int prevTime);
-								bool isRefreshed = !isNew && bTime > prevTime + 60;
-								if (isNew || isRefreshed)
-								{
-									np.ProcessThunderBarrageDebuff(bType, npc, bTime);
-								}
-							}
-						}
-					}
-				}
-			}
+			if (Main.netMode != NetmodeID.MultiplayerClient && np != null && !owner.dead && !owner.ghost)
+				StrikeTargets(np);
 
 			if (!Main.dedServ)
 			{
@@ -178,6 +123,27 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 					Color col = i % 3 == 0 ? new Color(255, 215, 255) : (i % 2 == 0 ? new Color(185, 45, 255) : new Color(255, 40, 75));
 					PRTLoader.NewParticle<VoidSparkPRT>(TargetPos + Main.rand.NextVector2Circular(12f, 6f), vel, col, Main.rand.NextFloat(0.75f, 1.05f));
 				}
+			}
+		}
+
+		private void StrikeTargets(NaughtPlayer caster)
+		{
+			using var debuffSource = AttributedNpcDebuffSystem.EnterSource(caster.Player, DebuffRewardSource.ThunderCore, (int)Projectile.ai[0]);
+			for (int i = 0; i < Main.maxNPCs; i++)
+			{
+				NPC npc = Main.npc[i];
+				if (!npc.active || npc.friendly || (npc.dontTakeDamage && npc.type != NPCID.TargetDummy))
+					continue;
+
+				if (Vector2.DistanceSquared(TargetPos, npc.Center) > StrikeRadius * StrikeRadius)
+					continue;
+
+				int hitDir = npc.Center.X >= caster.Player.Center.X ? 1 : -1;
+				int damage = caster.GetNaughtDamage(WeepBalance.Active.ThunderCoreBoltMult);
+				int dealt = caster.StrikeNPC(npc, damage, hitDir, crit: true, knockBack: 6f,
+					sourceProj: Projectile, isUltimate: true);
+				if (dealt > 0 && npc.active)
+					AttributedNpcDebuffSystem.Apply(caster.Player, npc, BuffID.Electrified, 180);
 			}
 		}
 

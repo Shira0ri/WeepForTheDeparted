@@ -395,7 +395,7 @@ namespace WeepForTheDeparted.Common.UI.NihilityLedger
 					float cdSec = p.DashCooldownTicks * p.MirageWeftDashCdMult / 60f;
 					int threadDmgPct = ToPercent(p.MirageWeftDamageMult);
 					string hitCdSec = FormatSeconds(p.MirageWeftHitCooldownTicks);
-					return $"Flash Step cooldown reduced by {cdReducePct}% ({cdSec:0.##}s). Active clones link in a chain to you via cutting threads dealing {threadDmgPct}% True Melee damage every {hitCdSec}s.";
+					return $"Flash Step cooldown reduced by {cdReducePct}% ({cdSec:0.##}s). Active clones link in a chain to you via cutting threads dealing {threadDmgPct}% True Melee damage every {hitCdSec}s. Thread debuffs can grant 1 Dream and 1 Knot every {FormatSeconds(NaughtPlayer.DebuffCooldownTicks)}s.";
 				}
 
 				case "Rainleaf":
@@ -435,11 +435,11 @@ namespace WeepForTheDeparted.Common.UI.NihilityLedger
 					if (calamityActive)
 					{
 						int peelPct = ToPercent(p.WitheredRiverDrPeel);
-						return $"Debuffs inflicted on boss enemies last {durPct}% longer.\n" +
+						return $"Newly applied allied debuffs on bosses last {durPct}% longer.\n" +
 							$"Naught hits inflict [Withered River], peeling enemy Damage Reduction by {peelPct}% (converted to +{peelPct}% DMG on 0% DR targets).";
 					}
 					int vanillaPct = ToPercent(p.WitheredRiverVanillaDamageMult - 1f);
-					return $"Debuffs inflicted on boss enemies last {durPct}% longer.\n" +
+					return $"Newly applied allied debuffs on bosses last {durPct}% longer.\n" +
 						$"Naught hits inflict [Withered River], increasing all damage taken by +{vanillaPct}% (also peels {ToPercent(p.WitheredRiverDrPeel)}% DR).";
 				}
 

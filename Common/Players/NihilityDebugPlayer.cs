@@ -17,7 +17,7 @@ namespace WeepForTheDeparted.Common.Players
 		{
 			if (DebuffInflictionActive && (item.DamageType == WeepCompatibility.TrueMelee || item.DamageType == DamageClass.Melee))
 			{
-				WeepCompatibility.ApplyDebugDebuffs(target);
+				WeepCompatibility.ApplyDebugDebuffs(Player, target);
 			}
 		}
 
@@ -25,7 +25,7 @@ namespace WeepForTheDeparted.Common.Players
 		{
 			if (DebuffInflictionActive && (proj.DamageType == WeepCompatibility.TrueMelee || proj.DamageType == DamageClass.Melee))
 			{
-				WeepCompatibility.ApplyDebugDebuffs(target);
+				WeepCompatibility.ApplyDebugDebuffs(Player, target);
 			}
 		}
 	}

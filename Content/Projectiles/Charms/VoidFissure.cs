@@ -102,7 +102,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			age++;
 
 			NaughtPlayer naughtPlayer = Owner != null && Owner.active ? Owner.GetModPlayer<NaughtPlayer>() : null;
-			bool canStrikeOwner = Main.netMode != NetmodeID.MultiplayerClient || Main.myPlayer == Projectile.owner;
+			bool canStrike = Main.netMode != NetmodeID.MultiplayerClient;
 
 			float damageRadius = WeepBalance.Active.VoidHorizonRadiusPx;
 			float pullRadiusSq = PullRadius * PullRadius;
@@ -140,7 +140,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 				}
 
 				// 2. Continuous True Melee Damage (shared per-NPC cooldown prevents runaway overlap DPS)
-				if (canStrikeOwner && closestDistSq <= dmgRadiusSq)
+				if (canStrike && closestDistSq <= dmgRadiusSq)
 				{
 					if (lastDamageTick[i] == 0 || currentTick - lastDamageTick[i] >= HitCooldownTicks)
 					{
@@ -266,7 +266,8 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			}
 
 			// BuffID.Slow has no vanilla NPC speed penalty, but is preserved for debuff-synergy triggers (AbyssGrip / E1)
-			npc.AddBuff(BuffID.Slow, 120);
+			if (naughtPlayer != null && npc.active)
+				AttributedNpcDebuffSystem.Apply(naughtPlayer.Player, npc, BuffID.Slow, 120);
 
 			if (!Main.dedServ)
 			{

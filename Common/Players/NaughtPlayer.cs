@@ -125,7 +125,8 @@ namespace WeepForTheDeparted.Common.Players
 		private int thunderBoltCooldown = 0;
 		private int thunderPrimaryTargetWhoAmI = -1;
 		private Vector2 thunderFallbackOrigin = Vector2.Zero;
-		private bool thunderBarrageDebuffRewardClaimed = false;
+		private int thunderBarrageId;
+		internal int LastRewardedThunderBarrage { get; set; }
 		public int EmancipatorCritBuffTimer = 0;
 		public bool IsEmancipatorCritActive => EmancipatorCritBuffTimer > 0;
 		public int SiphonMoveSpeedTimer = 0;
@@ -134,8 +135,6 @@ namespace WeepForTheDeparted.Common.Players
 		public int FleetingStepSlowTimer = 0;
 		public bool IsFleetingStepSlowActive => HasFleetingStep && FleetingStepSlowTimer > 0;
 
-		// Global Debuff-to-Dream ICD & Post-Ultimate Recast Cooldown
-		public int GlobalDebuffDreamCooldown { get; set; } = 0;
 		public int UltimateRecastCooldown { get; set; } = 0;
 
 		// Mark of the Red Oni per-encounter boss opener guard
@@ -493,15 +492,13 @@ namespace WeepForTheDeparted.Common.Players
 			return Main.rand.Next(100) < totalCrit;
 		}
 
-		// Cooldown tracking per debuff type: debuffId -> remaining cooldown ticks
-		private readonly Dictionary<int, int> debuffCooldowns = new Dictionary<int, int>();
-		public const int DebuffCooldownTicks = 540; // 9 seconds per specific debuff type
-		public const int MirageWeftApplicationCooldownTicks = DebuffCooldownTicks; // 9 seconds for Mirage Weft thread debuff triggers
-		public int MirageWeftApplicationCooldown = 0;
+		private readonly Dictionary<(int Inflictor, int Debuff), (NaughtPlayer Source, uint Session, ulong ReadyAt)> debuffCooldowns = new();
+		public const int DebuffCooldownTicks = 540;
+		public const int BalefireBindCooldownTicks = 300;
+		internal uint DebuffSession { get; private set; }
+		internal ulong MirageWeftDebuffReadyAt { get; set; }
 		public const int AbyssGripDebuffDuration = 360; // 6.0s base (9.0s on bosses if Withered River were also active)
-		public const int AbyssGripRefreshThreshold = 270; // Only refresh once >= 90 ticks (> 60) have elapsed so UpdateFromSystem detects isRefreshed
 		public const int WitheredRiverDebuffDuration = 360; // 6.0s base (9.0s on bosses with +50% duration)
-		public const int WitheredRiverRefreshThreshold = 270; // Only refresh once >= 90 ticks (> 60) have elapsed so UpdateFromSystem detects isRefreshed
 
 		public const int BaseCycleSlashCount = 4;
 		public const float CycleSlashDamageMult = 0.50f;
@@ -523,11 +520,13 @@ namespace WeepForTheDeparted.Common.Players
 			ClearPendingCycleVolley();
 			LastCloneCycleFrame = -1;
 			DashCooldown = 0;
-			GlobalDebuffDreamCooldown = 0;
 			UltimateRecastCooldown = 0;
 			FleetingStepDreamCooldown = 0;
 			ThunderCoreBuffTimer = 0;
 			debuffCooldowns.Clear();
+			DebuffSession++;
+			thunderBarrageId = 0;
+			LastRewardedThunderBarrage = 0;
 			redOniBossEncounterTriggered = false;
 			noBossAliveTicks = 0;
 			marionetteCycleTimer = 0;
@@ -537,7 +536,7 @@ namespace WeepForTheDeparted.Common.Players
 			StillWaterFocusTimer = 0;
 			EmancipatorCritBuffTimer = 0;
 			SiphonMoveSpeedTimer = 0;
-			MirageWeftApplicationCooldown = 0;
+			MirageWeftDebuffReadyAt = 0;
 			e2CombatActivityTimer = 0;
 			e2PassiveDreamTimer = 0;
 			prevStatLife = Player.statLife;
@@ -554,7 +553,6 @@ namespace WeepForTheDeparted.Common.Players
 			ClearPendingCycleVolley();
 			LastCloneCycleFrame = -1;
 			DashCooldown = 0;
-			GlobalDebuffDreamCooldown = 0;
 			UltimateRecastCooldown = 0;
 			FleetingStepDreamCooldown = 0;
 			ThunderCoreBuffTimer = 0;
@@ -568,7 +566,7 @@ namespace WeepForTheDeparted.Common.Players
 			StillWaterFocusTimer = 0;
 			EmancipatorCritBuffTimer = 0;
 			SiphonMoveSpeedTimer = 0;
-			MirageWeftApplicationCooldown = 0;
+			MirageWeftDebuffReadyAt = 0;
 			e2CombatActivityTimer = 0;
 			e2PassiveDreamTimer = 0;
 			prevStatLife = Player.statLife;
@@ -587,6 +585,11 @@ namespace WeepForTheDeparted.Common.Players
 		public override void PlayerDisconnect()
 		{
 			ResetUltVisualAndCameraState(immediateCamera: true);
+			debuffCooldowns.Clear();
+			DebuffSession++;
+			MirageWeftDebuffReadyAt = 0;
+			thunderBarrageId = 0;
+			LastRewardedThunderBarrage = 0;
 		}
 
 		public override void ModifyScreenPosition()
@@ -911,9 +914,6 @@ namespace WeepForTheDeparted.Common.Players
 				if (DashCooldown > 0)
 					DashCooldown--;
 
-				if (GlobalDebuffDreamCooldown > 0)
-					GlobalDebuffDreamCooldown--;
-
 				if (UltimateRecastCooldown > 0)
 					UltimateRecastCooldown--;
 			}
@@ -1130,31 +1130,6 @@ namespace WeepForTheDeparted.Common.Players
 			else if (stillWaterBuffIdx >= 0)
 			{
 				Player.DelBuff(stillWaterBuffIdx);
-			}
-
-			// Decrement per-debuff cooldown timers and Mirage Weft's separate application cooldown (paused during time-stop)
-			if (!WorldFreezeSystem.IsActive)
-			{
-				if (MirageWeftApplicationCooldown > 0)
-				{
-					MirageWeftApplicationCooldown--;
-				}
-
-				if (debuffCooldowns.Count > 0)
-				{
-					var keys = new List<int>(debuffCooldowns.Keys);
-					foreach (int key in keys)
-					{
-						if (debuffCooldowns[key] > 0)
-						{
-							debuffCooldowns[key]--;
-						}
-						else
-						{
-							debuffCooldowns.Remove(key);
-						}
-					}
-				}
 			}
 
 			// Shadow Marionette: Periodic 15-second cycle pulse while indefinite clones remain active
@@ -1458,40 +1433,22 @@ namespace WeepForTheDeparted.Common.Players
 			}
 
 			// Chime sound when reaching full 9 points
-			if (prevDream < MaxSlashedDream && SlashedDream >= MaxSlashedDream)
+			if (!Main.dedServ && prevDream < MaxSlashedDream && SlashedDream >= MaxSlashedDream)
 			{
 				SoundEngine.PlaySound(SoundID.Item4 with { Volume = 0.85f, Pitch = 0.15f }, Player.MountedCenter);
 			}
 		}
 
-		public bool CanDebuffTrigger(int debuffType)
+		internal bool TryAwardDebuffDream(NaughtPlayer inflictor, int debuffType, int cooldown, ulong applicationTick)
 		{
-			if (debuffCooldowns.TryGetValue(debuffType, out int cd) && cd > 0)
+			var key = (inflictor.Player.whoAmI, debuffType);
+			if (debuffCooldowns.TryGetValue(key, out var entry) && entry.Source == inflictor
+				&& entry.Session == inflictor.DebuffSession && applicationTick < entry.ReadyAt)
 				return false;
 
+			debuffCooldowns[key] = (inflictor, inflictor.DebuffSession, applicationTick + (uint)cooldown);
+			AddSlashedDream(1);
 			return true;
-		}
-
-		public void TryTriggerDebuff(int debuffType, NPC target)
-		{
-			if (!CanDebuffTrigger(debuffType))
-				return;
-
-			// Put this specific debuff on its own cooldown
-			debuffCooldowns[debuffType] = DebuffCooldownTicks;
-
-			// Gain 1 Slashed Dream (gated by global debuff-to-Dream ICD)
-			if (GlobalDebuffDreamCooldown <= 0)
-			{
-				GlobalDebuffDreamCooldown = WeepBalance.Active.GlobalDebuffDreamCooldownTicks;
-				AddSlashedDream(1);
-			}
-
-			// Apply 1 Crimson Knot to target's resolved anchor
-			if (target != null && target.active)
-			{
-				CrimsonKnotGlobalNPC.AddKnot(target, 1, target.Center);
-			}
 		}
 
 		public void ClearPendingThunderBarrage()
@@ -1508,49 +1465,7 @@ namespace WeepForTheDeparted.Common.Players
 			thunderBoltCooldown = 0;
 			thunderPrimaryTargetWhoAmI = primaryTargetWhoAmI;
 			thunderFallbackOrigin = fallbackOrigin;
-			thunderBarrageDebuffRewardClaimed = false;
-		}
-
-		public void ProcessThunderBarrageDebuff(int debuffType, NPC target, int buffDuration)
-		{
-			if (!thunderBarrageDebuffRewardClaimed && CanDebuffTrigger(debuffType))
-			{
-				thunderBarrageDebuffRewardClaimed = true;
-				TryTriggerDebuff(debuffType, target);
-			}
-
-			if (target != null && target.active && target.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var knotData))
-			{
-				knotData.RecordThunderBarrageDebuff(debuffType, buffDuration);
-			}
-		}
-
-		/// <summary>
-		/// Handles debuffs applied or refreshed by Mirage Weft threads.
-		/// Grants at most 1 Slashed Dream and 1 Crimson Knot every 9 seconds on a dedicated cooldown
-		/// separate from normal per-debuff cooldowns, while suppressing normal debuff-scan triggers.
-		/// </summary>
-		public void ProcessMirageWeftDebuff(int debuffType, NPC debuffNpc, NPC hitTarget = null)
-		{
-			if (debuffNpc == null || !debuffNpc.active)
-				return;
-
-			if (Main.netMode == NetmodeID.MultiplayerClient && Player.whoAmI != Main.myPlayer)
-				return;
-
-			if (HasMirageWeft && MirageWeftApplicationCooldown <= 0)
-			{
-				MirageWeftApplicationCooldown = MirageWeftApplicationCooldownTicks;
-				AddSlashedDream(1);
-
-				NPC knotTarget = (hitTarget != null && hitTarget.active) ? hitTarget : debuffNpc;
-				CrimsonKnotGlobalNPC.AddKnot(knotTarget, 1, knotTarget.Center);
-			}
-
-			if (debuffNpc.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var knotData))
-			{
-				knotData.RecordMirageWeftDebuff(debuffType);
-			}
+			thunderBarrageId++;
 		}
 
 		private void TryDispatchNextThunderBolt()
@@ -1593,7 +1508,8 @@ namespace WeepForTheDeparted.Common.Players
 
 			Vector2 strikePos = baseOrigin + new Vector2(Main.rand.NextFloat(-68f, 68f), Main.rand.NextFloat(-24f, 24f));
 			int boltDamage = GetNaughtDamage(WeepBalance.Active.ThunderCoreBoltMult);
-			int boltIdx = Projectile.NewProjectile(Player.GetSource_FromThis(), strikePos, Vector2.Zero, ModContent.ProjectileType<ThunderCoreBolt>(), boltDamage, 4f, Player.whoAmI);
+			int boltIdx = Projectile.NewProjectile(Player.GetSource_FromThis(), strikePos, Vector2.Zero,
+				ModContent.ProjectileType<ThunderCoreBolt>(), boltDamage, 4f, Player.whoAmI, ai0: thunderBarrageId);
 			if (boltIdx >= 0 && boltIdx < Main.maxProjectiles && Main.projectile[boltIdx].ModProjectile is ThunderCoreBolt bolt)
 			{
 				bolt.Init(strikePos);
@@ -1929,102 +1845,57 @@ namespace WeepForTheDeparted.Common.Players
 			TryApplyWitheredRiverDebuff(target);
 		}
 
-		private void TryApplyAnchorDebuff(NPC target, int debuffType, int duration, int refreshThreshold)
-		{
-			if (target == null || !target.active || target.friendly)
-				return;
-
-			if (target.dontTakeDamage && target.type != NPCID.TargetDummy)
-				return;
-
-			if (Main.netMode == NetmodeID.MultiplayerClient && Player.whoAmI != Main.myPlayer)
-				return;
-
-			NPC anchor = CrimsonKnotGlobalNPC.ResolveKnotAnchor(target) ?? target;
-			if (anchor == null || !anchor.active)
-				return;
-
-			int buffIdx = anchor.FindBuffIndex(debuffType);
-			if (buffIdx < 0 || anchor.buffTime[buffIdx] <= refreshThreshold)
-			{
-				anchor.AddBuff(debuffType, duration);
-			}
-		}
-
-		/// <summary>
-		/// Applies or refreshes AbyssGripDebuff on the target's resolved boss anchor for Naught hits.
-		/// Throttles refreshes until remaining duration drops below AbyssGripRefreshThreshold so each refresh
-		/// produces a >60-tick duration jump for CrimsonKnotGlobalNPC.UpdateFromSystem's 9s Slashed Dream cycle.
-		/// </summary>
 		public void TryApplyAbyssGripDebuff(NPC target)
 		{
-			if (!HasAbyssGrip)
-				return;
-
-			TryApplyAnchorDebuff(target, ModContent.BuffType<AbyssGripDebuff>(), AbyssGripDebuffDuration, AbyssGripRefreshThreshold);
-		}
-
-		/// <summary>
-		/// Applies or refreshes WitheredRiverDebuff on the target's resolved boss anchor for Naught hits.
-		/// Throttles refreshes until remaining duration drops below WitheredRiverRefreshThreshold so each refresh
-		/// produces a >60-tick duration jump for CrimsonKnotGlobalNPC.UpdateFromSystem's 9s Slashed Dream cycle.
-		/// Falls back to anchor-tracked duration on buff-immune targets (e.g. Destroyer or full buff slots)
-		/// so both the 10% DR shred and debuff visuals still apply reliably.
-		/// </summary>
-		public void TryApplyWitheredRiverDebuff(NPC target)
-		{
-			if (!HasWitheredRiver || target == null || !target.active || target.friendly)
-				return;
-
-			if (target.dontTakeDamage && target.type != NPCID.TargetDummy)
-				return;
-
-			if (Main.netMode == NetmodeID.MultiplayerClient && Player.whoAmI != Main.myPlayer)
+			if (!HasAbyssGrip || !CrimsonKnotGlobalNPC.IsDebuffTarget(target)
+				|| (Main.netMode == NetmodeID.MultiplayerClient && Player.whoAmI != Main.myPlayer))
 				return;
 
 			NPC anchor = CrimsonKnotGlobalNPC.ResolveKnotAnchor(target) ?? target;
-			if (anchor == null || !anchor.active)
+			AttributedNpcDebuffSystem.Apply(Player, anchor, ModContent.BuffType<AbyssGripDebuff>(), AbyssGripDebuffDuration);
+		}
+
+		public void TryApplyWitheredRiverDebuff(NPC target)
+		{
+			if (!HasWitheredRiver || !CrimsonKnotGlobalNPC.IsDebuffTarget(target)
+				|| (Main.netMode == NetmodeID.MultiplayerClient && Player.whoAmI != Main.myPlayer))
+				return;
+
+			NPC anchor = CrimsonKnotGlobalNPC.ResolveKnotAnchor(target) ?? target;
+			if (!anchor.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var anchorData))
 				return;
 
 			int debuffType = ModContent.BuffType<WitheredRiverDebuff>();
-			int buffIdx = anchor.FindBuffIndex(debuffType);
-			anchor.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var anchorData);
+			int nativeBefore = AttributedNpcDebuffSystem.ReadRemaining(anchor, debuffType);
+			int before = Math.Max(nativeBefore, anchorData.WitheredRiverFallbackTimer);
+			int after = AttributedNpcDebuffSystem.Apply(Player, anchor, debuffType, WitheredRiverDebuffDuration);
 
-			int currentRemaining = buffIdx >= 0
-				? anchor.buffTime[buffIdx]
-				: (anchorData?.WitheredRiverFallbackTimer ?? 0);
-
-			if (currentRemaining <= 0 || currentRemaining <= WitheredRiverRefreshThreshold)
+			if (Main.netMode != NetmodeID.MultiplayerClient)
 			{
-				bool isFirstApply = currentRemaining <= 0;
-				anchor.AddBuff(debuffType, WitheredRiverDebuffDuration);
-
-				int appliedIdx = anchor.FindBuffIndex(debuffType);
-				if (appliedIdx >= 0)
+				if (after > 0)
 				{
-					if (anchorData != null)
-					{
+					// The native slot takes over when it can represent the full remaining duration.
+					if (after >= anchorData.WitheredRiverFallbackTimer)
 						anchorData.WitheredRiverFallbackTimer = 0;
-					}
+					else
+						after = anchorData.WitheredRiverFallbackTimer;
 				}
-				else if (anchorData != null)
+				else
 				{
-					int fallbackDuration = CrimsonKnotGlobalNPC.IsBossTarget(anchor)
-						? (int)MathF.Round(WitheredRiverDebuffDuration * WeepBalance.Active.WitheredRiverBossDurationMult)
-						: WitheredRiverDebuffDuration;
-					anchorData.WitheredRiverFallbackTimer = fallbackDuration;
-					TryTriggerDebuff(debuffType, anchor);
-				}
+					int duration = WitheredRiverDebuffDuration;
+					if (before == 0 && CrimsonKnotGlobalNPC.IsBossTarget(anchor))
+						duration = (int)MathF.Round(duration * WeepBalance.Active.WitheredRiverBossDurationMult);
 
-				if (anchorData != null)
-				{
-					anchorData.WitheredRiverApplyFlash = 1f;
+					after = Math.Max(before, duration);
+					anchorData.WitheredRiverFallbackTimer = after;
+					AttributedNpcDebuffSystem.NotifyEffectiveApplication(Player, anchor, debuffType, before, after);
 				}
+			}
 
-				if (!Main.dedServ)
-				{
-					SpawnWitheredRiverApplyBurst(target, isFirstApply);
-				}
+			if (after > before && !Main.dedServ)
+			{
+				anchorData.WitheredRiverApplyFlash = 1f;
+				SpawnWitheredRiverApplyBurst(target, before == 0);
 			}
 		}
 
@@ -2212,6 +2083,7 @@ namespace WeepForTheDeparted.Common.Players
 
 			damageType ??= sourceProj?.DamageType ?? WeepCompatibility.TrueMelee;
 
+			using var debuffSource = AttributedNpcDebuffSystem.EnterSource(Player);
 			bool prevActiveStrikeIsUlt = activeStrikeIsUltimate;
 			bool prevInsideStrikeNPC = isInsideStrikeNPC;
 			activeStrikeIsUltimate = isUltimate || IsUltimateProjectile(sourceProj);

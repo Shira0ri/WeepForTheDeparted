@@ -21,7 +21,6 @@ namespace WeepForTheDeparted.Common
 		public float DashMinDistPx { get; init; }
 		public float DashMaxDistPx { get; init; }
 		public int BasekitMaxClones { get; init; }
-		public int GlobalDebuffDreamCooldownTicks { get; init; }
 		public int UltimateRecastCooldownTicks { get; init; }
 		public float RainbladeBaseMult { get; init; }
 		public float RainbladeKnotMult { get; init; }
@@ -122,7 +121,6 @@ namespace WeepForTheDeparted.Common
 			DashMinDistPx = 96f,
 			DashMaxDistPx = 208f,
 			BasekitMaxClones = 6,
-			GlobalDebuffDreamCooldownTicks = 90,
 			UltimateRecastCooldownTicks = 720,
 			RainbladeBaseMult = 1.40f,
 			RainbladeKnotMult = 0.45f,
@@ -214,7 +212,6 @@ namespace WeepForTheDeparted.Common
 			DashMinDistPx = 120f,
 			DashMaxDistPx = 256f,
 			BasekitMaxClones = 6,
-			GlobalDebuffDreamCooldownTicks = 150,
 			UltimateRecastCooldownTicks = 840,
 			RainbladeBaseMult = 1.60f,
 			RainbladeKnotMult = 0.55f,

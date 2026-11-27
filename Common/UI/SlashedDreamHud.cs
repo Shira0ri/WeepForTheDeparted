@@ -7,6 +7,7 @@ using ReLogic.Content;
 using ReLogic.Graphics;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Players;
@@ -341,18 +342,20 @@ namespace WeepForTheDeparted.Common.UI
 				bool onRecastCooldown = recastCooldownTicks > 0;
 				float recastSec = recastCooldownTicks / 60f;
 
+				string charging = Language.GetTextValue("Mods.WeepForTheDeparted.SlashedDreamHud.DebuffCharge",
+					NaughtPlayer.DebuffCooldownTicks / 60f, NaughtPlayer.BalefireBindCooldownTicks / 60f);
 				string tooltip;
 				if (isPrimed && onRecastCooldown)
 				{
-					tooltip = $"Slashed Dream: {naughtPlayer.SlashedDream}/9 [RECAST COOLDOWN: {recastSec:0.0}s]\nOverflow Charges: {naughtPlayer.OverflowDream}/{naughtPlayer.CurrentMaxOverflowDream}\nUltimate on post-cast cooldown ({recastSec:0.0}s remaining).\nInflict debuffs or cycle clones to charge.\n[Click to open Nihility Ledger (Charms & Eidolons)]";
+					tooltip = $"Slashed Dream: {naughtPlayer.SlashedDream}/9 [RECAST COOLDOWN: {recastSec:0.0}s]\nOverflow Charges: {naughtPlayer.OverflowDream}/{naughtPlayer.CurrentMaxOverflowDream}\nUltimate on post-cast cooldown ({recastSec:0.0}s remaining).\n{charging}\n[Click to open Nihility Ledger (Charms & Eidolons)]";
 				}
 				else if (isPrimed)
 				{
-					tooltip = $"Slashed Dream: {naughtPlayer.SlashedDream}/9 [PRIMED]\nOverflow Charges: {naughtPlayer.OverflowDream}/{naughtPlayer.CurrentMaxOverflowDream}\nReady to unleash: Slashed Dream Cries in Red\nInflict debuffs or cycle clones to charge.\n[Click to open Nihility Ledger (Charms & Eidolons)]";
+					tooltip = $"Slashed Dream: {naughtPlayer.SlashedDream}/9 [PRIMED]\nOverflow Charges: {naughtPlayer.OverflowDream}/{naughtPlayer.CurrentMaxOverflowDream}\nReady to unleash: Slashed Dream Cries in Red\n{charging}\n[Click to open Nihility Ledger (Charms & Eidolons)]";
 				}
 				else
 				{
-					tooltip = $"Slashed Dream: {naughtPlayer.SlashedDream}/9\nOverflow Charges: {naughtPlayer.OverflowDream}/{naughtPlayer.CurrentMaxOverflowDream}\nReaches 9 to prime Ultimate.\nInflict debuffs or cycle clones to charge.\n[Click to open Nihility Ledger (Charms & Eidolons)]";
+					tooltip = $"Slashed Dream: {naughtPlayer.SlashedDream}/9\nOverflow Charges: {naughtPlayer.OverflowDream}/{naughtPlayer.CurrentMaxOverflowDream}\nReaches 9 to prime Ultimate.\n{charging}\n[Click to open Nihility Ledger (Charms & Eidolons)]";
 					if (onRecastCooldown)
 					{
 						tooltip += $"\nUltimate Recast Cooldown: {recastSec:0.0}s";

@@ -143,13 +143,11 @@ This section describes Naught's baseline behavior with **no Charms or Eidolons a
 
 - **Slashed Dream Capacity**: **`0–9`** active stacks (`9` required to cast the Ultimate).
 - **Base Overflow Capacity**: **`0–3`** stacks (`12` total stored stacks max before Eidolons). Any Slashed Dream gained at `9/9` spills automatically into Overflow Dream up to the cap.
-- **Debuff Detection Rules**:
-  - Active **only while holding Naught** and only for enemies within **`112.5 tiles`** of the player.
-  - Scans all active debuffs on every active enemy every frame (including modded/reworked bosses).
-  - Triggers when an enemy debuff is either:
-    1. **Newly applied** (absent on that enemy on the previous frame), **or**
-    2. **Refreshed by strictly more than `1.00s (60 frames)`** (remaining duration jumps by `> 1.00s` over the previous frame).
-  - **Per-Debuff & Global Debuff-to-Dream ICDs**: Each debuff type carries an independent **`9.00s (540 frames)`** ICD on the player, paired with a **`1.50s (90 frames)`** (**Vanilla**) / **`2.50s (150 frames)`** (**Calamity**) **Global Debuff-to-Dream ICD**. Triggering a debuff off its per-debuff ICD always puts that debuff on its `9.00s` ICD and applies **`+1` Crimson Knot** to the target's anchor, while granting **`+1` Slashed Dream** only when the Global Debuff-to-Dream ICD is also ready (which resets the global ICD).
+- **Debuff Rewards**
+  - Hold Naught within **`112.5 tiles`** of the debuffed enemy or its shared anchor. A debuff inflicted by you or an ally can grant **`+1` Slashed Dream** to each eligible Naught wielder and add **`+1` Crimson Knot** to the shared mark. Allied weapons, minions, sentries, and abilities count. Traps, world hazards, town NPCs, and enemy effects are excluded.
+  - Each Naught wielder tracks a **`9.00s`** cooldown for each inflictor and debuff type, across all targets. **Balefire Bind** uses **`5.00s`** in both balance modes. These cooldowns pause during Time-Stop.
+  - A new debuff or a refresh that increases the same inflictor's remaining duration can trigger when that cooldown is ready. When another ally owns the active debuff, the duration must increase by **more than `1.00s`**. That ally takes ownership when the refresh earns a reward.
+  - Balefire Bind from Forge Domain contacts credits the active Forge caster. Rain of Blades and Tenax credit their ability caster. The same reward rules apply when Bind takes effect on a buff-immune enemy.
 - **Crimson Knot Mark Rules**:
   - **Max Stacks**: **`9`** stacks per enemy (`0–9`). *(Visual flower shifts from purple at `1–5` stacks to red at `6–9` stacks.)*
   - **Multi-Segment Boss Pooling**: Enemies linked to a shared parent body (worms and multi-part bosses) pool all Crimson Knots onto the primary head/root entity (`0–9` total). *(Segments without a shared parent entity—such as Vanilla Eater of Worlds segments—track Crimson Knot stacks individually.)*
@@ -166,7 +164,7 @@ This section describes Naught's baseline behavior with **no Charms or Eidolons a
   - **Frozen Entities & World**:
     - **Enemies & Bosses**: All enemies and bosses (including modded/reworked bosses) are completely frozen (`0` velocity, AI halted), deal `0` contact damage, take `0` damage-over-time (life regeneration drain suspended), and have their despawn timers and active buff/debuff durations paused (`+1` frame restored per frame so debuffs never expire during the Ultimate).
     - **Projectiles**: Non-exempt projectiles freeze position, rotation, animation, and lifetime. Only Ultimate slashes, held combo/dash/clone/transfer visuals, Mirage Weft thread geometry (with damage disabled), and Blood Lotus shockwaves continue updating; Cycle Slashes, Blood Blossom Needles, Void Fissures, and Thunder Core Bolts remain paused until time-stop ends.
-    - **World & Timers**: Liquid flow physics freeze. **All Naught cooldowns and ICDs pause during World Time-Stop**: Flash Step Dash cooldown, per-debuff `9.00s` ICDs, Global Debuff-to-Dream ICD, post-Ultimate Recast Cooldown, Mirage Weft's `9.00s` debuff-resource ICD, Fleeting Petal Step's trigger ICD and `2.50s` projectile slowdown, Rainleaf Phasing's cooldown, pending Cycle Volley dispatches, clone cycle timers, DoT accumulation, E2's combat/passive timers, Red Oni's `5.00s` out-of-combat encounter reset timer, and post-Ultimate buff timers all pause cleanly while Time-Stop is active.
+    - **World & Timers**: Liquid flow physics freeze. **All Naught cooldowns and ICDs pause during World Time-Stop**: Flash Step Dash cooldown, the per-ally debuff cooldowns (`9.00s`, or `5.00s` for Balefire Bind), post-Ultimate Recast Cooldown, Mirage Weft's `9.00s` debuff-resource ICD, Fleeting Petal Step's trigger ICD and `2.50s` projectile slowdown, Rainleaf Phasing's cooldown, pending Cycle Volley dispatches, clone cycle timers, DoT accumulation, E2's combat/passive timers, Red Oni's `5.00s` out-of-combat encounter reset timer, and post-Ultimate buff timers all pause cleanly while Time-Stop is active.
   - **Player Restrictions & Protection**:
     - Player is locked to their cast position (`0` velocity, `0` gravity) and cannot move, jump, grapple, mount, use items/tiles, swing, dash, or scroll the hotbar.
     - Player has **true non-blinking invincibility**: immune to all hits, projectiles, lethal bypasses, and negative life-regeneration damage-over-time.
@@ -269,7 +267,7 @@ Naught has three mutually exclusive Charm sockets in the **Nihility Ledger**: **
   - **Damage & Hit Rate**:
     - **Vanilla Mode**: Deals **`25%` weapon damage** as Melee/True Melee damage with `0` knockback, normal crit rolls, infinite pierce, and a **`1.00s (60 frames)`** per-enemy hit cooldown.
     - **Calamity Mode**: Deals **`35%` weapon damage** as True Melee damage with `0` knockback, normal crit rolls, infinite pierce, and a **`0.85s (51 frames)`** per-enemy hit cooldown.
-  - **On-Hit Procs & Dedicated `9.00s` Debuff Cap**: Thread hits count as standard True Melee projectile hits, triggering weapon flasks/imbues, melee-debuff gear, and Tide on-hit debuffs. Any new or refreshed (`> 1.00s` duration jump) debuff applied by the threads grants at most `+1` Slashed Dream and `+1` Crimson Knot (on the struck enemy or debuffed anchor) on a dedicated `9.00s` shared cooldown—separate from normal per-debuff `9.00s` cooldowns and the Global Debuff-to-Dream ICD—and suppresses normal debuff-scan triggers for that application frame.
+  - **On-Hit Procs & Dedicated `9.00s` Debuff Cap**. Thread hits count as True Melee projectile hits for weapon imbues, melee-debuff gear, and Tide debuffs. Qualifying thread debuffs can grant at most `+1` Dream and `+1` Knot across the caster's threads every `9.00s`. The normal per-ally, per-debuff cooldown also applies.
 - **Restrictions & Synergies**:
   - **World Time-Freeze**: Thread geometry stays active during Ultimate time-stop so links remain aligned with clones, while threads deal `0` damage and the `9.00s` debuff-resource cooldown **pauses** during time-stop.
   - **Tide & Soul Interactions**: Thread hits benefit from **Still Water Basin**, **E1**, **Grip of the Abyss**, and **Scourge of the Withered River**, apply **Grip of the Abyss** / **Withered River**, and trigger **Shadow Marionette Tethers**'s `10%` per-clone damage sharing.
@@ -320,7 +318,7 @@ Naught has three mutually exclusive Charm sockets in the **Nihility Ledger**: **
 - **Unlock Requirement**: Unlocked at journey's start (Pre-Boss).
 - **Summary**: Inflicts Grip of the Abyss on Naught hits and multiplies True Melee damage dealt to afflicted targets based on their unique active debuffs.
 - **Effects & Numbers**:
-  - **On-Hit Debuff**: All Naught weapon and projectile hits inflict **Grip of the Abyss** on the target's primary entity for `6.00s`. Refreshes are throttled until remaining duration drops to `<= 4.50s`, creating a `>= 1.50s` duration jump that reliably triggers Naught's `9.00s` debuff-refresh Slashed Dream / Crimson Knot cycle on its own.
+  - **On-Hit Debuff**: All Naught weapon and projectile hits inflict **Grip of the Abyss** on the target's primary entity for `6.00s`. Hits can refresh the debuff whenever they increase its remaining duration.
   - **True Melee Damage Amplification** *(multiplicative final damage increase per unique active debuff across the target and all segments of a multi-segment boss)*:
     - **Vanilla Mode**: **`+6%`** per unique debuff, capped at `3` debuffs (**`+18%` max**).
     - **Calamity Mode**: **`+4%`** per unique debuff, capped at `4` debuffs (**`+16%` max**).
@@ -358,16 +356,16 @@ Naught has three mutually exclusive Charm sockets in the **Nihility Ledger**: **
     - **True Ultimate Share Scaling**: When triggered by a **true Ultimate strike** (Rainblades, Stygian Resurge, Thunder Core bolts, Blood Blossom Needles, Void Fissures, or Synchronized Execution slashes), shared damage is multiplied by **`0.50×`** (`5%`–`17.5%` Vanilla; `5%`–`20%` Calamity). E6-inherited combo/cycle/EX hits retain the full `10%`–`35%` / `40%` share rate.
     - Shared strikes cannot crit, deal `0` knockback, ignore hit modifiers (**Still Water Basin**, **E4**, **Severance of Karma**, etc.) to prevent double-scaling, and never recursively trigger further sharing.
     - Non-boss, non-dummy targets with knockback susceptibility also have horizontal velocity multiplied by `0.65` when shared damage lands.
-  - **1-Hop Debuff Sharing & Knot Cap**:
-    - Copies active non-internal debuffs from tethered enemies onto co-tethered targets (1-hop only; shared debuffs cannot propagate further, and excludes **Grip of the Abyss**, **Withered River**, **Shadow Crucible**, and **Rainleaf Cooldown**).
-    - Shared debuffs grant **`0` Slashed Dream** and never trigger normal per-debuff Crimson Knots; instead, receiving shared debuffs grants at most **`+1` Crimson Knot total** per tethered enemy on a `9.00s` per-enemy cooldown (skipped at `9/9` stacks).
+  - **1-Hop Debuff Sharing**
+    - Copies active non-internal debuffs from tethered enemies onto co-tethered targets (1-hop only; shared debuffs cannot propagate further, and excludes **Grip of the Abyss**, **Withered River**, **Shadow Crucible**, **Rainleaf Cooldown**, and **Balefire Bind**).
+    - Shared debuffs credit the tether's caster and follow the normal Slashed Dream and Crimson Knot rules.
   - **Crowd Control (Non-Boss, Non-Dummy Only)**:
     - **Puppet-String Snare**: Slows tethered non-bosses by `25% / 30% / 35% / 40%` for `1 / 2 / 3 / 4` tethering clones (caps at `4`; skips teleports/fast dashes `>= 150.0 tiles/s` (`2.5 tiles/frame`)).
     - **Elastic Puppet Leash**: Pulls tethered non-bosses with knockback susceptibility toward their tethering clones' centroid when stretched between `10.94 tiles` slack radius and `27.34 tiles` max leash.
   - **Tethered Knot Cascade**: On death of a knotted enemy, Crimson Knots also propagate once to each surviving tethered anchor (excluding the basekit inheritance target).
   - **Visual Cue**: Draws crimson puppet strings and a `1–4` pip bind ring on tethered enemies.
 - **Restrictions & Synergies**:
-  - **World Time-Freeze**: During Ultimate time-stop, the `15.00s` cycle timer, `9.00s` shared-knot cooldown, debuff sharing, and crowd-control slow/leash pause cleanly.
+  - **World Time-Freeze**: During Ultimate time-stop, the `15.00s` cycle timer, debuff sharing, and crowd-control slow/leash pause cleanly.
   - **Bosses & Target Dummies**: Exempt from snare, elastic leash, and horizontal micro-yank, but fully participate in tether slots, damage sharing, debuff sharing, and death cascades.
   - **Soul & Ruin Synergies**: Stacks with **Echo of the Nameless Decoy** (`+1` extra slash per active clone on each `15.00s` pulse up to `+3`/`+4` + `+1` flat Crimson Knot), **Mirage Weft** (permanent thread chain across up to `4` clones + damage sharing on thread hits), **Rift of the Void Horizon** (fissures open on up to `4` clones), and **Synchronized Execution** (clones stay indefinite until Sheathing Cross-Slash dissipates them without triggering cycle completion).
   - **No Ultimate Inheritance**: Shared damage strikes never count as Ultimate strikes even when triggered by an Ultimate attack or **E6**.
@@ -376,10 +374,10 @@ Naught has three mutually exclusive Charm sockets in the **Nihility Ledger**: **
 - **Unlock Requirement**: Defeat **Wall of Flesh** (Hardmode).
 - **Summary**: Extends newly applied boss debuffs and inflicts Withered River on Naught hits to peel enemy Damage Reduction / amplify all incoming damage and sustain 9.00s debuff-refresh cycles.
 - **Effects & Numbers**:
-  - **Boss Debuff Duration Extension**: Any debuff newly applied to a boss (including worm anchors and Eater of Worlds segments) has its duration multiplied by **`1.50×` (`+50%`)** in **Vanilla** or **`1.40×` (`+40%`)** in **Calamity** once on initial application (does not compound on refreshes).
+  - **Boss Debuff Duration Extension**: A player-inflicted debuff newly applied to a boss (including worm anchors and Eater of Worlds segments) has its duration multiplied by **`1.50×` (`+50%`)** in **Vanilla** or **`1.40×` (`+40%`)** in **Calamity** once on initial application (does not compound on refreshes).
   - **On-Hit Withered River Debuff**: All Naught weapon and projectile hits inflict **Withered River** on the target's anchor for `6.00s` base (`9.00s` on bosses in Vanilla via `+50%`; `8.40s` on bosses in Calamity via `+40%`).
-    - Refreshes are throttled until remaining duration drops to `<= 4.50s`, creating a `> 1.00s` duration jump to reliably trigger `+1` Crimson Knot (and `+1` Slashed Dream when the Global Debuff-to-Dream ICD is ready) every `9.00s`.
-    - **Buff-Immune Fallback**: If a target is immune to the debuff or has full buff slots, a hidden fallback timer (`9.00s` Vanilla / `8.40s` Calamity on bosses, `6.00s` on non-bosses, paused during time-stop) maintains the effect and triggers the `9.00s` cycle directly.
+    - Hits refresh toward the `6.00s` base duration whenever that increases the remaining duration. The initial boss bonus applies once per application cycle.
+    - **Buff-Immune Fallback**. A hidden timer maintains the effect on buff-immune enemies or when buff slots are full. The initial boss application is `9.00s` in Vanilla or `8.40s` in Calamity. Later hits refresh toward `6.00s`. Effective increases follow the same debuff reward rules, and the timer pauses during Time-Stop.
   - **Damage Reduction Shred / Damage Amplification** *(all incoming hits against an afflicted target or any segment of its worm)*:
     - **Vanilla Mode (or `0%`-DR targets)**: Applies a flat **`+14%` (`1.14×`)** final damage multiplier in **Vanilla** (`+10%` / `1.10×` on `0%`-DR targets in **Calamity**).
     - **Calamity DR (`0% < DR <= 90%`)**: Peels up to **`10%` DR** (**Calamity**, or **`14%`** in **Vanilla** mode) ($\text{newDR} = \max(0,\ \text{DR} - \text{Peel})$), scaling final damage by $\frac{1 - \text{newDR}}{1 - \text{DR}}$. Any unspent peel converts to multiplicative bonus damage ($\times (1 + \text{remainder})$).
@@ -437,7 +435,7 @@ Naught has three mutually exclusive Charm sockets in the **Nihility Ledger**: **
   - **Bolt Damage & Crit**: Each bolt deals **`45%` weapon damage** (**Vanilla**) or **`60%` weapon damage** (**Calamity**) as **True Melee** (or Melee in Vanilla) with a **guaranteed critical hit**, `6.0` knockback, and counts as a **true Ultimate strike**.
   - **Bolt Strike Radius & Scatter**: Strikes all valid enemies within **`6.88 tiles`** (`6.875 tiles`) of each bolt's impact point; each bolt lands with random scatter of **`±4.25 tiles`** horizontally and **`±1.5 tiles`** vertically around the target's center.
   - **Target Acquisition**: Tracks the primary target from the Ultimate snap; if that target dies or becomes untargetable, re-acquires the nearest valid enemy within **`100 tiles`** of the player, or falls back to the last snap target position (`12.5 tiles` ahead of the player if none existed).
-  - **Debuff & Resource Cap**: Each damaging bolt inflicts **Electrified** for **`3.00s`**. Across all `9` bolts, targets, and debuff types triggered or refreshed by the barrage, grants at most **`+1` Slashed Dream** and **`+1` Crimson Knot** total per Ultimate barrage (still subject to the `9.00s` per-debuff ICD and Global Debuff-to-Dream ICD).
+  - **Debuff & Resource Cap**: Each damaging bolt inflicts **Electrified** for **`3.00s`**. Across all `9` bolts, targets, and debuff types triggered or refreshed by the barrage, grants at most **`+1` Slashed Dream** and **`+1` Crimson Knot** total per Ultimate barrage (subject to the normal `9.00s` per-ally, per-debuff cooldown).
   - **Post-Ultimate Damage Buff**: When the Ultimate ends after reaching the sheathing snap, grants **`+10%` additive weapon damage for `10.00s`** (**Vanilla**) or **`+12%` additive weapon damage for `12.00s`** (**Calamity**) to Naught (scaling both direct swings and all Naught abilities/charm effects).
 - **Restrictions & Synergies**:
   - The post-Ultimate damage buff pauses its timer if another time-stop becomes active and begins ticking once the player regains control.
@@ -633,15 +631,14 @@ Equipping charms and toggling Eidolons persist per character, while unlocks are 
 | Mechanic | Duration / Rate *(Vanilla / Calamity)* | Scope & Time-Stop Behavior |
 | :--- | :--- | :--- |
 | **Flash Step Dash** | **`2.00s`** base (`1.70s` Petal; `1.60s` Weft) / **`1.50s`** base (`1.20s` Petal; `1.13s` Weft) | Player dash cooldown; **pauses** during World Time-Stop. |
-| **Per-Debuff Dream/Knot ICD** | `9.00s` per debuff type | Independent per debuff type; triggers on new debuff or `> 1.00s` refresh while holding Naught within `112.5 tiles`. **Pauses** during Time-Stop. |
-| **Global Debuff-to-Dream ICD** | **`1.50s`** *(Vanilla)* / **`2.50s`** *(Calamity)* | Gates `+1` Slashed Dream gain from debuff triggers (Crimson Knot still applies). **Pauses** during Time-Stop. |
+| **Debuff Dream and Knot Cooldown** | `9.00s` (`5.00s` for Balefire Bind) | Each Naught wielder tracks each inflictor and debuff type across all targets. Hold Naught within `112.5 tiles` of the enemy or anchor. A refresh of another ally's active debuff must add more than `1.00s`. **Pauses** during Time-Stop. |
 | **Post-Ultimate Recast Cooldown** | **`12.00s`** *(Vanilla)* / **`14.00s`** *(Calamity)* | Begins when World Time-Stop ends after the Ultimate; blocks recasting `[V]`. **Pauses** during any active Time-Stop. |
 | **Mark of the Red Oni Boss Opener** | Once per boss encounter (`5.00s` no-boss-alive reset) | Resets on world entry, respawn, or `>= 5.00s` with no boss alive anywhere in the world (`5.00s` timer **pauses** during Time-Stop). |
 | **Fleeting Petal Step Trigger** | **`30.00s`** *(Vanilla)* / **`35.00s`** *(Calamity)* shared CD (`+1` Dream + **`2.50s`** slow) | Max `1` trigger per dash; both trigger CD and `2.50s` slow **pause** during Time-Stop. |
-| **Mirage Weft Threads** | **`1.00s`** / **`0.85s`** per-target hit CD; `9.00s` shared debuff-resource CD | Thread-applied debuffs grant at most `+1` Dream and `+1` Knot per `9.00s` across all thread hits, separate from normal debuff & global ICDs; CD **pauses** during Time-Stop while thread damage is `0`. |
+| **Mirage Weft Threads** | **`1.00s`** / **`0.85s`** per-target hit CD; `9.00s` shared debuff-resource CD | Thread-applied debuffs grant at most `+1` Dream and `+1` Knot per `9.00s` across all thread hits, also subject to normal debuff cooldowns. The CD **pauses** during Time-Stop while thread damage is `0`. |
 | **Rainleaf Phasing** | **`1.75s` / `2.00s`** phasing; **`120.0s` / `105.0s`** non-removable CD | Resets on world entry or respawn; cooldown **pauses** during Time-Stop. |
-| **Shadow Marionette Tethers** | `15.00s` cycle pulse; `0.20s` tether refresh; `9.00s` shared-debuff Knot CD | Shared debuffs grant `0` Dream and at most `+1` Knot per enemy per `9.00s`. All Marionette timers **pause** during Time-Stop. |
-| **Thunder Core Barrage** | `0.30s` bolt interval (`9` bolts); **`10.00s` `+10%`** / **`12.00s` `+12%`** dmg buff | Capped at **`+1` Dream and `+1` Knot total** across all `9` bolts/targets/debuffs per Ultimate (still gated by `9.00s` per-debuff & global ICDs). Bolts & buff **pause** during Time-Stop. |
+| **Shadow Marionette Tethers** | `15.00s` cycle pulse; `0.20s` tether refresh | Shared debuffs credit the tether's caster and follow the normal debuff cooldown. All Marionette timers **pause** during Time-Stop. |
+| **Thunder Core Barrage** | `0.30s` bolt interval (`9` bolts); **`10.00s` `+10%`** / **`12.00s` `+12%`** dmg buff | Capped at **`+1` Dream and `+1` Knot total** across all `9` bolts/targets/debuffs per Ultimate (subject to the normal `9.00s` per-ally, per-debuff cooldown). Bolts & buff **pause** during Time-Stop. |
 | **Rift of the Void Horizon** | `9.00s` duration; `0.40s` shared hit CD; `1` pull/frame | Hit CD & pull guard are shared globally across all active portals per enemy. Portals, timer, and Calamity fallback drift **pause** during Time-Stop. |
 | **Bladesong Needles** | `0.35s` per-target hit CD (max `2` hits/enemy); `0.25s–0.34s` origin burst immunity; `1.50s` flight | Needles are suspended (**pause**) during Time-Stop and resume flying afterward. |
 | **Blood Lotus Shockwave** | `0.40s` **global** per-enemy hit CD (`0.58s` total expansion) | Global CD shared across all active shockwaves per player; **exempt** from Time-Stop (expands and damages immediately during Ultimate). |

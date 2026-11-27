@@ -37,7 +37,6 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 
 		// Shadow Marionette 1-hop debuff sharing, tether count, and leash centroid tracking
 		public readonly HashSet<int> MarionetteSharedDebuffs = new HashSet<int>();
-		public int MarionetteSharedKnotCooldown = 0;
 		public int MarionetteTetherCount = 0;
 		public Vector2 MarionetteTetherAnchorSum = Vector2.Zero;
 
@@ -86,10 +85,96 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			pendingWitheredDrPeel = 0f;
 		}
 
-		private readonly HashSet<int> activeDebuffs = new HashSet<int>();
-		private readonly Dictionary<int, int> lastBuffTimes = new Dictionary<int, int>();
-		private readonly HashSet<int> thunderBarrageSuppressedDebuffs = new HashSet<int>();
-		private readonly HashSet<int> mirageWeftSuppressedDebuffs = new HashSet<int>();
+		private readonly Dictionary<int, (NaughtPlayer Source, uint Session)> debuffOwners = new();
+
+		internal static bool IsDebuffTarget(NPC npc)
+		{
+			return npc is { active: true, life: > 0 }
+				&& (uint)npc.whoAmI < Main.maxNPCs && ReferenceEquals(Main.npc[npc.whoAmI], npc)
+				&& (npc.type == NPCID.TargetDummy || (!npc.friendly && !npc.isLikeATownNPC && !npc.CountsAsACritter));
+		}
+
+		internal static bool NotifyDebuffApplied(Player inflictor, NPC target, int debuffType, int before, int after,
+			DebuffRewardSource source = DebuffRewardSource.Normal, int barrageId = 0, ulong? applicationTick = null)
+		{
+			if (Main.netMode == NetmodeID.MultiplayerClient || !IsDebuffTarget(target)
+				|| inflictor is not { active: true, dead: false, ghost: false }
+				|| (uint)inflictor.whoAmI >= Main.maxPlayers || !ReferenceEquals(Main.player[inflictor.whoAmI], inflictor)
+				|| debuffType <= 0 || debuffType >= Main.debuff.Length || !Main.debuff[debuffType]
+				|| before < 0 || after <= before
+				|| !target.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var targetData))
+				return false;
+
+			NaughtPlayer inflictorData = inflictor.GetModPlayer<NaughtPlayer>();
+			if (before == 0)
+				targetData.debuffOwners[debuffType] = (inflictorData, inflictorData.DebuffSession);
+
+			// The owner changes only when a competing application actually earns a reward.
+			if (targetData.debuffOwners.TryGetValue(debuffType, out var previous)
+				&& previous.Source != inflictorData && previous.Session == previous.Source.DebuffSession
+				&& previous.Source.Player.active
+				&& (uint)previous.Source.Player.whoAmI < Main.maxPlayers
+				&& ReferenceEquals(Main.player[previous.Source.Player.whoAmI], previous.Source.Player)
+				&& after - before <= 60)
+				return false;
+
+			ulong now = applicationTick ?? CrimsonKnotSystem.DebuffTick;
+			if ((source == DebuffRewardSource.MirageWeft && now < inflictorData.MirageWeftDebuffReadyAt)
+				|| (source == DebuffRewardSource.ThunderCore && barrageId <= inflictorData.LastRewardedThunderBarrage))
+				return false;
+
+			NPC anchor = ResolveKnotAnchor(target) ?? target;
+			if (!anchor.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var anchorData))
+				return false;
+
+			int cooldown = AttributedNpcDebuffSystem.IsBalefireBind(debuffType)
+				? NaughtPlayer.BalefireBindCooldownTicks : NaughtPlayer.DebuffCooldownTicks;
+			bool awarded = false;
+			bool charmCapped = source != DebuffRewardSource.Normal;
+
+			// A capped cast can pay one Dream. Prefer its caster, then the first eligible ally.
+			if (charmCapped)
+				awarded = TryRewardReceiver(inflictor, inflictorData, target, anchor, debuffType, cooldown, now);
+
+			for (int i = 0; i < Main.maxPlayers && (!charmCapped || !awarded); i++)
+			{
+				if (charmCapped && i == inflictor.whoAmI)
+					continue;
+				awarded |= TryRewardReceiver(Main.player[i], inflictorData, target, anchor, debuffType, cooldown, now);
+			}
+
+			if (!awarded)
+				return false;
+
+			targetData.debuffOwners[debuffType] = (inflictorData, inflictorData.DebuffSession);
+			if (source == DebuffRewardSource.MirageWeft)
+				inflictorData.MirageWeftDebuffReadyAt = now + NaughtPlayer.DebuffCooldownTicks;
+			else if (source == DebuffRewardSource.ThunderCore)
+				inflictorData.LastRewardedThunderBarrage = barrageId;
+
+			anchorData.AddCrimsonKnot(1, target.Center);
+			return true;
+		}
+
+		private static bool TryRewardReceiver(Player receiver, NaughtPlayer source, NPC target, NPC anchor,
+			int debuffType, int cooldown, ulong applicationTick)
+		{
+			if (receiver is not { active: true, dead: false, ghost: false })
+				return false;
+
+			Player inflictor = source.Player;
+			if (receiver != inflictor && receiver.hostile && inflictor.hostile
+				&& (receiver.team == 0 || receiver.team != inflictor.team))
+				return false;
+
+			const float rangeSquared = 1800f * 1800f;
+			if (Vector2.DistanceSquared(receiver.Center, target.Center) > rangeSquared
+				&& Vector2.DistanceSquared(receiver.Center, anchor.Center) > rangeSquared)
+				return false;
+
+			NaughtPlayer recipient = receiver.GetModPlayer<NaughtPlayer>();
+			return recipient.IsNaughtEquipped && recipient.TryAwardDebuffDream(source, debuffType, cooldown, applicationTick);
+		}
 
 		public static void AddKnot(NPC target, int count = 1, Vector2? visualPos = null)
 		{
@@ -103,29 +188,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			if (!anchor.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var knotData))
 				return;
 
-			knotData.CrimsonKnotStacks = Math.Clamp(knotData.CrimsonKnotStacks + count, 0, MaxKnotStacks);
-			knotData.PopTimer = MaxPopTimer;
-
-			Vector2 center = visualPos ?? target.Center;
-			if (center != Vector2.Zero)
-			{
-				int sparkCount = 6 + knotData.CrimsonKnotStacks * 2;
-				for (int i = 0; i < sparkCount; i++)
-				{
-					Vector2 vel = Main.rand.NextVector2Circular(5f, 5f);
-					Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-					PRTLoader.NewParticle<VoidSparkPRT>(center, vel, col, 0.85f);
-				}
-
-				if (knotData.CrimsonKnotStacks >= 6)
-				{
-					for (int p = 0; p < 3; p++)
-					{
-						Vector2 pVel = Main.rand.NextVector2Circular(3f, 3f) - Vector2.UnitY * 1.5f;
-						PRTLoader.NewParticle<CrimsonPetalPRT>(center, pVel, new Color(245, 30, 55, 220), 0.75f);
-					}
-				}
-			}
+			knotData.AddCrimsonKnot(count, visualPos ?? target.Center);
 		}
 
 		public void AddCrimsonKnot(int count = 1, Vector2? visualPos = null)
@@ -137,7 +200,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			PopTimer = MaxPopTimer;
 
 			Vector2 center = visualPos ?? Vector2.Zero;
-			if (center != Vector2.Zero)
+			if (!Main.dedServ && center != Vector2.Zero)
 			{
 				// Visual feedback: InnoVault void sparks and petals burst from the target
 				int sparkCount = 6 + CrimsonKnotStacks * 2;
@@ -189,16 +252,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			return base.PreAI(npc);
 		}
 
-		public override void PostAI(NPC npc)
-		{
-			Player localPlayer = Main.LocalPlayer;
-			var naughtPlayer = (localPlayer != null && localPlayer.active && !localPlayer.dead) ? localPlayer.GetModPlayer<NaughtPlayer>() : null;
-			bool hasNaught = naughtPlayer != null && naughtPlayer.IsNaughtEquipped;
-
-			UpdateFromSystem(npc, naughtPlayer, localPlayer, hasNaught);
-		}
-
-		public void UpdateFromSystem(NPC npc, NaughtPlayer naughtPlayer, Player localPlayer, bool hasNaught)
+		public void UpdateFromSystem(NPC npc)
 		{
 			if (npc == null || !npc.active)
 				return;
@@ -210,10 +264,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			if (PopTimer > 0)
 				PopTimer--;
 
-			if (MarionetteSharedKnotCooldown > 0 && !WorldFreezeSystem.IsActive)
-				MarionetteSharedKnotCooldown--;
-
-			if (WitheredRiverFallbackTimer > 0 && !WorldFreezeSystem.IsActive)
+			if (Main.netMode != NetmodeID.MultiplayerClient && WitheredRiverFallbackTimer > 0 && !WorldFreezeSystem.IsActive)
 				WitheredRiverFallbackTimer--;
 
 			bool hasWitheredRiver = HasWitheredRiverDebuff(npc);
@@ -226,7 +277,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			PruneExpiredMarionetteDebuffs(npc);
 
 			// Ambient visual: subtle crimson-purple embers hovering around marked enemies
-			if (CrimsonKnotStacks > 0 && Main.rand.NextBool(6))
+			if (!Main.dedServ && CrimsonKnotStacks > 0 && Main.rand.NextBool(6))
 			{
 				Vector2 dustPos = npc.position + new Vector2(Main.rand.NextFloat(npc.width), Main.rand.NextFloat(npc.height));
 				Dust d = Dust.NewDustPerfect(dustPos, DustID.Shadowflame, -Vector2.UnitY * Main.rand.NextFloat(0.4f, 1.0f), 120, default, 0.9f);
@@ -268,78 +319,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 				d.noGravity = true;
 			}
 
-			SyncCrucibleState(npc, naughtPlayer);
-
-			if (!hasNaught || naughtPlayer == null || localPlayer == null)
-			{
-				thunderBarrageSuppressedDebuffs.Clear();
-				mirageWeftSuppressedDebuffs.Clear();
-				return;
-			}
-
-			// Scan all active buff slots on the NPC
-			HashSet<int> currentDebuffs = new HashSet<int>();
-			for (int i = 0; i < NPC.maxBuffs; i++)
-			{
-				int type = npc.buffType[i];
-				int time = npc.buffTime[i];
-
-				if (type > 0 && type < Main.debuff.Length && Main.debuff[type] && time > 0)
-				{
-					currentDebuffs.Add(type);
-
-					bool isNew = !activeDebuffs.Contains(type);
-					bool isRefreshed = lastBuffTimes.TryGetValue(type, out int prevTime) && time > prevTime + 60;
-
-					if (isNew || isRefreshed)
-					{
-						// Scourge of the Withered River: debuffs on bosses linger longer (strictly on initial application)
-						if (isNew && naughtPlayer.HasWitheredRiver && IsBossTarget(npc))
-						{
-							int extendedTime = (int)MathF.Round(time * WeepBalance.Active.WitheredRiverBossDurationMult);
-							if (extendedTime > time)
-							{
-								npc.buffTime[i] = extendedTime;
-								time = extendedTime;
-							}
-						}
-
-						// Suppress TryTriggerDebuff (Slashed Dream & per-debuff Knots) for debuffs shared via Shadow Marionette or capped ThunderCore/MirageWeft hits
-						if (!MarionetteSharedDebuffs.Contains(type)
-							&& !thunderBarrageSuppressedDebuffs.Contains(type)
-							&& !mirageWeftSuppressedDebuffs.Contains(type)
-							&& localPlayer.MountedCenter.Distance(npc.Center) < 1800f)
-						{
-							naughtPlayer.TryTriggerDebuff(type, npc);
-						}
-					}
-
-					lastBuffTimes[type] = time;
-				}
-			}
-
-			if (lastBuffTimes.Count > currentDebuffs.Count)
-			{
-				var staleKeys = new List<int>();
-				foreach (int key in lastBuffTimes.Keys)
-				{
-					if (!currentDebuffs.Contains(key))
-						staleKeys.Add(key);
-				}
-
-				for (int i = 0; i < staleKeys.Count; i++)
-				{
-					lastBuffTimes.Remove(staleKeys[i]);
-				}
-			}
-
-			activeDebuffs.Clear();
-			foreach (int d in currentDebuffs)
-			{
-				activeDebuffs.Add(d);
-			}
-			thunderBarrageSuppressedDebuffs.Clear();
-			mirageWeftSuppressedDebuffs.Clear();
+			SyncCrucibleState(npc);
 		}
 
 		public void PruneExpiredMarionetteDebuffs(NPC npc)
@@ -350,23 +330,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			MarionetteSharedDebuffs.RemoveWhere(type => !npc.HasBuff(type));
 		}
 
-		public void RecordMarionetteSharedDebuff(int debuffType, int duration)
-		{
-			activeDebuffs.Add(debuffType);
-			lastBuffTimes[debuffType] = duration;
-		}
-
-		public void RecordThunderBarrageDebuff(int debuffType, int duration)
-		{
-			thunderBarrageSuppressedDebuffs.Add(debuffType);
-			activeDebuffs.Add(debuffType);
-			lastBuffTimes[debuffType] = duration;
-		}
-
-		public void RecordMirageWeftDebuff(int debuffType)
-		{
-			mirageWeftSuppressedDebuffs.Add(debuffType);
-		}
+		internal void ForgetDebuffOwner(int debuffType) => debuffOwners.Remove(debuffType);
 
 		public override void OnKill(NPC npc)
 		{
@@ -651,7 +615,6 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 				Vector2 clonePos = clone.Projectile.Center;
 				int ownerWhoAmI = clone.Owner.whoAmI;
 				int desiredBuffTicks = Math.Max(15, clone.Projectile.timeLeft + 15);
-				bool canApplyDebuff = Main.netMode != NetmodeID.MultiplayerClient || ownerWhoAmI == Main.myPlayer;
 				crucibleTouchedAnchors.Clear();
 
 				for (int i = 0; i < Main.maxNPCs; i++)
@@ -684,24 +647,16 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 					anchorData.CrucibleOwnerWhoAmI = ownerWhoAmI;
 					anchorData.CrucibleExposedThisCycle = true;
 
-					if (canApplyDebuff)
+					if (Main.netMode != NetmodeID.MultiplayerClient
+						&& AttributedNpcDebuffSystem.ReadRemaining(anchor, crucibleDebuffType) < clone.Projectile.timeLeft + 2)
 					{
-						int buffIdx = anchor.FindBuffIndex(crucibleDebuffType);
-						if (buffIdx < 0)
-						{
-							anchor.AddBuff(crucibleDebuffType, desiredBuffTicks);
-						}
-						else if (anchor.buffTime[buffIdx] < clone.Projectile.timeLeft + 2)
-						{
-							// Keep debuff synced to the clone cycle without causing >60t duration jumps
-							anchor.buffTime[buffIdx] = Math.Max(anchor.buffTime[buffIdx], desiredBuffTicks);
-						}
+						AttributedNpcDebuffSystem.Apply(clone.Owner, anchor, crucibleDebuffType, desiredBuffTicks);
 					}
 				}
 			}
 		}
 
-		private void SyncCrucibleState(NPC npc, NaughtPlayer naughtPlayer)
+		private void SyncCrucibleState(NPC npc)
 		{
 			NPC anchor = ResolveKnotAnchor(npc);
 			if (anchor == null || anchor.whoAmI != npc.whoAmI)
@@ -710,7 +665,10 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			int crucibleDebuffType = ModContent.BuffType<ShadowCrucibleDebuff>();
 			bool hasDebuff = npc.HasBuff(crucibleDebuffType);
 
-			if (naughtPlayer != null && !naughtPlayer.HasShadowCrucible && CrucibleOwnerWhoAmI == naughtPlayer.Player.whoAmI)
+			NaughtPlayer naughtPlayer = (uint)CrucibleOwnerWhoAmI < Main.maxPlayers
+				&& Main.player[CrucibleOwnerWhoAmI] is { active: true } owner
+				? owner.GetModPlayer<NaughtPlayer>() : null;
+			if (Main.netMode != NetmodeID.MultiplayerClient && naughtPlayer != null && !naughtPlayer.HasShadowCrucible)
 			{
 				ClearCrucibleOnAnchorAndSegments(npc, crucibleDebuffType);
 				return;
@@ -934,26 +892,15 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 		public override void ModifyHitByProjectile(NPC npc, Projectile projectile, ref NPC.HitModifiers modifiers)
 		{
 			ClearPendingWitheredDrPeel();
-
-			if (projectile != null && projectile.type != ModContent.ProjectileType<MirageWeftThread>())
-			{
-				MirageWeftThread.FlushPendingDebuffCheck();
-			}
 		}
 
 		public override void ModifyHitByItem(NPC npc, Player player, Item item, ref NPC.HitModifiers modifiers)
 		{
 			ClearPendingWitheredDrPeel();
-			MirageWeftThread.FlushPendingDebuffCheck();
 		}
 
 		public override void OnHitByProjectile(NPC npc, Projectile projectile, NPC.HitInfo hit, int damageDone)
 		{
-			if (projectile != null && projectile.type == ModContent.ProjectileType<MirageWeftThread>())
-			{
-				MirageWeftThread.ProcessPendingDebuffCheck(projectile, npc);
-			}
-
 			if (damageDone <= 0 || projectile == null || !WeepCompatibility.IsNaughtDamageClass(projectile.DamageType))
 				return;
 
