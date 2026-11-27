@@ -34,6 +34,7 @@ namespace WeepForTheDeparted.Common.Visuals
 				effect.Parameters["uOpacity"]?.SetValue(currentOpacity);
 				effect.Parameters["uNegativeFlash"]?.SetValue(NihilityDomainSystem.NegativeFlash);
 				effect.Parameters["uAnomalyPulse"]?.SetValue(NihilityDomainSystem.AnomalyPulse);
+				effect.Parameters["uFallbackGrade"]?.SetValue(WeepCompatibility.HasNotQuiteNitrate ? 0f : 1f);
 
 				bool waveActive = NihilityDomainSystem.DomainRevealActive || NihilityDomainSystem.DomainClosingActive;
 
@@ -53,6 +54,7 @@ namespace WeepForTheDeparted.Common.Visuals
 	public class NihilityDomainSystem : ModSystem
 	{
 		public const string FilterName = "WeepForTheDeparted:NihilityDomain";
+		private static Filter domainFilter;
 
 		public static bool IsDomainActive { get; private set; }
 		public static float DomainIntensity { get; set; } = 0f;
@@ -227,6 +229,8 @@ namespace WeepForTheDeparted.Common.Visuals
 			if (Main.dedServ)
 				return;
 
+			WeepCompatibility.Load();
+
 			try
 			{
 				On_FilterManager.EndCapture += Hook_FilterManager_EndCapture;
@@ -237,30 +241,56 @@ namespace WeepForTheDeparted.Common.Visuals
 				Effect domainShader = ShaderLoader.NihilityDomainShader;
 				if (domainShader != null)
 				{
-					Filters.Scene[FilterName] = new Filter(new NihilityDomainShaderData(new Ref<Effect>(domainShader), "P0"), EffectPriority.VeryHigh);
+					domainFilter = new Filter(new NihilityDomainShaderData(new Ref<Effect>(domainShader), "P0"), EffectPriority.VeryHigh);
 				}
-				else
+				else if (WeepCompatibility.HasNotQuiteNitrate)
 				{
-					// Fallback to FilterMiniTower with stark deep tone if custom fxc fails
-					Filters.Scene[FilterName] = new Filter(new ScreenShaderData("FilterMiniTower")
+					domainFilter = new Filter(new ScreenShaderData("FilterMiniTower")
 						.UseColor(0.08f, 0.02f, 0.05f)
 						.UseOpacity(0f), EffectPriority.VeryHigh);
 				}
+
+				if (domainFilter != null)
+					Filters.Scene[FilterName] = domainFilter;
 			}
 			catch (Exception ex)
 			{
+				domainFilter = null;
 				ModContent.GetInstance<WeepForTheDeparted>()?.Logger.Warn("Failed to register NihilityDomain filter: " + ex.Message);
 			}
 		}
+
+		public override void OnWorldUnload() => UpdateDomainFilter(0f);
 
 		public override void Unload()
 		{
 			TargetMusicSilence = 0f;
 			MusicSilenceFactor = 0f;
+			WeepCompatibility.Unload();
 
 			if (!Main.dedServ)
 			{
+				UpdateDomainFilter(0f);
+				domainFilter = null;
 				On_FilterManager.EndCapture -= Hook_FilterManager_EndCapture;
+			}
+		}
+
+		private static void UpdateDomainFilter(float opacity)
+		{
+			if (domainFilter == null)
+				return;
+
+			if (opacity > 0.01f)
+			{
+				if (!domainFilter.IsActive())
+					Filters.Scene.Activate(FilterName, Main.LocalPlayer.Center);
+
+				domainFilter.GetShader().UseOpacity(opacity);
+			}
+			else if (domainFilter.IsActive())
+			{
+				Filters.Scene.Deactivate(FilterName);
 			}
 		}
 
@@ -268,8 +298,8 @@ namespace WeepForTheDeparted.Common.Visuals
 		{
 			orig(self, finalTexture, screenTarget1, screenTarget2, clearColor);
 
-			// Redraw active enemies in 100% full original color on top of the black/white/red domain!
-			if (IsDomainActive && DomainIntensity > 0.05f && !Main.gameMenu)
+			// The legacy grade restores NPC colors after capture. The fallback grades NPCs with the world.
+			if (WeepCompatibility.HasNotQuiteNitrate && IsDomainActive && DomainIntensity > 0.05f && !Main.gameMenu)
 			{
 				SpriteBatch sb = Main.spriteBatch;
 				sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.GameViewMatrix.TransformationMatrix);
@@ -298,9 +328,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			if ((!IsDomainActive && !DomainClosingActive) || DomainIntensity <= 0.005f)
 				return;
 
-			// Wave-tied sunlight removal:
-			// As the wave expands across the screen (0 to 1200px), sunlight smoothly dims to black.
-			// When the reverse wave contracts into the player (1200px to 0), sunlight smoothly returns!
+			// Dim ambient lighting with the reveal and closing waves.
 			float waveDim;
 			if (DomainRevealActive || DomainClosingActive)
 			{
@@ -315,10 +343,11 @@ namespace WeepForTheDeparted.Common.Visuals
 			if (effectIntensity <= 0.005f)
 				return;
 
-			// Extinguishes sunlight/daylight completely while preserving ALL light sources
-			// (torches, shine potion, player glow, campfires, scabbard aura, projectiles)
-			tileColor = Color.Lerp(tileColor, Color.Black, effectIntensity * 0.92f);
-			backgroundColor = Color.Lerp(backgroundColor, Color.Black, effectIntensity * 0.98f);
+			bool hasNotQuiteNitrate = WeepCompatibility.HasNotQuiteNitrate;
+			float tileDim = hasNotQuiteNitrate ? 0.92f : 0.56f;
+			float backgroundDim = hasNotQuiteNitrate ? 0.98f : 0.72f;
+			tileColor = Color.Lerp(tileColor, Color.Black, effectIntensity * tileDim);
+			backgroundColor = Color.Lerp(backgroundColor, Color.Black, effectIntensity * backgroundDim);
 		}
 
 		public override void PostUpdateEverything()
@@ -379,11 +408,8 @@ namespace WeepForTheDeparted.Common.Visuals
 						SkyManager.Instance.Deactivate(BlackHoleSky.Name);
 					}
 
-					Filters.Scene[FilterName]?.GetShader()?.UseOpacity(0f);
-					if (Filters.Scene[FilterName].IsActive())
-					{
-						Filters.Scene.Deactivate(FilterName);
-					}
+					domainFilter?.GetShader().UseOpacity(0f);
+					UpdateDomainFilter(0f);
 
 					// Final crisp sheathing lock and bell sound
 					SoundEngine.PlaySound(SoundID.Unlock with { Pitch = -0.1f, Volume = 0.7f }, DomainRevealOrigin);
@@ -472,14 +498,9 @@ namespace WeepForTheDeparted.Common.Visuals
 
 			// Handle Filter activation
 			float filterOpacity = (IsDomainActive || DomainClosingActive) ? DomainIntensity : 0f;
+			UpdateDomainFilter(filterOpacity);
 			if (filterOpacity > 0.01f)
 			{
-				if (!Filters.Scene[FilterName].IsActive())
-				{
-					Filters.Scene.Activate(FilterName, Main.LocalPlayer.Center);
-				}
-				Filters.Scene[FilterName]?.GetShader()?.UseOpacity(filterOpacity);
-
 				// Spawn atmospheric falling red/silver rain and ash particles when fully open or opening
 				if (!DomainClosingActive && (!DomainRevealActive || DomainRevealProgress > 0.35f) && Main.rand.NextBool(2))
 				{
@@ -496,13 +517,6 @@ namespace WeepForTheDeparted.Common.Visuals
 					Vector2 dustVel = (DomainRevealOrigin - dustPos).SafeNormalize(Vector2.Zero) * Main.rand.NextFloat(8f, 16f);
 					Dust d = Dust.NewDustPerfect(dustPos, DustID.CrimsonTorch, dustVel, 0, Color.Lerp(Color.Crimson, Color.White, 0.35f), Main.rand.NextFloat(0.9f, 1.4f));
 					d.noGravity = true;
-				}
-			}
-			else
-			{
-				if (Filters.Scene[FilterName].IsActive())
-				{
-					Filters.Scene.Deactivate(FilterName);
 				}
 			}
 		}

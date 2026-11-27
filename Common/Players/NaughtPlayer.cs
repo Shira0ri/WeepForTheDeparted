@@ -22,7 +22,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Common.Players
 {
-	public class NaughtPlayer : ModPlayer
+	public partial class NaughtPlayer : ModPlayer
 	{
 		public int DashCooldown = 0;
 
@@ -2373,21 +2373,6 @@ namespace WeepForTheDeparted.Common.Players
 
 		public int CountUniqueDebuffsAcrossTarget(NPC target, int excludeBuffType = -1)
 			=> CrimsonKnotGlobalNPC.CountUniqueDebuffs(target, excludeBuffType);
-
-		public override void ModifyDrawInfo(ref PlayerDrawSet drawInfo)
-		{
-			// When holding Naught and not swinging:
-			// Position front hand to rest naturally on the hilt at the hip (samurai ready stance)
-			if (Player.active && !Player.dead && !Player.ghost && !drawInfo.headOnlyRender
-				&& Player.HeldItem?.type == ModContent.ItemType<Naught>()
-				&& Player.itemAnimation == 0
-				&& Player.ownedProjectileCounts[ModContent.ProjectileType<NaughtHeldSwing>()] == 0
-				&& Player.ownedProjectileCounts[ModContent.ProjectileType<NaughtDash>()] == 0)
-			{
-				float armAngle = -Player.direction * 0.28f * Player.gravDir;
-				Player.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.Quarter, armAngle);
-			}
-		}
 
 		public override void HideDrawLayers(PlayerDrawSet drawInfo)
 		{

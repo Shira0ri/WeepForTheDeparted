@@ -8,6 +8,7 @@ float2 uScreenSize;
 float2 uRippleCenter;
 float uRippleRadius;
 float uRippleActive;
+float uFallbackGrade;
 
 float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
 {
@@ -33,6 +34,12 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
     
     // Clean high-contrast monochrome base
     float contrastLuma = saturate((luma - 0.40) * 1.25 + 0.40);
+    bool fallbackGrade = uFallbackGrade > 0.5;
+    if (fallbackGrade)
+    {
+        float shadowWeight = (1.0 - luma) * (1.0 - luma);
+        contrastLuma = saturate(luma + 0.24 * sqrt(saturate(luma)) * shadowWeight);
+    }
     float3 mono = contrastLuma.xxx;
 
     // Selective color retention: keep pure Crimson and Void Violet vivid while suppressing mundane brown wood/dirt!
@@ -43,6 +50,11 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
     float redMask = smoothstep(0.08, 0.28, redDominance);
     // Strict cutoff for brown wood, dirt, and orange tiles
     redMask *= saturate(1.0 - (greenRatio - 0.28) / 0.16);
+    if (fallbackGrade)
+    {
+        redDominance = src.r - max(src.g * 1.20, src.b * 1.12);
+        redMask = smoothstep(0.025, 0.17, redDominance) * (1.0 - smoothstep(0.30, 0.46, greenRatio));
+    }
     
     // Void Violet (Acheron purple / scabbard aura): high R and B, low G
     float violetDominance = min(src.r, src.b) - src.g * 1.5;
@@ -52,7 +64,12 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
     
     // Boosted crimson vibrancy: amplify redness for true crimson so red elements blaze through the abyss!
     float3 redBoostedSrc = src;
-    if (redMask > 0.05)
+    if (fallbackGrade)
+    {
+        redBoostedSrc.r = lerp(src.r, saturate(1.28 * src.r + 0.07), redMask);
+        redBoostedSrc.gb = src.gb * (1.0 - 0.08 * redMask);
+    }
+    else if (redMask > 0.05)
     {
         redBoostedSrc.r = saturate(src.r * 1.35 + 0.10);
         redBoostedSrc.gb = src.gb * 0.82;
@@ -67,7 +84,8 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
 
     // Subtle dark vignette at screen edges (adds cinematic framing without crushing the player)
     float2 centerOffset = (uv - 0.5) * 1.25;
-    float vignette = saturate(1.0 - dot(centerOffset, centerOffset) * 0.28);
+    float vignetteStrength = fallbackGrade ? 0.16 : 0.28;
+    float vignette = saturate(1.0 - dot(centerOffset, centerOffset) * vignetteStrength);
     domainGraded *= vignette;
 
     // Wave Masking: Tied directly to the expanding / contracting wave boundary!

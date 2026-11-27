@@ -41,6 +41,13 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private float beatAimAngle = 0f;
 		private float currentRotation = 0f;
 		private float lastRotation = 0f;
+		private bool hasArmPose;
+
+		internal bool TryGetFrontArmRotation(out float rotation)
+		{
+			rotation = currentRotation - MathHelper.PiOver2;
+			return hasArmPose;
+		}
 
 		private bool visualSpawned = false;
 		private bool exWaveSpawned = false;
@@ -401,8 +408,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			Owner.itemTime = Owner.itemAnimation = 2;
 			Owner.itemRotation = currentRotation;
 
-			// Synchronize player arm with blade angle
-			Owner.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.Full, currentRotation - MathHelper.PiOver2);
+			hasArmPose = true;
 
 			Projectile.Center = Owner.MountedCenter + currentRotation.ToRotationVector2() * (BladeReach * 0.45f * Projectile.scale);
 			Projectile.timeLeft = 10;

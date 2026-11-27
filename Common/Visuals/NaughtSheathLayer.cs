@@ -1,12 +1,10 @@
-using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Content.Items.Weapons;
-using WeepForTheDeparted.Content.Projectiles;
+using WeepForTheDeparted.Common.Players;
 
 namespace WeepForTheDeparted.Common.Visuals
 {
@@ -14,27 +12,8 @@ namespace WeepForTheDeparted.Common.Visuals
 	{
 		public override Position GetDefaultPosition() => new BeforeParent(PlayerDrawLayers.ArmOverItem);
 
-		public override bool GetDefaultVisibility(PlayerDrawSet drawInfo)
-		{
-			Player player = drawInfo.drawPlayer;
-			if (player == null || !player.active || player.dead || player.ghost || drawInfo.headOnlyRender)
-				return false;
-
-			// Only visible when holding Naught
-			if (player.HeldItem?.type != ModContent.ItemType<Naught>())
-				return false;
-
-			// Hide while actively swinging the blade, dashing, or executing ultimate
-			if (player.itemAnimation > 0
-				|| player.ownedProjectileCounts[ModContent.ProjectileType<NaughtHeldSwing>()] > 0
-				|| player.ownedProjectileCounts[ModContent.ProjectileType<NaughtDash>()] > 0
-				|| player.ownedProjectileCounts[ModContent.ProjectileType<SlashedDreamUltimate>()] > 0)
-			{
-				return false;
-			}
-
-			return true;
-		}
+		public override bool GetDefaultVisibility(PlayerDrawSet drawInfo) =>
+			!drawInfo.headOnlyRender && NaughtPlayer.CanDrawIdleSheath(drawInfo.drawPlayer);
 
 		protected override void Draw(ref PlayerDrawSet drawInfo)
 		{

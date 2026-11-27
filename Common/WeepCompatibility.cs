@@ -67,6 +67,11 @@ namespace WeepForTheDeparted.Common
 		}
 
 		public static bool HasCalamity => ModLoader.HasMod("CalamityMod");
+		public static bool HasNotQuiteNitrate { get; private set; }
+
+		internal static void Load() => HasNotQuiteNitrate = ModLoader.HasMod("NotQuiteNitrate");
+
+		internal static void Unload() => HasNotQuiteNitrate = false;
 
 		/// <summary>
 		/// Safely reads CalamityMod's CalamityGlobalNPC.DR value via cached reflection.
