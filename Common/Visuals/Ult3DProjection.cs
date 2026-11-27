@@ -247,6 +247,9 @@ namespace WeepForTheDeparted.Common.Visuals
 		}
 	}
 
+	internal readonly record struct UltPlayerPose(int Direction, float GravDir, Rectangle BodyFrame, Rectangle LegFrame,
+		Player.CompositeArmData FrontArm, Player.CompositeArmData BackArm);
+
 	public struct UltAfterimage3D
 	{
 		public UltCoord3D Pos3D;
@@ -257,6 +260,7 @@ namespace WeepForTheDeparted.Common.Visuals
 		public Vector2 StretchDir2D;
 		public float StretchAmount;
 		public int DrawDirection;
+		internal UltPlayerPose? Pose;
 		public int Age;
 		public int MaxAge;
 		public float InitialAlpha;

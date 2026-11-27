@@ -132,6 +132,8 @@ namespace WeepForTheDeparted.Common.Visuals
 			dummy.heldProj = -1;
 			dummy.itemAnimation = 0;
 			dummy.itemTime = 0;
+			dummy.compositeFrontArm = default;
+			dummy.compositeBackArm = default;
 		}
 
 		internal static bool TryGetActiveTint(Player player, out Color tint)
@@ -188,7 +190,11 @@ namespace WeepForTheDeparted.Common.Visuals
 				return;
 
 			// Anchor dummy at owner.position for bright world lighting lookup, then transform into 2.5D projected screen coords
-			ApplyPose(owner.position, ghost.DrawDirection, owner.gravDir, owner.bodyFrame, owner.legFrame, 0f, Vector2.Zero);
+			UltPlayerPose pose = ghost.Pose ?? new UltPlayerPose(
+				ghost.DrawDirection, owner.gravDir, owner.bodyFrame, owner.legFrame, default, default);
+			ApplyPose(owner.position, pose.Direction, pose.GravDir, pose.BodyFrame, pose.LegFrame, 0f, Vector2.Zero);
+			dummy.compositeFrontArm = pose.FrontArm;
+			dummy.compositeBackArm = pose.BackArm;
 
 			Ult3DProjection.ComputeAnisotropicScale(perspScale, ghost.WidthScale, ghost.SquashY, ghost.StretchDir2D, ghost.StretchAmount, out float sx, out float sy);
 

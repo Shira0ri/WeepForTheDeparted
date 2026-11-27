@@ -82,6 +82,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		private void SampleReplica(NaughtPlayer naught)
 		{
+			bool seedPose = !playerPose.HasValue;
 			if (UltimateNet.TryGet(this, replicaRevision, out var state, out int elapsed))
 			{
 				replicaRevision = state.Revision;
@@ -92,7 +93,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 				}
 
 				bool newSwing = state.Phase == 3 && (!isSwinging || swingType != state.SwingType);
+				seedPose |= newSwing || (state.Phase == 4 && !isSheathing);
 				bool startCamera = !replicaReady && Owner.whoAmI == Main.myPlayer;
+				if (!replicaReady)
+					VisualDrawDirection = state.Facing;
 				replicaReady = hasSetFreezePos = true;
 				UltOrigin = state.Origin;
 				freezePosition = state.FreezePosition;
@@ -145,17 +149,18 @@ namespace WeepForTheDeparted.Content.Projectiles
 			LockCaster(naught);
 			UpdateUltMusic();
 			TrackLiveSeam();
-			if (hitstopFrames > 0)
+			bool inHitstop = hitstopFrames > 0;
+			if (inHitstop && !seedPose)
 				return;
 
 			if (DomainNet.CanPresent(Owner))
 			{
-				UpdateVisualBuffers();
-				UpdateChoreographyAndBlade();
+				if (!inHitstop)
+					UpdateVisualBuffers();
+				UpdateChoreographyAndPlayerPose();
 			}
 			Owner.direction = VisualDrawDirection >= 0 ? 1 : -1;
 			UpdateUltCameraDirector(naught);
-			UpdatePlayerStance();
 		}
 
 		private void SetReplicaChoreography()

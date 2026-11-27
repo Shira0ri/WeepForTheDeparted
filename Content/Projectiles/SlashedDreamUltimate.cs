@@ -131,6 +131,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private UltCoord3D prevTip3D = UltCoord3D.Zero;
 		private bool hasPrevBladePose = false;
 		private int readyStanceTicks = 0;
+		private UltPlayerPose? playerPose;
 
 		public readonly List<UltAfterimage3D> Afterimages = new();
 		public readonly List<UltBladeGhost3D> BladeGhosts = new();
@@ -415,10 +416,9 @@ namespace WeepForTheDeparted.Content.Projectiles
 			}
 
 			// Evaluate current frame's 3D choreography pose, blade transform, gleams, ripples, & afterimages
-			UpdateChoreographyAndBlade();
+			UpdateChoreographyAndPlayerPose();
 			Owner.direction = VisualDrawDirection >= 0 ? 1 : -1;
 			UpdateUltCameraDirector(naughtPlayer);
-			UpdatePlayerStance();
 		}
 
 		private void LockCaster(NaughtPlayer naughtPlayer)
@@ -1000,6 +1000,23 @@ namespace WeepForTheDeparted.Content.Projectiles
 			}
 
 			ActiveGleams.Clear();
+		}
+
+		private void UpdateChoreographyAndPlayerPose()
+		{
+			int firstNewAfterimage = Afterimages.Count;
+			UpdateChoreographyAndBlade();
+			if (Main.dedServ)
+				return;
+
+			UltPlayerPose pose = EvaluatePlayerPose(Owner);
+			playerPose = pose;
+			for (int i = firstNewAfterimage; i < Afterimages.Count; i++)
+			{
+				UltAfterimage3D ghost = Afterimages[i];
+				ghost.Pose = pose;
+				Afterimages[i] = ghost;
+			}
 		}
 
 		private void UpdateChoreographyAndBlade()
@@ -2410,30 +2427,26 @@ namespace WeepForTheDeparted.Content.Projectiles
 			}
 		}
 
-		private void UpdatePlayerStance()
+		internal UltPlayerPose GetPlayerPose(Player owner)
+		{
+			// A spawn can be drawn before its first AI tick or before its first replica sample.
+			int direction = hasSetFreezePos ? LockedFacingDir : owner.direction;
+			return playerPose ?? CreatePlayerPose(owner, direction, -0.28f * direction, -0.22f * direction,
+				Player.CompositeArmStretchAmount.ThreeQuarters, Player.CompositeArmStretchAmount.ThreeQuarters);
+		}
+
+		private UltPlayerPose EvaluatePlayerPose(Player owner)
 		{
 			int drawDir = VisualDrawDirection >= 0 ? 1 : -1;
 
-			if (Timer <= UnsheathDuration)
+			if (Timer <= UnsheathDuration || isSheathing)
 			{
-				float progress = MathHelper.Clamp(Timer / (float)UnsheathDuration, 0f, 1f);
+				float progress = isSheathing ? sheathTimer / (float)SheathSlideDuration : Timer / (float)UnsheathDuration;
+				progress = MathHelper.Clamp(progress, 0f, 1f);
 				float eased = VaultUtils.EaseQuadOut(progress);
-
-				float frontArmAngle = MathHelper.Lerp(-drawDir * 0.28f, -drawDir * 0.58f, eased) * Owner.gravDir;
-				Owner.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.ThreeQuarters, frontArmAngle);
-				Owner.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.ThreeQuarters, -drawDir * 0.22f * Owner.gravDir);
-				return;
-			}
-
-			if (isSheathing)
-			{
-				float p = MathHelper.Clamp(sheathTimer / (float)SheathSlideDuration, 0f, 1f);
-				float eased = VaultUtils.EaseQuadOut(p);
-
-				float frontArmAngle = MathHelper.Lerp(-drawDir * 0.58f, -drawDir * 0.28f, eased) * Owner.gravDir;
-				Owner.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.ThreeQuarters, frontArmAngle);
-				Owner.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.ThreeQuarters, -drawDir * 0.22f * Owner.gravDir);
-				return;
+				float frontArmAngle = -drawDir * MathHelper.Lerp(0.28f, 0.58f, isSheathing ? 1f - eased : eased);
+				return CreatePlayerPose(owner, drawDir, frontArmAngle, -drawDir * 0.22f,
+					Player.CompositeArmStretchAmount.ThreeQuarters, Player.CompositeArmStretchAmount.ThreeQuarters);
 			}
 
 			// Compute composite arm rotation dynamically from the projected 2D hilt->tip blade angle!
@@ -2441,14 +2454,23 @@ namespace WeepForTheDeparted.Content.Projectiles
 			Vector2 tip2D = Ult3DProjection.Project(Tip3D, SafeFrameOrigin, LockedFacingDir, out _);
 			float blade2DRot = (tip2D - hilt2D).ToRotation();
 
-			float armAngle;
-			if (drawDir > 0)
-				armAngle = (blade2DRot - MathHelper.PiOver2) * Owner.gravDir;
-			else
-				armAngle = (3f * MathHelper.PiOver2 - blade2DRot) * Owner.gravDir;
+			float armAngle = drawDir > 0 ? blade2DRot - MathHelper.PiOver2 : 3f * MathHelper.PiOver2 - blade2DRot;
+			return CreatePlayerPose(owner, drawDir, armAngle, -drawDir * 0.20f,
+				isSwinging ? Player.CompositeArmStretchAmount.Full : Player.CompositeArmStretchAmount.ThreeQuarters,
+				Player.CompositeArmStretchAmount.Quarter);
+		}
 
-			Owner.SetCompositeArmFront(true, isSwinging ? Player.CompositeArmStretchAmount.Full : Player.CompositeArmStretchAmount.ThreeQuarters, armAngle);
-			Owner.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.Quarter, -drawDir * 0.20f * Owner.gravDir);
+		private static UltPlayerPose CreatePlayerPose(Player owner, int direction, float frontAngle, float backAngle,
+			Player.CompositeArmStretchAmount frontStretch, Player.CompositeArmStretchAmount backStretch)
+		{
+			// Shoot-style PlayerFrame can select aiming frames while LockCaster keeps itemAnimation alive.
+			// Those frames also supply baked-in arms for armor that uses the old framing code.
+			Rectangle bodyFrame = owner.bodyFrame;
+			bodyFrame.Y = 0;
+			// These are draw-space angles. The player setters would flip world-space angles with gravity.
+			return new UltPlayerPose(direction, owner.gravDir, bodyFrame, owner.legFrame,
+				new Player.CompositeArmData(true, frontStretch, frontAngle),
+				new Player.CompositeArmData(true, backStretch, backAngle));
 		}
 
 		public override bool PreDraw(ref Color lightColor)

@@ -145,8 +145,14 @@ Buffs: {
 	}
 }
 
-SlashedDreamHud.DebuffCharge:
-	'''
-	Hold Naught near enemies to charge from allied debuffs, or cycle clones.
-	Debuff cooldown per ally and debuff type: {0:0.00}s ({1:0.00}s for Balefire Bind).
-	'''
+SlashedDreamHud: {
+	DebuffCharge:
+		'''
+		Hold Naught near enemies to charge from allied debuffs, or cycle clones.
+		Debuff cooldown per ally and debuff type: {0:0.00}s ({1:0.00}s for Balefire Bind).
+		'''
+	PrimedHint: Cast Slashed Dream Cries in Red inside Nihility Domain.
+	RecastStatus: "[RECAST COOLDOWN: {0:0.0}s]"
+	RecastHint: Ultimate on post-cast cooldown ({0:0.0}s remaining).
+	RecastCountdown: Ultimate Recast Cooldown: {0:0.0}s
+}

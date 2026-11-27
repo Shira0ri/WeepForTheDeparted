@@ -1,5 +1,4 @@
 using System;
-using System.Runtime.CompilerServices;
 using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Common.Networking;
@@ -16,21 +15,12 @@ namespace WeepForTheDeparted.Common.Players
 {
 	public partial class NaughtPlayer
 	{
-		private sealed class UltimateArmPose
-		{
-			public Player.CompositeArmData Front;
-			public Player.CompositeArmData Back;
-		}
-
-		private static readonly ConditionalWeakTable<SlashedDreamUltimate, UltimateArmPose> ultimateArmPoses = new();
-
 		public override void Load()
 		{
 			if (Main.dedServ)
 				return;
 
 			On_LegacyPlayerRenderer.DrawPlayerInternal += DrawWithNaughtArmPose;
-			On_Projectile.AI += CaptureUltimateArmPose;
 		}
 
 		public override void Unload()
@@ -39,8 +29,6 @@ namespace WeepForTheDeparted.Common.Players
 				return;
 
 			On_LegacyPlayerRenderer.DrawPlayerInternal -= DrawWithNaughtArmPose;
-			On_Projectile.AI -= CaptureUltimateArmPose;
-			ultimateArmPoses.Clear();
 		}
 
 		private static bool IsWorldPlayer(Player player) =>
@@ -75,10 +63,10 @@ namespace WeepForTheDeparted.Common.Players
 			NaughtHeldSwing swing = null;
 
 			// Projectile counts can lag spawns and kills. Check live instances on each draw.
-			for (int i = 0; i < Main.maxProjectiles; i++)
+			foreach (Projectile projectile in Main.ActiveProjectiles)
 			{
-				Projectile projectile = Main.projectile[i];
-				if (!projectile.active || CasterProjectile.Slot(projectile) != player.whoAmI)
+				if (projectile.ModProjectile is not (SlashedDreamUltimate or NaughtDash or NaughtHeldSwing)
+					|| CasterProjectile.GetCaster(projectile) != player)
 					continue;
 
 				switch (projectile.ModProjectile)
@@ -89,7 +77,7 @@ namespace WeepForTheDeparted.Common.Players
 						dash ??= activeDash;
 						break;
 					case NaughtHeldSwing activeSwing:
-						if (swing == null || i == player.heldProj)
+						if (swing == null || projectile.whoAmI == player.heldProj)
 							swing = activeSwing;
 						break;
 				}
@@ -98,59 +86,38 @@ namespace WeepForTheDeparted.Common.Players
 			return (ModProjectile)dash ?? swing;
 		}
 
-		private static void CaptureUltimateArmPose(On_Projectile.orig_AI orig, Projectile projectile)
-		{
-			if (projectile.ModProjectile is not SlashedDreamUltimate ultimate
-				|| CasterProjectile.GetCaster(projectile) is not { } owner)
-			{
-				orig(projectile);
-				return;
-			}
-
-			var frontArm = owner.compositeFrontArm;
-			var backArm = owner.compositeBackArm;
-			try
-			{
-				// The Ultimate writes both arms after advancing its choreography. Hitstop writes neither.
-				owner.compositeFrontArm.enabled = false;
-				owner.compositeBackArm.enabled = false;
-				orig(projectile);
-				if (projectile.active && owner.compositeFrontArm.enabled && owner.compositeBackArm.enabled)
-				{
-					UltimateArmPose pose = ultimateArmPoses.GetValue(ultimate, static _ => new UltimateArmPose());
-					pose.Front = owner.compositeFrontArm;
-					pose.Back = owner.compositeBackArm;
-				}
-			}
-			finally
-			{
-				owner.compositeFrontArm = frontArm;
-				owner.compositeBackArm = backArm;
-			}
-		}
-
 		private static void DrawWithNaughtArmPose(On_LegacyPlayerRenderer.orig_DrawPlayerInternal orig,
 			LegacyPlayerRenderer renderer, Camera camera, Player drawPlayer, Vector2 position,
 			float rotation, Vector2 rotationOrigin, float shadow, float alpha, float scale, bool headOnly)
 		{
-			if (headOnly || !IsWorldPlayer(drawPlayer) || !IsHoldingNaught(drawPlayer))
+			if (headOnly || !IsWorldPlayer(drawPlayer) || !drawPlayer.active || drawPlayer.dead || drawPlayer.ghost)
 			{
 				orig(renderer, camera, drawPlayer, position, rotation, rotationOrigin, shadow, alpha, scale, headOnly);
 				return;
 			}
 
 			ModProjectile controller = FindArmPoseController(drawPlayer);
+			if (controller is not SlashedDreamUltimate && !IsHoldingNaught(drawPlayer))
+			{
+				orig(renderer, camera, drawPlayer, position, rotation, rotationOrigin, shadow, alpha, scale, headOnly);
+				return;
+			}
+
 			var frontArm = drawPlayer.compositeFrontArm;
 			var backArm = drawPlayer.compositeBackArm;
+			var bodyFrame = drawPlayer.bodyFrame;
+			int direction = drawPlayer.direction;
+			float gravDir = drawPlayer.gravDir;
 			try
 			{
 				if (controller is SlashedDreamUltimate ultimate)
 				{
-					if (ultimateArmPoses.TryGetValue(ultimate, out UltimateArmPose pose))
-					{
-						drawPlayer.compositeFrontArm = pose.Front;
-						drawPlayer.compositeBackArm = pose.Back;
-					}
+					UltPlayerPose pose = ultimate.GetPlayerPose(drawPlayer);
+					drawPlayer.direction = pose.Direction;
+					drawPlayer.gravDir = pose.GravDir;
+					drawPlayer.bodyFrame = pose.BodyFrame;
+					drawPlayer.compositeFrontArm = pose.FrontArm;
+					drawPlayer.compositeBackArm = pose.BackArm;
 				}
 				else if (controller is NaughtHeldSwing swing && swing.TryGetFrontArmRotation(out float swingRotation))
 				{
@@ -168,6 +135,12 @@ namespace WeepForTheDeparted.Common.Players
 			{
 				drawPlayer.compositeFrontArm = frontArm;
 				drawPlayer.compositeBackArm = backArm;
+				if (controller is SlashedDreamUltimate)
+				{
+					drawPlayer.bodyFrame = bodyFrame;
+					drawPlayer.direction = direction;
+					drawPlayer.gravDir = gravDir;
+				}
 			}
 		}
 

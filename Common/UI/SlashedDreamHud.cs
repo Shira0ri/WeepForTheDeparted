@@ -344,23 +344,27 @@ namespace WeepForTheDeparted.Common.UI
 				bool onRecastCooldown = recastCooldownTicks > 0;
 				float recastSec = recastCooldownTicks / 60f;
 
-				string charging = Language.GetTextValue("Mods.WeepForTheDeparted.SlashedDreamHud.DebuffCharge",
+				const string hudKey = "Mods.WeepForTheDeparted.SlashedDreamHud.";
+				string charging = Language.GetTextValue(hudKey + "DebuffCharge",
 					NaughtPlayer.DebuffCooldownTicks / 60f, NaughtPlayer.BalefireBindCooldownTicks / 60f);
 				string tooltip;
 				if (isPrimed && onRecastCooldown)
 				{
-					tooltip = $"Slashed Dream: {naughtPlayer.SlashedDream}/9 [RECAST COOLDOWN: {recastSec:0.0}s]\nOverflow Charges: {naughtPlayer.OverflowDream}/{naughtPlayer.CurrentMaxOverflowDream}\nUltimate on post-cast cooldown ({recastSec:0.0}s remaining).\n{charging}\n[Click to open Nihility Ledger (Charms & Eidolons)]";
+					string status = Language.GetTextValue(hudKey + "RecastStatus", recastSec);
+					string hint = Language.GetTextValue(hudKey + "RecastHint", recastSec);
+					tooltip = $"Slashed Dream: {naughtPlayer.SlashedDream}/9 {status}\nOverflow Charges: {naughtPlayer.OverflowDream}/{naughtPlayer.CurrentMaxOverflowDream}\n{hint}\n{charging}\n[Click to open Nihility Ledger (Charms & Eidolons)]";
 				}
 				else if (isPrimed)
 				{
-					tooltip = $"Slashed Dream: {naughtPlayer.SlashedDream}/9 [PRIMED]\nOverflow Charges: {naughtPlayer.OverflowDream}/{naughtPlayer.CurrentMaxOverflowDream}\nReady to unleash: Slashed Dream Cries in Red\n{charging}\n[Click to open Nihility Ledger (Charms & Eidolons)]";
+					string hint = Language.GetTextValue(hudKey + "PrimedHint");
+					tooltip = $"Slashed Dream: {naughtPlayer.SlashedDream}/9 [PRIMED]\nOverflow Charges: {naughtPlayer.OverflowDream}/{naughtPlayer.CurrentMaxOverflowDream}\n{hint}\n{charging}\n[Click to open Nihility Ledger (Charms & Eidolons)]";
 				}
 				else
 				{
 					tooltip = $"Slashed Dream: {naughtPlayer.SlashedDream}/9\nOverflow Charges: {naughtPlayer.OverflowDream}/{naughtPlayer.CurrentMaxOverflowDream}\nReaches 9 to prime Ultimate.\n{charging}\n[Click to open Nihility Ledger (Charms & Eidolons)]";
 					if (onRecastCooldown)
 					{
-						tooltip += $"\nUltimate Recast Cooldown: {recastSec:0.0}s";
+						tooltip += "\n" + Language.GetTextValue(hudKey + "RecastCountdown", recastSec);
 					}
 				}
 

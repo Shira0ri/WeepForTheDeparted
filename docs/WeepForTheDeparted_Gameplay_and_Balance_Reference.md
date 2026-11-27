@@ -45,7 +45,7 @@
 | **Left-Click** *(Tap or Hold)* | Executes the **4-Beat Flowing Odachi Combo**; holding Left-Click loops Beats 1–4 continuously. |
 | **Right-Click** | Triggers **Flash Step Dash** toward the cursor; cancels any combo beat on any frame if off cooldown. |
 | **`[B]`** *(Domain: Nihility)* | Toggles **Nihility Domain** open or reverse-closed while holding Naught. Cannot close during an active Ultimate; pressing while closing re-opens it. |
-| **`[V]`** *(Ultimate: Slashed Dream Cries in Red)* | Casts the Ultimate when prerequisites are met (including off post-Ultimate recast cooldown); tap or hold **`[V]`** during the slashing window to advance strikes. |
+| **`[V]`** *(Ultimate: Slashed Dream Cries in Red)* | Casts the Ultimate when prerequisites are met; tap or hold **`[V]`** during the slashing window to advance strikes. |
 | **`[C]`** *(Nihility Ledger)* / **Click Flower HUD** | Opens or closes the **Nihility Ledger** interface to socket Charms and toggle Eidolons. |
 
 - All weapon attacks, dashes, movement, item/tile usage, hotbar scrolling, and Domain closing are locked out for the entire duration of an active Ultimate.
@@ -165,7 +165,7 @@ This section describes Naught's baseline behavior with **no Charms or Eidolons a
   - **Frozen Entities & World**:
     - **Enemies & Bosses**: All enemies and bosses (including modded/reworked bosses) are completely frozen (`0` velocity, AI halted), deal `0` contact damage, take `0` damage-over-time (life regeneration drain suspended), and have their despawn timers and active buff/debuff durations paused (`+1` frame restored per frame so debuffs never expire during the Ultimate).
     - **Projectiles**: Non-exempt projectiles freeze position, rotation, animation, and lifetime. Only Ultimate slashes, held combo/dash/clone/transfer visuals, Mirage Weft thread geometry (with damage disabled), and Blood Lotus shockwaves continue updating; Cycle Slashes, Blood Blossom Needles, Void Fissures, and Thunder Core Bolts remain paused until time-stop ends.
-    - **World & Timers**: Liquid flow physics freeze. **All Naught cooldowns and ICDs pause during World Time-Stop**: Flash Step Dash cooldown, the per-ally debuff cooldowns (`9.00s`, or `5.00s` for Balefire Bind), post-Ultimate Recast Cooldown, Mirage Weft's `9.00s` debuff-resource ICD, Fleeting Petal Step's trigger cooldown and **3.00 s** projectile freeze, Rainleaf Phasing's cooldown, pending Cycle Volley dispatches, clone cycle timers, DoT accumulation, E2's combat/passive timers, Red Oni's `5.00s` out-of-combat encounter reset timer, and post-Ultimate buff timers all pause cleanly while Time-Stop is active.
+    - **World & Timers**: Liquid flow physics freeze. **All Naught cooldowns and ICDs pause during World Time-Stop**: Flash Step Dash cooldown, the per-ally debuff cooldowns (`9.00s`, or `5.00s` for Balefire Bind), Mirage Weft's `9.00s` debuff-resource ICD, Fleeting Petal Step's trigger cooldown and **3.00 s** projectile freeze, Rainleaf Phasing's cooldown, pending Cycle Volley dispatches, clone cycle timers, DoT accumulation, E2's combat/passive timers, Red Oni's `5.00s` out-of-combat encounter reset timer, and post-Ultimate buff timers all pause cleanly while Time-Stop is active.
   - **Player Restrictions & Protection**:
     - Player is locked to their cast position (`0` velocity, `0` gravity) and cannot move, jump, grapple, mount, use items/tiles, swing, dash, or scroll the hotbar.
     - Player has **true non-blinking invincibility**: immune to all hits, projectiles, lethal bypasses, and negative life-regeneration damage-over-time.
@@ -173,7 +173,7 @@ This section describes Naught's baseline behavior with **no Charms or Eidolons a
 
 ### Ultimate: *Slashed Dream Cries in Red*
 
-- **Activation Conditions**: Alive, not crowd-controlled, holding Naught, **Nihility Domain active**, **Slashed Dream at `9/9`**, **off Post-Ultimate Recast Cooldown** (`12.00s` Vanilla / `14.00s` Calamity starting when the previous Ultimate ends), and no Ultimate already active. Press **`[V]`** to cast.
+- **Activation Conditions**: Alive, not crowd-controlled, holding Naught, **Nihility Domain active**, **Slashed Dream at `9/9`**, and no Ultimate already active. Press **`[V]`** to cast. You can cast again as soon as these conditions are met.
 - **Phase Timeline**:
   1. **Phase 0 — Unsheathing (`0.00s–4.00s` / Frames `1–240`)**:
      - `0.02s` (Frame `1`): Locks the caster in place and starts **World Time-Stop** in single-player.
@@ -187,7 +187,7 @@ This section describes Naught's baseline behavior with **no Charms or Eidolons a
      - **`0.00s–2.57s` (Sheath frames `1–154`)**: Blade slides back into scabbard (`2.57s / 154 frames`), terrain-darkening wave reverses (`2.57s`), and scabbard locks at `2.57s` (frame `154`).
      - **`2.57s–3.57s` (Sheath frames `154–214`)**: `1.00s (60 frames)` tension hold.
      - **`3.57s` (Sheath frame `214`)**: **Sheathing Snap** — delivers queued **Stygian Resurge** hits at surviving targets’ current positions and reassembles the slices. Dead and despawned targets drop out of the queue.
-     - **`3.57s–4.12s` (Sheath frames `215–239` + `8` hitstop frames)**: `0.42s (25 frames)` post-snap linger (`0.55s / 33 frames` real time including hitstop), then the Ultimate ends, single-player Time-Stop releases, world audio resumes, and the **Post-Ultimate Recast Cooldown** (`12.00s` Vanilla / `14.00s` Calamity) begins.
+     - **`3.57s–4.12s` (Sheath frames `215–239` + `8` hitstop frames)**: `0.42s (25 frames)` post-snap linger (`0.55s / 33 frames` real time including hitstop), then the Ultimate ends, single-player Time-Stop releases, and world audio resumes.
 
 #### Ultimate Strike-by-Strike Table (Basekit)
 
@@ -633,7 +633,6 @@ Time-Stop in this table applies to single-player. Multiplayer Ultimates leave th
 | :--- | :--- | :--- |
 | **Flash Step Dash** | **`2.00s`** base (`1.70s` Petal; `1.60s` Weft) / **`1.50s`** base (`1.20s` Petal; `1.13s` Weft) | Player dash cooldown; **pauses** during World Time-Stop. |
 | **Debuff Dream and Knot Cooldown** | `9.00s` (`5.00s` for Balefire Bind) | Each Naught wielder tracks each inflictor and debuff type across all targets. Hold Naught within `112.5 tiles` of the enemy or anchor. A refresh of another ally's active debuff must add more than `1.00s`. **Pauses** during Time-Stop. |
-| **Post-Ultimate Recast Cooldown** | **`12.00s`** *(Vanilla)* / **`14.00s`** *(Calamity)* | Begins when the caster’s Ultimate ends and blocks recasting `[V]`. **Pauses** during any active Time-Stop. |
 | **Mark of the Red Oni Boss Opener** | Once per boss encounter (`5.00s` no-boss-alive reset) | Resets on world entry, respawn, or `>= 5.00s` with no boss alive anywhere in the world (`5.00s` timer **pauses** during Time-Stop). |
 | **Fleeting Petal Step Trigger** | **30.00 s** / **35.00 s** for **+1** Dream and a **3.00 s** freeze | One trigger per dash. Natural expiry starts the harmless drop. Cancellation restores ordinary flight. The window, drop and cooldown pause during Time-Stop. |
 | **Mirage Weft Threads** | **`1.00s`** / **`0.85s`** per-target hit CD; `9.00s` shared debuff-resource CD | Thread-applied debuffs grant at most `+1` Dream and `+1` Knot per `9.00s` across all thread hits, also subject to normal debuff cooldowns. The CD **pauses** during Time-Stop while thread damage is `0`. |
