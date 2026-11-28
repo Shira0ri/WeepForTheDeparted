@@ -14,6 +14,14 @@ namespace WeepForTheDeparted
 
 		public override object Call(params object[] args)
 		{
+			if (args is ["BeginIncomingPeelV2"])
+			{
+				CrimsonKnotGlobalNPC.ClearPendingWitheredDrPeel();
+				return true;
+			}
+			if (args is ["GetIncomingPeelV2", NPC target])
+				return CrimsonKnotGlobalNPC.PeekPendingWitheredDrPeel(target.whoAmI);
+
 			if (Main.netMode == NetmodeID.MultiplayerClient
 				|| args is not ["NotifyNpcDebuffAppliedV1", Player caster, NPC root, int buffType,
 				int previousRemainingTicks, int newRemainingTicks, bool usedFallback]

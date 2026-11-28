@@ -173,6 +173,9 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 		private static int pendingWitheredDrPeelNpc = -1;
 		private static float pendingWitheredDrPeel = 0f;
 
+		public static float PeekPendingWitheredDrPeel(int npcWhoAmI) =>
+			pendingWitheredDrPeelNpc == npcWhoAmI ? pendingWitheredDrPeel : 0f;
+
 		public static float ConsumePendingWitheredDrPeel(int npcWhoAmI)
 		{
 			if (pendingWitheredDrPeelNpc != npcWhoAmI)

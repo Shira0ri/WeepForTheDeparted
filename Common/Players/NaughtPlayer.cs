@@ -163,6 +163,18 @@ namespace WeepForTheDeparted.Common.Players
 			return default;
 		}
 
+		private static float ConsumeBladeIncomingPeel(NPC target)
+		{
+			if (!ModLoader.TryGetMod("NowIAmBecomeBlade", out Mod blade)) return -1f;
+			try
+			{
+				if (blade.Call("ConsumeIncomingPeelV2", target) is float value && float.IsFinite(value) && value >= 0f)
+					return value;
+			}
+			catch (Exception) { }
+			return -1f;
+		}
+
 		/// <summary>
 		/// Returns true if the player currently carries Naught in hand, on the cursor, or in their inventory.
 		/// Used by passive combat triggers (e.g. Red Oni boss spawn opener) that should fire even while holding a boss summon item.
@@ -1788,6 +1800,8 @@ namespace WeepForTheDeparted.Common.Players
 			}
 
 			float pendingWitheredPeel = CrimsonKnotGlobalNPC.ConsumePendingWitheredDrPeel(target.whoAmI);
+			float bridgePeel = ConsumeBladeIncomingPeel(target);
+			float priorPeel = bridgePeel >= 0f ? bridgePeel : pendingWitheredPeel;
 			NaughtBalanceProfile profile = WeepBalance.Active;
 
 			if (IsStillWaterActive)
@@ -1825,10 +1839,10 @@ namespace WeepForTheDeparted.Common.Players
 				if (karmaEffectiveness > 0f && CrimsonKnotGlobalNPC.IsBossTarget(target))
 				{
 					float karmaPeel = profile.KarmaSeverBossDrPeel * karmaEffectiveness;
-					if (pendingWitheredPeel > 0f)
+					if (priorPeel > 0f)
 					{
-						float prevMult = WeepCompatibility.ComputeUnifiedDRPeelMultiplier(target, pendingWitheredPeel);
-						float totalMult = WeepCompatibility.ComputeUnifiedDRPeelMultiplier(target, pendingWitheredPeel + karmaPeel);
+						float prevMult = WeepCompatibility.ComputeUnifiedDRPeelMultiplier(target, priorPeel);
+						float totalMult = WeepCompatibility.ComputeUnifiedDRPeelMultiplier(target, priorPeel + karmaPeel);
 						if (prevMult > 0f && totalMult != prevMult)
 						{
 							modifiers.FinalDamage *= totalMult / prevMult;

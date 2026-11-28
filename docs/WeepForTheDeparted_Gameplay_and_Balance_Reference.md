@@ -648,6 +648,8 @@ Time-Stop in this table applies to single-player. Multiplayer Ultimates leave th
 
 ### 6.3 Unified Boss DR Peel Formula (`Scourge of the Withered River` + `Severance of Karma`)
 
+When a Balefire-Bound enemy is affected by an active Forge Domain's E1, its 8% / 6% peel also joins this total. All applicable peel is evaluated together, including any excess converted to damage; targets above 90% DR are skipped.
+
 Both DR-peel sources evaluate in a **single pass** (Severance of Karma adjusts Withered River's pre-applied multiplier rather than double-multiplying):
 
 - **Vanilla Mode**:
