@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Graphics;
@@ -190,7 +191,7 @@ namespace WeepForTheDeparted.Common.Players
 				return;
 
 			float dist = Vector2.Distance(Player.Center, worldOrigin);
-			float taper = 1f - MathHelper.SmoothStep(WeepOctoboltTuning.RiftCameraTaperStartPx, WeepOctoboltTuning.RiftCameraTaperEndPx, dist);
+			float taper = 1f - ChrysosEasing.SmoothStep((dist - WeepOctoboltTuning.RiftCameraTaperStartPx) / (WeepOctoboltTuning.RiftCameraTaperEndPx - WeepOctoboltTuning.RiftCameraTaperStartPx));
 			if (taper <= 0.01f)
 				return;
 

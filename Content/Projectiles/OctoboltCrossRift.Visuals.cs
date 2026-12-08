@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Common;
@@ -44,7 +45,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			phase = new Vector4(openEnv, collapseT, shockProg, domainBlend);
 			// Lock portal at 100% solid opacity through open, hold & pinch-close; only fade at the final snap-shut
-			riftOpacity = 1f - MathHelper.SmoothStep(0.90f, 1f, collapseT);
+			riftOpacity = 1f - ChrysosEasing.SmoothStep((collapseT - 0.90f) / 0.10f);
 			return riftOpacity > 0.005f;
 		}
 
@@ -109,12 +110,12 @@ namespace WeepForTheDeparted.Content.Projectiles
 			ReadOnlySpan<Vector2> liveShardCenters)
 		{
 			float collapseT = phase.Y;
-			float lightningFade = opacity * (1f - MathHelper.SmoothStep(0.35f, 0.85f, collapseT)) * MathHelper.Clamp(phase.X, 0f, 1f);
+			float lightningFade = opacity * (1f - ChrysosEasing.SmoothStep((collapseT - 0.35f) / 0.50f)) * MathHelper.Clamp(phase.X, 0f, 1f);
 			if (lightningFade <= 0.02f)
 				return;
 
 			int jitterStep = riftAge / 3;
-			float scaleEnv = MathHelper.Clamp(phase.X, 0.2f, 1.05f) * (1f - MathHelper.SmoothStep(0.0f, 0.85f, collapseT) * 0.65f);
+			float scaleEnv = MathHelper.Clamp(phase.X, 0.2f, 1.05f) * (1f - ChrysosEasing.SmoothStep(collapseT / 0.85f) * 0.65f);
 			float flash = MathHelper.Clamp(1f - riftAge / 18f, 0f, 1f);
 			float domainBoost = MathHelper.Lerp(0.92f, 1.05f, domainBlend);
 

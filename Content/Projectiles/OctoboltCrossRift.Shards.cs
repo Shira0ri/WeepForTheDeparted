@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -87,7 +88,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 					continue;
 
 				// Keep shards 100% solid opaque from first emergence through hold; scale-pop handles emergence cleanly
-				float shardAlpha = 1f - MathHelper.SmoothStep(0.88f, 1f, implodeT);
+				float shardAlpha = 1f - ChrysosEasing.SmoothStep((implodeT - 0.88f) / 0.12f);
 				if (shardAlpha <= 0.01f)
 					continue;
 
