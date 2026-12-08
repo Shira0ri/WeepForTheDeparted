@@ -1,8 +1,7 @@
 using System.IO;
 using System;
 using System.Collections.Generic;
-using InnoVault;
-using InnoVault.PRT;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
@@ -87,12 +86,12 @@ namespace WeepForTheDeparted.Content.Projectiles
 				Vector2 vel = dir * Main.rand.NextFloat(1.5f, 4.0f) + Main.rand.NextVector2Circular(1f, 1f);
 				if (Main.rand.NextBool(3))
 				{
-					PRTLoader.NewParticle<CrimsonPetalPRT>(pos, vel * 0.7f, new Color(245, 35, 70, 220), 0.65f);
+					WeepParticles.Spawn<CrimsonPetalPRT>(pos, vel * 0.7f, new Color(245, 35, 70, 220), 0.65f);
 				}
 				else
 				{
 					Color col = Main.rand.NextBool() ? new Color(238, 26, 56) : new Color(185, 45, 255);
-					PRTLoader.NewParticle<VoidSparkPRT>(pos, vel, col, 0.72f);
+					WeepParticles.Spawn<VoidSparkPRT>(pos, vel, col, 0.72f);
 				}
 			}
 
@@ -146,7 +145,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				{
 					Vector2 vel = Main.rand.NextVector2Circular(4.5f, 4.5f);
 					Color col = i % 2 == 0 ? new Color(245, 35, 70) : new Color(185, 45, 255);
-					PRTLoader.NewParticle<VoidSparkPRT>(target.Center, vel, col, 0.85f);
+					WeepParticles.Spawn<VoidSparkPRT>(target.Center, vel, col, 0.85f);
 				}
 			}
 		}
@@ -170,7 +169,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			SpriteBatch sb = Main.spriteBatch;
 			GraphicsDevice device = Main.graphics.GraphicsDevice;
-			SpriteBatchState state = sb.Capture();
+			var state = ChrysosRenderState.SpriteBatchSnapshot.Capture(sb);
 			sb.End();
 
 			BlendState origBlend = device.BlendState;
@@ -234,7 +233,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			device.BlendState = origBlend;
 			device.RasterizerState = origRaster;
-			sb.Restart(in state);
+			state.Restore(sb);
 			return false;
 		}
 	}

@@ -1,8 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Reflection;
-using InnoVault;
-using InnoVault.GameSystem;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -22,7 +20,7 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 
 		public override bool PreDraw(NPC npc, SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor)
 		{
-			// Fallback PreDraw if VaultHook did not catch it
+			// Fallback PreDraw if MonoModHooks detour did not catch it
 			return !TryDrawDismembered(npc, spriteBatch);
 		}
 
@@ -110,7 +108,10 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 
 		private static void SetCommonShaderParams(DismemberEntry entry, RenderTarget2D rt, Effect fx)
 		{
-			fx.Parameters["transformMatrix"]?.SetValue(VaultUtils.GetTransfromMatrix());
+			Matrix worldToClip = Matrix.CreateTranslation(-Main.screenPosition.X, -Main.screenPosition.Y, 0f)
+				* Main.GameViewMatrix.TransformationMatrix
+				* Matrix.CreateOrthographicOffCenter(0f, Main.screenWidth, Main.screenHeight, 0f, -1f, 1f);
+			fx.Parameters["transformMatrix"]?.SetValue(worldToClip);
 			fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
 			fx.Parameters["uSnapSize"]?.SetValue(new Vector2(entry.SnapWidth, entry.SnapHeight));
 
@@ -225,9 +226,6 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 		private delegate void PostDrawDelegate(NPC npc, SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor);
 		private delegate void PostDrawHookDelegate(PostDrawDelegate orig, NPC npc, SpriteBatch spriteBatch, Vector2 screenPos, Color drawColor);
 
-		private const int HookPriority = VaultHook.DefaultHookPriority + 100;
-		private static readonly List<(MethodBase Method, Delegate Handler)> mountedHooks = new List<(MethodBase, Delegate)>();
-
 		public override void Load()
 		{
 			if (Main.dedServ)
@@ -236,38 +234,14 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 			MethodInfo preDraw = GetDrawMethod(nameof(NPCLoader.PreDraw));
 			if (preDraw != null)
 			{
-				PreDrawHookDelegate handler = PreDrawHook;
-				VaultHook.Add(preDraw, handler, HookPriority, "WeepForTheDeparted.NihilityDismember.PreDraw");
-				mountedHooks.Add((preDraw, handler));
+				MonoModHooks.Add(preDraw, (PreDrawHookDelegate)PreDrawHook);
 			}
 
 			MethodInfo postDraw = GetDrawMethod(nameof(NPCLoader.PostDraw));
 			if (postDraw != null)
 			{
-				PostDrawHookDelegate handler = PostDrawHook;
-				VaultHook.Add(postDraw, handler, HookPriority, "WeepForTheDeparted.NihilityDismember.PostDraw");
-				mountedHooks.Add((postDraw, handler));
+				MonoModHooks.Add(postDraw, (PostDrawHookDelegate)PostDrawHook);
 			}
-		}
-
-		public override void Unload()
-		{
-			foreach (var (method, handler) in mountedHooks)
-			{
-				if (!VaultHook.Hooks.TryRemove((method, handler), out var hook))
-					continue;
-
-				try
-				{
-					if (hook.IsApplied)
-						hook.Undo();
-					hook.Dispose();
-				}
-				catch
-				{
-				}
-			}
-			mountedHooks.Clear();
 		}
 
 		private static MethodInfo GetDrawMethod(string name)

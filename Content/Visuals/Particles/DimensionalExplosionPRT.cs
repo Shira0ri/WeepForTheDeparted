@@ -1,18 +1,14 @@
 using System;
-using InnoVault;
-using InnoVault.PRT;
+using ChrysosLib;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 
 namespace WeepForTheDeparted.Content.Visuals.Particles
 {
-	public class DimensionalExplosionPRT : BasePRT
+	public class DimensionalExplosionPRT : ChrysosParticle, IWeepSpawnSync
 	{
-		public override string Texture => "WeepForTheDeparted/Content/Visuals/DimensionalExplosion";
-		public override bool CanPool => true;
-		public override int InGame_World_MaxCount => 200;
-
 		private Color tintColor = Color.White;
 		private float rotSpeed;
 
@@ -30,33 +26,34 @@ namespace WeepForTheDeparted.Content.Visuals.Particles
 			rotSpeed = 0f;
 		}
 
-		public override void SetProperty()
+		public override void OnSpawn()
 		{
-			PRTDrawMode = PRTDrawModeEnum.AdditiveBlend;
-			RenderLayer = PRTRenderLayer.BeforeInfernoRings;
-
-			if (Lifetime <= 0)
-			{
-				Lifetime = 28;
-			}
-
+			Blend = ChrysosParticleBlend.Additive;
+			Layer = ChrysosParticleLayer.Foreground;
+			Lifetime = 28;
 			rotSpeed = Main.rand.NextFloat(-0.04f, 0.04f);
+			tintColor = Color.White;
 		}
 
-		public override void AI()
+		void IWeepSpawnSync.SyncSpawnParams()
+		{
+			tintColor = Color == default ? Color.White : Color;
+		}
+
+		public override void Update()
 		{
 			Velocity *= 0.88f;
 			Rotation += rotSpeed;
+			base.Update();
 		}
 
-		public override bool PreDraw(SpriteBatch spriteBatch)
+		public override void Draw(SpriteBatch sb)
 		{
-			Texture2D tex = TexValue;
+			Texture2D tex = WeepParticleAssetCache.DimensionalExplosion;
 			if (tex == null)
-				return false;
+				return;
 
-			float t = LifetimeCompletion;
-			float progress = VaultUtils.EaseQuadOut(t);
+			float progress = ChrysosEasing.QuadOut(Progress);
 			float fade = 1f - progress;
 			Vector2 drawPos = Position - Main.screenPosition;
 			Vector2 origin = tex.Size() * 0.5f;
@@ -66,13 +63,11 @@ namespace WeepForTheDeparted.Content.Visuals.Particles
 
 			// Outer blooming veil
 			Color veilColor = (tintColor == Color.White ? new Color(255, 45, 80) : tintColor) * (fade * fade);
-			spriteBatch.Draw(tex, drawPos, null, veilColor * 0.75f, Rotation, origin, curScale * 1.15f, SpriteEffects.None, 0f);
+			sb.Draw(tex, drawPos, null, veilColor * 0.75f, Rotation, origin, curScale * 1.15f, SpriteEffects.None, 0f);
 
 			// Intense white-hot core flash
 			Color coreColor = Color.White * (float)Math.Pow(fade, 1.8f);
-			spriteBatch.Draw(tex, drawPos, null, coreColor, Rotation, origin, curScale, SpriteEffects.None, 0f);
-
-			return false;
+			sb.Draw(tex, drawPos, null, coreColor, Rotation, origin, curScale, SpriteEffects.None, 0f);
 		}
 	}
 }

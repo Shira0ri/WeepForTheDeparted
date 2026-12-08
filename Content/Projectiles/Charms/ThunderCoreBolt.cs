@@ -1,7 +1,6 @@
 using System;
 using System.IO;
-using InnoVault;
-using InnoVault.PRT;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
@@ -135,7 +134,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 					float side = Main.rand.NextBool() ? 1f : -1f;
 					Vector2 vel = new Vector2(side * Main.rand.NextFloat(2.5f, 7.5f), -Main.rand.NextFloat(0.6f, 3.0f));
 					Color col = i % 3 == 0 ? new Color(255, 215, 255) : (i % 2 == 0 ? new Color(185, 45, 255) : new Color(255, 40, 75));
-					PRTLoader.NewParticle<VoidSparkPRT>(TargetPos + Main.rand.NextVector2Circular(12f, 6f), vel, col, Main.rand.NextFloat(0.75f, 1.05f));
+					WeepParticles.Spawn<VoidSparkPRT>(TargetPos + Main.rand.NextVector2Circular(12f, 6f), vel, col, Main.rand.NextFloat(0.75f, 1.05f));
 				}
 			}
 		}
@@ -153,7 +152,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 					continue;
 
 				int hitDir = npc.Center.X >= caster.Player.Center.X ? 1 : -1;
-				int damage = caster.GetNaughtDamage(WeepBalance.Active.ThunderCoreBoltMult);
+				int damage = caster.GetNaughtAbilityDamage(WeepBalance.Active.ThunderCoreBoltMult);
 				int dealt = caster.StrikeNPC(npc, damage, hitDir, crit: true, knockBack: 6f,
 					sourceProj: Projectile, isUltimate: true);
 				if (dealt > 0 && npc.active)
@@ -199,7 +198,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 
 			SpriteBatch sb = Main.spriteBatch;
 			GraphicsDevice device = Main.graphics.GraphicsDevice;
-			SpriteBatchState sbState = sb.Capture();
+			var sbState = ChrysosRenderState.SpriteBatchSnapshot.Capture(sb);
 			sb.End();
 
 			BlendState origBlend = device.BlendState;
@@ -247,7 +246,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			device.RasterizerState = origRaster;
 			device.DepthStencilState = origDepth;
 
-			sb.Restart(in sbState);
+			sbState.Restore(sb);
 			return true;
 		}
 

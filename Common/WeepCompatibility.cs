@@ -1,5 +1,5 @@
 using System;
-using System.Reflection;
+using ChrysosLib;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -12,9 +12,8 @@ namespace WeepForTheDeparted.Common
 	{
 		private static DamageClass trueMeleeDamageClass;
 		private static DamageClass trueMeleeNoSpeedDamageClass;
-		private static GlobalNPC calamityGlobalNPCTemplate;
-		private static MemberInfo calamityDRMember;
-		private static bool initialized = false;
+		private static Mod calamityMod;
+		private static bool initialized;
 
 		private static void EnsureInitialized()
 		{
@@ -25,29 +24,18 @@ namespace WeepForTheDeparted.Common
 
 			if (ModLoader.TryGetMod("CalamityMod", out Mod calamity))
 			{
+				calamityMod = calamity;
 				if (calamity.TryFind("TrueMeleeDamageClass", out DamageClass trueMelee))
-				{
 					trueMeleeDamageClass = trueMelee;
-				}
 
 				if (calamity.TryFind("TrueMeleeNoSpeedDamageClass", out DamageClass trueMeleeNoSpeed))
-				{
 					trueMeleeNoSpeedDamageClass = trueMeleeNoSpeed;
-				}
-
-				if (calamity.TryFind("CalamityGlobalNPC", out GlobalNPC calGlobalNPC))
-				{
-					calamityGlobalNPCTemplate = calGlobalNPC;
-					Type calNPCType = calGlobalNPC.GetType();
-					const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance;
-					calamityDRMember = (MemberInfo)calNPCType.GetField("DR", flags) ?? calNPCType.GetProperty("DR", flags);
-				}
 			}
 		}
 
 		/// <summary>
 		/// Returns Calamity's TrueMeleeDamageClass if Calamity Mod is installed and active;
-		/// otherwise safely falls back to standard DamageClass.Melee (matching Calamity Overhaul's CWRRef.GetTrueMeleeDamageClass standard).
+		/// otherwise safely falls back to standard DamageClass.Melee.
 		/// </summary>
 		public static DamageClass TrueMelee
 		{
@@ -72,89 +60,56 @@ namespace WeepForTheDeparted.Common
 
 		internal static void Load() => HasNotQuiteNitrate = ModLoader.HasMod("NotQuiteNitrate");
 
-		internal static void Unload() => HasNotQuiteNitrate = false;
-
-		/// <summary>
-		/// Safely reads CalamityMod's CalamityGlobalNPC.DR value via cached reflection.
-		/// Returns false if CalamityMod is not loaded or the member is unavailable.
-		/// </summary>
-		public static bool TryGetCalamityNPCDR(NPC npc, out float dr)
+		internal static void Unload()
 		{
-			dr = 0f;
-			if (npc == null || !npc.active)
-				return false;
-
-			EnsureInitialized();
-			if (calamityGlobalNPCTemplate == null || calamityDRMember == null)
-				return false;
-
-			if (!npc.TryGetGlobalNPC(calamityGlobalNPCTemplate, out GlobalNPC calNPC) || calNPC == null)
-				return false;
-
-			try
-			{
-				object raw = calamityDRMember switch
-				{
-					FieldInfo field => field.GetValue(calNPC),
-					PropertyInfo prop => prop.GetValue(calNPC),
-					_ => null
-				};
-
-				if (raw is float value && float.IsFinite(value))
-				{
-					dr = value;
-					return true;
-				}
-			}
-			catch
-			{
-				// Ignore reflection failures gracefully and allow Vanilla fallback
-			}
-
-			return false;
-		}
-
-		public static float GetCalamityNPCDR(NPC npc) => TryGetCalamityNPCDR(npc, out float dr) ? dr : 0f;
-
-		/// <summary>
-		/// Computes the final-damage multiplier for a single-pass DR peel of any positive <paramref name="totalPeel"/>
-		/// (e.g. 0.10f, 0.12f, 0.14f, 0.15f, 0.16f, 0.22f, 0.29f).
-		/// Skips DR peel if Calamity DR &gt; 0.90f (anti-cheese phase shields), peels up to <paramref name="totalPeel"/>
-		/// off positive Calamity DR, and converts any unspent remainder (and all 0%-DR or Vanilla targets) cleanly
-		/// into multiplicative bonus damage (<c>1f + totalPeel</c> on 0%-DR/Vanilla).
-		/// </summary>
-		public static float ComputeUnifiedDRPeelMultiplier(NPC target, float totalPeel)
-		{
-			if (target == null || !target.active || totalPeel <= 0f)
-				return 1f;
-
-			if (TryGetCalamityNPCDR(target, out float dr) && dr > 0f)
-			{
-				if (dr > 0.90f)
-					return 1f;
-
-				float peeled = Math.Min(dr, totalPeel);
-				float newDr = dr - peeled;
-				float remainder = totalPeel - peeled;
-				return ((1f - newDr) / (1f - dr)) * (1f + remainder);
-			}
-
-			return 1f + totalPeel;
+			HasNotQuiteNitrate = false;
+			initialized = false;
+			calamityMod = null;
+			trueMeleeDamageClass = null;
+			trueMeleeNoSpeedDamageClass = null;
 		}
 
 		/// <summary>
-		/// Applies unified single-pass DR peel onto <paramref name="modifiers"/>.
+		/// Applies ChrysosLib-unified proportional Calamity DR bypass (respecting unbreakableDR and
+		/// the shared 25% cap), with Vanilla / 0%-DR armor-penetration fallback matching
+		/// <see cref="ChrysosDamageBypassSystem.ApplyToHit"/>.
 		/// </summary>
-		public static void ApplyUnifiedDRPeel(NPC target, ref NPC.HitModifiers modifiers, float totalPeel)
+		public static void ApplyProportionalDrBypass(
+			Player attacker,
+			NPC target,
+			ref NPC.HitModifiers modifiers,
+			float additionalBypass,
+			float priorExtraBypass = 0f)
 		{
-			if (totalPeel <= 0f)
+			if (target == null || !target.active || additionalBypass <= 0f)
 				return;
 
-			float mult = ComputeUnifiedDRPeelMultiplier(target, totalPeel);
-			if (mult != 1f)
+			float baseBypass = ChrysosDamageBypassSystem.GetBypassFraction(attacker);
+			float prior = Math.Max(0f, priorExtraBypass);
+			float totalBefore = Math.Min(ChrysosLibTuning.MaxDamageBypassFraction, baseBypass + prior);
+			float totalAfter = Math.Min(ChrysosLibTuning.MaxDamageBypassFraction, totalBefore + additionalBypass);
+			float effectiveDelta = totalAfter - totalBefore;
+			if (effectiveDelta <= 0f)
+				return;
+
+			float multBefore = prior > 0f
+				? ChrysosDamageBypassSystem.GetAdditionalDrBypassMultiplier(attacker, target, prior)
+				: 1f;
+			float multAfter = ChrysosDamageBypassSystem.GetAdditionalDrBypassMultiplier(attacker, target, prior + additionalBypass);
+			if (multAfter > multBefore)
 			{
-				modifiers.FinalDamage *= mult;
+				modifiers.FinalDamage *= multAfter / multBefore;
+				return;
 			}
+
+			// Do not apply Vanilla armor-pen fallback to Calamity enemies with active/unbreakable DR.
+			EnsureInitialized();
+			if (calamityMod?.Call("GetDamageReduction", target) is float calDr && float.IsFinite(calDr) && calDr > 0f)
+				return;
+
+			float defense = Math.Max(0f, modifiers.Defense.ApplyTo(0f));
+			if (defense > 0f)
+				modifiers.ArmorPenetration += MathF.Floor(defense * effectiveDelta);
 		}
 
 		/// <summary>
@@ -216,14 +171,14 @@ namespace WeepForTheDeparted.Common
 				return;
 
 			// Core vanilla elemental & curse debuffs
-			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.OnFire3, 360);       // Hellfire
-			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Frostburn2, 360);     // Frostbite
-			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.ShadowFlame, 360);    // Shadowflame
-			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Ichor, 360);          // Ichor
-			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.CursedInferno, 360);  // Cursed Inferno
-			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Electrified, 360);    // Electrified
-			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Venom, 360);          // Acid Venom
-			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Midas, 360);          // Midas
+			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.OnFire3, 360);
+			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Frostburn2, 360);
+			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.ShadowFlame, 360);
+			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Ichor, 360);
+			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.CursedInferno, 360);
+			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Electrified, 360);
+			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Venom, 360);
+			AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Midas, 360);
 
 			// Calamity debuffs if loaded
 			if (ModLoader.TryGetMod("CalamityMod", out Mod cal))

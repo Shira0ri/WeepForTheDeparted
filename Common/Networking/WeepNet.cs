@@ -136,6 +136,8 @@ namespace WeepForTheDeparted.Common.Networking
 			}
 		}
 
+		internal static void SendLoadout(NaughtPlayer player) => player?.SendLoadout();
+
 		internal static void SendDebuff(NaughtPlayer receiver, NPC anchor, int debuff, int gain)
 		{
 			if (Main.netMode != NetmodeID.Server)

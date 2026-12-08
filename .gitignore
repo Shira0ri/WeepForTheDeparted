@@ -35,3 +35,4 @@ ehthumbs.db
 *.lnk
 
 .codex-prompts/
+Directory.Build.targets

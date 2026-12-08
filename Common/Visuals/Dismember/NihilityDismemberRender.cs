@@ -1,23 +1,35 @@
-using System;
 using System.Collections.Generic;
-using InnoVault;
-using InnoVault.RenderHandles;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.ModLoader;
 
 namespace WeepForTheDeparted.Common.Visuals.Dismember
 {
 	/// <summary>
-	/// InnoVault RenderHandle for capturing sliced enemy appearance into snapshot RenderTargets
-	/// before vanilla NPC drawing begins.
+	/// Client ModSystem for capturing sliced enemy appearance into snapshot RenderTargets
+	/// before vanilla NPC drawing begins via ChrysosWorldRenderSystem.
 	/// </summary>
-	public sealed class NihilityDismemberRender : RenderHandle
+	[Autoload(Side = ModSide.Client)]
+	public sealed class NihilityDismemberRender : ModSystem
 	{
 		private const int MaxCapturesPerFrame = 24;
 		private static readonly List<(int Index, uint Cast)> pruneScratch = new List<(int Index, uint Cast)>();
 
-		public override void UpdateBySystem(int index)
+		public override void Load()
+		{
+			if (Main.dedServ)
+				return;
+
+			ChrysosWorldRenderSystem.Register(
+				ChrysosWorldRenderPass.NPCsOverTiles,
+				DrawNPCsOverTiles,
+				isActive: static () => !Main.dedServ && !Main.gameMenu && (NihilityDismember.SnapRTs.Count > 0 || NihilityDismember.Entries.Count > 0),
+				weight: 0f);
+		}
+
+		public override void PostUpdateEverything()
 		{
 			if (!Main.dedServ && Main.gameMenu && NihilityDismember.SnapRTs.Count > 0)
 			{
@@ -25,7 +37,20 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 			}
 		}
 
-		public override void DrawNPCsOverTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice, RenderTarget2D screenSwap)
+		public override void OnWorldUnload()
+		{
+			if (!Main.dedServ)
+				NihilityDismember.DisposeAllSnapshots();
+		}
+
+		public override void Unload()
+		{
+			if (!Main.dedServ)
+				NihilityDismember.DisposeAllSnapshots();
+			pruneScratch.Clear();
+		}
+
+		private static void DrawNPCsOverTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)
 		{
 			if (Main.dedServ || Main.gameMenu)
 				return;
@@ -35,6 +60,7 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 			if (!AnyPendingCapture())
 				return;
 
+			RenderTarget2D screenSwap = Main.screenTargetSwap;
 			if (screenSwap == null || screenSwap.IsDisposed)
 				return;
 
@@ -140,7 +166,7 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 					entry.SnapHeight = 0;
 					if (NihilityDismember.SnapRTs.Remove(entry.Key, out RenderTarget2D failedRT))
 					{
-						failedRT?.SafeDispose();
+						NihilityDismember.DisposeTarget(failedRT);
 					}
 				}
 			}
@@ -173,7 +199,7 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 			{
 				if (NihilityDismember.SnapRTs.Remove(key, out RenderTarget2D rt))
 				{
-					rt?.SafeDispose();
+					NihilityDismember.DisposeTarget(rt);
 				}
 			}
 		}

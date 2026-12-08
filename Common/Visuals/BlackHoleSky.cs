@@ -27,7 +27,7 @@ namespace WeepForTheDeparted.Common.Visuals
 
 		public override void Draw(SpriteBatch spriteBatch, float minDepth, float maxDepth)
 		{
-			// NihilityDomainRender handles the sky and before-tiles passes via InnoVault with precise layer slicing and wave masking.
+			// NihilityDomainRender handles the before-tiles and over-tiles passes via ChrysosWorldRenderSystem with wave masking.
 			// CustomSky remains active in SkyManager for vanilla lighting calculations and cloud suppression (GetCloudAlpha).
 			return;
 		}

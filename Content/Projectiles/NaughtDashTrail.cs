@@ -1,7 +1,6 @@
 using System.IO;
 using System;
-using InnoVault;
-using InnoVault.PRT;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
@@ -59,14 +58,14 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		public override void AI()
 		{
-			// Ambient spatial particles along the ribbon via InnoVault PRT
+			// Ambient spatial particles along the ribbon
 			if (!Main.dedServ && Main.rand.NextBool(2) && initialized)
 			{
 				float f = Main.rand.NextFloat();
 				Vector2 p = Vector2.Lerp(startPos, endPos, f) + Main.rand.NextVector2Circular(8f, 8f);
 				Vector2 vel = -Vector2.UnitY * Main.rand.NextFloat(0.5f, 1.5f) + Main.rand.NextVector2Circular(1f, 1f);
 				Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-				PRTLoader.NewParticle<VoidSparkPRT>(p, vel, col, 0.75f);
+				WeepParticles.Spawn<VoidSparkPRT>(p, vel, col, 0.75f);
 			}
 		}
 
@@ -81,7 +80,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			float progress = 1f - (Projectile.timeLeft / (float)TrailLifetime);
 			float opacity = MathHelper.Clamp(Projectile.timeLeft / (float)TrailLifetime, 0f, 1f);
 
-			Vector2 diff = startPos.To(endPos);
+			Vector2 diff = endPos - startPos;
 			float totalLen = diff.Length();
 			if (totalLen < 8f)
 				return false;
@@ -93,7 +92,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			SpriteBatch sb = Main.spriteBatch;
 			GraphicsDevice device = Main.graphics.GraphicsDevice;
 
-			SpriteBatchState state = sb.Capture();
+			var state = ChrysosRenderState.SpriteBatchSnapshot.Capture(sb);
 			sb.End();
 
 			BlendState origBlend = device.BlendState;
@@ -159,7 +158,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			device.RasterizerState = origRaster;
 			device.DepthStencilState = origDepth;
 
-			sb.Restart(in state);
+			state.Restore(sb);
 
 			return false;
 		}

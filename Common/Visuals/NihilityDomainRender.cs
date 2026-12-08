@@ -1,77 +1,65 @@
-using System;
-using InnoVault;
-using InnoVault.RenderHandles;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
-using Terraria.ID;
-using WeepForTheDeparted.Common.Networking;
 using Terraria.GameContent;
+using Terraria.ID;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals
 {
 	/// <summary>
-	/// InnoVault RenderHandle for the giant Black Hole domain background.
-	/// Renders the black hole across both the deep sky pass and before-tiles pass,
-	/// ensuring the black hole is visible in both open surface skies and underground/arena environments.
+	/// Client world render passes for the giant Black Hole domain background.
+	/// Renders once per frame in BeforeTiles (and over tiles in NPCsOverTiles during Ultimate terrain darkening).
 	/// </summary>
-	public class NihilityDomainRender : RenderHandle
+	[Autoload(Side = ModSide.Client)]
+	public class NihilityDomainRender : ModSystem
 	{
-		public override float Weight => 1.1f;
+		private static Texture2D noiseTex = null;
+		private static bool attemptedNoiseLoad = false;
 
-		public override void DrawSky(SpriteBatch spriteBatch, in SkySlice slice)
+		public override void Load()
 		{
-			if (Main.dedServ || !NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainIntensity <= 0.005f)
+			if (Main.dedServ)
 				return;
 
-			// Draw on the final background slice so it covers mountains, parallax layers, and clouds
-			if (!slice.Final || slice.Capturing)
-				return;
+			ChrysosWorldRenderSystem.Register(
+				ChrysosWorldRenderPass.BeforeTiles,
+				DrawBeforeTiles,
+				isActive: static () => !Main.dedServ && NihilityDomainSystem.IsDomainActive && NihilityDomainSystem.DomainIntensity > 0.005f,
+				weight: 1.1f);
 
-			// Safely end whatever batch was currently active
-			try { spriteBatch.End(); } catch { }
-
-			Vector2 screenSize = slice.RealScreenSize;
-
-			// Wave 1: Domain Activation Reveal & Reverse Closing Wave
-			bool revealActive = NihilityDomainSystem.DomainRevealActive || NihilityDomainSystem.DomainClosingActive;
-			var (revealUV, revealRadiusNorm) = NihilityDomainSystem.ProjectMask(NihilityDomainSystem.DomainRevealOrigin,
-				NihilityDomainSystem.DomainRevealRadius, slice.RealScreenPosition, screenSize, slice.BackgroundMatrix);
-			var audience = AudienceMask(slice.RealScreenPosition, screenSize, slice.BackgroundMatrix);
-
-			// 1. Draw Black Hole background with custom shader (masked by reveal wave if active)
-			spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearWrap, DepthStencilState.None, RasterizerState.CullNone, ShaderLoader.BlackHoleSkyShader, Matrix.Identity);
-			DrawBlackHole(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive, audience);
-			spriteBatch.End();
-
-			// 2. Draw persistent celestial stars with Additive blend (masked by reveal wave if active)
-			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Matrix.Identity);
-			DomainStarSystem.Draw(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive, audience);
-			spriteBatch.End();
-
-			// 3. Re-open standard background batch for vanilla's subsequent background passes
-			slice.RestoreBatch(spriteBatch);
+			ChrysosWorldRenderSystem.Register(
+				ChrysosWorldRenderPass.NPCsOverTiles,
+				DrawNPCsOverTiles,
+				isActive: static () => !Main.dedServ && NihilityDomainSystem.WorldDarkenAmount > 0.005f,
+				weight: 1.1f);
 		}
 
-		public override void DrawBeforeTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice, RenderTarget2D screenSwap)
+		public override void Unload()
+		{
+			noiseTex = null;
+			attemptedNoiseLoad = false;
+		}
+
+		private static void DrawBeforeTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)
 		{
 			if (Main.dedServ || !NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainIntensity <= 0.005f)
 				return;
 
-			SpriteBatchState state = spriteBatch.Capture();
-			try { spriteBatch.End(); } catch { }
-
 			Vector2 screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
+			Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
 
 			// Wave 1: Domain Activation Reveal & Reverse Closing Wave
 			bool revealActive = NihilityDomainSystem.DomainRevealActive || NihilityDomainSystem.DomainClosingActive;
 			var (revealUV, revealRadiusNorm) = NihilityDomainSystem.ProjectMask(NihilityDomainSystem.DomainRevealOrigin,
-				NihilityDomainSystem.DomainRevealRadius, Main.screenPosition, screenSize, state.IsValid ? state.Matrix : Main.GameViewMatrix.TransformationMatrix);
-			var audience = AudienceMask(Main.screenPosition, screenSize, state.IsValid ? state.Matrix : Main.GameViewMatrix.TransformationMatrix);
+				NihilityDomainSystem.DomainRevealRadius, Main.screenPosition, screenSize, matrix);
+			var audience = AudienceMask(Main.screenPosition, screenSize, matrix);
 
+			// ChrysosWorldRenderPass.BeforeTiles ends SpriteBatch before invoking and restores it after.
 			spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearWrap, DepthStencilState.None, RasterizerState.CullNone, ShaderLoader.BlackHoleSkyShader, Matrix.Identity);
 			DrawBlackHole(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive, audience);
 			spriteBatch.End();
@@ -80,28 +68,16 @@ namespace WeepForTheDeparted.Common.Visuals
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Matrix.Identity);
 			DomainStarSystem.Draw(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive, audience);
 			spriteBatch.End();
-
-			if (state.IsValid)
-			{
-				spriteBatch.Restart(in state);
-			}
-			else
-			{
-				spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, Main.Rasterizer, null, Main.Transform);
-			}
 		}
 
-		public override void DrawNPCsOverTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice, RenderTarget2D screenSwap)
+		private static void DrawNPCsOverTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)
 		{
 			// When blade is drawn in the Ultimate, darken and unrender mundane tiles/walls,
-			// replacing the terrain with the cosmic domain void and water reflection!
-			// This leaves ONLY the player, enemies, and slashes visible on top of the domain.
+			// replacing the terrain with the cosmic domain void and water reflection.
 			if (Main.dedServ || NihilityDomainSystem.WorldDarkenAmount <= 0.005f)
 				return;
 
 			float darkenAlpha = NihilityDomainSystem.WorldDarkenAmount;
-			try { spriteBatch.End(); } catch { }
-
 			Vector2 screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
 
 			// Wave 2: Ultimate Terrain Darkening Wave (expands on unsheath, contracts on sheath to restore terrain)
@@ -121,13 +97,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Matrix.Identity);
 			DomainStarSystem.Draw(spriteBatch, screenSize, darkenAlpha, ultUV, ultRadiusNorm, ultWaveActive, audience);
 			spriteBatch.End();
-
-			// Note: The stage contract for DrawNPCsOverTiles requires SpriteBatch to be inactive on exit (activeOnExit = false),
-			// as vanilla's orig_DoDraw_DrawNPCsOverTiles begins its own SpriteBatch immediately afterwards.
 		}
-
-		private static Texture2D noiseTex = null;
-		private static bool attemptedNoiseLoad = false;
 
 		private static (Vector2 Center, float Radius)? AudienceMask(Vector2 screenPosition, Vector2 screenSize, Matrix matrix) =>
 			Main.netMode == NetmodeID.MultiplayerClient ? NihilityDomainSystem.ProjectMask(NihilityDomainSystem.DomainRevealOrigin,

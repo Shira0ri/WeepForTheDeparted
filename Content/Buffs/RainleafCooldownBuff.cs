@@ -1,5 +1,5 @@
+using ChrysosLib.UI;
 using Terraria;
-using Terraria.ID;
 using Terraria.ModLoader;
 
 namespace WeepForTheDeparted.Content.Buffs
@@ -8,10 +8,10 @@ namespace WeepForTheDeparted.Content.Buffs
 	{
 		public override void SetStaticDefaults()
 		{
+			ChrysosBuffMirrorHelper.ConfigureDefaults(Type, noTimeDisplay: false);
 			Main.debuff[Type] = true;
-			Main.pvpBuff[Type] = false;
-			Main.buffNoSave[Type] = true;
-			BuffID.Sets.NurseCannotRemoveDebuff[Type] = true;
 		}
+
+		public override bool RightClick(int buffIndex) => false;
 	}
 }

@@ -5,7 +5,8 @@ namespace WeepForTheDeparted.Content.Buffs
 {
 	/// <summary>
 	/// Applied by Naught hits while Grip of the Abyss is equipped.
-	/// Counts as a debuff for Slashed Dream / Crimson Knot triggers and increases True Melee damage received per unique debuff.
+	/// Counts as a debuff for Slashed Dream / Crimson Knot triggers and registers
+	/// capped Vulnerability per unique debuff via ChrysosVulnerabilitySystem.
 	/// </summary>
 	public class AbyssGripDebuff : ModBuff
 	{

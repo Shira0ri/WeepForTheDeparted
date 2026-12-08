@@ -1,0 +1,234 @@
+using System;
+using ChrysosLib;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.DataStructures;
+using Terraria.ID;
+using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Content.Projectiles;
+
+namespace WeepForTheDeparted.Common.Players
+{
+	public partial class NaughtPlayer : ModPlayer
+	{
+		private int rainleafRescueFloor;
+
+		private void ResetCommonTransientTimers()
+		{
+			ultLockedSlot = -1;
+			ResetUltVisualAndCameraState(immediateCamera: true);
+			ClearPendingCycleVolley();
+			LastCloneCycleFrame = -1;
+			DashCooldown = 0;
+			UltimateRecastCooldown = 0;
+			FleetingStepDreamCooldown = 0;
+			ThunderCoreBuffTimer = 0;
+			selfDebuffCooldowns.Clear();
+			alliedDebuffCooldowns.Clear();
+			redOniBossEncounterTriggered = false;
+			noBossAliveTicks = 0;
+			marionetteCycleTimer = 0;
+			FleetingStepSlowTimer = 0;
+			VoidPhasingTimer = 0;
+			VoidPhasingCooldown = 0;
+			StillWaterFocusTimer = 0;
+			EmancipatorCritBuffTimer = 0;
+			SiphonMoveSpeedTimer = 0;
+			MirageWeftDebuffReadyAt = 0;
+			e2CombatActivityTimer = 0;
+			e2PassiveDreamTimer = 0;
+			prevStatLife = Player.statLife;
+		}
+
+		public override void OnEnterWorld()
+		{
+			if (Main.netMode == NetmodeID.MultiplayerClient)
+				preferredLoadout ??= CaptureLoadout();
+			SlashedDream = OverflowDream = 0;
+			ResetCommonTransientTimers();
+			DebuffSession++;
+			thunderBarrageId = 0;
+			LastRewardedThunderBarrage = 0;
+
+			if (WeepNet.Authority && HasRedOniTrace)
+			{
+				TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
+			}
+		}
+
+		public override void OnRespawn()
+		{
+			ResetCommonTransientTimers();
+
+			if (WeepNet.Authority && HasRedOniTrace)
+			{
+				TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
+			}
+		}
+
+		public override void UpdateDead()
+		{
+			ultLockedSlot = -1;
+			ResetUltVisualAndCameraState(immediateCamera: true);
+		}
+
+		public override void PlayerDisconnect()
+		{
+			if (Main.netMode == NetmodeID.Server)
+				DomainNet.Remove(this);
+			ResetNetworkState();
+			preferredLoadout = null;
+			SlashedDream = OverflowDream = 0;
+			FleetingStepSlowTimer = 0;
+			ClearPendingThunderBarrage();
+			ClearPendingCycleVolley();
+			ultLockedSlot = -1;
+			ResetUltVisualAndCameraState(immediateCamera: true);
+			selfDebuffCooldowns.Clear();
+			alliedDebuffCooldowns.Clear();
+			DebuffSession++;
+			MirageWeftDebuffReadyAt = 0;
+			thunderBarrageId = 0;
+			LastRewardedThunderBarrage = 0;
+		}
+
+		public override void SetControls()
+		{
+			if (IsInUltimate)
+			{
+				ChrysosUltLockHelper.LockCinematicControls(Player, ultLockedSlot);
+				Player.HotbarOffset = 0;
+				Player.changeItem = -1;
+			}
+		}
+
+		public bool IsInUltimate => Main.netMode == NetmodeID.MultiplayerClient
+			? replicaUltimate || CasterProjectile.Find<SlashedDreamUltimate>(Player.whoAmI) != null
+			: CasterProjectile.Find<SlashedDreamUltimate>(Player.whoAmI) != null;
+
+		public override bool ImmuneTo(PlayerDeathReason damageSource, int cooldownCounter, bool dodgeable)
+		{
+			if (IsInUltimate || VoidPhasingTimer > 0)
+				return true;
+			return base.ImmuneTo(damageSource, cooldownCounter, dodgeable);
+		}
+
+		public override bool CanBeHitByNPC(NPC npc, ref int cooldownSlot)
+		{
+			if (IsInUltimate || VoidPhasingTimer > 0)
+				return false;
+			return base.CanBeHitByNPC(npc, ref cooldownSlot);
+		}
+
+		public override bool CanBeHitByProjectile(Projectile proj)
+		{
+			if (IsInUltimate || VoidPhasingTimer > 0)
+				return false;
+			return base.CanBeHitByProjectile(proj);
+		}
+
+		private int GetRainleafThresholdHp() => Math.Max(1, (int)(Player.statLifeMax2 * WeepBalance.Active.RainleafLethalHpRatio));
+
+		public override void ModifyHurt(ref Player.HurtModifiers modifiers)
+		{
+			if (IsInUltimate || VoidPhasingTimer > 0)
+			{
+				modifiers.FinalDamage *= 0f;
+				modifiers.Cancel();
+				return;
+			}
+
+			if (Main.netMode != NetmodeID.Server && HasRainleafPhasing && VoidPhasingCooldown <= 0)
+			{
+				modifiers.ModifyHurtInfo += (ref Player.HurtInfo info) =>
+				{
+					if (VoidPhasingCooldown <= 0 && VoidPhasingTimer <= 0 && Player.statLife - info.Damage <= GetRainleafThresholdHp())
+					{
+						TriggerVoidPhasing();
+					}
+				};
+			}
+
+			if (HasStillWater && StillWaterFocusTimer > 0)
+			{
+				modifiers.ModifyHurtInfo += (ref Player.HurtInfo info) =>
+				{
+					if (info.Damage > 0)
+					{
+						ResetStillWaterOnDamage();
+					}
+				};
+			}
+
+			base.ModifyHurt(ref modifiers);
+		}
+
+		public override void OnHurt(Player.HurtInfo info)
+		{
+			if (info.Damage > 0)
+			{
+				e2CombatActivityTimer = E2CombatTimeoutTicks;
+				if (Main.netMode == NetmodeID.Server)
+				{
+					ResetStillWaterOnDamage();
+					int after = Player.statLife - info.Damage;
+					if (!IsInUltimate && HasRainleafPhasing && VoidPhasingCooldown <= 0 && after <= GetRainleafThresholdHp())
+					{
+						if (after <= 0)
+							rainleafRescueFloor = GetRainleafThresholdHp();
+						TriggerVoidPhasing();
+					}
+				}
+			}
+		}
+
+		public override bool PreKill(double damage, int hitDirection, bool pvp, ref bool playSound, ref bool genDust, ref PlayerDeathReason damageSource)
+		{
+			if (IsInUltimate || VoidPhasingTimer > 0)
+			{
+				if (Player.statLife <= 0)
+				{
+					Player.statLife = VoidPhasingTimer > 0 ? GetRainleafThresholdHp() : 1;
+					if (Main.netMode == NetmodeID.Server) SendVitals(1, 0);
+				}
+				return false;
+			}
+
+			if (HasRainleafPhasing && VoidPhasingCooldown <= 0)
+			{
+				int thresholdHp = GetRainleafThresholdHp();
+				if (Player.statLife < thresholdHp)
+				{
+					Player.statLife = thresholdHp;
+				}
+				TriggerVoidPhasing();
+				if (Main.netMode == NetmodeID.Server) SendVitals(1, 0);
+				return false;
+			}
+
+			return base.PreKill(damage, hitDirection, pvp, ref playSound, ref genDust, ref damageSource);
+		}
+
+		public override void UpdateBadLifeRegen()
+		{
+			if (IsInUltimate || VoidPhasingTimer > 0)
+			{
+				if (Player.lifeRegen < 0)
+					Player.lifeRegen = 0;
+				if (Player.lifeRegenCount < 0)
+					Player.lifeRegenCount = 0;
+			}
+		}
+
+		public override void PreUpdateMovement()
+		{
+			PredictDash();
+			if (IsInUltimate)
+			{
+				Player.velocity = Vector2.Zero;
+				Player.gravity = 0f;
+			}
+		}
+	}
+}

@@ -1,15 +1,14 @@
 using System;
 using System.Collections.Generic;
-using InnoVault;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Common.Networking;
 using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
-using WeepForTheDeparted.Common.Configs;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Content.Projectiles;
@@ -18,58 +17,11 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 {
 	public class Naught : ModItem
 	{
-		private static Item scratchBase;
-		private static Item scratchPrefixed;
-		private static int cachedPrefix = -1;
-		private static int cachedPrefixBase = -1;
-		private static float cachedPrefixScale = 1f;
-
-		private static int GetCurrentSetDefaultsBaseDamage()
-		{
-			WeepConfig cfg = WeepConfig.Instance;
-			return cfg?.OverrideWeaponScaling == true
-				? cfg.BaseSwordDamage
-				: WeepBalance.Active.BaseSwordDamage;
-		}
-
-		private float GetPrefixDamageScale()
-		{
-			if (Item.prefix <= 0)
-				return 1f;
-
-			int currentBase = GetCurrentSetDefaultsBaseDamage();
-			if (cachedPrefix != Item.prefix || cachedPrefixBase != currentBase || scratchBase == null || scratchPrefixed == null)
-			{
-				scratchBase ??= new Item();
-				scratchPrefixed ??= new Item();
-				scratchBase.SetDefaults(Item.type);
-				scratchPrefixed.SetDefaults(Item.type);
-				scratchPrefixed.Prefix(Item.prefix);
-
-				cachedPrefix = Item.prefix;
-				cachedPrefixBase = currentBase;
-				cachedPrefixScale = scratchBase.damage > 0
-					? scratchPrefixed.damage / (float)scratchBase.damage
-					: 1f;
-			}
-
-			return cachedPrefixScale;
-		}
-
-		public override void Unload()
-		{
-			scratchBase = null;
-			scratchPrefixed = null;
-			cachedPrefix = -1;
-			cachedPrefixBase = -1;
-			cachedPrefixScale = 1f;
-		}
-
 		public override void SetDefaults()
 		{
 			Item.width = 64;
 			Item.height = 64;
-			Item.damage = GetCurrentSetDefaultsBaseDamage();
+			Item.damage = WeepBalance.Active.BaseSwordDamage;
 			Item.DamageType = WeepCompatibility.TrueMelee;
 			Item.useTime = 16;
 			Item.useAnimation = 16;
@@ -131,7 +83,7 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 			if (Main.dedServ || player.whoAmI != Main.myPlayer)
 				return;
 
-			Vector2 toMouse = player.MountedCenter.To(Main.MouseWorld);
+			Vector2 toMouse = Main.MouseWorld - player.MountedCenter;
 			if (toMouse == Vector2.Zero)
 				toMouse = Vector2.UnitX * player.direction;
 			velocity = Vector2.Normalize(toMouse);
@@ -139,26 +91,16 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 
 		public override bool PreDrawInWorld(SpriteBatch spriteBatch, Color lightColor, Color alphaColor, ref float rotation, ref float scale, int whoAmI)
 		{
-			// On the ground waiting to be picked up, Naught rests inside its elegant purple-embellished scabbard,
-			// resting upright on its tip (kojiri planted into the earth) like Onikiri!
 			Texture2D sheathTex = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Items/Weapons/NaughtSheath", ReLogic.Content.AssetRequestMode.ImmediateLoad).Value;
 			if (sheathTex != null)
 			{
-				// In NaughtSheath.png (180x180):
-				// Scabbard tip (kojiri) is at (172f, 18f)
-				// Pommel is at (7f, 164f)
 				Vector2 origin = new Vector2(172f, 18f);
 				Vector2 groundPos = Item.Bottom - Main.screenPosition;
-
-				// Leaning upright resting on tip: 152 degrees leans gently to the right, 112 degrees leans to the left
 				float groundRotation = Item.direction < 0 ? MathHelper.ToRadians(112f) : MathHelper.ToRadians(152f);
 				float drawScale = scale * 0.42f;
 
-				// Soft ambient purple glow behind the sheathed blade on the ground
 				Color auraColor = new Color(175, 45, 240, 0) * 0.35f;
 				spriteBatch.Draw(sheathTex, groundPos, null, auraColor, groundRotation, origin, drawScale * 1.04f, SpriteEffects.None, 0f);
-
-				// Main sheathed sword resting upright on its tip
 				spriteBatch.Draw(sheathTex, groundPos, null, lightColor, groundRotation, origin, drawScale, SpriteEffects.None, 0f);
 				return false;
 			}
@@ -167,44 +109,29 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 
 		public override void ModifyWeaponDamage(Player player, ref StatModifier damage)
 		{
-			float effectiveBase = BossTrackerSystem.GetEffectiveBaseDamage();
-			float prefixScale = GetPrefixDamageScale();
-
-			// Route base damage through BossTrackerSystem while preserving reforge and armor/accessory multiplicative scaling
-			damage.Base += effectiveBase - Item.damage;
-			if (MathF.Abs(prefixScale - 1f) > 0.0001f)
-			{
-				damage *= prefixScale;
-			}
+			int targetBaseDamage = NihilityProgression.GetScaledBaseDamage();
+			ChrysosLedgerSystem.ApplyScaledBaseDamage(Item, targetBaseDamage, WeepBalance.Active.BaseSwordDamage, ref damage);
 		}
 
 		public override void ModifyWeaponCrit(Player player, ref float crit)
 		{
-			crit += BossTrackerSystem.GetEffectiveBonusCrit();
+			crit += NihilityProgression.GetScaledBonusCrit();
 		}
 
 		public override void ModifyTooltips(List<TooltipLine> tooltips)
 		{
-			WeepConfig cfg = WeepConfig.Instance;
-			bool overrideScaling = cfg?.OverrideWeaponScaling == true;
-			int bossCount = BossTrackerSystem.GetTotalBossesDefeated();
-			float effectiveBase = BossTrackerSystem.GetEffectiveBaseDamage();
-			float startingBase = overrideScaling ? cfg.BaseSwordDamage : WeepBalance.Active.BaseSwordDamage;
-			float bonusDmg = Math.Max(0f, effectiveBase - startingBase);
-			float bonusCrit = BossTrackerSystem.GetEffectiveBonusCrit();
-			string stage = BossTrackerSystem.GetProgressionStageName();
-			string modeLabel = overrideScaling
-				? "Manual Override"
-				: (WeepCompatibility.IsCalamityBalanceActive ? "Calamity" : "Vanilla");
-			string stageMultText = !overrideScaling && WeepBalance.Active.UseCalamityStageMultiplier
-				? $" | Stage Mult: {BossTrackerSystem.GetCalamityPostMLStageMultiplier():0.00}x"
-				: string.Empty;
+			int effectiveBase = NihilityProgression.GetScaledBaseDamage();
+			int startingBase = WeepBalance.Active.BaseSwordDamage;
+			int bonusDmg = Math.Max(0, effectiveBase - startingBase);
+			int bonusCrit = NihilityProgression.GetScaledBonusCrit();
+			string stage = NihilityProgression.GetProgressionStageName();
+			string modeLabel = WeepCompatibility.IsCalamityBalanceActive ? "Calamity" : "Vanilla";
 
 			var loreLine = new TooltipLine(Mod, "AcheronLore",
 				"\"I weep for the departed, like rain to water, tears fall to earth...\"\n" +
 				"Acheron's blade, cleaving through the boundary between reality and the boundless void.")
 			{
-				OverrideColor = new Color(200, 180, 210) // Soft nihility lavender
+				OverrideColor = new Color(200, 180, 210)
 			};
 			tooltips.Add(loreLine);
 
@@ -217,27 +144,25 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 				"[Right-Click]: Flash Step Dash\n" +
 				"  Dashes forward with invulnerability, leaving a 9-second decoy shadow clone at your origin.")
 			{
-				OverrideColor = new Color(185, 125, 255) // Electric nihility violet
+				OverrideColor = new Color(185, 125, 255)
 			};
 			tooltips.Add(comboLine);
 
 			var scalingLine = new TooltipLine(Mod, "ProgressionScaling",
-				$"[Balance Profile: {modeLabel}{stageMultText}]\n" +
-				$"[Progression: {stage}]\n" +
-				$"[Defeated World Bosses: {bossCount}]\n" +
-				$"[Effective Base Damage: {(int)MathF.Round(effectiveBase)} (+{(int)MathF.Round(bonusDmg)}) | Bonus Crit: +{bonusCrit:0.#}%]")
+				$"[Balance Profile: {modeLabel} | Stage: {stage}]\n" +
+				$"[Effective Base Damage: {effectiveBase} (+{bonusDmg}) | Bonus Crit: +{bonusCrit}%]")
 			{
-				OverrideColor = new Color(245, 75, 145) // Vivid Acheron magenta
+				OverrideColor = new Color(245, 75, 145)
 			};
 			tooltips.Add(scalingLine);
 
 			var ledgerLine = new TooltipLine(Mod, "NihilityLedgerHint",
 				"[Special Controls]:\n" +
-				"  [B]: Toggle Nihility Domain\n" +
+				"  [C]: Toggle Nihility Domain\n" +
 				"  [V]: Unleash Slashed Dream Cries in Red (When 9/9)\n" +
-				"  [C] or Click Slashed Dream HUD: Open Nihility Ledger (Charms & Eidolons)")
+				"  Click Slashed Dream HUD or Ledger Keybind: Open Chrysos Ledger (Inscriptions & Eidolons)")
 			{
-				OverrideColor = new Color(255, 140, 160) // Luminous scarlet
+				OverrideColor = new Color(255, 140, 160)
 			};
 			tooltips.Add(ledgerLine);
 		}

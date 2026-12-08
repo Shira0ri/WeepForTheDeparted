@@ -1,0 +1,12 @@
+# WeepForTheDeparted — Tuning Knobs Pointer
+*(Read on-demand for numeric, progression, or visual feel tweaks.)*
+
+- **Balance & Progression Tables (`Common/WeepBalance.cs`):** Vanilla & Calamity stage-indexed base damage and bonus crit tables (`VanillaBaseDamageTable`, `CalamityBaseDamageTable`, `VanillaBonusCritTable`, `CalamityBonusCritTable`), basekit combo reaches, Flash Step timings/distances, clone caps, debuff ICDs, Ultimate multipliers, all Nihility Charm coefficients, and Eidolon (`E1`–`E6`, `EX`) scalings.
+- **Progression & Unlocks (`Common/Systems/NihilityProgression.cs`):** Charm world-boss unlock gates, Eidolon milestone bindings via `ChrysosLedgerSystem`, and `GetScaledBaseDamage` / `GetScaledBonusCrit` resolution.
+- **Server Config (`Common/Configs/WeepConfig.cs`):** `BalanceMode` (`Auto` / `Calamity` / `Vanilla`) and `UnlockAllInscriptions` sandbox bypass.
+- **Shared Combat Math (`Common/WeepCompatibility.cs`):** `ApplyProportionalDrBypass` (delegating to `ChrysosDamageBypassSystem` with armor-penetration fallback) and `TrueMelee` class detection.
+- **UI Palette & Styling (`Common/UI/NihilityLedger/NihilityLedgerTheme.cs`, `Common/UI/AcheronChrysosRegistration.cs`):** Nihility scarlet/violet/lacquer palette, HUD orb fluid & rim colors, and Inscriptions tab theme helpers.
+- **HLSL Shaders (`Content/Shaders/*.fx`, `Content/Shaders/ShaderLoader.cs`):** Domain grade (`NihilityDomain.fx`, `OniWorldGrade.fx`, `BlackHoleSky.fx`), slashes & ult ribbons (`OniCrimsonSlash.fx`, `OniFinaleBlade.fx`, `OniFinaleWound.fx`, `OniSyncCrossSlash.fx`, `UltQuad.fx`, `SheathFlash.fx`), dismemberment (`OniDismember.fx`), and charm VFX (`BloodBlossomNeedle.fx`, `BloodLotusShockwave.fx`, `CrimsonKnot.fx`, `FlowerBloom.fx`, `ThunderCoreLightning.fx`, `VoidHorizonPortal.fx`, `WitheredRiver.fx`).
+- **Particles (`Content/Visuals/Particles/WeepParticles.cs`, `Content/Visuals/Particles/*PRT.cs`):** `VoidSparkPRT`, `CrimsonPetalPRT`, `DimensionalExplosionPRT`, and `CrimsonBloomPRT` lifetimes, easing curves, and scale profiles.
+- **Buffs & Debuffs (`Content/Buffs/*.cs`):** `StillWaterFocusBuff`, `EmancipatorWillBuff`, `RainleafCooldownBuff`, `SiphonHasteBuff`, `AbyssGripDebuff`, `WitheredRiverDebuff`, and `ShadowCrucibleDebuff`.
+- **World Visuals (`Common/Visuals/NihilityDomain*.cs`, `Ult3DRenderHandle*.cs`, `Dismember/NihilityDismember*.cs`):** Domain reveal/close rates, spatial slash ribbon geometry, and dismemberment cut separation physics.

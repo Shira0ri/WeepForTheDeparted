@@ -1,0 +1,271 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.Audio;
+using Terraria.ID;
+using Terraria.ModLoader;
+using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.GlobalNPCs;
+using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Content.Projectiles.Charms;
+using WeepForTheDeparted.Content.Visuals.Particles;
+
+namespace WeepForTheDeparted.Content.Projectiles
+{
+	public partial class NaughtDash : WeepProjectile
+	{
+		private void InitializeDash()
+		{
+			initialized = true;
+			startPos = Owner.position;
+
+			var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
+			(dashDir, targetPos) = FindPath(Owner, naughtPlayer.AimWorld);
+			Owner.direction = dashDir.X >= 0 ? 1 : -1;
+			var profile = WeepBalance.Active;
+
+			// 1. Leave the decoy clone at the dash origin!
+			if (WeepNet.Authority)
+			{
+				SpawnDashClone(naughtPlayer);
+				SpawnDashTrail();
+			}
+
+			// 3. Play Onikiri's katana sprint audio!
+			if (Main.netMode == NetmodeID.Server)
+				DomainNet.SendCue(naughtPlayer, 20, Owner.Center);
+			else if (!Main.dedServ)
+				SoundEngine.PlaySound(WeepSound.KatanaSprint with { Volume = 0.85f, Pitch = 0.05f }, Owner.MountedCenter);
+
+			// Set dash cooldown from active balance profile scaled by Soul mobility charms
+			float cdMult = naughtPlayer.HasMirageWeft
+				? profile.MirageWeftDashCdMult
+				: (naughtPlayer.HasFleetingStep ? profile.FleetingStepDashCdMult : 1f);
+			naughtPlayer.DashCooldown = Math.Max(1, (int)MathF.Round(profile.DashCooldownTicks * cdMult));
+
+			if (WeepNet.Authority)
+			{
+				// Mirage Weft: Maintain a single active thread controller while clones persist
+				if (naughtPlayer.HasMirageWeft && !HasActiveMirageWeftThread(Owner.whoAmI))
+				{
+					int threadDmg = naughtPlayer.GetNaughtDamage(profile.MirageWeftDamageMult);
+					int threadIdx = CasterProjectile.Spawn(
+						Projectile.GetSource_FromThis(),
+						Owner.Center,
+						Vector2.Zero,
+						ModContent.ProjectileType<MirageWeftThread>(),
+						threadDmg,
+						0f,
+						Owner.whoAmI);
+					if (threadIdx >= 0 && threadIdx < Main.maxProjectiles)
+					{
+						Main.projectile[threadIdx].CritChance = naughtPlayer.GetNaughtCritChance();
+					}
+				}
+
+				// Fleeting Petal Step: Dashing through enemies restores +1 Slashed Dream & activates global hostile projectile slowdown
+				TryTriggerFleetingStep(naughtPlayer, checkSweptPath: true);
+			}
+		}
+
+		private void SpawnDashClone(NaughtPlayer naughtPlayer)
+		{
+			var profile = WeepBalance.Active;
+			int cloneType = ModContent.ProjectileType<NaughtClone>();
+			int existingRemaining = -1;
+			int maxClones = naughtPlayer.HasShadowMarionette
+				? NaughtClone.MaxMarionetteClones
+				: profile.BasekitMaxClones;
+			var activeClones = new List<NaughtClone>(8);
+
+			for (int i = 0; i < Main.maxProjectiles; i++)
+			{
+				Projectile p = Main.projectile[i];
+				if (p.active && CasterProjectile.Slot(p) == Owner.whoAmI && p.type == cloneType && p.ModProjectile is NaughtClone existingClone)
+				{
+					if (naughtPlayer.HasShadowMarionette)
+					{
+						activeClones.Add(existingClone);
+					}
+					else if (!existingClone.SyncDissipating)
+					{
+						// Account for Main.projectile update order so slot reuse never causes a 1-tick expiry desync
+						int rem = p.timeLeft - (i > Projectile.whoAmI ? 1 : 0);
+						if (rem > 0)
+						{
+							if (existingRemaining < 0)
+							{
+								existingRemaining = rem;
+							}
+							activeClones.Add(existingClone);
+						}
+					}
+				}
+			}
+
+			if (activeClones.Count >= maxClones)
+			{
+				activeClones.Sort(static (a, b) =>
+				{
+					int seqCmp = a.SpawnSequence.CompareTo(b.SpawnSequence);
+					return seqCmp != 0 ? seqCmp : a.Projectile.whoAmI.CompareTo(b.Projectile.whoAmI);
+				});
+
+				int toRemove = activeClones.Count - maxClones + 1;
+				for (int r = 0; r < toRemove; r++)
+				{
+					activeClones[r].SuppressCycleOnKill = true;
+					activeClones[r].Projectile.Kill();
+				}
+			}
+
+			int cloneIdx = CasterProjectile.Spawn(
+				Projectile.GetSource_FromThis(),
+				Owner.position,
+				Vector2.Zero,
+				cloneType,
+				0,
+				0f,
+				Owner.whoAmI
+			);
+
+			if (cloneIdx >= 0 && cloneIdx < Main.maxProjectiles && Main.projectile[cloneIdx].ModProjectile is NaughtClone clone)
+			{
+				if (naughtPlayer.HasShadowMarionette)
+				{
+					clone.IsMarionetteIndefinite = true;
+					clone.Projectile.timeLeft = NaughtClone.DefaultLifetime;
+				}
+				else
+				{
+					int syncTime = existingRemaining > 0
+						? existingRemaining + (cloneIdx > Projectile.whoAmI ? 1 : 0)
+						: NaughtClone.DefaultLifetime;
+					clone.Projectile.timeLeft = Math.Max(1, syncTime);
+				}
+
+				clone.SpawnSequence = naughtPlayer.AllocateCloneSequence();
+				clone.CycleId = existingRemaining > 0 && activeClones.Count > 0 ? activeClones[^1].CycleId : clone.SpawnSequence;
+				clone.CapturePose(Owner);
+			}
+		}
+
+		private void SpawnDashTrail()
+		{
+			// 2. Spawn the OniKamui flowing spatial ribbon trail!
+			int trailIdx = CasterProjectile.Spawn(
+				Projectile.GetSource_FromThis(),
+				(startPos + targetPos) * 0.5f,
+				Vector2.Zero,
+				ModContent.ProjectileType<NaughtDashTrail>(),
+				0,
+				0f,
+				Owner.whoAmI
+			);
+
+			if (trailIdx >= 0 && trailIdx < Main.maxProjectiles && Main.projectile[trailIdx].ModProjectile is NaughtDashTrail trail)
+			{
+				Vector2 pStart = startPos + new Vector2(Owner.width * 0.5f, Owner.height * 0.5f);
+				Vector2 pEnd = targetPos + new Vector2(Owner.width * 0.5f, Owner.height * 0.5f);
+				trail.InitTrail(pStart, pEnd);
+			}
+		}
+
+		private static bool IsFleetingStepTarget(NPC npc)
+		{
+			if (npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC || npc.lifeMax <= 5)
+				return false;
+
+			return !npc.dontTakeDamage
+				|| CrimsonKnotGlobalNPC.IsBossTarget(npc)
+				|| npc.type == NPCID.TargetDummy;
+		}
+
+		private void TryTriggerFleetingStep(NaughtPlayer naughtPlayer, bool checkSweptPath)
+		{
+			if (naughtPlayer == null || !WeepNet.Authority || !naughtPlayer.HasFleetingStep)
+				return;
+
+			if (fleetingStepTriggeredThisDash || naughtPlayer.FleetingStepDreamCooldown > 0)
+				return;
+
+			Vector2 halfSize = Owner.Size * 0.5f;
+			Vector2 startCenter = startPos + halfSize;
+			Vector2 endCenter = targetPos + halfSize;
+			float sweepWidth = Math.Max(Owner.width, Owner.height);
+
+			Rectangle currentHitbox = Owner.Hitbox;
+			Rectangle startHitbox = new Rectangle((int)startPos.X, (int)startPos.Y, Owner.width, Owner.height);
+			Rectangle endHitbox = new Rectangle((int)targetPos.X, (int)targetPos.Y, Owner.width, Owner.height);
+
+			for (int i = 0; i < Main.maxNPCs; i++)
+			{
+				NPC npc = Main.npc[i];
+				if (!IsFleetingStepTarget(npc))
+					continue;
+
+				bool hit;
+				if (checkSweptPath)
+				{
+					float collisionPoint = 0f;
+					hit = startHitbox.Intersects(npc.Hitbox)
+						|| endHitbox.Intersects(npc.Hitbox)
+						|| (startCenter != endCenter && Collision.CheckAABBvLineCollision(
+							npc.Hitbox.TopLeft(), npc.Hitbox.Size(), startCenter, endCenter, sweepWidth, ref collisionPoint));
+				}
+				else
+				{
+					hit = currentHitbox.Intersects(npc.Hitbox);
+				}
+
+				if (!hit)
+					continue;
+
+				var profile = WeepBalance.Active;
+				fleetingStepTriggeredThisDash = true;
+				naughtPlayer.AddSlashedDream(1);
+				naughtPlayer.FleetingStepDreamCooldown = profile.FleetingStepCooldownTicks;
+				naughtPlayer.FleetingStepSlowTimer = profile.FleetingStepSlowTicks;
+				Common.GlobalProjectiles.FleetingStepSystem.WindowStarted();
+
+				if (Main.netMode == NetmodeID.Server)
+					DomainNet.SendCue(naughtPlayer, 19, Owner.Center);
+				else if (!Main.dedServ)
+					SoundEngine.PlaySound(SoundID.Item29 with { Pitch = 0.65f, Volume = 0.7f }, Owner.MountedCenter);
+
+				if (!Main.dedServ)
+				{
+					Vector2 burstCenter = checkSweptPath ? Vector2.Lerp(startCenter, endCenter, 0.5f) : Owner.MountedCenter;
+					for (int p = 0; p < 12; p++)
+					{
+						Vector2 pVel = Main.rand.NextVector2Circular(4.5f, 4.5f);
+						Color pCol = Main.rand.NextBool() ? new Color(238, 26, 56, 230) : new Color(185, 45, 255, 220);
+						WeepParticles.Spawn<CrimsonPetalPRT>(burstCenter + Main.rand.NextVector2Circular(16f, 16f), pVel, pCol, 0.8f);
+					}
+					for (int s = 0; s < 8; s++)
+					{
+						Vector2 sVel = Main.rand.NextVector2Circular(5.5f, 5.5f);
+						Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+						WeepParticles.Spawn<VoidSparkPRT>(Owner.MountedCenter, sVel, sCol, 0.9f);
+					}
+				}
+
+				break;
+			}
+		}
+
+		private static bool HasActiveMirageWeftThread(int ownerWhoAmI)
+		{
+			int threadType = ModContent.ProjectileType<MirageWeftThread>();
+			for (int i = 0; i < Main.maxProjectiles; i++)
+			{
+				Projectile p = Main.projectile[i];
+				if (p.active && CasterProjectile.Slot(p) == ownerWhoAmI && p.type == threadType)
+					return true;
+			}
+			return false;
+		}
+	}
+}

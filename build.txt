@@ -2,7 +2,7 @@ displayName = Weep for the Departed
 author = Shiraori
 version = 0.1.0
 homepage = https://github.com/
-modReferences = InnoVault
+modReferences = ChrysosLib
 sortAfter = CalamityMod, CalamityOverhaul
 buildIgnore = scratch/*, media/*, TestComp*.png, *.txt, *.md, *.bat
 

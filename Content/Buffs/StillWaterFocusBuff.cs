@@ -1,5 +1,5 @@
 using System;
-using Terraria;
+using ChrysosLib.UI;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 
@@ -7,13 +7,9 @@ namespace WeepForTheDeparted.Content.Buffs
 {
 	public class StillWaterFocusBuff : ModBuff
 	{
-		public override void SetStaticDefaults()
-		{
-			Main.debuff[Type] = false;
-			Main.pvpBuff[Type] = false;
-			Main.buffNoSave[Type] = true;
-			Main.buffNoTimeDisplay[Type] = true;
-		}
+		public override void SetStaticDefaults() => ChrysosBuffMirrorHelper.ConfigureDefaults(Type, noTimeDisplay: true);
+
+		public override bool RightClick(int buffIndex) => false;
 
 		public override void ModifyBuffText(ref string buffName, ref string tip, ref int rare)
 		{

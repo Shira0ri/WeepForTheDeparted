@@ -17,51 +17,16 @@ Items: {
 Configs: {
 	WeepConfig: {
 		DisplayName: Weep for the Departed Config
-
-		Headers: {
-			WeaponScaling: Weapon Scaling Settings
-			BossTracking: Boss Tracking Settings
-			GameplayBalance: Gameplay Balance Settings
-		}
-
-		OverrideWeaponScaling: {
-			Label: Override Weapon Scaling
-			Tooltip: When disabled (default), Balance Mode controls Naught's base damage, per-boss damage/crit scaling, and Calamity stage multipliers. Enable to use the manual sliders below.
-		}
-
-		BaseSwordDamage: {
-			Label: Base Sword Damage
-			Tooltip: Manual base damage of Naught before any defeated bosses (used when Override Weapon Scaling is enabled).
-		}
-
-		DamagePerBoss: {
-			Label: Bonus Damage Per Boss
-			Tooltip: Manual flat base damage added to Naught for each defeated boss (used when Override Weapon Scaling is enabled).
-		}
-
-		CritPerBoss: {
-			Label: Bonus Crit Per Boss (%)
-			Tooltip: Manual critical strike chance added to Naught per defeated boss (used when Override Weapon Scaling is enabled).
-		}
-
-		UniversalBossScaling: {
-			Label: Universal Boss Scaling
-			Tooltip: When enabled, all non-vanilla modded bosses defeated will be tracked and counted.
-		}
-
-		IncludeCalamityBosses: {
-			Label: Include Calamity Bosses
-			Tooltip: When enabled, bosses from the Calamity Mod are counted toward progression scaling.
-		}
+		Headers.GameplayBalance: Gameplay Balance Settings
 
 		BalanceMode: {
 			Label: Balance Mode
 			Tooltip: Controls the unified Vanilla/Calamity Balance Profile (weapon scaling, basekit combat, all 18 Nihility Charms, and Eidolons E1-EX). Auto detects Calamity Mod.
 		}
 
-		UnlockAllInscriptionsAndEidolons: {
-			Label: Unlock All Inscriptions & Eidolons (Sandbox)
-			Tooltip: When enabled, bypasses boss progression locks for all 18 Nihility Charms and 7 Eidolons (E1-EX). Ideal for testing or sandbox runs.
+		UnlockAllInscriptions: {
+			Label: Unlock All Inscriptions (Sandbox)
+			Tooltip: When enabled, bypasses boss progression locks for all 18 Nihility Inscriptions (Charms). Eidolon progression overrides are controlled in ChrysosLib Config.
 		}
 	}
 
@@ -75,12 +40,12 @@ Configs: {
 
 		Calamity: {
 			Label: Calamity
-			Tooltip: Forces the Calamity-tuned balance profile (including Post-Moon Lord stage multipliers).
+			Tooltip: Forces the Calamity-tuned balance profile (including Pre-Boss through Endgame stage multipliers).
 		}
 
 		Vanilla: {
 			Label: Vanilla
-			Tooltip: Forces the Vanilla Terraria-tuned balance profile.
+			Tooltip: Forces the Vanilla Terraria-tuned balance profile (including progression stage multipliers).
 		}
 	}
 }
@@ -102,12 +67,6 @@ Projectiles: {
 	NaughtExWave.DisplayName: Naught Ex Wave
 }
 
-Keybinds: {
-	"Ultimate: Slashed Dream Cries in Red.DisplayName": Ultimate:  Slashed  Dream  Cries in  Red
-	"Domain: Nihility.DisplayName": Domain:  Nihility
-	"Nihility Ledger: Charms & Eidolons.DisplayName": Nihility  Ledger:  Charms &  Eidolons
-}
-
 Buffs: {
 	RainleafCooldownBuff: {
 		DisplayName: Rainleaf Cooldown
@@ -116,17 +75,17 @@ Buffs: {
 
 	StillWaterFocusBuff: {
 		DisplayName: Still Water
-		Description: Unbroken poise sharpens Naught's edge (+15% True Melee Crit Chance and +15% Vanilla / +18% Calamity Crit Damage).
+		Description: Unbroken poise sharpens Naught's edge (+4% True Melee Crit Chance and +6% Vanilla / +8% Calamity Crit Damage).
 	}
 
 	AbyssGripDebuff: {
 		DisplayName: Grip of the Abyss
-		Description: Ensnared by the abyss; True Melee damage taken is increased per unique debuff.
+		Description: Ensnared by the abyss; damage taken increases per unique debuff (shared 35% Chrysos Vulnerability cap).
 	}
 
 	WitheredRiverDebuff: {
 		DisplayName: Withered River
-		Description: Corrosion of the dried Lethe peels enemy Damage Reduction (14% Vanilla / 10% Calamity, converted to bonus damage on 0% DR targets).
+		Description: Corrosion of the dried Lethe bypasses enemy Damage Reduction proportionally (6% DR bypass, or 6% enemy defense pierce on 0% DR targets).
 	}
 
 	ShadowCrucibleDebuff: {
@@ -141,17 +100,17 @@ Buffs: {
 
 	EmancipatorWillBuff: {
 		DisplayName: Severed Will
-		Description: Post-Ultimate surge grants bonus True Melee Crit Chance (+15% Vanilla / +20% Calamity) to Naught and its echoes.
+		Description: Post-Ultimate surge grants bonus True Melee Crit Chance (+6% Vanilla / +8% Calamity) to Naught and its echoes.
 	}
 }
 
-SlashedDreamHud: {
+AcheronHud: {
 	DebuffCharge:
 		'''
-		Hold Naught near enemies to charge from allied debuffs, or cycle clones.
-		Debuff cooldown per ally and debuff type: {0:0.00}s ({1:0.00}s for Balefire Bind).
+		Keep Naught active (held or stowed) to charge from debuffs or clone cycles.
+		Debuff ICD per type: {0:0.00}s self / {1:0.00}s shared allies ({2:0.00}s for Balefire Bind).
 		'''
-	PrimedHint: Cast Slashed Dream Cries in Red inside Nihility Domain.
+	PrimedHint: Press [V] to cast Slashed Dream Cries in Red inside [C] Nihility Domain.
 	RecastStatus: "[RECAST COOLDOWN: {0:0.0}s]"
 	RecastHint: Ultimate on post-cast cooldown ({0:0.0}s remaining).
 	RecastCountdown: Ultimate Recast Cooldown: {0:0.0}s

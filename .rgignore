@@ -1,0 +1,7 @@
+bin/
+obj/
+Steps/
+VisualSpecs/
+BalanceSpecs/
+ApiMap/
+CHANGELOG.md

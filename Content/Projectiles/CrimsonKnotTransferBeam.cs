@@ -1,6 +1,5 @@
 using System;
-using InnoVault;
-using InnoVault.PRT;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -65,14 +64,14 @@ namespace WeepForTheDeparted.Content.Projectiles
 			NPC target = Main.npc[targetIdx];
 			Vector2 targetPos = target.Center;
 
-			// Particles traveling along the tether from source to target via InnoVault PRT
+			// Particles traveling along the tether from source to target
 			if (!Main.dedServ && Main.rand.NextBool(2))
 			{
 				float progress = Main.rand.NextFloat(0.1f, 0.95f);
 				Vector2 particlePos = Vector2.Lerp(startPos, targetPos, progress);
-				Vector2 vel = startPos.To(targetPos).SafeNormalize(Vector2.UnitX) * Main.rand.NextFloat(3f, 7f);
+				Vector2 vel = (targetPos - startPos).SafeNormalize(Vector2.UnitX) * Main.rand.NextFloat(3f, 7f);
 				Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-				PRTLoader.NewParticle<VoidSparkPRT>(particlePos, vel, col, 0.85f);
+				WeepParticles.Spawn<VoidSparkPRT>(particlePos, vel, col, 0.85f);
 			}
 		}
 
@@ -84,7 +83,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			NPC target = Main.npc[targetIdx];
 			Vector2 targetPos = target.Center;
-			Vector2 diff = startPos.To(targetPos);
+			Vector2 diff = targetPos - startPos;
 			float length = diff.Length();
 			if (length < 2f)
 				return false;
@@ -101,7 +100,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			Vector2 screenStart = startPos - Main.screenPosition;
 			Vector2 origin = new Vector2(0f, 0.5f);
 
-			SpriteBatchState state = Main.spriteBatch.Capture();
+			var state = ChrysosRenderState.SpriteBatchSnapshot.Capture(Main.spriteBatch);
 			Main.spriteBatch.End();
 			Main.spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.LinearClamp, DepthStencilState.None, RasterizerState.CullNone, null, Main.GameViewMatrix.TransformationMatrix);
 
@@ -117,7 +116,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 			Color whiteCore = new Color(255, 240, 255) * alpha;
 			Main.spriteBatch.Draw(pixel, screenStart, new Rectangle(0, 0, 1, 1), whiteCore, rotation, origin, new Vector2(length, 2f), SpriteEffects.None, 0f);
 
-			Main.spriteBatch.Restart(in state);
+			Main.spriteBatch.End();
+			state.Restore(Main.spriteBatch);
 			return false;
 		}
 	}

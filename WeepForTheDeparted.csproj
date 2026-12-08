@@ -10,8 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <Reference Include="InnoVault">
-      <HintPath>..\InnoVault\bin\Debug\net8.0\InnoVault.dll</HintPath>
+    <Reference Include="ChrysosLib">
+      <HintPath>..\ChrysosLib\bin\Debug\net8.0\ChrysosLib.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
