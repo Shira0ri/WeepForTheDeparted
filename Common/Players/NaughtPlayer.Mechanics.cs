@@ -23,6 +23,70 @@ namespace WeepForTheDeparted.Common.Players
 			UltimateRecastCooldown = WeepBalance.Active.UltimateRecastCooldownTicks;
 		}
 
+		public int GetEffectiveDashCooldownTicks()
+		{
+			NaughtBalanceProfile profile = WeepBalance.Active;
+			float mult = 1f;
+			if (HasFleetingStep)
+				mult = MathF.Min(mult, profile.FleetingStepDashCdMult);
+			if (HasMirageWeft)
+				mult = MathF.Min(mult, profile.MirageWeftDashCdMult);
+			return Math.Max(1, (int)MathF.Round(profile.DashCooldownTicks * mult));
+		}
+
+		public bool CanCastFlashStep()
+		{
+			if (IsInUltimate || DashCharges <= 0 || DashRecastCooldown > 0)
+				return false;
+
+			bool fullCharges = DashCharges >= WeepBalance.Active.DashMaxCharges;
+			if (fullCharges ? DashCooldown > 0 : DashRecastWindow <= 0)
+				return false;
+
+			return CasterProjectile.Find<NaughtDash>(Player.whoAmI) == null;
+		}
+
+		internal int ConsumeDashCharge()
+		{
+			NaughtBalanceProfile profile = WeepBalance.Active;
+			int maxCharges = Math.Max(1, profile.DashMaxCharges);
+			int chargeIndex = Math.Clamp(maxCharges - DashCharges, 0, maxCharges - 1);
+			DashCharges = Math.Max(0, DashCharges - 1);
+			DashCooldown = GetEffectiveDashCooldownTicks();
+
+			if (DashCharges > 0)
+			{
+				DashRecastCooldown = profile.DashRecastCooldownTicks;
+				DashRecastWindow = profile.DashRecastWindowTicks;
+			}
+			else
+			{
+				DashRecastCooldown = 0;
+				DashRecastWindow = 0;
+			}
+
+			return chargeIndex;
+		}
+
+		internal void StartCloneChainFuse(int triggerProjWhoAmI = -1)
+		{
+			int cloneType = ModContent.ProjectileType<NaughtClone>();
+			int fuseTicks = Math.Max(1, WeepBalance.Active.CloneExpiryDelayTicks);
+			for (int i = 0; i < Main.maxProjectiles; i++)
+			{
+				Projectile p = Main.projectile[i];
+				if (p.active && CasterProjectile.Slot(p) == Player.whoAmI && p.type == cloneType
+					&& p.ModProjectile is NaughtClone clone && !clone.IsMarionetteIndefinite && !clone.SyncDissipating)
+				{
+					clone.AwaitingChainEnd = false;
+					int offset = triggerProjWhoAmI >= 0 && i > triggerProjWhoAmI ? 1 : 0;
+					p.timeLeft = fuseTicks + offset;
+					if (Main.netMode == NetmodeID.Server)
+						p.netUpdate = true;
+				}
+			}
+		}
+
 		public bool CanTriggerRedOniBossEncounter() => !redOniBossEncounterTriggered;
 
 		public void MarkRedOniBossEncounterTriggered()
@@ -151,45 +215,6 @@ namespace WeepForTheDeparted.Common.Players
 			e2CombatActivityTimer = E2CombatTimeoutTicks;
 		}
 
-		public void ToggleDomain()
-		{
-			if (!WeepNet.Authority || !Player.active || Player.dead || Player.ghost)
-				return;
-
-			if (!IsNaughtActive)
-				return;
-
-			if (Main.netMode == NetmodeID.Server)
-			{
-				if (!IsInUltimate)
-					DomainNet.Toggle(this);
-				return;
-			}
-
-			if (NihilityDomainSystem.IsDomainActive)
-			{
-				if (IsInUltimate)
-					return;
-
-				if (NihilityDomainSystem.DomainClosingActive)
-				{
-					NihilityDomainSystem.ActivateDomain(Player.Center);
-					SoundEngine.PlaySound(SoundID.Item29 with { Pitch = -0.3f, Volume = 0.95f }, Player.Center);
-					SoundEngine.PlaySound(SoundID.Item4 with { Pitch = -0.2f, Volume = 0.9f }, Player.Center);
-				}
-				else
-				{
-					NihilityDomainSystem.StartDomainClosing(Player.Center);
-				}
-			}
-			else
-			{
-				NihilityDomainSystem.ActivateDomain(Player.Center);
-				SoundEngine.PlaySound(SoundID.Item29 with { Pitch = -0.3f, Volume = 0.95f }, Player.Center);
-				SoundEngine.PlaySound(SoundID.Item4 with { Pitch = -0.2f, Volume = 0.9f }, Player.Center);
-			}
-		}
-
 		internal int TrySelectNaughtHotbarSlot()
 		{
 			int naughtType = ModContent.ItemType<Naught>();
@@ -220,14 +245,27 @@ namespace WeepForTheDeparted.Common.Players
 			if (!IsNaughtActive)
 				return false;
 
-			if (!(Main.netMode == NetmodeID.SinglePlayer ? NihilityDomainSystem.IsDomainActive : DomainNet.CanCast(Player.whoAmI)))
-				return false;
-
 			if (SlashedDream < MaxSlashedDream || UltimateRecastCooldown > 0)
 				return false;
 
 			if (IsInUltimate)
 				return false;
+
+			bool isPartial;
+			if (Main.netMode == NetmodeID.Server)
+			{
+				isPartial = DomainNet.BeginUlt(this);
+			}
+			else if (NihilityDomainSystem.IsFullDomainActive)
+			{
+				NihilityDomainSystem.HoldFullDomainForUlt(Player.Center);
+				isPartial = false;
+			}
+			else
+			{
+				NihilityDomainSystem.StartPartialDomainUlt(Player.MountedCenter);
+				isPartial = true;
+			}
 
 			ultLockedSlot = IsNaughtHeld ? Player.selectedItem : TrySelectNaughtHotbarSlot();
 			ChrysosUltLockHelper.BeginCinematicRelease(Player);
@@ -237,7 +275,10 @@ namespace WeepForTheDeparted.Common.Players
 			int projIdx = CasterProjectile.Spawn(Player.GetSource_FromThis(), Player.MountedCenter, Vector2.Zero, ModContent.ProjectileType<SlashedDreamUltimate>(), damage, knockback, Player.whoAmI);
 			if (projIdx >= 0 && projIdx < Main.maxProjectiles)
 			{
-				Main.projectile[projIdx].CritChance = GetNaughtCritChance();
+				Projectile proj = Main.projectile[projIdx];
+				proj.CritChance = GetNaughtCritChance();
+				if (proj.ModProjectile is SlashedDreamUltimate ult)
+					ult.IsPartialDomain = isPartial;
 				ChrysosAuthoritySystem.NotifyUltCastServer(Player.whoAmI, NihilityProgression.AcheronHeirKey);
 				if (bladeUltimateCastId < int.MaxValue)
 				{
@@ -250,6 +291,11 @@ namespace WeepForTheDeparted.Common.Players
 				}
 				return true;
 			}
+
+			if (Main.netMode == NetmodeID.Server)
+				DomainNet.EndUlt(this, isPartial);
+			else if (isPartial)
+				NihilityDomainSystem.DeactivateDomain();
 
 			ultLockedSlot = -1;
 			return false;

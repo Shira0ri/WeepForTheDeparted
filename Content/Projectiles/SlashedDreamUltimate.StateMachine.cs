@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
@@ -68,10 +69,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (Timer == 60)
 			{
 				if (Main.netMode == NetmodeID.Server)
-					DomainNet.SetWave(naughtPlayer, 1, Owner.Bottom);
+					DomainNet.SetWave(naughtPlayer, 1, UltOrigin);
 				else
 				{
-					NihilityDomainSystem.StartReflectionRipple(Owner.Bottom);
+					float? waveMax = IsPartialDomain ? WeepBalance.Active.PartialDomainRadiusPx : null;
+					NihilityDomainSystem.StartReflectionRipple(IsPartialDomain ? UltOrigin : Owner.Bottom, waveMax);
 					NihilityDomainSystem.TargetMusicSilence = 1f;
 				}
 			}
@@ -193,9 +195,9 @@ namespace WeepForTheDeparted.Content.Projectiles
 				sheathStartLean = PlayerLeanShear;
 				Cue(11);
 				if (Main.netMode == NetmodeID.Server)
-					DomainNet.SetWave(naughtPlayer, 3, Owner.Bottom);
+					DomainNet.SetWave(naughtPlayer, 3, IsPartialDomain ? UltOrigin : Owner.Bottom);
 				else
-					NihilityDomainSystem.StartReflectionRippleReverse(Owner.Bottom, SheathSlideDuration);
+					NihilityDomainSystem.StartReflectionRippleReverse(IsPartialDomain ? UltOrigin : Owner.Bottom, SheathSlideDuration);
 			}
 
 			sheathTimer++;

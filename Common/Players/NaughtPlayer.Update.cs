@@ -30,6 +30,7 @@ namespace WeepForTheDeparted.Common.Players
 			}
 
 			UpdateCoreCooldowns();
+			UpdateDomainAuraDebuff();
 			UpdateRainleafPhasing();
 			UpdateCharmBuffTimers();
 			UpdateStillWaterFocus();
@@ -47,8 +48,30 @@ namespace WeepForTheDeparted.Common.Players
 		{
 			if (!WorldFreezeSystem.IsActive)
 			{
+				if (DashRecastCooldown > 0)
+					DashRecastCooldown--;
+
+				if (DashRecastWindow > 0)
+				{
+					DashRecastWindow--;
+					if (DashRecastWindow == 0 && DashCharges > 0 && DashCharges < WeepBalance.Active.DashMaxCharges)
+					{
+						DashCharges = 0;
+						StartCloneChainFuse();
+					}
+				}
+
 				if (DashCooldown > 0)
+				{
 					DashCooldown--;
+					if (DashCooldown == 0 && DashCharges <= 0)
+					{
+						DashCharges = WeepBalance.Active.DashMaxCharges;
+					}
+				}
+
+				if (DomainCooldown > 0 && !IsInUltimate && !IsFullDomainActive)
+					DomainCooldown--;
 
 				if (UltimateRecastCooldown > 0)
 					UltimateRecastCooldown--;

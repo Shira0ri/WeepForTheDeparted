@@ -102,6 +102,11 @@ Buffs: {
 		DisplayName: Severed Will
 		Description: Post-Ultimate surge grants bonus True Melee Crit Chance (+6% Vanilla / +8% Calamity) to Naught and its echoes.
 	}
+
+	NihilityDomainDebuff: {
+		DisplayName: Nihility Horizon
+		Description: Trapped within Nihility Domain; takes 12% accumulated Naught damage as Void Echo True Damage when the domain closes.
+	}
 }
 
 AcheronHud: {

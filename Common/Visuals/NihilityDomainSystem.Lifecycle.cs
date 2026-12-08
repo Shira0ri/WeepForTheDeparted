@@ -149,6 +149,9 @@ namespace WeepForTheDeparted.Common.Visuals
 						if (NihilityDismemberNPC.CanTakeOverDraw(npc))
 							continue;
 
+						if (IsPartialDomain && !IsPositionInsideDomain(npc.Center))
+							continue;
+
 						Main.instance.DrawNPCDirect(sb, npc, false, Main.screenPosition);
 					}
 				}
@@ -159,7 +162,7 @@ namespace WeepForTheDeparted.Common.Visuals
 
 		public override void ModifySunLightColor(ref Color tileColor, ref Color backgroundColor)
 		{
-			if (Main.dedServ || (!IsDomainActive && !DomainClosingActive) || DomainIntensity <= 0.005f
+			if (Main.dedServ || IsPartialDomain || (!IsDomainActive && !DomainClosingActive) || DomainIntensity <= 0.005f
 				|| !DomainNet.ViewportInside(DomainRevealOrigin))
 				return;
 
@@ -215,6 +218,18 @@ namespace WeepForTheDeparted.Common.Visuals
 					DomainRevealActive = false;
 			}
 
+			// Full Domain 9s open hold countdown (paused while Ultimate is active)
+			if (Main.netMode == NetmodeID.SinglePlayer && IsFullDomainActive && !DomainRevealActive && !DomainClosingActive
+				&& Main.LocalPlayer is { active: true } localPlayer
+				&& localPlayer.TryGetModPlayer<Players.NaughtPlayer>(out var naughtLocal)
+				&& !naughtLocal.IsInUltimate && !Systems.WorldFreezeSystem.IsActive)
+			{
+				if (naughtLocal.DomainHoldTimer > 0)
+					naughtLocal.DomainHoldTimer--;
+				if (naughtLocal.DomainHoldTimer <= 0)
+					StartDomainClosing(localPlayer.Center);
+			}
+
 			// Advance domain reverse closing wave contraction (Wave 1 Reverse: 2.5s)
 			if (Main.netMode == NetmodeID.SinglePlayer && DomainClosingActive)
 			{
@@ -228,23 +243,14 @@ namespace WeepForTheDeparted.Common.Visuals
 
 				if (DomainRevealProgress <= 0f)
 				{
-					DomainClosingActive = false;
-					DomainRevealActive = false;
-					DomainRevealRadius = 0f;
-					IsDomainActive = false;
-					TargetIntensity = 0f;
-					DomainIntensity = 0f;
-					TargetMusicSilence = 0f;
-					ResetReflectionRipple();
-
-					if (skyRegistered)
-						SkyManager.Instance.Deactivate(BlackHoleSky.Name);
-
-					domainFilter?.GetShader().UseOpacity(0f);
+					DeactivateDomain();
 					UpdateDomainFilter(0f);
 
 					SoundEngine.PlaySound(SoundID.Unlock with { Pitch = -0.1f, Volume = 0.7f }, DomainRevealOrigin);
 					SoundEngine.PlaySound(SoundID.Item37 with { Pitch = 0.35f, Volume = 0.65f }, DomainRevealOrigin);
+
+					if (Main.LocalPlayer is { active: true } lp && lp.TryGetModPlayer<Players.NaughtPlayer>(out var np))
+						np.DetonateDomainEchoAndStartCooldown();
 				}
 			}
 
@@ -268,6 +274,12 @@ namespace WeepForTheDeparted.Common.Visuals
 
 				if (UltWaveProgress <= 0.0001f)
 					ResetReflectionRipple();
+			}
+
+			if (Main.netMode == NetmodeID.SinglePlayer && IsPartialDomain)
+			{
+				DomainRevealRadius = UltWaveRadius;
+				TargetIntensity = DomainIntensity = UltWaveRadius > 1f ? 1f : 0f;
 			}
 
 			WorldDarkenAmount = MathHelper.Lerp(WorldDarkenAmount, TargetWorldDarken, 0.14f);

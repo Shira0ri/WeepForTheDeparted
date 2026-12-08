@@ -25,6 +25,7 @@ namespace WeepForTheDeparted.Common.Systems
 	{
 		private const ulong NativeHitWindow = 30;
 		private static int balefireBindType;
+		private static int nihilityDomainDebuffType;
 
 		[ThreadStatic] private static DebuffSource activeSource;
 		[ThreadStatic] private static NativeReceive activeReceive;
@@ -114,6 +115,7 @@ namespace WeepForTheDeparted.Common.Systems
 
 		public override void PostSetupContent()
 		{
+			nihilityDomainDebuffType = ModContent.BuffType<NihilityDomainDebuff>();
 			if (ModLoader.TryGetMod("NowIAmBecomeBlade", out Mod blade)
 				&& blade.TryFind<ModBuff>("BalefireBindDebuff", out var bind))
 			{
@@ -133,6 +135,7 @@ namespace WeepForTheDeparted.Common.Systems
 			On_MessageBuffer.GetData -= ObserveNativeReceive;
 			On_NPC.StrikeNPC_HitInfo_bool_bool -= ObserveNativeStrike;
 			balefireBindType = 0;
+			nihilityDomainDebuffType = 0;
 			ClearWorld();
 		}
 
@@ -198,7 +201,7 @@ namespace WeepForTheDeparted.Common.Systems
 		private static void ObserveAddBuff(On_NPC.orig_AddBuff orig, NPC target, int debuffType, int duration, bool quiet)
 		{
 			if (Main.netMode == NetmodeID.MultiplayerClient || !IsLiveTarget(target) || !IsDebuff(debuffType)
-				|| IsBalefireBind(debuffType))
+				|| IsBalefireBind(debuffType) || (nihilityDomainDebuffType > 0 && debuffType == nihilityDomainDebuffType))
 			{
 				orig(target, debuffType, duration, quiet);
 				return;

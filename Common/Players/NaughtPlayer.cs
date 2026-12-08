@@ -14,6 +14,11 @@ namespace WeepForTheDeparted.Common.Players
 	public partial class NaughtPlayer : ModPlayer
 	{
 		public int DashCooldown = 0;
+		public int DashCharges = 3;
+		public int DashRecastCooldown = 0;
+		public int DashRecastWindow = 0;
+		public int DomainCooldown = 0;
+		public int DomainHoldTimer = 0;
 
 		// Slashed Dream Resource (0 to 9, max 9)
 		public int SlashedDream = 0;

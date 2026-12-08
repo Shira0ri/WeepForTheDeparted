@@ -14,10 +14,19 @@ namespace WeepForTheDeparted.Common
 		// Basekit Combat & Ability Scaling
 		public ImmutableArray<float> ComboBaseReachPx { get; init; }
 		public int DashCooldownTicks { get; init; }
+		public int DashMaxCharges { get; init; }
+		public int DashRecastCooldownTicks { get; init; }
+		public int DashRecastWindowTicks { get; init; }
+		public int CloneExpiryDelayTicks { get; init; }
+		public ImmutableArray<float> DashSlashDamageMults { get; init; }
 		public int DashLingerIFrames { get; init; }
 		public float DashMinDistPx { get; init; }
 		public float DashMaxDistPx { get; init; }
 		public int BasekitMaxClones { get; init; }
+		public int DomainHoldDurationTicks { get; init; }
+		public int DomainCooldownTicks { get; init; }
+		public float DomainEchoRatio { get; init; }
+		public float PartialDomainRadiusPx { get; init; }
 		public int UltimateRecastCooldownTicks { get; init; }
 		public float AbilityAttackSpeedFactor { get; init; }
 		public float MultiplayerLiveUltMult { get; init; }

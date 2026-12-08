@@ -100,7 +100,7 @@ namespace WeepForTheDeparted.Common.Players
 				CrimsonKnotTransferBeam.SpawnBeam(Player.GetSource_FromThis(), clonePosition, knotTarget.whoAmI);
 			}
 
-			int baseSlashCount = BaseCycleSlashCount + (HasEidolon6 ? 1 : 0);
+			int baseSlashCount = (expiringCloneCount >= 3 ? 4 : Math.Max(1, expiringCloneCount)) + (HasEidolon6 ? 1 : 0);
 			int bonusSlashes = HasNamelessDecoy
 				? Math.Min(expiringCloneCount, WeepBalance.Active.NamelessDecoyBonusSlashCap)
 				: 0;

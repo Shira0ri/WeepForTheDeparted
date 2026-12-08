@@ -34,13 +34,13 @@ namespace WeepForTheDeparted.Common.Visuals
 				effect.Parameters["uAnomalyPulse"]?.SetValue(NihilityDomainSystem.AnomalyPulse);
 				effect.Parameters["uFallbackGrade"]?.SetValue(WeepCompatibility.HasNotQuiteNitrate ? 0f : 1f);
 
-				bool waveActive = NihilityDomainSystem.DomainRevealActive || NihilityDomainSystem.DomainClosingActive;
+				bool waveActive = NihilityDomainSystem.DomainRevealActive || NihilityDomainSystem.DomainClosingActive || NihilityDomainSystem.IsPartialDomain;
 
 				Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
 				var (rippleUV, rippleRadiusNorm) = NihilityDomainSystem.ProjectMask(NihilityDomainSystem.DomainRevealOrigin,
 					NihilityDomainSystem.DomainRevealRadius, Main.screenPosition, screenSize, matrix);
 				var (audienceUV, audienceRadius) = NihilityDomainSystem.ProjectMask(NihilityDomainSystem.DomainRevealOrigin,
-					DomainNet.MaxRadius, Main.screenPosition, screenSize, matrix);
+					NihilityDomainSystem.ActiveAudienceMaxRadius, Main.screenPosition, screenSize, matrix);
 				bool multiplayer = Main.netMode == NetmodeID.MultiplayerClient;
 				effect.Parameters["uAudienceActive"]?.SetValue(multiplayer ? 1f : 0f);
 				effect.Parameters["uAudienceCenter"]?.SetValue(audienceUV);
@@ -64,6 +64,11 @@ namespace WeepForTheDeparted.Common.Visuals
 		private static bool skyRegistered;
 
 		public static bool IsDomainActive { get; private set; }
+		public static bool IsPartialDomain { get; private set; }
+		public static bool IsFullDomainActive => IsDomainActive && !IsPartialDomain;
+		public static float ActiveAudienceMaxRadius => Main.netMode == NetmodeID.MultiplayerClient
+			? (DomainNet.Selected?.ActiveMaxRadius ?? DomainNet.MaxRadius)
+			: (IsPartialDomain ? WeepBalance.Active.PartialDomainRadiusPx : DomainRevealMaxRadius);
 		public static float DomainIntensity { get; set; } = 0f;
 		public static float TargetIntensity { get; set; } = 0f;
 		public static float NegativeFlash { get; set; } = 0f;
@@ -128,11 +133,13 @@ namespace WeepForTheDeparted.Common.Visuals
 			if (!IsDomainActive && skyRegistered)
 				SkyManager.Instance.Activate(BlackHoleSky.Name);
 			IsDomainActive = true;
-			DomainIntensity = TargetIntensity = 1f;
+			IsPartialDomain = field.IsPartial;
+			UltWaveMaxRadius = field.ActiveMaxRadius;
+			DomainIntensity = TargetIntensity = field.IsPartial && field.Wave == 0 && field.WaveRadius <= 1f ? 0f : 1f;
 			DomainRevealActive = field.Phase == 1;
 			DomainClosingActive = field.Phase == 3;
 			DomainRevealOrigin = field.AudienceOrigin(visibleCaster);
-			DomainRevealRadius = field.Radius;
+			DomainRevealRadius = field.IsPartial ? field.WaveRadius : field.Radius;
 			DomainRevealProgress = field.Progress;
 			UltWaveActive = field.Wave == 1;
 			UltWaveClosingActive = field.Wave == 3;
@@ -176,9 +183,10 @@ namespace WeepForTheDeparted.Common.Visuals
 			SoundEngine.PlaySound(SoundID.Item29 with { Pitch = 0.40f, Volume = 0.85f }, DomainRevealOrigin);
 		}
 
-		public static void StartReflectionRipple(Vector2 origin)
+		public static void StartReflectionRipple(Vector2 origin, float? maxRadius = null)
 		{
 			// Ultimate unsheath wave: 3.0 seconds (180 ticks), darkens mundane terrain into domain reflection
+			UltWaveMaxRadius = maxRadius ?? DomainRevealMaxRadius;
 			UltWaveActive = true;
 			UltWaveClosingActive = false;
 			UltWaveOrigin = origin;
@@ -188,11 +196,14 @@ namespace WeepForTheDeparted.Common.Visuals
 			TargetWorldDarken = 1f;
 			WorldDarkenAmount = 1f;
 
-			// Ensure domain background reveal is complete so the background sky is 100% visible
-			DomainRevealActive = false;
-			DomainClosingActive = false;
-			DomainRevealProgress = 1f;
-			DomainRevealRadius = DomainRevealMaxRadius;
+			if (!IsPartialDomain)
+			{
+				// Ensure full domain background reveal is complete so the background sky is 100% visible
+				DomainRevealActive = false;
+				DomainClosingActive = false;
+				DomainRevealProgress = 1f;
+				DomainRevealRadius = DomainRevealMaxRadius;
+			}
 		}
 
 		public static bool IsPositionInsideDomain(Vector2 worldPos)
@@ -201,6 +212,45 @@ namespace WeepForTheDeparted.Common.Visuals
 				return false;
 
 			return Vector2.DistanceSquared(worldPos, DomainRevealOrigin) <= DomainRevealRadius * DomainRevealRadius;
+		}
+
+		public static bool IsPositionInsideFullDomain(Vector2 worldPos) =>
+			IsFullDomainActive && IsPositionInsideDomain(worldPos);
+
+		public static void HoldFullDomainForUlt(Vector2 origin)
+		{
+			if (Main.dedServ || !IsFullDomainActive)
+				return;
+
+			DomainClosingActive = false;
+			DomainRevealActive = false;
+			DomainRevealProgress = 1f;
+			DomainRevealRadius = DomainRevealMaxRadius;
+			DomainRevealOrigin = origin;
+			TargetIntensity = 1f;
+			DomainIntensity = 1f;
+		}
+
+		public static void StartPartialDomainUlt(Vector2 origin)
+		{
+			if (Main.dedServ)
+				return;
+
+			IsDomainActive = true;
+			IsPartialDomain = true;
+			DomainClosingActive = false;
+			DomainRevealActive = false;
+			DomainRevealOrigin = origin;
+			DomainRevealRadius = 0f;
+			DomainRevealProgress = 0f;
+			UltWaveMaxRadius = WeepBalance.Active.PartialDomainRadiusPx;
+			TargetIntensity = 0f;
+			DomainIntensity = 0f;
+			NegativeFlash = 0f;
+			TimeStopFactor = 1f;
+
+			if (skyRegistered)
+				SkyManager.Instance.Activate(BlackHoleSky.Name);
 		}
 
 		public static void StartReflectionRippleReverse(Vector2 origin, float durationTicks = 154f)
@@ -245,6 +295,8 @@ namespace WeepForTheDeparted.Common.Visuals
 				return;
 
 			IsDomainActive = true;
+			IsPartialDomain = false;
+			UltWaveMaxRadius = DomainRevealMaxRadius;
 			DomainClosingActive = false;
 			TargetIntensity = 1f;
 			DomainIntensity = 1f; // All domain gameplay effects active immediately on activation!
@@ -262,6 +314,8 @@ namespace WeepForTheDeparted.Common.Visuals
 		public static void DeactivateDomain()
 		{
 			IsDomainActive = false;
+			IsPartialDomain = false;
+			UltWaveMaxRadius = DomainRevealMaxRadius;
 			DomainClosingActive = false;
 			DomainRevealActive = false;
 			DomainRevealProgress = 0f;

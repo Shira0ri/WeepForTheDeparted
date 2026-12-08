@@ -171,7 +171,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (!Main.dedServ && Main.netMode == NetmodeID.SinglePlayer && Owner.whoAmI == Main.myPlayer && Main.mouseRight && Main.mouseRightRelease)
 			{
 				var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-				if (naughtPlayer.DashCooldown <= 0)
+				if (naughtPlayer.CanCastFlashStep())
 				{
 					OnComboInterrupt(Owner.MountedCenter);
 					Projectile.Kill();

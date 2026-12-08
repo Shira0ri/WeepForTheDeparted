@@ -60,6 +60,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 				|| inflictor is not { active: true, dead: false, ghost: false }
 				|| (uint)inflictor.whoAmI >= Main.maxPlayers || !ReferenceEquals(Main.player[inflictor.whoAmI], inflictor)
 				|| debuffType <= 0 || debuffType >= Main.debuff.Length || !Main.debuff[debuffType]
+				|| debuffType == ModContent.BuffType<NihilityDomainDebuff>()
 				|| before < 0 || after <= before
 				|| !target.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var targetData))
 				return false;

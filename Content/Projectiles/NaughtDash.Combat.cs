@@ -26,10 +26,15 @@ namespace WeepForTheDeparted.Content.Projectiles
 			Owner.direction = dashDir.X >= 0 ? 1 : -1;
 			var profile = WeepBalance.Active;
 
-			// 1. Leave the decoy clone at the dash origin!
+			// Consume charge first so dashChargeIndex and remaining charges/recast window are updated.
+			dashChargeIndex = naughtPlayer.ConsumeDashCharge();
+
+			// 1. Leave the decoy clone at the dash origin, then start the 2s fuse if the chain ended.
 			if (WeepNet.Authority)
 			{
 				SpawnDashClone(naughtPlayer);
+				if (naughtPlayer.DashCharges <= 0)
+					naughtPlayer.StartCloneChainFuse(Projectile.whoAmI);
 				SpawnDashTrail();
 			}
 
@@ -38,12 +43,6 @@ namespace WeepForTheDeparted.Content.Projectiles
 				DomainNet.SendCue(naughtPlayer, 20, Owner.Center);
 			else if (!Main.dedServ)
 				SoundEngine.PlaySound(WeepSound.KatanaSprint with { Volume = 0.85f, Pitch = 0.05f }, Owner.MountedCenter);
-
-			// Set dash cooldown from active balance profile scaled by Soul mobility charms
-			float cdMult = naughtPlayer.HasMirageWeft
-				? profile.MirageWeftDashCdMult
-				: (naughtPlayer.HasFleetingStep ? profile.FleetingStepDashCdMult : 1f);
-			naughtPlayer.DashCooldown = Math.Max(1, (int)MathF.Round(profile.DashCooldownTicks * cdMult));
 
 			if (WeepNet.Authority)
 			{
@@ -65,7 +64,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 					}
 				}
 
-				// Fleeting Petal Step: Dashing through enemies restores +1 Slashed Dream & activates global hostile projectile slowdown
+				// Dash-through True Melee slashes along the swept path + Fleeting Petal Step
+				PerformDashThroughSlashes(naughtPlayer, checkSweptPath: true);
 				TryTriggerFleetingStep(naughtPlayer, checkSweptPath: true);
 			}
 		}
@@ -136,13 +136,23 @@ namespace WeepForTheDeparted.Content.Projectiles
 				if (naughtPlayer.HasShadowMarionette)
 				{
 					clone.IsMarionetteIndefinite = true;
+					clone.AwaitingChainEnd = false;
 					clone.Projectile.timeLeft = NaughtClone.DefaultLifetime;
 				}
 				else
 				{
-					int syncTime = existingRemaining > 0
+					bool awaiting = naughtPlayer.DashCharges > 0 && naughtPlayer.DashRecastWindow > 0;
+					clone.AwaitingChainEnd = awaiting;
+					foreach (NaughtClone existing in activeClones)
+					{
+						if (!existing.IsMarionetteIndefinite && !existing.SyncDissipating)
+							existing.AwaitingChainEnd = awaiting;
+					}
+
+					int baseFuse = profile.CloneExpiryDelayTicks;
+					int syncTime = existingRemaining > 0 && !awaiting
 						? existingRemaining + (cloneIdx > Projectile.whoAmI ? 1 : 0)
-						: NaughtClone.DefaultLifetime;
+						: baseFuse;
 					clone.Projectile.timeLeft = Math.Max(1, syncTime);
 				}
 
@@ -170,6 +180,70 @@ namespace WeepForTheDeparted.Content.Projectiles
 				Vector2 pStart = startPos + new Vector2(Owner.width * 0.5f, Owner.height * 0.5f);
 				Vector2 pEnd = targetPos + new Vector2(Owner.width * 0.5f, Owner.height * 0.5f);
 				trail.InitTrail(pStart, pEnd);
+			}
+		}
+
+		private void PerformDashThroughSlashes(NaughtPlayer naughtPlayer, bool checkSweptPath)
+		{
+			if (naughtPlayer == null || !WeepNet.Authority)
+				return;
+
+			var profile = WeepBalance.Active;
+			float mult = profile.DashSlashDamageMults[Math.Clamp(dashChargeIndex, 0, profile.DashSlashDamageMults.Length - 1)];
+			int damage = naughtPlayer.GetNaughtDamage(mult);
+			Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
+			int hitDir = dashDir.X < 0f ? -1 : 1;
+
+			Vector2 halfSize = Owner.Size * 0.5f;
+			Vector2 startCenter = startPos + halfSize;
+			Vector2 endCenter = targetPos + halfSize;
+			float sweepWidth = Math.Max(Owner.width, Owner.height) + 32f;
+			Rectangle currentHitbox = Owner.Hitbox;
+			currentHitbox.Inflate(16, 16);
+			Rectangle startHitbox = new((int)startPos.X - 16, (int)startPos.Y - 16, Owner.width + 32, Owner.height + 32);
+			Rectangle endHitbox = new((int)targetPos.X - 16, (int)targetPos.Y - 16, Owner.width + 32, Owner.height + 32);
+
+			for (int i = 0; i < Main.maxNPCs; i++)
+			{
+				NPC npc = Main.npc[i];
+				if (npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC || npc.lifeMax <= 5
+					|| (npc.dontTakeDamage && npc.type != NPCID.TargetDummy) || hitNPCs.Contains(npc.whoAmI))
+					continue;
+
+				bool hit;
+				if (checkSweptPath)
+				{
+					float collisionPoint = 0f;
+					hit = startHitbox.Intersects(npc.Hitbox)
+						|| endHitbox.Intersects(npc.Hitbox)
+						|| (startCenter != endCenter && Collision.CheckAABBvLineCollision(
+							npc.Hitbox.TopLeft(), npc.Hitbox.Size(), startCenter, endCenter, sweepWidth, ref collisionPoint));
+				}
+				else
+				{
+					hit = currentHitbox.Intersects(npc.Hitbox);
+				}
+
+				if (!hit)
+					continue;
+
+				hitNPCs.Add(npc.whoAmI);
+				naughtPlayer.StrikeNPC(npc, damage, hitDir, crit: null, knockBack: 4f, sourceProj: Projectile);
+
+				if (Main.netMode == NetmodeID.Server)
+					DomainNet.SendCue(naughtPlayer, 22, npc.Center);
+				else if (!Main.dedServ)
+					SoundEngine.PlaySound(WeepSound.KatanaHit with { Pitch = -0.05f + 0.08f * dashChargeIndex }, npc.Center);
+
+				if (!Main.dedServ)
+				{
+					for (int s = 0; s < 8; s++)
+					{
+						Vector2 sVel = dashDir * Main.rand.NextFloat(3f, 7f) + Main.rand.NextVector2Circular(3f, 3f);
+						Color sCol = s % 2 == 0 ? new Color(255, 35, 70) : new Color(185, 45, 255);
+						WeepParticles.Spawn<VoidSparkPRT>(npc.Center, sVel, sCol, 1.0f);
+					}
+				}
 			}
 		}
 

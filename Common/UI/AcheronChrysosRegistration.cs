@@ -76,32 +76,38 @@ public class AcheronChrysosRegistration : ModSystem
                     return (0, NaughtPlayer.MaxSlashedDream);
                 return (player.GetModPlayer<NaughtPlayer>().SlashedDream, NaughtPlayer.MaxSlashedDream);
             },
-            GetSkillCooldown = GetDashCooldown,
+            GetSkillCooldown = GetDomainCooldown,
+            GetSecondaryCooldown = GetDashSecondaryCooldown,
             GetStatus = GetHudStatus,
             GetSecondaryStacks = GetSecondaryStacks,
             GetCustomTooltip = GetCustomTooltip
         };
     }
 
-    private static (int remaining, int max) GetDashCooldown(Player player)
+    private static (int remaining, int max) GetDomainCooldown(Player player)
     {
         if (player == null || !player.active)
-            return (0, WeepBalance.Active.DashCooldownTicks);
+            return (0, WeepBalance.Active.DomainCooldownTicks);
 
         NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
-        return (mp.DashCooldown, GetEffectiveDashCooldownTicks(mp));
+        return (mp.DomainCooldown, WeepBalance.Active.DomainCooldownTicks);
     }
 
-    private static int GetEffectiveDashCooldownTicks(NaughtPlayer mp)
+    private static ChrysosSecondaryCooldown GetDashSecondaryCooldown(Player player)
     {
-        NaughtBalanceProfile profile = WeepBalance.Active;
-        float mult = 1f;
-        if (mp.HasFleetingStep)
-            mult = MathF.Min(mult, profile.FleetingStepDashCdMult);
-        if (mp.HasMirageWeft)
-            mult = MathF.Min(mult, profile.MirageWeftDashCdMult);
+        NaughtBalanceProfile p = WeepBalance.Active;
+        if (player == null || !player.active)
+            return new ChrysosSecondaryCooldown(0, p.DashCooldownTicks, "RMB", p.DashMaxCharges, p.DashMaxCharges);
 
-        return Math.Max(1, (int)MathF.Round(profile.DashCooldownTicks * mult));
+        NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
+        int maxCd = mp.GetEffectiveDashCooldownTicks();
+        if (mp.DashRecastWindow > 0 && mp.DashCharges > 0)
+            return new ChrysosSecondaryCooldown(mp.DashRecastWindow, p.DashRecastWindowTicks, "RMB", mp.DashCharges, p.DashMaxCharges, IsRecastWindow: true);
+
+        if (mp.DashCooldown > 0 && mp.DashCharges <= 0)
+            return new ChrysosSecondaryCooldown(mp.DashCooldown, maxCd, "RMB", 0, p.DashMaxCharges);
+
+        return new ChrysosSecondaryCooldown(0, maxCd, "RMB", mp.DashCharges, p.DashMaxCharges);
     }
 
     private static ChrysosHudStatus GetHudStatus(Player player)
@@ -111,9 +117,11 @@ public class AcheronChrysosRegistration : ModSystem
 
         NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
         bool domainActive = IsDomainActiveFor(player);
+        int totalHold = WeepBalance.Active.DomainHoldDurationTicks;
+        int remHold = domainActive ? Math.Clamp(mp.DomainHoldTimer, 0, totalHold) : 0;
         return new ChrysosHudStatus(
-            RemainingTicks: domainActive ? 1 : 0,
-            TotalTicks: domainActive ? 1 : 0,
+            RemainingTicks: remHold,
+            TotalTicks: domainActive ? totalHold : 0,
             IsSummoned: domainActive,
             Stacks: mp.OverflowDream,
             MaxStacks: mp.CurrentMaxOverflowDream);
@@ -145,10 +153,18 @@ public class AcheronChrysosRegistration : ModSystem
 
         StringBuilder sb = new(256);
         sb.Append($"Overflow Dream: {mp.OverflowDream}/{mp.CurrentMaxOverflowDream}");
-        sb.Append($"\nNihility Domain [{domainKey}]: {(domainActive ? "Active" : "Inactive")}");
-        sb.Append(mp.DashCooldown > 0
-            ? $"\nFlash Step [RMB]: {mp.DashCooldown / 60f:0.0}s cooldown"
-            : "\nFlash Step [RMB]: Ready");
+        string domainState = domainActive
+            ? (mp.DomainHoldTimer > 0 ? $"Active ({mp.DomainHoldTimer / 60f:0.0}s)" : "Closing")
+            : (mp.DomainCooldown > 0 ? $"Cooldown ({mp.DomainCooldown / 60f:0.0}s)" : "Ready");
+        sb.Append($"\nNihility Domain [{domainKey}]: {domainState}");
+
+        int maxCharges = WeepBalance.Active.DashMaxCharges;
+        string dashState = mp.DashRecastWindow > 0 && mp.DashCharges > 0
+            ? $"{mp.DashCharges}/{maxCharges} charges (recast {mp.DashRecastWindow / 60f:0.0}s · CD {mp.DashCooldown / 60f:0.0}s)"
+            : (mp.DashCooldown > 0 && mp.DashCharges <= 0
+                ? $"0/{maxCharges} charges ({mp.DashCooldown / 60f:0.0}s cooldown)"
+                : $"{mp.DashCharges}/{maxCharges} charges Ready");
+        sb.Append($"\nFlash Step [RMB]: {dashState}");
 
         int clones = CountActiveClones(player);
         if (clones > 0)
@@ -164,7 +180,7 @@ public class AcheronChrysosRegistration : ModSystem
         }
         else if (mp.SlashedDream >= NaughtPlayer.MaxSlashedDream)
         {
-            sb.Append($"\n[c/FF5672:Primed] — Press [{ultKey}] inside Nihility Domain.");
+            sb.Append($"\n[c/FF5672:Primed] — Press [{ultKey}] (Full Domain for Void Echo, or bare Partial Domain).");
         }
 
         if (mp.IsEmancipatorCritActive)
@@ -190,8 +206,8 @@ public class AcheronChrysosRegistration : ModSystem
             return false;
 
         return Main.netMode == NetmodeID.SinglePlayer
-            ? NihilityDomainSystem.IsDomainActive
-            : DomainNet.CanCast(player.whoAmI);
+            ? NihilityDomainSystem.IsFullDomainActive
+            : DomainNet.IsFullActive(player.whoAmI);
     }
 
     internal static int CountActiveClones(Player player)

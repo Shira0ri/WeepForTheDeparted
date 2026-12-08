@@ -17,28 +17,31 @@ namespace WeepForTheDeparted.Common.Networking
 		{
 			internal uint Session, Revision, Start, WaveStart;
 			internal byte Phase, Wave;
+			internal bool IsPartial;
+			internal int HoldTicks;
 			internal Vector2 Origin, CloseCenter, WaveOrigin;
 			internal float StartRadius, WaveStartRadius;
 
+			internal float ActiveMaxRadius => IsPartial ? WeepBalance.Active.PartialDomainRadiusPx : MaxRadius;
 			internal Vector2 AudienceOrigin(int slot) => Phase == 3 && Main.player[slot] is { active: true } player
 				? player.Center : Phase == 3 ? CloseCenter : Origin;
 			internal float Progress => Phase == 3
-				? Math.Max(0f, MathF.Sqrt(StartRadius / MaxRadius) - Elapsed(Start, 150))
+				? Math.Max(0f, MathF.Sqrt(StartRadius / Math.Max(1f, ActiveMaxRadius)) - Elapsed(Start, 150))
 				: Phase == 1 ? Elapsed(Start, 300) : 1f;
 
 			internal float Radius => Phase switch
 			{
-				1 => Expand(Progress) * MaxRadius,
-				2 => MaxRadius,
-				3 => Progress * Progress * MaxRadius,
+				1 => Expand(Progress) * ActiveMaxRadius,
+				2 => ActiveMaxRadius,
+				3 => Progress * Progress * ActiveMaxRadius,
 				_ => 0f,
 			};
 
 			internal float WaveProgress => Wave == 3 ? 1f - Elapsed(WaveStart, 154) : Wave == 1 ? Elapsed(WaveStart, 180) : 1f;
 			internal float WaveRadius => Wave switch
 			{
-				1 => Expand(WaveProgress) * MaxRadius,
-				2 => MaxRadius,
+				1 => Expand(WaveProgress) * ActiveMaxRadius,
+				2 => ActiveMaxRadius,
 				3 => WaveStartRadius * WaveProgress * WaveProgress,
 				_ => 0f,
 			};
@@ -53,9 +56,16 @@ namespace WeepForTheDeparted.Common.Networking
 		private static float Expand(float t) => 1f - (1f - t) * (1f - t);
 		private static bool Eligible(Field field) => field != null && field.Phase != 0 && (field.Phase != 3 || field.Radius > 0f);
 		internal static bool IsActive(int slot) => Eligible(fields[slot]);
-		internal static bool CanCast(int slot) => fields[slot]?.Phase is 1 or 2;
-		internal static bool Contains(int slot, Vector2 position) => fields[slot] is { } field && Eligible(field)
-			&& Vector2.DistanceSquared(position, field.AudienceOrigin(slot)) <= field.Radius * field.Radius;
+		internal static bool IsFullActive(int slot) => Eligible(fields[slot]) && !fields[slot].IsPartial;
+		internal static bool CanCast(int slot) => fields[slot] is { IsPartial: false, Phase: 1 or 2 };
+		internal static bool Contains(int slot, Vector2 position)
+		{
+			if (fields[slot] is not { } field || !Eligible(field))
+				return false;
+			float radius = field.IsPartial ? field.WaveRadius : field.Radius;
+			return radius > 16f && Vector2.DistanceSquared(position, field.AudienceOrigin(slot)) <= radius * radius;
+		}
+		internal static bool ContainsFull(int slot, Vector2 position) => IsFullActive(slot) && Contains(slot, position);
 
 		internal static bool IsNearby(Vector2 listener, Vector2 origin) => Vector2.DistanceSquared(listener, origin) <= RangeSquared;
 
@@ -82,6 +92,9 @@ namespace WeepForTheDeparted.Common.Networking
 			if (field == null || !caster.MatchesSession(field.Session))
 				fields[slot] = field = new Field { Session = caster.NetworkSession };
 
+			if (field.IsPartial || field.Phase == 3)
+				return;
+
 			if (field.Phase is 1 or 2)
 			{
 				field.StartRadius = field.Radius;
@@ -91,6 +104,12 @@ namespace WeepForTheDeparted.Common.Networking
 			}
 			else
 			{
+				if (caster.DomainCooldown > 0)
+					return;
+
+				field.IsPartial = false;
+				field.HoldTicks = WeepBalance.Active.DomainHoldDurationTicks;
+				caster.DomainHoldTimer = field.HoldTicks;
 				field.Phase = 1;
 				field.StartRadius = 0f;
 				field.Origin = caster.Player.Center;
@@ -99,6 +118,59 @@ namespace WeepForTheDeparted.Common.Networking
 			}
 
 			field.Start = WeepNet.Tick;
+			Send(slot);
+		}
+
+		internal static bool BeginUlt(NaughtPlayer caster)
+		{
+			int slot = caster.Player.whoAmI;
+			caster.EnsureSession();
+			Field field = fields[slot];
+			if (field == null || !caster.MatchesSession(field.Session))
+				fields[slot] = field = new Field { Session = caster.NetworkSession };
+
+			if (!field.IsPartial && field.Phase is 1 or 2 or 3 && Eligible(field))
+			{
+				field.Phase = 2;
+				field.StartRadius = MaxRadius;
+				field.Start = WeepNet.Tick;
+				Send(slot);
+				return false;
+			}
+
+			field.IsPartial = true;
+			field.Phase = 2;
+			field.Wave = 0;
+			field.StartRadius = field.ActiveMaxRadius;
+			field.Origin = caster.Player.MountedCenter;
+			field.CloseCenter = field.Origin;
+			field.WaveOrigin = field.Origin;
+			field.Start = WeepNet.Tick;
+			Send(slot);
+			return true;
+		}
+
+		internal static void EndUlt(NaughtPlayer caster, bool isPartial)
+		{
+			int slot = caster.Player.whoAmI;
+			if (fields[slot] is not { Phase: > 0 } field || !caster.MatchesSession(field.Session))
+				return;
+
+			if (isPartial || field.IsPartial)
+			{
+				field.Phase = field.Wave = 0;
+				field.IsPartial = false;
+				field.Start = field.WaveStart = WeepNet.Tick;
+				Send(slot);
+				return;
+			}
+
+			field.Wave = 0;
+			field.StartRadius = MaxRadius;
+			field.Phase = 3;
+			field.CloseCenter = caster.Player.Center;
+			field.Start = WeepNet.Tick;
+			SendCue(caster, 2, field.CloseCenter);
 			Send(slot);
 		}
 
@@ -190,7 +262,24 @@ namespace WeepForTheDeparted.Common.Networking
 				if (field.Phase == 1 && field.Progress >= 1f)
 				{
 					field.Phase = 2;
+					field.HoldTicks = WeepBalance.Active.DomainHoldDurationTicks;
+					caster.DomainHoldTimer = field.HoldTicks;
 					changed = true;
+				}
+				else if (field.Phase == 2 && !field.IsPartial && !caster.IsInUltimate)
+				{
+					if (field.HoldTicks > 0)
+						field.HoldTicks--;
+					caster.DomainHoldTimer = field.HoldTicks;
+					if (field.HoldTicks <= 0)
+					{
+						field.StartRadius = MaxRadius;
+						field.Phase = 3;
+						field.CloseCenter = caster.Player.Center;
+						field.Start = WeepNet.Tick;
+						SendCue(caster, 2, field.CloseCenter);
+						changed = true;
+					}
 				}
 				else if (field.Phase == 3)
 				{
@@ -198,7 +287,9 @@ namespace WeepForTheDeparted.Common.Networking
 					if (field.Progress <= 0f)
 					{
 						field.Phase = field.Wave = 0;
+						field.IsPartial = false;
 						SendCue(caster, 3, field.CloseCenter);
+						caster.DetonateDomainEchoAndStartCooldown();
 						changed = true;
 					}
 					changed |= WeepNet.Tick % 15 == 0;
@@ -218,61 +309,5 @@ namespace WeepForTheDeparted.Common.Networking
 				if (changed) Send(i);
 			}
 		}
-
-		internal static void Send(int slot, int toWho = -1)
-		{
-			if (fields[slot] is not { } field)
-				return;
-
-			using ModPacket packet = WeepNet.Packet(WeepPacketType.DomainState);
-			packet.Write((byte)slot);
-			packet.Write(field.Session);
-			packet.Write(++field.Revision);
-			packet.Write(WeepNet.Tick);
-			packet.Write(field.Phase);
-			packet.Write(field.Start);
-			packet.WriteVector(field.Origin);
-			packet.WriteVector(field.CloseCenter);
-			packet.Write(field.StartRadius);
-			packet.Write(field.Wave);
-			packet.Write(field.WaveStart);
-			packet.WriteVector(field.WaveOrigin);
-			packet.Write(field.WaveStartRadius);
-			packet.Send(toWho);
-		}
-
-		internal static void Receive(BinaryReader reader)
-		{
-			byte slot = reader.ReadByte();
-			uint session = reader.ReadUInt32(), revision = reader.ReadUInt32(), tick = reader.ReadUInt32();
-			Field field = new()
-			{
-				Session = session,
-				Revision = revision,
-				Phase = reader.ReadByte(),
-				Start = LocalStart(reader.ReadUInt32(), tick),
-				Origin = reader.ReadFiniteVector(),
-				CloseCenter = reader.ReadFiniteVector(),
-				StartRadius = reader.ReadSingle(),
-				Wave = reader.ReadByte(),
-				WaveStart = LocalStart(reader.ReadUInt32(), tick),
-				WaveOrigin = reader.ReadFiniteVector(),
-				WaveStartRadius = reader.ReadSingle(),
-			};
-
-			if (!WeepNet.Complete(reader) || slot >= Main.maxPlayers || session == 0 || field.Phase > 3 || field.Wave > 3
-				|| !ValidRadius(field.StartRadius) || !ValidRadius(field.WaveStartRadius))
-				return;
-
-			Field previous = fields[slot];
-			if (previous != null && (previous.Session == session ? !WeepNet.Newer(revision, previous.Revision)
-				: !WeepNet.Newer(session, previous.Session)))
-				return;
-
-			fields[slot] = field;
-		}
-
-		private static bool ValidRadius(float value) => float.IsFinite(value) && value >= 0f && value <= MaxRadius;
-		private static uint LocalStart(uint start, uint tick) => unchecked(WeepNet.Tick - Math.Min(tick - start, 3600u));
 	}
 }

@@ -36,6 +36,6 @@ namespace WeepForTheDeparted.Common.Visuals
 		public override void Deactivate(params object[] args) => _isActive = false;
 		public override void Reset() { _isActive = false; _opacity = 0f; }
 		public override bool IsActive() => _isActive || _opacity > 0.001f;
-		public override float GetCloudAlpha() => DomainNet.ViewportInside(NihilityDomainSystem.DomainRevealOrigin) ? 1f - _opacity : 1f;
+		public override float GetCloudAlpha() => !NihilityDomainSystem.IsPartialDomain && DomainNet.ViewportInside(NihilityDomainSystem.DomainRevealOrigin) ? 1f - _opacity : 1f;
 	}
 }

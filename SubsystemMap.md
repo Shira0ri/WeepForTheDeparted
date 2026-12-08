@@ -6,7 +6,7 @@
 | Mod Entry & Balance | `WeepForTheDeparted.cs`, `Common/NaughtBalanceProfile.cs`, `Common/WeepBalance.cs`, `Common/WeepCompatibility.cs`, `Common/Configs/WeepConfig.cs` | `WeepBalance` profiles/stage tables, `ApplyProportionalDrBypass`, `WeepConfig` |
 | Progression Bridge | `Common/Systems/NihilityProgression.cs` | `AcheronHeirKey`, Charm/Eidolon unlocks, `GetScaledBaseDamage`, `GetScaledBonusCrit` |
 | Weapon & Debug Items | `Content/Items/Weapons/Naught.cs`, `Content/Items/Debug/NihilityDebugItem.cs` | True Melee item, `ChrysosLedgerSystem.ApplyScaledBaseDamage`, LMB/RMB dispatch |
-| Player State & Combat | `Common/Players/NaughtPlayer*.cs`, `Common/Players/NihilityDebugPlayer.cs` | `IsNaughtHeld` / `IsNaughtActive` stow equivalence, `StrikeNPC`, Charm procs, loadout sync |
+| Player State & Combat | `Common/Players/NaughtPlayer*.cs`, `Common/Players/NihilityDebugPlayer.cs` | `IsNaughtHeld` / `IsNaughtActive` stow equivalence, 3-charge Flash Step, Domain Echo/aura, `StrikeNPC`, Charm procs |
 | Crimson Knots & Debuffs | `Common/GlobalNPCs/CrimsonKnotGlobalNPC*.cs`, `Common/Systems/CrimsonKnotSystem.cs`, `Common/Systems/AttributedNpcDebuffSystem.cs` | Knot pools, `GetAbyssGripVulnerability`, Withered River DR bypass, debuff attribution |
 | Buff Mirrors & Debuffs | `Content/Buffs/*.cs` | `ChrysosBuffMirrorHelper`-backed player buffs, NPC debuff definitions |
 | Combo, Dash & Clones | `Content/Projectiles/NaughtHeldSwing*.cs`, `NaughtSlashVisual.cs`, `NaughtDash*.cs`, `NaughtClone*.cs`, `NaughtCycleSlash*.cs`, `NaughtExWave.cs` | Odachi beats, Flash Step, clone cycles, EX waves |

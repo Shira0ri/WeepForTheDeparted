@@ -171,6 +171,8 @@ namespace WeepForTheDeparted.Common.Players
 
 			if (!nativeProjectileHit && applyHitModifiers && WeepCompatibility.IsNaughtDamageClass(damageType))
 				TryApplyTideHitDebuffs(target);
+			if (!nativeProjectileHit && WeepCompatibility.IsNaughtDamageClass(damageType))
+				RecordDomainEchoDamage(target, damageDone);
 
 			bool previousDispatch = CritFeedbackSystem.DispatchingWeepHit;
 			CritFeedbackSystem.DispatchingWeepHit = Main.dedServ;

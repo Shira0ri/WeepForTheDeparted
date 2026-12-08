@@ -42,6 +42,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 		public bool IsMarionetteIndefinite = false;
 		public bool SuppressCycleOnKill = false;
 		public bool SyncDissipating = false;
+		public bool AwaitingChainEnd = false;
 
 		private int syncDissipateTimer = 0;
 		private const int SyncDissipateDuration = 18;
@@ -112,7 +113,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			writer.Write(CycleId);
 			writer.Write(Age);
 			writer.Write((byte)((poseCaptured ? 1 : 0) | (SuppressCycleOnKill ? 2 : 0) | (IsMarionetteIndefinite ? 4 : 0)
-				| (SyncDissipating ? 8 : 0) | (CrucibleHasBurningTarget ? 16 : 0)));
+				| (SyncDissipating ? 8 : 0) | (CrucibleHasBurningTarget ? 16 : 0) | (AwaitingChainEnd ? 32 : 0)));
 			writer.Write((sbyte)snapshotDirection);
 			writer.Write((sbyte)snapshotGravDir);
 			writer.WriteVector(snapshotDrawOffset);
@@ -145,7 +146,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				throw new InvalidDataException();
 			replicaTethers.Clear();
 			for (int i = 0; i < count; i++) replicaTethers.Add(WeepNpcRef.Read(reader));
-			if (!accepted || age < 0 || flags > 31 || facing is not (-1 or 1) || gravity is not (-1 or 1)
+			if (!accepted || age < 0 || flags > 63 || facing is not (-1 or 1) || gravity is not (-1 or 1)
 				|| !float.IsFinite(rotation) || dissipate > SyncDissipateDuration || cross > SyncCrossSlashDuration)
 				return;
 
@@ -157,6 +158,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			IsMarionetteIndefinite = (flags & 4) != 0;
 			SyncDissipating = (flags & 8) != 0;
 			CrucibleHasBurningTarget = (flags & 16) != 0;
+			AwaitingChainEnd = (flags & 32) != 0;
 			snapshotDirection = facing;
 			snapshotGravDir = gravity;
 			snapshotDrawOffset = offset;
@@ -190,6 +192,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 		{
 			if (Owner == null || !Owner.active || Owner.dead || Owner.ghost)
 			{
+				AwaitingChainEnd = false;
 				if (IsMarionetteIndefinite)
 				{
 					SuppressCycleOnKill = true;
@@ -240,12 +243,17 @@ namespace WeepForTheDeparted.Content.Projectiles
 			var naughtPlayer = Owner?.GetModPlayer<NaughtPlayer>();
 			if (naughtPlayer != null)
 			{
-				// Synchronized Execution: suspend clone lifetime decay while SlashedDreamUltimate is active
-				if (naughtPlayer.IsInUltimate && !IsMarionetteIndefinite && !SyncDissipating)
+				// Synchronized Execution / Flash Step recast window: hold clone expiry until chain ends or Ult finishes
+				if ((naughtPlayer.IsInUltimate || AwaitingChainEnd) && !IsMarionetteIndefinite && !SyncDissipating)
 				{
-					Projectile.timeLeft++;
-					if (Projectile.timeLeft < 2)
-						Projectile.timeLeft = 2;
+					if (AwaitingChainEnd)
+						Projectile.timeLeft = Math.Max(Projectile.timeLeft + 1, WeepBalance.Active.CloneExpiryDelayTicks);
+					else
+					{
+						Projectile.timeLeft++;
+						if (Projectile.timeLeft < 2)
+							Projectile.timeLeft = 2;
+					}
 				}
 
 				if (!WeepNet.Authority)

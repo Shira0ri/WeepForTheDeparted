@@ -42,7 +42,7 @@ namespace WeepForTheDeparted.Common.Networking
 				r.ReadUInt16(), r.ReadUInt16(), r.ReadByte(), r.ReadByte(), r.ReadFiniteVector(), r.ReadSingle(), r.ReadSingle(),
 				r.ReadFiniteVector(), r.ReadSingle(), r.ReadSingle());
 			if (!WeepNet.Complete(r) || state.Slot >= Main.maxPlayers || state.Session == 0 || state.Cast == 0
-				|| state.Phase > 4 || state.Stage > 4 || state.Facing is not (-1 or 1) || state.SwingType > 3 || state.Flags > 3
+				|| state.Phase > 4 || state.Stage > 4 || state.Facing is not (-1 or 1) || state.SwingType > 3 || state.Flags > 7
 				|| state.Timer > 1200 || state.SwingTimer > 120 || state.SwingDuration > 120 || state.SheathTimer > 250 || state.Hitstop > 30
 				|| !float.IsFinite(state.StageZ) || !float.IsFinite(state.StageLean) || !float.IsFinite(state.SheathZ) || !float.IsFinite(state.SheathLean)
 				|| (state.Phase == 0 ? state.Identity != -1 || state.Owner != 0 || state.Type != 0 || state.Generation != 0

@@ -19,15 +19,22 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private bool musicStartedForAudience;
 
 		private byte NetPhase => isSheathing ? (byte)4 : isSwinging ? (byte)3 : Timer >= UnsheathDuration ? (byte)2 : (byte)1;
-		private byte NetFlags => (byte)((sheathClickDone ? 1 : 0) | (sheathDamageDone ? 2 : 0));
+		private byte NetFlags => (byte)((sheathClickDone ? 1 : 0) | (sheathDamageDone ? 2 : 0) | (IsPartialDomain ? 4 : 0));
 
-		internal override void WriteState(BinaryWriter writer) => writer.Write(CastId == 0 ? CasterProjectile.Generation(Projectile) : CastId);
+		internal override void WriteState(BinaryWriter writer)
+		{
+			writer.Write(CastId == 0 ? CasterProjectile.Generation(Projectile) : CastId);
+			writer.Write((byte)(IsPartialDomain ? 1 : 0));
+		}
 
 		internal override void ReadState(BinaryReader reader, bool accepted)
 		{
 			uint cast = reader.ReadUInt32();
+			byte partial = reader.ReadByte();
 			if (accepted && CastId == 0 && cast != 0)
 				CastId = cast;
+			if (accepted && partial <= 1)
+				IsPartialDomain = partial == 1;
 		}
 
 		internal void Publish(int toWho = -1, bool ended = false)
@@ -110,6 +117,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				remainingSlashingTime = state.SlashingRemaining;
 				sheathClickDone = (state.Flags & 1) != 0;
 				sheathDamageDone = (state.Flags & 2) != 0;
+				IsPartialDomain = (state.Flags & 4) != 0;
 				stageStartPos3D = new(state.StageXY.X, state.StageXY.Y, state.StageZ);
 				stageStartLean = state.StageLean;
 				sheathStartPos3D = new(state.SheathXY.X, state.SheathXY.Y, state.SheathZ);

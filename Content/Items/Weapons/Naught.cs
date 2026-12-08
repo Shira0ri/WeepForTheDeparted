@@ -49,10 +49,7 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 			if (player.altFunctionUse == 2)
 			{
 				var naughtPlayer = player.GetModPlayer<NaughtPlayer>();
-				if (naughtPlayer.DashCooldown > 0)
-					return false;
-
-				return CasterProjectile.Find<NaughtDash>(player.whoAmI) == null;
+				return naughtPlayer.CanCastFlashStep();
 			}
 
 			return CasterProjectile.Find<NaughtHeldSwing>(player.whoAmI) == null
@@ -141,8 +138,9 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 				"  2. Downward Cross-Slash\n" +
 				"  3. Rising Reverse Sweep\n" +
 				"  4. Overhead Helm Splitter (Finisher Cleave)\n" +
-				"[Right-Click]: Flash Step Dash\n" +
-				"  Dashes forward with invulnerability, leaving a 9-second decoy shadow clone at your origin.")
+				"[Right-Click]: Flash Step Dash (3 Charges)\n" +
+				"  Slices enemies along your path (0.75x/1.00x/1.35x) and leaves Shadow Clones.\n" +
+				"  2s after spending all 3 charges or the 5.25s recast window, clones fire 1/2/4 Cycle Slashes.")
 			{
 				OverrideColor = new Color(185, 125, 255)
 			};
@@ -158,9 +156,8 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 
 			var ledgerLine = new TooltipLine(Mod, "NihilityLedgerHint",
 				"[Special Controls]:\n" +
-				"  [C]: Toggle Nihility Domain\n" +
-				"  [V]: Unleash Slashed Dream Cries in Red (When 9/9)\n" +
-				"  Click Slashed Dream HUD or Ledger Keybind: Open Chrysos Ledger (Inscriptions & Eidolons)")
+				"  [C]: Unleash Nihility Domain (9s field · 12% Void Echo on close · 18s CD)\n" +
+				"  [V]: Unleash Slashed Dream Cries in Red (When 9/9; Partial Domain outside [C])")
 			{
 				OverrideColor = new Color(255, 140, 160)
 			};

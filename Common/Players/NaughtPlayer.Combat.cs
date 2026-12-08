@@ -233,6 +233,7 @@ namespace WeepForTheDeparted.Common.Players
 			if (item.type == ModContent.ItemType<Naught>())
 			{
 				TryApplyTideHitDebuffs(target);
+				RecordDomainEchoDamage(target, damageDone);
 			}
 		}
 
@@ -243,6 +244,7 @@ namespace WeepForTheDeparted.Common.Players
 			if (proj.ModProjectile?.Mod == Mod && WeepCompatibility.IsNaughtDamageClass(proj.DamageType))
 			{
 				TryApplyTideHitDebuffs(target);
+				RecordDomainEchoDamage(target, damageDone);
 			}
 		}
 

@@ -42,22 +42,31 @@ internal static partial class AcheronLedgerBuilder
                 Name = "Flash Step & Shadow Clones",
                 Badge = "RMB",
                 Kind = ChrysosLedgerTraceKind.Kit,
-                GetKeybindOrCost = static () => $"RMB · {WeepBalance.Active.DashCooldownTicks / 60f:0.0}s Base CD",
+                GetKeybindOrCost = static () => $"RMB · {WeepBalance.Active.DashMaxCharges} Charges · {WeepBalance.Active.DashCooldownTicks / 60f:0.0}s CD",
                 RelatedEidolons = new[] { "E5", "E6" },
                 GetDescription = static _ =>
                 {
                     NaughtBalanceProfile b = WeepBalance.Active;
                     int cyclePct = AcheronCharmsCatalog.ToPercent(b.CycleSlashDamageMult);
                     int e5Pct = AcheronCharmsCatalog.ToPercent(b.E5CycleSlashDamageMult);
+                    int d1 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[0]);
+                    int d2 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[1]);
+                    int d3 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[2]);
+                    string recastWin = AcheronCharmsCatalog.FormatSeconds(b.DashRecastWindowTicks);
+                    string fuseSec = AcheronCharmsCatalog.FormatSeconds(b.CloneExpiryDelayTicks);
+                    string cdSec = AcheronCharmsCatalog.FormatSeconds(b.DashCooldownTicks);
                     return
-                        $"Blink forward ({RT.Num($"{b.DashMinDistPx / 16f:0.0}-{b.DashMaxDistPx / 16f:0.0} tiles")}) with brief invulnerability, leaving a {RT.Num("9s")} decoy {RT.Keyword("Shadow Clone")} at your origin (up to {RT.Num(b.BasekitMaxClones.ToString())} active).\n\n" +
-                        $"When a clone expires, it executes a {RT.Num("4")}-slash {RT.Keyword("Cycle Volley")} dealing {RT.Num($"{cyclePct}%")} True Melee DMG ({RT.Num($"{e5Pct}%")} at E5) and granting {RT.Num("+1 Slashed Dream")} & {RT.Num("+1 Crimson Knot")}.";
+                        $"Blink forward ({RT.Num($"{b.DashMinDistPx / 16f:0.0}-{b.DashMaxDistPx / 16f:0.0} tiles")}) up to {RT.Num(b.DashMaxCharges.ToString())} times ({RT.Num("0.25s")} recast CD, {RT.Num($"{recastWin}s")} window, {RT.Num($"{cdSec}s")} CD from last charge).\n\n" +
+                        $"Each dash slices enemies along your path ({RT.Num($"{d1}%/{d2}%/{d3}%")} True Melee DMG) and leaves a {RT.Keyword("Shadow Clone")}. " +
+                        $"{RT.Num($"{fuseSec}s")} after the 3rd charge or recast expiry, clones fire {RT.Num("1/2/4")} {RT.Keyword("Cycle Slashes")} ({RT.Num($"{cyclePct}%")} DMG, {RT.Num($"{e5Pct}%")} at E5) and grant {RT.Num("+1 Slashed Dream")} & {RT.Num("+1 Crimson Knot")}.";
                 },
                 GetLiveStatus = static p =>
                 {
                     NaughtPlayer mp = p.GetModPlayer<NaughtPlayer>();
                     int clones = AcheronChrysosRegistration.CountActiveClones(p);
-                    string cd = mp.DashCooldown > 0 ? $"CD {mp.DashCooldown / 60f:0.0}s" : "Ready";
+                    string cd = mp.DashRecastWindow > 0 && mp.DashCharges > 0
+                        ? $"Recast {mp.DashRecastWindow / 60f:0.0}s ({mp.DashCharges}/3)"
+                        : (mp.DashCooldown > 0 && mp.DashCharges <= 0 ? $"CD {mp.DashCooldown / 60f:0.0}s" : "Ready (3/3)");
                     return $"Flash Step: {cd} · Active Clones: {clones}";
                 }
             },
@@ -101,7 +110,8 @@ internal static partial class AcheronLedgerBuilder
                     string ultKey = RT.ResolveKeybind(ChrysosKeybindSystem.UltKeybind, "V");
                     string domKey = RT.ResolveKeybind(ChrysosKeybindSystem.SkillKeybind, "C");
                     return
-                        $"Requires {RT.Num("9")} {RT.Keyword("Slashed Dream")} and an active {RT.Keyword("Nihility Domain")} ([{domKey}]). Press [{ultKey}] to freeze time and unleash 3 {RT.Keyword("Rainblade")} strikes followed by {RT.Keyword("Stygian Resurge")}.\n\n" +
+                        $"Requires {RT.Num("9")} {RT.Keyword("Slashed Dream")}. Press [{ultKey}] anywhere to freeze time and unleash 3 {RT.Keyword("Rainblade")} strikes followed by {RT.Keyword("Stygian Resurge")}.\n\n" +
+                        $"Outside [{domKey}] {RT.Keyword("Nihility Domain")}, unfolds a circular half-screen {RT.Keyword("Partial Domain")} (grants E4 inside circle, without Domain CD or Void Echo). Cast inside or during Domain closing to extend the full Domain for the Ultimate.\n\n" +
                         $"Rainblade: {RT.Num($"{b.RainbladeBaseMult:0.00}x")} (+{RT.Num($"{b.RainbladeKnotMult:0.00}x")}/knot). " +
                         $"Stygian Resurge: {RT.Num($"{b.ResurgeBaseMult:0.00}x")} (+{RT.Num($"{b.ResurgeKnotMult:0.00}x")}/knot), detonating all Crimson Knots and refunding {RT.Keyword("Overflow Dream")}.";
                 },
@@ -111,7 +121,7 @@ internal static partial class AcheronLedgerBuilder
                     if (mp.UltimateRecastCooldown > 0)
                         return $"Recast Cooldown: {mp.UltimateRecastCooldown / 60f:0.0}s";
                     if (mp.SlashedDream >= NaughtPlayer.MaxSlashedDream)
-                        return AcheronChrysosRegistration.IsDomainActiveFor(p) ? "Ready to Cast" : "Primed (Activate Domain)";
+                        return AcheronChrysosRegistration.IsDomainActiveFor(p) ? "Ready (Full Domain)" : "Ready (Partial Domain)";
                     return $"Charging: {mp.SlashedDream}/{NaughtPlayer.MaxSlashedDream}";
                 }
             },
@@ -124,17 +134,24 @@ internal static partial class AcheronLedgerBuilder
                 GetKeybindOrCost = static () =>
                 {
                     string key = RT.ResolveKeybind(ChrysosKeybindSystem.SkillKeybind, "C");
-                    return $"[{key}] · Toggle Horizon Field";
+                    return $"[{key}] · 9s Field · 18s CD";
                 },
                 RelatedEidolons = new[] { "E4" },
                 GetDescription = static _ =>
                 {
                     string domKey = RT.ResolveKeybind(ChrysosKeybindSystem.SkillKeybind, "C");
+                    int echoPct = AcheronCharmsCatalog.ToPercent(WeepBalance.Active.DomainEchoRatio);
                     return
-                        $"Press [{domKey}] while {RT.Keyword("Naught")} is active to unfurl or collapse the {RT.Keyword("Nihility Domain")}, eclipsing the sky in crimson-black void.\n\n" +
-                        $"Unlocks casting {RT.Keyword("Slashed Dream Cries in Red")} while active and empowers Ultimate strikes against enemies inside the horizon with {RT.Keyword("E4 (Shrine in Flame)")}.";
+                        $"Press [{domKey}] while {RT.Keyword("Naught")} is active to unfurl {RT.Keyword("Nihility Domain")} for {RT.Num("9s")} (extended for the full duration of Ultimate; {RT.Num("18s")} CD starts once closing finishes).\n\n" +
+                        $"Inflicts a unique Nihility debuff (excluded from Dream harvest) and records Naught damage inside the horizon, detonating {RT.Num($"{echoPct}%")} as {RT.Keyword("Void Echo")} True Damage when the Domain closes.";
                 },
-                GetLiveStatus = static p => AcheronChrysosRegistration.IsDomainActiveFor(p) ? "Domain Active" : "Domain Inactive"
+                GetLiveStatus = static p =>
+                {
+                    NaughtPlayer mp = p.GetModPlayer<NaughtPlayer>();
+                    if (AcheronChrysosRegistration.IsDomainActiveFor(p))
+                        return mp.DomainHoldTimer > 0 ? $"Active ({mp.DomainHoldTimer / 60f:0.0}s)" : "Closing";
+                    return mp.DomainCooldown > 0 ? $"Cooldown ({mp.DomainCooldown / 60f:0.0}s)" : "Ready";
+                }
             }
         };
     }

@@ -32,8 +32,7 @@ namespace WeepForTheDeparted.Common.Players
 				return;
 
 			if (ultimate && !IsInUltimate && IsNaughtActive && !IsNaughtHeld
-				&& SlashedDream >= MaxSlashedDream && UltimateRecastCooldown <= 0
-				&& DomainNet.CanCast(Player.whoAmI))
+				&& SlashedDream >= MaxSlashedDream && UltimateRecastCooldown <= 0)
 			{
 				ultLockedSlot = TrySelectNaughtHotbarSlot();
 			}
@@ -64,8 +63,7 @@ namespace WeepForTheDeparted.Common.Players
 			packet.WriteVector(aim);
 			packet.Send();
 			lastSentTick = WeepNet.Tick;
-			if ((edges & 8) != 0 && DashCooldown <= 0 && dashPreview == null && !IsInUltimate && !Player.noItems && !Player.CCed
-				&& IsNaughtHeld && CasterProjectile.Find<NaughtDash>(Player.whoAmI) == null)
+			if ((edges & 8) != 0 && CanCastFlashStep() && dashPreview == null && !Player.noItems && !Player.CCed && IsNaughtHeld)
 			{
 				var path = NaughtDash.FindPath(Player, aim);
 				dashPreview = (inputSequence, WeepNet.Tick, Player.position, path.End, path.Direction);
@@ -136,12 +134,12 @@ namespace WeepForTheDeparted.Common.Players
 
 			NaughtHeldSwing swing = CasterProjectile.Find<NaughtHeldSwing>(Player.whoAmI);
 			Vector2 direction = (acceptedAim - Player.MountedCenter).SafeNormalize(Vector2.UnitX * Player.direction);
-			if ((buttons & 8) != 0 && DashCooldown <= 0)
+			if ((buttons & 8) != 0 && CanCastFlashStep())
 			{
 				swing?.Projectile.Kill();
 				int spawn = CasterProjectile.Spawn(Player.GetSource_ItemUse(Player.HeldItem), Player.MountedCenter, direction,
 					ModContent.ProjectileType<NaughtDash>(), 0, 0f, Player.whoAmI);
-				if (spawn < Main.maxProjectiles) DashCooldown = 1;
+				if (spawn < Main.maxProjectiles) DashRecastCooldown = Math.Max(DashRecastCooldown, 1);
 				else PublishState(Player.whoAmI, force: true);
 			}
 			else if ((buttons & 4) != 0 && swing == null)
@@ -173,6 +171,7 @@ namespace WeepForTheDeparted.Common.Players
 			Timer(DashCooldown), Timer(UltimateRecastCooldown), Timer(FleetingStepDreamCooldown),
 			Timer(VoidPhasingTimer), Timer(VoidPhasingCooldown), Timer(StillWaterFocusTimer), Timer(ThunderCoreBuffTimer),
 			Timer(EmancipatorCritBuffTimer), Timer(SiphonMoveSpeedTimer), Timer(e2CombatActivityTimer), Timer(e2PassiveDreamTimer),
+			Timer(DashRecastCooldown), Timer(DashRecastWindow), Timer(DomainCooldown), Timer(DomainHoldTimer),
 		];
 
 		private static ushort Timer(int value) => (ushort)Math.Clamp(value, 0, ushort.MaxValue);
@@ -183,7 +182,7 @@ namespace WeepForTheDeparted.Common.Players
 			uint tick = WeepNet.Tick;
 			Loadout loadout = CaptureLoadout();
 			byte[] state = [(byte)((Player.active ? 1 : 0) | (IsInUltimate ? 2 : 0) | (DomainNet.IsActive(Player.whoAmI) ? 4 : 0)),
-				loadout.Soul, loadout.Tide, loadout.Ruin, (byte)SlashedDream, (byte)OverflowDream];
+				loadout.Soul, loadout.Tide, loadout.Ruin, (byte)SlashedDream, (byte)OverflowDream, (byte)Math.Clamp(DashCharges, 0, 10)];
 			ushort[] timers = CaptureTimers();
 			bool dirty = lastState == null || !state.AsSpan().SequenceEqual(lastState);
 			bool ticking = false;
@@ -224,11 +223,11 @@ namespace WeepForTheDeparted.Common.Players
 			uint inputAck = r.ReadUInt32();
 			byte flags = r.ReadByte();
 			Loadout loadout = Loadout.Read(r);
-			byte dream = r.ReadByte(), overflow = r.ReadByte();
-			Span<ushort> timers = stackalloc ushort[11];
+			byte dream = r.ReadByte(), overflow = r.ReadByte(), dashCharges = r.ReadByte();
+			Span<ushort> timers = stackalloc ushort[15];
 			for (int i = 0; i < timers.Length; i++) timers[i] = r.ReadUInt16();
 
-			if (!WeepNet.Complete(r) || naught == null || flags > 7 || !loadout.Valid || dream > 9 || overflow > 5
+			if (!WeepNet.Complete(r) || naught == null || flags > 7 || !loadout.Valid || dream > 9 || overflow > 5 || dashCharges > 10
 				|| (naught.NetworkSession == session ? !WeepNet.Newer(revision, naught.stateRevision)
 					: naught.NetworkSession != 0 && !WeepNet.Newer(session, naught.NetworkSession)))
 				return;
@@ -242,6 +241,7 @@ namespace WeepForTheDeparted.Common.Players
 			naught.ApplyLoadout(loadout);
 			naught.SlashedDream = dream;
 			naught.OverflowDream = overflow;
+			naught.DashCharges = dashCharges;
 			naught.DashCooldown = timers[0];
 			if (naught.dashPreview is { } preview && timers[0] == 0
 				&& (inputAck == preview.Sequence || WeepNet.Newer(inputAck, preview.Sequence)))
@@ -260,13 +260,21 @@ namespace WeepForTheDeparted.Common.Players
 			naught.SiphonMoveSpeedTimer = timers[8];
 			naught.e2CombatActivityTimer = timers[9];
 			naught.e2PassiveDreamTimer = timers[10];
+			naught.DashRecastCooldown = timers[11];
+			naught.DashRecastWindow = timers[12];
+			naught.DomainCooldown = timers[13];
+			naught.DomainHoldTimer = timers[14];
 			if (!Main.dedServ && justFilled && naught.Player.whoAmI == Main.myPlayer)
 				Terraria.Audio.SoundEngine.PlaySound(SoundID.Item4 with { Volume = 0.85f, Pitch = 0.15f }, naught.Player.Center);
 		}
 
 		private void TickReplicaTimers()
 		{
+			if (DashRecastCooldown > 0) DashRecastCooldown--;
+			if (DashRecastWindow > 0) DashRecastWindow--;
 			if (DashCooldown > 0) DashCooldown--;
+			if (DomainCooldown > 0 && !IsInUltimate && !DomainNet.IsFullActive(Player.whoAmI)) DomainCooldown--;
+			if (DomainHoldTimer > 0 && !IsInUltimate) DomainHoldTimer--;
 			if (UltimateRecastCooldown > 0) UltimateRecastCooldown--;
 			if (FleetingStepDreamCooldown > 0) FleetingStepDreamCooldown--;
 			if (VoidPhasingTimer > 0) VoidPhasingTimer--;

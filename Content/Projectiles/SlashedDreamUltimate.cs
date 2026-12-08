@@ -95,6 +95,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 		public Vector2 UltOrigin { get; private set; }
 		public Vector2 SafeFrameOrigin { get; private set; }
 		public int LockedFacingDir { get; private set; } = 1;
+		public bool IsPartialDomain { get; set; } = false;
 
 		public UltCoord3D PlayerPos3D { get; private set; } = UltCoord3D.Zero;
 		public UltCoord3D PlayerVel3D { get; private set; } = UltCoord3D.Zero;

@@ -21,6 +21,12 @@ namespace WeepForTheDeparted.Common.Players
 			ClearPendingCycleVolley();
 			LastCloneCycleFrame = -1;
 			DashCooldown = 0;
+			DashCharges = WeepBalance.Active.DashMaxCharges;
+			DashRecastCooldown = 0;
+			DashRecastWindow = 0;
+			DomainCooldown = 0;
+			DomainHoldTimer = 0;
+			domainEchoDamage.Clear();
 			UltimateRecastCooldown = 0;
 			FleetingStepDreamCooldown = 0;
 			ThunderCoreBuffTimer = 0;
@@ -69,6 +75,10 @@ namespace WeepForTheDeparted.Common.Players
 
 		public override void UpdateDead()
 		{
+			if (Main.netMode == NetmodeID.SinglePlayer && !IsInUltimate && Visuals.NihilityDomainSystem.IsDomainActive)
+				Visuals.NihilityDomainSystem.DeactivateDomain();
+			domainEchoDamage.Clear();
+			DomainHoldTimer = 0;
 			ultLockedSlot = -1;
 			ResetUltVisualAndCameraState(immediateCamera: true);
 		}
@@ -83,6 +93,12 @@ namespace WeepForTheDeparted.Common.Players
 			FleetingStepSlowTimer = 0;
 			ClearPendingThunderBarrage();
 			ClearPendingCycleVolley();
+			DashCharges = WeepBalance.Active.DashMaxCharges;
+			DashRecastCooldown = 0;
+			DashRecastWindow = 0;
+			DomainCooldown = 0;
+			DomainHoldTimer = 0;
+			domainEchoDamage.Clear();
 			ultLockedSlot = -1;
 			ResetUltVisualAndCameraState(immediateCamera: true);
 			selfDebuffCooldowns.Clear();

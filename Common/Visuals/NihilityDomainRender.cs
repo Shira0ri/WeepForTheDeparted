@@ -48,8 +48,8 @@ namespace WeepForTheDeparted.Common.Visuals
 			Vector2 screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
 			Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
 
-			// Wave 1: Domain Activation Reveal & Reverse Closing Wave
-			bool revealActive = NihilityDomainSystem.DomainRevealActive || NihilityDomainSystem.DomainClosingActive;
+			// Wave 1: Domain Activation Reveal & Reverse Closing Wave (or Partial Domain circle)
+			bool revealActive = NihilityDomainSystem.DomainRevealActive || NihilityDomainSystem.DomainClosingActive || NihilityDomainSystem.IsPartialDomain;
 			var (revealUV, revealRadiusNorm) = NihilityDomainSystem.ProjectMask(NihilityDomainSystem.DomainRevealOrigin,
 				NihilityDomainSystem.DomainRevealRadius, Main.screenPosition, screenSize, matrix);
 			var audience = AudienceMask(Main.screenPosition, screenSize, matrix);
@@ -76,7 +76,8 @@ namespace WeepForTheDeparted.Common.Visuals
 			Vector2 screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
 
 			// Wave 2: Ultimate Terrain Darkening Wave (expands on unsheath, contracts on sheath to restore terrain)
-			bool ultWaveActive = (NihilityDomainSystem.UltWaveActive && NihilityDomainSystem.UltWaveProgress < 0.98f)
+			bool ultWaveActive = NihilityDomainSystem.IsPartialDomain
+				|| (NihilityDomainSystem.UltWaveActive && NihilityDomainSystem.UltWaveProgress < 0.98f)
 				|| NihilityDomainSystem.UltWaveClosingActive;
 			Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
 			var (ultUV, ultRadiusNorm) = NihilityDomainSystem.ProjectMask(NihilityDomainSystem.UltWaveOrigin,
@@ -96,7 +97,7 @@ namespace WeepForTheDeparted.Common.Visuals
 
 		private static (Vector2 Center, float Radius)? AudienceMask(Vector2 screenPosition, Vector2 screenSize, Matrix matrix) =>
 			Main.netMode == NetmodeID.MultiplayerClient ? NihilityDomainSystem.ProjectMask(NihilityDomainSystem.DomainRevealOrigin,
-				DomainNet.MaxRadius, screenPosition, screenSize, matrix) : null;
+				NihilityDomainSystem.ActiveAudienceMaxRadius, screenPosition, screenSize, matrix) : null;
 
 		private static void DrawBlackHole(SpriteBatch sb, Vector2 screenSize, float opacity, Vector2 rippleCenter,
 			float rippleRadius, bool rippleActive, (Vector2 Center, float Radius)? audience)

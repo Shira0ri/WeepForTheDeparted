@@ -196,7 +196,7 @@ namespace WeepForTheDeparted.Common.Players
 			}
 
 			// E4 (Shrine in Flame): +8% Ultimate damage inside Nihility Domain (full 1.08x on both true Ult & E6-inherited strikes)
-			if (HasEidolon4 && isAnyUlt && (Main.netMode == NetmodeID.SinglePlayer ? NihilityDomainSystem.IsPositionInsideDomain(target.Center) : DomainNet.Contains(Player.whoAmI, target.Center)))
+			if (HasEidolon4 && isAnyUlt && IsTargetInAnyDomainForE4(target.Center))
 			{
 				modifiers.FinalDamage *= 1.08f;
 			}

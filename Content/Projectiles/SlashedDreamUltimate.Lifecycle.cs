@@ -137,12 +137,16 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (Main.netMode == NetmodeID.Server && Owner != null)
 			{
 				Publish(ended: true);
-				DomainNet.SetWave(Owner.GetModPlayer<NaughtPlayer>(), 0, Owner.Bottom);
+				DomainNet.EndUlt(Owner.GetModPlayer<NaughtPlayer>(), IsPartialDomain);
 			}
 			else if (Main.netMode == NetmodeID.SinglePlayer)
 			{
 				NihilityDomainSystem.TargetMusicSilence = 0f;
 				NihilityDomainSystem.ResetReflectionRipple();
+				if (IsPartialDomain)
+					NihilityDomainSystem.DeactivateDomain();
+				else if (NihilityDomainSystem.IsFullDomainActive && Owner != null)
+					NihilityDomainSystem.StartDomainClosing(Owner.Center);
 			}
 			NihilityDismember.SnapBackAll();
 			if (Main.netMode == NetmodeID.SinglePlayer)

@@ -10,7 +10,7 @@ namespace WeepForTheDeparted.Common
 		// Stage-indexed base damage tables matching ChrysosVanillaStage (0..13) & ChrysosCalamityStage (0..21)
 		public static readonly int[] VanillaBaseDamageTable =
 		{
-			15, 16, 17, 18, 25, 42, 46, 50, 53, 56, 83, 98, 113, 178
+			19, 21, 24, 27, 36, 58, 62, 68, 70, 72, 112, 116, 138, 142
 		};
 
 		public static readonly int[] VanillaBonusCritTable =
@@ -20,7 +20,7 @@ namespace WeepForTheDeparted.Common
 
 		public static readonly int[] CalamityBaseDamageTable =
 		{
-			13, 14, 15, 16, 17, 18, 37, 46, 49, 53, 71, 83, 86, 93, 126, 165, 466, 506, 530, 556, 563, 570
+			16, 20, 26, 26, 26, 27, 65, 73, 74, 79, 100, 122, 124, 128, 150, 434, 785, 790, 895, 1010, 1135, 1290
 		};
 
 		public static readonly int[] CalamityBonusCritTable =
@@ -30,15 +30,24 @@ namespace WeepForTheDeparted.Common
 
 		public static readonly NaughtBalanceProfile Vanilla = new()
 		{
-			BaseSwordDamage = 15,
+			BaseSwordDamage = 19,
 
 			// Basekit Combat & Ability Scaling
 			ComboBaseReachPx = ImmutableArray.Create(102f, 109f, 113f, 129f),
-			DashCooldownTicks = 120,
+			DashCooldownTicks = 1080,
+			DashMaxCharges = 3,
+			DashRecastCooldownTicks = 15,
+			DashRecastWindowTicks = 315,
+			CloneExpiryDelayTicks = 120,
+			DashSlashDamageMults = ImmutableArray.Create(0.75f, 1.00f, 1.35f),
 			DashLingerIFrames = 2,
 			DashMinDistPx = 96f,
 			DashMaxDistPx = 208f,
-			BasekitMaxClones = 6,
+			BasekitMaxClones = 3,
+			DomainHoldDurationTicks = 540,
+			DomainCooldownTicks = 1080,
+			DomainEchoRatio = 0.12f,
+			PartialDomainRadiusPx = 540f,
 			UltimateRecastCooldownTicks = 0,
 			AbilityAttackSpeedFactor = 0.80f,
 			MultiplayerLiveUltMult = 2.20f,
@@ -47,11 +56,11 @@ namespace WeepForTheDeparted.Common
 			SelfDebuffCooldownTicks = 540,
 			AlliedDebuffCooldownTicks = 1080,
 			CycleSlashDamageMult = 0.75f,
-			E5CycleSlashDamageMult = 0.80f,
-			RainbladeBaseMult = 2.40f,
-			RainbladeKnotMult = 0.80f,
-			ResurgeBaseMult = 7.80f,
-			ResurgeKnotMult = 0.62f,
+			E5CycleSlashDamageMult = 0.85f,
+			RainbladeBaseMult = 1.65f,
+			RainbladeKnotMult = 0.50f,
+			ResurgeBaseMult = 5.20f,
+			ResurgeKnotMult = 0.42f,
 
 			// Soul Charms
 			RedOniOpenerFloor = 3,
@@ -92,7 +101,7 @@ namespace WeepForTheDeparted.Common
 			CrucibleFloorPerDebuff = 0.40f,
 
 			// Ruin Charms
-			ThunderCoreBoltMult = 0.28f,
+			ThunderCoreBoltMult = 0.26f,
 			ThunderCoreBuffDamage = 0.06f,
 			ThunderCoreBuffTicks = 600,
 			BladesongNeedleMult = 0.36f,
@@ -116,24 +125,33 @@ namespace WeepForTheDeparted.Common
 			// Eidolons
 			E1CritBonus = 4f,
 			E2PassiveDreamIntervalTicks = 1200,
-			E3RainbladeBaseMult = 2.50f,
-			E3RainbladeKnotMult = 0.84f,
-			E5ResurgeBaseMult = 8.10f,
-			E5ResurgeKnotMult = 0.66f,
+			E3RainbladeBaseMult = 1.75f,
+			E3RainbladeKnotMult = 0.55f,
+			E5ResurgeBaseMult = 5.50f,
+			E5ResurgeKnotMult = 0.46f,
 			ExWaveDamageMult = 0.40f
 		};
 
 		public static readonly NaughtBalanceProfile Calamity = new()
 		{
-			BaseSwordDamage = 13,
+			BaseSwordDamage = 16,
 
 			// Basekit Combat & Ability Scaling
 			ComboBaseReachPx = ImmutableArray.Create(113f, 120f, 124f, 142f),
-			DashCooldownTicks = 90,
+			DashCooldownTicks = 1080,
+			DashMaxCharges = 3,
+			DashRecastCooldownTicks = 15,
+			DashRecastWindowTicks = 315,
+			CloneExpiryDelayTicks = 120,
+			DashSlashDamageMults = ImmutableArray.Create(0.75f, 1.00f, 1.35f),
 			DashLingerIFrames = 5,
 			DashMinDistPx = 120f,
 			DashMaxDistPx = 256f,
-			BasekitMaxClones = 6,
+			BasekitMaxClones = 3,
+			DomainHoldDurationTicks = 540,
+			DomainCooldownTicks = 1080,
+			DomainEchoRatio = 0.12f,
+			PartialDomainRadiusPx = 540f,
 			UltimateRecastCooldownTicks = 0,
 			AbilityAttackSpeedFactor = 0.80f,
 			MultiplayerLiveUltMult = 2.20f,
@@ -142,11 +160,11 @@ namespace WeepForTheDeparted.Common
 			SelfDebuffCooldownTicks = 540,
 			AlliedDebuffCooldownTicks = 1080,
 			CycleSlashDamageMult = 0.75f,
-			E5CycleSlashDamageMult = 0.80f,
-			RainbladeBaseMult = 2.30f,
-			RainbladeKnotMult = 0.78f,
-			ResurgeBaseMult = 7.50f,
-			ResurgeKnotMult = 0.60f,
+			E5CycleSlashDamageMult = 0.85f,
+			RainbladeBaseMult = 1.65f,
+			RainbladeKnotMult = 0.50f,
+			ResurgeBaseMult = 5.20f,
+			ResurgeKnotMult = 0.42f,
 
 			// Soul Charms
 			RedOniOpenerFloor = 4,
@@ -187,7 +205,7 @@ namespace WeepForTheDeparted.Common
 			CrucibleFloorPerDebuff = 0.45f,
 
 			// Ruin Charms
-			ThunderCoreBoltMult = 0.28f,
+			ThunderCoreBoltMult = 0.26f,
 			ThunderCoreBuffDamage = 0.06f,
 			ThunderCoreBuffTicks = 720,
 			BladesongNeedleMult = 0.36f,
@@ -211,10 +229,10 @@ namespace WeepForTheDeparted.Common
 			// Eidolons
 			E1CritBonus = 5f,
 			E2PassiveDreamIntervalTicks = 1080,
-			E3RainbladeBaseMult = 2.40f,
-			E3RainbladeKnotMult = 0.82f,
-			E5ResurgeBaseMult = 7.80f,
-			E5ResurgeKnotMult = 0.64f,
+			E3RainbladeBaseMult = 1.75f,
+			E3RainbladeKnotMult = 0.55f,
+			E5ResurgeBaseMult = 5.50f,
+			E5ResurgeKnotMult = 0.46f,
 			ExWaveDamageMult = 0.50f
 		};
 

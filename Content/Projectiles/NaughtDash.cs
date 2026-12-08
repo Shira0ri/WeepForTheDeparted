@@ -1,5 +1,6 @@
 using System.IO;
 using System;
+using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -27,6 +28,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private Vector2 dashDir;
 		private bool initialized = false;
 		private bool fleetingStepTriggeredThisDash = false;
+		private int dashChargeIndex = 0;
+		private readonly HashSet<int> hitNPCs = new();
 
 		public override void SetDefaults()
 		{
@@ -48,19 +51,21 @@ namespace WeepForTheDeparted.Content.Projectiles
 			writer.WriteVector(targetPos);
 			writer.Write((byte)Math.Clamp(DashDuration - Projectile.timeLeft, 0, DashDuration));
 			writer.Write((byte)(fleetingStepTriggeredThisDash ? 1 : 0));
+			writer.Write((byte)Math.Clamp(dashChargeIndex, 0, 10));
 		}
 
 		internal override void ReadState(BinaryReader reader, bool accepted)
 		{
 			Vector2 start = reader.ReadFiniteVector(), end = reader.ReadFiniteVector();
-			byte elapsed = reader.ReadByte(), flags = reader.ReadByte();
-			if (!accepted || elapsed > DashDuration || flags > 1)
+			byte elapsed = reader.ReadByte(), flags = reader.ReadByte(), chargeIdx = reader.ReadByte();
+			if (!accepted || elapsed > DashDuration || flags > 1 || chargeIdx > 10)
 				return;
 
 			startPos = start;
 			targetPos = end;
 			dashDir = (end - start).SafeNormalize(Projectile.velocity.SafeNormalize(Vector2.UnitX));
 			fleetingStepTriggeredThisDash = flags == 1;
+			dashChargeIndex = chargeIdx;
 			initialized = true;
 			if (Owner is { } owner && owner.whoAmI == Main.myPlayer)
 				owner.GetModPlayer<NaughtPlayer>().ConfirmDashController();
@@ -125,9 +130,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 			Owner.velocity = dashDir * 3f;
 
 			// Catch moving bosses or worm segments that enter the player's path mid-dash
+			var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
+			PerformDashThroughSlashes(naughtPlayer, checkSweptPath: false);
 			if (!fleetingStepTriggeredThisDash)
 			{
-				TryTriggerFleetingStep(Owner.GetModPlayer<NaughtPlayer>(), checkSweptPath: false);
+				TryTriggerFleetingStep(naughtPlayer, checkSweptPath: false);
 			}
 
 			// Ambient PRT void sparks along dash path
