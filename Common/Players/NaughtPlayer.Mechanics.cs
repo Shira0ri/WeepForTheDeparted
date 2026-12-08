@@ -68,25 +68,6 @@ namespace WeepForTheDeparted.Common.Players
 			return chargeIndex;
 		}
 
-		internal void StartCloneChainFuse(int triggerProjWhoAmI = -1)
-		{
-			int cloneType = ModContent.ProjectileType<NaughtClone>();
-			int fuseTicks = Math.Max(1, WeepBalance.Active.CloneExpiryDelayTicks);
-			for (int i = 0; i < Main.maxProjectiles; i++)
-			{
-				Projectile p = Main.projectile[i];
-				if (p.active && CasterProjectile.Slot(p) == Player.whoAmI && p.type == cloneType
-					&& p.ModProjectile is NaughtClone clone && !clone.IsMarionetteIndefinite && !clone.SyncDissipating)
-				{
-					clone.AwaitingChainEnd = false;
-					int offset = triggerProjWhoAmI >= 0 && i > triggerProjWhoAmI ? 1 : 0;
-					p.timeLeft = fuseTicks + offset;
-					if (Main.netMode == NetmodeID.Server)
-						p.netUpdate = true;
-				}
-			}
-		}
-
 		public bool CanTriggerRedOniBossEncounter() => !redOniBossEncounterTriggered;
 
 		public void MarkRedOniBossEncounterTriggered()
@@ -250,6 +231,8 @@ namespace WeepForTheDeparted.Common.Players
 
 			if (IsInUltimate)
 				return false;
+
+			FlushPendingOctoboltCycle();
 
 			bool isPartial;
 			if (Main.netMode == NetmodeID.Server)

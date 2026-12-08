@@ -43,9 +43,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 		public bool SuppressCycleOnKill = false;
 		public bool SyncDissipating = false;
 		public bool AwaitingChainEnd = false;
+		public bool IsBeingCollected = false;
 		public byte PoseVariant = 0;
 
 		private int collectionPulseTimer = 0;
+		private int collectPopTimer = 0;
 		private byte collectionPulseSeq = 0;
 		private int syncDissipateTimer = 0;
 		private const int SyncDissipateDuration = 18;
@@ -110,96 +112,32 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		internal uint CycleId;
 
-		internal override void WriteState(BinaryWriter writer)
+		public void TriggerCollectionConsume()
 		{
-			writer.Write(SpawnSequence);
-			writer.Write(CycleId);
-			writer.Write(Age);
-			writer.Write((byte)((poseCaptured ? 1 : 0) | (SuppressCycleOnKill ? 2 : 0) | (IsMarionetteIndefinite ? 4 : 0)
-				| (SyncDissipating ? 8 : 0) | (CrucibleHasBurningTarget ? 16 : 0) | (AwaitingChainEnd ? 32 : 0)));
-			writer.Write((sbyte)snapshotDirection);
-			writer.Write((sbyte)snapshotGravDir);
-			writer.WriteVector(snapshotDrawOffset);
-			writer.WriteVector(snapshotFullRotationOrigin);
-			writer.Write(snapshotFullRotation);
-			WriteRectangle(writer, snapshotBodyFrame);
-			WriteRectangle(writer, snapshotLegFrame);
-			writer.Write((byte)Math.Clamp(syncDissipateTimer, 0, SyncDissipateDuration));
-			writer.Write((byte)Math.Clamp(syncCrossSlashTimer, 0, SyncCrossSlashDuration));
-			writer.Write(PoseVariant);
-			writer.Write(collectionPulseSeq);
-			writer.WriteVector(syncCrossSlashStart);
-			writer.WriteVector(syncCrossSlashEnd);
-			writer.WriteVector(syncCrossSlashTargetCenter);
-			writer.Write((byte)MarionetteTetherNPCs.Count);
-			foreach (int slot in MarionetteTetherNPCs) WeepNpcRef.Of(slot).Write(writer);
-		}
+			if (IsMarionetteIndefinite)
+			{
+				TriggerCollectionPulse();
+				return;
+			}
 
-		internal override void ReadState(BinaryReader reader, bool accepted)
-		{
-			uint sequence = reader.ReadUInt32(), cycle = reader.ReadUInt32();
-			int age = reader.ReadInt32();
-			byte flags = reader.ReadByte();
-			sbyte facing = reader.ReadSByte(), gravity = reader.ReadSByte();
-			Vector2 offset = reader.ReadFiniteVector(), origin = reader.ReadFiniteVector();
-			float rotation = reader.ReadSingle();
-			Rectangle body = ReadRectangle(reader), legs = ReadRectangle(reader);
-			byte dissipate = reader.ReadByte(), cross = reader.ReadByte();
-			byte poseVar = reader.ReadByte();
-			byte pulseSeq = reader.ReadByte();
-			Vector2 start = reader.ReadFiniteVector(), end = reader.ReadFiniteVector(), target = reader.ReadFiniteVector();
-			byte count = reader.ReadByte();
-			if (count > MaxMarionetteTethersPerClone)
-				throw new InvalidDataException();
-			replicaTethers.Clear();
-			for (int i = 0; i < count; i++) replicaTethers.Add(WeepNpcRef.Read(reader));
-			if (!accepted || age < 0 || flags > 63 || facing is not (-1 or 1) || gravity is not (-1 or 1)
-				|| !float.IsFinite(rotation) || dissipate > SyncDissipateDuration || cross > SyncCrossSlashDuration || poseVar > 2)
+			if (IsBeingCollected)
 				return;
 
-			SpawnSequence = sequence;
-			CycleId = cycle;
-			Age = age;
-			PoseVariant = poseVar;
-			if (pulseSeq != collectionPulseSeq)
+			IsBeingCollected = true;
+			SuppressCycleOnKill = true;
+			AwaitingChainEnd = false;
+			collectPopTimer = WeepOctoboltTuning.CloneCollectionPopTicks;
+			Projectile.timeLeft = WeepOctoboltTuning.CloneCollectionPopTicks + 1;
+
+			if (WeepNet.Authority)
 			{
-				collectionPulseSeq = pulseSeq;
-				TriggerCollectionPulseLocal();
+				collectionPulseSeq++;
+				if (Main.netMode == NetmodeID.Server)
+					Projectile.netUpdate = true;
 			}
-			poseCaptured = (flags & 1) != 0;
-			SuppressCycleOnKill = (flags & 2) != 0;
-			IsMarionetteIndefinite = (flags & 4) != 0;
-			SyncDissipating = (flags & 8) != 0;
-			CrucibleHasBurningTarget = (flags & 16) != 0;
-			AwaitingChainEnd = (flags & 32) != 0;
-			snapshotDirection = facing;
-			snapshotGravDir = gravity;
-			snapshotDrawOffset = offset;
-			snapshotFullRotationOrigin = origin;
-			snapshotFullRotation = rotation;
-			snapshotBodyFrame = body;
-			snapshotLegFrame = legs;
-			syncDissipateTimer = dissipate;
-			syncCrossSlashTimer = cross;
-			syncCrossSlashStart = start;
-			syncCrossSlashEnd = end;
-			syncCrossSlashTargetCenter = target;
-			syncEmitRuptureFlash = cross > 0 && SpawnSequence % 2 == 1;
-			syncShaderSeed = (Projectile.identity % 17) * 0.19f;
+
+			TriggerCollectionPulseLocal();
 		}
-
-		private readonly List<WeepNpcRef> replicaTethers = new(MaxMarionetteTethersPerClone);
-
-		private static void WriteRectangle(BinaryWriter writer, Rectangle value)
-		{
-			writer.Write(value.X);
-			writer.Write(value.Y);
-			writer.Write(value.Width);
-			writer.Write(value.Height);
-		}
-
-		private static Rectangle ReadRectangle(BinaryReader reader) =>
-			new(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
 
 		public void TriggerCollectionPulse()
 		{
@@ -247,6 +185,19 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			if (collectionPulseTimer > 0)
 				collectionPulseTimer--;
+
+			if (IsBeingCollected)
+			{
+				SuppressCycleOnKill = true;
+				if (collectPopTimer > 0)
+					collectPopTimer--;
+
+				if (collectPopTimer <= 0)
+				{
+					Projectile.Kill();
+					return;
+				}
+			}
 
 			if (syncCrossSlashTimer > 0)
 				syncCrossSlashTimer--;

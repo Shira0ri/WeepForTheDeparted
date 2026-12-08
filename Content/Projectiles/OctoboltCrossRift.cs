@@ -36,6 +36,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private int timer;
 		private bool initialized;
 
+		internal bool IsPortalVisible => initialized && timer >= 3 && timer < WeepOctoboltTuning.RiftLifetime;
+
 		public static OctoboltCrossRift Spawn(
 			IEntitySource source,
 			NPC target,
@@ -185,7 +187,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (!Main.dedServ)
 			{
 				if (Main.LocalPlayer != null && Main.LocalPlayer.TryGetModPlayer<NaughtPlayer>(out var localNaught))
+				{
 					localNaught.AddOctoboltCameraPunch(Projectile.Center, WeepOctoboltTuning.RiftCameraPunches[Math.Clamp(tier - 1, 0, 2)]);
+					if (Owner.whoAmI == Main.myPlayer)
+						localNaught.TriggerOctoboltImpactVignette();
+				}
 
 				int sparkCount = 12 + tier * 6;
 				for (int i = 0; i < sparkCount; i++)

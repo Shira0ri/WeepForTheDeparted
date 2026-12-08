@@ -35,6 +35,10 @@ namespace WeepForTheDeparted.Common.Players
 		private int ultCameraReleaseDuration = 18;
 		private ulong lastUltCameraTick = ulong.MaxValue;
 		private float octoboltShakeIntensity;
+		public int OctoboltVignetteTimer { get; private set; }
+		public float OctoboltVignetteAlpha => OctoboltVignetteTimer > 0
+			? WeepOctoboltTuning.RiftVignetteMaxAlpha * (OctoboltVignetteTimer / (float)WeepOctoboltTuning.RiftVignetteTicks)
+			: 0f;
 
 		public bool IsUltVisualActive { get; set; }
 		public int ActiveUltProjIndex { get; set; } = -1;
@@ -193,11 +197,20 @@ namespace WeepForTheDeparted.Common.Players
 			octoboltShakeIntensity = Math.Min(WeepOctoboltTuning.RiftCameraPunchMaxPx, Math.Max(octoboltShakeIntensity, baseStrength * taper));
 		}
 
+		public void TriggerOctoboltImpactVignette()
+		{
+			if (Main.dedServ || Player.whoAmI != Main.myPlayer || UltCameraLocked)
+				return;
+
+			OctoboltVignetteTimer = WeepOctoboltTuning.RiftVignetteTicks;
+		}
+
 		public void ResetUltVisualAndCameraState(bool immediateCamera = true)
 		{
 			IsUltVisualActive = false;
 			ActiveUltProjIndex = -1;
 			octoboltShakeIntensity = 0f;
+			OctoboltVignetteTimer = 0;
 			ReleaseUltCamera(immediateCamera);
 		}
 

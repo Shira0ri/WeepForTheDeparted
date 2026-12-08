@@ -86,7 +86,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 					if (WeepNet.Authority)
 					{
 						int expiringCount = CountExpiringCycleClones();
-						np.OnCloneCycleComplete(Projectile.Center, expiringCount);
+						np.OnCloneCycleComplete(Projectile.Center, expiringCount, CycleId);
 					}
 				}
 			}

@@ -65,6 +65,7 @@ Projectiles: {
 	VoidFissure.DisplayName: Void Fissure
 	NaughtCycleSlash.DisplayName: Naught Cycle Slash
 	NaughtExWave.DisplayName: Naught Ex Wave
+	OctoboltCrossRift.DisplayName: Octobolt Cross Rift
 }
 
 Buffs: {

@@ -21,7 +21,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 	public partial class NaughtCycleSlash : WeepProjectile
 	{
 		public const int DefaultLinger = 24;
-		private const int RunnerFrames = WeepOctoboltTuning.CollectorRunnerFrames;
+		private const int SmearFrames = WeepOctoboltTuning.CollectorSmearFrames;
 
 		public override string Texture => "ChrysosLib/Assets/Textures/SlashBrush01";
 
@@ -218,7 +218,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (timer == 1)
 				ExecuteStrikeAndAudio(ref target);
 
-			if (!Main.dedServ && timer <= RunnerFrames)
+			if (!Main.dedServ && timer <= SmearFrames)
 				SpawnRunnerSparks();
 
 			if (!Main.dedServ)

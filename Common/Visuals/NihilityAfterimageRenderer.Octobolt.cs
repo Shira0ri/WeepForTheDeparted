@@ -60,26 +60,26 @@ namespace WeepForTheDeparted.Common.Visuals
 						LeanShear = leanShear,
 						BodyTilt = bodyTilt,
 						RimColor = rimGlowColor,
-						Alpha = rimAlpha * 0.50f,
-						IsRimPass = true
-					};
-					Main.PlayerRenderer.DrawPlayer(Main.Camera, mannequin, mannequin.position, 0f, Vector2.Zero);
-				}
-
-				activePass = new GhostPassState
-				{
-					Mode = GhostPassMode.OctoboltClone,
-					TargetScreen = targetScreen,
-					OffsetScreen = Vector2.Zero,
-					ScaleX = scaleX,
-					ScaleY = scaleY,
-					LeanShear = leanShear,
-					BodyTilt = bodyTilt,
-					InkColor = bodyInkColor,
-					TintStrength = 0.86f,
-					Alpha = bodyAlpha,
-					IsRimPass = false
+					Alpha = rimAlpha * 0.62f,
+					IsRimPass = true
 				};
+				Main.PlayerRenderer.DrawPlayer(Main.Camera, mannequin, mannequin.position, 0f, Vector2.Zero);
+			}
+
+			activePass = new GhostPassState
+			{
+				Mode = GhostPassMode.OctoboltClone,
+				TargetScreen = targetScreen,
+				OffsetScreen = Vector2.Zero,
+				ScaleX = scaleX,
+				ScaleY = scaleY,
+				LeanShear = leanShear,
+				BodyTilt = bodyTilt,
+				InkColor = bodyInkColor,
+				TintStrength = WeepOctoboltTuning.CloneTintStrength,
+				Alpha = bodyAlpha,
+				IsRimPass = false
+			};
 				Main.PlayerRenderer.DrawPlayer(Main.Camera, mannequin, mannequin.position, 0f, Vector2.Zero);
 			}
 			finally

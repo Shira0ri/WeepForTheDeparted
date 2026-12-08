@@ -29,11 +29,14 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
 			float fadeIn = ChrysosEasing.QuadOut(MathHelper.Clamp(Age / 12f, 0f, 1f));
+			float collectFade = IsBeingCollected
+				? 1f - ChrysosEasing.QuadIn(MathHelper.Clamp(1f - collectPopTimer / (float)WeepOctoboltTuning.CloneCollectionPopTicks, 0f, 1f))
+				: 1f;
 			float fadeOut = SyncDissipating
 				? 1f - ChrysosEasing.QuadIn(MathHelper.Clamp(syncDissipateTimer / (float)SyncDissipateDuration, 0f, 1f))
 				: (naughtPlayer != null && naughtPlayer.IsInUltimate ? 1f : ChrysosEasing.QuadOut(MathHelper.Clamp(Projectile.timeLeft / 35f, 0f, 1f)));
 
-			float visibility = fadeIn * fadeOut;
+			float visibility = fadeIn * fadeOut * collectFade;
 			if (visibility <= 0.01f)
 				return false;
 
@@ -92,7 +95,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				WeepOctoboltTuning.CloneBodyInk, rimColor,
 				bodyAlpha, rimAlpha, rimOffset);
 
-			DrawOctoboltCrescentRibbons(cloneWorldCenter, in pose, visibility, pulseT);
+			DrawOctoboltFrozenBladeStreak(cloneWorldCenter, in pose, visibility, pulseT);
 
 			// Draw sheathed scabbard tinted to electric lavender-indigo matching silhouette
 			DrawSheathAtHip(visibility * 0.55f);
@@ -100,7 +103,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			return false;
 		}
 
-		private void DrawOctoboltCrescentRibbons(Vector2 cloneCenter, in OctoboltClonePosePreset pose, float visibility, float pulseT)
+		private void DrawOctoboltFrozenBladeStreak(Vector2 cloneCenter, in OctoboltClonePosePreset pose, float visibility, float pulseT)
 		{
 			var scope = OctoboltVfxRenderer.PassScope.Begin();
 			if (!scope.IsValid)
@@ -109,16 +112,20 @@ namespace WeepForTheDeparted.Content.Projectiles
 			try
 			{
 				float seed = (Projectile.identity % 19) * 0.17f;
-				float sway = MathF.Sin(Age * 0.08f + seed * 6.28f) * 0.16f;
-				float angle = pose.CrescentAngleOffset + sway;
-				float radius = pose.CrescentRadius * (1f + 0.18f * pulseT);
-				float flash = 0.25f + 0.85f * pulseT;
-				float opacity = visibility * (0.76f + 0.24f * pulseT);
+				float radius = pose.CrescentRadius * (1f + 0.14f * pulseT);
+				float flash = 0.20f + 0.80f * pulseT;
+				float opacity = visibility * (0.86f + 0.14f * pulseT);
 
-				scope.DrawCrescentArc(cloneCenter, radius, angle, 2.35f, WeepOctoboltTuning.CloneHoverCrescentWidth,
-					snapshotDirection, progress: 0.18f, flash: flash, opacity: opacity, seed: seed);
-				scope.DrawCrescentArc(cloneCenter, radius * 0.82f, angle + MathHelper.Pi * 0.88f, 1.75f, WeepOctoboltTuning.CloneHoverCrescentWidth * 0.78f,
-					-snapshotDirection, progress: 0.26f, flash: flash * 0.8f, opacity: opacity * 0.72f, seed: seed + 0.43f);
+				// Single frozen razor-sharp cel blade-energy streak matching the clone pose
+				scope.DrawCrescentArc(cloneCenter, radius, pose.CrescentAngleOffset, 2.05f, WeepOctoboltTuning.CloneFrozenCrescentWidth,
+					snapshotDirection, progress: 0.12f, flash: flash, opacity: opacity, seed: seed, ellipseY: 1f);
+
+				// Crisp 4-point starburst pop when this clone is collected
+				if (collectionPulseTimer > 0)
+				{
+					float starProg = 1f - MathHelper.Clamp(collectionPulseTimer / (float)WeepOctoboltTuning.CloneCollectionPulseTicks, 0f, 1f);
+					scope.DrawStarGlint(cloneCenter, WeepOctoboltTuning.CloneCollectionStarHalfSize, pose.CrescentAngleOffset + 0.35f, starProg, 1f, seed + 0.29f);
+				}
 			}
 			finally
 			{
@@ -248,100 +255,6 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			Color sheathGhostColor = new Color(150, 105, 240, (byte)(255 * opacity)) * 0.85f;
 			Main.EntitySpriteDraw(sheathTex, hipPos, null, sheathGhostColor, rotation, origin, 0.38f, effects, 0);
-		}
-
-		private void DrawSyncCrossSlashShaderEffects()
-		{
-			Effect fx = ShaderLoader.SyncCrossSlashShader;
-			Texture2D brush = ChrysosShaderLoader.SlashBrush01?.Value;
-			Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
-			if (fx == null || brush == null || noise == null)
-				return;
-
-			float progress = 1f - MathHelper.Clamp(syncCrossSlashTimer / (float)SyncCrossSlashDuration, 0f, 1f);
-			SpriteBatch sb = Main.spriteBatch;
-			GraphicsDevice device = Main.graphics.GraphicsDevice;
-			var state = ChrysosRenderState.SpriteBatchSnapshot.Capture(sb);
-			sb.End();
-
-			BlendState origBlend = device.BlendState;
-			RasterizerState origRaster = device.RasterizerState;
-			device.BlendState = BlendState.AlphaBlend;
-			device.RasterizerState = RasterizerState.CullNone;
-
-			Matrix projection = Matrix.CreateOrthographicOffCenter(0, Main.screenWidth, Main.screenHeight, 0, 0, 1);
-			Matrix view = Matrix.CreateTranslation(new Vector3(-Main.screenPosition.X, -Main.screenPosition.Y, 0)) * Main.GameViewMatrix.TransformationMatrix;
-
-			fx.Parameters["transformMatrix"]?.SetValue(view * projection);
-			fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-			fx.Parameters["uBrushTex"]?.SetValue(brush);
-			fx.Parameters["uNoiseTex"]?.SetValue(noise);
-			fx.Parameters["uSeed"]?.SetValue(syncShaderSeed);
-			fx.Parameters["uColHot"]?.SetValue(new Vector3(1.0f, 0.94f, 0.98f));
-			fx.Parameters["uColBright"]?.SetValue(new Vector3(0.96f, 0.14f, 0.34f));
-			fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.54f, 0.05f, 0.68f));
-			fx.Parameters["uColDark"]?.SetValue(new Vector3(0.10f, 0.01f, 0.14f));
-			fx.Parameters["uProgress"]?.SetValue(progress);
-			fx.Parameters["uFlash"]?.SetValue(MathF.Max(0f, 1f - progress * 3.5f));
-
-			Vector2 span = syncCrossSlashEnd - syncCrossSlashStart;
-			float len = span.Length();
-			if (len > 4f)
-			{
-				Vector2 dir = span / len;
-				Vector2 perp = new Vector2(-dir.Y, dir.X);
-
-				// 1. Afterimage Trail (uMode = 1)
-				fx.Parameters["uMode"]?.SetValue(1f);
-				fx.Parameters["uOpacity"]?.SetValue(0.75f);
-				DrawQuadStrip(device, fx, syncCrossSlashStart, syncCrossSlashEnd, perp * 26f);
-
-				// 2. Convergent Cross-Slash Beam (uMode = 0)
-				fx.Parameters["uMode"]?.SetValue(0f);
-				fx.Parameters["uOpacity"]?.SetValue(1.0f);
-				DrawQuadStrip(device, fx, syncCrossSlashStart - dir * 30f, syncCrossSlashEnd + dir * 30f, perp * 34f);
-			}
-
-			// 3. Crimson Rupture Flash at target center (uMode = 2)
-			if (syncEmitRuptureFlash)
-			{
-				float r = 175f;
-				fx.Parameters["uMode"]?.SetValue(2f);
-				fx.Parameters["uOpacity"]?.SetValue(0.95f);
-				Vector2 c = syncCrossSlashTargetCenter;
-				VertexPositionColorTexture[] flashVerts = new VertexPositionColorTexture[4]
-				{
-					new VertexPositionColorTexture(new Vector3(c.X - r, c.Y - r, 0f), Color.White, new Vector2(0f, 0f)),
-					new VertexPositionColorTexture(new Vector3(c.X + r, c.Y - r, 0f), Color.White, new Vector2(1f, 0f)),
-					new VertexPositionColorTexture(new Vector3(c.X - r, c.Y + r, 0f), Color.White, new Vector2(0f, 1f)),
-					new VertexPositionColorTexture(new Vector3(c.X + r, c.Y + r, 0f), Color.White, new Vector2(1f, 1f))
-				};
-				foreach (EffectPass pass in fx.CurrentTechnique.Passes)
-				{
-					pass.Apply();
-					device.DrawUserPrimitives(PrimitiveType.TriangleStrip, flashVerts, 0, 2);
-				}
-			}
-
-			device.BlendState = origBlend;
-			device.RasterizerState = origRaster;
-			state.Restore(sb);
-		}
-
-		private static void DrawQuadStrip(GraphicsDevice device, Effect fx, Vector2 start, Vector2 end, Vector2 halfNormal)
-		{
-			VertexPositionColorTexture[] verts = new VertexPositionColorTexture[4]
-			{
-				new VertexPositionColorTexture(new Vector3(start - halfNormal, 0f), Color.White, new Vector2(0f, 0f)),
-				new VertexPositionColorTexture(new Vector3(end - halfNormal, 0f), Color.White, new Vector2(1f, 0f)),
-				new VertexPositionColorTexture(new Vector3(start + halfNormal, 0f), Color.White, new Vector2(0f, 1f)),
-				new VertexPositionColorTexture(new Vector3(end + halfNormal, 0f), Color.White, new Vector2(1f, 1f))
-			};
-			foreach (EffectPass pass in fx.CurrentTechnique.Passes)
-			{
-				pass.Apply();
-				device.DrawUserPrimitives(PrimitiveType.TriangleStrip, verts, 0, 2);
-			}
 		}
 	}
 }

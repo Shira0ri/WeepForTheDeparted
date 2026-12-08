@@ -1,10 +1,12 @@
 // ============================================================================
 // OctoboltRift.fx
-// Branchless ps_3_0 / vs_3_0 shaders for the 70% Octobolt Cross-Rift Finale:
-//   - ImpactShatterTech (F68-F70): Localized starburst -> monochrome B&W shatter
-//   - CrossRiftTech     (F71-F80): Giant jagged X starry space-tear + black hole
+// Crisp anime cel-shaded & split-depth shaders for the 70% Cross-Rift Finale:
+//   - ImpactShatterTech    (F68-F70): High-contrast B&W jagged radial impact
+//   - MiniDomainPortalTech (F71-F80): Purple Nihility Domain window inside X-tear
+//   - CrossRiftOverlayTech (F71-F80): Cel-edged fracture rim, black shards & orb flare
+//   - VignetteTech         (F68-F70): Subtle 3-tick caster-only dark edge vignette
 //
-// 100% branchless (step/smoothstep/lerp/saturate) for FNA3D / MojoShader safety.
+// 100% branchless ps_3_0 / vs_3_0 (FNA3D / MojoShader safe).
 // Premultiplied alpha output for BlendState.AlphaBlend.
 // ============================================================================
 
@@ -14,6 +16,7 @@ float uProgress;
 float uSeed;
 float uOpacity;
 float uTilt;
+float uDomainBoost;
 
 float3 uColHot;
 float3 uColBright;
@@ -61,61 +64,88 @@ float Hash21(float2 p)
     return frac(p.x * p.y);
 }
 
+// Evaluates one concave flaring X-tear arm with stepped anime fracture notches
+float EvalRiftArm(float2 q, float jitterNoise, float openScale, float pinchCollapse)
+{
+    float lenX = 0.94 * openScale;
+    float ax = abs(q.x);
+    float t = saturate(ax / max(lenX, 0.01));
+
+    // Concave star-waist curving sharply into needle points (F71-F80 silhouette)
+    float steppedNotch = (floor(jitterNoise * 5.0) / 5.0 - 0.5) * 0.048 * (1.0 - t * 0.65);
+    float halfW = (0.20 * pow(1.0 - t, 1.70) + 0.018 * (1.0 - t) + steppedNotch) * openScale * pinchCollapse;
+    float endCap = smoothstep(lenX, lenX - 0.055, ax);
+    return (abs(q.y) - max(halfW, 0.002)) + (1.0 - endCap) * 0.38;
+}
+
+// Shared exact X-tear SDF used by BOTH MiniDomainPortalTech and CrossRiftOverlayTech
+float EvalJaggedCrossSdf(float2 p, float openScale, float pinchCollapse, float nA, float nB)
+{
+    float angA = 0.49;
+    float angB = -0.54;
+    float cA = cos(angA), sA = sin(angA);
+    float cB = cos(angB), sB = sin(angB);
+    float2 qA = float2(p.x * cA + p.y * sA, -p.x * sA + p.y * cA);
+    float2 qB = float2(p.x * cB + p.y * sB, -p.x * sB + p.y * cB);
+
+    float sdfA = EvalRiftArm(qA, nA, openScale, pinchCollapse);
+    float sdfB = EvalRiftArm(qB, nB, openScale, pinchCollapse);
+    return min(sdfA, sdfB);
+}
+
 // ----------------------------------------------------------------------------
-// ImpactShatterTech: Localized F68 starburst -> F69-F70 monochrome B&W shatter
+// ImpactShatterTech: F68 starburst -> F69-F70 crisp monochrome B&W shatter frame
 // ----------------------------------------------------------------------------
 float4 ImpactShatterPS(PSInput input) : COLOR0
 {
     float2 p = (input.TexCoords - 0.5) * 2.0;
     float r = length(p);
-    // Strict smooth circular outer mask: zero hard quad edges
-    float radialFade = 1.0 - smoothstep(0.52, 0.98, r);
+    float radialFade = 1.0 - smoothstep(0.62, 0.98, r);
 
-    float theta = atan2(p.y, p.x);
-    float nAng = tex2D(noiseSamp, float2(theta * 0.45 + uSeed, r * 0.35 + uSeed * 0.7)).r;
-    float nRad = tex2D(noiseSamp, float2(r * 1.4 - uProgress * 0.8, theta * 0.9 + uSeed)).r;
+    float theta = atan2(p.y, p.x) - uTilt;
+    float nAng = tex2D(noiseSamp, float2(theta * 0.35 + uSeed, r * 0.25 + uSeed * 0.7)).r;
 
-    // Phase 1 (0..0.32): blinding white-violet starburst flash (F68)
-    float burstMask = 1.0 - smoothstep(0.24, 0.42, uProgress);
-    float ray8 = pow(abs(cos(theta * 4.0 + uTilt)), 8.0) * exp(-r * 1.9);
-    float starCore = exp(-r * r * 12.0) * 1.85;
-    float3 burstCol = uColHot * (starCore + ray8 * 1.2) + uColBright * (exp(-r * 2.8) * 1.1);
-    float burstAlpha = saturate(starCore + ray8 + exp(-r * 3.0) * 0.75) * burstMask;
+    // Phase 1 (0..0.34): Crisp 8-point white-violet polygonal starburst
+    float burstMask = 1.0 - smoothstep(0.24, 0.38, uProgress);
+    float starRay = pow(abs(cos(theta * 4.0)), 14.0);
+    float burstShape = 1.0 - smoothstep(0.22 + starRay * 0.62, 0.28 + starRay * 0.66, r);
+    float burstCore = 1.0 - smoothstep(0.14, 0.26, r);
+    float3 burstCol = lerp(uColBright * 1.15, uColHot * 1.25, saturate(burstCore + starRay * 0.5));
+    float burstAlpha = saturate(burstShape) * burstMask;
 
-    // Phase 2 (0.28..1.0): stark monochrome B&W radial speed/shatter wedges (F69-F70)
-    float shatterMask = smoothstep(0.20, 0.38, uProgress) * (1.0 - smoothstep(0.78, 1.0, uProgress));
-    float spokeWave = cos(theta * 14.0 + nAng * 4.5 + uSeed * 6.28)
-                    + 0.65 * sin(theta * 22.0 - nRad * 3.2);
-    // Sharp binary contrast between black void shards and razor white speed rays
-    float whiteShard = smoothstep(0.25, 0.48, spokeWave + (0.45 - r) * 0.9);
-    float blackPocket = smoothstep(-0.35, -0.05, -spokeWave) * (1.0 - smoothstep(0.50, 0.92, r));
-    float coreFlash = exp(-r * r * 26.0);
+    // Phase 2 (0.24..1.0): Stark cel-contrasted B&W jagged radial shatter spikes
+    float shatterMask = smoothstep(0.20, 0.34, uProgress) * (1.0 - smoothstep(0.76, 1.0, uProgress));
+    float angStep = floor((theta + 3.14159265) * 3.8 + nAng * 1.6);
+    float spikeRnd = Hash21(float2(angStep, floor(uSeed * 37.0)));
+    float spikeLen = 0.28 + 0.64 * spikeRnd;
+    float shardEdge = abs(frac((theta + 3.14159265) * 3.8 / 6.2831853 * 2.0) - 0.5) * 2.0;
+    float whiteNeedle = (1.0 - smoothstep(spikeLen - 0.08, spikeLen, r))
+                      * (1.0 - smoothstep(0.22, 0.38, shardEdge + r * 0.35));
 
-    float3 bwRgb = lerp(float3(0.02, 0.01, 0.04), float3(1.18, 1.15, 1.25), saturate(whiteShard + coreFlash));
-    float bwAlpha = saturate(max(whiteShard * 0.95, blackPocket * 0.88) + coreFlash) * shatterMask;
+    // Two crisp X-cut razor diagonals
+    float xA = 1.0 - smoothstep(0.018, 0.036, abs(p.y - p.x * 0.56)) * (1.0 - smoothstep(0.78, 0.94, r));
+    float xB = 1.0 - smoothstep(0.018, 0.036, abs(p.y + p.x * 0.60)) * (1.0 - smoothstep(0.78, 0.94, r));
+    float whiteMask = saturate(max(whiteNeedle, max(xA, xB) * (1.0 - smoothstep(0.72, 0.92, r))));
 
-    float3 rgb = lerp(bwRgb, burstCol, burstMask * (1.0 - shatterMask * 0.5));
+    // Ink-black impact silhouette spikes behind the white rays
+    float inkSpike = (1.0 - smoothstep(spikeLen + 0.05, spikeLen + 0.14, r))
+                   * (1.0 - smoothstep(0.45, 0.68, shardEdge + r * 0.22));
+    float coreVoid = 1.0 - smoothstep(0.11, 0.16, r);
+    float blackMask = saturate(max(inkSpike, coreVoid)) * (1.0 - whiteMask);
+
+    float3 bwRgb = lerp(float3(0.015, 0.008, 0.035), float3(1.12, 1.08, 1.18), whiteMask);
+    float bwAlpha = saturate(max(whiteMask, blackMask * 0.92)) * shatterMask;
+
+    float3 rgb = lerp(bwRgb, burstCol, burstMask * (1.0 - shatterMask * 0.65));
     float alpha = saturate(max(burstAlpha, bwAlpha)) * radialFade * uOpacity * input.Color.a;
     return float4(rgb * alpha, alpha);
 }
 
-// Evaluates signed distance to one tapered diagonal space-tear arm
-float EvalRiftArm(float2 q, float jitterNoise, float openScale)
-{
-    float lenX = 0.92 * openScale;
-    float ax = abs(q.x);
-    float t = saturate(ax / max(lenX, 0.01));
-    // Wide belly near center, tapering smoothly to razor tips
-    float halfW = (0.16 * (1.0 - pow(t, 0.78)) + 0.014 * (1.0 - t)) * openScale;
-    halfW += (jitterNoise - 0.5) * 0.055 * (1.0 - t * 0.7) * openScale;
-    float endCap = smoothstep(lenX, lenX - 0.08, ax);
-    return (abs(q.y) - max(halfW, 0.002)) + (1.0 - endCap) * 0.35;
-}
-
 // ----------------------------------------------------------------------------
-// CrossRiftTech: Giant X-shaped starry space-tear + central black-hole orb
+// MiniDomainPortalTech: Much more purple Nihility Domain window inside X-tear
+// Rendered behind enemies (NPCsOverTiles) when main Domain is not active
 // ----------------------------------------------------------------------------
-float4 CrossRiftPS(PSInput input) : COLOR0
+float4 MiniDomainPortalPS(PSInput input) : COLOR0
 {
     float2 p0 = (input.TexCoords - 0.5) * 2.0;
     float ct = cos(uTilt);
@@ -123,80 +153,156 @@ float4 CrossRiftPS(PSInput input) : COLOR0
     float2 p = float2(p0.x * ct + p0.y * st, -p0.x * st + p0.y * ct);
 
     float r = length(p);
-    float outerMask = 1.0 - smoothstep(0.84, 0.99, r);
+    float outerMask = 1.0 - smoothstep(0.88, 0.99, r);
 
-    // Explosive pop-open (0..0.12) -> sustained hold -> pinching collapse (0.72..1.0)
     float openEnv = smoothstep(0.0, 0.12, uProgress);
-    float closeEnv = 1.0 - smoothstep(0.72, 1.0, uProgress);
-    float openScale = lerp(0.35, 1.0, openEnv) * lerp(0.15, 1.0, closeEnv);
-    float fade = 1.0 - smoothstep(0.78, 1.0, uProgress);
+    float closeEnv = 1.0 - smoothstep(0.74, 1.0, uProgress);
+    float openScale = lerp(0.38, 1.0, openEnv) * lerp(0.24, 1.0, closeEnv);
+    float pinchCollapse = lerp(0.18, 1.0, closeEnv);
+    float fade = 1.0 - smoothstep(0.80, 1.0, uProgress);
 
-    // Two asymmetric crossing tear axes (~+33 deg & ~-33 deg) matching F72-F80 X silhouette
-    float angA = 0.56;
-    float angB = -0.58;
-    float cA = cos(angA), sA = sin(angA);
-    float cB = cos(angB), sB = sin(angB);
-    float2 qA = float2(p.x * cA + p.y * sA, -p.x * sA + p.y * cA);
-    float2 qB = float2(p.x * cB + p.y * sB, -p.x * sB + p.y * cB);
+    float nA = tex2D(noiseSamp, float2(p.x * 2.1 + uTime * 0.35 + uSeed, p.y * 2.1 - uSeed)).r;
+    float nB = tex2D(noiseSamp, float2(p.x * 2.1 - uTime * 0.35 - uSeed, p.y * 2.1 + uSeed)).r;
+    float sdf = EvalJaggedCrossSdf(p, openScale, pinchCollapse, nA, nB);
+    float insideTear = 1.0 - smoothstep(-0.012, 0.008, sdf);
 
-    float nA = tex2D(noiseSamp, float2(qA.x * 2.2 + uTime * 0.45 + uSeed, qA.y * 2.2 - uSeed)).r;
-    float nB = tex2D(noiseSamp, float2(qB.x * 2.2 - uTime * 0.45 - uSeed, qB.y * 2.2 + uSeed)).r;
+    // Subtle reflective purple water floor below equator (BlackHoleSky-inspired)
+    float isWater = step(0.0, p.y);
+    float waterDepth = max(p.y, 0.0);
+    float rippleX = sin(waterDepth * 42.0 - uTime * 4.5) * 0.018 * saturate(waterDepth * 3.0);
+    float2 skyP = float2(p.x + rippleX * isWater, lerp(p.y, -waterDepth * 0.92, isWater));
 
-    float sdfA = EvalRiftArm(qA, nA, openScale);
-    float sdfB = EvalRiftArm(qB, nB, openScale);
-    float sdf = min(sdfA, sdfB);
+    // Rich purple Nihility sky & nebula inside the tear
+    float neb1 = tex2D(noiseSamp, skyP * 1.45 + float2(uTime * 0.14, -uTime * 0.10) + uSeed).r;
+    float neb2 = tex2D(noiseSamp, skyP * 2.85 - float2(uTime * 0.20, uTime * 0.14) - uSeed * 0.5).r;
+    float nebCloud = pow(saturate(neb1 * neb2 * 2.25), 1.45);
 
-    // Interior starry cosmic void inside the X-tear
-    float insideTear = 1.0 - smoothstep(-0.015, 0.020, sdf);
-    float neb1 = tex2D(noiseSamp, p * 1.45 + float2(uTime * 0.18, -uTime * 0.12) + uSeed).r;
-    float neb2 = tex2D(noiseSamp, p * 2.70 - float2(uTime * 0.24, uTime * 0.16) - uSeed * 0.5).r;
-    float nebCloud = pow(saturate(neb1 * neb2 * 2.1), 1.8);
+    // Two-scale crisp pinpoint stars
+    float2 cellA = floor(skyP * 16.0 + uSeed * 11.0);
+    float2 locA = frac(skyP * 16.0 + uSeed * 11.0) - 0.5;
+    float rndA = Hash21(cellA);
+    float starA = (1.0 - smoothstep(0.08, 0.18, length(locA))) * step(0.83, rndA)
+                * (0.65 + 0.35 * sin(uTime * 7.5 + rndA * 62.8));
 
-    // Crisp procedural pinpoint stars inside the space tear
-    float2 starCell = floor(p * 18.0 + uSeed * 11.0);
-    float2 starLocal = frac(p * 18.0 + uSeed * 11.0) - 0.5;
-    float starRnd = Hash21(starCell);
-    float starExists = step(0.84, starRnd);
-    float starTwinkle = 0.65 + 0.35 * sin(uTime * 9.0 + starRnd * 62.8);
-    float starDot = exp(-dot(starLocal, starLocal) * 48.0) * starExists * starTwinkle;
+    float2 cellB = floor(skyP * 29.0 - uSeed * 7.0);
+    float2 locB = frac(skyP * 29.0 - uSeed * 7.0) - 0.5;
+    float rndB = Hash21(cellB);
+    float starB = (1.0 - smoothstep(0.06, 0.15, length(locB))) * step(0.89, rndB);
 
-    float3 tearVoidCol = uColAbyss
-                       + uColDeep * (nebCloud * 0.85)
-                       + uColBright * (pow(nebCloud, 2.2) * 0.65)
-                       + uColHot * (starDot * 1.85);
+    // Central Event Horizon Black Hole (BlackHoleSky-style upward lensing + purple photon ring)
+    float coreScale = lerp(0.45, 1.0, openEnv) * lerp(0.28, 1.0, closeEnv);
+    float orbR = 0.205 * coreScale;
+    float skyR = length(skyP);
+    float edgeDist = skyR - orbR;
+    float outsideCore = smoothstep(-0.006, 0.008, edgeDist);
+    float upFactor = saturate(-skyP.y / max(skyR, 0.001));
+    float topFlare = pow(upFactor, 1.65) * 0.45;
 
-    // Crackling electric violet corona & white-hot edge tracing the space-tear rim
-    float tearEdgeWhite = exp(-abs(sdf) * 54.0) * (0.85 + 0.35 * nA);
-    float tearCorona = exp(-max(sdf, 0.0) * 16.0) * (0.65 + 0.45 * nB)
-                     + exp(-(sdf * sdf) / 0.0085) * 0.55;
+    float innerRim = exp(-max(edgeDist, 0.0) * (34.0 - topFlare * 10.0)) * (1.75 + topFlare * 0.7);
+    float purpleBloom = exp(-max(edgeDist, 0.0) * 7.5) * (0.58 + 0.22 * neb1 + topFlare * 0.4);
+    float outerDist = skyR - (orbR + 0.08 + topFlare * 0.03);
+    float outerRing = exp(-(outerDist * outerDist) / 0.00045) * (0.48 + topFlare * 0.35);
 
-    float3 riftRgb = tearVoidCol * insideTear
-                   + uColDeep * (tearCorona * 0.70)
-                   + uColBright * (tearCorona * 0.95)
-                   + uColHot * tearEdgeWhite;
-    float riftAlpha = saturate(insideTear * 0.94 + tearCorona * 0.78 + tearEdgeWhite);
+    // Equatorial razor-needle lensing streak + subtle water horizon seam
+    float eqY = abs(p.y) * 6.5;
+    float eqX = abs(p.x) / max(orbR * 2.85, 0.01);
+    float eqStreak = (1.0 - smoothstep(0.04, 0.14, eqY)) * (1.0 - smoothstep(0.68, 1.02, eqX));
+    float horizonSeam = exp(-abs(p.y) * 52.0) * 0.42 * outsideCore;
 
-    // Central Black-Hole Event Horizon Orb + Photon Ring + Equatorial Lensing Ring
-    float orbR = 0.195 * openScale;
-    float orbMask = 1.0 - smoothstep(orbR - 0.012, orbR + 0.012, r);
-    float photonRing = exp(-pow(abs(r - orbR) * 28.0, 2.0)) * 2.1;
-    float photonViolet = exp(-max(r - orbR, 0.0) * 12.0) * 1.15;
+    float3 purpleBase = float3(0.035, 0.008, 0.11);
+    float3 skyRgb = purpleBase
+                  + uColDeep * (nebCloud * 1.10 + purpleBloom * 0.85)
+                  + uColBright * (pow(nebCloud, 1.9) * 0.80 + purpleBloom * 0.95 + outerRing * 0.95 + horizonSeam)
+                  + uColHot * (innerRim * 1.10 + (starA + starB * 0.75) * 1.45);
 
-    // Thin horizontal equatorial lensing halo cutting across the black orb (F71-F80)
-    float eqY = abs(p.y) * 5.2;
-    float eqX = abs(p.x) / max(orbR * 2.55, 0.01);
-    float eqRing = exp(-(eqY * eqY) * 18.0) * (1.0 - smoothstep(0.65, 1.08, eqX)) * 1.45;
+    // Darken water reflection floor slightly while keeping purple shimmer
+    skyRgb *= lerp(1.0, 0.68, isWater);
 
-    // Orb interiors are pure light-absorbing pitch black; rings glow white-lavender/violet over it
-    float3 orbVoid = float3(0.006, 0.002, 0.014);
-    float3 orbHalo = uColHot * saturate(photonRing + eqRing * 0.85)
-                   + uColBright * saturate(photonViolet + eqRing);
+    // Pure light-absorbing event horizon core + bright lensing streak across front
+    float3 orbVoid = float3(0.005, 0.001, 0.014);
+    float3 finalRgb = lerp(orbVoid, skyRgb, outsideCore)
+                    + uColHot * (eqStreak * 1.25)
+                    + uColBright * (eqStreak * 0.55);
 
-    float3 finalRgb = lerp(riftRgb, orbVoid, orbMask) + orbHalo;
-    float finalAlpha = saturate(max(riftAlpha, orbMask) + photonRing * 0.95 + photonViolet * 0.70 + eqRing * 0.80);
-
-    finalAlpha *= outerMask * fade * uOpacity * input.Color.a;
+    float finalAlpha = insideTear * outerMask * fade * uOpacity * input.Color.a;
     return float4(finalRgb * finalAlpha, finalAlpha);
+}
+
+// ----------------------------------------------------------------------------
+// CrossRiftOverlayTech: Crisp cel-edged reality crack rim, void shards & orb flare
+// Drawn in foreground over enemies (aligned pixel-exact with MiniDomainPortalTech)
+// ----------------------------------------------------------------------------
+float4 CrossRiftOverlayPS(PSInput input) : COLOR0
+{
+    float2 p0 = (input.TexCoords - 0.5) * 2.0;
+    float ct = cos(uTilt);
+    float st = sin(uTilt);
+    float2 p = float2(p0.x * ct + p0.y * st, -p0.x * st + p0.y * ct);
+
+    float r = length(p);
+    float outerMask = 1.0 - smoothstep(0.88, 0.99, r);
+
+    float openEnv = smoothstep(0.0, 0.12, uProgress);
+    float closeEnv = 1.0 - smoothstep(0.74, 1.0, uProgress);
+    float openScale = lerp(0.38, 1.0, openEnv) * lerp(0.24, 1.0, closeEnv);
+    float pinchCollapse = lerp(0.18, 1.0, closeEnv);
+    float fade = 1.0 - smoothstep(0.80, 1.0, uProgress);
+
+    float nA = tex2D(noiseSamp, float2(p.x * 2.1 + uTime * 0.35 + uSeed, p.y * 2.1 - uSeed)).r;
+    float nB = tex2D(noiseSamp, float2(p.x * 2.1 - uTime * 0.35 - uSeed, p.y * 2.1 + uSeed)).r;
+    float sdf = EvalJaggedCrossSdf(p, openScale, pinchCollapse, nA, nB);
+
+    // Crisp cel-edged fracture rim along sdf == 0 (white inner crack -> violet rim -> black border)
+    float dEdge = abs(sdf);
+    float whiteCrack = 1.0 - smoothstep(0.008, 0.022, dEdge);
+    float violetRim  = (1.0 - smoothstep(0.022, 0.048, dEdge)) * (1.0 - whiteCrack);
+    float blackRim   = (1.0 - smoothstep(0.048, 0.072, dEdge)) * (1.0 - saturate(whiteCrack + violetRim));
+
+    // Floating pitch-black diamond void shards scattered outside the 4 tear arms
+    float2 shardCell = floor(p * 11.5 + float2(uSeed * 9.0, -uProgress * 0.85));
+    float2 shardLoc  = frac(p * 11.5 + float2(uSeed * 9.0, -uProgress * 0.85)) - 0.5;
+    float shardRnd = Hash21(shardCell);
+    float shardActive = step(0.84, shardRnd) * step(0.04, sdf) * (1.0 - smoothstep(0.28, 0.50, sdf));
+    float shardDia = abs(shardLoc.x) * 1.45 + abs(shardLoc.y) * 0.95;
+    float shardCore = (1.0 - smoothstep(0.14, 0.22, shardDia)) * shardActive;
+    float shardRim  = (1.0 - smoothstep(0.22, 0.30, shardDia)) * shardActive * (1.0 - shardCore);
+
+    // Foreground black-hole photon ring + lensing needle (amplified when Domain is already active)
+    float coreScale = lerp(0.45, 1.0, openEnv) * lerp(0.28, 1.0, closeEnv);
+    float orbR = 0.205 * coreScale;
+    float ringDist = abs(r - orbR);
+    float orbCore = (1.0 - smoothstep(orbR - 0.010, orbR + 0.006, r)) * uDomainBoost;
+    float photonWhite = 1.0 - smoothstep(0.008, 0.022, ringDist);
+    float photonViolet = (1.0 - smoothstep(0.020, 0.055, ringDist)) * (1.0 - photonWhite);
+
+    float eqY = abs(p.y) * 6.5;
+    float eqX = abs(p.x) / max(orbR * 2.95, 0.01);
+    float eqNeedle = (1.0 - smoothstep(0.03, 0.11, eqY)) * (1.0 - smoothstep(0.70, 1.02, eqX));
+
+    float boostRim = 1.0 + 0.35 * uDomainBoost;
+    float boostRing = 0.55 + 0.65 * uDomainBoost;
+
+    float3 rgb = float3(0.010, 0.003, 0.024) * saturate(blackRim + shardCore + orbCore)
+               + uColBright * (violetRim * 1.05 * boostRim + shardRim * 0.90 + photonViolet * boostRing + eqNeedle * 0.50)
+               + uColHot * (whiteCrack * 1.20 * boostRim + photonWhite * boostRing + eqNeedle * 1.25);
+
+    float alpha = saturate(max(max(whiteCrack, max(violetRim * 0.92, blackRim * 0.85)),
+                               max(max(shardCore * 0.95, shardRim * 0.80),
+                                   max(orbCore * 0.92, max(photonWhite * boostRing, max(photonViolet * 0.75 * boostRing, eqNeedle * 0.90))))))
+                * outerMask * fade * uOpacity * input.Color.a;
+    return float4(rgb * alpha, alpha);
+}
+
+// ----------------------------------------------------------------------------
+// VignetteTech: Subtle 3-tick caster-only dark edge framing (clear center)
+// ----------------------------------------------------------------------------
+float4 VignettePS(PSInput input) : COLOR0
+{
+    float2 p = (input.TexCoords - 0.5) * 2.0;
+    float edge = smoothstep(0.36, 1.08, length(p));
+    float alpha = edge * uOpacity * input.Color.a;
+    float3 rgb = uColAbyss * 0.65;
+    return float4(rgb * alpha, alpha);
 }
 
 technique ImpactShatterTech
@@ -208,11 +314,29 @@ technique ImpactShatterTech
     }
 }
 
-technique CrossRiftTech
+technique MiniDomainPortalTech
 {
     pass P0
     {
         VertexShader = compile vs_3_0 VertexShaderFunction();
-        PixelShader = compile ps_3_0 CrossRiftPS();
+        PixelShader = compile ps_3_0 MiniDomainPortalPS();
+    }
+}
+
+technique CrossRiftOverlayTech
+{
+    pass P0
+    {
+        VertexShader = compile vs_3_0 VertexShaderFunction();
+        PixelShader = compile ps_3_0 CrossRiftOverlayPS();
+    }
+}
+
+technique VignetteTech
+{
+    pass P0
+    {
+        VertexShader = compile vs_3_0 VertexShaderFunction();
+        PixelShader = compile ps_3_0 VignettePS();
     }
 }

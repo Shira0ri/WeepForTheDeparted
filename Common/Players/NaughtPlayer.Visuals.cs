@@ -190,6 +190,9 @@ namespace WeepForTheDeparted.Common.Players
 						octoboltShakeIntensity = 0f;
 				}
 
+				if (OctoboltVignetteTimer > 0)
+					OctoboltVignetteTimer--;
+
 				if (UltCameraRecoil.LengthSquared() > 0.01f)
 				{
 					UltCameraRecoil *= 0.80f;

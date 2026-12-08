@@ -1,4 +1,3 @@
-using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
 
@@ -25,52 +24,56 @@ namespace WeepForTheDeparted.Common
 	internal static class WeepOctoboltTuning
 	{
 		// Pure Octobolt Violet-Indigo-White Palette (HDR linear vectors for shaders + SDR Colors for particles/rims)
-		public static readonly Vector3 ColHotVec = new(1.65f, 1.48f, 1.95f);
-		public static readonly Vector3 ColBrightVec = new(0.95f, 0.32f, 1.75f);
-		public static readonly Vector3 ColDeepVec = new(0.42f, 0.08f, 0.92f);
-		public static readonly Vector3 ColAbyssVec = new(0.03f, 0.01f, 0.08f);
+		public static readonly Vector3 ColHotVec = new(1.70f, 1.55f, 2.00f);
+		public static readonly Vector3 ColBrightVec = new(0.92f, 0.28f, 1.80f);
+		public static readonly Vector3 ColDeepVec = new(0.38f, 0.06f, 0.90f);
+		public static readonly Vector3 ColAbyssVec = new(0.03f, 0.008f, 0.09f);
 
-		public static readonly Color HotLavender = new(245, 228, 255);
+		public static readonly Color HotLavender = new(246, 224, 255);
 		public static readonly Color ElectricViolet = new(182, 72, 255);
-		public static readonly Color DeepIndigo = new(44, 16, 108);
-		public static readonly Color CloneRimColor = new(235, 195, 255);
-		public static readonly Color CloneBodyInk = new(34, 14, 92);
-
-		public static readonly ChrysosLightningPalette OctoboltLightningPalette = new(
-			Hot: new Color(252, 240, 255),
-			Bright: new Color(185, 78, 255),
-			Deep: new Color(82, 18, 175),
-			Dark: new Color(18, 4, 48),
-			Glint: new Color(245, 228, 255));
+		public static readonly Color DeepIndigo = new(42, 16, 112);
+		public static readonly Color CloneRimColor = new(246, 224, 255);
+		public static readonly Color CloneBodyInk = new(42, 16, 112);
 
 		// Phase A: Dash & Tsuba Glint (F31-F38)
-		public const int DashTrailLifetime = 24;
-		public const int StarGlintDuration = 11;
-		public const float StarGlintHalfSize = 68f;
-		public const float DashBeamHalfWidth = 28f;
-		public const float DashEchoHalfWidth = 11f;
-		public const float DashLightningHalfWidth = 22f;
-		public const float DashArrivalCrescentRadius = 74f;
+		public const int DashTrailLifetime = 22;
+		public const int StarGlintDuration = 10;
+		public const float StarGlintHalfSize = 62f;
+		public const float DashBeamHalfWidth = 13f;
+		public const float DashEchoHalfWidth = 6.5f;
+		public const float DashArrivalCrescentRadius = 68f;
 
-		// Phase B: Suspended Clones (F38-F56)
-		public const float CloneBodyAlpha = 0.62f;
-		public const float CloneRimAlpha = 0.72f;
-		public const float CloneRimOffsetPx = 2.2f;
-		public const int CloneCollectionPulseTicks = 14;
-		public const float CloneHoverCrescentWidth = 0.42f;
+		// Phase B: Suspended Clones (F38-F55)
+		public const float CloneBodyAlpha = 0.78f;
+		public const float CloneRimAlpha = 0.88f;
+		public const float CloneRimOffsetPx = 1.35f;
+		public const float CloneTintStrength = 0.80f;
+		public const int CloneCollectionPulseTicks = 12;
+		public const int CloneCollectionPopTicks = 10;
+		public const float CloneFrozenCrescentWidth = 0.24f;
+		public const float CloneCollectionStarHalfSize = 54f;
 
-		// Phase C: Chained Collector & Cross-Rift Finale (F57-F80)
-		public const int FinaleTensionTicks = 4;
-		public const int CollectorRunnerFrames = 5;
-		public const float CollectorBeamHalfWidth = 18f;
-		public const float CollectorSpinRingRadius = 92f;
+		// Phase C: Chained Collector & Sequential Consumption (F57-F67)
+		public const int CollectorIntervalTicks = 9;
+		public const int FinaleTensionTicks = 12;
+		public const int CollectorMinHoldTicks = 24;
+		public const int CollectorSmearFrames = 6;
+		public const int CollectorCloneBufferTicks = 28;
+		public const float CollectorBeamHalfWidth = 8.5f;
+		public const float CollectorSpinRingRadius = 96f;
+		public const float CollectorSpinRingEllipseY = 0.42f;
 		public const float CollectorPerimeterMinPx = 185f;
 		public const float CollectorPerimeterMaxPx = 255f;
-		public const float CollectorChainDistMaxPx = 700f;
 
+		// Phase D: Cross-Rift Finale & Mini Purple Domain Portal (F68-F80)
 		public const int RiftImpactTicks = 4;
+		public const int RiftVignetteTicks = 3;
+		public const float RiftVignetteMaxAlpha = 0.42f;
 		public const int RiftLifetime = 36;
+		public const float RiftDomainSkipThreshold = 0.35f;
 		public static readonly int[] RiftLightningCounts = [4, 6, 8];
+		public const float RiftLightningHalfWidth = 5.5f;
+		public const float RiftLightningBranchHalfWidth = 3.2f;
 		public static readonly float[] RiftCameraPunches = [3.5f, 5.5f, 8.5f];
 		public const float RiftCameraPunchMaxPx = 10f;
 		public const float RiftCameraTaperStartPx = 400f;
@@ -94,8 +97,8 @@ namespace WeepForTheDeparted.Common
 					BodyTilt: d * 0.14f,
 					ScaleX: 1.05f,
 					ScaleY: 0.92f,
-					CrescentAngleOffset: -0.45f * d,
-					CrescentRadius: 64f),
+					CrescentAngleOffset: -0.62f * d,
+					CrescentRadius: 58f),
 
 				// 1: Mid-air reverse cross-slash stance
 				1 => new OctoboltClonePosePreset(
@@ -109,8 +112,8 @@ namespace WeepForTheDeparted.Common
 					BodyTilt: -d * 0.16f,
 					ScaleX: 1.02f,
 					ScaleY: 1.00f,
-					CrescentAngleOffset: 0.55f * d,
-					CrescentRadius: 72f),
+					CrescentAngleOffset: 0.42f * d,
+					CrescentRadius: 64f),
 
 				// 2: High forward blitz lunge stance
 				_ => new OctoboltClonePosePreset(
@@ -124,8 +127,8 @@ namespace WeepForTheDeparted.Common
 					BodyTilt: d * 0.18f,
 					ScaleX: 1.08f,
 					ScaleY: 0.95f,
-					CrescentAngleOffset: 0.12f * d,
-					CrescentRadius: 78f),
+					CrescentAngleOffset: -0.08f * d,
+					CrescentRadius: 68f),
 			};
 		}
 	}

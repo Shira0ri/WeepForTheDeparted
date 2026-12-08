@@ -19,6 +19,8 @@ namespace WeepForTheDeparted.Common.Players
 			public List<Vector2> CloneAnchors;
 			public List<int> CloneSlots;
 			public byte Tier;
+			public uint CycleId;
+			public int StartDelay;
 			public int BaseCutsRemaining;
 			public int BonusCutsRemaining;
 			public int TotalCuts;
@@ -26,17 +28,21 @@ namespace WeepForTheDeparted.Common.Players
 			public int Cooldown;
 			public int TargetWhoAmI;
 			public Vector2 FallbackTargetCenter;
+			public Vector2 RewardOrigin;
 			public int BaseCutDamage;
 			public int BonusCutDamage;
 			public int FinalePrimaryDamage;
 			public int FinaleSplashDamage;
 			public float FinaleRadius;
 			public bool PendingFinale;
+			public bool PendingCycleRewards;
 
-			public readonly bool HasWork => BaseCutsRemaining > 0 || BonusCutsRemaining > 0 || PendingFinale;
+			public readonly bool HasWork => BaseCutsRemaining > 0 || BonusCutsRemaining > 0 || PendingFinale || PendingCycleRewards;
 		}
 
 		private CycleVolleyState cycleVolley;
+		private uint lastScheduledCycleId;
+		private uint lastConsumedCycleId;
 		private static readonly List<(uint Seq, Vector2 Pos, int Slot)> cloneGatherScratch = new(8);
 
 		private void ClearPendingCycleVolley()
@@ -44,6 +50,8 @@ namespace WeepForTheDeparted.Common.Players
 			cycleVolley.CloneAnchors?.Clear();
 			cycleVolley.CloneSlots?.Clear();
 			cycleVolley.Tier = 0;
+			cycleVolley.CycleId = 0;
+			cycleVolley.StartDelay = 0;
 			cycleVolley.BaseCutsRemaining = 0;
 			cycleVolley.BonusCutsRemaining = 0;
 			cycleVolley.TotalCuts = 0;
@@ -51,18 +59,27 @@ namespace WeepForTheDeparted.Common.Players
 			cycleVolley.Cooldown = 0;
 			cycleVolley.TargetWhoAmI = -1;
 			cycleVolley.FallbackTargetCenter = Vector2.Zero;
+			cycleVolley.RewardOrigin = Vector2.Zero;
 			cycleVolley.BaseCutDamage = 0;
 			cycleVolley.BonusCutDamage = 0;
 			cycleVolley.FinalePrimaryDamage = 0;
 			cycleVolley.FinaleSplashDamage = 0;
 			cycleVolley.FinaleRadius = 0f;
 			cycleVolley.PendingFinale = false;
+			cycleVolley.PendingCycleRewards = false;
 		}
 
 		private void UpdatePendingCycleVolley()
 		{
 			if (!cycleVolley.HasWork || NihilityTimeStopSystem.IsFrozen)
 				return;
+
+			if (cycleVolley.StartDelay > 0)
+			{
+				cycleVolley.StartDelay--;
+				if (cycleVolley.StartDelay > 0)
+					return;
+			}
 
 			if (cycleVolley.Cooldown > 0)
 				cycleVolley.Cooldown--;
@@ -71,245 +88,230 @@ namespace WeepForTheDeparted.Common.Players
 				TryDispatchNextCycleStep();
 		}
 
-		public void OnCloneCycleComplete(Vector2 clonePosition, int expiringCloneCount = 1)
+		internal void StartCloneChainFuse(int triggerProjWhoAmI = -1)
 		{
+			FlushPendingOctoboltCycle();
+
+			int cloneType = ModContent.ProjectileType<NaughtClone>();
+			int fuseTicks = Math.Max(1, WeepBalance.Active.CloneExpiryDelayTicks);
+			var fuseClones = new List<(NaughtClone Clone, int Slot)>(8);
+			for (int i = 0; i < Main.maxProjectiles; i++)
+			{
+				Projectile p = Main.projectile[i];
+				if (p.active && CasterProjectile.Slot(p) == Player.whoAmI && p.type == cloneType
+					&& p.ModProjectile is NaughtClone clone && !clone.IsMarionetteIndefinite && !clone.SyncDissipating && !clone.IsBeingCollected)
+				{
+					clone.AwaitingChainEnd = false;
+					fuseClones.Add((clone, i));
+				}
+			}
+
+			if (fuseClones.Count == 0)
+				return;
+
+			int totalCloneLifetime = ScheduleOctoboltCycleFromFuse(fuseClones, fuseTicks);
+			for (int i = 0; i < fuseClones.Count; i++)
+			{
+				(NaughtClone clone, int slot) = fuseClones[i];
+				int offset = triggerProjWhoAmI >= 0 && slot > triggerProjWhoAmI ? 1 : 0;
+				clone.Projectile.timeLeft = totalCloneLifetime + offset;
+				if (Main.netMode == NetmodeID.Server)
+					clone.Projectile.netUpdate = true;
+			}
+		}
+
+		private int ScheduleOctoboltCycleFromFuse(List<(NaughtClone Clone, int Slot)> fuseClones, int fuseTicks)
+		{
+			fuseClones.Sort(static (a, b) => a.Clone.SpawnSequence.CompareTo(b.Clone.SpawnSequence));
+			int count = fuseClones.Count;
+			int tier = Math.Clamp(count, 1, 3);
+			ComputeCycleMetrics(tier, count, out int baseCuts, out int bonusCuts,
+				out float baseCutMult, out float bonusCutMult, out float finaleMult, out NaughtBalanceProfile profile);
+
+			int totalCuts = baseCuts + bonusCuts;
+			int collectionTicks = Math.Max(0, totalCuts - 1) * CycleSlashIntervalTicks + WeepOctoboltTuning.FinaleTensionTicks;
+			int holdTicks = Math.Max(WeepOctoboltTuning.CollectorMinHoldTicks, fuseTicks - collectionTicks);
+
+			Vector2 rewardOrigin = fuseClones[^1].Clone.Projectile.Center;
+			NPC slashTarget = FindCycleSlashTarget(rewardOrigin);
+
+			cycleVolley.CloneAnchors ??= new List<Vector2>(8);
+			cycleVolley.CloneSlots ??= new List<int>(8);
+			cycleVolley.CloneAnchors.Clear();
+			cycleVolley.CloneSlots.Clear();
+			for (int i = 0; i < count; i++)
+			{
+				cycleVolley.CloneAnchors.Add(fuseClones[i].Clone.Projectile.Center);
+				cycleVolley.CloneSlots.Add(fuseClones[i].Slot);
+			}
+
+			uint cycleId = fuseClones[0].Clone.CycleId;
+			if (cycleId != 0)
+				lastScheduledCycleId = cycleId;
+
+			PopulateVolleyParameters(tier, cycleId, holdTicks, baseCuts, bonusCuts, baseCutMult, bonusCutMult, finaleMult,
+				profile, slashTarget, rewardOrigin, deferRewards: true);
+
+			return holdTicks + collectionTicks + WeepOctoboltTuning.CollectorCloneBufferTicks;
+		}
+
+		public void OnCloneCycleComplete(Vector2 clonePosition, int expiringCloneCount = 1, uint cycleId = 0)
+		{
+			if (cycleId != 0 && (cycleId == lastScheduledCycleId || cycleId == lastConsumedCycleId))
+				return;
+
 			if (Main.GameUpdateCount == LastCloneCycleFrame)
 				return;
 
 			LastCloneCycleFrame = (int)Main.GameUpdateCount;
+			if (cycleId != 0)
+				lastConsumedCycleId = cycleId;
+
 			expiringCloneCount = Math.Max(1, expiringCloneCount);
 
-			if (cycleVolley.PendingFinale && WeepNet.Authority)
-				DispatchOctoboltFinale();
+			if (cycleVolley.HasWork && WeepNet.Authority)
+				FlushPendingOctoboltCycle();
 
-			AddSlashedDream(1);
+			GrantCycleRewards(clonePosition);
 
-			NPC knotTarget = FindHighestHpEnemy(clonePosition, 1800f, ignoreMaxedKnots: true);
-			if (knotTarget != null)
-			{
-				int knotStacks = 1 + (HasNamelessDecoy ? 1 : 0);
-				CrimsonKnotGlobalNPC.AddKnot(knotTarget, knotStacks, knotTarget.Center, this);
-				CrimsonKnotTransferBeam.SpawnBeam(Player.GetSource_FromThis(), clonePosition, knotTarget.whoAmI);
-			}
-
-			NaughtBalanceProfile profile = WeepBalance.Active;
-			float unit = HasEidolon5 ? profile.E5CycleSlashDamageMult : profile.CycleSlashDamageMult;
 			int tier = Math.Clamp(expiringCloneCount, 1, 3);
-			float baseTotalMult = (tier >= 3 ? 4f : tier) * unit;
-			int baseCuts = tier;
-			float baseCutMult = (0.30f * baseTotalMult) / baseCuts;
-			float finaleMult = 0.70f * baseTotalMult;
-			int bonusCuts = (HasEidolon6 ? 1 : 0) + (HasNamelessDecoy ? Math.Min(expiringCloneCount, profile.NamelessDecoyBonusSlashCap) : 0);
+			ComputeCycleMetrics(tier, expiringCloneCount, out int baseCuts, out int bonusCuts,
+				out float baseCutMult, out float bonusCutMult, out float finaleMult, out NaughtBalanceProfile profile);
 
 			NPC slashTarget = FindCycleSlashTarget(clonePosition);
 			if (slashTarget != null)
 			{
-				QueueOctoboltVolley(clonePosition, tier, baseCuts, bonusCuts, baseCutMult, unit, finaleMult, profile, slashTarget);
+				cycleVolley.CloneAnchors ??= new List<Vector2>(8);
+				cycleVolley.CloneSlots ??= new List<int>(8);
+				cycleVolley.CloneAnchors.Clear();
+				cycleVolley.CloneSlots.Clear();
+				CollectCloneAnchors(clonePosition, cycleVolley.CloneAnchors, cycleVolley.CloneSlots);
+
+				PopulateVolleyParameters(tier, cycleId, startDelay: 0, baseCuts, bonusCuts, baseCutMult, bonusCutMult, finaleMult,
+					profile, slashTarget, clonePosition, deferRewards: false);
+
 				if (!NihilityTimeStopSystem.IsFrozen && WeepNet.Authority)
 					TryDispatchNextCycleStep();
 			}
-
-			SoundEngine.PlaySound(SoundID.Item29 with { Volume = 0.65f, Pitch = 0.35f }, clonePosition);
-
-			if (HasShadowCrucible)
-				CrimsonKnotGlobalNPC.DetonateShadowCrucibles(this);
 		}
 
-		private void QueueOctoboltVolley(
-			Vector2 triggerPos,
+		public void FlushPendingOctoboltCycle()
+		{
+			if (!WeepNet.Authority || !cycleVolley.HasWork)
+				return;
+
+			int remainingCuts = cycleVolley.BaseCutsRemaining + cycleVolley.BonusCutsRemaining;
+			if (remainingCuts > 0)
+			{
+				NPC target = ResolveVolleyTarget();
+				if (target != null)
+				{
+					int hitDir = target.Center.X >= Player.MountedCenter.X ? 1 : -1;
+					int totalFlushDmg = cycleVolley.BaseCutsRemaining * cycleVolley.BaseCutDamage
+						+ cycleVolley.BonusCutsRemaining * cycleVolley.BonusCutDamage;
+					if (totalFlushDmg > 0)
+						StrikeNPC(target, totalFlushDmg, hitDir, crit: null, knockBack: 3.5f, isUltimate: false);
+				}
+
+				cycleVolley.BaseCutsRemaining = 0;
+				cycleVolley.BonusCutsRemaining = 0;
+			}
+
+			if (cycleVolley.PendingFinale)
+			{
+				DispatchOctoboltFinale();
+			}
+			else
+			{
+				ConsumeRemainingVolleyClones();
+				GrantDeferredCycleRewards();
+				ClearPendingCycleVolley();
+			}
+		}
+
+		private void ComputeCycleMetrics(
 			int tier,
+			int cloneCount,
+			out int baseCuts,
+			out int bonusCuts,
+			out float baseCutMult,
+			out float bonusCutMult,
+			out float finaleMult,
+			out NaughtBalanceProfile profile)
+		{
+			profile = WeepBalance.Active;
+			float unit = HasEidolon5 ? profile.E5CycleSlashDamageMult : profile.CycleSlashDamageMult;
+			float baseTotalMult = (tier >= 3 ? 4f : tier) * unit;
+			baseCuts = tier;
+			baseCutMult = (0.30f * baseTotalMult) / baseCuts;
+			bonusCutMult = unit;
+			finaleMult = 0.70f * baseTotalMult;
+			bonusCuts = (HasEidolon6 ? 1 : 0) + (HasNamelessDecoy ? Math.Min(cloneCount, profile.NamelessDecoyBonusSlashCap) : 0);
+		}
+
+		private void PopulateVolleyParameters(
+			int tier,
+			uint cycleId,
+			int startDelay,
 			int baseCuts,
 			int bonusCuts,
 			float baseCutMult,
 			float bonusCutMult,
 			float finaleMult,
 			NaughtBalanceProfile profile,
-			NPC target)
+			NPC target,
+			Vector2 rewardOrigin,
+			bool deferRewards)
 		{
-			cycleVolley.CloneAnchors ??= new List<Vector2>(8);
-			cycleVolley.CloneSlots ??= new List<int>(8);
-			cycleVolley.CloneAnchors.Clear();
-			cycleVolley.CloneSlots.Clear();
-
-			CollectCloneAnchors(triggerPos, cycleVolley.CloneAnchors, cycleVolley.CloneSlots);
-
 			cycleVolley.Tier = (byte)tier;
+			cycleVolley.CycleId = cycleId;
+			cycleVolley.StartDelay = Math.Max(0, startDelay);
 			cycleVolley.BaseCutsRemaining = baseCuts;
 			cycleVolley.BonusCutsRemaining = bonusCuts;
 			cycleVolley.TotalCuts = baseCuts + bonusCuts;
 			cycleVolley.IssuedCuts = 0;
 			cycleVolley.Cooldown = 0;
-			cycleVolley.TargetWhoAmI = target.whoAmI;
-			cycleVolley.FallbackTargetCenter = target.Center;
+			cycleVolley.TargetWhoAmI = target?.whoAmI ?? -1;
+			cycleVolley.FallbackTargetCenter = target?.Center ?? rewardOrigin;
+			cycleVolley.RewardOrigin = rewardOrigin;
 			cycleVolley.BaseCutDamage = Math.Max(1, GetNaughtAbilityDamage(baseCutMult));
 			cycleVolley.BonusCutDamage = Math.Max(1, GetNaughtAbilityDamage(bonusCutMult));
 			cycleVolley.FinalePrimaryDamage = Math.Max(1, GetNaughtAbilityDamage(finaleMult));
 			cycleVolley.FinaleSplashDamage = Math.Max(1, (int)MathF.Round(cycleVolley.FinalePrimaryDamage * profile.OctoboltRiftSplashRatio));
 			cycleVolley.FinaleRadius = profile.OctoboltRiftRadiiPx[tier - 1];
 			cycleVolley.PendingFinale = true;
+			cycleVolley.PendingCycleRewards = deferRewards;
 		}
 
-		private void CollectCloneAnchors(Vector2 triggerPos, List<Vector2> anchors, List<int> slots)
+		private void GrantDeferredCycleRewards()
 		{
-			cloneGatherScratch.Clear();
-			int cloneType = ModContent.ProjectileType<NaughtClone>();
-			bool hasTriggerNear = false;
-
-			for (int i = 0; i < Main.maxProjectiles; i++)
-			{
-				Projectile p = Main.projectile[i];
-				if (!p.active || CasterProjectile.Slot(p) != Player.whoAmI || p.type != cloneType || p.ModProjectile is not NaughtClone clone)
-					continue;
-
-				if (!HasShadowMarionette && (clone.SyncDissipating || clone.SuppressCycleOnKill || p.timeLeft > 2))
-					continue;
-
-				if (Vector2.DistanceSquared(p.Center, triggerPos) < 16f)
-					hasTriggerNear = true;
-
-				cloneGatherScratch.Add((clone.SpawnSequence, p.Center, i));
-			}
-
-			if (!hasTriggerNear)
-				cloneGatherScratch.Add((0u, triggerPos, -1));
-
-			cloneGatherScratch.Sort(static (a, b) => a.Seq.CompareTo(b.Seq));
-			for (int i = 0; i < cloneGatherScratch.Count; i++)
-			{
-				anchors.Add(cloneGatherScratch[i].Pos);
-				slots.Add(cloneGatherScratch[i].Slot);
-			}
-		}
-
-		private bool TryDispatchNextCycleStep()
-		{
-			if (!cycleVolley.HasWork)
-				return false;
-
-			if (cycleVolley.BaseCutsRemaining <= 0 && cycleVolley.BonusCutsRemaining <= 0)
-			{
-				if (cycleVolley.PendingFinale)
-					DispatchOctoboltFinale();
-				return true;
-			}
-
-			NPC target = ResolveVolleyTarget();
-			if (target == null)
-			{
-				ClearPendingCycleVolley();
-				return false;
-			}
-
-			cycleVolley.FallbackTargetCenter = target.Center;
-
-			bool isBaseCut = cycleVolley.BaseCutsRemaining > 0;
-			int cutDmg = isBaseCut ? cycleVolley.BaseCutDamage : cycleVolley.BonusCutDamage;
-			if (isBaseCut)
-				cycleVolley.BaseCutsRemaining--;
-			else
-				cycleVolley.BonusCutsRemaining--;
-
-			int cutIdx = cycleVolley.IssuedCuts;
-			cycleVolley.IssuedCuts++;
-			int remainingCuts = cycleVolley.BaseCutsRemaining + cycleVolley.BonusCutsRemaining;
-			bool isFinalCollectorPass = remainingCuts == 0;
-
-			BuildCollectorSegment(cutIdx, target.Center, out Vector2 segStart, out Vector2 segEnd);
-
-			if (cutIdx < cycleVolley.CloneSlots.Count)
-			{
-				int slot = cycleVolley.CloneSlots[cutIdx];
-				if (slot >= 0 && slot < Main.maxProjectiles && Main.projectile[slot].active
-					&& Main.projectile[slot].ModProjectile is NaughtClone liveClone)
-				{
-					liveClone.TriggerCollectionPulse();
-				}
-			}
-
-			int linger = remainingCuts * CycleSlashIntervalTicks + WeepOctoboltTuning.FinaleTensionTicks + 6;
-			float escalate = cycleVolley.TotalCuts > 1
-				? MathHelper.Clamp(cutIdx / (float)(cycleVolley.TotalCuts - 1), 0f, 1f)
-				: 1f;
-
-			NaughtCycleSlash.Spawn(
-				Player.GetSource_FromThis(),
-				target,
-				segStart,
-				segEnd,
-				escalate,
-				isFinalCollectorPass,
-				linger,
-				cutDmg,
-				knockBack: 3.5f,
-				Player.whoAmI,
-				GetNaughtCritChance());
-
-			cycleVolley.Cooldown = remainingCuts > 0
-				? CycleSlashIntervalTicks
-				: WeepOctoboltTuning.FinaleTensionTicks;
-
-			return true;
-		}
-
-		private void DispatchOctoboltFinale()
-		{
-			if (!cycleVolley.PendingFinale)
+			if (!cycleVolley.PendingCycleRewards)
 				return;
 
-			NPC target = ResolveVolleyTarget();
-			Vector2 center = target != null ? target.Center : cycleVolley.FallbackTargetCenter;
-			if (target != null || center != Vector2.Zero)
-			{
-				OctoboltCrossRift.Spawn(
-					Player.GetSource_FromThis(),
-					target,
-					center,
-					cycleVolley.Tier,
-					cycleVolley.FinaleRadius,
-					cycleVolley.FinalePrimaryDamage,
-					cycleVolley.FinaleSplashDamage,
-					knockBack: 5.5f,
-					Player.whoAmI,
-					GetNaughtCritChance());
-			}
+			cycleVolley.PendingCycleRewards = false;
+			if (cycleVolley.CycleId != 0)
+				lastConsumedCycleId = cycleVolley.CycleId;
 
-			ClearPendingCycleVolley();
+			Vector2 origin = cycleVolley.RewardOrigin != Vector2.Zero ? cycleVolley.RewardOrigin : Player.MountedCenter;
+			GrantCycleRewards(origin);
 		}
 
-		private NPC ResolveVolleyTarget()
+		private void GrantCycleRewards(Vector2 origin)
 		{
-			if (cycleVolley.TargetWhoAmI >= 0 && cycleVolley.TargetWhoAmI < Main.maxNPCs)
+			AddSlashedDream(1);
+
+			NPC knotTarget = FindHighestHpEnemy(origin, 1800f, ignoreMaxedKnots: true);
+			if (knotTarget != null)
 			{
-				NPC candidate = Main.npc[cycleVolley.TargetWhoAmI];
-				if (IsValidCycleSlashTarget(candidate))
-					return candidate;
+				int knotStacks = 1 + (HasNamelessDecoy ? 1 : 0);
+				CrimsonKnotGlobalNPC.AddKnot(knotTarget, knotStacks, knotTarget.Center, this);
+				CrimsonKnotTransferBeam.SpawnBeam(Player.GetSource_FromThis(), origin, knotTarget.whoAmI);
 			}
 
-			NPC found = FindCycleSlashTarget(Player.MountedCenter);
-			cycleVolley.TargetWhoAmI = found?.whoAmI ?? -1;
-			return found;
-		}
+			SoundEngine.PlaySound(SoundID.Item29 with { Volume = 0.65f, Pitch = 0.35f }, origin);
 
-		private void BuildCollectorSegment(int cutIdx, Vector2 targetCenter, out Vector2 segStart, out Vector2 segEnd)
-		{
-			Vector2 dir;
-			if (cutIdx < cycleVolley.CloneAnchors.Count)
-			{
-				Vector2 toTarget = targetCenter - cycleVolley.CloneAnchors[cutIdx];
-				float dist = toTarget.Length();
-				dir = dist > 8f ? toTarget / dist : PickNextCycleSlashAngle().ToRotationVector2();
-				float clampedBack = MathHelper.Clamp(dist, 155f, 440f);
-				segStart = targetCenter - dir * clampedBack;
-			}
-			else
-			{
-				float ang = PickNextCycleSlashAngle();
-				dir = ang.ToRotationVector2();
-				float back = Main.rand.NextFloat(WeepOctoboltTuning.CollectorPerimeterMinPx, WeepOctoboltTuning.CollectorPerimeterMaxPx);
-				segStart = targetCenter - dir * back;
-			}
-
-			segEnd = targetCenter + dir * Main.rand.NextFloat(165f, 225f);
+			if (HasShadowCrucible)
+				CrimsonKnotGlobalNPC.DetonateShadowCrucibles(this);
 		}
 	}
 }

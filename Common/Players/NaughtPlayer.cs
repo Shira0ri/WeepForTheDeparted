@@ -188,7 +188,7 @@ namespace WeepForTheDeparted.Common.Players
 		public const int WitheredRiverDebuffDuration = 360;
 
 		public const int BaseCycleSlashCount = 4;
-		public const int CycleSlashIntervalTicks = 4;
+		public const int CycleSlashIntervalTicks = WeepOctoboltTuning.CollectorIntervalTicks;
 
 		public int LastCloneCycleFrame = -1;
 		private float lastCycleSlashAngle = -999f;
