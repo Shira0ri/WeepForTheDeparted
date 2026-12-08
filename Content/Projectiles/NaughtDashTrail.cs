@@ -3,12 +3,9 @@ using System;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using ReLogic.Content;
 using Terraria;
 using WeepForTheDeparted.Common.Networking;
-using Terraria.ID;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Content.Shaders;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles
@@ -69,97 +66,54 @@ namespace WeepForTheDeparted.Content.Projectiles
 			}
 		}
 
+		private static readonly ChrysosTrailPalette VioletTrailPalette = new(
+			Hot: new Color(255, 242, 255),
+			Bright: new Color(217, 51, 255),
+			Deep: new Color(107, 5, 166),
+			Dark: new Color(20, 3, 36),
+			Burn: new Color(255, 112, 51),
+			Glint: new Color(255, 242, 255));
+
 		public override bool PreDraw(ref Color lightColor)
 		{
-			Effect fx = ShaderLoader.FlowShader;
-			Texture2D noise = ChrysosShaderLoader.NoiseSoft01?.Value;
+			if (!initialized)
+				return false;
 
-			if (fx == null || noise == null || !initialized)
+			Vector2 diff = endPos - startPos;
+			if (diff.LengthSquared() < 64f)
 				return false;
 
 			float progress = 1f - (Projectile.timeLeft / (float)TrailLifetime);
 			float opacity = MathHelper.Clamp(Projectile.timeLeft / (float)TrailLifetime, 0f, 1f);
 
-			Vector2 diff = endPos - startPos;
-			float totalLen = diff.Length();
-			if (totalLen < 8f)
-				return false;
-
-			Vector2 dir = diff / totalLen;
-			Vector2 normal = new Vector2(-dir.Y, dir.X);
-			float halfWidth = 32f;
-
 			SpriteBatch sb = Main.spriteBatch;
-			GraphicsDevice device = Main.graphics.GraphicsDevice;
-
 			var state = ChrysosRenderState.SpriteBatchSnapshot.Capture(sb);
 			sb.End();
 
-			BlendState origBlend = device.BlendState;
-			RasterizerState origRaster = device.RasterizerState;
-			DepthStencilState origDepth = device.DepthStencilState;
+			Span<Vector2> spine = stackalloc Vector2[2];
+			spine[0] = startPos;
+			spine[1] = endPos;
 
-			device.BlendState = BlendState.AlphaBlend;
-			device.RasterizerState = RasterizerState.CullNone;
-			device.DepthStencilState = DepthStencilState.None;
-
-			Matrix projection = Matrix.CreateOrthographicOffCenter(0, Main.screenWidth, Main.screenHeight, 0, 0, 1);
-			Matrix view = Matrix.CreateTranslation(new Vector3(-Main.screenPosition.X, -Main.screenPosition.Y, 0)) * Main.GameViewMatrix.TransformationMatrix;
-			Matrix transformMatrix = view * projection;
-
-			fx.Parameters["transformMatrix"]?.SetValue(transformMatrix);
-			fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-			fx.Parameters["uNoiseTex"]?.SetValue(noise);
-
-			// Violet Nihility Palette
-			fx.Parameters["uColHot"]?.SetValue(new Vector3(1.0f, 0.95f, 1.0f));
-			fx.Parameters["uColBright"]?.SetValue(new Vector3(0.85f, 0.20f, 1.0f));
-			fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.42f, 0.02f, 0.65f));
-			fx.Parameters["uColDark"]?.SetValue(new Vector3(0.08f, 0.01f, 0.14f));
-
-			fx.Parameters["uOpacity"]?.SetValue(opacity * 0.95f);
-			fx.Parameters["uRetract"]?.SetValue(MathHelper.Clamp(progress * 1.25f, 0f, 1f));
-			fx.Parameters["uLenScale"]?.SetValue(totalLen / 260f);
-			fx.Parameters["uSeed"]?.SetValue((float)(Projectile.identity % 10));
-			fx.Parameters["uFlowMul"]?.SetValue(1.5f);
-			fx.Parameters["uTearAmp"]?.SetValue(0.45f);
-			fx.Parameters["uHeadBoost"]?.SetValue(1.0f);
-			fx.Parameters["uFlash"]?.SetValue(MathHelper.Clamp(1f - progress * 3f, 0f, 1f));
-
-			// Subdivide into quad strip along path
-			const int segments = 16;
-			VertexPositionColorTexture[] verts = new VertexPositionColorTexture[(segments + 1) * 2];
-
-			for (int i = 0; i <= segments; i++)
+			ChrysosFlowParams flowParams = new()
 			{
-				float u = i / (float)segments;
-				Vector2 center = Vector2.Lerp(startPos, endPos, u);
+				HalfWidth = 32f,
+				SmoothSubdivisions = 1,
+				Opacity = opacity * 0.95f,
+				Retract = MathHelper.Clamp(progress * 1.25f, 0f, 1f),
+				NoiseTileLength = 260f,
+				Seed = Projectile.identity % 10,
+				FlowMul = 1.5f,
+				TearAmp = 0.45f,
+				HeadBoost = 1.0f,
+				Flash = MathHelper.Clamp(1f - progress * 3f, 0f, 1f),
+				Glint = 0f,
+				Palette = VioletTrailPalette,
+				NoiseTexture = ChrysosShaderLoader.NoiseSoft01?.Value
+			};
 
-				verts[i * 2] = new VertexPositionColorTexture(
-					new Vector3(center - normal * halfWidth, 0f),
-					Color.White,
-					new Vector2(u, 0f)
-				);
-
-				verts[i * 2 + 1] = new VertexPositionColorTexture(
-					new Vector3(center + normal * halfWidth, 0f),
-					Color.White,
-					new Vector2(u, 1f)
-				);
-			}
-
-			foreach (EffectPass pass in fx.CurrentTechnique.Passes)
-			{
-				pass.Apply();
-				device.DrawUserPrimitives(PrimitiveType.TriangleStrip, verts, 0, segments * 2);
-			}
-
-			device.BlendState = origBlend;
-			device.RasterizerState = origRaster;
-			device.DepthStencilState = origDepth;
+			ChrysosTrailRenderer.DrawFlow(spine, in flowParams);
 
 			state.Restore(sb);
-
 			return false;
 		}
 	}

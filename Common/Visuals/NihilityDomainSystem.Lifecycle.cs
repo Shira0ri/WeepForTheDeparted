@@ -222,7 +222,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			if (Main.netMode == NetmodeID.SinglePlayer && IsFullDomainActive && !DomainRevealActive && !DomainClosingActive
 				&& Main.LocalPlayer is { active: true } localPlayer
 				&& localPlayer.TryGetModPlayer<Players.NaughtPlayer>(out var naughtLocal)
-				&& !naughtLocal.IsInUltimate && !Systems.WorldFreezeSystem.IsActive)
+				&& !naughtLocal.IsInUltimate && !Systems.NihilityTimeStopSystem.IsFrozen)
 			{
 				if (naughtLocal.DomainHoldTimer > 0)
 					naughtLocal.DomainHoldTimer--;

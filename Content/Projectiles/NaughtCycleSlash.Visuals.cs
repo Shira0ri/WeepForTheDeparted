@@ -2,10 +2,7 @@ using System;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using ReLogic.Content;
 using Terraria;
-using Terraria.ModLoader;
-using WeepForTheDeparted.Content.Shaders;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles
@@ -80,12 +77,14 @@ namespace WeepForTheDeparted.Content.Projectiles
 			return Projectile.Center + ax * MathF.Cos(phi) * rFrac * hx + ay * MathF.Sin(phi) * rFrac * hy;
 		}
 
+		private static readonly ChrysosVertex2D[] quadScratch = new ChrysosVertex2D[4];
+
 		public override bool PreDraw(ref Color lightColor)
 		{
 			if (!initialized || timer <= 0 || timer >= Lifetime)
 				return false;
 
-			Effect fx = ShaderLoader.SlashShader;
+			Effect fx = ChrysosShaderLoader.SlashShader?.Value;
 			Texture2D brush = ChrysosShaderLoader.SlashBrush01?.Value;
 			Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
 			if (fx == null || brush == null || noise == null)
@@ -107,19 +106,22 @@ namespace WeepForTheDeparted.Content.Projectiles
 			BlendState origBlend = device.BlendState;
 			RasterizerState origRaster = device.RasterizerState;
 			DepthStencilState origDepth = device.DepthStencilState;
+			SamplerState origS0 = device.SamplerStates[0];
+			SamplerState origS1 = device.SamplerStates[1];
 
 			device.BlendState = BlendState.AlphaBlend;
 			device.RasterizerState = RasterizerState.CullNone;
 			device.DepthStencilState = DepthStencilState.None;
+			device.Textures[0] = brush;
+			device.SamplerStates[0] = ChrysosRenderState.LinearWrapUClampV;
+			device.Textures[1] = noise;
+			device.SamplerStates[1] = SamplerState.LinearWrap;
 
 			Matrix projection = Matrix.CreateOrthographicOffCenter(0, Main.screenWidth, Main.screenHeight, 0, -4000f, 4000f);
 			Matrix view = Matrix.CreateTranslation(new Vector3(-Main.screenPosition.X, -Main.screenPosition.Y, 0)) * Main.GameViewMatrix.TransformationMatrix;
-			Matrix transformMatrix = view * projection;
 
-			fx.Parameters["transformMatrix"]?.SetValue(transformMatrix);
+			fx.Parameters["uWorldViewProjection"]?.SetValue(view * projection);
 			fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-			fx.Parameters["uBrushTex"]?.SetValue(brush);
-			fx.Parameters["uNoiseTex"]?.SetValue(noise);
 
 			float escalateT = Escalate * 0.75f;
 			Vector3 colHot = Vector3.Lerp(new Vector3(1.42f, 1.26f, 1.62f), new Vector3(1.72f, 1.52f, 1.90f), escalateT);
@@ -131,6 +133,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 			fx.Parameters["uColBright"]?.SetValue(colBright);
 			fx.Parameters["uColDeep"]?.SetValue(colDeep);
 			fx.Parameters["uColDark"]?.SetValue(colDark);
+			fx.Parameters["uColBurn"]?.SetValue(new Vector3(1.10f, 0.24f, 0.72f));
+			fx.Parameters["uColGlint"]?.SetValue(colHot);
 
 			fx.Parameters["uMode"]?.SetValue(0f);
 			fx.Parameters["uSweep"]?.SetValue(sweep);
@@ -142,10 +146,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			fx.Parameters["uSeed"]?.SetValue(seed);
 			fx.Parameters["uArcSpan"]?.SetValue(arcSpan);
 			fx.Parameters["uRazorTailWiden"]?.SetValue(0.45f);
-			fx.Parameters["uInk"]?.SetValue(0f);
-			fx.Parameters["uFeiBai"]?.SetValue(0f);
-			fx.Parameters["uBleed"]?.SetValue(0f);
-			fx.Parameters["uSplitTail"]?.SetValue(0f);
+			fx.Parameters["uGlint"]?.SetValue(0f);
 
 			Vector2 axisX = (RollAngle + rotOffset).ToRotationVector2();
 			Vector2 axisY = new Vector2(-axisX.Y, axisX.X);
@@ -162,19 +163,21 @@ namespace WeepForTheDeparted.Content.Projectiles
 			fx.Parameters["uFarDim"]?.SetValue(0.52f);
 			fx.Parameters["uFarDirLocal"]?.SetValue(farDirLocal);
 
-			VertexPositionColorTexture[] verts = new VertexPositionColorTexture[4];
-			verts[0] = new VertexPositionColorTexture(new Vector3(Projectile.Center - axisX * hx - axisY * hy, 0f), Color.White, new Vector2(0f, 0f));
-			verts[1] = new VertexPositionColorTexture(new Vector3(Projectile.Center + axisX * hx - axisY * hy, 0f), Color.White, new Vector2(1f, 0f));
-			verts[2] = new VertexPositionColorTexture(new Vector3(Projectile.Center - axisX * hx + axisY * hy, 0f), Color.White, new Vector2(0f, 1f));
-			verts[3] = new VertexPositionColorTexture(new Vector3(Projectile.Center + axisX * hx + axisY * hy, 0f), Color.White, new Vector2(1f, 1f));
+			quadScratch[0] = new ChrysosVertex2D(Projectile.Center - axisX * hx - axisY * hy, Color.White, new Vector3(0f, 0f, 1f));
+			quadScratch[1] = new ChrysosVertex2D(Projectile.Center + axisX * hx - axisY * hy, Color.White, new Vector3(1f, 0f, 1f));
+			quadScratch[2] = new ChrysosVertex2D(Projectile.Center - axisX * hx + axisY * hy, Color.White, new Vector3(0f, 1f, 1f));
+			quadScratch[3] = new ChrysosVertex2D(Projectile.Center + axisX * hx + axisY * hy, Color.White, new Vector3(1f, 1f, 1f));
 
 			// Far half first (3D dimmed), then near half — each with crimson body + white-hot core layer
-			DrawBladeLayers(device, fx, verts, -1f, opacity, colorShift, frontGlow, thick * thickMul);
-			DrawBladeLayers(device, fx, verts, 1f, opacity, colorShift, frontGlow, thick * thickMul);
+			DrawBladeLayers(device, fx, quadScratch, -1f, opacity, colorShift, frontGlow, thick * thickMul);
+			DrawBladeLayers(device, fx, quadScratch, 1f, opacity, colorShift, frontGlow, thick * thickMul);
 
+			ChrysosRenderState.JanitorAfterPrimitives(device);
 			device.BlendState = origBlend;
 			device.RasterizerState = origRaster;
 			device.DepthStencilState = origDepth;
+			device.SamplerStates[0] = origS0;
+			device.SamplerStates[1] = origS1;
 
 			state.Restore(sb);
 			return false;
@@ -183,7 +186,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private static void DrawBladeLayers(
 			GraphicsDevice device,
 			Effect fx,
-			VertexPositionColorTexture[] verts,
+			ChrysosVertex2D[] verts,
 			float farSel,
 			float opacity,
 			float colorShift,
@@ -207,7 +210,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			DrawQuad(device, fx, verts);
 		}
 
-		private static void DrawQuad(GraphicsDevice device, Effect fx, VertexPositionColorTexture[] verts)
+		private static void DrawQuad(GraphicsDevice device, Effect fx, ChrysosVertex2D[] verts)
 		{
 			foreach (EffectPass pass in fx.CurrentTechnique.Passes)
 			{

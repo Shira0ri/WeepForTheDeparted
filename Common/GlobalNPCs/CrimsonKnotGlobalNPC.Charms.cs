@@ -302,7 +302,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 		{
 			if (!WeepNet.Authority)
 				return;
-			if (WorldFreezeSystem.IsActive || npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC)
+			if (NihilityTimeStopSystem.IsFrozen || npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC)
 				return;
 
 			bool isDummy = npc.type == NPCID.TargetDummy;

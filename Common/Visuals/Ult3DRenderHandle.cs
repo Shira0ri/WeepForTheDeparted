@@ -17,7 +17,7 @@ namespace WeepForTheDeparted.Common.Visuals
 	/// <summary>
 	/// Client ModSystem rendering 2.5D perspective layers for SlashedDreamUltimate in two passes
 	/// bracketing Terraria's native player draw via ChrysosWorldRenderSystem:
-	/// - DrawBeforePlayers: water ripples, far (-Z) SlashShader ribbons, Z-sorted PlayerCloneRenderer afterimages, and far 3D blade.
+	/// - DrawBeforePlayers: water ripples, far (-Z) SlashShader ribbons, Z-sorted NihilityAfterimageRenderer afterimages, and far 3D blade.
 	/// - DrawAfterPlayers: front 3D blade/sheath, near (+Z) SlashShader ribbons, cleaved reality seams, crimson vignette, and gleam flashes.
 	/// </summary>
 	[Autoload(Side = ModSide.Client)]
@@ -25,8 +25,9 @@ namespace WeepForTheDeparted.Common.Visuals
 	{
 		private static readonly List<SlashedDreamUltimate> activeUltsScratch = new();
 		private static readonly List<UltAfterimage3D> sortedAfterimagesScratch = new();
-		private static readonly List<VertexPositionColorTexture> farRibbonVertsScratch = new();
-		private static readonly List<VertexPositionColorTexture> nearRibbonVertsScratch = new();
+		private static readonly List<ChrysosVertex2D> farRibbonVertsScratch = new();
+		private static readonly List<ChrysosVertex2D> nearRibbonVertsScratch = new();
+		private static ChrysosVertex2D[] ribbonDrawBuffer = new ChrysosVertex2D[256];
 		private static readonly List<VertexPositionColorTexture> rippleVertsScratch = new();
 
 		private static Texture2D cachedUltBladeTex;
@@ -80,6 +81,11 @@ namespace WeepForTheDeparted.Common.Visuals
 			cachedHiltTex = null;
 			cachedBrushTex = null;
 			cachedNoiseTex = null;
+			farRibbonVertsScratch.Clear();
+			nearRibbonVertsScratch.Clear();
+			rippleVertsScratch.Clear();
+			sortedAfterimagesScratch.Clear();
+			activeUltsScratch.Clear();
 		}
 
 		private static bool HasAnyActiveUltimate()
@@ -278,7 +284,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			// 2. Far Layer of 3D Slash Ribbons (behind player in Z)
 			DrawSlashRibbonsSplit(gd, transformMatrix, ult, origin, facing, playerZ, drawNearHalf: false);
 
-			// 3. Z-sorted 3D Afterimage Ghosts via native PlayerCloneRenderer directly onto screenTarget
+			// 3. Z-sorted 3D Afterimage Ghosts via native NihilityAfterimageRenderer directly onto screenTarget
 			DrawAfterimages(sb, ult, origin, facing);
 
 			// 4a. Blade behind player when mid-Z sits further back than player Z

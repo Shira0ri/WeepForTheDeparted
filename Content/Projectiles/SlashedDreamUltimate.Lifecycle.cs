@@ -119,7 +119,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			hasPendingStrike = false;
 			preemptiveHitDone = false;
 			StopUltMusic();
-			WorldFreezeSystem.Deactivate("SlashedDreamUltimate");
+			NihilityTimeStopSystem.Exit("SlashedDreamUltimate");
 
 			if (Owner != null && Owner.TryGetModPlayer<NaughtPlayer>(out var np))
 			{

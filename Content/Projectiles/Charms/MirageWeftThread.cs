@@ -76,7 +76,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 
 		public override bool? CanDamage()
 		{
-			if (WorldFreezeSystem.IsActive || segments.Count == 0)
+			if (NihilityTimeStopSystem.IsFrozen || segments.Count == 0)
 				return false;
 
 			return null;

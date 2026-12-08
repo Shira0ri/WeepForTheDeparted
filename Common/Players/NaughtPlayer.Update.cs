@@ -46,7 +46,7 @@ namespace WeepForTheDeparted.Common.Players
 
 		private void UpdateCoreCooldowns()
 		{
-			if (!WorldFreezeSystem.IsActive)
+			if (!NihilityTimeStopSystem.IsFrozen)
 			{
 				if (DashRecastCooldown > 0)
 					DashRecastCooldown--;
@@ -84,7 +84,7 @@ namespace WeepForTheDeparted.Common.Players
 			{
 				noBossAliveTicks = 0;
 			}
-			else if (!WorldFreezeSystem.IsActive)
+			else if (!NihilityTimeStopSystem.IsFrozen)
 			{
 				noBossAliveTicks++;
 				if (noBossAliveTicks >= RedOniEncounterResetTicks)
@@ -111,7 +111,7 @@ namespace WeepForTheDeparted.Common.Players
 				}
 			}
 
-			if (VoidPhasingCooldown > 0 && !WorldFreezeSystem.IsActive)
+			if (VoidPhasingCooldown > 0 && !NihilityTimeStopSystem.IsFrozen)
 			{
 				VoidPhasingCooldown--;
 				if (VoidPhasingCooldown == 0 && HasRainleafPhasing && Player.whoAmI == Main.myPlayer && !Main.dedServ)
@@ -133,13 +133,13 @@ namespace WeepForTheDeparted.Common.Players
 
 		private void UpdateCharmBuffTimers()
 		{
-			if (ThunderCoreBuffTimer > 0 && !WorldFreezeSystem.IsActive) ThunderCoreBuffTimer--;
+			if (ThunderCoreBuffTimer > 0 && !NihilityTimeStopSystem.IsFrozen) ThunderCoreBuffTimer--;
 
 			if (!Player.active || Player.dead || Player.ghost || !HasEmancipatorWill)
 			{
 				EmancipatorCritBuffTimer = 0;
 			}
-			else if (EmancipatorCritBuffTimer > 0 && !IsInUltimate && !WorldFreezeSystem.IsActive)
+			else if (EmancipatorCritBuffTimer > 0 && !IsInUltimate && !NihilityTimeStopSystem.IsFrozen)
 			{
 				EmancipatorCritBuffTimer--;
 				if (!Main.dedServ && Player.whoAmI == Main.myPlayer && EmancipatorCritBuffTimer % 10 == 0)
@@ -155,7 +155,7 @@ namespace WeepForTheDeparted.Common.Players
 			{
 				SiphonMoveSpeedTimer = 0;
 			}
-			else if (SiphonMoveSpeedTimer > 0 && !IsInUltimate && !WorldFreezeSystem.IsActive)
+			else if (SiphonMoveSpeedTimer > 0 && !IsInUltimate && !NihilityTimeStopSystem.IsFrozen)
 			{
 				SiphonMoveSpeedTimer--;
 				if (!Main.dedServ && Player.whoAmI == Main.myPlayer && Player.velocity.LengthSquared() > 4f && SiphonMoveSpeedTimer % 5 == 0)
@@ -167,13 +167,13 @@ namespace WeepForTheDeparted.Common.Players
 				}
 			}
 
-			if (!WorldFreezeSystem.IsActive && FleetingStepDreamCooldown > 0) FleetingStepDreamCooldown--;
+			if (!NihilityTimeStopSystem.IsFrozen && FleetingStepDreamCooldown > 0) FleetingStepDreamCooldown--;
 
 			if (!Player.active || Player.dead || Player.ghost || !HasFleetingStep)
 			{
 				FleetingStepSlowTimer = 0;
 			}
-			else if (FleetingStepSlowTimer > 0 && !WorldFreezeSystem.IsActive)
+			else if (FleetingStepSlowTimer > 0 && !NihilityTimeStopSystem.IsFrozen)
 			{
 				if (--FleetingStepSlowTimer == 0)
 					GlobalProjectiles.FleetingStepSystem.WindowExpired();
@@ -247,7 +247,7 @@ namespace WeepForTheDeparted.Common.Players
 			{
 				marionetteCycleTimer = 0;
 			}
-			else if (!WorldFreezeSystem.IsActive)
+			else if (!NihilityTimeStopSystem.IsFrozen)
 			{
 				marionetteCycleTimer++;
 				if (marionetteCycleTimer >= MarionetteCycleIntervalTicks)
@@ -267,7 +267,7 @@ namespace WeepForTheDeparted.Common.Players
 				return;
 			}
 
-			if (pendingCycleSlashes > 0 && !WorldFreezeSystem.IsActive)
+			if (pendingCycleSlashes > 0 && !NihilityTimeStopSystem.IsFrozen)
 			{
 				if (cycleSlashCooldown > 0)
 					cycleSlashCooldown--;
@@ -276,7 +276,7 @@ namespace WeepForTheDeparted.Common.Players
 					TryDispatchNextCycleSlash();
 			}
 
-			if (pendingThunderBolts > 0 && !WorldFreezeSystem.IsActive)
+			if (pendingThunderBolts > 0 && !NihilityTimeStopSystem.IsFrozen)
 			{
 				if (thunderBoltCooldown > 0)
 					thunderBoltCooldown--;
@@ -295,7 +295,7 @@ namespace WeepForTheDeparted.Common.Players
 				return;
 			}
 
-			if (WorldFreezeSystem.IsActive)
+			if (NihilityTimeStopSystem.IsFrozen)
 				return;
 
 			if (e2CombatActivityTimer > 0)

@@ -17,13 +17,13 @@ namespace WeepForTheDeparted.Common.Networking
 		PlayerState = 3,
 		DomainState = 4,
 		UltimateState = 5,
-		WorldFreezeState = 6,
+		TimeStopState = 6,
 		FleetingStepState = 7,
 		FleetingProjectileState = 8,
 		DismemberCut = 9,
 		PresentationCue = 10,
 		PlayerVitals = 11,
-		WorldFreezeProjectileState = 12,
+		TimeStopProjectileState = 12,
 		AlliedDebuff = 13,
 	}
 

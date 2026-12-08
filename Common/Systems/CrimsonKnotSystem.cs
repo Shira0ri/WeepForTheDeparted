@@ -47,7 +47,7 @@ namespace WeepForTheDeparted.Common.Systems
 
 		public override void PreUpdateEntities()
 		{
-			if (Main.netMode != NetmodeID.MultiplayerClient && !WorldFreezeSystem.IsActive)
+			if (Main.netMode != NetmodeID.MultiplayerClient && !NihilityTimeStopSystem.IsFrozen)
 				DebuffTick++;
 		}
 
@@ -99,7 +99,7 @@ namespace WeepForTheDeparted.Common.Systems
 
 		private static void PropagateMarionetteDebuffs()
 		{
-			if (WorldFreezeSystem.IsActive)
+			if (NihilityTimeStopSystem.IsFrozen)
 				return;
 
 			int cloneType = ModContent.ProjectileType<NaughtClone>();
@@ -195,7 +195,7 @@ namespace WeepForTheDeparted.Common.Systems
 				}
 			}
 
-			if (WorldFreezeSystem.IsActive)
+			if (NihilityTimeStopSystem.IsFrozen)
 				return;
 
 			for (int i = 0; i < Main.maxNPCs; i++)

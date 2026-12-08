@@ -11,69 +11,68 @@ namespace WeepForTheDeparted.Content.Projectiles
 {
 	public partial class NaughtHeldSwing : WeepProjectile
 	{
-		private const int SmearCapacity = 8;
-		private const int SmearLifeFrames = 3;
-		private const float SmearTrailSpanRad = 0.85f;
-		private const float SmearStepRad = 0.025f;
-		private const int SmearMaxCopies = 36;
+		private const int RingCapacity = 8;
+		private const int SmearTicks = 3;
+		private const float MaxSliceSpan = 0.85f;
+		private const float SliceStepRad = 0.025f;
+		private const int MaxSlicesPerFrame = 36;
 
-		// Measured on NaughtBlade.png (180x180): grip beneath guard -> blade tip
-		private static readonly Vector2 BladeHiltUV = new(0.28f, 0.77f);
-		private static readonly Vector2 BladeTipUV = new(0.944f, 0.039f);
+		// Measured on NaughtBlade.png (180x180): grip beneath guard -> tip
+		private static readonly Vector2 HiltUv = new(0.28f, 0.77f);
+		private static readonly Vector2 TipUv = new(0.944f, 0.039f);
 
-		private struct BladeSmear
+		private struct SmearSlice
 		{
-			public float RotTo;
-			public float SweepRad;
-			public float DepthTo;
-			public float DepthFrom;
-			public float Scale;
-			public bool FlipVertically;
-			public int Life;
-			public float Strength;
+			public float EndAngle;
+			public float DeltaAngle;
+			public float EndDepth;
+			public float StartDepth;
+			public float DrawScale;
+			public bool FlipVertical;
+			public int TicksLeft;
+			public float Intensity;
 		}
 
-		private readonly BladeSmear[] smears = new BladeSmear[SmearCapacity];
-		private int smearHead;
-		private static Texture2D cachedBladeTex;
+		private readonly SmearSlice[] smearRing = new SmearSlice[RingCapacity];
+		private int ringCursor;
+		private static Texture2D cachedBladeSprite;
 
-		internal bool NeedsFarBladeDraw => (bladeOpacity > 0.01f && 1f - NearWeight(bladeDepth) > 0.02f) || AnySmearAlive();
+		internal bool NeedsFarBladeDraw
+			=> (bladeOpacity > 0.01f && 1f - FrontLayerWeight(bladeDepth) > 0.02f) || HasLiveSmears();
 
-		private static Texture2D GetBladeTexture()
+		private static Texture2D FetchBladeTexture()
 		{
-			if (cachedBladeTex == null || cachedBladeTex.IsDisposed)
-				cachedBladeTex = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Items/Weapons/NaughtBlade", AssetRequestMode.ImmediateLoad).Value;
-			return cachedBladeTex;
+			if (cachedBladeSprite == null || cachedBladeSprite.IsDisposed)
+				cachedBladeSprite = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Items/Weapons/NaughtBlade", AssetRequestMode.ImmediateLoad).Value;
+			return cachedBladeSprite;
 		}
 
-		private static float GetTexBladeLength(Texture2D tex)
+		private static float MeasureSpriteBladeSpan(Texture2D tex)
 		{
-			Vector2 size = tex.Size();
-			Vector2 hilt = new(size.X * BladeHiltUV.X, size.Y * BladeHiltUV.Y);
-			Vector2 tip = new(size.X * BladeTipUV.X, size.Y * BladeTipUV.Y);
-			return MathF.Max((tip - hilt).Length(), 1f);
+			Vector2 dims = tex.Size();
+			return MathF.Max(((TipUv - HiltUv) * dims).Length(), 1f);
 		}
 
-		private void DecaySmears()
+		private void AgeSmearRing()
 		{
-			for (int i = 0; i < smears.Length; i++)
+			for (int i = 0; i < smearRing.Length; i++)
 			{
-				if (smears[i].Life > 0)
-					smears[i].Life--;
+				if (smearRing[i].TicksLeft > 0)
+					smearRing[i].TicksLeft--;
 			}
 		}
 
-		private bool AnySmearAlive()
+		private bool HasLiveSmears()
 		{
-			for (int i = 0; i < smears.Length; i++)
+			for (int i = 0; i < smearRing.Length; i++)
 			{
-				if (smears[i].Life > 0)
+				if (smearRing[i].TicksLeft > 0)
 					return true;
 			}
 			return false;
 		}
 
-		private void PushSmearSample(float prevDepth)
+		private void RecordSmearSlice(float prevDepth)
 		{
 			if (Main.dedServ || bladeOpacity <= 0.05f)
 				return;
@@ -83,20 +82,20 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (absDelta < 0.09f)
 				return;
 
-			float span = MathF.Min(absDelta, SmearTrailSpanRad);
-			float tailT = 1f - span / absDelta;
-			smears[smearHead] = new BladeSmear
+			float span = MathF.Min(absDelta, MaxSliceSpan);
+			float tailRatio = 1f - span / absDelta;
+			smearRing[ringCursor] = new SmearSlice
 			{
-				RotTo = bladeRotation,
-				SweepRad = MathF.Sign(delta) * span,
-				DepthTo = bladeDepth,
-				DepthFrom = MathHelper.Lerp(prevDepth, bladeDepth, tailT),
-				Scale = bladeScale * DepthScale(bladeDepth),
-				FlipVertically = bladeFlipVertically,
-				Life = SmearLifeFrames,
-				Strength = MathHelper.Clamp((absDelta - 0.06f) / 0.42f, 0f, 1f) * bladeOpacity
+				EndAngle = bladeRotation,
+				DeltaAngle = MathF.Sign(delta) * span,
+				EndDepth = bladeDepth,
+				StartDepth = MathHelper.Lerp(prevDepth, bladeDepth, tailRatio),
+				DrawScale = bladeScale * DepthScaleFactor(bladeDepth),
+				FlipVertical = bladeFlipVertically,
+				TicksLeft = SmearTicks,
+				Intensity = MathHelper.Clamp((absDelta - 0.06f) / 0.42f, 0f, 1f) * bladeOpacity
 			};
-			smearHead = (smearHead + 1) % SmearCapacity;
+			ringCursor = (ringCursor + 1) % RingCapacity;
 		}
 
 		public override bool PreDraw(ref Color lightColor) => false;
@@ -105,113 +104,110 @@ namespace WeepForTheDeparted.Content.Projectiles
 		{
 			for (int i = 0; i < ActiveSlashes.Count; i++)
 			{
-				ActiveSlash a = ActiveSlashes[i];
-				float lt = ComboAge - a.BirthAge;
-				if (lt < 0f || lt >= a.Def.Life)
+				ActiveSlash slash = ActiveSlashes[i];
+				float localTick = ComboAge - slash.BirthAge;
+				if (localTick < 0f || localTick >= slash.Def.Life)
 					continue;
-				if (farPass && a.Def.FarDim <= 0f)
+				if (farPass && slash.Def.FarDim <= 0f)
 					continue;
 
-				float depthPass = farPass ? -1f : (a.Def.FarDim > 0f ? 1f : 0f);
-				NaughtSlashArcRenderer.DrawTwoLayers(device, fx, in a.Def, CenterOf(a), lt, depthPass);
+				float depthPass = farPass ? -1f : (slash.Def.FarDim > 0f ? 1f : 0f);
+				NaughtSlashArcRenderer.DrawTwoLayers(device, fx, in slash.Def, CenterOf(slash), localTick, depthPass);
 			}
 		}
 
 		internal void DrawBladeLayer(SpriteBatch sb, bool nearSide)
 		{
-			Texture2D tex = GetBladeTexture();
+			Texture2D tex = FetchBladeTexture();
 			if (tex == null)
 				return;
 
-			DrawSmears(sb, tex, nearSide);
-
+			DrawSmearFan(sb, tex, nearSide);
 			if (bladeOpacity <= 0.01f)
 				return;
 
-			float sideW = nearSide ? NearWeight(bladeDepth) : 1f - NearWeight(bladeDepth);
-			if (sideW <= 0.02f)
+			float layerWeight = nearSide ? FrontLayerWeight(bladeDepth) : 1f - FrontLayerWeight(bladeDepth);
+			if (layerWeight <= 0.02f)
 				return;
 
-			Color lightColor = Lighting.GetColor((int)(Owner.Center.X / 16f), (int)(Owner.Center.Y / 16f));
-			float drawScale = bladeScale * DepthScale(bladeDepth) * (1f + bladeScalePulse);
-			float speedAlpha = bladeLanding ? 1f : 1f - 0.50f * bladeSpeedFade;
+			Color ambient = Lighting.GetColor((int)(Owner.Center.X / 16f), (int)(Owner.Center.Y / 16f));
+			float scale = bladeScale * DepthScaleFactor(bladeDepth) * (1f + bladeScalePulse);
+			float blurFade = bladeLanding ? 1f : 1f - 0.50f * bladeSpeedFade;
 
-			if (nearSide)
+			if (!nearSide)
 			{
-				Color shadow = new Color(18, 4, 24, 190) * (bladeOpacity * sideW * speedAlpha * 0.62f);
-				DrawBladeSprite(sb, tex, bladeRotation, drawScale * 1.02f, shadow, bladeFlipVertically, new Vector2(bladeFacing, 1f));
-
-				Color body = Color.Lerp(lightColor, Color.White, 0.24f) * (bladeOpacity * sideW * speedAlpha);
-				DrawBladeSprite(sb, tex, bladeRotation, drawScale, body, bladeFlipVertically);
-
-				if (IsFinisher && bladeInBurst)
-				{
-					Color glow = new Color(210, 60, 255, 0) * (0.45f * sideW);
-					DrawBladeSprite(sb, tex, bladeRotation, drawScale * 1.04f, glow, bladeFlipVertically);
-				}
+				float alpha = bladeOpacity * layerWeight * FarLayerShade(bladeDepth) * blurFade;
+				DrawPinnedBlade(sb, tex, bladeRotation, scale, Color.Lerp(ambient, Color.White, 0.12f) * alpha, bladeFlipVertically);
+				return;
 			}
-			else
+
+			Color dropShadow = new Color(18, 4, 24, 190) * (bladeOpacity * layerWeight * blurFade * 0.62f);
+			DrawPinnedBlade(sb, tex, bladeRotation, scale * 1.02f, dropShadow, bladeFlipVertically, new Vector2(bladeFacing, 1f));
+
+			Color bladeTint = Color.Lerp(ambient, Color.White, 0.24f) * (bladeOpacity * layerWeight * blurFade);
+			DrawPinnedBlade(sb, tex, bladeRotation, scale, bladeTint, bladeFlipVertically);
+
+			if (IsFinisher && bladeInBurst)
 			{
-				float alpha = bladeOpacity * sideW * DepthDim(bladeDepth) * speedAlpha;
-				Color body = Color.Lerp(lightColor, Color.White, 0.12f) * alpha;
-				DrawBladeSprite(sb, tex, bladeRotation, drawScale, body, bladeFlipVertically);
+				Color edgeBloom = new Color(210, 60, 255, 0) * (0.45f * layerWeight);
+				DrawPinnedBlade(sb, tex, bladeRotation, scale * 1.04f, edgeBloom, bladeFlipVertically);
 			}
 		}
 
-		private void DrawSmears(SpriteBatch sb, Texture2D tex, bool nearSide)
+		private void DrawSmearFan(SpriteBatch sb, Texture2D tex, bool nearSide)
 		{
-			for (int i = 0; i < SmearCapacity; i++)
+			for (int i = 0; i < RingCapacity; i++)
 			{
-				BladeSmear s = smears[(smearHead + i) % SmearCapacity];
-				if (s.Life <= 0)
+				SmearSlice slice = smearRing[(ringCursor + i) % RingCapacity];
+				if (slice.TicksLeft <= 0)
 					continue;
 
-				float ageT = 1f - s.Life / (float)SmearLifeFrames;
+				float ageT = 1f - slice.TicksLeft / (float)SmearTicks;
 				float ageFade = 1f - ageT;
-				float span = MathF.Abs(s.SweepRad);
-				int copies = Math.Clamp((int)MathF.Ceiling(span / SmearStepRad), 2, SmearMaxCopies);
-				float tailCut = ageT * 0.65f;
+				int steps = Math.Clamp((int)MathF.Ceiling(MathF.Abs(slice.DeltaAngle) / SliceStepRad), 2, MaxSlicesPerFrame);
+				float trimTail = ageT * 0.65f;
 				Color tint = Color.Lerp(new Color(195, 50, 255, 0), new Color(240, 35, 110, 0), ageT);
 
-				for (int k = 0; k < copies; k++)
+				for (int k = 0; k < steps; k++)
 				{
-					float t = k / (float)(copies - 1);
-					if (t < tailCut)
+					float u = k / (float)(steps - 1);
+					if (u < trimTail)
 						continue;
 
-					float depth = MathHelper.Lerp(s.DepthFrom, s.DepthTo, t);
-					float sideW = nearSide ? NearWeight(depth) : 1f - NearWeight(depth);
-					float headW = MathHelper.Lerp(0.22f, 1f, (t - tailCut) / MathF.Max(1f - tailCut, 0.01f));
-					float alpha = 0.16f * s.Strength * ageFade * headW * sideW;
+					float depth = MathHelper.Lerp(slice.StartDepth, slice.EndDepth, u);
+					float layerWeight = nearSide ? FrontLayerWeight(depth) : 1f - FrontLayerWeight(depth);
+					float leadRamp = MathHelper.Lerp(0.22f, 1f, (u - trimTail) / MathF.Max(1f - trimTail, 0.01f));
+					float alpha = 0.16f * slice.Intensity * ageFade * leadRamp * layerWeight;
 					if (alpha <= 0.004f)
 						continue;
 
 					Color c = tint * alpha;
 					if (!nearSide)
-						c *= DepthDim(depth);
+						c *= FarLayerShade(depth);
 
-					float rot = s.RotTo - s.SweepRad * (1f - t);
-					DrawBladeSprite(sb, tex, rot, s.Scale, c, s.FlipVertically);
+					float angle = slice.EndAngle - slice.DeltaAngle * (1f - u);
+					DrawPinnedBlade(sb, tex, angle, slice.DrawScale, c, slice.FlipVertical);
 				}
 			}
 		}
 
-		private void DrawBladeSprite(SpriteBatch sb, Texture2D tex, float rotation, float scale,
-			Color color, bool flipVertically, Vector2 posOffset = default)
+		private void DrawPinnedBlade(SpriteBatch sb, Texture2D tex, float angle, float scale,
+			Color tint, bool flipVertical, Vector2 worldOffset = default)
 		{
-			Vector2 size = tex.Size();
-			Vector2 origin = new(size.X * BladeHiltUV.X, size.Y * BladeHiltUV.Y);
-			Vector2 tip = new(size.X * BladeTipUV.X, size.Y * BladeTipUV.Y);
-			SpriteEffects effect = SpriteEffects.None;
-			if (flipVertically)
+			Vector2 dims = tex.Size();
+			Vector2 pivot = HiltUv * dims;
+			Vector2 tip = TipUv * dims;
+			SpriteEffects fx = SpriteEffects.None;
+			if (flipVertical)
 			{
-				effect = SpriteEffects.FlipVertically;
-				origin.Y = size.Y - origin.Y;
-				tip.Y = size.Y - tip.Y;
+				fx = SpriteEffects.FlipVertically;
+				pivot.Y = dims.Y - pivot.Y;
+				tip.Y = dims.Y - tip.Y;
 			}
-			float textureAxis = (tip - origin).ToRotation();
-			sb.Draw(tex, bladeHandWorld + posOffset - Main.screenPosition, null, color,
-				rotation - textureAxis, origin, scale, effect, 0f);
+
+			float baseAngle = (tip - pivot).ToRotation();
+			sb.Draw(tex, bladeHandWorld + worldOffset - Main.screenPosition, null, tint,
+				angle - baseAngle, pivot, scale, fx, 0f);
 		}
 	}
 }

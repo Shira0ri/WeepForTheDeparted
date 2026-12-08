@@ -1,11 +1,11 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
 using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals
 {
@@ -20,24 +20,27 @@ namespace WeepForTheDeparted.Common.Visuals
 			float playerZ,
 			bool drawNearHalf)
 		{
-			Effect fx = ShaderLoader.SlashShader;
+			Effect fx = ChrysosShaderLoader.SlashShader?.Value;
 			if (fx == null || cachedBrushTex == null || cachedNoiseTex == null || ult.ActiveRibbons.Count == 0)
 				return;
 
 			gd.BlendState = BlendState.AlphaBlend;
 			gd.RasterizerState = RasterizerState.CullNone;
 			gd.DepthStencilState = DepthStencilState.None;
+			gd.Textures[0] = cachedBrushTex;
+			gd.SamplerStates[0] = ChrysosRenderState.LinearWrapUClampV;
+			gd.Textures[1] = cachedNoiseTex;
+			gd.SamplerStates[1] = SamplerState.LinearWrap;
 
-			fx.Parameters["transformMatrix"]?.SetValue(transformMatrix);
+			fx.Parameters["uWorldViewProjection"]?.SetValue(transformMatrix);
 			fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-			fx.Parameters["uBrushTex"]?.SetValue(cachedBrushTex);
-			fx.Parameters["uNoiseTex"]?.SetValue(cachedNoiseTex);
 			fx.Parameters["uFarSel"]?.SetValue(0f);
 			fx.Parameters["uFarDim"]?.SetValue(0f);
 			fx.Parameters["uFarDirLocal"]?.SetValue(new Vector2(0f, -1f));
-			fx.Parameters["uInk"]?.SetValue(0f);
 			fx.Parameters["uFrontGlow"]?.SetValue(0.85f);
 			fx.Parameters["uFlip"]?.SetValue(1f);
+			fx.Parameters["uGlint"]?.SetValue(0f);
+			fx.Parameters["uColBurn"]?.SetValue(new Vector3(1.15f, 0.24f, 0.36f));
 
 			for (int r = 0; r < ult.ActiveRibbons.Count; r++)
 			{
@@ -57,13 +60,20 @@ namespace WeepForTheDeparted.Common.Visuals
 
 				ApplyRibbonShaderParams(fx, in rib, progress, opacity, drawNearHalf);
 
-				VertexPositionColorTexture[] triArray = activeVerts.ToArray();
+				if (ribbonDrawBuffer.Length < activeVerts.Count)
+					ribbonDrawBuffer = new ChrysosVertex2D[activeVerts.Count];
+				activeVerts.CopyTo(ribbonDrawBuffer);
+
+				int primCount = activeVerts.Count / 3;
 				foreach (EffectPass pass in fx.CurrentTechnique.Passes)
 				{
 					pass.Apply();
-					gd.DrawUserPrimitives(PrimitiveType.TriangleList, triArray, 0, triArray.Length / 3);
+					gd.DrawUserPrimitives(PrimitiveType.TriangleList, ribbonDrawBuffer, 0, primCount);
 				}
 			}
+
+			gd.Textures[1] = null;
+			gd.SamplerStates[1] = SamplerState.LinearClamp;
 		}
 
 		private static void SampleRibbonGeometry(in UltSlashRibbon3D rib, Vector2 origin, int facing, float playerZ)
@@ -117,10 +127,10 @@ namespace WeepForTheDeparted.Common.Visuals
 					var targetList = segMidZ >= playerZ ? nearRibbonVertsScratch : farRibbonVertsScratch;
 
 					// TexCoords.y = 0.50f on outer razor edge (h=0), 1.00f on inner brush-torn tail (h=1)
-					var v0 = new VertexPositionColorTexture(new Vector3(prevOuter, 0f), Color.White, new Vector2(prevU, 0.50f));
-					var v1 = new VertexPositionColorTexture(new Vector3(outer2D, 0f), Color.White, new Vector2(u, 0.50f));
-					var v2 = new VertexPositionColorTexture(new Vector3(prevInner, 0f), Color.White, new Vector2(prevU, 1.00f));
-					var v3 = new VertexPositionColorTexture(new Vector3(inner2D, 0f), Color.White, new Vector2(u, 1.00f));
+					var v0 = new ChrysosVertex2D(prevOuter, Color.White, new Vector3(prevU, 0.50f, 1f));
+					var v1 = new ChrysosVertex2D(outer2D, Color.White, new Vector3(u, 0.50f, 1f));
+					var v2 = new ChrysosVertex2D(prevInner, Color.White, new Vector3(prevU, 1.00f, 1f));
+					var v3 = new ChrysosVertex2D(inner2D, Color.White, new Vector3(u, 1.00f, 1f));
 
 					targetList.Add(v0);
 					targetList.Add(v1);
@@ -164,45 +174,58 @@ namespace WeepForTheDeparted.Common.Visuals
 
 			if (rib.IsPreemptive)
 			{
-				fx.Parameters["uColHot"]?.SetValue(new Vector3(0.95f, 0.72f, 0.80f) * palDim);
+				Vector3 hot = new Vector3(0.95f, 0.72f, 0.80f) * palDim;
+				fx.Parameters["uColHot"]?.SetValue(hot);
 				fx.Parameters["uColBright"]?.SetValue(new Vector3(0.88f, 0.14f, 0.30f) * palDim * NihilityDomainSystem.FallbackRed);
 				fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.48f, 0.04f, 0.18f) * palDim * NihilityDomainSystem.FallbackRed);
 				fx.Parameters["uColDark"]?.SetValue(new Vector3(0.14f, 0.01f, 0.05f) * palDim * NihilityDomainSystem.FallbackRed);
+				fx.Parameters["uColGlint"]?.SetValue(hot);
 			}
 			else if (rib.IsResurge)
 			{
-				fx.Parameters["uColHot"]?.SetValue(new Vector3(1.15f, 1.04f, 1.08f) * palDim);
+				Vector3 hot = new Vector3(1.15f, 1.04f, 1.08f) * palDim;
+				fx.Parameters["uColHot"]?.SetValue(hot);
 				fx.Parameters["uColBright"]?.SetValue(new Vector3(1.08f, 0.16f, 0.28f) * palDim * NihilityDomainSystem.FallbackRed);
 				fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.76f, 0.04f, 0.16f) * palDim * NihilityDomainSystem.FallbackRed);
 				fx.Parameters["uColDark"]?.SetValue(new Vector3(0.22f, 0.01f, 0.04f) * palDim * NihilityDomainSystem.FallbackRed);
+				fx.Parameters["uColGlint"]?.SetValue(hot);
 			}
 			else
 			{
-				fx.Parameters["uColHot"]?.SetValue(new Vector3(1.02f, 0.94f, 0.96f) * palDim);
+				Vector3 hot = new(1.02f, 0.94f, 0.96f);
+				hot *= palDim;
+				fx.Parameters["uColHot"]?.SetValue(hot);
 				fx.Parameters["uColBright"]?.SetValue(new Vector3(1.00f, 0.12f, 0.25f) * palDim * NihilityDomainSystem.FallbackRed);
 				fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.70f, 0.04f, 0.14f) * palDim * NihilityDomainSystem.FallbackRed);
 				fx.Parameters["uColDark"]?.SetValue(new Vector3(0.20f, 0.01f, 0.04f) * palDim * NihilityDomainSystem.FallbackRed);
+				fx.Parameters["uColGlint"]?.SetValue(hot);
 			}
 		}
 
+		private static readonly ChrysosVertex2D[] seamQuadScratch = new ChrysosVertex2D[4];
+
 		private static void DrawCleavedSeams(GraphicsDevice gd, Matrix transformMatrix, SlashedDreamUltimate ult)
 		{
-			Effect fx = ShaderLoader.SlashShader;
+			Effect fx = ChrysosShaderLoader.SlashShader?.Value;
 			if (fx == null || cachedBrushTex == null || cachedNoiseTex == null || ult.ActiveSeams.Count == 0)
 				return;
 
 			gd.BlendState = BlendState.AlphaBlend;
 			gd.RasterizerState = RasterizerState.CullNone;
 			gd.DepthStencilState = DepthStencilState.None;
+			gd.Textures[0] = cachedBrushTex;
+			gd.SamplerStates[0] = ChrysosRenderState.LinearWrapUClampV;
+			gd.Textures[1] = cachedNoiseTex;
+			gd.SamplerStates[1] = SamplerState.LinearWrap;
 
-			fx.Parameters["transformMatrix"]?.SetValue(transformMatrix);
+			fx.Parameters["uWorldViewProjection"]?.SetValue(transformMatrix);
 			fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-			fx.Parameters["uBrushTex"]?.SetValue(cachedBrushTex);
-			fx.Parameters["uNoiseTex"]?.SetValue(cachedNoiseTex);
 			fx.Parameters["uFarSel"]?.SetValue(0f);
 			fx.Parameters["uFarDim"]?.SetValue(0f);
-			fx.Parameters["uInk"]?.SetValue(0f);
+			fx.Parameters["uFarDirLocal"]?.SetValue(new Vector2(0f, -1f));
 			fx.Parameters["uFlip"]?.SetValue(1f);
+			fx.Parameters["uGlint"]?.SetValue(0f);
+			fx.Parameters["uColBurn"]?.SetValue(new Vector3(1.15f, 0.24f, 0.36f));
 
 			for (int i = 0; i < ult.ActiveSeams.Count; i++)
 			{
@@ -238,25 +261,27 @@ namespace WeepForTheDeparted.Common.Visuals
 				fx.Parameters["uThick"]?.SetValue(seam.PersistUntilSnap ? 0.56f : 0.46f);
 				fx.Parameters["uFrontGlow"]?.SetValue(1.1f);
 				fx.Parameters["uRazorTailWiden"]?.SetValue(0.35f);
-				fx.Parameters["uColHot"]?.SetValue(new Vector3(1.25f, 1.15f, 1.18f));
+				Vector3 seamHot = new(1.25f, 1.15f, 1.18f);
+				fx.Parameters["uColHot"]?.SetValue(seamHot);
 				fx.Parameters["uColBright"]?.SetValue(new Vector3(1.05f, 0.14f, 0.26f) * NihilityDomainSystem.FallbackRed);
 				fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.70f, 0.03f, 0.14f) * NihilityDomainSystem.FallbackRed);
 				fx.Parameters["uColDark"]?.SetValue(new Vector3(0.18f, 0.01f, 0.04f) * NihilityDomainSystem.FallbackRed);
+				fx.Parameters["uColGlint"]?.SetValue(seamHot);
 
-				VertexPositionColorTexture[] verts = new VertexPositionColorTexture[4]
-				{
-					new(new Vector3(start - halfPerp, 0f), Color.White, new Vector2(0f, 0f)),
-					new(new Vector3(end - halfPerp, 0f), Color.White, new Vector2(1f, 0f)),
-					new(new Vector3(start + halfPerp, 0f), Color.White, new Vector2(0f, 1f)),
-					new(new Vector3(end + halfPerp, 0f), Color.White, new Vector2(1f, 1f))
-				};
+				seamQuadScratch[0] = new ChrysosVertex2D(start - halfPerp, Color.White, new Vector3(0f, 0f, 1f));
+				seamQuadScratch[1] = new ChrysosVertex2D(end - halfPerp, Color.White, new Vector3(1f, 0f, 1f));
+				seamQuadScratch[2] = new ChrysosVertex2D(start + halfPerp, Color.White, new Vector3(0f, 1f, 1f));
+				seamQuadScratch[3] = new ChrysosVertex2D(end + halfPerp, Color.White, new Vector3(1f, 1f, 1f));
 
 				foreach (EffectPass pass in fx.CurrentTechnique.Passes)
 				{
 					pass.Apply();
-					gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, verts, 0, 2);
+					gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, seamQuadScratch, 0, 2);
 				}
 			}
+
+			gd.Textures[1] = null;
+			gd.SamplerStates[1] = SamplerState.LinearClamp;
 		}
 
 		private static void DrawGleamFlashes(SpriteBatch sb, SlashedDreamUltimate ult)

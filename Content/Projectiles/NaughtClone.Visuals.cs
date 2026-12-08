@@ -69,11 +69,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			Vector2 drawPos = Projectile.position + snapshotDrawOffset;
 
-			PlayerCloneRenderer.Prepare(Owner);
+			NihilityAfterimageRenderer.SyncAppearance(Owner);
 
 			// Single-pass translucent phantom render preserving armor and vanity
 			Color phantomTint = new Color(190, 140, 255, (byte)(255 * opacity));
-			PlayerCloneRenderer.DrawPrepared(drawPos, phantomTint, snapshotDirection,
+			NihilityAfterimageRenderer.RenderClone(drawPos, phantomTint, snapshotDirection,
 				snapshotBodyFrame, snapshotLegFrame, snapshotFullRotation,
 				snapshotFullRotationOrigin, snapshotGravDir);
 

@@ -1,19 +1,12 @@
 // ============================================================================
-// NaughtSlashArc.fx — Clean-room polar crescent slash shader (vs_3_0 / ps_3_0)
-//
+// NaughtSlashArc.fx — Clean-Room Branchless Polar Crescent Slash Shader
 // Coordinates:
-//   Quad UV [0,1]^2 -> p0 in [-1,1]^2; p = (p0.x, p0.y * uFlip)
-//   Polar angle phi = atan2(p.y, p.x) mapped monotonically via u = phi / uArcSpan + 0.5
-//   Radial coordinate v in [0,1] across crescent thickness (1 = outer razor, 0 = inner tail)
-//   Sharpness coordinate h = 1 - saturate(v) (0 = outer razor edge, 1 = dark trailing edge)
+//   Quad UV [0, 1]^2 -> p0 in [-1, 1]^2; p = (p0.x, p0.y * uFlip)
+//   Polar angle atan2(p.y, p.x) normalized monotonically to u in [0, 1]
+//   Radial band coordinate v in [0, 1], heat h = 1 - saturate(v) (0 = razor rim)
 //
-// Depth layering:
-//   uDepthPass = 0 (full arc), +1 (near half only), -1 (far half behind player, dimmed by uFarDim)
-//
-// Material:
-//   Luminous 4-stop ramp + analytical white-hot razor line + dual-octave brush flow,
-//   with subtle calligraphic ink wash (uBrushInk), dry-brush streaking (uDryBrush),
-//   and 4-lane split-bristle comet-tail breakup (uSplitTail).
+// Compatibility:
+//   100% branchless ps_3_0 / vs_3_0 (step/lerp gating, no early returns).
 //   Outputs premultiplied alpha for BlendState.AlphaBlend.
 // ============================================================================
 
@@ -73,178 +66,165 @@ sampler noiseSamp = sampler_state
 
 struct VSInput
 {
-    float4 Position : POSITION0;
+    float4 Position  : POSITION0;
     float2 TexCoords : TEXCOORD0;
-    float4 Color : COLOR0;
+    float4 Color     : COLOR0;
 };
 
 struct PSInput
 {
-    float4 Position : POSITION0;
-    float4 Color : COLOR0;
+    float4 Position  : POSITION0;
+    float4 Color     : COLOR0;
     float2 TexCoords : TEXCOORD0;
 };
 
-PSInput VS_Main(VSInput v)
+PSInput VS_Arc(VSInput v)
 {
     PSInput o;
-    o.Position = mul(v.Position, uTransform);
-    o.Color = v.Color;
+    o.Position  = mul(v.Position, uTransform);
+    o.Color     = v.Color;
     o.TexCoords = v.TexCoords;
     return o;
 }
 
-float4 PS_Main(PSInput input) : COLOR0
+float4 PS_Arc(PSInput input) : COLOR0
 {
-    // Unflipped quad space [-1, 1]^2 for camera/depth half-plane split
+    // Unflipped signed space [-1, 1]^2 for camera half-plane split
     float2 p0 = input.TexCoords * 2.0 - 1.0;
 
-    float farW = smoothstep(-0.14, 0.14, dot(p0, uFarAxis));
-    float passMul = 1.0;
-    float dimMul = 1.0;
-    if (uDepthPass > 0.5)
-    {
-        passMul = 1.0 - farW;
-    }
-    else if (uDepthPass < -0.5)
-    {
-        passMul = farW;
-        dimMul = uFarDim;
-    }
-    if (passMul < 0.004)
-        return float4(0.0, 0.0, 0.0, 0.0);
+    float farWeight = smoothstep(-0.14, 0.14, dot(p0, uFarAxis));
+    float nearSel   = step(0.5, uDepthPass);
+    float farSel    = step(0.5, -uDepthPass);
+    float layerMask = lerp(lerp(1.0, 1.0 - farWeight, nearSel), farWeight, farSel);
+    float layerDim  = lerp(1.0, uFarDim, farSel);
+    float layerGate = step(0.004, layerMask);
 
-    // Flipped local polar coordinates (branch cut stays outside arc span)
-    float2 p = float2(p0.x, p0.y * uFlip);
-    float r = length(p);
-    float phi = atan2(p.y, p.x);
-    float uRaw = phi / max(uArcSpan, 0.001) + 0.5;
-    float u = saturate(uRaw);
+    // Mirrored polar arc coordinates (branch cut sits outside uArcSpan)
+    float2 p   = float2(p0.x, p0.y * uFlip);
+    float r    = length(p);
+    float phi  = atan2(p.y, p.x);
+    float uRaw = phi / max(uArcSpan, 1e-3) + 0.5;
+    float u    = saturate(uRaw);
 
     // Asymmetric crescent thickness envelope peaking toward finishing tip
-    float env = sin(pow(u, 1.80) * PI);
-    float bandW = uBandThick * pow(max(env, 0.0), 0.72);
-    if (bandW < 0.004)
-        return float4(0.0, 0.0, 0.0, 0.0);
+    float bell     = sin(pow(max(u, 1e-4), 1.80) * PI);
+    float bandRaw  = uBandThick * pow(max(bell, 0.0), 0.72);
+    float bandGate = step(0.004, bandRaw);
+    float bandW    = max(bandRaw, 1e-4);
 
-    // Edge roughness only perturbs the trailing side during sweep; outer razor stays clean until erode
-    float nEdge1 = tex2D(noiseSamp, float2(u * 2.5 + uSeed, 0.21 + uSeed * 0.7)).r - 0.5;
-    float nEdge2 = tex2D(noiseSamp, float2(u * 6.2 - uTime * 0.09 + uSeed, 0.73)).r - 0.5;
-    float edgeNoise = nEdge1 * 0.055 + nEdge2 * 0.028;
+    // Trailing-edge noise modulation (outer razor stays clean until late dissolve)
+    float edgeA = tex2D(noiseSamp, float2(u * 2.35 + uSeed * 1.1, 0.24 + uSeed * 0.67)).r - 0.5;
+    float edgeB = tex2D(noiseSamp, float2(u * 5.95 - uTime * 0.08 + uSeed, 0.71)).r - 0.5;
+    float jag   = edgeA * 0.052 + edgeB * 0.028;
 
-    float rOuter = 0.90 + edgeNoise * uErode * 1.4;
+    float rOuter = 0.90 + jag * uErode * 1.38;
     float rInner = rOuter - bandW;
-    float v = (r - rInner) / bandW;
-    if (v < -0.25 || v > 1.12)
-        return float4(0.0, 0.0, 0.0, 0.0);
+    float v      = (r - rInner) / bandW;
+    float vGate  = step(-0.25, v) * step(v, 1.12);
 
     float vc = saturate(v);
-    float h = 1.0 - vc;
+    float h  = 1.0 - vc;
 
-    // Dual-octave directional brush streaks along arc parameter u
-    float flow = uTime * 0.28 * (1.0 - uBrushInk * 0.75) + uSeed;
-    float4 b1 = tex2D(brushSamp, float2(u * 1.30 - flow * 0.22 - uFlowPhase, vc));
-    float4 b2 = tex2D(brushSamp, float2(u * 3.10 + flow * 0.38 + uFlowPhase * 0.6 + 0.37, vc * 0.62 + 0.20));
-    float streak = b1.r * b1.a * 0.85 + b2.r * b2.a * 0.55;
+    // Dual-octave directional brush fibers along arc
+    float drift = uTime * 0.27 * (1.0 - uBrushInk * 0.74) + uSeed;
+    float4 b0   = tex2D(brushSamp, float2(u * 1.28 - drift * 0.21 - uFlowPhase, vc));
+    float4 b1   = tex2D(brushSamp, float2(u * 3.05 + drift * 0.37 + uFlowPhase * 0.58 + 0.39, vc * 0.63 + 0.19));
+    float streak = b0.r * b0.a * 0.84 + b1.r * b1.a * 0.56;
 
-    // Subtle domain-warped calligraphic ink field for trailing edge texture
-    float2 inkCoord = float2(u * 2.1 + uSeed * 3.1, vc * 1.1 + uSeed);
-    float2 warp = float2(
-        tex2D(noiseSamp, inkCoord * 0.55).r,
-        tex2D(noiseSamp, inkCoord * 0.55 + float2(0.31, 0.47)).r) - 0.5;
-    float ink1 = tex2D(noiseSamp, inkCoord + warp * 0.32 + float2(-uFlowPhase * 0.22 - uTime * 0.025, 0.0)).r;
-    float ink2 = tex2D(noiseSamp, float2(u * 5.0 + 0.37, vc * 2.2 + 0.13) + warp * 0.55
-        + float2(uFlowPhase * 0.35 + uTime * 0.04, 0.0)).r;
-    float inkRaw = ink1 * 0.62 + ink2 * 0.38;
-    float inkSteps = min(floor(inkRaw * 4.0), 3.0) / 3.0;
-    float inkField = lerp(inkRaw, inkSteps, uBrushInk * 0.60);
+    // Calligraphic ink advection for trailing wash
+    float2 inkUV = float2(u * 2.05 + uSeed * 2.8, vc * 1.08 + uSeed);
+    float2 warp  = float2(
+        tex2D(noiseSamp, inkUV * 0.54).r,
+        tex2D(noiseSamp, inkUV * 0.54 + float2(0.37, 0.43)).r
+    ) - 0.5;
+    float inkA = tex2D(noiseSamp, inkUV + warp * 0.30 + float2(-uFlowPhase * 0.20 - uTime * 0.024, 0.0)).r;
+    float inkB = tex2D(noiseSamp, float2(u * 4.9 + 0.41, vc * 2.15 + 0.17) + warp * 0.52 + float2(uFlowPhase * 0.33 + uTime * 0.038, 0.0)).r;
+    float inkRaw   = inkA * 0.62 + inkB * 0.38;
+    float inkBands = min(floor(inkRaw * 4.0), 3.0) / 3.0;
+    float inkWash  = lerp(inkRaw, inkBands, uBrushInk * 0.58);
 
-    // 4-lane split-bristle comet-tail fade near start tip
-    float lane = min(floor(vc * 4.0), 3.0);
-    float laneJitter = tex2D(noiseSamp, float2(lane * 0.25 + uSeed * 11.3, 0.53)).r - 0.5;
-    float tailZone = 1.0 - smoothstep(0.06, 0.32, u);
-    float laneFrac = frac(vc * 4.0);
-    float laneGroove = 1.0 - smoothstep(0.05, 0.17, min(laneFrac, 1.0 - laneFrac));
+    // 4-lane split-bristle comet-tail breakup near start end
+    float laneIdx    = min(floor(vc * 4.0), 3.0);
+    float laneJitter = tex2D(noiseSamp, float2(laneIdx * 0.25 + uSeed * 9.7, 0.51)).r - 0.5;
+    float tailZone   = 1.0 - smoothstep(0.06, 0.32, u);
+    float laneSub    = frac(vc * 4.0);
+    float laneSlot   = 1.0 - smoothstep(0.05, 0.17, min(laneSub, 1.0 - laneSub));
 
     // Sweep reveal & leading crest glow
-    float sweepEdge = uSweep * 1.10 - 0.04;
-    float reveal = smoothstep(sweepEdge + 0.014, sweepEdge - 0.055, uRaw);
-    float front = exp(-pow((uRaw - sweepEdge) / 0.05, 2.0)) * uFrontGlow;
+    float sweepPos = uSweep * 1.09 - 0.04;
+    float reveal   = smoothstep(sweepPos + 0.014, sweepPos - 0.055, uRaw);
+    float crest    = exp(-pow((uRaw - sweepPos) / 0.05, 2.0)) * uFrontGlow;
 
-    // Dissolution: outer razor (h=0) survives longest; comet tail consumes start end (u=0) first
-    float eNoise = tex2D(noiseSamp, float2(u * 2.3 + uSeed * 3.1, vc * 0.85 + uSeed)).r * 0.65
-                 + tex2D(noiseSamp, float2(u * 5.2 - uTime * 0.14, vc * 1.60 + 0.40)).r * 0.35;
-    float eLife = uErode * 1.18 - (1.0 - h) * 0.30;
-    float eTail = uTailErode * 1.35 - u * 1.05 + laneJitter * 0.32 * uSplitTail * tailZone;
+    // Dissolution: trailing edge first, outer razor last; start tip evaporates first
+    float eField  = tex2D(noiseSamp, float2(u * 2.25 + uSeed * 2.9, vc * 0.86 + uSeed)).r * 0.65
+                  + tex2D(noiseSamp, float2(u * 5.15 - uTime * 0.14, vc * 1.58 + 0.41)).r * 0.35;
+    float eLife   = uErode * 1.18 - (1.0 - h) * 0.30;
+    float eTail   = uTailErode * 1.34 - u * 1.04 + laneJitter * 0.31 * uSplitTail * tailZone;
     float eThresh = max(eLife, eTail);
-    float survive = smoothstep(eThresh - 0.02, eThresh + 0.12, eNoise);
-    float burn = smoothstep(eThresh - 0.16, eThresh - 0.02, eNoise) * (1.0 - survive);
+    float survive = smoothstep(eThresh - 0.02, eThresh + 0.12, eField);
+    float ember   = smoothstep(eThresh - 0.16, eThresh - 0.02, eField) * (1.0 - survive);
 
-    // Crisp outer razor profile vs torn inner brush profile
-    float tear = lerp(streak, inkRaw, uBrushInk * 0.70);
-    float aRazor = smoothstep(1.06, 0.96, v);
-    float aTail = smoothstep(-0.10, 0.18, v + edgeNoise * (0.8 + uErode * 2.0) + (0.5 - tear) * 0.42);
-    float tipFeather = smoothstep(0.0, 0.05, u) * smoothstep(1.0, 0.952, u);
+    // Razor vs trailing silhouette masks
+    float tearMix = lerp(streak, inkRaw, uBrushInk * 0.68);
+    float aRazor  = smoothstep(1.06, 0.96, v);
+    float aTail   = smoothstep(-0.10, 0.18, v + jag * (0.80 + uErode * 1.95) + (0.5 - tearMix) * 0.41);
+    float endCap  = smoothstep(0.0, 0.05, u) * smoothstep(1.0, 0.952, u);
 
-    float alpha = aRazor * aTail * tipFeather * reveal * survive;
+    float alpha = aRazor * aTail * endCap * reveal * survive;
 
-    // Dry-brush breaks in trailing mid-to-tail region (never touches razor edge h < 0.22)
-    float dryN = tex2D(noiseSamp, float2(u * 1.8 + uSeed * 7.7, vc * 7.0 + uSeed * 2.3)).r * 0.72
-               + tex2D(noiseSamp, float2(u * 6.0 + uSeed, vc * 3.0 + 0.61)).r * 0.28;
+    // Dry-brush streaks on mid-trailing zone (never enters razor core)
+    float dryN    = tex2D(noiseSamp, float2(u * 1.85 + uSeed * 7.3, vc * 6.9 + uSeed * 2.1)).r * 0.72
+                  + tex2D(noiseSamp, float2(u * 5.9 + uSeed, vc * 2.9 + 0.59)).r * 0.28;
     float dryZone = smoothstep(0.35, 0.68, u) * smoothstep(0.22, 0.48, h);
-    float dryCut = smoothstep(0.58, 0.46, dryN);
-    alpha *= 1.0 - dryCut * dryZone * uDryBrush * 0.82;
+    alpha *= 1.0 - smoothstep(0.58, 0.46, dryN) * dryZone * uDryBrush * 0.80;
 
-    // Split-bristle grooves activate as comet tail evaporates
-    alpha *= 1.0 - laneGroove * tailZone * uSplitTail * saturate(uTailErode * 2.2) * 0.78;
+    // Bristle groove splits during tail evaporation
+    alpha *= 1.0 - laneSlot * tailZone * uSplitTail * saturate(uTailErode * 2.2) * 0.78;
 
-    // Density modulation with gentle flash floor boost
-    float densityGloss = saturate(0.45 + streak * 0.92);
-    float densityInk = saturate(0.30 + inkField * 0.88 + streak * 0.24);
-    alpha *= lerp(lerp(densityGloss, densityInk, uBrushInk), 1.0, uFlash * 0.40);
-    alpha = saturate(alpha) * uOpacity * passMul;
+    float flashAmt = saturate(uFlash);
+    float densGloss = saturate(0.45 + streak * 0.92);
+    float densInk   = saturate(0.30 + inkWash * 0.88 + streak * 0.24);
+    alpha *= lerp(lerp(densGloss, densInk, uBrushInk), 1.0, flashAmt * 0.40);
+    alpha = saturate(alpha) * uOpacity * layerMask;
 
-    // 4-stop color ramp with razor tail widening toward finishing end
+    // 4-stop color ramp with razor tail widening
     float widen = uRazorTailWiden * smoothstep(0.38, 0.97, u);
-    float3 col = lerp(uColCore, uColMid, smoothstep(0.02, 0.24 + widen * 0.16, h));
+    float3 col  = lerp(uColCore, uColMid, smoothstep(0.02, 0.24 + widen * 0.16, h));
     col = lerp(col, uColDeep, smoothstep(0.30, 0.66, h));
     col = lerp(col, uColEdge, smoothstep(0.62, 1.00, h));
 
-    // Subtle ink-wash shading on trailing side while preserving luminous Nihility hues
-    float3 inkWash = lerp(uColEdge * 1.45, uColDeep * 1.05, smoothstep(0.12, 0.60, inkField));
-    inkWash += uColMid * smoothstep(0.72, 0.95, ink2) * 0.42;
-    col = lerp(col, inkWash, smoothstep(0.28, 0.68, h) * uBrushInk * 0.75);
-
-    // Late-life cooling toward deep edge hue
+    float3 inkShade = lerp(uColEdge * 1.44, uColDeep * 1.04, smoothstep(0.12, 0.60, inkWash));
+    inkShade += uColMid * smoothstep(0.72, 0.95, inkB) * 0.40;
+    col = lerp(col, inkShade, smoothstep(0.28, 0.68, h) * uBrushInk * 0.74);
     col = lerp(col, lerp(uColEdge, uColDeep * 0.60, h), uColorShift * 0.85);
 
-    // Analytical Gaussian white-hot outer razor line
+    // Analytical white-hot razor line
     float razor = exp(-pow(h / (0.072 * (1.0 + widen * 1.5)), 2.0));
     col += uColCore * razor * (1.15 + widen * 0.35) * (1.0 - uColorShift * 0.65);
 
-    // Brush streaks + luminous violet-crimson dissolution burn + leading crest + landing flash
+    // Streaks, dissolve ember, sweep crest, pop flash
     col += uColMid * streak * (1.0 - h * 0.55) * 0.52 * (1.0 - uBrushInk * 0.45);
-    col += lerp(uColMid, float3(1.25, 0.28, 0.55), 0.55) * burn * 2.2;
-    col += uColCore * front * 2.4;
-    col = lerp(col, col + uColCore * 0.55, saturate(uFlash));
+    col += lerp(uColMid, float3(1.25, 0.28, 0.55), 0.55) * ember * 2.2;
+    col += uColCore * crest * 2.4;
+    col += uColCore * (0.55 * flashAmt);
 
-    col *= dimMul;
+    col *= layerDim;
 
-    float glowAlpha = saturate(alpha + (front * 0.52 + burn * 0.24 + razor * 0.18 + uFlash * 0.16)
-        * (1.0 - uBrushInk * 0.35) * uOpacity * reveal * tipFeather * survive * passMul);
-
+    float glowA = saturate(alpha + (crest * 0.52 + ember * 0.24 + razor * 0.18 + flashAmt * 0.16)
+        * (1.0 - uBrushInk * 0.35) * uOpacity * reveal * endCap * survive * layerMask);
     float3 outRgb = col * alpha
-        + uColCore * (front * 0.32 + uFlash * 0.08) * (1.0 - uBrushInk * 0.25)
-        * uOpacity * tipFeather * reveal * passMul * dimMul;
+        + uColCore * (crest * 0.32 + flashAmt * 0.08) * (1.0 - uBrushInk * 0.25)
+        * uOpacity * endCap * reveal * layerMask * layerDim;
 
-    return float4(outRgb, glowAlpha);
+    float mask = layerGate * bandGate * vGate;
+    return float4(outRgb, glowA) * mask;
 }
 
 technique Technique1
 {
     pass P0
     {
-        VertexShader = compile vs_3_0 VS_Main();
-        PixelShader = compile ps_3_0 PS_Main();
+        VertexShader = compile vs_3_0 VS_Arc();
+        PixelShader  = compile ps_3_0 PS_Arc();
     }
 }

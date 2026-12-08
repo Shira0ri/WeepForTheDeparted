@@ -12,8 +12,8 @@
 | Combo, Dash & Clones | `Content/Projectiles/NaughtHeldSwing*.cs`, `NaughtSlashVisual.cs`, `NaughtSlash{ArcRenderer,RenderSystem}.cs`, `NaughtDash*.cs`, `NaughtClone*.cs` | Odachi beats, depth-split arcs, Flash Step, clone cycles |
 | Ultimate Choreography | `Content/Projectiles/SlashedDreamUltimate*.cs`, `Common/Visuals/Ult3DRenderHandle*.cs` | Rainblades & Stygian Resurge, `ChrysosUltLockHelper`, `ChrysosWorldRenderSystem` slash pass |
 | Charm Projectiles | `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs`, `Common/GlobalProjectiles/FleetingStepProjectile*.cs` | Blood Lotus, Bladesong Needles, Mirage Weft, Thunder Core, Void Fissure, Fleeting Step |
-| Domain, Freeze & Dismember | `Common/Visuals/NihilityDomain*.cs`, `BlackHoleSky.cs`, `CrimsonKnotRenderHandle.cs`, `Dismember/NihilityDismember*.cs`, `Common/Systems/WorldFreezeSystem.cs` | `ChrysosWorldRenderSystem` passes, SP freeze hooks, dismemberment |
-| Shaders & Particles | `Content/Shaders/{ShaderLoader.cs,*.fx}`, `Content/Visuals/Particles/{WeepParticles,*PRT}.cs` | `ShaderLoader` (`ChrysosShaderLoader`-backed), `ChrysosParticleSystem` |
+| Domain, Time Stop & Dismember | `Common/Visuals/{NihilityDomain*,BlackHoleSky,NihilityAfterimageRenderer,Dismember/*}.cs`, `Common/Systems/NihilityTimeStopSystem.cs` | Render passes, time-stop, dismemberment |
+| Shaders & Particles | `Content/Shaders/{ShaderLoader.cs,*.fx}`, `Content/Visuals/Particles/{WeepParticles,*PRT}.cs` | `ShaderLoader` (`ChrysosShaderLoader`-backed, reuses `ChrysosSlash`/`ChrysosFlow`), `ChrysosParticleSystem` |
 | Networking | `Common/Networking/WeepNet.cs`, `DomainNet*.cs`, `UltimateNet.cs`, `DismemberNet.cs`, `CasterProjectile.cs`, `CritFeedbackSystem.cs`, `WeepProjectile.cs` | Authoritative MP packets, caster ownership, domain/ult/dismember replication |
 | Chrysos HUD & Ledger UI | `Common/UI/AcheronChrysosRegistration.cs`, `AcheronLedgerBuilder*.cs`, `AcheronCharmsCatalog.cs`, `AcheronCharmsTab*.cs`, `NihilityLedger/NihilityLedgerTheme.cs` | Non-Heir registration, HUD & Ledger descriptors, Inscriptions tab |
 

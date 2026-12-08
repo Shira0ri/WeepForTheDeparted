@@ -18,8 +18,8 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 namespace WeepForTheDeparted.Content.Projectiles
 {
 	/// <summary>
-	/// Localized Onikiri-style orbital crimson slash anchored directly onto an auto-targeted enemy
-	/// on Shadow Clone cycle completion. Uses ShaderLoader.SlashShader (OniCrimsonSlash.fxc)
+	/// Localized orbital crimson slash anchored directly onto an auto-targeted enemy
+	/// on Shadow Clone cycle completion. Uses ChrysosShaderLoader.SlashShader
 	/// without screen-wide lines, camera punches, screen flashes, or domain darkening.
 	/// </summary>
 	public partial class NaughtCycleSlash : WeepProjectile

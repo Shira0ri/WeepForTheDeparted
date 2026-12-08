@@ -246,7 +246,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				if (ActiveSlashes.Count > 0 && a == ActiveSlashes[^1])
 				{
 					impactRecoil = 1f;
-					impactRecoilSign = PathSweepSign(in a.Def, a.Aim, a.Facing);
+					impactRecoilSign = ResolveSweepDirection(in a.Def, a.Aim, a.Facing);
 					bladeScalePulse = 0.045f;
 				}
 			}

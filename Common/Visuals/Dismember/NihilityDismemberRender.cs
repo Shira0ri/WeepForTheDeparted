@@ -8,14 +8,14 @@ using Terraria.ModLoader;
 namespace WeepForTheDeparted.Common.Visuals.Dismember
 {
 	/// <summary>
-	/// Client ModSystem for capturing sliced enemy appearance into snapshot RenderTargets
-	/// before vanilla NPC drawing begins via ChrysosWorldRenderSystem.
+	/// Client pass capturing un-drawn NPC snapshots into dedicated RenderTargets
+	/// ahead of vanilla NPC rendering.
 	/// </summary>
 	[Autoload(Side = ModSide.Client)]
 	public sealed class NihilityDismemberRender : ModSystem
 	{
-		private const int MaxCapturesPerFrame = 24;
-		private static readonly List<(int Index, uint Cast)> pruneScratch = new List<(int Index, uint Cast)>();
+		private const int CaptureBudgetPerFrame = 24;
+		private static readonly List<(int Slot, uint CastId)> staleKeys = new();
 
 		public override void Load()
 		{
@@ -24,17 +24,16 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 
 			ChrysosWorldRenderSystem.Register(
 				ChrysosWorldRenderPass.NPCsOverTiles,
-				DrawNPCsOverTiles,
-				isActive: static () => !Main.dedServ && !Main.gameMenu && (NihilityDismember.SnapRTs.Count > 0 || NihilityDismember.Entries.Count > 0),
+				CapturePendingActors,
+				isActive: static () => !Main.dedServ && !Main.gameMenu
+					&& (NihilityDismember.Targets.Count > 0 || NihilityDismember.Actors.Count > 0),
 				weight: 0f);
 		}
 
 		public override void PostUpdateEverything()
 		{
-			if (!Main.dedServ && Main.gameMenu && NihilityDismember.SnapRTs.Count > 0)
-			{
+			if (!Main.dedServ && Main.gameMenu && NihilityDismember.Targets.Count > 0)
 				NihilityDismember.DisposeAllSnapshots();
-			}
 		}
 
 		public override void OnWorldUnload()
@@ -47,161 +46,162 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember
 		{
 			if (!Main.dedServ)
 				NihilityDismember.DisposeAllSnapshots();
-			pruneScratch.Clear();
+			staleKeys.Clear();
 		}
 
-		private static void DrawNPCsOverTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)
+		private static void CapturePendingActors(SpriteBatch sb, GraphicsDevice gd)
 		{
 			if (Main.dedServ || Main.gameMenu)
 				return;
 
-			PruneOrphanRTs();
-
-			if (!AnyPendingCapture())
+			SweepUnusedTargets();
+			if (!NeedsAnyCapture())
 				return;
 
-			RenderTarget2D screenSwap = Main.screenTargetSwap;
-			if (screenSwap == null || screenSwap.IsDisposed)
+			RenderTarget2D backSwap = Main.screenTargetSwap;
+			RenderTarget2D mainTarget = Main.screenTarget;
+			if (backSwap == null || backSwap.IsDisposed || mainTarget == null || mainTarget.IsDisposed)
 				return;
 
-			if (Main.screenTarget == null || Main.screenTarget.IsDisposed)
-				return;
+			RenderTargetBinding[] savedBindings = gd.GetRenderTargets();
 
-			RenderTargetBinding[] previousTargets = graphicsDevice.GetRenderTargets();
+			// Back up current screen buffer before switching targets
+			gd.SetRenderTarget(backSwap);
+			gd.Clear(Color.Transparent);
+			sb.Begin(SpriteSortMode.Deferred, BlendState.Opaque);
+			sb.Draw(mainTarget, Vector2.Zero, Color.White);
+			sb.End();
 
-			// Save screenTarget to screenSwap before capturing
-			graphicsDevice.SetRenderTarget(screenSwap);
-			graphicsDevice.Clear(Color.Transparent);
-			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque);
-			spriteBatch.Draw(Main.screenTarget, Vector2.Zero, Color.White);
-			spriteBatch.End();
-
-			int captured = 0;
-			foreach (DismemberEntry entry in NihilityDismember.Entries)
+			int done = 0;
+			for (int i = 0; i < NihilityDismember.Actors.Count; i++)
 			{
-				if (entry.Captured || entry.SnapWidth <= 0)
+				SeveredActor actor = NihilityDismember.Actors[i];
+				if (actor.HasSnapshot || actor.SnapshotWidth <= 0)
 					continue;
 
-				NPC npc = Main.npc[entry.NpcIndex];
-				if (!npc.active || npc.type != entry.NpcType)
+				NPC npc = Main.npc[actor.Slot];
+				if (!npc.active || npc.type != actor.TypeId)
 					continue;
 
-				CaptureSnapshot(spriteBatch, graphicsDevice, entry, npc);
-				if (++captured >= MaxCapturesPerFrame)
+				SnapshotSingleNpc(sb, gd, actor, npc);
+				if (++done >= CaptureBudgetPerFrame)
 					break;
 			}
 
-			// Restore screenTarget
-			graphicsDevice.SetRenderTarget(Main.screenTarget);
-			graphicsDevice.Clear(Color.Transparent);
-			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Opaque);
-			spriteBatch.Draw(screenSwap, Vector2.Zero, Color.White);
-			spriteBatch.End();
+			// Restore screen target contents
+			gd.SetRenderTarget(mainTarget);
+			gd.Clear(Color.Transparent);
+			sb.Begin(SpriteSortMode.Deferred, BlendState.Opaque);
+			sb.Draw(backSwap, Vector2.Zero, Color.White);
+			sb.End();
 
-			if (previousTargets != null && previousTargets.Length > 0 && previousTargets[0].RenderTarget != Main.screenTarget)
-			{
-				graphicsDevice.SetRenderTargets(previousTargets);
-			}
+			if (savedBindings != null && savedBindings.Length > 0 && savedBindings[0].RenderTarget != mainTarget)
+				gd.SetRenderTargets(savedBindings);
 		}
 
-		private static void CaptureSnapshot(SpriteBatch sb, GraphicsDevice gd, DismemberEntry entry, NPC npc)
+		private static void SnapshotSingleNpc(SpriteBatch sb, GraphicsDevice gd, SeveredActor actor, NPC npc)
 		{
-			RenderTarget2D rt = NihilityDismember.EnsureSnapshotRT(gd, entry);
+			RenderTarget2D rt = NihilityDismember.AcquireTarget(gd, actor);
 			if (rt == null)
 			{
-				entry.SnapWidth = 0;
-				entry.SnapHeight = 0;
+				actor.SnapshotWidth = 0;
+				actor.SnapshotHeight = 0;
 				return;
 			}
 
-			Vector2 center = entry.VisualOnly ? npc.Center : entry.AnchorCenter;
-			Vector2 fakeScreenPos = center - new Vector2(rt.Width, rt.Height) * 0.5f;
-			Vector2 realScreenPos = Main.screenPosition;
-			bool batchBegan = false;
-			bool drawSucceeded = false;
-			bool batchEnded = false;
+			Vector2 pivot = actor.FollowActor ? npc.Center : actor.WorldPivot;
+			Vector2 camOrigin = pivot - new Vector2(rt.Width, rt.Height) * 0.5f;
+			Vector2 savedScreenPos = Main.screenPosition;
+			bool started = false;
+			bool drew = false;
+			bool ended = false;
 
 			try
 			{
 				gd.SetRenderTarget(rt);
 				gd.Clear(Color.Transparent);
-				Main.screenPosition = fakeScreenPos;
-				sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState, DepthStencilState.None, RasterizerState.CullNone, null, Matrix.Identity);
-				batchBegan = true;
-				Main.instance.DrawNPCDirect(sb, npc, entry.BehindTiles, fakeScreenPos);
-				drawSucceeded = true;
+				Main.screenPosition = camOrigin;
+				sb.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, Main.DefaultSamplerState,
+					DepthStencilState.None, RasterizerState.CullNone, null, Matrix.Identity);
+				started = true;
+				Main.instance.DrawNPCDirect(sb, npc, actor.BehindTiles, camOrigin);
+				drew = true;
 			}
 			catch
 			{
-				drawSucceeded = false;
+				drew = false;
 			}
 			finally
 			{
-				Main.screenPosition = realScreenPos;
-				if (batchBegan)
+				Main.screenPosition = savedScreenPos;
+				if (started)
 				{
 					try
 					{
 						sb.End();
-						batchEnded = true;
+						ended = true;
 					}
 					catch
 					{
-						batchEnded = false;
+						ended = false;
 					}
 				}
 			}
 
-			if (drawSucceeded && batchEnded)
+			if (drew && ended)
 			{
-				entry.Captured = true;
-				entry.CaptureFailures = 0;
+				actor.HasSnapshot = true;
+				actor.FailedCaptures = 0;
+				return;
 			}
-			else
+
+			if (++actor.FailedCaptures >= 2)
 			{
-				entry.CaptureFailures++;
-				if (entry.CaptureFailures >= 2)
-				{
-					entry.SnapWidth = 0;
-					entry.SnapHeight = 0;
-					if (NihilityDismember.SnapRTs.Remove(entry.Key, out RenderTarget2D failedRT))
-					{
-						NihilityDismember.DisposeTarget(failedRT);
-					}
-				}
+				actor.SnapshotWidth = 0;
+				actor.SnapshotHeight = 0;
+				if (NihilityDismember.Targets.Remove(actor.TargetKey, out RenderTarget2D broken))
+					NihilityDismember.ReleaseTarget(broken);
 			}
 		}
 
-		private static bool AnyPendingCapture()
+		private static bool NeedsAnyCapture()
 		{
-			foreach (DismemberEntry entry in NihilityDismember.Entries)
+			for (int i = 0; i < NihilityDismember.Actors.Count; i++)
 			{
-				if (!entry.Captured && entry.SnapWidth > 0)
+				SeveredActor actor = NihilityDismember.Actors[i];
+				if (!actor.HasSnapshot && actor.SnapshotWidth > 0)
 					return true;
 			}
 			return false;
 		}
 
-		private static void PruneOrphanRTs()
+		private static void SweepUnusedTargets()
 		{
-			if (NihilityDismember.SnapRTs.Count == 0)
+			if (NihilityDismember.Targets.Count == 0)
 				return;
 
-			pruneScratch.Clear();
-			foreach (var key in NihilityDismember.SnapRTs.Keys)
+			staleKeys.Clear();
+			foreach (var key in NihilityDismember.Targets.Keys)
 			{
-				if (!NihilityDismember.Entries.Exists(entry => entry.Key == key))
+				bool found = false;
+				for (int i = 0; i < NihilityDismember.Actors.Count; i++)
 				{
-					pruneScratch.Add(key);
+					if (NihilityDismember.Actors[i].TargetKey == key)
+					{
+						found = true;
+						break;
+					}
 				}
+				if (!found)
+					staleKeys.Add(key);
 			}
-			foreach (var key in pruneScratch)
+
+			for (int i = 0; i < staleKeys.Count; i++)
 			{
-				if (NihilityDismember.SnapRTs.Remove(key, out RenderTarget2D rt))
-				{
-					NihilityDismember.DisposeTarget(rt);
-				}
+				if (NihilityDismember.Targets.Remove(staleKeys[i], out RenderTarget2D rt))
+					NihilityDismember.ReleaseTarget(rt);
 			}
+			staleKeys.Clear();
 		}
 	}
 }

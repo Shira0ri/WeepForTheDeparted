@@ -151,10 +151,10 @@ namespace WeepForTheDeparted.Common.GlobalProjectiles
 
 		public override void PreUpdateProjectiles()
 		{
-			if (WeepNet.Authority && !WorldFreezeSystem.IsActive)
+			if (WeepNet.Authority && !NihilityTimeStopSystem.IsFrozen)
 				RefreshLease();
 
-			if (WorldFreezeSystem.IsActive)
+			if (NihilityTimeStopSystem.IsFrozen)
 				return;
 
 			foreach (Projectile projectile in Main.ActiveProjectiles)

@@ -145,7 +145,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			sortedAfterimagesScratch.AddRange(ult.Afterimages);
 			sortedAfterimagesScratch.Sort(static (a, b) => a.Pos3D.Z.CompareTo(b.Pos3D.Z));
 
-			PlayerCloneRenderer.Prepare(ult.Owner);
+			NihilityAfterimageRenderer.SyncAppearance(ult.Owner);
 
 			bool batchBegan = false;
 			try
@@ -167,7 +167,7 @@ namespace WeepForTheDeparted.Common.Visuals
 						? Color.Lerp(new Color(255, 80, 115), new Color(255, 220, 232), 0.55f)
 						: Color.Lerp(new Color(145, 16, 42), new Color(238, 30, 62), depthRatio);
 
-					PlayerCloneRenderer.DrawPreparedUltAfterimage(
+					NihilityAfterimageRenderer.RenderUltGhost(
 						ult.Owner,
 						projectedCenter,
 						perspScale,

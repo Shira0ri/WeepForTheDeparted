@@ -110,7 +110,7 @@ namespace WeepForTheDeparted.Common.Players
 			{
 				QueueCycleSlashVolley(totalSlashes, slashTarget.whoAmI);
 
-				if (!WorldFreezeSystem.IsActive && WeepNet.Authority)
+				if (!NihilityTimeStopSystem.IsFrozen && WeepNet.Authority)
 				{
 					TryDispatchNextCycleSlash();
 				}

@@ -8,252 +8,267 @@ using Terraria.ID;
 
 namespace WeepForTheDeparted.Common.Visuals.Dismember
 {
+	public struct SeverPlane
+	{
+		public Vector2 AnchorLocal;
+		public Vector2 UnitNormal;
+		public int SpawnTick;
+		public int HoldTicks;
+	}
+
+	public sealed class SeverShard
+	{
+		public Vector2[] Polygon;
+		public Vector2 CenterOfMass;
+		public readonly List<sbyte> PlaneSigns = new();
+		public readonly List<float> AngularRates = new();
+	}
+
+	public sealed class SeveredActor
+	{
+		public int Slot;
+		public uint CastId;
+		public uint GenerationId;
+		public int CasterSlot = -1;
+		public int TypeId;
+		public int Age;
+		public int MaxAge;
+		public Vector2 WorldPivot;
+		public bool FollowActor;
+		public bool BehindTiles;
+		public int SnapshotWidth;
+		public int SnapshotHeight;
+		public bool HasSnapshot;
+		public int FailedCaptures;
+		public readonly List<SeverPlane> Planes = new();
+		public readonly List<SeverShard> Shards = new();
+
+		public const int FadeTicks = 25;
+
+		public (int Slot, uint CastId) TargetKey => (Slot, CastId);
+
+		public float Opacity => 1f - MathHelper.Clamp((Age - (MaxAge - FadeTicks)) / (float)FadeTicks, 0f, 1f);
+	}
+
 	public partial class NihilityDismember
 	{
-		public static Vector2 ComputeBodySize(NPC npc)
+		private static readonly List<Vector2> posHalfScratch = new(16);
+		private static readonly List<Vector2> negHalfScratch = new(16);
+		private static readonly List<SeverShard> nextShardsScratch = new(MaxShardCount);
+
+		private static Vector2 MeasureRotatedBounds(NPC npc)
 		{
-			if (npc == null)
-				return Vector2.Zero;
+			float boxW = Math.Max(npc.width, 0f);
+			float boxH = Math.Max(npc.height, 0f);
 
-			Vector2 hitboxSize = new Vector2(Math.Max(npc.width, 0f), Math.Max(npc.height, 0f));
-			Vector2 frameSize = ResolveCurrentFrameSize(npc, hitboxSize);
-
-			float scale = Math.Abs(npc.scale);
-			if (!float.IsFinite(scale))
-				scale = 1f;
-
-			float spriteWidth = frameSize.X * scale;
-			float spriteHeight = frameSize.Y * scale;
-
-			float rotation = float.IsFinite(npc.rotation) ? npc.rotation : 0f;
-			float cos = Math.Abs((float)Math.Cos(rotation));
-			float sin = Math.Abs((float)Math.Sin(rotation));
-			float rotatedWidth = spriteWidth * cos + spriteHeight * sin;
-			float rotatedHeight = spriteWidth * sin + spriteHeight * cos;
-
-			float width = Math.Max(rotatedWidth, hitboxSize.X);
-			float height = Math.Max(rotatedHeight, hitboxSize.Y);
-			if (!float.IsFinite(width))
-				width = hitboxSize.X;
-			if (!float.IsFinite(height))
-				height = hitboxSize.Y;
-
-			return new Vector2(Math.Max(width, 1f), Math.Max(height, 1f));
-		}
-
-		private static Vector2 ResolveCurrentFrameSize(NPC npc, Vector2 hitboxSize)
-		{
-			float width = Math.Max(npc.frame.Width, 0f);
-			float height = Math.Max(npc.frame.Height, 0f);
-
-			if (width <= 0f)
-				width = hitboxSize.X;
-			if (height <= 0f)
-				height = hitboxSize.Y;
-
-			if ((width <= 0f || height <= 0f) && !Main.dedServ && npc.type >= NPCID.None && npc.type < TextureAssets.Npc.Length)
+			float frameW = npc.frame.Width > 0 ? npc.frame.Width : boxW;
+			float frameH = npc.frame.Height > 0 ? npc.frame.Height : boxH;
+			if ((frameW <= 0f || frameH <= 0f) && !Main.dedServ && npc.type >= NPCID.None && npc.type < TextureAssets.Npc.Length)
 			{
 				Main.instance.LoadNPC(npc.type);
-				Texture2D texture = TextureAssets.Npc[npc.type].Value;
-				int frames = Math.Max(Main.npcFrameCount[npc.type], 1);
-				if (width <= 0f)
-					width = texture.Width;
-				if (height <= 0f)
-					height = texture.Height / (float)frames;
+				Texture2D tex = TextureAssets.Npc[npc.type].Value;
+				int rows = Math.Max(Main.npcFrameCount[npc.type], 1);
+				if (frameW <= 0f) frameW = tex.Width;
+				if (frameH <= 0f) frameH = tex.Height / (float)rows;
 			}
 
-			return new Vector2(Math.Max(width, 1f), Math.Max(height, 1f));
+			float scale = float.IsFinite(npc.scale) ? Math.Abs(npc.scale) : 1f;
+			float rot = float.IsFinite(npc.rotation) ? npc.rotation : 0f;
+			float c = Math.Abs(MathF.Cos(rot));
+			float s = Math.Abs(MathF.Sin(rot));
+			float sw = Math.Max(frameW, 1f) * scale;
+			float sh = Math.Max(frameH, 1f) * scale;
+
+			float outW = Math.Max(sw * c + sh * s, boxW);
+			float outH = Math.Max(sw * s + sh * c, boxH);
+			return new Vector2(float.IsFinite(outW) ? Math.Max(outW, 1f) : 1f, float.IsFinite(outH) ? Math.Max(outH, 1f) : 1f);
 		}
 
-		private static int ClampCaptureDimension(float size)
+		private static int EvenClampedDimension(float raw)
 		{
-			if (!float.IsFinite(size))
-				return MaxCaptureDimension;
+			if (!float.IsFinite(raw))
+				return MaxTargetPx;
 
-			int pixels = (int)Math.Ceiling(Math.Max(size, MinCaptureDimension));
-			pixels = (pixels + 1) & ~1;
-			return Math.Clamp(pixels, MinCaptureDimension, MaxCaptureDimension);
+			int px = (int)Math.Ceiling(Math.Max(raw, MinTargetPx));
+			px = (px + 1) & ~1;
+			return Math.Clamp(px, MinTargetPx, MaxTargetPx);
 		}
 
-		public static void ComputeSnapSize(NPC npc, out int width, out int height)
+		private static void ComputeTargetBounds(NPC npc, out int width, out int height)
 		{
-			Vector2 bodySize = ComputeBodySize(npc);
-			float padX = MathHelper.Clamp(bodySize.X * CapturePaddingRatio, MinCapturePadding, MaxCapturePadding);
+			Vector2 body = MeasureRotatedBounds(npc);
+			float padX = MathHelper.Clamp(body.X * PadFraction, MinPadPx, MaxPadPx);
 
-			float drawOffsetY = npc?.gfxOffY ?? 0f;
-			if (npc?.ModNPC != null)
-				drawOffsetY += npc.ModNPC.DrawOffsetY;
-			if (!float.IsFinite(drawOffsetY))
-				drawOffsetY = 0f;
+			float yOff = npc.gfxOffY + (npc.ModNPC?.DrawOffsetY ?? 0f);
+			if (!float.IsFinite(yOff))
+				yOff = 0f;
 
-			float padY = MathHelper.Clamp(bodySize.Y * CapturePaddingRatio + Math.Abs(drawOffsetY), MinCapturePadding, MaxCapturePadding);
-
-			width = ClampCaptureDimension(bodySize.X + padX * 2f);
-			height = ClampCaptureDimension(bodySize.Y + padY * 2f);
+			float padY = MathHelper.Clamp(body.Y * PadFraction + Math.Abs(yOff), MinPadPx, MaxPadPx);
+			width = EvenClampedDimension(body.X + padX * 2f);
+			height = EvenClampedDimension(body.Y + padY * 2f);
 		}
 
-		private static void AddCut(DismemberEntry entry, Vector2 cutPointWorld, float cutAngle, int holdFrames)
+		private static void AppendPlane(SeveredActor actor, Vector2 cutWorld, float angle, int holdFrames)
 		{
-			if (entry.SnapWidth <= 0 || entry.Cuts.Count >= 12)
+			if (actor.SnapshotWidth <= 0 || actor.Planes.Count >= MaxPlanesPerActor)
 				return;
 
-			Vector2 local = cutPointWorld - entry.AnchorCenter;
-			local.X = MathHelper.Clamp(local.X, -entry.SnapWidth * 0.35f, entry.SnapWidth * 0.35f);
-			local.Y = MathHelper.Clamp(local.Y, -entry.SnapHeight * 0.35f, entry.SnapHeight * 0.35f);
+			Vector2 local = cutWorld - actor.WorldPivot;
+			local.X = MathHelper.Clamp(local.X, -actor.SnapshotWidth * 0.35f, actor.SnapshotWidth * 0.35f);
+			local.Y = MathHelper.Clamp(local.Y, -actor.SnapshotHeight * 0.35f, actor.SnapshotHeight * 0.35f);
 
-			Vector2 dir = cutAngle.ToRotationVector2();
-			DismemberCut cut = new DismemberCut
+			Vector2 tangent = angle.ToRotationVector2();
+			SeverPlane plane = new()
 			{
-				PointLocal = local,
-				Normal = new Vector2(-dir.Y, dir.X),
-				Birth = entry.Timer,
-				Hold = holdFrames
+				AnchorLocal = local,
+				UnitNormal = new Vector2(-tangent.Y, tangent.X),
+				SpawnTick = actor.Age,
+				HoldTicks = holdFrames
 			};
 
-			SplitPieces(entry, in cut);
-			entry.Cuts.Add(cut);
+			PartitionShards(actor, in plane);
+			actor.Planes.Add(plane);
 		}
 
-		private static void SplitPieces(DismemberEntry entry, in DismemberCut cut)
+		private static void PartitionShards(SeveredActor actor, in SeverPlane plane)
 		{
-			List<DismemberPiece> next = new List<DismemberPiece>(entry.Pieces.Count * 2);
-			foreach (DismemberPiece piece in entry.Pieces)
+			nextShardsScratch.Clear();
+			for (int i = 0; i < actor.Shards.Count; i++)
 			{
-				if (next.Count >= MaxPieces)
+				SeverShard shard = actor.Shards[i];
+				if (nextShardsScratch.Count >= MaxShardCount)
 				{
-					next.Add(piece);
+					nextShardsScratch.Add(shard);
 					continue;
 				}
 
-				List<Vector2> posSide = ClipHalfPlane(piece.Verts, cut.PointLocal, cut.Normal, 1f);
-				List<Vector2> negSide = ClipHalfPlane(piece.Verts, cut.PointLocal, cut.Normal, -1f);
+				SplitConvexByPlane(shard.Polygon, plane.AnchorLocal, plane.UnitNormal, 1f, posHalfScratch);
+				SplitConvexByPlane(shard.Polygon, plane.AnchorLocal, plane.UnitNormal, -1f, negHalfScratch);
 
-				if (posSide.Count >= 3 && negSide.Count >= 3 && PolyArea(posSide) >= MinPieceArea && PolyArea(negSide) >= MinPieceArea)
+				if (posHalfScratch.Count >= 3 && negHalfScratch.Count >= 3
+					&& ComputeArea(posHalfScratch) >= MinShardArea && ComputeArea(negHalfScratch) >= MinShardArea)
 				{
-					next.Add(MakeChild(piece, posSide, 1));
-					next.Add(MakeChild(piece, negSide, -1));
+					nextShardsScratch.Add(SpawnChildShard(shard, posHalfScratch, 1));
+					nextShardsScratch.Add(SpawnChildShard(shard, negHalfScratch, -1));
 				}
 				else
 				{
-					piece.CutSides.Add(0);
-					piece.CutSpins.Add(0f);
-					next.Add(piece);
+					shard.PlaneSigns.Add(0);
+					shard.AngularRates.Add(0f);
+					nextShardsScratch.Add(shard);
 				}
 			}
 
-			entry.Pieces.Clear();
-			entry.Pieces.AddRange(next);
+			actor.Shards.Clear();
+			actor.Shards.AddRange(nextShardsScratch);
+			nextShardsScratch.Clear();
 		}
 
-		private static DismemberPiece MakeChild(DismemberPiece parent, List<Vector2> verts, sbyte side)
+		private static SeverShard SpawnChildShard(SeverShard parent, List<Vector2> poly, sbyte sign)
 		{
-			DismemberPiece child = new DismemberPiece
+			SeverShard child = new()
 			{
-				Verts = verts.ToArray(),
-				Centroid = PolyCentroid(verts)
+				Polygon = poly.ToArray(),
+				CenterOfMass = ComputeCentroid(poly)
 			};
-			child.CutSides.AddRange(parent.CutSides);
-			child.CutSpins.AddRange(parent.CutSpins);
-			child.CutSides.Add(side);
-			child.CutSpins.Add(side * Main.rand.NextFloat(0.015f, 0.045f));
+			child.PlaneSigns.AddRange(parent.PlaneSigns);
+			child.AngularRates.AddRange(parent.AngularRates);
+			child.PlaneSigns.Add(sign);
+			child.AngularRates.Add(sign * Main.rand.NextFloat(0.015f, 0.045f));
 			return child;
 		}
 
-		public static List<Vector2> ClipHalfPlane(Vector2[] poly, Vector2 p, Vector2 n, float side)
+		private static void SplitConvexByPlane(Vector2[] poly, Vector2 origin, Vector2 normal, float sign, List<Vector2> dst)
 		{
-			List<Vector2> result = new List<Vector2>(poly.Length + 2);
-			for (int i = 0; i < poly.Length; i++)
+			dst.Clear();
+			int count = poly.Length;
+			for (int i = 0; i < count; i++)
+			{
+				Vector2 p0 = poly[i];
+				Vector2 p1 = poly[(i + 1) % count];
+				float d0 = Vector2.Dot(p0 - origin, normal) * sign;
+				float d1 = Vector2.Dot(p1 - origin, normal) * sign;
+
+				if (d0 >= 0f)
+					dst.Add(p0);
+
+				if ((d0 >= 0f) != (d1 >= 0f))
+					dst.Add(Vector2.Lerp(p0, p1, d0 / (d0 - d1)));
+			}
+		}
+
+		private static float ComputeArea(List<Vector2> poly)
+		{
+			float twiceArea = 0f;
+			int n = poly.Count;
+			for (int i = 0; i < n; i++)
 			{
 				Vector2 a = poly[i];
-				Vector2 b = poly[(i + 1) % poly.Length];
-				float da = Vector2.Dot(a - p, n) * side;
-				float db = Vector2.Dot(b - p, n) * side;
-
-				if (da >= 0f)
-					result.Add(a);
-
-				if ((da >= 0f) != (db >= 0f))
-				{
-					result.Add(Vector2.Lerp(a, b, da / (da - db)));
-				}
+				Vector2 b = poly[(i + 1) % n];
+				twiceArea += a.X * b.Y - b.X * a.Y;
 			}
-			return result;
+			return Math.Abs(twiceArea) * 0.5f;
 		}
 
-		public static float PolyArea(List<Vector2> poly)
+		private static Vector2 ComputeCentroid(List<Vector2> poly)
 		{
-			float area = 0f;
-			for (int i = 0; i < poly.Count; i++)
+			float signed = 0f;
+			Vector2 sum = Vector2.Zero;
+			int n = poly.Count;
+			for (int i = 0; i < n; i++)
 			{
-				Vector2 p0 = poly[i];
-				Vector2 p1 = poly[(i + 1) % poly.Count];
-				area += p0.X * p1.Y - p1.X * p0.Y;
-			}
-			return Math.Abs(area) * 0.5f;
-		}
-
-		public static Vector2 PolyCentroid(List<Vector2> poly)
-		{
-			float signedArea = 0f;
-			Vector2 acc = Vector2.Zero;
-			for (int i = 0; i < poly.Count; i++)
-			{
-				Vector2 p0 = poly[i];
-				Vector2 p1 = poly[(i + 1) % poly.Count];
-				float cross = p0.X * p1.Y - p1.X * p0.Y;
-				signedArea += cross;
-				acc += (p0 + p1) * cross;
+				Vector2 a = poly[i];
+				Vector2 b = poly[(i + 1) % n];
+				float det = a.X * b.Y - b.X * a.Y;
+				signed += det;
+				sum += (a + b) * det;
 			}
 
-			if (Math.Abs(signedArea) < 1e-4f)
+			if (Math.Abs(signed) < 1e-4f)
 			{
 				Vector2 avg = Vector2.Zero;
-				foreach (Vector2 v in poly)
-					avg += v;
-				return avg / Math.Max(poly.Count, 1);
+				for (int i = 0; i < n; i++)
+					avg += poly[i];
+				return avg / Math.Max(n, 1);
 			}
 
-			return acc / (3f * signedArea);
+			return sum / (3f * signed);
 		}
 
-		public static float SeparationCurve(int age, int hold)
+		internal static float SlideEase(int age, int holdTicks)
 		{
-			if (age < hold)
+			if (age < holdTicks)
 				return 0f;
 
-			float progress = MathHelper.Clamp((age - hold) / (float)SeparateFrames, 0f, 1f);
-			return 1f - (float)Math.Pow(1f - progress, 3); // EaseOutCubic
+			float t = MathHelper.Clamp((age - holdTicks) / (float)SlideFrames, 0f, 1f);
+			float inv = 1f - t;
+			return 1f - inv * inv * inv;
 		}
 
-		public static void GetPieceMotion(DismemberEntry entry, DismemberPiece piece, out Vector2 offset, out float rotation)
+		internal static void EvaluateShardMotion(SeveredActor actor, SeverShard shard, out Vector2 shift, out float angle)
 		{
-			offset = Vector2.Zero;
-			rotation = 0f;
+			shift = Vector2.Zero;
+			angle = 0f;
+			const float slidePx = 22f;
 
-			for (int i = 0; i < entry.Cuts.Count; i++)
+			for (int i = 0; i < actor.Planes.Count; i++)
 			{
-				sbyte side = i < piece.CutSides.Count ? piece.CutSides[i] : (sbyte)0;
-				if (side == 0)
+				sbyte sign = i < shard.PlaneSigns.Count ? shard.PlaneSigns[i] : (sbyte)0;
+				if (sign == 0)
 					continue;
 
-				DismemberCut cut = entry.Cuts[i];
-				int age = entry.Timer - cut.Birth;
-				float curve = SeparationCurve(age, cut.Hold);
-				float maxSlide = 22f; // slide distance in pixels
-
-				offset += cut.Normal * (side * maxSlide * curve);
-				if (i < piece.CutSpins.Count)
-				{
-					rotation += piece.CutSpins[i] * curve;
-				}
+				SeverPlane plane = actor.Planes[i];
+				float ease = SlideEase(actor.Age - plane.SpawnTick, plane.HoldTicks);
+				shift += plane.UnitNormal * (sign * slidePx * ease);
+				if (i < shard.AngularRates.Count)
+					angle += shard.AngularRates[i] * ease;
 			}
 
-			// Smoothly converge severed pieces back to zero offset during ultimate sheathing
 			if (ReassembleFactor > 0f)
 			{
-				float remain = MathHelper.Clamp(1f - ReassembleFactor, 0f, 1f);
-				offset *= remain;
-				rotation *= remain;
+				float keep = MathHelper.Clamp(1f - ReassembleFactor, 0f, 1f);
+				shift *= keep;
+				angle *= keep;
 			}
 		}
 	}

@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 
@@ -6,201 +7,202 @@ namespace WeepForTheDeparted.Common.Visuals
 {
 	public static partial class NaughtSlashArcRenderer
 	{
-		public static float EaseOutCubic(float x)
+		private const float CameraFocalZ = 900f;
+		private const float NearClipZ = 220f;
+		private const float OuterRimFrac = 0.90f;
+
+		private struct FrameState
 		{
-			x = MathHelper.Clamp(x, 0f, 1f);
-			return 1f - MathF.Pow(1f - x, 3f);
+			public float RadiusScale;
+			public float TiltOffset;
+			public float WidthScale;
+			public float TailRetract;
+			public float FlashAmount;
+			public float FlowOffset;
 		}
 
-		public static float EaseOutQuad(float x)
+		private static float OvershootBack(float t)
 		{
-			x = MathHelper.Clamp(x, 0f, 1f);
-			float inv = 1f - x;
-			return 1f - inv * inv;
-		}
-
-		public static float EaseOutBack(float x)
-		{
-			x = MathHelper.Clamp(x, 0f, 1f);
+			t = ChrysosEasing.Clamp01(t);
 			const float c1 = 1.70158f;
-			const float c3 = c1 + 1f;
-			float xm = x - 1f;
-			return 1f + c3 * xm * xm * xm + c1 * xm * xm;
+			float x = t - 1f;
+			return 1f + (c1 + 1f) * x * x * x + c1 * x * x;
 		}
 
-		public static float SmoothStep01(float x)
+		public static float Sweep(in NaughtSlashArcDef def, float localTick)
 		{
-			x = MathHelper.Clamp(x, 0f, 1f);
-			return x * x * (3f - 2f * x);
+			float totalNorm = localTick / MathF.Max(def.SweepFrames, 1f);
+			if (def.GatherFrames <= 0)
+				return ChrysosEasing.CubicOut(totalNorm);
+
+			float chamberSplit = def.GatherFrames / MathF.Max(def.SweepFrames, 1f);
+			if (totalNorm < chamberSplit)
+				return def.CreepAmt * ChrysosEasing.CubicOut(totalNorm / MathF.Max(chamberSplit, 1e-3f));
+
+			float burstT = ChrysosEasing.Clamp01((totalNorm - chamberSplit) / MathF.Max(1f - chamberSplit, 1e-3f));
+			if (def.BurstTaut > 0f)
+				return MathHelper.Lerp(MathF.Max(def.CreepAmt, def.BurstTaut), 1f, burstT * burstT);
+
+			return def.CreepAmt + (1f - def.CreepAmt) * ChrysosEasing.QuadOut(burstT);
 		}
 
-		public static float Sweep(in NaughtSlashArcDef d, float lt)
+		private static float EvaluateDissolve(in NaughtSlashArcDef def, float localTick)
+			=> ChrysosEasing.SmoothStep((localTick - def.ErodeStart) / MathF.Max(def.ErodeFrames, 1f));
+
+		private static float EvaluateCooling(in NaughtSlashArcDef def, float localTick)
+			=> ChrysosEasing.Clamp01((localTick - def.ColorShiftDelay) / MathF.Max(def.ColorShiftFrames, 1f));
+
+		private static float EvaluateAlpha(in NaughtSlashArcDef def, float localTick)
+			=> def.Opacity * (1f - ChrysosEasing.Clamp01((localTick - (def.Life - 6f)) / 6f));
+
+		private static float EvaluateFrontCrest(in NaughtSlashArcDef def, float localTick)
 		{
-			float t = lt / MathF.Max(d.SweepFrames, 1f);
-			if (d.GatherFrames > 0)
+			if (def.BurstTaut > 0f && localTick >= def.GatherFrames && localTick < def.SweepFrames)
+				return def.FrontGlow * 1.45f;
+
+			if (localTick <= def.SweepFrames + 1f)
+				return def.FrontGlow;
+
+			return def.FrontGlow * MathF.Max(0f, 1f - (localTick - def.SweepFrames - 1f) / 5f);
+		}
+
+		private static FrameState EvaluateFrameState(in NaughtSlashArcDef def, float localTick)
+		{
+			float lifeProgress = ChrysosEasing.Clamp01(localTick / MathF.Max(def.Life, 1f));
+			float lateThinning = 1f - 0.40f * ChrysosEasing.SmoothStep((lifeProgress - 0.45f) / 0.55f);
+
+			float radiusScale;
+			float tiltOffset;
+			float widthScale;
+
+			if (def.BurstTaut > 0f)
 			{
-				float g = d.GatherFrames / MathF.Max(d.SweepFrames, 1f);
-				if (t < g)
-					return d.CreepAmt * EaseOutCubic(t / MathF.Max(g, 0.001f));
+				float burstWindow = MathF.Max(def.SweepFrames - def.GatherFrames, 1f);
+				float burstT = def.GatherFrames > 0
+					? ChrysosEasing.Clamp01((localTick - def.GatherFrames) / burstWindow)
+					: ChrysosEasing.Clamp01(localTick / MathF.Max(def.SweepFrames, 1f));
 
-				float s = MathHelper.Clamp((t - g) / MathF.Max(1f - g, 0.001f), 0f, 1f);
-				if (d.BurstTaut > 0f)
-					return MathHelper.Lerp(MathF.Max(d.CreepAmt, d.BurstTaut), 1f, s * s);
-
-				return d.CreepAmt + (1f - d.CreepAmt) * EaseOutQuad(s);
-			}
-			return EaseOutCubic(t);
-		}
-
-		public static float Erode(in NaughtSlashArcDef d, float lt)
-			=> SmoothStep01((lt - d.ErodeStart) / MathF.Max(d.ErodeFrames, 1f));
-
-		public static float ColorShift(in NaughtSlashArcDef d, float lt)
-			=> MathHelper.Clamp((lt - d.ColorShiftDelay) / MathF.Max(d.ColorShiftFrames, 1f), 0f, 1f);
-
-		public static float Opacity(in NaughtSlashArcDef d, float lt)
-			=> d.Opacity * (1f - MathHelper.Clamp((lt - (d.Life - 6f)) / 6f, 0f, 1f));
-
-		public static float FrontGlow(in NaughtSlashArcDef d, float lt)
-		{
-			if (d.BurstTaut > 0f && lt >= d.GatherFrames && lt < d.SweepFrames)
-				return d.FrontGlow * 1.45f;
-
-			return lt <= d.SweepFrames + 1f
-				? d.FrontGlow
-				: d.FrontGlow * MathF.Max(0f, 1f - (lt - d.SweepFrames - 1f) / 5f);
-		}
-
-		public static NaughtSlashAnim GetAnim(in NaughtSlashArcDef d, float lt)
-		{
-			float lifeT = MathHelper.Clamp(lt / MathF.Max(d.Life, 1f), 0f, 1f);
-			float thinOut = 1f - 0.40f * SmoothStep01((lifeT - 0.45f) / 0.55f);
-			float scale;
-			float rotOff;
-			float thickMul;
-
-			if (d.BurstTaut > 0f)
-			{
-				float burstDenom = MathF.Max(d.SweepFrames - d.GatherFrames, 1f);
-				float s = d.GatherFrames > 0
-					? MathHelper.Clamp((lt - d.GatherFrames) / burstDenom, 0f, 1f)
-					: MathHelper.Clamp(lt / MathF.Max(d.SweepFrames, 1f), 0f, 1f);
-
-				if (lt < d.GatherFrames)
+				if (localTick < def.GatherFrames)
 				{
-					float gT = MathHelper.Clamp(lt / MathF.Max(d.GatherFrames, 1f), 0f, 1f);
-					scale = MathHelper.Lerp(0.64f, 0.82f, gT);
-					thickMul = 0.68f;
+					float chamberT = ChrysosEasing.Clamp01(localTick / MathF.Max(def.GatherFrames, 1f));
+					radiusScale = MathHelper.Lerp(0.64f, 0.82f, chamberT);
+					widthScale = 0.68f;
 				}
-				else if (lt >= d.SweepFrames)
+				else if (localTick >= def.SweepFrames)
 				{
-					scale = 1f + (lt < d.SweepFrames + 1f ? d.LandPop : 0f);
-					thickMul = 1.12f;
+					radiusScale = 1f + (localTick < def.SweepFrames + 1f ? def.LandPop : 0f);
+					widthScale = 1.12f;
 				}
 				else
 				{
-					scale = MathHelper.Lerp(0.88f, 1f, s);
-					thickMul = MathHelper.Lerp(0.66f, 1.12f, s);
+					radiusScale = MathHelper.Lerp(0.88f, 1f, burstT);
+					widthScale = MathHelper.Lerp(0.66f, 1.12f, burstT);
 				}
-				thickMul *= thinOut;
-				rotOff = 0f;
+
+				widthScale *= lateThinning;
+				tiltOffset = 0f;
 			}
 			else
 			{
-				float preScale = 0.64f;
+				float chamberRadius = 0.64f;
+				float burstSpan = MathF.Max(def.SweepFrames - def.GatherFrames + 2f, 1f);
 				float burstT;
-				if (d.GatherFrames > 0)
+				if (def.GatherFrames > 0)
 				{
-					float gT = MathHelper.Clamp(lt / d.GatherFrames, 0f, 1f);
-					preScale = MathHelper.Lerp(0.64f, 0.82f, gT);
-					burstT = MathHelper.Clamp((lt - d.GatherFrames) / MathF.Max(d.SweepFrames - d.GatherFrames + 2f, 1f), 0f, 1f);
+					chamberRadius = MathHelper.Lerp(0.64f, 0.82f, ChrysosEasing.Clamp01(localTick / def.GatherFrames));
+					burstT = ChrysosEasing.Clamp01((localTick - def.GatherFrames) / burstSpan);
 				}
 				else
 				{
-					burstT = MathHelper.Clamp(lt / MathF.Max(d.SweepFrames + 2f, 1f), 0f, 1f);
+					burstT = ChrysosEasing.Clamp01(localTick / MathF.Max(def.SweepFrames + 2f, 1f));
 				}
 
-				scale = MathHelper.Lerp(preScale, 1f, EaseOutBack(burstT)) + 0.02f * SmoothStep01(lifeT / 0.35f);
-				rotOff = d.Flip * 0.04f * EaseOutCubic((lt - d.SweepFrames) / 3f);
-				float thickIn = EaseOutCubic((lt - d.GatherFrames) / MathF.Max(d.SweepFrames - d.GatherFrames + 2f, 1f));
-				thickMul = MathHelper.Lerp(0.68f, 1.12f, thickIn) * thinOut;
+				radiusScale = MathHelper.Lerp(chamberRadius, 1f, OvershootBack(burstT))
+					+ 0.02f * ChrysosEasing.SmoothStep(lifeProgress / 0.35f);
+				tiltOffset = def.Flip * 0.04f * ChrysosEasing.CubicOut((localTick - def.SweepFrames) / 3f);
+				float expandT = ChrysosEasing.CubicOut((localTick - def.GatherFrames) / burstSpan);
+				widthScale = MathHelper.Lerp(0.68f, 1.12f, expandT) * lateThinning;
 			}
 
-			float tail = d.TailErode * SmoothStep01((lt - d.SweepFrames) / MathF.Max(d.Life * 0.72f, 1f));
-			float ft = lt - d.SweepFrames;
-			float flash = ft < 0f ? 0f : ft <= 1f ? 1f : MathF.Pow(0.52f, ft - 1f);
+			float sinceSweep = localTick - def.SweepFrames;
+			float flash = sinceSweep < 0f ? 0f : sinceSweep <= 1f ? 1f : MathF.Pow(0.52f, sinceSweep - 1f);
 			if (flash < 0.02f)
 				flash = 0f;
-			flash *= d.FlashPower;
 
-			float flowPhase = 0.60f * EaseOutCubic(lt / 15f);
-			return new NaughtSlashAnim
+			return new FrameState
 			{
-				ScaleMul = scale,
-				RotOffset = rotOff,
-				ThickMul = thickMul,
-				TailErode = tail,
-				Flash = flash,
-				FlowPhase = flowPhase
+				RadiusScale = radiusScale,
+				TiltOffset = tiltOffset,
+				WidthScale = widthScale,
+				TailRetract = def.TailErode * ChrysosEasing.SmoothStep(sinceSweep / MathF.Max(def.Life * 0.72f, 1f)),
+				FlashAmount = flash * def.FlashPower,
+				FlowOffset = 0.60f * ChrysosEasing.CubicOut(localTick / 15f)
 			};
 		}
 
-		public static float DepthAmp(in NaughtSlashArcDef d)
-			=> d.DepthSign == 0f ? 0f : MathF.Sqrt(MathF.Abs(d.HalfX * d.HalfX - d.HalfY * d.HalfY));
+		public static float DepthAmp(in NaughtSlashArcDef def)
+			=> def.DepthSign == 0f ? 0f : MathF.Sqrt(MathF.Abs(def.HalfX * def.HalfX - def.HalfY * def.HalfY));
 
 		/// <summary>
-		/// Depth along the arc without Flip so Z-layering stays consistent across facing directions.
+		/// Parametric Z depth independent of Flip so far/near passes match across left/right facing.
 		/// </summary>
-		public static float DepthAt(in NaughtSlashArcDef d, float u)
+		public static float DepthAt(in NaughtSlashArcDef def, float u)
 		{
-			float amp = DepthAmp(in d);
+			float amp = DepthAmp(in def);
 			if (amp <= 0f)
 				return 0f;
 
-			float phi = (u - 0.5f) * d.Span;
-			float c = d.HalfX >= d.HalfY ? MathF.Sin(phi) : MathF.Cos(phi);
-			return c * 0.90f * amp * d.DepthSign;
+			float angle = (u - 0.5f) * def.Span;
+			float wave = def.HalfX >= def.HalfY ? MathF.Sin(angle) : MathF.Cos(angle);
+			return wave * OuterRimFrac * amp * def.DepthSign;
 		}
 
-		public static float PerspectiveK(float z) => ViewZ / MathF.Max(ViewZ - z, 220f);
+		public static float PerspectiveK(float z) => CameraFocalZ / MathF.Max(CameraFocalZ - z, NearClipZ);
 
-		public static Vector2 StaticPointAt(in NaughtSlashArcDef d, Vector2 center, float u)
+		private static float BandThicknessFraction(float u, float baseThick)
 		{
-			Vector2 ax = d.Rot.ToRotationVector2();
-			Vector2 ay = new(-ax.Y, ax.X);
 			float env = MathF.Sin(MathF.Pow(u, 1.80f) * MathF.PI);
-			float w = d.Thick * MathF.Pow(MathF.Max(env, 0.0001f), 0.72f);
-			float rFrac = 0.90f - w * 0.5f;
-			float phi = d.Flip * (u - 0.5f) * d.Span;
-			return center + ax * MathF.Cos(phi) * rFrac * d.HalfX + ay * MathF.Sin(phi) * rFrac * d.HalfY;
+			return baseThick * MathF.Pow(MathF.Max(env, 1e-4f), 0.72f);
 		}
 
-		public static NaughtSlashBandSample SampleBand(in NaughtSlashArcDef d, Vector2 center, float u, float lt)
+		public static Vector2 StaticPointAt(in NaughtSlashArcDef def, Vector2 center, float u)
 		{
-			NaughtSlashAnim anim = GetAnim(in d, lt);
-			Vector2 ax = (d.Rot + anim.RotOffset).ToRotationVector2();
+			Vector2 ax = def.Rot.ToRotationVector2();
 			Vector2 ay = new(-ax.Y, ax.X);
-			float hx = d.HalfX * anim.ScaleMul;
-			float hy = d.HalfY * anim.ScaleMul;
-			float env = MathF.Sin(MathF.Pow(u, 1.80f) * MathF.PI);
-			float w = d.Thick * anim.ThickMul * MathF.Pow(MathF.Max(env, 0.0001f), 0.72f);
-			float rFrac = 0.90f - w * 0.5f;
-			float phi = d.Flip * (u - 0.5f) * d.Span;
-			float cos = MathF.Cos(phi);
-			float sin = MathF.Sin(phi);
-			Vector2 point = center + ax * cos * rFrac * hx + ay * sin * rFrac * hy;
-			float radialScale = MathF.Sqrt(hx * hx * cos * cos + hy * hy * sin * sin);
-			return new NaughtSlashBandSample(point, w * radialScale);
+			float wFrac = BandThicknessFraction(u, def.Thick);
+			float midRadius = OuterRimFrac - wFrac * 0.5f;
+			float phi = def.Flip * (u - 0.5f) * def.Span;
+			return center + ax * (MathF.Cos(phi) * midRadius * def.HalfX) + ay * (MathF.Sin(phi) * midRadius * def.HalfY);
 		}
 
-		public static Vector2 OuterPointAt(in NaughtSlashArcDef d, Vector2 center, float u, float lt)
+		public static NaughtSlashBandSample SampleBand(in NaughtSlashArcDef def, Vector2 center, float u, float localTick)
 		{
-			NaughtSlashAnim anim = GetAnim(in d, lt);
-			Vector2 ax = (d.Rot + anim.RotOffset).ToRotationVector2();
+			FrameState pose = EvaluateFrameState(in def, localTick);
+			Vector2 ax = (def.Rot + pose.TiltOffset).ToRotationVector2();
 			Vector2 ay = new(-ax.Y, ax.X);
-			float phi = d.Flip * (u - 0.5f) * d.Span;
-			return center + ax * MathF.Cos(phi) * 0.90f * d.HalfX * anim.ScaleMul
-				+ ay * MathF.Sin(phi) * 0.90f * d.HalfY * anim.ScaleMul;
+			float hx = def.HalfX * pose.RadiusScale;
+			float hy = def.HalfY * pose.RadiusScale;
+
+			float wFrac = BandThicknessFraction(u, def.Thick * pose.WidthScale);
+			float midRadius = OuterRimFrac - wFrac * 0.5f;
+			float phi = def.Flip * (u - 0.5f) * def.Span;
+			float c = MathF.Cos(phi);
+			float s = MathF.Sin(phi);
+
+			Vector2 pt = center + ax * (c * midRadius * hx) + ay * (s * midRadius * hy);
+			float localRadius = MathF.Sqrt(hx * hx * c * c + hy * hy * s * s);
+			return new NaughtSlashBandSample(pt, wFrac * localRadius);
+		}
+
+		public static Vector2 OuterPointAt(in NaughtSlashArcDef def, Vector2 center, float u, float localTick)
+		{
+			FrameState pose = EvaluateFrameState(in def, localTick);
+			Vector2 ax = (def.Rot + pose.TiltOffset).ToRotationVector2();
+			Vector2 ay = new(-ax.Y, ax.X);
+			float phi = def.Flip * (u - 0.5f) * def.Span;
+			return center
+				+ ax * (MathF.Cos(phi) * OuterRimFrac * def.HalfX * pose.RadiusScale)
+				+ ay * (MathF.Sin(phi) * OuterRimFrac * def.HalfY * pose.RadiusScale);
 		}
 	}
 }

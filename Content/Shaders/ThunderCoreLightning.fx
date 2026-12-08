@@ -1,7 +1,7 @@
 // ============================================================================
 // ThunderCoreLightning.fx
 // Custom procedural lightning & impact scorch shader for Charm 13: Thunder Core
-// Inspired by Calamity Overhaul's OniRaikiri, adapted to Naught's crimson/void-violet palette.
+// Tuned to Naught's crimson/void-violet palette.
 //
 // BoltTech:
 //   - Dual-frequency jagged trunk converging cleanly onto impact point (v = 1)

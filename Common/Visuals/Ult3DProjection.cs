@@ -145,7 +145,7 @@ namespace WeepForTheDeparted.Common.Visuals
 		/// Transforms Terraria player DrawData items in-place in screen space for 2.5D staging:
 		/// translates from <paramref name="sourceCenterScreen"/> to <paramref name="targetCenterScreen"/>,
 		/// applies foot-anchored lean shear, non-uniform perspective scaling, body tilt, and optional tint/fade.
-		/// Shared by NaughtPlayer (live Ult player) and PlayerCloneRenderer (3D Ult afterimages).
+		/// Shared by NaughtPlayer (live Ult player) and NihilityAfterimageRenderer (3D Ult afterimages).
 		/// </summary>
 		public static void TransformPlayerDrawData(
 			ref Terraria.DataStructures.PlayerDrawSet drawInfo,

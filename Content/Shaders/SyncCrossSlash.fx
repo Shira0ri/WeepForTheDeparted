@@ -1,6 +1,6 @@
 // ============================================================================
-// OniSyncCrossSlash.fx
-// Onikiri-inspired multi-mode shader for Synchronized Execution:
+// SyncCrossSlash.fx
+// Multi-mode shader for NaughtClone Synchronized Execution:
 //   uMode = 0 : Convergent Cross-Slash Beam (razor white-hot spine + torn crimson/violet aura)
 //   uMode = 1 : Clone Afterimage Trail (flowing void-violet/crimson silk ribbon with comet taper)
 //   uMode = 2 : Crimson Rupture Flash (radial polar-flow burst + intersecting X-cut lens flare)
@@ -107,7 +107,7 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     float alpha0 = saturate(outerMask0 * 0.85 + spine0 * 0.95) * (1.0 - erode0 * erode0);
 
     // ------------------------------------------------------------------------
-    // Mode 1: Clone Afterimage Trail (Onikiri-style void-violet/crimson ribbon)
+    // Mode 1: Clone Afterimage Trail (void-violet/crimson silk ribbon)
     // ------------------------------------------------------------------------
     float2 warpUV1 = float2(u * 1.6 - uTime * 0.9 + uSeed, cy * 0.35 + uSeed * 1.3);
     float warpN1 = tex2D(noiseSamp, warpUV1).r - 0.5;

@@ -1,0 +1,156 @@
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
+using WeepForTheDeparted.Common.GlobalNPCs;
+using WeepForTheDeparted.Content.Projectiles;
+using WeepForTheDeparted.Content.Projectiles.Charms;
+
+namespace WeepForTheDeparted.Common.Systems
+{
+	internal struct TimeStopSnapshot
+	{
+		public bool Active;
+		public Vector2 Position;
+		public Vector2 SavedVelocity;
+		public float Rotation;
+		public Rectangle FrameRect;
+		public int FrameIndex;
+		public int Direction;
+		public int SpriteDirection;
+	}
+
+	/// <summary>
+	/// Token-scoped single-player time-stop controller for Slashed Dream Ultimate.
+	/// Suspends liquid flow, hotbar scrolling, NPC AI/DoTs, and non-exempt projectiles.
+	/// </summary>
+	public sealed class NihilityTimeStopSystem : ModSystem
+	{
+		private static readonly HashSet<string> activeTokens = new();
+		private static int[] exemptProjectileTypes;
+
+		public static bool IsFrozen => Main.netMode == NetmodeID.SinglePlayer && activeTokens.Count > 0;
+
+		public static void Enter(string token)
+		{
+			if (Main.netMode != NetmodeID.SinglePlayer || string.IsNullOrEmpty(token))
+				return;
+
+			activeTokens.Add(token);
+		}
+
+		public static void Exit(string token)
+		{
+			if (Main.netMode != NetmodeID.SinglePlayer || string.IsNullOrEmpty(token))
+				return;
+
+			if (activeTokens.Remove(token) && activeTokens.Count == 0)
+				ResumeAllNPCs();
+		}
+
+		public static void ClearAll()
+		{
+			if (activeTokens.Count == 0)
+				return;
+
+			activeTokens.Clear();
+			ResumeAllNPCs();
+		}
+
+		private static void ResumeAllNPCs()
+		{
+			for (int i = 0; i < Main.maxNPCs; i++)
+			{
+				NPC npc = Main.npc[i];
+				if (npc != null && npc.active && npc.TryGetGlobalNPC<NihilityTimeStopNPC>(out var stasis) && stasis.IsSuspended)
+					stasis.Restore(npc);
+			}
+		}
+
+		public static bool IsProjectileExempt(Projectile projectile)
+		{
+			if (projectile == null || !projectile.active)
+				return false;
+
+			exemptProjectileTypes ??=
+			[
+				ModContent.ProjectileType<SlashedDreamUltimate>(),
+				ModContent.ProjectileType<NaughtHeldSwing>(),
+				ModContent.ProjectileType<NaughtSlashVisual>(),
+				ModContent.ProjectileType<NaughtDash>(),
+				ModContent.ProjectileType<NaughtDashTrail>(),
+				ModContent.ProjectileType<NaughtClone>(),
+				ModContent.ProjectileType<CrimsonKnotTransferBeam>(),
+				ModContent.ProjectileType<MirageWeftThread>(),
+				ModContent.ProjectileType<BloodLotusShockwave>()
+			];
+
+			int type = projectile.type;
+			for (int i = 0; i < exemptProjectileTypes.Length; i++)
+			{
+				if (exemptProjectileTypes[i] == type)
+					return true;
+			}
+			return false;
+		}
+
+		public override void Load()
+		{
+			if (Main.dedServ)
+				return;
+
+			On_Liquid.UpdateLiquid += HandleLiquidUpdate;
+			On_Player.ScrollHotbar += HandleScrollHotbar;
+			On_NPC.AI += HandleNpcAi;
+		}
+
+		public override void Unload()
+		{
+			if (!Main.dedServ)
+			{
+				On_Liquid.UpdateLiquid -= HandleLiquidUpdate;
+				On_Player.ScrollHotbar -= HandleScrollHotbar;
+				On_NPC.AI -= HandleNpcAi;
+			}
+			exemptProjectileTypes = null;
+			ClearAll();
+		}
+
+		public override void ClearWorld() => ClearAll();
+
+		public override void OnWorldUnload() => ClearAll();
+
+		private static void HandleLiquidUpdate(On_Liquid.orig_UpdateLiquid orig)
+		{
+			if (IsFrozen)
+				return;
+			orig();
+		}
+
+		private static void HandleScrollHotbar(On_Player.orig_ScrollHotbar orig, Player self, int offset)
+		{
+			if (IsFrozen)
+			{
+				self.HotbarOffset = 0;
+				self.changeItem = -1;
+				return;
+			}
+			orig(self, offset);
+		}
+
+		private static void HandleNpcAi(On_NPC.orig_AI orig, NPC self)
+		{
+			if (IsFrozen && self != null && self.active)
+			{
+				if (self.TryGetGlobalNPC<NihilityTimeStopNPC>(out var stasis))
+					stasis.Hold(self);
+				else
+					self.velocity = Vector2.Zero;
+				return;
+			}
+
+			orig(self);
+		}
+	}
+}

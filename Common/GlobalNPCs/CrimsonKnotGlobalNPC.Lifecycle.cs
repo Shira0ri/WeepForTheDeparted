@@ -27,7 +27,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs
 			if (PopTimer > 0)
 				PopTimer--;
 
-			if (WitheredRiverFallbackTimer > 0 && !WorldFreezeSystem.IsActive)
+			if (WitheredRiverFallbackTimer > 0 && !NihilityTimeStopSystem.IsFrozen)
 				WitheredRiverFallbackTimer--;
 
 			bool hasWitheredRiver = HasWitheredRiverDebuff(npc);

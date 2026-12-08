@@ -154,7 +154,7 @@ namespace WeepForTheDeparted.Common.Players
 			bool alive = Player.active && !Player.dead && !Player.ghost;
 
 			int rainleafTicks = VoidPhasingCooldown > 0
-				? (WorldFreezeSystem.IsActive ? Math.Max(2, VoidPhasingCooldown) : VoidPhasingCooldown)
+				? (NihilityTimeStopSystem.IsFrozen ? Math.Max(2, VoidPhasingCooldown) : VoidPhasingCooldown)
 				: 0;
 			ChrysosBuffMirrorHelper.SyncLocalBuff(Player, ModContent.BuffType<RainleafCooldownBuff>(), alive && rainleafTicks > 0, rainleafTicks);
 
@@ -222,7 +222,7 @@ namespace WeepForTheDeparted.Common.Players
 			if (!drawInfo.headOnlyRender
 				&& IsUltVisualActive
 				&& drawInfo.drawPlayer.whoAmI == Player.whoAmI
-				&& !PlayerCloneRenderer.TryGetActiveTint(drawInfo.drawPlayer, out _))
+				&& !NihilityAfterimageRenderer.IsGhostPassActive(drawInfo.drawPlayer))
 			{
 				SlashedDreamUltimate ult = FindActiveUltimate();
 				if (ult != null)
@@ -259,7 +259,7 @@ namespace WeepForTheDeparted.Common.Players
 				return;
 			}
 
-			if (VoidPhasingTimer <= 0 || drawInfo.headOnlyRender || PlayerCloneRenderer.TryGetActiveTint(drawInfo.drawPlayer, out _))
+			if (VoidPhasingTimer <= 0 || drawInfo.headOnlyRender || NihilityAfterimageRenderer.IsGhostPassActive(drawInfo.drawPlayer))
 				return;
 
 			float pulse = 0.38f + MathF.Sin(Main.GlobalTimeWrappedHourly * 14f) * 0.06f;

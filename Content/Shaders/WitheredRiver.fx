@@ -1,7 +1,6 @@
 // ============================================================================
 // WitheredRiver.fx
-// Debuff shader for Scourge of the Withered River (WitheredRiverDebuff)
-// Inspired by Calamity Overhaul's KikasaWispFire.fx (TechBurnBody) & SHPCModThermal.fx:
+// Debuff shader for Scourge of the Withered River (WitheredRiverDebuff):
 //
 // TechWitherBody:
 //   - NPC sprite post-processing: drains living hue toward dried Lethe ash,

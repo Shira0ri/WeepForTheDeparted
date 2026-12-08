@@ -114,7 +114,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 			{
 				float driftSpeed = WeepBalance.Active.VoidHorizonFallbackDriftSpeed;
 				drift = WeepNet.Authority ? Vector2.Zero : drift;
-				if (WeepNet.Authority && IsFallbackPortal && driftSpeed > 0f && !WorldFreezeSystem.IsActive)
+				if (WeepNet.Authority && IsFallbackPortal && driftSpeed > 0f && !NihilityTimeStopSystem.IsFrozen)
 				{
 					NPC nearestBoss = FindNearestBoss(anchorCenter, FallbackBossSearchRange);
 					if (nearestBoss != null)

@@ -35,7 +35,7 @@ namespace WeepForTheDeparted.Common.GlobalProjectiles
 		public override bool PreAI(Projectile projectile)
 		{
 			if (Phase == 0 && projectile.hostile && WeepNet.Authority && FleetingStepSystem.Frozen
-				&& !WorldFreezeSystem.IsActive && !projectile.GetGlobalProjectile<WorldFreezeProjectile>().IsFrozen)
+				&& !NihilityTimeStopSystem.IsFrozen && !projectile.GetGlobalProjectile<NihilityTimeStopProjectile>().IsFrozen)
 				FleetingStepSystem.Enroll(projectile, this);
 
 			if (!Controlled)

@@ -63,7 +63,7 @@ namespace WeepForTheDeparted.Common.Systems
 				}
 			}
 
-			if (WorldFreezeSystem.IsActive || naughtPlayer == null || !naughtPlayer.HasShadowCrucible)
+			if (NihilityTimeStopSystem.IsFrozen || naughtPlayer == null || !naughtPlayer.HasShadowCrucible)
 				return;
 
 			int crucibleDebuffType = ModContent.BuffType<ShadowCrucibleDebuff>();

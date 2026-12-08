@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -49,16 +50,6 @@ namespace WeepForTheDeparted.Common.Visuals
 		public Vector3 ColEdge;
 	}
 
-	public struct NaughtSlashAnim
-	{
-		public float ScaleMul;
-		public float RotOffset;
-		public float ThickMul;
-		public float TailErode;
-		public float Flash;
-		public float FlowPhase;
-	}
-
 	public readonly struct NaughtSlashBandSample
 	{
 		public readonly Vector2 Center;
@@ -72,83 +63,79 @@ namespace WeepForTheDeparted.Common.Visuals
 	}
 
 	/// <summary>
-	/// Clean-room 2-layer polar crescent slash renderer and shared 3D-ellipse geometry source.
-	/// Blade pose, shader quads, and hitboxes all sample from the same parametric arc.
+	/// Clean-room 2-layer polar crescent renderer & shared parametric 3D-ellipse source.
 	/// </summary>
 	public static partial class NaughtSlashArcRenderer
 	{
-		public const float ViewZ = 900f;
-		private static readonly VertexPositionColorTexture[] quadVerts = new VertexPositionColorTexture[4];
+		private readonly record struct BeatPreset(
+			int SweepTicks, int ChamberTicks, float ChamberCreep, float SnapFloor, float OverdriveScale,
+			int TotalLife, int DissolveStart, int DissolveTicks, float CoolDelay, float CoolTicks,
+			int HitStart, int HitEnd, float AimBias, float ArcSpan, float BandThick,
+			float StretchX, float StretchY, float DepthPolarity, float AimOffsetFrac,
+			float BaseOpacity, float CrestGlow, float TailFade, float PopPower,
+			float RazorWiden, float FarShade, float InkMix, float DryMix, float SplitMix,
+			bool ReverseFlip, bool UseFinisherPalette);
 
-		private static readonly Vector3 ComboCore = new(1.35f, 1.18f, 1.40f);
-		private static readonly Vector3 ComboMid = new(0.92f, 0.22f, 1.25f);
-		private static readonly Vector3 ComboDeep = new(0.44f, 0.04f, 0.72f);
-		private static readonly Vector3 ComboEdge = new(0.10f, 0.015f, 0.18f);
+		private static readonly BeatPreset[] BeatTable =
+		[
+			new(4, 2, 0.00f, 0.28f, 0.04f, 22, 7, 13, 6f, 11f, 2, 7, +0.12f, 3.25f, 0.31f, 1.00f, 0.68f, -1f, 0.10f, 0.95f, 2.1f, 0.50f, 0.62f, 0.42f, 0.74f, 0.22f, 0.35f, 0.45f, false, false),
+			new(4, 2, 0.00f, 0.28f, 0.04f, 23, 7, 14, 6f, 11f, 2, 7, -0.18f, 3.35f, 0.33f, 0.88f, 1.12f, +1f, 0.20f, 0.97f, 2.3f, 0.46f, 0.68f, 0.45f, 0.74f, 0.26f, 0.38f, 0.48f, false, false),
+			new(5, 3, 0.10f, 0.28f, 0.04f, 26, 8, 15, 6f, 12f, 3, 8, +0.10f, 3.45f, 0.35f, 1.04f, 0.96f, -1f, 0.06f, 1.00f, 2.5f, 0.42f, 0.72f, 0.55f, 0.72f, 0.32f, 0.36f, 0.55f, true,  false),
+			new(8, 5, 0.24f, 0.00f, 0.05f, 36, 11, 21, 7f, 16f, 5, 12, -0.14f, 3.80f, 0.41f, 1.12f, 0.92f, +1f, 0.00f, 1.00f, 2.8f, 0.34f, 0.92f, 0.78f, 0.68f, 0.48f, 0.30f, 0.72f, false, true),
+		];
 
-		private static readonly Vector3 FinisherCore = new(1.48f, 1.28f, 1.36f);
-		private static readonly Vector3 FinisherMid = new(1.18f, 0.16f, 0.72f);
-		private static readonly Vector3 FinisherDeep = new(0.50f, 0.03f, 0.52f);
-		private static readonly Vector3 FinisherEdge = new(0.12f, 0.012f, 0.16f);
+		private static readonly Vector3 VioletCore = new(1.35f, 1.18f, 1.40f);
+		private static readonly Vector3 VioletMid = new(0.92f, 0.22f, 1.25f);
+		private static readonly Vector3 VioletDeep = new(0.44f, 0.04f, 0.72f);
+		private static readonly Vector3 VioletEdge = new(0.10f, 0.015f, 0.18f);
+
+		private static readonly Vector3 CrimsonCore = new(1.48f, 1.28f, 1.36f);
+		private static readonly Vector3 CrimsonMid = new(1.18f, 0.16f, 0.72f);
+		private static readonly Vector3 CrimsonDeep = new(0.50f, 0.03f, 0.52f);
+		private static readonly Vector3 CrimsonEdge = new(0.12f, 0.012f, 0.16f);
+
+		private static readonly VertexPositionColorTexture[] quadBuffer = new VertexPositionColorTexture[4];
 
 		public static NaughtSlashArcDef BuildBeatDef(int beat, float aim, int facing, float reachPx, float seed)
 		{
-			NaughtSlashArcDef d = beat switch
+			BeatPreset p = BeatTable[Math.Clamp(beat, 0, BeatTable.Length - 1)];
+			return new NaughtSlashArcDef
 			{
-				0 => new NaughtSlashArcDef
-				{
-					SweepFrames = 4, GatherFrames = 2, BurstTaut = 0.28f, LandPop = 0.04f,
-					Life = 22, ErodeStart = 7, ErodeFrames = 13, ColorShiftDelay = 6, ColorShiftFrames = 11,
-					DamageStart = 2, DamageEnd = 7,
-					Rot = aim + facing * 0.12f, Span = 3.25f, Thick = 0.31f,
-					HalfX = reachPx * 1.00f, HalfY = reachPx * 0.68f, Flip = facing, DepthSign = -1f,
-					OffsetAlongAim = reachPx * 0.10f,
-					Opacity = 0.95f, FrontGlow = 2.1f, TailErode = 0.50f, FlashPower = 0.62f,
-					RazorTailWiden = 0.42f, FarDim = 0.74f,
-					BrushInk = 0.22f, DryBrush = 0.35f, SplitTail = 0.45f,
-					ColCore = ComboCore, ColMid = ComboMid, ColDeep = ComboDeep, ColEdge = ComboEdge
-				},
-				1 => new NaughtSlashArcDef
-				{
-					SweepFrames = 4, GatherFrames = 2, BurstTaut = 0.28f, LandPop = 0.04f,
-					Life = 23, ErodeStart = 7, ErodeFrames = 14, ColorShiftDelay = 6, ColorShiftFrames = 11,
-					DamageStart = 2, DamageEnd = 7,
-					Rot = aim - facing * 0.18f, Span = 3.35f, Thick = 0.33f,
-					HalfX = reachPx * 0.88f, HalfY = reachPx * 1.12f, Flip = facing, DepthSign = 1f,
-					OffsetAlongAim = reachPx * 0.20f,
-					Opacity = 0.97f, FrontGlow = 2.3f, TailErode = 0.46f, FlashPower = 0.68f,
-					RazorTailWiden = 0.45f, FarDim = 0.74f,
-					BrushInk = 0.26f, DryBrush = 0.38f, SplitTail = 0.48f,
-					ColCore = ComboCore, ColMid = ComboMid, ColDeep = ComboDeep, ColEdge = ComboEdge
-				},
-				2 => new NaughtSlashArcDef
-				{
-					SweepFrames = 5, GatherFrames = 3, CreepAmt = 0.10f, BurstTaut = 0.28f, LandPop = 0.04f,
-					Life = 26, ErodeStart = 8, ErodeFrames = 15, ColorShiftDelay = 6, ColorShiftFrames = 12,
-					DamageStart = 3, DamageEnd = 8,
-					Rot = aim + facing * 0.10f, Span = 3.45f, Thick = 0.35f,
-					HalfX = reachPx * 1.04f, HalfY = reachPx * 0.96f, Flip = -facing, DepthSign = -1f,
-					OffsetAlongAim = reachPx * 0.06f,
-					Opacity = 1.00f, FrontGlow = 2.5f, TailErode = 0.42f, FlashPower = 0.72f,
-					RazorTailWiden = 0.55f, FarDim = 0.72f,
-					BrushInk = 0.32f, DryBrush = 0.36f, SplitTail = 0.55f,
-					ColCore = ComboCore, ColMid = ComboMid, ColDeep = ComboDeep, ColEdge = ComboEdge
-				},
-				_ => new NaughtSlashArcDef
-				{
-					SweepFrames = 8, GatherFrames = 5, CreepAmt = 0.24f, BurstTaut = 0f, LandPop = 0.05f,
-					Life = 36, ErodeStart = 11, ErodeFrames = 21, ColorShiftDelay = 7, ColorShiftFrames = 16,
-					DamageStart = 5, DamageEnd = 12,
-					Rot = aim - facing * 0.14f, Span = 3.80f, Thick = 0.41f,
-					HalfX = reachPx * 1.12f, HalfY = reachPx * 0.92f, Flip = facing, DepthSign = 1f,
-					OffsetAlongAim = 0f,
-					Opacity = 1.00f, FrontGlow = 2.8f, TailErode = 0.34f, FlashPower = 0.92f,
-					RazorTailWiden = 0.78f, FarDim = 0.68f,
-					BrushInk = 0.48f, DryBrush = 0.30f, SplitTail = 0.72f,
-					ColCore = FinisherCore, ColMid = FinisherMid, ColDeep = FinisherDeep, ColEdge = FinisherEdge
-				}
+				SweepFrames = p.SweepTicks,
+				GatherFrames = p.ChamberTicks,
+				CreepAmt = p.ChamberCreep,
+				BurstTaut = p.SnapFloor,
+				LandPop = p.OverdriveScale,
+				Life = p.TotalLife,
+				ErodeStart = p.DissolveStart,
+				ErodeFrames = p.DissolveTicks,
+				ColorShiftDelay = p.CoolDelay,
+				ColorShiftFrames = p.CoolTicks,
+				DamageStart = p.HitStart,
+				DamageEnd = p.HitEnd,
+				Rot = aim + facing * p.AimBias,
+				Span = p.ArcSpan,
+				Thick = p.BandThick,
+				HalfX = reachPx * p.StretchX,
+				HalfY = reachPx * p.StretchY,
+				Flip = p.ReverseFlip ? -facing : facing,
+				DepthSign = p.DepthPolarity,
+				OffsetAlongAim = reachPx * p.AimOffsetFrac,
+				Opacity = p.BaseOpacity,
+				FrontGlow = p.CrestGlow,
+				TailErode = p.TailFade,
+				FlashPower = p.PopPower,
+				RazorTailWiden = p.RazorWiden,
+				FarDim = p.FarShade,
+				Seed = seed,
+				BrushInk = p.InkMix,
+				DryBrush = p.DryMix,
+				SplitTail = p.SplitMix,
+				ColCore = p.UseFinisherPalette ? CrimsonCore : VioletCore,
+				ColMid = p.UseFinisherPalette ? CrimsonMid : VioletMid,
+				ColDeep = p.UseFinisherPalette ? CrimsonDeep : VioletDeep,
+				ColEdge = p.UseFinisherPalette ? CrimsonEdge : VioletEdge
 			};
-			d.Seed = seed;
-			return d;
 		}
 
 		public static bool BeginDraw(GraphicsDevice device, out Effect fx,
@@ -167,11 +154,11 @@ namespace WeepForTheDeparted.Common.Visuals
 			device.RasterizerState = RasterizerState.CullNone;
 			device.DepthStencilState = DepthStencilState.None;
 
-			Matrix projection = Matrix.CreateOrthographicOffCenter(0f, Main.screenWidth, Main.screenHeight, 0f, 0f, 1f);
+			Matrix proj = Matrix.CreateOrthographicOffCenter(0f, Main.screenWidth, Main.screenHeight, 0f, 0f, 1f);
 			Matrix view = Matrix.CreateTranslation(new Vector3(-Main.screenPosition.X, -Main.screenPosition.Y, 0f))
 				* Main.GameViewMatrix.TransformationMatrix;
 
-			fx.Parameters["uTransform"]?.SetValue(view * projection);
+			fx.Parameters["uTransform"]?.SetValue(view * proj);
 			fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
 			fx.Parameters["uBrushTex"]?.SetValue(brush);
 			fx.Parameters["uNoiseTex"]?.SetValue(noise);
@@ -186,88 +173,86 @@ namespace WeepForTheDeparted.Common.Visuals
 			device.DepthStencilState = prevDepth;
 		}
 
-		public static void DrawTwoLayers(GraphicsDevice device, Effect fx, in NaughtSlashArcDef d,
-			Vector2 center, float lt, float depthPass)
+		public static void DrawTwoLayers(GraphicsDevice device, Effect fx, in NaughtSlashArcDef def,
+			Vector2 center, float localTick, float depthPass)
 		{
-			DrawLayer(device, fx, in d, center, lt, depthPass,
-				opacityMul: 1f, thickMul: 1f, frontMul: 1f, forceCore: false);
-
-			float coreLt = MathF.Min(lt + 1f, d.Life - 0.01f);
-			DrawLayer(device, fx, in d, center, coreLt, depthPass,
-				opacityMul: 0.90f, thickMul: 0.42f, frontMul: 1.25f, forceCore: true);
+			EmitPass(device, fx, in def, center, localTick, depthPass, 1f, 1f, 1f, coreOnly: false);
+			float coreTick = MathF.Min(localTick + 1f, def.Life - 0.01f);
+			EmitPass(device, fx, in def, center, coreTick, depthPass, 0.90f, 0.42f, 1.25f, coreOnly: true);
 		}
 
-		private static void DrawLayer(GraphicsDevice device, Effect fx, in NaughtSlashArcDef d,
-			Vector2 center, float lt, float depthPass,
-			float opacityMul, float thickMul, float frontMul, bool forceCore)
+		private static Vector2 ComputeDepthSplitAxis(in NaughtSlashArcDef def, float depthPass,
+			Vector2 axisX, Vector2 axisY, float hx, float hy)
 		{
-			if (lt < 0f || lt >= d.Life)
-				return;
+			if (def.FarDim <= 0f || depthPass == 0f)
+				return Vector2.Zero;
 
-			float opacity = Opacity(in d, lt) * opacityMul;
-			if (opacity <= 0.012f)
-				return;
-
-			NaughtSlashAnim anim = GetAnim(in d, lt);
-			Vector2 axisX = (d.Rot + anim.RotOffset).ToRotationVector2();
-			Vector2 axisY = new(-axisX.Y, axisX.X);
-			float hx = d.HalfX * anim.ScaleMul;
-			float hy = d.HalfY * anim.ScaleMul;
-
-			Vector2 farAxis = Vector2.Zero;
-			if (d.FarDim > 0f && depthPass != 0f)
+			if (def.DepthSign != 0f)
 			{
-				if (d.DepthSign != 0f)
-				{
-					float flipSign = d.Flip < 0f ? -1f : 1f;
-					farAxis = d.HalfX >= d.HalfY
-						? new Vector2(0f, -d.DepthSign * flipSign)
-						: new Vector2(-d.DepthSign, 0f);
-				}
-				else
-				{
-					Vector2 worldUp = new(0f, -1f);
-					farAxis = new Vector2(
-						Vector2.Dot(worldUp, axisX) / MathF.Max(hx, 1f),
-						Vector2.Dot(worldUp, axisY) / MathF.Max(hy, 1f));
-					if (farAxis.LengthSquared() > 1e-8f)
-						farAxis.Normalize();
-				}
+				float flipSign = def.Flip < 0f ? -1f : 1f;
+				return def.HalfX >= def.HalfY
+					? new Vector2(0f, -def.DepthSign * flipSign)
+					: new Vector2(-def.DepthSign, 0f);
 			}
 
-			fx.Parameters["uArcSpan"]?.SetValue(d.Span > 0f ? d.Span : 1f);
-			fx.Parameters["uBandThick"]?.SetValue(d.Thick * anim.ThickMul * thickMul);
-			fx.Parameters["uSweep"]?.SetValue(Sweep(in d, lt));
-			fx.Parameters["uErode"]?.SetValue(Erode(in d, lt));
-			fx.Parameters["uTailErode"]?.SetValue(anim.TailErode);
-			fx.Parameters["uFlash"]?.SetValue(anim.Flash);
-			fx.Parameters["uFrontGlow"]?.SetValue(FrontGlow(in d, lt) * frontMul);
-			fx.Parameters["uFlowPhase"]?.SetValue(anim.FlowPhase);
-			fx.Parameters["uColorShift"]?.SetValue(forceCore ? 0f : ColorShift(in d, lt));
-			fx.Parameters["uOpacity"]?.SetValue(opacity);
-			fx.Parameters["uFlip"]?.SetValue(d.Flip);
-			fx.Parameters["uSeed"]?.SetValue(d.Seed);
-			fx.Parameters["uDepthPass"]?.SetValue(d.FarDim > 0f ? depthPass : 0f);
-			fx.Parameters["uFarDim"]?.SetValue(d.FarDim);
-			fx.Parameters["uFarAxis"]?.SetValue(farAxis);
-			fx.Parameters["uRazorTailWiden"]?.SetValue(d.RazorTailWiden);
-			fx.Parameters["uBrushInk"]?.SetValue(forceCore ? 0f : d.BrushInk);
-			fx.Parameters["uDryBrush"]?.SetValue(forceCore ? 0f : d.DryBrush);
-			fx.Parameters["uSplitTail"]?.SetValue(d.SplitTail);
-			fx.Parameters["uColCore"]?.SetValue(d.ColCore);
-			fx.Parameters["uColMid"]?.SetValue(d.ColMid);
-			fx.Parameters["uColDeep"]?.SetValue(d.ColDeep);
-			fx.Parameters["uColEdge"]?.SetValue(d.ColEdge);
+			Vector2 up = new(0f, -1f);
+			Vector2 projected = new(
+				Vector2.Dot(up, axisX) / MathF.Max(hx, 1f),
+				Vector2.Dot(up, axisY) / MathF.Max(hy, 1f));
+			return projected.LengthSquared() > 1e-8f ? Vector2.Normalize(projected) : Vector2.Zero;
+		}
 
-			quadVerts[0] = new VertexPositionColorTexture(new Vector3(center - axisX * hx - axisY * hy, 0f), Color.White, new Vector2(0f, 0f));
-			quadVerts[1] = new VertexPositionColorTexture(new Vector3(center + axisX * hx - axisY * hy, 0f), Color.White, new Vector2(1f, 0f));
-			quadVerts[2] = new VertexPositionColorTexture(new Vector3(center - axisX * hx + axisY * hy, 0f), Color.White, new Vector2(0f, 1f));
-			quadVerts[3] = new VertexPositionColorTexture(new Vector3(center + axisX * hx + axisY * hy, 0f), Color.White, new Vector2(1f, 1f));
+		private static void EmitPass(GraphicsDevice device, Effect fx, in NaughtSlashArcDef def,
+			Vector2 center, float localTick, float depthPass,
+			float opacityScale, float thickScale, float frontScale, bool coreOnly)
+		{
+			if (localTick < 0f || localTick >= def.Life)
+				return;
+
+			float alpha = EvaluateAlpha(in def, localTick) * opacityScale;
+			if (alpha <= 0.012f)
+				return;
+
+			FrameState pose = EvaluateFrameState(in def, localTick);
+			Vector2 axisX = (def.Rot + pose.TiltOffset).ToRotationVector2();
+			Vector2 axisY = new(-axisX.Y, axisX.X);
+			float hx = def.HalfX * pose.RadiusScale;
+			float hy = def.HalfY * pose.RadiusScale;
+			Vector2 farAxis = ComputeDepthSplitAxis(in def, depthPass, axisX, axisY, hx, hy);
+
+			fx.Parameters["uArcSpan"]?.SetValue(def.Span > 0f ? def.Span : 1f);
+			fx.Parameters["uBandThick"]?.SetValue(def.Thick * pose.WidthScale * thickScale);
+			fx.Parameters["uSweep"]?.SetValue(Sweep(in def, localTick));
+			fx.Parameters["uErode"]?.SetValue(EvaluateDissolve(in def, localTick));
+			fx.Parameters["uTailErode"]?.SetValue(pose.TailRetract);
+			fx.Parameters["uFlash"]?.SetValue(pose.FlashAmount);
+			fx.Parameters["uFrontGlow"]?.SetValue(EvaluateFrontCrest(in def, localTick) * frontScale);
+			fx.Parameters["uFlowPhase"]?.SetValue(pose.FlowOffset);
+			fx.Parameters["uColorShift"]?.SetValue(coreOnly ? 0f : EvaluateCooling(in def, localTick));
+			fx.Parameters["uOpacity"]?.SetValue(alpha);
+			fx.Parameters["uFlip"]?.SetValue(def.Flip);
+			fx.Parameters["uSeed"]?.SetValue(def.Seed);
+			fx.Parameters["uDepthPass"]?.SetValue(def.FarDim > 0f ? depthPass : 0f);
+			fx.Parameters["uFarDim"]?.SetValue(def.FarDim);
+			fx.Parameters["uFarAxis"]?.SetValue(farAxis);
+			fx.Parameters["uRazorTailWiden"]?.SetValue(def.RazorTailWiden);
+			fx.Parameters["uBrushInk"]?.SetValue(coreOnly ? 0f : def.BrushInk);
+			fx.Parameters["uDryBrush"]?.SetValue(coreOnly ? 0f : def.DryBrush);
+			fx.Parameters["uSplitTail"]?.SetValue(def.SplitTail);
+			fx.Parameters["uColCore"]?.SetValue(def.ColCore);
+			fx.Parameters["uColMid"]?.SetValue(def.ColMid);
+			fx.Parameters["uColDeep"]?.SetValue(def.ColDeep);
+			fx.Parameters["uColEdge"]?.SetValue(def.ColEdge);
+
+			quadBuffer[0] = new VertexPositionColorTexture(new Vector3(center - axisX * hx - axisY * hy, 0f), Color.White, new Vector2(0f, 0f));
+			quadBuffer[1] = new VertexPositionColorTexture(new Vector3(center + axisX * hx - axisY * hy, 0f), Color.White, new Vector2(1f, 0f));
+			quadBuffer[2] = new VertexPositionColorTexture(new Vector3(center - axisX * hx + axisY * hy, 0f), Color.White, new Vector2(0f, 1f));
+			quadBuffer[3] = new VertexPositionColorTexture(new Vector3(center + axisX * hx + axisY * hy, 0f), Color.White, new Vector2(1f, 1f));
 
 			foreach (EffectPass pass in fx.CurrentTechnique.Passes)
 			{
 				pass.Apply();
-				device.DrawUserPrimitives(PrimitiveType.TriangleStrip, quadVerts, 0, 2);
+				device.DrawUserPrimitives(PrimitiveType.TriangleStrip, quadBuffer, 0, 2);
 			}
 		}
 	}

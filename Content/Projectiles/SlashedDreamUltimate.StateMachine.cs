@@ -40,7 +40,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			// Act 0: Stance Preparation (Frame 1)
 			if (Timer == 1)
 			{
-				WorldFreezeSystem.Activate("SlashedDreamUltimate");
+				NihilityTimeStopSystem.Enter("SlashedDreamUltimate");
 
 				for (int i = 0; !Main.dedServ && i < 35; i++)
 				{
