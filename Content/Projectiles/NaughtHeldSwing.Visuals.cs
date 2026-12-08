@@ -192,10 +192,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			(float pitch, float vol) = beat switch
 			{
-				0 => (0.18f, 0.70f),
-				1 => (0.38f, 0.68f),
-				2 => (0.56f, 0.72f),
-				_ => (0.80f, 0.85f)
+				0 => (-0.06f, 0.72f),
+				1 => (0.00f, 0.70f),
+				2 => (0.06f, 0.74f),
+				_ => (-0.14f, 0.85f)
 			};
 
 			SoundEngine.PlaySound(WeepSound.KatanaSwing with { Pitch = pitch, Volume = vol }, Owner.MountedCenter);

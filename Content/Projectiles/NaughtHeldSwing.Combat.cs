@@ -72,15 +72,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
 
 			if (Main.netMode == NetmodeID.Server)
-			{
 				Projectile.netUpdate = true;
-				return;
-			}
-
-			if (ComboStep == 0)
-				SoundEngine.PlaySound(WeepSound.KatanaA with { Volume = 0.28f, Pitch = 0.1f }, Owner.MountedCenter);
-			else if (ComboStep == 2)
-				SoundEngine.PlaySound(WeepSound.KatanaB with { Volume = 0.25f, Pitch = 0.2f }, Owner.MountedCenter);
 		}
 
 		private void SpawnExWave(ActiveSlash slash)
