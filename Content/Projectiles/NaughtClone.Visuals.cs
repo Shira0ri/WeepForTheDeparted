@@ -210,8 +210,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private void DrawSyncCrossSlashShaderEffects()
 		{
 			Effect fx = ShaderLoader.SyncCrossSlashShader;
-			Texture2D brush = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Projectiles/SlashBrush01", AssetRequestMode.ImmediateLoad).Value;
-			Texture2D noise = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Projectiles/RiftNoise", AssetRequestMode.ImmediateLoad).Value;
+			Texture2D brush = ChrysosShaderLoader.SlashBrush01?.Value;
+			Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
 			if (fx == null || brush == null || noise == null)
 				return;
 

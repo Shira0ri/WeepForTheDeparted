@@ -17,7 +17,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 	{
 		public const int TrailLifetime = 22;
 
-		public override string Texture => "WeepForTheDeparted/Content/Projectiles/NoiseSoft01";
+		public override string Texture => "ChrysosLib/Assets/Textures/NoiseSoft01";
 
 		private Vector2 startPos;
 		private Vector2 endPos;
@@ -72,7 +72,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 		public override bool PreDraw(ref Color lightColor)
 		{
 			Effect fx = ShaderLoader.FlowShader;
-			Texture2D noise = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Projectiles/NoiseSoft01", AssetRequestMode.ImmediateLoad).Value;
+			Texture2D noise = ChrysosShaderLoader.NoiseSoft01?.Value;
 
 			if (fx == null || noise == null || !initialized)
 				return false;

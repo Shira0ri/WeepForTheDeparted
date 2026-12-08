@@ -43,7 +43,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 		private bool DrawProceduralShockwaveQuad(SpriteBatch sb, in ChrysosRenderState.SpriteBatchSnapshot sbState, Vector2 worldCenter, float progress, float intensity)
 		{
 			Effect fx = ShaderLoader.BloodLotusShader;
-			Texture2D noise = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Projectiles/RiftNoise", AssetRequestMode.ImmediateLoad).Value;
+			Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
 			if (fx == null || noise == null)
 				return false;
 

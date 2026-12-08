@@ -7,23 +7,21 @@
 
 ## Table of Contents
 
-> *Line ranges indicate exact section locations for targeted reading.*
-
-1. [Weapon Overview, Scaling & Config](#1-weapon-overview-scaling--config) `(L30–L117)`
-2. [Basekit Combat Mechanics](#2-basekit-combat-mechanics) `(L118–L221)`
-   - [4-Beat Flowing Odachi Combo](#4-beat-flowing-odachi-combo) `(L122–L134)`
-   - [Flash Step Dash](#flash-step-dash) `(L135–L142)`
-   - [Shadow Clones & Cycle Volley](#shadow-clones--cycle-volley) `(L143–L156)`
-   - [Slashed Dream, Debuff Detection & Crimson Knots](#slashed-dream-debuff-detection--crimson-knots) `(L157–L170)`
-   - [Nihility Domain & World Time-Stop Rules](#nihility-domain--world-time-stop-rules) `(L171–L188)`
-   - [Ultimate: Slashed Dream Cries in Red](#ultimate-slashed-dream-cries-in-red) `(L189–L221)`
-3. [Nihility Charms (18 Inscriptions)](#3-nihility-charms-18-inscriptions) `(L222–L538)`
-   - [3.1 Soul Inscriptions (Slot 0)](#31-soul-inscriptions-slot-0) `(L226–L328)`
-   - [3.2 Tide Inscriptions (Slot 1)](#32-tide-inscriptions-slot-1) `(L329–L438)`
-   - [3.3 Ruin Inscriptions (Slot 2)](#33-ruin-inscriptions-slot-2) `(L439–L538)`
-4. [Eidolons (`E1–E6 + EX`)](#4-eidolons-e1e6--ex) `(L539–L592)`
-5. [Boss Unlock Progression Chart](#5-boss-unlock-progression-chart) `(L593–L619)`
-6. [Master Balance Rules, Caps & Interactions Quick-Reference](#6-master-balance-rules-caps--interactions-quick-reference) `(L620–L715)`
+1. [Weapon Overview, Scaling & Config](#1-weapon-overview-scaling--config)
+2. [Basekit Combat Mechanics](#2-basekit-combat-mechanics)
+   - [4-Beat Flowing Odachi Combo](#4-beat-flowing-odachi-combo)
+   - [Flash Step Dash](#flash-step-dash)
+   - [Shadow Clones & Cycle Volley](#shadow-clones--cycle-volley)
+   - [Slashed Dream, Debuff Detection & Crimson Knots](#slashed-dream-debuff-detection--crimson-knots)
+   - [Nihility Domain & World Time-Stop Rules](#nihility-domain--world-time-stop-rules)
+   - [Ultimate: Slashed Dream Cries in Red](#ultimate-slashed-dream-cries-in-red)
+3. [Nihility Charms (18 Inscriptions)](#3-nihility-charms-18-inscriptions)
+   - [3.1 Soul Inscriptions (Slot 0)](#31-soul-inscriptions-slot-0)
+   - [3.2 Tide Inscriptions (Slot 1)](#32-tide-inscriptions-slot-1)
+   - [3.3 Ruin Inscriptions (Slot 2)](#33-ruin-inscriptions-slot-2)
+4. [Eidolons (`E1–E6 + EX`)](#4-eidolons-e1e6--ex)
+5. [Boss Unlock Progression Chart](#5-boss-unlock-progression-chart)
+6. [Master Balance Rules, Caps & Interactions Quick-Reference](#6-master-balance-rules-caps--interactions-quick-reference)
 
 ---
 

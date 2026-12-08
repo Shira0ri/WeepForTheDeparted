@@ -34,7 +34,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 		/// </summary>
 		public static float DamageMult => WeepBalance.Active.ExWaveDamageMult;
 
-		public override string Texture => "WeepForTheDeparted/Content/Projectiles/SlashBrush01";
+		public override string Texture => "ChrysosLib/Assets/Textures/SlashBrush01";
 
 		public int ComboStep
 		{
@@ -156,8 +156,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 				return false;
 
 			Effect fx = ShaderLoader.SlashShader;
-			Texture2D brush = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Projectiles/SlashBrush01", AssetRequestMode.ImmediateLoad).Value;
-			Texture2D noise = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Projectiles/RiftNoise", AssetRequestMode.ImmediateLoad).Value;
+			Texture2D brush = ChrysosShaderLoader.SlashBrush01?.Value;
+			Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
 			if (fx == null || brush == null || noise == null)
 				return false;
 

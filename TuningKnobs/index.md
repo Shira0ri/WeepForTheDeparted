@@ -1,7 +1,7 @@
 # WeepForTheDeparted — Tuning Knobs Pointer
 *(Read on-demand for numeric, progression, or visual feel tweaks.)*
 
-- **Balance & Progression Tables (`Common/WeepBalance.cs`):** Vanilla & Calamity stage-indexed base damage and bonus crit tables (`VanillaBaseDamageTable`, `CalamityBaseDamageTable`, `VanillaBonusCritTable`, `CalamityBonusCritTable`), basekit combo reaches, Flash Step timings/distances, clone caps, debuff ICDs, Ultimate multipliers, all Nihility Charm coefficients, and Eidolon (`E1`–`E6`, `EX`) scalings.
+- **Balance & Progression Tables (`Common/WeepBalance.cs`, `Common/NaughtBalanceProfile.cs`):** Vanilla & Calamity stage-indexed base damage and bonus crit tables (`VanillaBaseDamageTable`, `CalamityBaseDamageTable`, `VanillaBonusCritTable`, `CalamityBonusCritTable`), basekit combo reaches, Flash Step timings/distances, clone caps, debuff ICDs, Ultimate multipliers, all Nihility Charm coefficients, and Eidolon (`E1`–`E6`, `EX`) scalings.
 - **Progression & Unlocks (`Common/Systems/NihilityProgression.cs`):** Charm world-boss unlock gates, Eidolon milestone bindings via `ChrysosLedgerSystem`, and `GetScaledBaseDamage` / `GetScaledBonusCrit` resolution.
 - **Server Config (`Common/Configs/WeepConfig.cs`):** `BalanceMode` (`Auto` / `Calamity` / `Vanilla`) and `UnlockAllInscriptions` sandbox bypass.
 - **Shared Combat Math (`Common/WeepCompatibility.cs`):** `ApplyProportionalDrBypass` (delegating to `ChrysosDamageBypassSystem` with armor-penetration fallback) and `TrueMelee` class detection.

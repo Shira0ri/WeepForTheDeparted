@@ -10,7 +10,6 @@ namespace WeepForTheDeparted.Common
 {
 	public static class WeepCompatibility
 	{
-		private static DamageClass trueMeleeDamageClass;
 		private static DamageClass trueMeleeNoSpeedDamageClass;
 		private static Mod calamityMod;
 		private static bool initialized;
@@ -25,9 +24,6 @@ namespace WeepForTheDeparted.Common
 			if (ModLoader.TryGetMod("CalamityMod", out Mod calamity))
 			{
 				calamityMod = calamity;
-				if (calamity.TryFind("TrueMeleeDamageClass", out DamageClass trueMelee))
-					trueMeleeDamageClass = trueMelee;
-
 				if (calamity.TryFind("TrueMeleeNoSpeedDamageClass", out DamageClass trueMeleeNoSpeed))
 					trueMeleeNoSpeedDamageClass = trueMeleeNoSpeed;
 			}
@@ -37,14 +33,7 @@ namespace WeepForTheDeparted.Common
 		/// Returns Calamity's TrueMeleeDamageClass if Calamity Mod is installed and active;
 		/// otherwise safely falls back to standard DamageClass.Melee.
 		/// </summary>
-		public static DamageClass TrueMelee
-		{
-			get
-			{
-				EnsureInitialized();
-				return trueMeleeDamageClass ?? DamageClass.Melee;
-			}
-		}
+		public static DamageClass TrueMelee => ChrysosCombatHelper.TrueMeleeDamageClass;
 
 		public static DamageClass TrueMeleeNoSpeed
 		{
@@ -55,7 +44,7 @@ namespace WeepForTheDeparted.Common
 			}
 		}
 
-		public static bool HasCalamity => ModLoader.HasMod("CalamityMod");
+		public static bool HasCalamity => ChrysosLedgerSystem.IsCalamityLoaded;
 		public static bool HasNotQuiteNitrate { get; private set; }
 
 		internal static void Load() => HasNotQuiteNitrate = ModLoader.HasMod("NotQuiteNitrate");
@@ -65,7 +54,6 @@ namespace WeepForTheDeparted.Common
 			HasNotQuiteNitrate = false;
 			initialized = false;
 			calamityMod = null;
-			trueMeleeDamageClass = null;
 			trueMeleeNoSpeedDamageClass = null;
 		}
 
@@ -152,12 +140,12 @@ namespace WeepForTheDeparted.Common
 			if (damageType == null)
 				return false;
 
-			EnsureInitialized();
-			if (trueMeleeDamageClass != null)
+			if (HasCalamity)
 			{
-				return damageType == trueMeleeDamageClass
+				EnsureInitialized();
+				return damageType == TrueMelee
 					|| (trueMeleeNoSpeedDamageClass != null && damageType == trueMeleeNoSpeedDamageClass)
-					|| damageType.CountsAsClass(trueMeleeDamageClass);
+					|| damageType.CountsAsClass(TrueMelee);
 			}
 
 			return damageType == DamageClass.Melee

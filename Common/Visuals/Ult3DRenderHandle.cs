@@ -128,13 +128,9 @@ namespace WeepForTheDeparted.Common.Visuals
 				try { cachedHiltTex = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Items/Weapons/NaughtUnsheathHilt", AssetRequestMode.ImmediateLoad).Value; } catch { }
 			}
 			if (cachedBrushTex == null)
-			{
-				try { cachedBrushTex = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Projectiles/SlashBrush01", AssetRequestMode.ImmediateLoad).Value; } catch { }
-			}
+				cachedBrushTex = ChrysosShaderLoader.SlashBrush01?.Value;
 			if (cachedNoiseTex == null)
-			{
-				try { cachedNoiseTex = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Projectiles/RiftNoise", AssetRequestMode.ImmediateLoad).Value; } catch { }
-			}
+				cachedNoiseTex = ChrysosShaderLoader.RiftNoise?.Value;
 		}
 
 		private static void ApplyUltQuadPass(

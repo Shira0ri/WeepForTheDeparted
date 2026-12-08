@@ -31,7 +31,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private const float ColorShiftDelay = 8f;
 		private const float ColorShiftFrames = 13f;
 
-		public override string Texture => "WeepForTheDeparted/Content/Projectiles/SlashBrush01";
+		public override string Texture => "ChrysosLib/Assets/Textures/SlashBrush01";
 
 		public Player Owner => CasterProjectile.GetCaster(Projectile);
 

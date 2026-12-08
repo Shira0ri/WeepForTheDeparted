@@ -45,7 +45,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 		private bool DrawPortalShaderQuad(SpriteBatch sb, in ChrysosRenderState.SpriteBatchSnapshot sbState, Vector2 worldCenter, float openScale, float fade, float quadHalfSize)
 		{
 			Effect fx = ShaderLoader.VoidHorizonShader;
-			Texture2D noise = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Projectiles/RiftNoise", AssetRequestMode.ImmediateLoad).Value;
+			Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
 			if (fx == null || noise == null)
 				return false;
 

@@ -22,7 +22,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 				return false;
 
 			Effect fx = ShaderLoader.BloodBlossomNeedleShader;
-			Texture2D noise = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Projectiles/NoiseSoft01", AssetRequestMode.ImmediateLoad).Value;
+			Texture2D noise = ChrysosShaderLoader.NoiseSoft01?.Value;
 
 			if (fx != null && noise != null)
 			{

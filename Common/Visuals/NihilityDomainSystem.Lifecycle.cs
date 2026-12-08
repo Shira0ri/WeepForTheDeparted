@@ -23,7 +23,6 @@ namespace WeepForTheDeparted.Common.Visuals
 			if (Main.dedServ)
 				return;
 
-			WeepCompatibility.Load();
 			IL_Main.UpdateAudio += ScaleWorldAudio;
 			IL_ActiveSound.Update += ScaleAmbientSound;
 
@@ -95,7 +94,6 @@ namespace WeepForTheDeparted.Common.Visuals
 		{
 			TargetMusicSilence = 0f;
 			MusicSilenceFactor = 0f;
-			WeepCompatibility.Unload();
 
 			if (!Main.dedServ)
 			{

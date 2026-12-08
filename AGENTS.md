@@ -1,24 +1,9 @@
-# Workspace Rules & Reference Paths
+# WeepForTheDeparted — Local Agent Guidance
 
-Inspect companion repos below only when explicitly mentioned or inferred relevant. Edit only the requested repo.
+Before working here, consult `G:\GitRepos\ChrysosLib\AGENTS.md` and `G:\GitRepos\ChrysosLib\PROJECT_CONTEXT.md` for workflow, `CHRY001–CHRY005` hygiene, MP/tML rules, and tool discipline (`cs_outline.py`, `tml_xml.py`).
 
-## `WeepForTheDeparted` Docs & Token Discipline
-
-1. **Agent Architecture Docs (`docs/agent/INDEX.md`)**:
-   - **Consult first**: Read `docs/agent/INDEX.md` + only the 1 relevant `docs/agent/*.md` topic doc; read `Common/WeepBalance.cs` (`BossTrackerSystem.cs`, `WeepConfig.cs`) for numeric values.
-   - **Update after**: Keep `docs/agent/*.md` structurally accurate when files, partials, hooks, packets, or shaders change. **Never duplicate numeric balance values** in `docs/agent/*.md`.
-2. **Gameplay & Balance Reference (`docs/WeepForTheDeparted_Gameplay_and_Balance_Reference.md`)**:
-   - **Trigger**: Update in the same task if combat math, scaling, crit/DR rules, cooldowns, durations, ICDs, ranges, caps, diminishing returns, charms, eidolons, boss unlocks, Balance Modes, recipes, keybinds, or config defaults change. Skip for pure technical/visual/UI-layout/refactor changes.
-   - **Scope & Style**: Update all affected sections, summary tables, and shifted TOC line ranges. Keep prose **strictly gameplay-only** (no C# class/method/field names, file paths, hooks, shaders, or rendering internals; normalize units to seconds, `1 tile = 16 px`, `%` of scaled weapon damage; verify against C#). Report updates in final summary.
-3. **Token Discipline**: Use targeted `StartLine`/`EndLine` reads (using TOC line ranges in the gameplay doc) and scoped searches; avoid bulk-reading large files.
-
-## Companion Mod Paths & Triggers
-
-| Path | Scope / Triggers |
-| :--- | :--- |
-| `G:\GitRepos\WeepForTheDeparted` | `Naught`, Charms, Eidolons, Domain, Freeze, Dismember; shared boss/strike/shader patterns |
-| `G:\GitRepos\InnoVault` | `VaultHook`, `NPCOverride`, `RenderHandle`, `UIHandle`, `PRTLoader` |
-| `G:\GitRepos\CalamityOverhaul` | CWR `NPCOverride`/Brutal AI, `BottomLeftHudStack`, Calamity compat |
-| `G:\GitRepos\Mirror Wakizashi` | Divine Instruments (`MirrorWakizashi`, `BossTrackerSystem`, `SayaPlayer` flash dash) |
-| `G:\GitRepos\WeaponOutLite` | Held-item/sheath `PlayerDrawLayer`, `noUseGraphic`, pose overrides |
-| `C:\Users\Shiraori\Documents\My Games\Terraria\tModLoader\ModReader\ImprovedCrits` | `CustomCritPlayer` >100% overcrit/`!` text, `StrikeNPC`, `Projectile.CritChance`, `ModifyHitNPCWithItem`/`ModifyHitNPCWithProj`, `OnHitNPC` |
+- **Structure & Constants:** Consult `SubsystemMap.md` and `TuningKnobs/index.md` first; read `Common/WeepBalance.cs` / `Common/NaughtBalanceProfile.cs` (`Common/Configs/WeepConfig.cs`) for numeric values.
+- **Gameplay Reference (`docs/WeepForTheDeparted_Gameplay_and_Balance_Reference.md`):** Strictly on-demand (excluded via `.rgignore`). Update in the same task only if combat math, scaling, crit/DR rules, cooldowns, durations, ICDs, ranges, caps, charms, eidolons, boss unlocks, Balance Modes, recipes, keybinds, or config defaults change (skip for pure technical/visual/UI/refactor changes). Keep prose strictly gameplay-only (`s`, `1 tile = 16 px`, `%` of scaled weapon damage; no C# symbols, file paths, or line-number TOC).
+- **Extra Ref Paths** *(others live in `ChrysosLib/PROJECT_CONTEXT.md`)*:
+  - `G:\GitRepos\Mirror Wakizashi` — Divine Instruments (`MirrorWakizashi`, `SayaPlayer` flash dash)
+  - `C:\Users\Shiraori\Documents\My Games\Terraria\tModLoader\ModReader\ImprovedCrits` — `CustomCritPlayer` >100% overcrit/`!` text, `StrikeNPC`, hit hooks

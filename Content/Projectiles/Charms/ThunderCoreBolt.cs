@@ -183,15 +183,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms
 		private bool DrawShaderLightning(float age)
 		{
 			Effect fx = ShaderLoader.ThunderCoreShader;
-			Texture2D noise = null;
-			try
-			{
-				noise = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Projectiles/RiftNoise", AssetRequestMode.ImmediateLoad).Value;
-			}
-			catch
-			{
-				noise = null;
-			}
+			Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
 
 			if (fx == null || noise == null)
 				return false;

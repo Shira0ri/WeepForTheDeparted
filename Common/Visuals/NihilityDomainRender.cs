@@ -18,9 +18,6 @@ namespace WeepForTheDeparted.Common.Visuals
 	[Autoload(Side = ModSide.Client)]
 	public class NihilityDomainRender : ModSystem
 	{
-		private static Texture2D noiseTex = null;
-		private static bool attemptedNoiseLoad = false;
-
 		public override void Load()
 		{
 			if (Main.dedServ)
@@ -41,8 +38,6 @@ namespace WeepForTheDeparted.Common.Visuals
 
 		public override void Unload()
 		{
-			noiseTex = null;
-			attemptedNoiseLoad = false;
 		}
 
 		private static void DrawBeforeTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)
@@ -110,15 +105,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			if (shader == null)
 				return;
 
-			if (!attemptedNoiseLoad && !Main.dedServ)
-			{
-				attemptedNoiseLoad = true;
-				try
-				{
-					noiseTex = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Projectiles/NoiseSoft01", AssetRequestMode.ImmediateLoad).Value;
-				}
-				catch { noiseTex = null; }
-			}
+			Texture2D noiseTex = ChrysosShaderLoader.NoiseSoft01?.Value;
 
 			shader.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
 			shader.Parameters["uResolution"]?.SetValue(screenSize);
