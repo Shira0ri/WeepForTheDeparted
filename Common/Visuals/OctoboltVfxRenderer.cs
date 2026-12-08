@@ -51,7 +51,7 @@ namespace WeepForTheDeparted.Common.Visuals
 
 				SpriteBatch sb = Main.spriteBatch;
 				GraphicsDevice dev = Main.graphics?.GraphicsDevice;
-				if (sb == null || dev == null || ChrysosShaderLoader.RiftNoise?.Value == null)
+				if (sb == null || dev == null || GetRiftNoiseTexture() == null)
 					return default;
 
 				var snap = ChrysosRenderState.SpriteBatchSnapshot.Capture(sb);
@@ -61,7 +61,7 @@ namespace WeepForTheDeparted.Common.Visuals
 
 			public static PassScope BeginDirect(GraphicsDevice dev)
 			{
-				if (Main.dedServ || dev == null || ChrysosShaderLoader.RiftNoise?.Value == null)
+				if (Main.dedServ || dev == null || GetRiftNoiseTexture() == null)
 					return default;
 
 				return BeginInternal(null, dev, default, ownsSb: false);
@@ -69,7 +69,7 @@ namespace WeepForTheDeparted.Common.Visuals
 
 			private static PassScope BeginInternal(SpriteBatch sb, GraphicsDevice dev, ChrysosRenderState.SpriteBatchSnapshot snap, bool ownsSb)
 			{
-				Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
+				Texture2D noise = GetRiftNoiseTexture();
 				BlendState b = dev.BlendState;
 				RasterizerState r = dev.RasterizerState;
 				DepthStencilState d = dev.DepthStencilState;
@@ -204,6 +204,8 @@ namespace WeepForTheDeparted.Common.Visuals
 			private void SetSlashCommon(Effect fx, Texture2D noise, float progress, float flash, float opacity, float seed,
 				float angle, float arcSpan, float thick, float flip, float ellipseY)
 			{
+				device.Textures[0] = noise;
+				device.SamplerStates[0] = SamplerState.LinearWrap;
 				fx.Parameters["transformMatrix"]?.SetValue(ViewProjection);
 				fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
 				fx.Parameters["uProgress"]?.SetValue(MathHelper.Clamp(progress, 0f, 1f));

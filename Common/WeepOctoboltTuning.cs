@@ -95,7 +95,11 @@ namespace WeepForTheDeparted.Common
 		public static readonly int[] RiftShardArcCounts = [2, 3, 4];
 		public const float RiftPrimaryArmAngle = 0.62f;
 		public const float RiftSecondaryArmAngle = -0.92f;
-		public static readonly float[] RiftArmTipRatios = [0.95f, 0.81f, 0.85f, 0.87f];
+		public static readonly float[] RiftArmTipRatios = [0.98f, 0.89f, 0.91f, 0.93f];
+		public const float RiftParallaxFactor = 0.30f;
+		public const float RiftParallaxMaxShiftX = 0.28f;
+		public const float RiftParallaxMaxShiftY = 0.16f;
+		public const float RiftShardShadowPadPx = 3.5f;
 		public const float RiftLightningTipHalfWidth = 3.2f;
 		public const float RiftLightningArcHalfWidth = 2.4f;
 		public const float RiftLightningBranchHalfWidth = 1.9f;

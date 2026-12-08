@@ -43,7 +43,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 				0f, 1f);
 
 			phase = new Vector4(openEnv, collapseT, shockProg, domainBlend);
-			riftOpacity = 1f - MathHelper.SmoothStep(0.84f, 1f, collapseT);
+			// Lock portal at 100% solid opacity through open, hold & pinch-close; only fade at the final snap-shut
+			riftOpacity = 1f - MathHelper.SmoothStep(0.90f, 1f, collapseT);
 			return riftOpacity > 0.005f;
 		}
 
@@ -54,11 +55,12 @@ namespace WeepForTheDeparted.Content.Projectiles
 				return;
 
 			float visualHalf = VisualHalfSize;
-			scope.DrawMiniDomainPortal(Projectile.Center, visualHalf, tiltAngle, phase, riftOpacity * portalFactor, seed);
+			Vector2 parallax = OctoboltVfxRenderer.ComputeRiftParallax(Projectile.Center, visualHalf);
+			scope.DrawMiniDomainPortal(Projectile.Center, visualHalf, tiltAngle, phase, parallax, riftOpacity * portalFactor, seed);
 
 			int triCount = BuildShardBatch(visualHalf, out var shardVerts, Span<Vector2>.Empty, out _);
 			if (triCount > 0)
-				scope.DrawPortalShards(shardVerts, triCount, tiltAngle, phase, riftOpacity, seed, shardPass: 0f);
+				scope.DrawPortalShards(shardVerts, triCount, tiltAngle, phase, parallax, riftOpacity, seed, shardPass: 0f);
 		}
 
 		internal void DrawForegroundOverlay(ref OctoboltVfxRenderer.PassScope scope)
@@ -83,7 +85,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				Span<Vector2> liveShardCenters = stackalloc Vector2[MaxShardCount];
 				int triCount = BuildShardBatch(visualHalf, out var shardVerts, liveShardCenters, out int liveShardCount);
 				if (triCount > 0)
-					scope.DrawPortalShards(shardVerts, triCount, tiltAngle, phase, riftOpacity, seed, shardPass: 1f);
+					scope.DrawPortalShards(shardVerts, triCount, tiltAngle, phase, Vector2.Zero, riftOpacity, seed, shardPass: 1f);
 
 				DrawPerimeterAnimeLightning(ref scope, visualHalf, phase, riftOpacity, riftAge, liveShardCenters.Slice(0, liveShardCount));
 			}
@@ -132,7 +134,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				float jitterAng = MathF.Sin(seed * 19f + k * 3.1f + jitterStep * 1.7f) * 0.075f;
 				Vector2 dir = (armAngles[k] + jitterAng).ToRotationVector2();
 
-				float startR = visualHalf * 0.50f * scaleEnv;
+				float startR = visualHalf * 0.60f * scaleEnv;
 				float endR = visualHalf * (WeepOctoboltTuning.RiftArmTipRatios[k] + 0.14f) * scaleEnv;
 				scope.DrawAnimeLightningBolt(
 					Projectile.Center + dir * startR,
@@ -166,7 +168,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				float a1 = sortedArmAngles[(p + 1) % 4] - 0.18f;
 				if (a1 < a0) a1 += MathHelper.TwoPi;
 				float aMid = (a0 + a1) * 0.5f;
-				float rArc = visualHalf * (0.44f + 0.05f * MathF.Abs(MathF.Cos(perimStep + p * 1.3f))) * scaleEnv;
+				float rArc = visualHalf * (0.55f + 0.045f * MathF.Abs(MathF.Cos(perimStep + p * 1.3f))) * scaleEnv;
 
 				Vector2 pStart = Projectile.Center + a0.ToRotationVector2() * rArc;
 				Vector2 pMid = Projectile.Center + aMid.ToRotationVector2() * (rArc * 1.08f);
@@ -190,11 +192,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 				Vector2 targetPos = liveShardCenters[idx];
 				Vector2 toShard = targetPos - Projectile.Center;
 				float dist = toShard.Length();
-				if (dist < visualHalf * 0.46f)
+				if (dist < visualHalf * 0.58f)
 					continue;
 
 				Vector2 dir = toShard / dist;
-				Vector2 anchorPos = Projectile.Center + dir * (visualHalf * 0.44f * scaleEnv);
+				Vector2 anchorPos = Projectile.Center + dir * (visualHalf * 0.55f * scaleEnv);
 				float arcPulse = 0.55f + 0.45f * MathF.Abs(MathF.Sin(riftAge * 0.31f + a * 2.4f));
 
 				scope.DrawAnimeLightningBolt(
