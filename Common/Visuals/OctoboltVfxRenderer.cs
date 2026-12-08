@@ -11,11 +11,11 @@ namespace WeepForTheDeparted.Common.Visuals
 	/// Shared client-only GPU primitive renderer for OctoboltSlash.fx and OctoboltRift.fx.
 	/// Handles SpriteBatch snapshot/restore (or direct pass execution), sampler/blend states, and janitoring.
 	/// </summary>
-	internal static class OctoboltVfxRenderer
+	internal static partial class OctoboltVfxRenderer
 	{
 		private static readonly VertexPositionColorTexture[] quadScratch = new VertexPositionColorTexture[4];
 
-		internal struct PassScope
+		internal partial struct PassScope
 		{
 			private readonly SpriteBatch spriteBatch;
 			private readonly GraphicsDevice device;
@@ -150,7 +150,7 @@ namespace WeepForTheDeparted.Common.Visuals
 				pts[0] = start;
 				pts[6] = end;
 
-				float amp = MathHelper.Clamp(len * 0.105f, 8f, 24f);
+				float amp = MathHelper.Clamp(len * 0.105f, 7f, 26f);
 				for (int i = 1; i < 6; i++)
 				{
 					float u = i / 6f;
@@ -178,66 +178,13 @@ namespace WeepForTheDeparted.Common.Visuals
 					float forkAngle = branchSign * (0.52f + 0.28f * MathF.Abs(MathF.Cos(seed * 23f + b * 4.1f + jitterStep * 3.7f)));
 					Vector2 bDir = dir.RotatedBy(forkAngle);
 					Vector2 bPerp = new(-bDir.Y, bDir.X);
-					float bLen = len * (0.28f + 0.14f * MathF.Abs(MathF.Sin(seed * 19f + b * 2.9f)));
+					float bLen = len * (0.26f + 0.14f * MathF.Abs(MathF.Sin(seed * 19f + b * 2.9f)));
 					Vector2 mid = pts[nodeIdx] + bDir * (bLen * 0.52f) + bPerp * (branchSign * 7f);
 					Vector2 tip = pts[nodeIdx] + bDir * bLen;
 
 					DrawRazorBeam(pts[nodeIdx], mid, branchHalfWidth, progress, flash * 0.85f, opacity * 0.88f, seed + 0.61f + b * 0.19f);
 					DrawRazorBeam(mid, tip, branchHalfWidth * 0.72f, progress, flash * 0.70f, opacity * 0.72f, seed + 0.77f + b * 0.19f);
 				}
-			}
-
-			public void DrawImpactShatter(Vector2 worldCenter, float halfSize, float tilt, float progress, float opacity, float seed)
-			{
-				Effect fx = ShaderLoader.OctoboltRiftShader;
-				Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
-				if (!IsValid || fx == null || noise == null || opacity <= 0.01f)
-					return;
-
-				SetRiftCommon(fx, noise, ViewProjection, progress, opacity, seed, tilt, 0f);
-				fx.CurrentTechnique = fx.Techniques["ImpactShatterTech"];
-				DrawCenteredQuad(device, fx, worldCenter, halfSize);
-			}
-
-			public void DrawMiniDomainPortal(Vector2 worldCenter, float halfSize, float tilt, float progress, float opacity, float seed)
-			{
-				Effect fx = ShaderLoader.OctoboltRiftShader;
-				Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
-				if (!IsValid || fx == null || noise == null || opacity <= 0.01f)
-					return;
-
-				SetRiftCommon(fx, noise, ViewProjection, progress, opacity, seed, tilt, 0f);
-				fx.CurrentTechnique = fx.Techniques["MiniDomainPortalTech"];
-				DrawCenteredQuad(device, fx, worldCenter, halfSize);
-			}
-
-			public void DrawCrossRiftOverlay(Vector2 worldCenter, float halfSize, float tilt, float progress, float opacity, float seed, float domainBoost)
-			{
-				Effect fx = ShaderLoader.OctoboltRiftShader;
-				Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
-				if (!IsValid || fx == null || noise == null || opacity <= 0.01f)
-					return;
-
-				SetRiftCommon(fx, noise, ViewProjection, progress, opacity, seed, tilt, domainBoost);
-				fx.CurrentTechnique = fx.Techniques["CrossRiftOverlayTech"];
-				DrawCenteredQuad(device, fx, worldCenter, halfSize);
-			}
-
-			public void DrawImpactVignette(float opacity)
-			{
-				Effect fx = ShaderLoader.OctoboltRiftShader;
-				Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
-				if (!IsValid || fx == null || noise == null || opacity <= 0.01f)
-					return;
-
-				SetRiftCommon(fx, noise, Matrix.Identity, 0f, opacity, 0f, 0f, 0f);
-				fx.CurrentTechnique = fx.Techniques["VignetteTech"];
-
-				quadScratch[0] = new VertexPositionColorTexture(new Vector3(-1f, 1f, 0f), Color.White, new Vector2(0f, 0f));
-				quadScratch[1] = new VertexPositionColorTexture(new Vector3(1f, 1f, 0f), Color.White, new Vector2(1f, 0f));
-				quadScratch[2] = new VertexPositionColorTexture(new Vector3(-1f, -1f, 0f), Color.White, new Vector2(0f, 1f));
-				quadScratch[3] = new VertexPositionColorTexture(new Vector3(1f, -1f, 0f), Color.White, new Vector2(1f, 1f));
-				ApplyAndDraw(device, fx);
 			}
 
 			public void End()
@@ -271,22 +218,6 @@ namespace WeepForTheDeparted.Common.Visuals
 				fx.Parameters["uColHot"]?.SetValue(WeepOctoboltTuning.ColHotVec);
 				fx.Parameters["uColBright"]?.SetValue(WeepOctoboltTuning.ColBrightVec);
 				fx.Parameters["uColDeep"]?.SetValue(WeepOctoboltTuning.ColDeepVec);
-				fx.Parameters["uNoiseTex"]?.SetValue(noise);
-			}
-
-			private static void SetRiftCommon(Effect fx, Texture2D noise, Matrix vp, float progress, float opacity, float seed, float tilt, float domainBoost)
-			{
-				fx.Parameters["transformMatrix"]?.SetValue(vp);
-				fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-				fx.Parameters["uProgress"]?.SetValue(MathHelper.Clamp(progress, 0f, 1f));
-				fx.Parameters["uSeed"]?.SetValue(seed);
-				fx.Parameters["uOpacity"]?.SetValue(opacity);
-				fx.Parameters["uTilt"]?.SetValue(tilt);
-				fx.Parameters["uDomainBoost"]?.SetValue(domainBoost);
-				fx.Parameters["uColHot"]?.SetValue(WeepOctoboltTuning.ColHotVec);
-				fx.Parameters["uColBright"]?.SetValue(WeepOctoboltTuning.ColBrightVec);
-				fx.Parameters["uColDeep"]?.SetValue(WeepOctoboltTuning.ColDeepVec);
-				fx.Parameters["uColAbyss"]?.SetValue(WeepOctoboltTuning.ColAbyssVec);
 				fx.Parameters["uNoiseTex"]?.SetValue(noise);
 			}
 

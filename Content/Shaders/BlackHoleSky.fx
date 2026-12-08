@@ -12,6 +12,12 @@ float uAudienceActive;
 float2 uAudienceCenter;
 float uAudienceRadius;
 
+// Temporary Cross-Rift Purple Domain Resonance + fast wave mask
+float uPurpleResonance;
+float2 uResWaveCenter;
+float uResWaveRadius;
+float uResWaveActive;
+
 float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
     // Reflection line is directly at the middle (equator) of the black hole!
@@ -80,12 +86,13 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
 
     // Composite total background lighting (stars are rendered persistently via DomainStarSystem to eliminate grid popping)
     float totalLight = blackHoleGlow + galaxy + nebula;
+    float horizonSeam = isReflection ? exp(-abs(coords.y - horizonY) * 70.0) * 0.40 : 0.0;
 
     // Dark reflective water floor adjustments
     if (isReflection)
     {
         totalLight *= 0.60;
-        totalLight += exp(-abs(coords.y - horizonY) * 70.0) * 0.40; // Horizon seam glow
+        totalLight += horizonSeam;
     }
 
     float3 baseVoid = uFallbackGrade > 0.5 ? float3(0.040, 0.028, 0.037) : float3(0.012, 0.012, 0.016);
@@ -96,6 +103,49 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
 
     // Core remains pure black void
     finalColor *= outsideCore;
+
+    // Temporary Purple Domain Resonance (Cross-Rift active inside Domain)
+    float resMask = uPurpleResonance;
+    float resShock = 0.0;
+    if (uResWaveActive > 0.5)
+    {
+        float2 resDelta = coords - uResWaveCenter;
+        resDelta.x *= aspect;
+        float resDist = length(resDelta);
+        float resEdge = 1.0 - smoothstep(uResWaveRadius - 0.025, uResWaveRadius + 0.045, resDist);
+        float resZeroFade = smoothstep(0.0, 0.08, uResWaveRadius);
+        resShock = exp(-abs(resDist - uResWaveRadius) * 46.0) * 1.55 * uPurpleResonance * resZeroFade;
+        resMask = saturate(uPurpleResonance * resEdge * resZeroFade);
+    }
+
+    // 2-octave swirling indigo-purple nebula + violet-lavender photon ring & electric-violet accretion surge
+    float neb1 = tex2D(uImage0, uv * float2(1.9, 1.4) + float2(uTime * 0.035, -uTime * 0.022)).r;
+    float neb2 = tex2D(uImage0, uv * float2(3.6, 2.7) - float2(uTime * 0.052, uTime * 0.030)).r;
+    float purpleNeb = pow(saturate(neb1 * neb2 * 2.35), 1.35) * outsideCore;
+    float purpleRidge = pow(saturate(1.0 - abs(neb1 - 0.5) * 2.1), 2.3) * neb2 * outsideCore;
+
+    float swirlAccretion = exp(-abs(diskDist - 0.41) * 11.5) * (0.55 + 0.55 * noise) * outsideCore;
+    float eqGlare = exp(-abs(diskY) * 16.0) * exp(-abs(delta.x) * 1.45) * 0.65 * outsideCore;
+
+    float3 colDeep   = float3(0.36, 0.06, 0.88);
+    float3 colBright = float3(0.90, 0.28, 1.72);
+    float3 colHot    = float3(1.22, 1.04, 1.42);
+    float3 purpleBase = float3(0.030, 0.007, 0.098);
+
+    float3 purpleSky = purpleBase
+                     + colDeep * (purpleNeb * 1.15 + purpleRidge * 0.78 + wideBloom * 1.15 + (galaxy + nebula) * 2.2)
+                     + colBright * (pow(purpleNeb, 1.8) * 0.75 + wideBloom * 0.85 + outerRing * 1.18 + (accretionArc + swirlAccretion) * 1.15 + eqGlare * 0.55)
+                     + colHot * (innerRim * 1.02 + outerRing * 0.30 + eqGlare * 0.75);
+
+    if (isReflection)
+    {
+        purpleSky *= 0.64;
+        purpleSky += (colBright * 0.70 + colHot * 0.35) * horizonSeam;
+    }
+
+    purpleSky *= outsideCore;
+    finalColor = lerp(finalColor, saturate(purpleSky), resMask);
+    finalColor += float3(0.86, 0.52, 1.28) * resShock;
 
     float finalAlpha = uOpacity;
 

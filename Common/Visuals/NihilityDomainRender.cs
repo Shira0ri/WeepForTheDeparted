@@ -54,14 +54,21 @@ namespace WeepForTheDeparted.Common.Visuals
 				NihilityDomainSystem.DomainRevealRadius, Main.screenPosition, screenSize, matrix);
 			var audience = AudienceMask(Main.screenPosition, screenSize, matrix);
 
+			float resIntensity = NihilityDomainSystem.ResonanceIntensity;
+			bool resWaveActive = resIntensity > 0.005f && NihilityDomainSystem.ResonanceWaveActive;
+			var (resUV, resRadiusNorm) = NihilityDomainSystem.ProjectResonanceMask(NihilityDomainSystem.ResonanceOrigin,
+				NihilityDomainSystem.ResonanceWaveRadius, Main.screenPosition, screenSize, matrix);
+
 			// ChrysosWorldRenderPass.BeforeTiles ends SpriteBatch before invoking and restores it after.
 			spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearWrap, DepthStencilState.None, RasterizerState.CullNone, ShaderLoader.BlackHoleSkyShader, Matrix.Identity);
-			DrawBlackHole(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive, audience);
+			DrawBlackHole(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive, audience,
+				resIntensity, resUV, resRadiusNorm, resWaveActive);
 			spriteBatch.End();
 
 			// Draw persistent celestial stars with Additive blend (masked by reveal wave if active)
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Matrix.Identity);
-			DomainStarSystem.Draw(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive, audience);
+			DomainStarSystem.Draw(spriteBatch, screenSize, NihilityDomainSystem.DomainIntensity, revealUV, revealRadiusNorm, revealActive, audience,
+				resIntensity, resUV, resRadiusNorm, resWaveActive);
 			spriteBatch.End();
 		}
 
@@ -84,14 +91,16 @@ namespace WeepForTheDeparted.Common.Visuals
 				NihilityDomainSystem.UltWaveRadius, Main.screenPosition, screenSize, matrix);
 			var audience = AudienceMask(Main.screenPosition, screenSize, matrix);
 
-			// 1. Draw Black Hole Sky directly over tiles, dynamically masked by the expanding ult wave
+			// 1. Draw Black Hole Sky directly over tiles, dynamically masked by the expanding ult wave (resonance suppressed for pure Ult crimson/B&W)
 			spriteBatch.Begin(SpriteSortMode.Immediate, BlendState.AlphaBlend, SamplerState.LinearWrap, DepthStencilState.None, RasterizerState.CullNone, ShaderLoader.BlackHoleSkyShader, Matrix.Identity);
-			DrawBlackHole(spriteBatch, screenSize, darkenAlpha, ultUV, ultRadiusNorm, ultWaveActive, audience);
+			DrawBlackHole(spriteBatch, screenSize, darkenAlpha, ultUV, ultRadiusNorm, ultWaveActive, audience,
+				0f, Vector2.Zero, 0f, false);
 			spriteBatch.End();
 
 			// 2. Draw Stars over the void
 			spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.Additive, SamplerState.PointClamp, DepthStencilState.None, RasterizerState.CullNone, null, Matrix.Identity);
-			DomainStarSystem.Draw(spriteBatch, screenSize, darkenAlpha, ultUV, ultRadiusNorm, ultWaveActive, audience);
+			DomainStarSystem.Draw(spriteBatch, screenSize, darkenAlpha, ultUV, ultRadiusNorm, ultWaveActive, audience,
+				0f, Vector2.Zero, 0f, false);
 			spriteBatch.End();
 		}
 
@@ -100,7 +109,8 @@ namespace WeepForTheDeparted.Common.Visuals
 				NihilityDomainSystem.ActiveAudienceMaxRadius, screenPosition, screenSize, matrix) : null;
 
 		private static void DrawBlackHole(SpriteBatch sb, Vector2 screenSize, float opacity, Vector2 rippleCenter,
-			float rippleRadius, bool rippleActive, (Vector2 Center, float Radius)? audience)
+			float rippleRadius, bool rippleActive, (Vector2 Center, float Radius)? audience,
+			float purpleResonance, Vector2 resWaveCenter, float resWaveRadius, bool resWaveActive)
 		{
 			Effect shader = ShaderLoader.BlackHoleSkyShader;
 			if (shader == null)
@@ -119,6 +129,10 @@ namespace WeepForTheDeparted.Common.Visuals
 			shader.Parameters["uRippleCenter"]?.SetValue(rippleCenter);
 			shader.Parameters["uRippleRadius"]?.SetValue(rippleRadius);
 			shader.Parameters["uRippleActive"]?.SetValue(rippleActive ? 1.0f : 0.0f);
+			shader.Parameters["uPurpleResonance"]?.SetValue(purpleResonance);
+			shader.Parameters["uResWaveCenter"]?.SetValue(resWaveCenter);
+			shader.Parameters["uResWaveRadius"]?.SetValue(resWaveRadius);
+			shader.Parameters["uResWaveActive"]?.SetValue(resWaveActive ? 1.0f : 0.0f);
 
 			shader.CurrentTechnique.Passes[0].Apply();
 			Texture2D canvas = noiseTex ?? TextureAssets.MagicPixel.Value;

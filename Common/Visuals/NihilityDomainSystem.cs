@@ -51,6 +51,14 @@ namespace WeepForTheDeparted.Common.Visuals
 				effect.Parameters["uRippleCenter"]?.SetValue(rippleUV);
 				effect.Parameters["uRippleRadius"]?.SetValue(rippleRadiusNorm);
 				effect.Parameters["uRippleActive"]?.SetValue(waveActive ? 1.0f : 0.0f);
+
+				float resIntensity = NihilityDomainSystem.ResonanceIntensity;
+				var (resUV, resRadiusNorm) = NihilityDomainSystem.ProjectResonanceMask(NihilityDomainSystem.ResonanceOrigin,
+					NihilityDomainSystem.ResonanceWaveRadius, Main.screenPosition, screenSize, matrix);
+				effect.Parameters["uPurpleResonance"]?.SetValue(resIntensity);
+				effect.Parameters["uResWaveCenter"]?.SetValue(resUV);
+				effect.Parameters["uResWaveRadius"]?.SetValue(resRadiusNorm);
+				effect.Parameters["uResWaveActive"]?.SetValue(NihilityDomainSystem.ResonanceWaveActive ? 1.0f : 0.0f);
 			}
 
 			base.Apply();
@@ -217,6 +225,10 @@ namespace WeepForTheDeparted.Common.Visuals
 		public static bool IsPositionInsideFullDomain(Vector2 worldPos) =>
 			IsFullDomainActive && IsPositionInsideDomain(worldPos);
 
+		public static bool IsPositionInActiveDomain(Vector2 worldPos) =>
+			(Main.netMode == NetmodeID.SinglePlayer && IsFullDomainActive && !DomainRevealActive && !DomainClosingActive)
+			|| IsPositionInsideDomain(worldPos);
+
 		public static void HoldFullDomainForUlt(Vector2 origin)
 		{
 			if (Main.dedServ || !IsFullDomainActive)
@@ -325,6 +337,7 @@ namespace WeepForTheDeparted.Common.Visuals
 			TimeStopFactor = 1f;
 			TargetMusicSilence = 0f;
 			ResetReflectionRipple();
+			ResetPurpleResonance();
 
 			if (!Main.dedServ && skyRegistered)
 				SkyManager.Instance.Deactivate(BlackHoleSky.Name);

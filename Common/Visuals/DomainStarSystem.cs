@@ -187,7 +187,8 @@ namespace WeepForTheDeparted.Common.Visuals
 			}
 		}
 
-		public static void Draw(SpriteBatch sb, Vector2 screenSize, float domainOpacity, Vector2? rippleCenter = null, float rippleRadius = 0f, bool rippleActive = false, (Vector2 Center, float Radius)? audience = null)
+		public static void Draw(SpriteBatch sb, Vector2 screenSize, float domainOpacity, Vector2? rippleCenter = null, float rippleRadius = 0f, bool rippleActive = false, (Vector2 Center, float Radius)? audience = null,
+			float purpleResonance = 0f, Vector2? resWaveCenter = null, float resWaveRadius = 0f, bool resWaveActive = false)
 		{
 			if (Main.dedServ || domainOpacity <= 0.01f)
 				return;
@@ -202,6 +203,9 @@ namespace WeepForTheDeparted.Common.Visuals
 			float horizonScreenY = HorizonY * screenSize.Y;
 			float aspect = screenSize.X / screenSize.Y;
 			Vector2 rCenter = rippleCenter ?? new Vector2(0.5f, 0.5f);
+			Vector2 resCenter = resWaveCenter ?? new Vector2(0.5f, 0.5f);
+			float resZeroFade = resWaveActive ? MathHelper.Clamp(resWaveRadius / 0.08f, 0f, 1f) : 1f;
+			Color purpleStarTint = new Color(212, 162, 255);
 
 			foreach (DomainStar star in stars)
 			{
@@ -240,7 +244,21 @@ namespace WeepForTheDeparted.Common.Visuals
 				if (alpha <= 0.01f)
 					continue;
 
-				Color col = star.StarColor * alpha;
+				Color baseCol = star.StarColor;
+				if (purpleResonance > 0.01f)
+				{
+					float resFactor = purpleResonance;
+					if (resWaveActive)
+					{
+						Vector2 resD = star.Position - resCenter;
+						resD.X *= aspect;
+						resFactor *= MathHelper.Clamp((resWaveRadius - resD.Length() + 0.03f) / 0.07f, 0f, 1f) * resZeroFade;
+					}
+					if (resFactor > 0.01f)
+						baseCol = Color.Lerp(baseCol, purpleStarTint, resFactor * 0.72f);
+				}
+
+				Color col = baseCol * alpha;
 				float size = star.BaseSize;
 
 				// 1. Draw Star Core & Glow in the Sky

@@ -73,23 +73,36 @@ namespace WeepForTheDeparted.Common
 		public const int CollectorSpinRingDuration = 20;
 		public const float CollectorWaypointOvershootPx = 42f;
 
-		// Phase D: Cross-Rift Finale & Mini Purple Domain Portal (F68-F80)
-		public const int RiftImpactTicks = 4;
-		public const int RiftVignetteTicks = 3;
-		public const float RiftVignetteMaxAlpha = 0.42f;
-		public const int RiftLifetime = 36;
-		public const float RiftDomainSkipThreshold = 0.35f;
-		public static readonly float[] RiftVisualHalfSizes = [122f, 152f, 186f];
+		// Phase D: Boss-Scale Shattered Cross-Rift Finale, Floating Portal Shards & Domain Resonance
+		public const int RiftImpactTicks = 6;
+		public const int RiftPortalStartTick = 5;
+		public const int RiftRipOpenEndTick = 18;
+		public const int RiftCollapseStartTick = 94;
+		public const int RiftLifetime = 120;
+		public const int RiftShockwaveStartTick = 6;
+		public const int RiftShockwaveDuration = 20;
+		public const int RiftCollapseGlintStartTick = 110;
+		public const float RiftShardImplodeDuration = 15f;
+		public const float RiftShardImplodeStagger = 3.5f;
+		public const int RiftVignetteTicks = 5;
+		public const float RiftVignetteMaxAlpha = 0.44f;
+		public const float RiftDomainFadeRate = 0.14f;
+		public const float RiftResonanceExpandTicks = 22f;
+		public const float RiftResonanceCloseTicks = 24f;
+		public const float RiftResonanceMaxRadius = 2600f;
+		public static readonly float[] RiftVisualHalfSizes = [260f, 330f, 410f];
+		public static readonly int[] RiftShardCounts = [10, 13, 16];
+		public static readonly int[] RiftShardArcCounts = [2, 3, 4];
 		public const float RiftPrimaryArmAngle = 0.62f;
 		public const float RiftSecondaryArmAngle = -0.92f;
-		public static readonly float[] RiftArmTipRatios = [0.88f, 0.68f, 0.74f, 0.78f];
-		public static readonly int[] RiftLightningCounts = [4, 6, 8];
-		public const float RiftLightningHalfWidth = 4.5f;
-		public const float RiftLightningBranchHalfWidth = 2.6f;
-		public static readonly float[] RiftCameraPunches = [3.5f, 5.5f, 8.5f];
-		public const float RiftCameraPunchMaxPx = 10f;
-		public const float RiftCameraTaperStartPx = 400f;
-		public const float RiftCameraTaperEndPx = 1400f;
+		public static readonly float[] RiftArmTipRatios = [0.95f, 0.81f, 0.85f, 0.87f];
+		public const float RiftLightningTipHalfWidth = 3.2f;
+		public const float RiftLightningArcHalfWidth = 2.4f;
+		public const float RiftLightningBranchHalfWidth = 1.9f;
+		public static readonly float[] RiftCameraPunches = [4.5f, 7.0f, 10.0f];
+		public const float RiftCameraPunchMaxPx = 11f;
+		public const float RiftCameraTaperStartPx = 450f;
+		public const float RiftCameraTaperEndPx = 1500f;
 
 		public static OctoboltClonePosePreset GetClonePose(byte variant, int direction, float gravDir)
 		{

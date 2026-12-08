@@ -10,14 +10,15 @@ using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles
 {
 	/// <summary>
-	/// 70% Octobolt Black-Hole Cross-Rift finale projectile (F68-F80):
-	/// deals full finale damage to the primary target + 50% Blast AoE splash
-	/// to nearby valid enemies inside the tier-scaled rift radius.
+	/// Boss-scale Octobolt Black-Hole Cross-Rift finale projectile:
+	/// world-anchored at detonation, deals full finale damage to the primary target +
+	/// Blast AoE splash on tick 1, then hangs suspended as a shattered purple Nihility rift.
 	/// </summary>
 	public partial class OctoboltCrossRift : WeepProjectile
 	{
@@ -35,8 +36,16 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private float seed;
 		private int timer;
 		private bool initialized;
+		private float domainBlend;
+		private bool domainBlendInitialized;
+		private bool clientDetonated;
 
-		internal bool IsPortalVisible => initialized && timer >= 3 && timer < WeepOctoboltTuning.RiftLifetime;
+		internal int CurrentTimer => timer;
+		internal float VisualHalfSize => WeepOctoboltTuning.RiftVisualHalfSizes[Math.Clamp(tier - 1, 0, 2)];
+		internal float DomainBlend => domainBlend;
+		internal float PortalBackgroundFactor => 1f - domainBlend;
+		internal bool IsAnyVisualVisible => initialized && timer > 0 && timer < WeepOctoboltTuning.RiftLifetime;
+		internal bool IsPortalVisible => initialized && timer >= WeepOctoboltTuning.RiftPortalStartTick && timer < WeepOctoboltTuning.RiftLifetime;
 
 		public static OctoboltCrossRift Spawn(
 			IEntitySource source,
@@ -84,7 +93,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			splashDamage = Math.Max(0, splash);
 			seed = (Projectile.identity * 0.6180339887f) % 1f;
 			if (seed < 0f) seed += 1f;
-			tiltAngle = (seed - 0.5f) * 0.26f;
+			tiltAngle = (seed - 0.5f) * 0.24f;
 		}
 
 		public override void SetDefaults()
@@ -157,23 +166,89 @@ namespace WeepForTheDeparted.Content.Projectiles
 				Configure(null, 1, WeepBalance.Active.OctoboltRiftRadiiPx[0], Math.Max(1, Projectile.damage / 2));
 			}
 
-			NPC primary = targetRef.Resolve();
-			if (primary != null && primary.active)
-				Projectile.Center = primary.Center;
-
+			// World-anchored at detonation point: never glue Projectile.Center to a moving NPC.
 			timer++;
 
 			if (timer == 1)
-				Detonate(primary);
+				Detonate(targetRef.Resolve());
+			else if (!Main.dedServ && !clientDetonated && timer <= WeepOctoboltTuning.RiftImpactTicks)
+				TriggerClientDetonationFx();
 
 			if (!Main.dedServ)
 			{
-				float lifeFade = 1f - MathHelper.Clamp(timer / (float)WeepOctoboltTuning.RiftLifetime, 0f, 1f);
-				Lighting.AddLight(Projectile.Center, new Vector3(0.82f, 0.34f, 1.35f) * lifeFade * (0.75f + 0.15f * tier));
+				UpdateDomainBlend();
+				UpdateAmbientLightAndEmbers();
 			}
 
 			if (timer >= WeepOctoboltTuning.RiftLifetime)
 				Projectile.Kill();
+		}
+
+		private void UpdateDomainBlend()
+		{
+			bool inDomain = NihilityDomainSystem.IsDomainActive
+				&& NihilityDomainSystem.DomainIntensity > 0.02f
+				&& NihilityDomainSystem.IsPositionInActiveDomain(Projectile.Center);
+			float targetBlend = inDomain ? MathHelper.Clamp(NihilityDomainSystem.DomainIntensity, 0f, 1f) : 0f;
+
+			if (!domainBlendInitialized)
+			{
+				domainBlend = targetBlend;
+				domainBlendInitialized = true;
+				return;
+			}
+
+			domainBlend = MathHelper.Lerp(domainBlend, targetBlend, WeepOctoboltTuning.RiftDomainFadeRate);
+			if (MathF.Abs(domainBlend - targetBlend) < 0.005f)
+				domainBlend = targetBlend;
+		}
+
+		private void UpdateAmbientLightAndEmbers()
+		{
+			float collapseT = MathHelper.Clamp(
+				(timer - WeepOctoboltTuning.RiftCollapseStartTick) / (float)Math.Max(1, WeepOctoboltTuning.RiftLifetime - WeepOctoboltTuning.RiftCollapseStartTick),
+				0f, 1f);
+			float lightEnv = MathHelper.Clamp(timer / 10f, 0.25f, 1f) * (1f - collapseT * collapseT);
+			Lighting.AddLight(Projectile.Center, new Vector3(0.86f, 0.36f, 1.48f) * lightEnv * (0.85f + 0.18f * tier));
+
+			float halfSize = VisualHalfSize;
+
+			// Gentle inward-drifting void embers during hold
+			if (timer >= 10 && timer < WeepOctoboltTuning.RiftCollapseStartTick)
+			{
+				int cadence = tier >= 2 ? 2 : 3;
+				if (timer % cadence == 0)
+				{
+					int count = tier >= 3 ? 2 : 1;
+					for (int i = 0; i < count; i++)
+					{
+						float ang = Main.rand.NextFloat(MathHelper.TwoPi);
+						float dist = halfSize * Main.rand.NextFloat(0.56f, 1.04f);
+						Vector2 dir = ang.ToRotationVector2();
+						Vector2 tangent = new(-dir.Y, dir.X);
+						Vector2 spawnPos = Projectile.Center + dir * dist;
+						Vector2 vel = -dir * Main.rand.NextFloat(1.4f, 2.8f) + tangent * Main.rand.NextFloat(-0.9f, 0.9f);
+						Color col = Main.rand.NextBool(3) ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
+						WeepParticles.Spawn<VoidSparkPRT>(spawnPos, vel, col, Main.rand.NextFloat(0.45f, 0.78f))
+							?.Configure(Main.rand.Next(24, 38), col, 0.85f);
+					}
+				}
+			}
+			// Gravity-implosion suction sparks pulling violently into the singularity
+			else if (timer >= WeepOctoboltTuning.RiftCollapseStartTick && timer <= WeepOctoboltTuning.RiftCollapseGlintStartTick + 6 && timer % 2 == 0)
+			{
+				for (int i = 0; i < 2; i++)
+				{
+					float ang = Main.rand.NextFloat(MathHelper.TwoPi);
+					float dist = halfSize * Main.rand.NextFloat(0.42f, 0.88f) * (1f - collapseT * 0.55f);
+					Vector2 dir = ang.ToRotationVector2();
+					Vector2 spawnPos = Projectile.Center + dir * dist;
+					Vector2 vel = -dir * Main.rand.NextFloat(6.5f, 12.5f);
+					Color col = i == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
+					WeepParticles.Spawn<VoidSparkPRT>(spawnPos, vel, col, Main.rand.NextFloat(0.65f, 1.05f))
+						?.Configure(Main.rand.Next(10, 16), col, 1.25f);
+				}
+			}
 		}
 
 		private void Detonate(NPC primary)
@@ -184,24 +259,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 			else if (Main.netMode == NetmodeID.SinglePlayer)
 				SlashedDreamUltimate.PlayNetworkCue(34, Projectile.Center, tier);
 
-			if (!Main.dedServ)
-			{
-				if (Main.LocalPlayer != null && Main.LocalPlayer.TryGetModPlayer<NaughtPlayer>(out var localNaught))
-				{
-					localNaught.AddOctoboltCameraPunch(Projectile.Center, WeepOctoboltTuning.RiftCameraPunches[Math.Clamp(tier - 1, 0, 2)]);
-					if (Owner.whoAmI == Main.myPlayer)
-						localNaught.TriggerOctoboltImpactVignette();
-				}
-
-				int sparkCount = 12 + tier * 6;
-				for (int i = 0; i < sparkCount; i++)
-				{
-					float ang = MathHelper.TwoPi * i / sparkCount + Main.rand.NextFloat(-0.12f, 0.12f);
-					Vector2 vel = ang.ToRotationVector2() * Main.rand.NextFloat(4.5f, 11.5f);
-					Color col = i % 3 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-					WeepParticles.Spawn<VoidSparkPRT>(Projectile.Center, vel, col, Main.rand.NextFloat(0.85f, 1.25f));
-				}
-			}
+			if (!Main.dedServ && !clientDetonated)
+				TriggerClientDetonationFx();
 
 			if (!WeepNet.Authority || naughtPlayer == null)
 				return;
@@ -243,6 +302,26 @@ namespace WeepForTheDeparted.Content.Projectiles
 				int splashDir = npc.Center.X >= Projectile.Center.X ? 1 : -1;
 				naughtPlayer.StrikeNPC(npc, splashDamage, splashDir, crit: null,
 					knockBack: Projectile.knockBack * 0.6f, sourceProj: Projectile, isUltimate: false);
+			}
+		}
+
+		private void TriggerClientDetonationFx()
+		{
+			clientDetonated = true;
+			if (Main.LocalPlayer != null && Main.LocalPlayer.TryGetModPlayer<NaughtPlayer>(out var localNaught))
+			{
+				localNaught.AddOctoboltCameraPunch(Projectile.Center, WeepOctoboltTuning.RiftCameraPunches[Math.Clamp(tier - 1, 0, 2)]);
+				if (Owner != null && Owner.whoAmI == Main.myPlayer)
+					localNaught.TriggerOctoboltImpactVignette();
+			}
+
+			int sparkCount = 16 + tier * 8;
+			for (int i = 0; i < sparkCount; i++)
+			{
+				float ang = MathHelper.TwoPi * i / sparkCount + Main.rand.NextFloat(-0.12f, 0.12f);
+				Vector2 vel = ang.ToRotationVector2() * Main.rand.NextFloat(6.0f, 15.5f);
+				Color col = i % 3 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
+				WeepParticles.Spawn<VoidSparkPRT>(Projectile.Center, vel, col, Main.rand.NextFloat(0.95f, 1.45f));
 			}
 		}
 

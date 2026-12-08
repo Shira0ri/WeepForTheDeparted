@@ -65,6 +65,7 @@ namespace WeepForTheDeparted.Common.Visuals
 				if (projectile.ModProjectile is SlashedDreamUltimate ultimate)
 					ultimate.StopUltMusic();
 			DeactivateDomain();
+			ResetPurpleResonance();
 			UpdateDomainFilter(0f);
 			NegativeFlash = AnomalyPulse = MusicSilenceFactor = 0f;
 			visibleCaster = -1;
@@ -196,6 +197,7 @@ namespace WeepForTheDeparted.Common.Visuals
 				DomainIntensity = TargetIntensity;
 
 			UpdateDomainWaves();
+			UpdatePurpleResonance();
 			UpdateMusicAndFlashes();
 
 			// Handle Filter activation & ambient rain/collapse dust
