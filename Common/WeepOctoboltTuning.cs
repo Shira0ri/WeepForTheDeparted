@@ -50,20 +50,28 @@ namespace WeepForTheDeparted.Common
 		public const float CloneTintStrength = 0.80f;
 		public const int CloneCollectionPulseTicks = 12;
 		public const int CloneCollectionPopTicks = 10;
-		public const float CloneFrozenCrescentWidth = 0.24f;
 		public const float CloneCollectionStarHalfSize = 54f;
 
-		// Phase C: Chained Collector & Sequential Consumption (F57-F67)
-		public const int CollectorIntervalTicks = 9;
-		public const int FinaleTensionTicks = 12;
-		public const int CollectorMinHoldTicks = 24;
-		public const int CollectorSmearFrames = 6;
-		public const int CollectorCloneBufferTicks = 28;
-		public const float CollectorBeamHalfWidth = 8.5f;
-		public const float CollectorSpinRingRadius = 96f;
+		// Phase C: Chained Collector & Sequential Consumption (F53-F67)
+		public const int CollectorInitialHoldTicks = 18;
+		public const int CollectorGatherTravelTicks = 12;
+		public const int CollectorGatherPauseTicks = 4;
+		public const int CollectorSlashGatherTravelTicks = 14;
+		public const int CollectorSlashGatherPauseTicks = 5;
+		public const int CollectorSpinLegTravelTicks = 14;
+		public const int CollectorSpinLegPauseTicks = 6;
+		public const int CollectorBonusTravelTicks = 11;
+		public const int CollectorBonusPauseTicks = 3;
+		public const int CollectorFinalLungeTravelTicks = 14;
+		public const int CollectorIntervalTicks = 16;
+		public const int FinaleTensionTicks = 14;
+		public const int CollectorCloneBufferTicks = 36;
+		public const int CollectorAfterimageCount = 3;
+		public const float CollectorBeamHalfWidth = 8.0f;
+		public const float CollectorSpinRingRadius = 78f;
 		public const float CollectorSpinRingEllipseY = 0.42f;
-		public const float CollectorPerimeterMinPx = 185f;
-		public const float CollectorPerimeterMaxPx = 255f;
+		public const int CollectorSpinRingDuration = 20;
+		public const float CollectorWaypointOvershootPx = 42f;
 
 		// Phase D: Cross-Rift Finale & Mini Purple Domain Portal (F68-F80)
 		public const int RiftImpactTicks = 4;
@@ -71,9 +79,13 @@ namespace WeepForTheDeparted.Common
 		public const float RiftVignetteMaxAlpha = 0.42f;
 		public const int RiftLifetime = 36;
 		public const float RiftDomainSkipThreshold = 0.35f;
+		public static readonly float[] RiftVisualHalfSizes = [122f, 152f, 186f];
+		public const float RiftPrimaryArmAngle = 0.62f;
+		public const float RiftSecondaryArmAngle = -0.92f;
+		public static readonly float[] RiftArmTipRatios = [0.88f, 0.68f, 0.74f, 0.78f];
 		public static readonly int[] RiftLightningCounts = [4, 6, 8];
-		public const float RiftLightningHalfWidth = 5.5f;
-		public const float RiftLightningBranchHalfWidth = 3.2f;
+		public const float RiftLightningHalfWidth = 4.5f;
+		public const float RiftLightningBranchHalfWidth = 2.6f;
 		public static readonly float[] RiftCameraPunches = [3.5f, 5.5f, 8.5f];
 		public const float RiftCameraPunchMaxPx = 10f;
 		public const float RiftCameraTaperStartPx = 400f;

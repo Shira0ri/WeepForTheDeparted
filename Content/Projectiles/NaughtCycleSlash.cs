@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
@@ -14,14 +13,19 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 namespace WeepForTheDeparted.Content.Projectiles
 {
 	/// <summary>
-	/// Chained clone-collector razor cut vector anchored relative to the target enemy.
-	/// Streaks a violet phantom runner across the segment while holding the cut line
-	/// taut until the Octobolt Cross-Rift finale pops.
+	/// Chained clone-collector leg projectile: animates the moving Collector Clone
+	/// from clone to clone and across the target, unrolls taut razor cut lines,
+	/// triggers target strikes on crossing, and holds until the Cross-Rift finale pops.
 	/// </summary>
 	public partial class NaughtCycleSlash : WeepProjectile
 	{
 		public const int DefaultLinger = 24;
-		private const int SmearFrames = WeepOctoboltTuning.CollectorSmearFrames;
+		public const byte FlagStartWorldFixed = 1;
+		public const byte FlagEndWorldFixed = 2;
+		public const byte FlagHasWaypoint = 4;
+		public const byte FlagHasSpinRing = 8;
+		public const byte FlagIsFinalLunge = 16;
+		public const byte FlagDealsDamage = 32;
 
 		public override string Texture => "ChrysosLib/Assets/Textures/SlashBrush01";
 
@@ -35,12 +39,24 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		public float Escalate => MathHelper.Clamp(MathF.Abs(Projectile.ai[2]) - 0.01f, 0f, 1f);
 
+		private bool StartWorldFixed => (legFlags & FlagStartWorldFixed) != 0;
+		private bool EndWorldFixed => (legFlags & FlagEndWorldFixed) != 0;
+		private bool HasWaypoint => (legFlags & FlagHasWaypoint) != 0;
+		private bool HasSpinRing => (legFlags & FlagHasSpinRing) != 0;
+		private bool IsFinalLunge => (legFlags & FlagIsFinalLunge) != 0;
+		private bool DealsDamage => (legFlags & FlagDealsDamage) != 0;
+
 		private WeepNpcRef targetRef;
 		private Vector2 anchorWorld;
 		private Vector2 startOffset;
+		private Vector2 midOffset;
 		private Vector2 endOffset;
 		private int lingerDuration = DefaultLinger;
-		private bool isFinalCollectorPass;
+		private byte legFlags;
+		private byte travelTicks = 14;
+		private byte pauseTicks = 4;
+		private byte strikeTick = 7;
+		private byte poseVariant = 2;
 		private bool initialized;
 		private int timer;
 		private float seed;
@@ -49,9 +65,14 @@ namespace WeepForTheDeparted.Content.Projectiles
 			IEntitySource source,
 			NPC target,
 			Vector2 startWorld,
+			Vector2 midOffset,
 			Vector2 endWorld,
+			byte legFlags,
+			byte travelTicks,
+			byte pauseTicks,
+			byte strikeTick,
+			byte poseVariant,
 			float escalate,
-			bool isFinalCollectorPass,
 			int lingerDuration,
 			int damage,
 			float knockBack,
@@ -63,7 +84,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 			float angle = (endWorld - startWorld).ToRotation();
 			float packedAi2 = 0.01f + MathHelper.Clamp(escalate, 0f, 1f);
-			int clampedLinger = Math.Clamp(lingerDuration, 12, 120);
+			int clampedLinger = Math.Clamp(lingerDuration, 12, 220);
 
 			int idx = CasterProjectile.Spawn(
 				source,
@@ -83,7 +104,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				if (critChance > 0)
 					proj.CritChance = critChance;
 
-				slash.ConfigureSegment(target, startWorld, endWorld, isFinalCollectorPass, clampedLinger);
+				slash.ConfigureSegment(target, startWorld, midOffset, endWorld, legFlags, travelTicks, pauseTicks, strikeTick, poseVariant, clampedLinger);
 				if (Main.netMode == NetmodeID.Server)
 					proj.netUpdate = true;
 				return slash;
@@ -92,14 +113,29 @@ namespace WeepForTheDeparted.Content.Projectiles
 			return null;
 		}
 
-		private void ConfigureSegment(NPC target, Vector2 startWorld, Vector2 endWorld, bool finalPass, int linger)
+		private void ConfigureSegment(
+			NPC target,
+			Vector2 startWorld,
+			Vector2 waypointOffset,
+			Vector2 endWorld,
+			byte flags,
+			byte travel,
+			byte pause,
+			byte strike,
+			byte pose,
+			int linger)
 		{
 			initialized = true;
 			targetRef = WeepNpcRef.Of(target.whoAmI);
 			anchorWorld = target.Center;
-			startOffset = startWorld - anchorWorld;
-			endOffset = endWorld - anchorWorld;
-			isFinalCollectorPass = finalPass;
+			legFlags = (byte)(flags & 63);
+			travelTicks = (byte)Math.Clamp((int)travel, 1, 60);
+			pauseTicks = (byte)Math.Clamp((int)pause, 0, 30);
+			strikeTick = (byte)Math.Clamp((int)strike, 1, travelTicks);
+			poseVariant = (byte)(pose % 3);
+			startOffset = StartWorldFixed ? startWorld : startWorld - anchorWorld;
+			midOffset = HasWaypoint ? waypointOffset : Vector2.Zero;
+			endOffset = EndWorldFixed ? endWorld : endWorld - anchorWorld;
 			lingerDuration = linger;
 			seed = (Projectile.identity * 0.6180339887f) % 1f;
 			if (seed < 0f) seed += 1f;
@@ -124,45 +160,6 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		public override bool? CanDamage() => false;
 		public override bool ShouldUpdatePosition() => false;
-
-		internal override void WriteState(BinaryWriter writer)
-		{
-			targetRef.Write(writer);
-			writer.WriteVector(anchorWorld);
-			writer.WriteVector(startOffset);
-			writer.WriteVector(endOffset);
-			writer.Write((ushort)timer);
-			writer.Write((ushort)lingerDuration);
-			writer.Write((byte)(isFinalCollectorPass ? 1 : 0));
-			writer.Write(seed);
-		}
-
-		internal override void ReadState(BinaryReader reader, bool accepted)
-		{
-			WeepNpcRef target = WeepNpcRef.Read(reader);
-			Vector2 anchor = reader.ReadFiniteVector();
-			Vector2 sOff = reader.ReadFiniteVector();
-			Vector2 eOff = reader.ReadFiniteVector();
-			ushort elapsed = reader.ReadUInt16();
-			ushort linger = reader.ReadUInt16();
-			byte flags = reader.ReadByte();
-			float suppliedSeed = reader.ReadSingle();
-
-			if (!accepted || linger is < 1 or > 180 || elapsed > linger || flags > 1 || !float.IsFinite(suppliedSeed))
-				return;
-
-			targetRef = target;
-			anchorWorld = anchor;
-			startOffset = sOff;
-			endOffset = eOff;
-			timer = elapsed;
-			lingerDuration = linger;
-			isFinalCollectorPass = (flags & 1) != 0;
-			seed = suppliedSeed;
-			initialized = true;
-			Projectile.Center = anchor;
-			Projectile.timeLeft = Math.Max(1, linger - elapsed + 2);
-		}
 
 		private NPC ResolveTarget()
 		{
@@ -199,7 +196,9 @@ namespace WeepForTheDeparted.Content.Projectiles
 				NPC fallback = ResolveTarget();
 				Vector2 fallbackCenter = fallback?.Center ?? Projectile.Center;
 				anchorWorld = fallbackCenter;
+				legFlags = FlagDealsDamage;
 				startOffset = new Vector2(-180f, -60f);
+				midOffset = Vector2.Zero;
 				endOffset = new Vector2(180f, 60f);
 				seed = (Projectile.identity * 0.6180339887f) % 1f;
 				if (seed < 0f) seed += 1f;
@@ -216,9 +215,12 @@ namespace WeepForTheDeparted.Content.Projectiles
 			timer++;
 
 			if (timer == 1)
+				PlayLaunchWhooshAudio();
+
+			if (DealsDamage && timer == strikeTick)
 				ExecuteStrikeAndAudio(ref target);
 
-			if (!Main.dedServ && timer <= SmearFrames)
+			if (!Main.dedServ && timer <= travelTicks)
 				SpawnRunnerSparks();
 
 			if (!Main.dedServ)
@@ -231,22 +233,35 @@ namespace WeepForTheDeparted.Content.Projectiles
 				Projectile.Kill();
 		}
 
-		private void ExecuteStrikeAndAudio(ref NPC target)
+		private void PlayLaunchWhooshAudio()
 		{
 			float escalate = Escalate;
 			if (Main.netMode == NetmodeID.Server)
-				DomainNet.SendCue(Owner.GetModPlayer<NaughtPlayer>(), 32, Projectile.Center, variant: (byte)Math.Clamp(escalate * 10f, 0, 255));
+			{
+				byte cueVariant = DealsDamage ? (byte)Math.Clamp(escalate * 10f, 0, 255) : (byte)16;
+				DomainNet.SendCue(Owner.GetModPlayer<NaughtPlayer>(), 32, Projectile.Center, variant: cueVariant);
+			}
 			else if (Main.netMode == NetmodeID.SinglePlayer)
-				SoundEngine.PlaySound(SoundID.Item71 with { Pitch = 0.05f + 0.16f * escalate, Volume = 0.55f }, Projectile.Center);
+			{
+				float pitch = DealsDamage ? 0.05f + 0.16f * escalate : 0.22f;
+				float vol = DealsDamage ? 0.55f : 0.42f;
+				SoundEngine.PlaySound(SoundID.Item71 with { Pitch = pitch, Volume = vol }, Projectile.Center);
+			}
+		}
 
+		private void ExecuteStrikeAndAudio(ref NPC target)
+		{
+			float escalate = Escalate;
 			if (!Main.dedServ)
 			{
-				Vector2 cutDir = (endOffset - startOffset).SafeNormalize(Vector2.UnitX);
+				GetSegmentWorldPoints(out Vector2 wStart, out Vector2 wMid, out Vector2 wEnd);
+				Vector2 cutDir = (HasWaypoint ? wEnd - wMid : wEnd - wStart).SafeNormalize(Vector2.UnitX);
+				Vector2 hitPos = HasWaypoint ? wMid : anchorWorld;
 				for (int i = 0; i < 6; i++)
 				{
 					Vector2 vel = cutDir * Main.rand.NextFloat(3.5f, 7.5f) * (i % 2 == 0 ? 1f : -1f) + Main.rand.NextVector2Circular(2f, 2f);
 					Color col = i < 2 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-					WeepParticles.Spawn<VoidSparkPRT>(anchorWorld, vel, col, 0.88f);
+					WeepParticles.Spawn<VoidSparkPRT>(hitPos, vel, col, 0.88f);
 				}
 			}
 
@@ -274,7 +289,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 				return;
 
 			Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
-			int hitDir = (endOffset.X - startOffset.X) >= 0f ? 1 : -1;
+			GetSegmentWorldPoints(out Vector2 sW, out _, out Vector2 eW);
+			int hitDir = (eW.X - sW.X) >= 0f ? 1 : -1;
 
 			int damageDone = naughtPlayer.StrikeNPC(
 				target,

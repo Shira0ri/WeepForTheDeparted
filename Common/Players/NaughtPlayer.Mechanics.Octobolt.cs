@@ -18,6 +18,13 @@ namespace WeepForTheDeparted.Common.Players
 		{
 			public List<Vector2> CloneAnchors;
 			public List<int> CloneSlots;
+			public List<CollectorLegPlan> Legs;
+			public int LegIndex;
+			public int LaunchCloneSlot;
+			public bool LaunchedFirstClone;
+			public int PendingAbsorbSlot;
+			public int PendingAbsorbTimer;
+			public Vector2 LastLegExitOffset;
 			public byte Tier;
 			public uint CycleId;
 			public int StartDelay;
@@ -37,7 +44,8 @@ namespace WeepForTheDeparted.Common.Players
 			public bool PendingFinale;
 			public bool PendingCycleRewards;
 
-			public readonly bool HasWork => BaseCutsRemaining > 0 || BonusCutsRemaining > 0 || PendingFinale || PendingCycleRewards;
+			public readonly bool HasWork => (Legs != null && LegIndex < Legs.Count)
+				|| BaseCutsRemaining > 0 || BonusCutsRemaining > 0 || PendingFinale || PendingCycleRewards;
 		}
 
 		private CycleVolleyState cycleVolley;
@@ -49,6 +57,13 @@ namespace WeepForTheDeparted.Common.Players
 		{
 			cycleVolley.CloneAnchors?.Clear();
 			cycleVolley.CloneSlots?.Clear();
+			cycleVolley.Legs?.Clear();
+			cycleVolley.LegIndex = 0;
+			cycleVolley.LaunchCloneSlot = -1;
+			cycleVolley.LaunchedFirstClone = false;
+			cycleVolley.PendingAbsorbSlot = -1;
+			cycleVolley.PendingAbsorbTimer = 0;
+			cycleVolley.LastLegExitOffset = Vector2.Zero;
 			cycleVolley.Tier = 0;
 			cycleVolley.CycleId = 0;
 			cycleVolley.StartDelay = 0;
@@ -81,6 +96,16 @@ namespace WeepForTheDeparted.Common.Players
 					return;
 			}
 
+			if (cycleVolley.PendingAbsorbTimer > 0)
+			{
+				cycleVolley.PendingAbsorbTimer--;
+				if (cycleVolley.PendingAbsorbTimer == 0 && cycleVolley.PendingAbsorbSlot >= 0)
+				{
+					ConsumeCloneSlotNow(cycleVolley.PendingAbsorbSlot);
+					cycleVolley.PendingAbsorbSlot = -1;
+				}
+			}
+
 			if (cycleVolley.Cooldown > 0)
 				cycleVolley.Cooldown--;
 
@@ -93,7 +118,6 @@ namespace WeepForTheDeparted.Common.Players
 			FlushPendingOctoboltCycle();
 
 			int cloneType = ModContent.ProjectileType<NaughtClone>();
-			int fuseTicks = Math.Max(1, WeepBalance.Active.CloneExpiryDelayTicks);
 			var fuseClones = new List<(NaughtClone Clone, int Slot)>(8);
 			for (int i = 0; i < Main.maxProjectiles; i++)
 			{
@@ -109,7 +133,7 @@ namespace WeepForTheDeparted.Common.Players
 			if (fuseClones.Count == 0)
 				return;
 
-			int totalCloneLifetime = ScheduleOctoboltCycleFromFuse(fuseClones, fuseTicks);
+			int totalCloneLifetime = ScheduleOctoboltCycleFromFuse(fuseClones);
 			for (int i = 0; i < fuseClones.Count; i++)
 			{
 				(NaughtClone clone, int slot) = fuseClones[i];
@@ -120,17 +144,13 @@ namespace WeepForTheDeparted.Common.Players
 			}
 		}
 
-		private int ScheduleOctoboltCycleFromFuse(List<(NaughtClone Clone, int Slot)> fuseClones, int fuseTicks)
+		private int ScheduleOctoboltCycleFromFuse(List<(NaughtClone Clone, int Slot)> fuseClones)
 		{
 			fuseClones.Sort(static (a, b) => a.Clone.SpawnSequence.CompareTo(b.Clone.SpawnSequence));
 			int count = fuseClones.Count;
 			int tier = Math.Clamp(count, 1, 3);
 			ComputeCycleMetrics(tier, count, out int baseCuts, out int bonusCuts,
 				out float baseCutMult, out float bonusCutMult, out float finaleMult, out NaughtBalanceProfile profile);
-
-			int totalCuts = baseCuts + bonusCuts;
-			int collectionTicks = Math.Max(0, totalCuts - 1) * CycleSlashIntervalTicks + WeepOctoboltTuning.FinaleTensionTicks;
-			int holdTicks = Math.Max(WeepOctoboltTuning.CollectorMinHoldTicks, fuseTicks - collectionTicks);
 
 			Vector2 rewardOrigin = fuseClones[^1].Clone.Projectile.Center;
 			NPC slashTarget = FindCycleSlashTarget(rewardOrigin);
@@ -149,10 +169,12 @@ namespace WeepForTheDeparted.Common.Players
 			if (cycleId != 0)
 				lastScheduledCycleId = cycleId;
 
+			int holdTicks = WeepOctoboltTuning.CollectorInitialHoldTicks;
 			PopulateVolleyParameters(tier, cycleId, holdTicks, baseCuts, bonusCuts, baseCutMult, bonusCutMult, finaleMult,
 				profile, slashTarget, rewardOrigin, deferRewards: true);
+			int totalCollectionTicks = BuildCollectorLegPlan(baseCuts, bonusCuts);
 
-			return holdTicks + collectionTicks + WeepOctoboltTuning.CollectorCloneBufferTicks;
+			return holdTicks + totalCollectionTicks + WeepOctoboltTuning.CollectorCloneBufferTicks;
 		}
 
 		public void OnCloneCycleComplete(Vector2 clonePosition, int expiringCloneCount = 1, uint cycleId = 0)
@@ -189,6 +211,7 @@ namespace WeepForTheDeparted.Common.Players
 
 				PopulateVolleyParameters(tier, cycleId, startDelay: 0, baseCuts, bonusCuts, baseCutMult, bonusCutMult, finaleMult,
 					profile, slashTarget, clonePosition, deferRewards: false);
+				BuildCollectorLegPlan(baseCuts, bonusCuts);
 
 				if (!NihilityTimeStopSystem.IsFrozen && WeepNet.Authority)
 					TryDispatchNextCycleStep();
@@ -271,6 +294,12 @@ namespace WeepForTheDeparted.Common.Players
 			cycleVolley.TotalCuts = baseCuts + bonusCuts;
 			cycleVolley.IssuedCuts = 0;
 			cycleVolley.Cooldown = 0;
+			cycleVolley.LegIndex = 0;
+			cycleVolley.LaunchCloneSlot = -1;
+			cycleVolley.LaunchedFirstClone = false;
+			cycleVolley.PendingAbsorbSlot = -1;
+			cycleVolley.PendingAbsorbTimer = 0;
+			cycleVolley.LastLegExitOffset = Vector2.Zero;
 			cycleVolley.TargetWhoAmI = target?.whoAmI ?? -1;
 			cycleVolley.FallbackTargetCenter = target?.Center ?? rewardOrigin;
 			cycleVolley.RewardOrigin = rewardOrigin;

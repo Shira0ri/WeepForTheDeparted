@@ -95,7 +95,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				WeepOctoboltTuning.CloneBodyInk, rimColor,
 				bodyAlpha, rimAlpha, rimOffset);
 
-			DrawOctoboltFrozenBladeStreak(cloneWorldCenter, in pose, visibility, pulseT);
+			DrawOctoboltCollectionGlint(cloneWorldCenter, in pose);
 
 			// Draw sheathed scabbard tinted to electric lavender-indigo matching silhouette
 			DrawSheathAtHip(visibility * 0.55f);
@@ -103,8 +103,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 			return false;
 		}
 
-		private void DrawOctoboltFrozenBladeStreak(Vector2 cloneCenter, in OctoboltClonePosePreset pose, float visibility, float pulseT)
+		private void DrawOctoboltCollectionGlint(Vector2 cloneCenter, in OctoboltClonePosePreset pose)
 		{
+			if (collectionPulseTimer <= 0)
+				return;
+
 			var scope = OctoboltVfxRenderer.PassScope.Begin();
 			if (!scope.IsValid)
 				return;
@@ -112,20 +115,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 			try
 			{
 				float seed = (Projectile.identity % 19) * 0.17f;
-				float radius = pose.CrescentRadius * (1f + 0.14f * pulseT);
-				float flash = 0.20f + 0.80f * pulseT;
-				float opacity = visibility * (0.86f + 0.14f * pulseT);
-
-				// Single frozen razor-sharp cel blade-energy streak matching the clone pose
-				scope.DrawCrescentArc(cloneCenter, radius, pose.CrescentAngleOffset, 2.05f, WeepOctoboltTuning.CloneFrozenCrescentWidth,
-					snapshotDirection, progress: 0.12f, flash: flash, opacity: opacity, seed: seed, ellipseY: 1f);
-
-				// Crisp 4-point starburst pop when this clone is collected
-				if (collectionPulseTimer > 0)
-				{
-					float starProg = 1f - MathHelper.Clamp(collectionPulseTimer / (float)WeepOctoboltTuning.CloneCollectionPulseTicks, 0f, 1f);
-					scope.DrawStarGlint(cloneCenter, WeepOctoboltTuning.CloneCollectionStarHalfSize, pose.CrescentAngleOffset + 0.35f, starProg, 1f, seed + 0.29f);
-				}
+				float starProg = 1f - MathHelper.Clamp(collectionPulseTimer / (float)WeepOctoboltTuning.CloneCollectionPulseTicks, 0f, 1f);
+				scope.DrawStarGlint(cloneCenter, WeepOctoboltTuning.CloneCollectionStarHalfSize, pose.CrescentAngleOffset + 0.35f, starProg, 1f, seed + 0.29f);
 			}
 			finally
 			{

@@ -10,13 +10,46 @@ namespace WeepForTheDeparted.Content.Projectiles
 {
 	public partial class NaughtCycleSlash
 	{
+		private void GetSegmentWorldPoints(out Vector2 worldStart, out Vector2 worldMid, out Vector2 worldEnd)
+		{
+			worldStart = StartWorldFixed ? startOffset : anchorWorld + startOffset;
+			worldEnd = EndWorldFixed ? endOffset : anchorWorld + endOffset;
+			worldMid = anchorWorld + midOffset;
+		}
+
+		private Vector2 EvaluatePath(float u, Vector2 wStart, Vector2 wMid, Vector2 wEnd, out Vector2 dir, out float uSplit)
+		{
+			float clampedU = MathHelper.Clamp(u, 0f, 1f);
+			if (!HasWaypoint)
+			{
+				uSplit = 1f;
+				Vector2 span = wEnd - wStart;
+				dir = span.SafeNormalize(Vector2.UnitX);
+				return Vector2.Lerp(wStart, wEnd, clampedU);
+			}
+
+			float len1 = Vector2.Distance(wStart, wMid);
+			float len2 = Vector2.Distance(wMid, wEnd);
+			uSplit = MathHelper.Clamp(len1 / Math.Max(1f, len1 + len2), 0.22f, 0.78f);
+
+			if (clampedU <= uSplit)
+			{
+				float localT = uSplit > 0.001f ? clampedU / uSplit : 1f;
+				dir = (wMid - wStart).SafeNormalize(Vector2.UnitX);
+				return Vector2.Lerp(wStart, wMid, localT);
+			}
+
+			float remSpan = 1f - uSplit;
+			float localT2 = remSpan > 0.001f ? (clampedU - uSplit) / remSpan : 1f;
+			dir = (wEnd - wMid).SafeNormalize(Vector2.UnitX);
+			return Vector2.Lerp(wMid, wEnd, localT2);
+		}
+
 		private void SpawnRunnerSparks()
 		{
-			Vector2 worldStart = anchorWorld + startOffset;
-			Vector2 worldEnd = anchorWorld + endOffset;
-			float t = MathHelper.Clamp(timer / (float)SmearFrames, 0f, 1f);
-			Vector2 pos = Vector2.Lerp(worldStart, worldEnd, t);
-			Vector2 dir = (worldEnd - worldStart).SafeNormalize(Vector2.UnitX);
+			GetSegmentWorldPoints(out Vector2 wStart, out Vector2 wMid, out Vector2 wEnd);
+			float u = ChrysosEasing.QuadOut(MathHelper.Clamp(timer / (float)Math.Max(1, (int)travelTicks), 0f, 1f));
+			Vector2 pos = EvaluatePath(u, wStart, wMid, wEnd, out Vector2 dir, out _);
 
 			for (int k = 0; k < 2; k++)
 			{
@@ -31,74 +64,206 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (!initialized || timer <= 0 || timer >= lingerDuration || Owner == null || !Owner.active)
 				return false;
 
-			Vector2 worldStart = anchorWorld + startOffset;
-			Vector2 worldEnd = anchorWorld + endOffset;
-			Vector2 span = worldEnd - worldStart;
-			if (span.LengthSquared() < 16f)
+			GetSegmentWorldPoints(out Vector2 wStart, out Vector2 wMid, out Vector2 wEnd);
+			if ((wEnd - wStart).LengthSquared() < 16f && (!HasWaypoint || (wMid - wStart).LengthSquared() < 16f))
 				return false;
 
-			// 1. Brief abstract ghost silhouette flash-smear at the cut midpoint (F57-F65)
-			if (timer <= SmearFrames)
-			{
-				float smearT = ChrysosEasing.QuadOut(MathHelper.Clamp(timer / (float)SmearFrames, 0f, 1f));
-				Vector2 smearPos = Vector2.Lerp(worldStart, worldEnd, 0.42f + 0.16f * smearT);
-				int dirSign = span.X >= 0f ? 1 : -1;
-				float smearAlpha = (1f - smearT) * 0.90f;
-				float g = Owner.gravDir >= 0f ? 1f : -1f;
+			DrawRazorAndSpinEffects(wStart, wMid, wEnd);
+			DrawMovingCollectorClone(wStart, wMid, wEnd);
+			return false;
+		}
 
-				NihilityAfterimageRenderer.SyncAppearance(Owner);
-				OctoboltClonePosePreset pose = WeepOctoboltTuning.GetClonePose(2, dirSign, g);
-				Rectangle bodyFrame = new(0, pose.BodyFrameIndex * 56, 40, 56);
-				Rectangle legFrame = new(0, pose.LegFrameIndex * 56, 40, 56);
-				var frontArm = new Player.CompositeArmData(true, pose.FrontArmStretch, pose.FrontArmRot);
-				var backArm = new Player.CompositeArmData(true, pose.BackArmStretch, pose.BackArmRot);
-
-				NihilityAfterimageRenderer.RenderOctoboltClone(
-					Owner, smearPos, dirSign, g,
-					bodyFrame, legFrame, frontArm, backArm,
-					leanShear: dirSign * 0.56f, bodyTilt: dirSign * 0.28f,
-					scaleX: 1.38f, scaleY: 0.78f,
-					WeepOctoboltTuning.CloneBodyInk, WeepOctoboltTuning.HotLavender,
-					bodyAlpha: smearAlpha * 0.45f, rimAlpha: smearAlpha, rimOffsetPx: 1.8f);
-			}
-
-			// 2. Origin collection pop + crisp razor laser-cut line + final foreshortened 3D oval ring
+		private void DrawRazorAndSpinEffects(Vector2 wStart, Vector2 wMid, Vector2 wEnd)
+		{
 			var scope = OctoboltVfxRenderer.PassScope.Begin();
 			if (!scope.IsValid)
-				return false;
+				return;
 
 			try
 			{
-				float fadeStart = Math.Max(1f, lingerDuration - 6f);
+				float fadeStart = Math.Max(travelTicks, lingerDuration - 6f);
 				float fadeProgress = MathHelper.Clamp((timer - fadeStart) / 6f, 0f, 1f);
 				float flash = MathF.Max(0f, 1f - timer / 5f);
-				float halfWidth = WeepOctoboltTuning.CollectorBeamHalfWidth * (1f + 0.22f * Escalate);
-				float opacity = 0.98f * (1f - fadeProgress);
+				float widthScale = DealsDamage ? 1f + 0.22f * Escalate : 0.72f;
+				float halfWidth = WeepOctoboltTuning.CollectorBeamHalfWidth * widthScale;
+				float baseOpacity = DealsDamage ? 0.98f : 0.78f;
+				if (!DealsDamage && timer > travelTicks + pauseTicks)
+					baseOpacity *= MathHelper.Clamp(1f - (timer - travelTicks - pauseTicks) / 28f, 0.32f, 1f);
+				float opacity = baseOpacity * (1f - fadeProgress);
+
+				DrawProgressiveRazorLines(ref scope, wStart, wMid, wEnd, halfWidth, fadeProgress, flash, opacity);
 
 				if (timer <= 8)
 				{
 					float originProg = MathHelper.Clamp(timer / 8f, 0f, 1f);
-					scope.DrawStarGlint(worldStart, 36f, span.ToRotation(), originProg, 0.92f, seed + 0.17f);
+					float originAngle = (HasWaypoint ? wMid - wStart : wEnd - wStart).ToRotation();
+					scope.DrawStarGlint(wStart, 30f, originAngle, originProg, 0.88f, seed + 0.17f);
 				}
 
-				scope.DrawRazorBeam(worldStart, worldEnd, halfWidth, fadeProgress, flash, opacity, seed);
-
-				// Tilted foreshortened 3D perspective oval slash ring on the final collector pass (F61-F62)
-				if (isFinalCollectorPass && timer <= 22)
+				if (HasWaypoint && timer >= strikeTick && timer <= strikeTick + 8)
 				{
-					float ringProg = MathHelper.Clamp(timer / 22f, 0f, 1f);
-					float ringAngle = span.ToRotation() + 0.35f + ringProg * MathHelper.Pi * 1.15f;
+					float midProg = MathHelper.Clamp((timer - strikeTick) / 8f, 0f, 1f);
+					scope.DrawStarGlint(wMid, 38f, (wEnd - wMid).ToRotation(), midProg, 0.96f, seed + 0.43f);
+				}
+
+				if (HasSpinRing && timer >= strikeTick && timer <= strikeTick + WeepOctoboltTuning.CollectorSpinRingDuration)
+				{
+					float ringProg = MathHelper.Clamp((timer - strikeTick) / (float)WeepOctoboltTuning.CollectorSpinRingDuration, 0f, 1f);
+					float ringAngle = (wEnd - wStart).ToRotation() + 0.35f + ringProg * MathHelper.Pi * 1.15f;
 					float ringRadius = WeepOctoboltTuning.CollectorSpinRingRadius * (0.80f + 0.30f * ChrysosEasing.QuadOut(ringProg));
+					float ringFlash = MathF.Max(0f, 1f - ringProg * 3f);
 					scope.DrawCrescentArc(anchorWorld, ringRadius, ringAngle, 4.80f, 0.24f, 1f,
-						ringProg, flash, 1f - ringProg * 0.80f, seed + 0.37f, ellipseY: WeepOctoboltTuning.CollectorSpinRingEllipseY);
+						ringProg, ringFlash, 1f - ringProg * 0.80f, seed + 0.37f, ellipseY: WeepOctoboltTuning.CollectorSpinRingEllipseY);
 				}
 			}
 			finally
 			{
 				scope.End();
 			}
+		}
 
-			return false;
+		private void DrawProgressiveRazorLines(
+			ref OctoboltVfxRenderer.PassScope scope,
+			Vector2 wStart,
+			Vector2 wMid,
+			Vector2 wEnd,
+			float halfWidth,
+			float fadeProgress,
+			float flash,
+			float opacity)
+		{
+			if (timer <= travelTicks)
+			{
+				float headU = MathHelper.Clamp(ChrysosEasing.QuadOut(timer / (float)Math.Max(1, (int)travelTicks)), 0.04f, 1f);
+				Vector2 headPos = EvaluatePath(headU, wStart, wMid, wEnd, out _, out float uSplit);
+
+				if (!HasWaypoint)
+				{
+					scope.DrawRazorBeam(wStart, headPos, halfWidth, fadeProgress, flash, opacity, seed);
+				}
+				else if (headU <= uSplit)
+				{
+					scope.DrawRazorBeam(wStart, headPos, halfWidth, fadeProgress, flash, opacity, seed);
+				}
+				else
+				{
+					scope.DrawRazorBeam(wStart, wMid, halfWidth, fadeProgress, flash, opacity, seed);
+					scope.DrawRazorBeam(wMid, headPos, halfWidth, fadeProgress, flash, opacity, seed + 0.19f);
+				}
+				return;
+			}
+
+			if (!HasWaypoint)
+			{
+				scope.DrawRazorBeam(wStart, wEnd, halfWidth, fadeProgress, flash, opacity, seed);
+			}
+			else
+			{
+				scope.DrawRazorBeam(wStart, wMid, halfWidth, fadeProgress, flash, opacity, seed);
+				scope.DrawRazorBeam(wMid, wEnd, halfWidth, fadeProgress, flash, opacity, seed + 0.19f);
+			}
+		}
+
+		private void DrawMovingCollectorClone(Vector2 wStart, Vector2 wMid, Vector2 wEnd)
+		{
+			float g = Owner.gravDir >= 0f ? 1f : -1f;
+
+			if (timer <= travelTicks)
+			{
+				float headU = MathHelper.Clamp(ChrysosEasing.QuadOut(timer / (float)Math.Max(1, (int)travelTicks)), 0.02f, 1f);
+				Vector2 headPos = EvaluatePath(headU, wStart, wMid, wEnd, out Vector2 headDir, out _);
+				NihilityAfterimageRenderer.SyncAppearance(Owner);
+
+				ReadOnlySpan<float> ghostOffsets = stackalloc float[3] { -0.15f, -0.09f, -0.04f };
+				ReadOnlySpan<float> ghostAlphas = stackalloc float[3] { 0.22f, 0.38f, 0.56f };
+				int count = Math.Min(WeepOctoboltTuning.CollectorAfterimageCount, ghostOffsets.Length);
+
+				for (int i = 0; i < count; i++)
+				{
+					float ghostU = headU + ghostOffsets[i];
+					if (ghostU <= 0f)
+						continue;
+
+					Vector2 ghostPos = EvaluatePath(ghostU, wStart, wMid, wEnd, out Vector2 gDir, out _);
+					int gSign = gDir.X >= 0f ? 1 : -1;
+					DrawCollectorSilhouette(ghostPos, gSign, g, poseVariant: 2,
+						leanShear: gSign * 0.42f, bodyTilt: gSign * 0.20f,
+						scaleX: 1.24f, scaleY: 0.86f,
+						bodyAlpha: ghostAlphas[i] * 0.48f, rimAlpha: ghostAlphas[i],
+						rimOffsetPx: 1.45f, WeepOctoboltTuning.HotLavender);
+				}
+
+				int dirSign = headDir.X >= 0f ? 1 : -1;
+				float scaleX = IsFinalLunge ? 1.18f : 1.12f;
+				float scaleY = IsFinalLunge ? 0.96f : 0.92f;
+				Color leadRim = IsFinalLunge ? Color.Lerp(WeepOctoboltTuning.HotLavender, Color.White, 0.45f) : WeepOctoboltTuning.HotLavender;
+				DrawCollectorSilhouette(headPos, dirSign, g, poseVariant,
+					leanShear: dirSign * 0.36f, bodyTilt: dirSign * 0.18f,
+					scaleX: scaleX, scaleY: scaleY,
+					bodyAlpha: 0.88f, rimAlpha: 1.0f,
+					rimOffsetPx: 1.75f, leadRim);
+				return;
+			}
+
+			int postTicks = timer - travelTicks;
+			if (IsFinalLunge)
+			{
+				if (postTicks <= 6)
+				{
+					float fade = 1f - postTicks / 6f;
+					int dirSign = (wEnd.X - wStart.X) >= 0f ? 1 : -1;
+					NihilityAfterimageRenderer.SyncAppearance(Owner);
+					DrawCollectorSilhouette(wEnd, dirSign, g, poseVariant,
+						leanShear: dirSign * 0.26f, bodyTilt: dirSign * 0.12f,
+						scaleX: 1.12f, scaleY: 0.95f,
+						bodyAlpha: 0.78f * fade, rimAlpha: 0.92f * fade,
+						rimOffsetPx: 1.55f, WeepOctoboltTuning.HotLavender);
+				}
+				return;
+			}
+
+			if (postTicks <= pauseTicks)
+			{
+				float pauseT = pauseTicks > 0 ? MathHelper.Clamp(postTicks / (float)pauseTicks, 0f, 1f) : 1f;
+				float flashRim = 1f - pauseT;
+				int dirSign = (wEnd.X - (HasWaypoint ? wMid.X : wStart.X)) >= 0f ? 1 : -1;
+				byte stancePose = (byte)((poseVariant + 1) % 2);
+				NihilityAfterimageRenderer.SyncAppearance(Owner);
+				DrawCollectorSilhouette(wEnd, dirSign, g, stancePose,
+					leanShear: dirSign * 0.16f, bodyTilt: dirSign * 0.08f,
+					scaleX: 1.04f, scaleY: 0.96f,
+					bodyAlpha: 0.86f, rimAlpha: 0.90f + 0.10f * flashRim,
+					rimOffsetPx: 1.45f + 0.65f * flashRim,
+					Color.Lerp(WeepOctoboltTuning.CloneRimColor, Color.White, flashRim * 0.55f));
+			}
+		}
+
+		private void DrawCollectorSilhouette(
+			Vector2 worldCenter,
+			int dirSign,
+			float gravDir,
+			byte poseVariant,
+			float leanShear,
+			float bodyTilt,
+			float scaleX,
+			float scaleY,
+			float bodyAlpha,
+			float rimAlpha,
+			float rimOffsetPx,
+			Color rimColor)
+		{
+			OctoboltClonePosePreset pose = WeepOctoboltTuning.GetClonePose(poseVariant, dirSign, gravDir);
+			Rectangle bodyFrame = new(0, pose.BodyFrameIndex * 56, 40, 56);
+			Rectangle legFrame = new(0, pose.LegFrameIndex * 56, 40, 56);
+			var frontArm = new Player.CompositeArmData(true, pose.FrontArmStretch, pose.FrontArmRot);
+			var backArm = new Player.CompositeArmData(true, pose.BackArmStretch, pose.BackArmRot);
+
+			NihilityAfterimageRenderer.RenderOctoboltClone(
+				Owner, worldCenter, dirSign, gravDir,
+				bodyFrame, legFrame, frontArm, backArm,
+				leanShear, bodyTilt, scaleX, scaleY,
+				WeepOctoboltTuning.CloneBodyInk, rimColor,
+				bodyAlpha, rimAlpha, rimOffsetPx);
 		}
 	}
 }

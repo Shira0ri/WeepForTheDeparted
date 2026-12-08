@@ -94,6 +94,18 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (Main.dedServ)
 				return;
 
+			// Silent hand-off when Clone 1 launches as the moving collector projectile
+			if (IsBeingCollected && collectPopTimer == 0)
+			{
+				for (int i = 0; i < 3; i++)
+				{
+					Vector2 vel = Main.rand.NextVector2Circular(2.8f, 2.8f);
+					Color col = i == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
+					WeepParticles.Spawn<VoidSparkPRT>(Projectile.Center, vel, col, 0.72f);
+				}
+				return;
+			}
+
 			if (hasCrucible)
 			{
 				Color burstTint = CrucibleHasBurningTarget ? new Color(255, 55, 115) : new Color(195, 55, 255);

@@ -47,7 +47,7 @@ namespace WeepForTheDeparted.Common.Players
 			if (!cycleVolley.HasWork)
 				return false;
 
-			if (cycleVolley.BaseCutsRemaining <= 0 && cycleVolley.BonusCutsRemaining <= 0)
+			if (cycleVolley.Legs == null || cycleVolley.LegIndex >= cycleVolley.Legs.Count)
 			{
 				if (cycleVolley.PendingFinale)
 					DispatchOctoboltFinale();
@@ -70,59 +70,107 @@ namespace WeepForTheDeparted.Common.Players
 			}
 
 			cycleVolley.FallbackTargetCenter = target.Center;
+			if (!cycleVolley.LaunchedFirstClone)
+			{
+				cycleVolley.LaunchedFirstClone = true;
+				LaunchCloneSlotNow(cycleVolley.LaunchCloneSlot);
+			}
 
-			bool isBaseCut = cycleVolley.BaseCutsRemaining > 0;
-			int cutDmg = isBaseCut ? cycleVolley.BaseCutDamage : cycleVolley.BonusCutDamage;
-			if (isBaseCut)
-				cycleVolley.BaseCutsRemaining--;
-			else
-				cycleVolley.BonusCutsRemaining--;
+			int legIdx = cycleVolley.LegIndex++;
+			CollectorLegPlan leg = cycleVolley.Legs[legIdx];
 
-			int cutIdx = cycleVolley.IssuedCuts;
-			cycleVolley.IssuedCuts++;
-			int remainingCuts = cycleVolley.BaseCutsRemaining + cycleVolley.BonusCutsRemaining;
-			bool isFinalCollectorPass = remainingCuts == 0;
+			if (leg.DealsDamage)
+			{
+				if (!leg.IsBonusCut && cycleVolley.BaseCutsRemaining > 0)
+					cycleVolley.BaseCutsRemaining--;
+				else if (cycleVolley.BonusCutsRemaining > 0)
+					cycleVolley.BonusCutsRemaining--;
+				else if (cycleVolley.BaseCutsRemaining > 0)
+					cycleVolley.BaseCutsRemaining--;
+			}
 
-			BuildCollectorSegment(cutIdx, target.Center, out Vector2 segStart, out Vector2 segEnd);
-			ConsumeCloneAtSlot(cutIdx);
+			int cutIdx = leg.DealsDamage ? cycleVolley.IssuedCuts++ : cycleVolley.IssuedCuts;
+			int cutDmg = leg.IsBonusCut ? cycleVolley.BonusCutDamage : cycleVolley.BaseCutDamage;
 
-			int linger = remainingCuts * CycleSlashIntervalTicks + WeepOctoboltTuning.FinaleTensionTicks + 5;
+			ResolveLegGeometry(in leg, cutIdx, target.Center,
+				out Vector2 segStart, out Vector2 midOffset, out Vector2 segEnd, out bool useWaypoint);
+
+			if (leg.AbsorbCloneSlot >= 0)
+			{
+				cycleVolley.PendingAbsorbSlot = leg.AbsorbCloneSlot;
+				cycleVolley.PendingAbsorbTimer = leg.TravelTicks;
+			}
+
+			int linger = ComputeRemainingTicksToFinale(legIdx) + 5;
 			float escalate = cycleVolley.TotalCuts > 1
-				? MathHelper.Clamp(cutIdx / (float)(cycleVolley.TotalCuts - 1), 0f, 1f)
+				? MathHelper.Clamp(cutIdx / (float)Math.Max(1, cycleVolley.TotalCuts - 1), 0f, 1f)
 				: 1f;
+
+			byte flags = 0;
+			if (leg.StartWorldFixed) flags |= NaughtCycleSlash.FlagStartWorldFixed;
+			if (leg.EndWorldFixed) flags |= NaughtCycleSlash.FlagEndWorldFixed;
+			if (useWaypoint) flags |= NaughtCycleSlash.FlagHasWaypoint;
+			if (leg.HasSpinRing) flags |= NaughtCycleSlash.FlagHasSpinRing;
+			if (leg.IsFinalLunge) flags |= NaughtCycleSlash.FlagIsFinalLunge;
+			if (leg.DealsDamage) flags |= NaughtCycleSlash.FlagDealsDamage;
 
 			NaughtCycleSlash.Spawn(
 				Player.GetSource_FromThis(),
 				target,
 				segStart,
+				midOffset,
 				segEnd,
+				flags,
+				leg.TravelTicks,
+				leg.PauseTicks,
+				leg.StrikeTick,
+				leg.PoseVariant,
 				escalate,
-				isFinalCollectorPass,
 				linger,
-				cutDmg,
+				leg.DealsDamage ? cutDmg : 1,
 				knockBack: 3.5f,
 				Player.whoAmI,
 				GetNaughtCritChance());
 
-			cycleVolley.Cooldown = remainingCuts > 0
-				? CycleSlashIntervalTicks
-				: WeepOctoboltTuning.FinaleTensionTicks;
+			bool hasMoreLegs = cycleVolley.LegIndex < cycleVolley.Legs.Count;
+			cycleVolley.Cooldown = hasMoreLegs
+				? leg.TravelTicks + leg.PauseTicks
+				: leg.TravelTicks + WeepOctoboltTuning.FinaleTensionTicks;
 
 			return true;
 		}
 
-		private void ConsumeCloneAtSlot(int cutIdx)
+		private int ComputeRemainingTicksToFinale(int fromLegIdx)
 		{
-			if (cycleVolley.CloneSlots == null || cutIdx < 0 || cutIdx >= cycleVolley.CloneSlots.Count)
+			int ticks = WeepOctoboltTuning.FinaleTensionTicks;
+			int lastIdx = cycleVolley.Legs.Count - 1;
+			for (int i = fromLegIdx; i <= lastIdx; i++)
+			{
+				ticks += cycleVolley.Legs[i].TravelTicks;
+				if (i < lastIdx)
+					ticks += cycleVolley.Legs[i].PauseTicks;
+			}
+			return ticks;
+		}
+
+		private void LaunchCloneSlotNow(int slot)
+		{
+			if (slot < 0 || slot >= Main.maxProjectiles || !Main.projectile[slot].active
+				|| Main.projectile[slot].ModProjectile is not NaughtClone liveClone)
 				return;
 
-			int slot = cycleVolley.CloneSlots[cutIdx];
-			if (slot >= 0 && slot < Main.maxProjectiles && Main.projectile[slot].active
-				&& Main.projectile[slot].ModProjectile is NaughtClone liveClone)
-			{
-				cycleVolley.RewardOrigin = liveClone.Projectile.Center;
-				liveClone.TriggerCollectionConsume();
-			}
+			cycleVolley.RewardOrigin = liveClone.Projectile.Center;
+			liveClone.TriggerCollectorLaunch();
+		}
+
+		private void ConsumeCloneSlotNow(int slot)
+		{
+			if (slot < 0 || slot >= Main.maxProjectiles || !Main.projectile[slot].active
+				|| Main.projectile[slot].ModProjectile is not NaughtClone liveClone)
+				return;
+
+			cycleVolley.RewardOrigin = liveClone.Projectile.Center;
+			liveClone.TriggerCollectionConsume();
 		}
 
 		private void ConsumeRemainingVolleyClones()
@@ -183,28 +231,6 @@ namespace WeepForTheDeparted.Common.Players
 			NPC found = FindCycleSlashTarget(searchOrigin) ?? FindCycleSlashTarget(Player.MountedCenter);
 			cycleVolley.TargetWhoAmI = found?.whoAmI ?? -1;
 			return found;
-		}
-
-		private void BuildCollectorSegment(int cutIdx, Vector2 targetCenter, out Vector2 segStart, out Vector2 segEnd)
-		{
-			Vector2 dir;
-			if (cycleVolley.CloneAnchors != null && cutIdx < cycleVolley.CloneAnchors.Count)
-			{
-				Vector2 toTarget = targetCenter - cycleVolley.CloneAnchors[cutIdx];
-				float dist = toTarget.Length();
-				dir = dist > 8f ? toTarget / dist : PickNextCycleSlashAngle().ToRotationVector2();
-				float clampedBack = MathHelper.Clamp(dist, 155f, 440f);
-				segStart = targetCenter - dir * clampedBack;
-			}
-			else
-			{
-				float ang = PickNextCycleSlashAngle();
-				dir = ang.ToRotationVector2();
-				float back = Main.rand.NextFloat(WeepOctoboltTuning.CollectorPerimeterMinPx, WeepOctoboltTuning.CollectorPerimeterMaxPx);
-				segStart = targetCenter - dir * back;
-			}
-
-			segEnd = targetCenter + dir * Main.rand.NextFloat(165f, 225f);
 		}
 	}
 }

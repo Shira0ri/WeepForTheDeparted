@@ -112,6 +112,24 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 		internal uint CycleId;
 
+		public void TriggerCollectorLaunch()
+		{
+			if (IsMarionetteIndefinite)
+			{
+				TriggerCollectionPulse();
+				return;
+			}
+
+			if (IsBeingCollected)
+				return;
+
+			IsBeingCollected = true;
+			SuppressCycleOnKill = true;
+			AwaitingChainEnd = false;
+			collectPopTimer = 0;
+			Projectile.Kill();
+		}
+
 		public void TriggerCollectionConsume()
 		{
 			if (IsMarionetteIndefinite)
