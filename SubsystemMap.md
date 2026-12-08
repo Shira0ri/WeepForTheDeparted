@@ -9,7 +9,7 @@
 | Player State & Combat | `Common/Players/NaughtPlayer*.cs`, `Common/Players/NihilityDebugPlayer.cs` | `IsNaughtHeld` / `IsNaughtActive` stow equivalence, 3-charge Flash Step, Domain Echo/aura, `StrikeNPC`, Charm procs |
 | Crimson Knots & Debuffs | `Common/GlobalNPCs/CrimsonKnotGlobalNPC*.cs`, `Common/Systems/CrimsonKnotSystem.cs`, `Common/Systems/AttributedNpcDebuffSystem.cs` | Knot pools, `GetAbyssGripVulnerability`, Withered River DR bypass, debuff attribution |
 | Buff Mirrors & Debuffs | `Content/Buffs/*.cs` | `ChrysosBuffMirrorHelper`-backed player buffs, NPC debuff definitions |
-| Combo, Dash & Clones | `Content/Projectiles/NaughtHeldSwing*.cs`, `NaughtSlashVisual.cs`, `NaughtDash*.cs`, `NaughtClone*.cs`, `NaughtCycleSlash*.cs`, `NaughtExWave.cs` | Odachi beats, Flash Step, clone cycles, EX waves |
+| Combo, Dash & Clones | `Content/Projectiles/NaughtHeldSwing*.cs`, `NaughtSlashVisual.cs`, `NaughtSlash{ArcRenderer,RenderSystem}.cs`, `NaughtDash*.cs`, `NaughtClone*.cs` | Odachi beats, depth-split arcs, Flash Step, clone cycles |
 | Ultimate Choreography | `Content/Projectiles/SlashedDreamUltimate*.cs`, `Common/Visuals/Ult3DRenderHandle*.cs` | Rainblades & Stygian Resurge, `ChrysosUltLockHelper`, `ChrysosWorldRenderSystem` slash pass |
 | Charm Projectiles | `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs`, `Common/GlobalProjectiles/FleetingStepProjectile*.cs` | Blood Lotus, Bladesong Needles, Mirage Weft, Thunder Core, Void Fissure, Fleeting Step |
 | Domain, Freeze & Dismember | `Common/Visuals/NihilityDomain*.cs`, `BlackHoleSky.cs`, `CrimsonKnotRenderHandle.cs`, `Dismember/NihilityDismember*.cs`, `Common/Systems/WorldFreezeSystem.cs` | `ChrysosWorldRenderSystem` passes, SP freeze hooks, dismemberment |

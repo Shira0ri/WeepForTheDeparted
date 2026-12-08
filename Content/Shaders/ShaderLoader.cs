@@ -15,7 +15,7 @@ namespace WeepForTheDeparted.Content.Shaders
 			Slash, Flow, BlackHoleSky, NihilityDomain, WorldGrade, FinaleWound,
 			FinaleBlade, Dismember, FlowerBloom, SheathFlash, CrimsonKnot,
 			BloodLotus, BloodBlossomNeedle, VoidHorizon, SyncCrossSlash,
-			ThunderCore, WitheredRiver, UltQuad, Count
+			ThunderCore, WitheredRiver, UltQuad, NaughtSlashArc, Count
 		}
 
 		private static readonly Asset<Effect>[] slots = new Asset<Effect>[(int)Slot.Count];
@@ -67,5 +67,6 @@ namespace WeepForTheDeparted.Content.Shaders
 		public static Effect ThunderCoreShader => Get(Slot.ThunderCore, "Content/Shaders/ThunderCoreLightning");
 		public static Effect WitheredRiverShader => Get(Slot.WitheredRiver, "Content/Shaders/WitheredRiver");
 		public static Effect UltQuadShader => Get(Slot.UltQuad, "Content/Shaders/UltQuad");
+		public static Effect NaughtSlashArcShader => Get(Slot.NaughtSlashArc, "Content/Shaders/NaughtSlashArc");
 	}
 }

@@ -1,66 +1,181 @@
 using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using ReLogic.Content;
 using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles
 {
 	public partial class NaughtHeldSwing : WeepProjectile
 	{
-		private void SpawnSlashVisual()
+		private const float BladePathStart = 0.06f;
+		private const float BladePathEnd = 0.94f;
+
+		private float bladeRotation;
+		private float bladePrevRotation;
+		private float bladeDepth;
+		private float bladeOpacity;
+		private int bladeFacing = 1;
+		private bool bladeFlipVertically;
+		private bool bladePoseInitialized;
+		private bool bladeInBurst;
+		private bool bladeLanding;
+		private float bladeSpeedFade;
+		private float bladeScale = 1f;
+		private float bladeDepthAmpPx = 150f;
+		private Player.CompositeArmStretchAmount bladeArmStretch = Player.CompositeArmStretchAmount.Full;
+		private Vector2 bladeHandWorld;
+
+		private float impactRecoil;
+		private float impactRecoilSign = 1f;
+		private float bladeScalePulse;
+
+		private Vector2 CenterOf(ActiveSlash a) => Owner.MountedCenter + a.Aim.ToRotationVector2() * a.Def.OffsetAlongAim;
+
+		private Vector2 BladeHandPivot(int facing) => Owner.MountedCenter + new Vector2(facing * 3f, -4f * Owner.gravDir);
+
+		private float BladePathRotation(in NaughtSlashArcDef def, float aim, int facing, float u)
 		{
-			if (!WeepNet.Authority)
-				return;
-
-			Vector2 aim = Owner.GetModPlayer<NaughtPlayer>().AimWorld - Owner.MountedCenter;
-			float aimAngle = Main.netMode == NetmodeID.SinglePlayer ? aim.ToRotation() : beatAimAngle;
-			// Spawns arc at ~85% point of the blade, acting as a trailing crescent rather than an extension past the tip
-			float radius = BladeReach * Projectile.scale * 0.85f;
-			int duration = (int)(SlashTime / speedMult) + 6;
-
-			Vector3 hot = IsFinisher ? new Vector3(1.0f, 0.95f, 1.0f) : new Vector3(1.0f, 0.90f, 1.0f);
-			Vector3 bright = IsFinisher ? new Vector3(0.95f, 0.15f, 0.90f) : new Vector3(0.78f, 0.16f, 1.0f);
-			Vector3 deep = new Vector3(0.42f, 0.02f, 0.65f);
-			Vector3 dark = new Vector3(0.08f, 0.01f, 0.14f);
-
-			var slash = NaughtSlashVisual.SpawnSlashArc(
-				Projectile.GetSource_FromThis(),
-				Owner.MountedCenter,
-				aimAngle,
-				radius,
-				SwingArc,
-				swingDirection * lockedDirection,
-				duration,
-				hot, bright, deep, dark,
-				Projectile.damage,
-				Projectile.knockBack,
-				Projectile.whoAmI,
-				Owner.whoAmI
-			);
-
-			if (slash != null)
-			{
-				slash.Projectile.CritChance = Projectile.CritChance;
-			}
+			Vector2 center = Owner.MountedCenter + aim.ToRotationVector2() * def.OffsetAlongAim;
+			Vector2 edge = NaughtSlashArcRenderer.StaticPointAt(in def, center, MathHelper.Clamp(u, BladePathStart, BladePathEnd));
+			Vector2 fromHand = edge - BladeHandPivot(facing);
+			return fromHand.LengthSquared() > 1f ? fromHand.ToRotation() : aim;
 		}
 
-		private void PlayMelodicSlashSound()
+		private float PathSweepSign(in NaughtSlashArcDef def, float aim, int facing)
+		{
+			float rotA = BladePathRotation(in def, aim, facing, BladePathStart);
+			float rotB = BladePathRotation(in def, aim, facing, BladePathStart + 0.12f);
+			return MathHelper.WrapAngle(rotB - rotA) >= 0f ? 1f : -1f;
+		}
+
+		private static float LerpAngle(float from, float to, float amount)
+			=> from + MathHelper.WrapAngle(to - from) * MathHelper.Clamp(amount, 0f, 1f);
+
+		private static float NearWeight(float depth) => NaughtSlashArcRenderer.SmoothStep01((depth + 0.30f) / 0.30f);
+
+		private static float DepthDim(float depth) => MathHelper.Lerp(1f, 0.72f, MathHelper.Clamp(-depth, 0f, 1f));
+
+		private float DepthScale(float depth)
+			=> MathHelper.Clamp(MathHelper.Lerp(1f, NaughtSlashArcRenderer.PerspectiveK(depth * bladeDepthAmpPx), 0.55f), 0.86f, 1.14f);
+
+		private void UpdateBladePose()
+		{
+			DecaySmears();
+			bladeInBurst = false;
+			bladeLanding = false;
+			bladeSpeedFade *= 0.55f;
+
+			if (ActiveSlashes.Count == 0)
+			{
+				bladeOpacity = 0f;
+				bladePoseInitialized = false;
+				return;
+			}
+
+			ActiveSlash a = ActiveSlashes[^1];
+			float lt = MathF.Max(0f, ComboAge - a.BirthAge);
+			bladeFacing = a.Facing;
+			bladeOpacity = 1f;
+
+			float depthAmp = NaughtSlashArcRenderer.DepthAmp(in a.Def);
+			bladeDepthAmpPx = depthAmp > 0f ? depthAmp * 0.9f : 150f;
+
+			float sweepSign = PathSweepSign(in a.Def, a.Aim, a.Facing);
+			bladeFlipVertically = sweepSign < 0f;
+
+			Texture2D bladeTex = GetBladeTexture();
+			float texLen = bladeTex != null ? GetTexBladeLength(bladeTex) : 176f;
+			bladeScale = a.ReachPx / texLen;
+
+			float startRot = BladePathRotation(in a.Def, a.Aim, a.Facing, BladePathStart);
+			float targetRotation;
+			float targetDepth;
+			var stretch = Player.CompositeArmStretchAmount.Full;
+
+			if (lt < a.Def.GatherFrames)
+			{
+				float gT = NaughtSlashArcRenderer.EaseOutCubic((lt + 1f) / (a.Def.GatherFrames + 1f));
+				float pull = a.Beat == 3 ? 0.62f : 0.52f;
+				float chamberRot = startRot - sweepSign * pull;
+				float fromRot = a.HasGatherFrom ? a.GatherFromRot : startRot - sweepSign * pull * 0.5f;
+				targetRotation = LerpAngle(fromRot, chamberRot, gT);
+				targetDepth = MathHelper.Lerp(a.HasGatherFrom ? a.GatherFromDepth : 0f, -0.60f, gT);
+				stretch = Player.CompositeArmStretchAmount.ThreeQuarters;
+			}
+			else if (lt <= a.Def.SweepFrames)
+			{
+				bladeInBurst = true;
+				bladeLanding = lt + speedMult > a.Def.SweepFrames;
+				float sweepP = MathHelper.Clamp(NaughtSlashArcRenderer.Sweep(in a.Def, lt), 0f, 1f);
+				float edgeU = MathHelper.Clamp(sweepP * 1.04f, BladePathStart, BladePathEnd);
+				targetRotation = BladePathRotation(in a.Def, a.Aim, a.Facing, edgeU)
+					+ (bladeLanding ? sweepSign * 0.07f : 0f);
+				targetDepth = depthAmp > 0f
+					? NaughtSlashArcRenderer.DepthAt(in a.Def, edgeU) / depthAmp
+					: MathHelper.Lerp(-0.4f, 0.9f, sweepP);
+			}
+			else
+			{
+				float endRot = BladePathRotation(in a.Def, a.Aim, a.Facing, BladePathEnd);
+				float endDepth = depthAmp > 0f
+					? NaughtSlashArcRenderer.DepthAt(in a.Def, BladePathEnd) / depthAmp
+					: 0.85f;
+				targetRotation = endRot + MathF.Sin(ComboAge * 0.85f) * 0.011f;
+				targetDepth = endDepth;
+			}
+
+			float recoilOffset = 0f;
+			if (impactRecoil > 0.01f)
+			{
+				recoilOffset = -impactRecoilSign * 0.07f * impactRecoil;
+				impactRecoil *= 0.62f;
+			}
+			else
+			{
+				impactRecoil = 0f;
+			}
+
+			bladeScalePulse *= 0.72f;
+			if (bladeScalePulse < 0.002f)
+				bladeScalePulse = 0f;
+
+			bladeArmStretch = stretch;
+
+			if (!bladePoseInitialized)
+			{
+				bladeRotation = targetRotation + recoilOffset;
+				bladePrevRotation = bladeRotation;
+				bladeDepth = targetDepth;
+				bladePoseInitialized = true;
+				return;
+			}
+
+			bladePrevRotation = bladeRotation;
+			bladeRotation = targetRotation + recoilOffset;
+			float absDelta = MathF.Abs(MathHelper.WrapAngle(bladeRotation - bladePrevRotation));
+			bladeSpeedFade = MathF.Max(bladeSpeedFade, MathHelper.Clamp((absDelta - 0.30f) / 0.55f, 0f, 1f));
+			if (bladeLanding)
+				bladeSpeedFade = 0f;
+
+			float prevDepth = bladeDepth;
+			bladeDepth = bladeLanding
+				? targetDepth
+				: MathHelper.Lerp(bladeDepth, targetDepth, bladeInBurst ? 0.85f : 0.5f);
+
+			PushSmearSample(prevDepth);
+		}
+
+		private void PlayMelodicSlashSound(int beat)
 		{
 			if (Main.dedServ)
 				return;
-			// Melodic cadence progression matching Onikiri's musical tuning:
-			// Beat 0: 0.18f (Lower crisp draw note)
-			// Beat 1: 0.38f (Rising melodious step)
-			// Beat 2: 0.56f (Higher rising note)
-			// Beat 3: 0.80f (Crescendo high melodic chime note + deep resonant slice, NO explosion)
-			(float swingPitch, float volume) = ComboStep switch
+
+			(float swingPitch, float volume) = beat switch
 			{
 				0 => (0.18f, 0.70f),
 				1 => (0.38f, 0.68f),
@@ -68,81 +183,22 @@ namespace WeepForTheDeparted.Content.Projectiles
 				_ => (0.80f, 0.85f)
 			};
 
-			// Play the crisp Katana swing slice
 			SoundEngine.PlaySound(WeepSound.KatanaSwing with { Pitch = swingPitch, Volume = volume }, Owner.MountedCenter);
-
-			// On the 4th beat (Finisher), accompany with deep resonant blade hum (NO explosion)
-			if (IsFinisher)
-			{
+			if (beat == 3)
 				SoundEngine.PlaySound(SoundID.Item71 with { Volume = 0.88f, Pitch = -0.50f }, Owner.MountedCenter);
-			}
 		}
 
 		private void UpdatePlayerPose()
 		{
 			Owner.heldProj = Projectile.whoAmI;
-			Owner.direction = lockedDirection;
+			Owner.direction = bladeFacing;
 			Owner.itemTime = Owner.itemAnimation = 2;
-			Owner.itemRotation = currentRotation;
+			Owner.itemRotation = (bladeRotation.ToRotationVector2() * Owner.direction).ToRotation();
 
-			hasArmPose = true;
-
-			Projectile.Center = Owner.MountedCenter + currentRotation.ToRotationVector2() * (BladeReach * 0.45f * Projectile.scale);
+			float armRotation = bladeRotation - MathHelper.PiOver2;
+			bladeHandWorld = Owner.GetFrontHandPosition(bladeArmStretch, armRotation);
+			Projectile.Center = Owner.MountedCenter;
 			Projectile.timeLeft = 10;
-		}
-
-		private void GetBladeDrawOrientation(out SpriteEffects effect, out float rotOffset)
-		{
-			// With NaughtBlade oriented upright with sharp convex edge facing right (+clockwise):
-			// Clockwise swings (swingDirection > 0) have the clockwise edge leading the cut naturally.
-			// Counter-clockwise swings (swingDirection < 0) flip vertically so the sharp edge leads into the cut.
-			bool flipVertically = swingDirection < 0;
-			effect = flipVertically ? SpriteEffects.FlipVertically : SpriteEffects.None;
-			rotOffset = flipVertically ? -MathHelper.PiOver4 : MathHelper.PiOver4;
-		}
-
-		public override bool PreDraw(ref Color lightColor)
-		{
-			// Load the drawn blade sprite (NaughtBlade.png)
-			Texture2D tex = ModContent.Request<Texture2D>("WeepForTheDeparted/Content/Items/Weapons/NaughtBlade", AssetRequestMode.ImmediateLoad).Value;
-			if (tex == null)
-				return false;
-
-			Vector2 origin = tex.Size() * 0.5f;
-			Vector2 hand = Owner.MountedCenter;
-			float dist = BladeReach * 0.46f * Projectile.scale;
-			GetBladeDrawOrientation(out SpriteEffects effect, out float rotOffset);
-
-			// Motion smear / trailing blade ghosts during active slice frames
-			if (sweepDamageActive)
-			{
-				float angleDelta = Math.Abs(currentRotation - lastRotation);
-				float strength = MathHelper.Clamp(angleDelta / 0.4f, 0f, 1f);
-				int smearCount = 3;
-
-				for (int i = 1; i <= smearCount; i++)
-				{
-					float amount = i / (float)(smearCount + 1);
-					float rot = MathHelper.Lerp(currentRotation, lastRotation, amount);
-					Vector2 pos = hand + rot.ToRotationVector2() * dist - Main.screenPosition;
-					Color smearColor = new Color(175, 45, 240, 0) * (0.35f * strength * (1f - amount));
-					Main.EntitySpriteDraw(tex, pos, null, smearColor, rot + rotOffset, origin, Projectile.scale * 0.70f, effect, 0);
-				}
-			}
-
-			// Main blade sprite
-			Vector2 drawPos = hand + currentRotation.ToRotationVector2() * dist - Main.screenPosition;
-			Color drawLight = Lighting.GetColor((int)(hand.X / 16f), (int)(hand.Y / 16f));
-			Main.EntitySpriteDraw(tex, drawPos, null, drawLight, currentRotation + rotOffset, origin, Projectile.scale * 0.70f, effect, 0);
-
-			// Finisher violet-magenta glow aura
-			if (IsFinisher && sweepDamageActive)
-			{
-				Color glow = new Color(210, 60, 255, 0) * 0.45f;
-				Main.EntitySpriteDraw(tex, drawPos, null, glow, currentRotation + rotOffset, origin, Projectile.scale * 0.73f, effect, 0);
-			}
-
-			return false;
 		}
 	}
 }

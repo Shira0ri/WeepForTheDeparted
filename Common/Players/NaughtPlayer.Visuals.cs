@@ -119,9 +119,11 @@ namespace WeepForTheDeparted.Common.Players
 					drawPlayer.compositeFrontArm = pose.FrontArm;
 					drawPlayer.compositeBackArm = pose.BackArm;
 				}
-				else if (controller is NaughtHeldSwing swing && swing.TryGetFrontArmRotation(out float swingRotation))
+				else if (controller is NaughtHeldSwing swing && swing.TryGetArmPose(
+					out float frontRotation, out var frontStretch, out float backRotation, out var backStretch))
 				{
-					drawPlayer.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.Full, swingRotation);
+					drawPlayer.SetCompositeArmFront(true, frontStretch, frontRotation);
+					drawPlayer.SetCompositeArmBack(true, backStretch, backRotation);
 				}
 				else if (IsIdleSheathPose(drawPlayer, controller))
 				{

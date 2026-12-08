@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
@@ -8,32 +7,46 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles
 {
 	public partial class NaughtHeldSwing : WeepProjectile
 	{
+		private ActiveSlash BuildActiveSlash(int beat, float aim, int facing, float reachPx, float birthAge)
+		{
+			float seed = (beat * 0.191f + ComboAge * 0.037f) % 1f;
+			return new ActiveSlash
+			{
+				Def = NaughtSlashArcRenderer.BuildBeatDef(beat, aim, facing, reachPx, seed),
+				BirthAge = birthAge,
+				Beat = beat,
+				Aim = aim,
+				Facing = facing,
+				ReachPx = reachPx,
+				GatherFromRot = bladeRotation,
+				GatherFromDepth = bladeDepth,
+				HasGatherFrom = bladePoseInitialized && bladeOpacity > 0.05f
+			};
+		}
+
+		private void PushActiveSlash(ActiveSlash slash)
+		{
+			if (ActiveSlashes.Count >= 6)
+				ActiveSlashes.RemoveAt(0);
+			ActiveSlashes.Add(slash);
+		}
+
 		private void InitComboBeat()
 		{
-			hitNPCs = new HashSet<int>();
-			exWaveSpawned = false;
-
-			// Face cursor when starting a swing
 			Vector2 aim = Owner.GetModPlayer<NaughtPlayer>().AimWorld - Owner.MountedCenter;
 			if (aim == Vector2.Zero)
 				aim = Vector2.UnitX * Owner.direction;
 
-			lockedDirection = aim.X >= 0 ? 1 : -1;
+			lockedDirection = aim.X >= 0f ? 1 : -1;
 			Owner.direction = lockedDirection;
-
-			// Alternating directions across the 4 beats:
-			// 0: Horizontal forward sweep (+1)
-			// 1: Downward cross-slash (+1)
-			// 2: Rising reverse sweep (-1)
-			// 3: Overhead execution cleave (+1)
-			int dirSign = ComboStep == 2 ? -1 : 1;
-			swingDirection = dirSign * lockedDirection;
+			beatAimAngle = aim.ToRotation();
 
 			speedMult = Math.Max(0.7f, Owner.GetTotalAttackSpeed(DamageClass.Melee));
 			var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
@@ -41,39 +54,36 @@ namespace WeepForTheDeparted.Content.Projectiles
 			float reach = BladeReach * reachMult;
 			OnBeatStart(ComboStep, ref speedMult, ref reach);
 
-			float baseAngle = aim.ToRotation();
-			beatAimAngle = baseAngle;
-			startAngle = baseAngle - swingDirection * SwingArc * 0.5f;
-			endAngle = baseAngle + swingDirection * SwingArc * 0.5f;
+			float beatScale = (IsFinisher ? 1.30f : 1.10f) * reachMult;
+			Projectile.scale = beatScale;
+			currentReachPx = reach * (IsFinisher ? 1.30f : 1.10f);
 
-			currentRotation = lastRotation = startAngle;
-			Projectile.scale = (IsFinisher ? 1.30f : 1.10f) * reachMult;
+			beatSerial++;
+			beatElapsed = 0f;
+			PushActiveSlash(BuildActiveSlash(ComboStep, beatAimAngle, lockedDirection, currentReachPx, ComboAge));
+
+			for (int i = 0; i < Projectile.localNPCImmunity.Length; i++)
+				Projectile.localNPCImmunity[i] = 0;
 
 			Projectile.damage = naughtPlayer != null
 				? naughtPlayer.GetNaughtDamage(IsFinisher ? 1.40f : 1.0f)
 				: (int)(Owner.GetWeaponDamage(Owner.HeldItem) * (IsFinisher ? 1.40f : 1.0f));
 			if (naughtPlayer != null)
-			{
 				Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
-			}
 
-			// Windup air breath
 			if (Main.netMode == NetmodeID.Server)
 			{
 				Projectile.netUpdate = true;
 				return;
 			}
+
 			if (ComboStep == 0)
-			{
 				SoundEngine.PlaySound(WeepSound.KatanaA with { Volume = 0.28f, Pitch = 0.1f }, Owner.MountedCenter);
-			}
 			else if (ComboStep == 2)
-			{
 				SoundEngine.PlaySound(WeepSound.KatanaB with { Volume = 0.25f, Pitch = 0.2f }, Owner.MountedCenter);
-			}
 		}
 
-		private void SpawnExWave()
+		private void SpawnExWave(ActiveSlash slash)
 		{
 			if (!WeepNet.Authority)
 				return;
@@ -82,10 +92,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (naughtPlayer == null || !naughtPlayer.HasEidolonEx)
 				return;
 
-			Vector2 aimDir = beatAimAngle.ToRotationVector2();
+			Vector2 aimDir = slash.Aim.ToRotationVector2();
 			Vector2 spawnPos = Owner.MountedCenter + aimDir * 32f;
 			Vector2 waveVel = aimDir * NaughtExWave.InitialSpeed;
 			int waveDamage = naughtPlayer.GetNaughtDamage(NaughtExWave.DamageMult);
+			int dirSign = slash.Beat == 2 ? -1 : 1;
 
 			Projectile waveProj = CasterProjectile.SpawnDirect(
 				Projectile.GetSource_FromThis(),
@@ -95,96 +106,148 @@ namespace WeepForTheDeparted.Content.Projectiles
 				waveDamage,
 				Projectile.knockBack * 0.65f,
 				Owner.whoAmI,
-				ai0: ComboStep,
-				ai1: swingDirection);
+				ai0: slash.Beat,
+				ai1: dirSign * slash.Facing);
 
 			if (waveProj != null && waveProj.active)
 			{
 				waveProj.CritChance = naughtPlayer.GetNaughtCritChance();
 				if (waveProj.ModProjectile is NaughtExWave exWave)
-				{
-					exWave.SharedBeatHits = hitNPCs;
-				}
+					exWave.SharedBeatHits = slash.HitTargets;
 			}
 		}
 
-		public bool HasHitNPC(int npcWhoAmI) => hitNPCs.Contains(npcWhoAmI);
+		public bool HasHitNPC(int npcWhoAmI)
+		{
+			if (ActiveSlashes.Count == 0)
+				return false;
+			return ActiveSlashes[^1].HitTargets.Contains(npcWhoAmI);
+		}
+
+		private bool IsSlashHittingTarget(ActiveSlash a, Rectangle greedyBox)
+		{
+			float lt = ComboAge - a.BirthAge;
+			if (lt < a.Def.DamageStart || lt > a.Def.DamageEnd)
+				return false;
+
+			float sweep = NaughtSlashArcRenderer.Sweep(in a.Def, lt);
+			if (sweep <= 0.03f)
+				return false;
+
+			Vector2 center = CenterOf(a);
+			Vector2 pivot = Owner.MountedCenter;
+			float maxU = MathF.Min(sweep, 0.98f);
+			const int samples = 14;
+			Vector2 prevCenter = Vector2.Zero;
+			float cp = 0f;
+
+			for (int k = 0; k < samples; k++)
+			{
+				float u = MathHelper.Lerp(0.04f, maxU, k / (float)(samples - 1));
+				NaughtSlashBandSample band = NaughtSlashArcRenderer.SampleBand(in a.Def, center, u, lt);
+
+				if (k > 0 && Collision.CheckAABBvLineCollision(greedyBox.TopLeft(), greedyBox.Size(), prevCenter, band.Center, MathF.Max(32f, band.Width), ref cp))
+					return true;
+
+				if (k % 2 == 0 && Collision.CheckAABBvLineCollision(greedyBox.TopLeft(), greedyBox.Size(), pivot, band.Center, 34f, ref cp))
+					return true;
+
+				prevCenter = band.Center;
+			}
+			return false;
+		}
+
+		private ActiveSlash FindDamagingSlash(NPC target)
+		{
+			Rectangle greedyBox = target.Hitbox;
+			greedyBox.Inflate(24, 24);
+
+			for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
+			{
+				ActiveSlash a = ActiveSlashes[i];
+				if (!a.HitTargets.Contains(target.whoAmI) && IsSlashHittingTarget(a, greedyBox))
+					return a;
+			}
+			return null;
+		}
 
 		public override bool? CanHitNPC(NPC target)
 		{
-			if (hitNPCs.Contains(target.whoAmI))
-				return false;
-
-			return base.CanHitNPC(target);
+			for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
+			{
+				ActiveSlash a = ActiveSlashes[i];
+				float lt = ComboAge - a.BirthAge;
+				if (lt >= a.Def.DamageStart && lt <= a.Def.DamageEnd && !a.HitTargets.Contains(target.whoAmI))
+					return base.CanHitNPC(target);
+			}
+			return false;
 		}
 
 		public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox)
 		{
-			if (!sweepDamageActive)
-				return false;
-
 			Rectangle greedyBox = targetHitbox;
-			greedyBox.Inflate(24, 24); // Calamity Overhaul GrazePad standard
+			greedyBox.Inflate(24, 24);
 
-			Vector2 hand = Owner.MountedCenter;
-			Vector2 tip = hand + currentRotation.ToRotationVector2() * (BladeReach * Projectile.scale);
-			float collisionPoint = 0f;
-
-			if (Collision.CheckAABBvLineCollision(greedyBox.TopLeft(), greedyBox.Size(), hand, tip, 30f * Projectile.scale, ref collisionPoint))
-				return true;
-
-			// Check line from previous frame tip to current frame tip to prevent fast swing tunneling
-			Vector2 lastTip = hand + lastRotation.ToRotationVector2() * (BladeReach * Projectile.scale);
-			if (Collision.CheckAABBvLineCollision(greedyBox.TopLeft(), greedyBox.Size(), lastTip, tip, 25f * Projectile.scale, ref collisionPoint))
-				return true;
-
+			for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
+			{
+				if (IsSlashHittingTarget(ActiveSlashes[i], greedyBox))
+					return true;
+			}
 			return false;
 		}
 
 		public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers)
 		{
-			modifiers.HitDirectionOverride = currentRotation.ToRotationVector2().X > 0 ? 1 : -1;
+			modifiers.HitDirectionOverride = target.Center.X >= Owner.MountedCenter.X ? 1 : -1;
 		}
 
 		public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
 		{
-			RegisterHitFromVisual(target, hit, damageDone);
-		}
-
-		public void RegisterHitFromVisual(NPC target, NPC.HitInfo hit, int damageDone)
-		{
-			if (hitNPCs.Add(target.whoAmI))
+			ActiveSlash a = FindDamagingSlash(target);
+			if (a == null && ActiveSlashes.Count > 0)
 			{
-				OnBeatHit(ComboStep, target, hit, damageDone);
-				if (Main.netMode == NetmodeID.Server)
-					DomainNet.SendCue(Owner.GetModPlayer<NaughtPlayer>(), 22, target.Center, variant: (byte)ComboStep);
+				ActiveSlash latest = ActiveSlashes[^1];
+				if (!latest.HitTargets.Contains(target.whoAmI))
+					a = latest;
+			}
 
-				if (IsFinisher)
-				{
-					// Finisher execution impact: deep resonant void cleave
+			if (a == null || !a.HitTargets.Add(target.whoAmI))
+				return;
+
+			OnBeatHit(a.Beat, target, hit, damageDone);
+			if (Main.netMode == NetmodeID.Server)
+				DomainNet.SendCue(Owner.GetModPlayer<NaughtPlayer>(), 22, target.Center, variant: (byte)a.Beat);
+
+			bool finisher = a.Beat == 3;
+			if (!Main.dedServ)
+			{
+				if (finisher)
 					SoundEngine.PlaySound(WeepSound.KatanaHitB with { Pitch = -0.10f }, target.Center);
-				}
 				else
-				{
-					// Flowing combo slice: smooth, silky, deeply satisfying katana cut
 					SoundEngine.PlaySound(WeepSound.KatanaHit with { Pitch = -0.05f }, target.Center);
-				}
 
-				int sparkCount = IsFinisher ? 16 : 8;
+				int sparkCount = finisher ? 16 : 8;
 				for (int i = 0; i < sparkCount; i++)
 				{
 					Vector2 velocity = Main.rand.NextVector2Circular(6f, 6f);
 					Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-					WeepParticles.Spawn<VoidSparkPRT>(target.Center, velocity, sCol, IsFinisher ? 1.25f : 0.90f);
+					WeepParticles.Spawn<VoidSparkPRT>(target.Center, velocity, sCol, finisher ? 1.25f : 0.90f);
 				}
 
-				if (IsFinisher)
+				if (finisher)
 				{
 					for (int p = 0; p < 6; p++)
 					{
 						Vector2 pVel = Main.rand.NextVector2Circular(4f, 4f) - Vector2.UnitY * Main.rand.NextFloat(1f, 2.5f);
 						WeepParticles.Spawn<CrimsonPetalPRT>(target.Center, pVel, new Color(245, 30, 55, 220), 0.85f);
 					}
+				}
+
+				if (ActiveSlashes.Count > 0 && a == ActiveSlashes[^1])
+				{
+					impactRecoil = 1f;
+					impactRecoilSign = PathSweepSign(in a.Def, a.Aim, a.Facing);
+					bladeScalePulse = 0.045f;
 				}
 			}
 		}
