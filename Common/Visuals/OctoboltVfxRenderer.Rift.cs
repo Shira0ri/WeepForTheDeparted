@@ -50,7 +50,7 @@ namespace WeepForTheDeparted.Common.Visuals
 				if (!IsValid || fx == null || noise == null || opacity <= 0.01f)
 					return;
 
-				device.BlendState = BlendState.AlphaBlend;
+				device.BlendState = opacity >= 0.99f ? BlendState.Opaque : BlendState.AlphaBlend;
 				device.Textures[0] = noise;
 				device.SamplerStates[0] = SamplerState.LinearWrap;
 				SetRiftCommon(fx, noise, ViewProjection, 0f, opacity, seed, tilt, phase, parallax);
@@ -66,7 +66,8 @@ namespace WeepForTheDeparted.Common.Visuals
 				if (!IsValid || fx == null || noise == null || opacity <= 0.01f || triangleCount <= 0)
 					return;
 
-				device.BlendState = BlendState.AlphaBlend;
+				bool useOpaque = shardPass < 0.5f && opacity >= 0.99f && phase.W <= 0.01f && phase.Y < 0.45f;
+				device.BlendState = useOpaque ? BlendState.Opaque : BlendState.AlphaBlend;
 				device.Textures[0] = noise;
 				device.SamplerStates[0] = SamplerState.LinearWrap;
 				SetRiftCommon(fx, noise, ViewProjection, 0f, opacity, seed, tilt, phase, parallax);

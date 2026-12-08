@@ -377,7 +377,7 @@ float4 ImpactShatterPS(PSInput input) : COLOR0
 // ----------------------------------------------------------------------------
 // MiniDomainPortalTech: 100% opaque parallax window into the Nihility Domain
 // Rendered in NPCsOverTiles (over Terraria sky & tiles, behind enemies/players).
-// Zero interior edge fog/haze: alpha locks strictly to 1.0 inside the tear.
+// Uses BlendState.Opaque + clip() when solid (AlphaBlend fallback during fade/cross-fade).
 // ----------------------------------------------------------------------------
 float4 MiniDomainPortalPS(PSInput input) : COLOR0
 {
@@ -395,15 +395,15 @@ float4 MiniDomainPortalPS(PSInput input) : COLOR0
     float pinchCollapse = lerp(0.06, 1.0, closeEnv);
 
     float sdf = EvalShatteredCrossSdf(p, openScale, pinchCollapse);
-    // Razor-crisp 1.3px derivative-scaled anti-aliased edge so interior hits 100% opacity immediately
+    // Razor-crisp 1.3px derivative-scaled anti-aliased edge; clip() discards exterior for BlendState.Opaque
     float aa = max(fwidth(sdf), 0.0015);
     float insideTear = saturate(0.5 - sdf / (aa * 1.3));
+    clip(insideTear * outerMask - 0.5);
 
     float orbScale = lerp(0.35, 1.0, saturate(openEnv)) * lerp(0.18, 1.0, closeEnv);
     float3 cosmosRgb = EvalDomainWindow(p0, orbScale);
 
-    // Strict premultiplied alpha: insideTear=1, outerMask=1, uOpacity=1 -> finalAlpha == 1.0 (100% opaque)
-    float finalAlpha = saturate(insideTear * outerMask * uOpacity * input.Color.a);
+    float finalAlpha = saturate(uOpacity * input.Color.a);
     return float4(cosmosRgb * finalAlpha, finalAlpha);
 }
 
@@ -434,10 +434,11 @@ float4 PortalShardSkyPS(PSInput input) : COLOR0
 
     // Start the opaque Domain cosmos window right beneath the white crack lip (zero gap!)
     float windowMask = smoothstep(shadowW - 0.65, shadowW + 0.45, pxFromEdge);
+    clip(windowMask - 0.5);
 
     float3 skyRgb = EvalDomainWindow(input.TexCoords, orbScale);
 
-    float outAlpha = saturate((1.0 - domainBlend) * uOpacity * input.Color.a * windowMask);
+    float outAlpha = saturate((1.0 - domainBlend) * uOpacity * input.Color.a);
     return float4(skyRgb * outAlpha, outAlpha);
 }
 
