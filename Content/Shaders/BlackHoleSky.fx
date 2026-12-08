@@ -118,29 +118,21 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         resMask = saturate(uPurpleResonance * resEdge * resZeroFade);
     }
 
-    // 2-octave swirling indigo-purple nebula + violet-lavender photon ring & electric-violet accretion surge
-    float neb1 = tex2D(uImage0, uv * float2(1.9, 1.4) + float2(uTime * 0.035, -uTime * 0.022)).r;
-    float neb2 = tex2D(uImage0, uv * float2(3.6, 2.7) - float2(uTime * 0.052, uTime * 0.030)).r;
-    float purpleNeb = pow(saturate(neb1 * neb2 * 2.35), 1.35) * outsideCore;
-    float purpleRidge = pow(saturate(1.0 - abs(neb1 - 0.5) * 2.1), 2.3) * neb2 * outsideCore;
-
-    float swirlAccretion = exp(-abs(diskDist - 0.41) * 11.5) * (0.55 + 0.55 * noise) * outsideCore;
-    float eqGlare = exp(-abs(diskY) * 16.0) * exp(-abs(delta.x) * 1.45) * 0.65 * outsideCore;
-
+    // Pure recolor of existing Domain features into Octobolt violet-lavender (no added smoke/clouds)
     float3 colDeep   = float3(0.36, 0.06, 0.88);
     float3 colBright = float3(0.90, 0.28, 1.72);
     float3 colHot    = float3(1.22, 1.04, 1.42);
-    float3 purpleBase = float3(0.030, 0.007, 0.098);
+    float3 purpleBase = uFallbackGrade > 0.5 ? float3(0.032, 0.014, 0.056) : float3(0.012, 0.005, 0.024);
 
     float3 purpleSky = purpleBase
-                     + colDeep * (purpleNeb * 1.15 + purpleRidge * 0.78 + wideBloom * 1.15 + (galaxy + nebula) * 2.2)
-                     + colBright * (pow(purpleNeb, 1.8) * 0.75 + wideBloom * 0.85 + outerRing * 1.18 + (accretionArc + swirlAccretion) * 1.15 + eqGlare * 0.55)
-                     + colHot * (innerRim * 1.02 + outerRing * 0.30 + eqGlare * 0.75);
+                     + colDeep * (wideBloom * 0.72 + (galaxy + nebula) * 1.15)
+                     + colBright * (wideBloom * 0.42 + outerRing * 0.92 + accretionArc * 0.98)
+                     + colHot * (innerRim * 1.00 + outerRing * 0.28);
 
     if (isReflection)
     {
-        purpleSky *= 0.64;
-        purpleSky += (colBright * 0.70 + colHot * 0.35) * horizonSeam;
+        purpleSky *= 0.60;
+        purpleSky += (colBright * 0.65 + colHot * 0.35) * horizonSeam;
     }
 
     purpleSky *= outsideCore;
