@@ -158,6 +158,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 				clone.SpawnSequence = naughtPlayer.AllocateCloneSequence();
 				clone.CycleId = existingRemaining > 0 && activeClones.Count > 0 ? activeClones[^1].CycleId : clone.SpawnSequence;
+				clone.PoseVariant = (byte)(dashChargeIndex % 3);
 				clone.CapturePose(Owner);
 			}
 		}
@@ -179,7 +180,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			{
 				Vector2 pStart = startPos + new Vector2(Owner.width * 0.5f, Owner.height * 0.5f);
 				Vector2 pEnd = targetPos + new Vector2(Owner.width * 0.5f, Owner.height * 0.5f);
-				trail.InitTrail(pStart, pEnd);
+				trail.InitTrail(pStart, pEnd, (byte)(dashChargeIndex % 3));
 			}
 		}
 
@@ -237,10 +238,15 @@ namespace WeepForTheDeparted.Content.Projectiles
 
 				if (!Main.dedServ)
 				{
-					for (int s = 0; s < 8; s++)
+					// Crisp Octobolt violet X-cut spark burst on dash-through impact
+					Vector2 cutA = dashDir.RotatedBy(MathHelper.PiOver4);
+					Vector2 cutB = dashDir.RotatedBy(-MathHelper.PiOver4);
+					for (int s = 0; s < 10; s++)
 					{
-						Vector2 sVel = dashDir * Main.rand.NextFloat(3f, 7f) + Main.rand.NextVector2Circular(3f, 3f);
-						Color sCol = s % 2 == 0 ? new Color(255, 35, 70) : new Color(185, 45, 255);
+						Vector2 axis = (s % 2 == 0) ? cutA : cutB;
+						float sign = (s % 4 < 2) ? 1f : -1f;
+						Vector2 sVel = axis * sign * Main.rand.NextFloat(3.5f, 7.5f) + Main.rand.NextVector2Circular(1.2f, 1.2f);
+						Color sCol = s < 4 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
 						WeepParticles.Spawn<VoidSparkPRT>(npc.Center, sVel, sCol, 1.0f);
 					}
 				}
@@ -251,10 +257,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 		{
 			if (npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC || npc.lifeMax <= 5)
 				return false;
-
-			return !npc.dontTakeDamage
-				|| CrimsonKnotGlobalNPC.IsBossTarget(npc)
-				|| npc.type == NPCID.TargetDummy;
+			return !npc.dontTakeDamage || CrimsonKnotGlobalNPC.IsBossTarget(npc) || npc.type == NPCID.TargetDummy;
 		}
 
 		private void TryTriggerFleetingStep(NaughtPlayer naughtPlayer, bool checkSweptPath)

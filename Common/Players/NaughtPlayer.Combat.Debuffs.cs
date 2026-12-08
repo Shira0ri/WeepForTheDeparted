@@ -128,6 +128,7 @@ namespace WeepForTheDeparted.Common.Players
 			return type == ModContent.ProjectileType<NaughtHeldSwing>()
 				|| type == ModContent.ProjectileType<NaughtSlashVisual>()
 				|| type == ModContent.ProjectileType<NaughtCycleSlash>()
+				|| type == ModContent.ProjectileType<OctoboltCrossRift>()
 				|| type == ModContent.ProjectileType<NaughtExWave>();
 		}
 

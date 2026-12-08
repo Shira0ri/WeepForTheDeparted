@@ -137,11 +137,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 				TryTriggerFleetingStep(naughtPlayer, checkSweptPath: false);
 			}
 
-			// Ambient PRT void sparks along dash path
+			// Ambient Octobolt violet void sparks along dash path
 			if (!Main.dedServ && Main.rand.NextBool(2))
 			{
 				Vector2 sparkVel = -dashDir * Main.rand.NextFloat(2f, 5f) + Main.rand.NextVector2Circular(2f, 2f);
-				Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+				Color sCol = Main.rand.NextBool() ? WeepOctoboltTuning.ElectricViolet : WeepOctoboltTuning.HotLavender;
 				WeepParticles.Spawn<VoidSparkPRT>(Owner.MountedCenter, sparkVel, sCol, 0.85f);
 			}
 

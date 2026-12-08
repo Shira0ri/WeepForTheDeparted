@@ -43,7 +43,10 @@ namespace WeepForTheDeparted.Content.Projectiles
 		public bool SuppressCycleOnKill = false;
 		public bool SyncDissipating = false;
 		public bool AwaitingChainEnd = false;
+		public byte PoseVariant = 0;
 
+		private int collectionPulseTimer = 0;
+		private byte collectionPulseSeq = 0;
 		private int syncDissipateTimer = 0;
 		private const int SyncDissipateDuration = 18;
 		private int syncCrossSlashTimer = 0;
@@ -123,6 +126,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 			WriteRectangle(writer, snapshotLegFrame);
 			writer.Write((byte)Math.Clamp(syncDissipateTimer, 0, SyncDissipateDuration));
 			writer.Write((byte)Math.Clamp(syncCrossSlashTimer, 0, SyncCrossSlashDuration));
+			writer.Write(PoseVariant);
+			writer.Write(collectionPulseSeq);
 			writer.WriteVector(syncCrossSlashStart);
 			writer.WriteVector(syncCrossSlashEnd);
 			writer.WriteVector(syncCrossSlashTargetCenter);
@@ -140,6 +145,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 			float rotation = reader.ReadSingle();
 			Rectangle body = ReadRectangle(reader), legs = ReadRectangle(reader);
 			byte dissipate = reader.ReadByte(), cross = reader.ReadByte();
+			byte poseVar = reader.ReadByte();
+			byte pulseSeq = reader.ReadByte();
 			Vector2 start = reader.ReadFiniteVector(), end = reader.ReadFiniteVector(), target = reader.ReadFiniteVector();
 			byte count = reader.ReadByte();
 			if (count > MaxMarionetteTethersPerClone)
@@ -147,12 +154,18 @@ namespace WeepForTheDeparted.Content.Projectiles
 			replicaTethers.Clear();
 			for (int i = 0; i < count; i++) replicaTethers.Add(WeepNpcRef.Read(reader));
 			if (!accepted || age < 0 || flags > 63 || facing is not (-1 or 1) || gravity is not (-1 or 1)
-				|| !float.IsFinite(rotation) || dissipate > SyncDissipateDuration || cross > SyncCrossSlashDuration)
+				|| !float.IsFinite(rotation) || dissipate > SyncDissipateDuration || cross > SyncCrossSlashDuration || poseVar > 2)
 				return;
 
 			SpawnSequence = sequence;
 			CycleId = cycle;
 			Age = age;
+			PoseVariant = poseVar;
+			if (pulseSeq != collectionPulseSeq)
+			{
+				collectionPulseSeq = pulseSeq;
+				TriggerCollectionPulseLocal();
+			}
 			poseCaptured = (flags & 1) != 0;
 			SuppressCycleOnKill = (flags & 2) != 0;
 			IsMarionetteIndefinite = (flags & 4) != 0;
@@ -188,6 +201,31 @@ namespace WeepForTheDeparted.Content.Projectiles
 		private static Rectangle ReadRectangle(BinaryReader reader) =>
 			new(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
 
+		public void TriggerCollectionPulse()
+		{
+			if (WeepNet.Authority)
+			{
+				collectionPulseSeq++;
+				if (Main.netMode == NetmodeID.Server)
+					Projectile.netUpdate = true;
+			}
+			TriggerCollectionPulseLocal();
+		}
+
+		private void TriggerCollectionPulseLocal()
+		{
+			if (Main.dedServ)
+				return;
+
+			collectionPulseTimer = WeepOctoboltTuning.CloneCollectionPulseTicks;
+			for (int i = 0; i < 6; i++)
+			{
+				Vector2 vel = Main.rand.NextVector2Circular(4.2f, 4.2f);
+				Color col = i % 2 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
+				WeepParticles.Spawn<VoidSparkPRT>(Projectile.Center, vel, col, 0.85f);
+			}
+		}
+
 		public override void AI()
 		{
 			if (Owner == null || !Owner.active || Owner.dead || Owner.ghost)
@@ -206,6 +244,9 @@ namespace WeepForTheDeparted.Content.Projectiles
 			}
 
 			Age++;
+
+			if (collectionPulseTimer > 0)
+				collectionPulseTimer--;
 
 			if (syncCrossSlashTimer > 0)
 				syncCrossSlashTimer--;
@@ -227,12 +268,12 @@ namespace WeepForTheDeparted.Content.Projectiles
 				}
 			}
 
-			// Subtle ambient ethereal Nihility particles
+			// Subtle ambient ethereal Octobolt violet sparks
 			if (!Main.dedServ && Age % 18 == 0)
 			{
 				Vector2 dustPos = Projectile.position + new Vector2(Main.rand.NextFloat(Projectile.width), Main.rand.NextFloat(Projectile.height));
 				Vector2 vel = -Vector2.UnitY * Main.rand.NextFloat(0.4f, 1.0f);
-				Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+				Color col = Main.rand.NextBool() ? WeepOctoboltTuning.ElectricViolet : WeepOctoboltTuning.HotLavender;
 				WeepParticles.Spawn<VoidSparkPRT>(dustPos, vel, col, 0.65f);
 			}
 

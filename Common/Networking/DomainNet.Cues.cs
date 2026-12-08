@@ -51,7 +51,7 @@ namespace WeepForTheDeparted.Common.Networking
 			int value = reader.ReadInt32();
 
 			if (!WeepNet.Complete(reader) || Main.dedServ || caster == null || (caster.NetworkSession != 0 && !caster.MatchesSession(session))
-				|| !WeepNet.Newer(id, lastCue) || cue is < 1 or > 33 || owner != 0 || identity != -1 || type != 0 || generation != 0)
+				|| !WeepNet.Newer(id, lastCue) || cue is < 1 or > 34 || owner != 0 || identity != -1 || type != 0 || generation != 0)
 				return;
 
 			lastCue = id;

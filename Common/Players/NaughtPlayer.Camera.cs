@@ -34,6 +34,7 @@ namespace WeepForTheDeparted.Common.Players
 		private int ultCameraReleaseTicks = 0;
 		private int ultCameraReleaseDuration = 18;
 		private ulong lastUltCameraTick = ulong.MaxValue;
+		private float octoboltShakeIntensity;
 
 		public bool IsUltVisualActive { get; set; }
 		public int ActiveUltProjIndex { get; set; } = -1;
@@ -179,10 +180,24 @@ namespace WeepForTheDeparted.Common.Players
 			lastUltCameraTick = Main.GameUpdateCount;
 		}
 
+		public void AddOctoboltCameraPunch(Vector2 worldOrigin, float baseStrength)
+		{
+			if (Main.dedServ || Player.whoAmI != Main.myPlayer || UltCameraLocked)
+				return;
+
+			float dist = Vector2.Distance(Player.Center, worldOrigin);
+			float taper = 1f - MathHelper.SmoothStep(WeepOctoboltTuning.RiftCameraTaperStartPx, WeepOctoboltTuning.RiftCameraTaperEndPx, dist);
+			if (taper <= 0.01f)
+				return;
+
+			octoboltShakeIntensity = Math.Min(WeepOctoboltTuning.RiftCameraPunchMaxPx, Math.Max(octoboltShakeIntensity, baseStrength * taper));
+		}
+
 		public void ResetUltVisualAndCameraState(bool immediateCamera = true)
 		{
 			IsUltVisualActive = false;
 			ActiveUltProjIndex = -1;
+			octoboltShakeIntensity = 0f;
 			ReleaseUltCamera(immediateCamera);
 		}
 
@@ -217,6 +232,10 @@ namespace WeepForTheDeparted.Common.Players
 					UltCameraZoom = 1f;
 					UltCameraVignetteIntensity = 0f;
 				}
+			}
+			else if (octoboltShakeIntensity > 0.08f && !Main.gamePaused)
+			{
+				Main.screenPosition = ClampScreenPosition(Main.screenPosition + Main.rand.NextVector2Circular(octoboltShakeIntensity, octoboltShakeIntensity));
 			}
 		}
 	}

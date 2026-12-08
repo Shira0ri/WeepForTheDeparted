@@ -9,13 +9,14 @@ namespace WeepForTheDeparted.Common.Visuals
 	/// Client-only offscreen mannequin renderer for Naught shadow clones and 2.5D Ultimate ghosts.
 	/// Preserves the owner's full vanity, armor, accessories, and dyes during a scoped draw pass.
 	/// </summary>
-	public sealed class NihilityAfterimageRenderer : ModSystem
+	public sealed partial class NihilityAfterimageRenderer : ModSystem
 	{
 		private enum GhostPassMode : byte
 		{
 			None = 0,
 			FlatTint = 1,
-			UltProjected = 2
+			UltProjected = 2,
+			OctoboltClone = 3
 		}
 
 		private struct GhostPassState
@@ -23,13 +24,16 @@ namespace WeepForTheDeparted.Common.Visuals
 			public GhostPassMode Mode;
 			public Color FlatTint;
 			public Vector2 TargetScreen;
+			public Vector2 OffsetScreen;
 			public float ScaleX;
 			public float ScaleY;
 			public float LeanShear;
 			public float BodyTilt;
 			public Color InkColor;
+			public Color RimColor;
 			public float TintStrength;
 			public float Alpha;
+			public bool IsRimPass;
 		}
 
 		private static Player mannequin;
@@ -211,6 +215,12 @@ namespace WeepForTheDeparted.Common.Visuals
 					activePass.TintStrength,
 					activePass.Alpha,
 					minOpaqueFloor: 0.75f);
+				return;
+			}
+
+			if (activePass.Mode == GhostPassMode.OctoboltClone)
+			{
+				ApplyOctoboltDrawSet(ref drawInfo);
 				return;
 			}
 

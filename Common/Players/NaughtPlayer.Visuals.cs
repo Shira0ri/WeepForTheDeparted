@@ -125,6 +125,13 @@ namespace WeepForTheDeparted.Common.Players
 					drawPlayer.SetCompositeArmFront(true, frontStretch, frontRotation);
 					drawPlayer.SetCompositeArmBack(true, backStretch, backRotation);
 				}
+				else if (controller is NaughtDash)
+				{
+					float dir = drawPlayer.direction;
+					float g = drawPlayer.gravDir;
+					drawPlayer.SetCompositeArmFront(true, Player.CompositeArmStretchAmount.Full, -dir * 1.35f * g);
+					drawPlayer.SetCompositeArmBack(true, Player.CompositeArmStretchAmount.ThreeQuarters, dir * 0.85f * g);
+				}
 				else if (IsIdleSheathPose(drawPlayer, controller))
 				{
 					float idleRotation = -drawPlayer.direction * 0.28f * drawPlayer.gravDir;
@@ -176,6 +183,13 @@ namespace WeepForTheDeparted.Common.Players
 
 			if (!Main.dedServ && Player.whoAmI == Main.myPlayer && !Main.gamePaused)
 			{
+				if (octoboltShakeIntensity > 0.08f)
+				{
+					octoboltShakeIntensity *= 0.72f;
+					if (octoboltShakeIntensity < 0.08f)
+						octoboltShakeIntensity = 0f;
+				}
+
 				if (UltCameraRecoil.LengthSquared() > 0.01f)
 				{
 					UltCameraRecoil *= 0.80f;

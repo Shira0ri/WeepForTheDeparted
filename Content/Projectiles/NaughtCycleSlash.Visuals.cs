@@ -1,222 +1,96 @@
 using System;
-using ChrysosLib.Rendering;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles
 {
 	public partial class NaughtCycleSlash
 	{
-		private void SpawnSweepSparks()
+		private void SpawnRunnerSparks()
 		{
-			float sweep = EaseOutCubic(timer / (float)SweepFrames);
-			float prevSweep = timer > 1 ? EaseOutCubic((timer - 1) / (float)SweepFrames) : 0f;
-			int count = (sweep - prevSweep) > 0.15f ? 3 : 2;
+			Vector2 worldStart = anchorWorld + startOffset;
+			Vector2 worldEnd = anchorWorld + endOffset;
+			float t = MathHelper.Clamp(timer / (float)RunnerFrames, 0f, 1f);
+			Vector2 pos = Vector2.Lerp(worldStart, worldEnd, t);
+			Vector2 dir = (worldEnd - worldStart).SafeNormalize(Vector2.UnitX);
 
-			float edgeU = MathHelper.Clamp(sweep * 1.05f, 0.06f, 0.94f);
-			Vector2 pos = PointAt(edgeU, timer);
-			Vector2 nextPos = PointAt(MathHelper.Clamp(edgeU + 0.03f, 0f, 1f), timer);
-			Vector2 tangent = (nextPos - pos).SafeNormalize(RollAngle.ToRotationVector2());
-
-			Color sparkCol = Color.Lerp(new Color(175, 55, 255), new Color(230, 165, 255), Escalate);
-			for (int k = 0; k < count; k++)
+			for (int k = 0; k < 2; k++)
 			{
-				Vector2 vel = tangent * Main.rand.NextFloat(3.5f, 8.5f) + Main.rand.NextVector2Circular(1.2f, 1.2f);
-				WeepParticles.Spawn<VoidSparkPRT>(pos, vel, sparkCol, Main.rand.NextFloat(0.65f, 0.95f));
+				Vector2 vel = -dir * Main.rand.NextFloat(2.5f, 5.5f) + Main.rand.NextVector2Circular(1.8f, 1.8f);
+				Color col = k == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
+				WeepParticles.Spawn<VoidSparkPRT>(pos, vel, col, Main.rand.NextFloat(0.65f, 0.90f));
 			}
 		}
-
-		private void ComputeAnimState(int lt, out float sweep, out float erode, out float tailErode, out float colorShift,
-			out float flash, out float opacity, out float frontGlow, out float flowPhase, out float scaleMul,
-			out float rotOffset, out float thickMul)
-		{
-			float lifeT = MathHelper.Clamp(lt / (float)Lifetime, 0f, 1f);
-			float burstT = MathHelper.Clamp(lt / (SweepFrames + 2f), 0f, 1f);
-			scaleMul = MathHelper.Lerp(0.62f, 1f, EaseOutBack(burstT)) + 0.07f * lifeT;
-
-			float followT = MathHelper.Clamp((lt - SweepFrames) / 14f, 0f, 1f);
-			rotOffset = FlipSign * 0.13f * (1f - (1f - followT) * (1f - followT));
-
-			float thickIn = EaseOutCubic(lt / (SweepFrames + 2f));
-			thickMul = MathHelper.Lerp(0.68f, 1.12f, thickIn)
-				* (1f - 0.42f * SmoothStep01((lifeT - 0.45f) / 0.55f));
-
-			float ft = lt - SweepFrames;
-			flash = ft < 0f ? 0f : ft <= 1f ? 1f : MathF.Pow(0.52f, ft - 1f);
-			if (flash < 0.02f) flash = 0f;
-			flash *= (0.55f + 0.28f * Escalate);
-
-			sweep = EaseOutCubic(lt / (float)SweepFrames);
-			erode = SmoothStep01((lt - ErodeStart) / (float)ErodeFrames);
-			tailErode = 0.45f * SmoothStep01((lt - SweepFrames) / (Lifetime * 0.72f));
-			colorShift = MathHelper.Clamp((lt - ColorShiftDelay) / ColorShiftFrames, 0f, 1f);
-			opacity = 0.95f * (1f - MathHelper.Clamp((lt - (Lifetime - 6)) / 6f, 0f, 1f));
-
-			float baseFrontGlow = 2.2f + 0.5f * Escalate;
-			frontGlow = lt <= SweepFrames + 1
-				? baseFrontGlow
-				: baseFrontGlow * MathF.Max(0f, 1f - (lt - SweepFrames - 1) / 5f);
-
-			flowPhase = 0.62f * EaseOutCubic(lt / 15f);
-		}
-
-		private Vector2 PointAt(float uc, int lt)
-		{
-			ComputeAnimState(lt, out _, out _, out _, out _, out _, out _, out _, out _, out float scaleMul, out float rotOffset, out float thickMul);
-			Vector2 ax = (RollAngle + rotOffset).ToRotationVector2();
-			Vector2 ay = new Vector2(-ax.Y, ax.X);
-			float hx = baseHalfX * scaleMul;
-			float hy = baseHalfY * scaleMul;
-
-			float env = MathF.Sin(MathF.Pow(uc, 1.85f) * MathF.PI);
-			float w = thick * thickMul * MathF.Pow(MathF.Max(env, 0.0001f), 0.72f);
-			float rFrac = 0.90f - w * 0.5f;
-			float phi = FlipSign * (uc - 0.5f) * arcSpan;
-			return Projectile.Center + ax * MathF.Cos(phi) * rFrac * hx + ay * MathF.Sin(phi) * rFrac * hy;
-		}
-
-		private static readonly ChrysosVertex2D[] quadScratch = new ChrysosVertex2D[4];
 
 		public override bool PreDraw(ref Color lightColor)
 		{
-			if (!initialized || timer <= 0 || timer >= Lifetime)
+			if (!initialized || timer <= 0 || timer >= lingerDuration || Owner == null || !Owner.active)
 				return false;
 
-			Effect fx = ChrysosShaderLoader.SlashShader?.Value;
-			Texture2D brush = ChrysosShaderLoader.SlashBrush01?.Value;
-			Texture2D noise = ChrysosShaderLoader.RiftNoise?.Value;
-			if (fx == null || brush == null || noise == null)
+			Vector2 worldStart = anchorWorld + startOffset;
+			Vector2 worldEnd = anchorWorld + endOffset;
+			Vector2 span = worldEnd - worldStart;
+			if (span.LengthSquared() < 16f)
 				return false;
 
-			ComputeAnimState(timer, out float sweep, out float erode, out float tailErode, out float colorShift,
-				out float flash, out float opacity, out float frontGlow, out float flowPhase,
-				out float scaleMul, out float rotOffset, out float thickMul);
-
-			if (opacity <= 0.012f)
-				return false;
-
-			SpriteBatch sb = Main.spriteBatch;
-			GraphicsDevice device = Main.graphics.GraphicsDevice;
-
-			var state = ChrysosRenderState.SpriteBatchSnapshot.Capture(sb);
-			sb.End();
-
-			BlendState origBlend = device.BlendState;
-			RasterizerState origRaster = device.RasterizerState;
-			DepthStencilState origDepth = device.DepthStencilState;
-			SamplerState origS0 = device.SamplerStates[0];
-			SamplerState origS1 = device.SamplerStates[1];
-
-			device.BlendState = BlendState.AlphaBlend;
-			device.RasterizerState = RasterizerState.CullNone;
-			device.DepthStencilState = DepthStencilState.None;
-			device.Textures[0] = brush;
-			device.SamplerStates[0] = ChrysosRenderState.LinearWrapUClampV;
-			device.Textures[1] = noise;
-			device.SamplerStates[1] = SamplerState.LinearWrap;
-
-			Matrix projection = Matrix.CreateOrthographicOffCenter(0, Main.screenWidth, Main.screenHeight, 0, -4000f, 4000f);
-			Matrix view = Matrix.CreateTranslation(new Vector3(-Main.screenPosition.X, -Main.screenPosition.Y, 0)) * Main.GameViewMatrix.TransformationMatrix;
-
-			fx.Parameters["uWorldViewProjection"]?.SetValue(view * projection);
-			fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-
-			float escalateT = Escalate * 0.75f;
-			Vector3 colHot = Vector3.Lerp(new Vector3(1.42f, 1.26f, 1.62f), new Vector3(1.72f, 1.52f, 1.90f), escalateT);
-			Vector3 colBright = Vector3.Lerp(new Vector3(0.86f, 0.16f, 1.38f), new Vector3(1.18f, 0.28f, 1.72f), escalateT);
-			Vector3 colDeep = Vector3.Lerp(new Vector3(0.44f, 0.04f, 0.78f), new Vector3(0.68f, 0.10f, 1.10f), escalateT);
-			Vector3 colDark = Vector3.Lerp(new Vector3(0.11f, 0.015f, 0.22f), new Vector3(0.20f, 0.035f, 0.34f), escalateT);
-
-			fx.Parameters["uColHot"]?.SetValue(colHot);
-			fx.Parameters["uColBright"]?.SetValue(colBright);
-			fx.Parameters["uColDeep"]?.SetValue(colDeep);
-			fx.Parameters["uColDark"]?.SetValue(colDark);
-			fx.Parameters["uColBurn"]?.SetValue(new Vector3(1.10f, 0.24f, 0.72f));
-			fx.Parameters["uColGlint"]?.SetValue(colHot);
-
-			fx.Parameters["uMode"]?.SetValue(0f);
-			fx.Parameters["uSweep"]?.SetValue(sweep);
-			fx.Parameters["uErode"]?.SetValue(erode);
-			fx.Parameters["uTailErode"]?.SetValue(tailErode);
-			fx.Parameters["uFlash"]?.SetValue(flash);
-			fx.Parameters["uFlowPhase"]?.SetValue(flowPhase);
-			fx.Parameters["uFlip"]?.SetValue(FlipSign);
-			fx.Parameters["uSeed"]?.SetValue(seed);
-			fx.Parameters["uArcSpan"]?.SetValue(arcSpan);
-			fx.Parameters["uRazorTailWiden"]?.SetValue(0.45f);
-			fx.Parameters["uGlint"]?.SetValue(0f);
-
-			Vector2 axisX = (RollAngle + rotOffset).ToRotationVector2();
-			Vector2 axisY = new Vector2(-axisX.Y, axisX.X);
-			float hx = baseHalfX * scaleMul;
-			float hy = baseHalfY * scaleMul;
-
-			Vector2 worldUp = new Vector2(0f, -1f);
-			Vector2 farDirLocal = new Vector2(
-				Vector2.Dot(worldUp, axisX) / MathF.Max(hx, 1f),
-				Vector2.Dot(worldUp, axisY) / MathF.Max(hy, 1f));
-			if (farDirLocal.LengthSquared() > 1e-8f)
-				farDirLocal.Normalize();
-
-			fx.Parameters["uFarDim"]?.SetValue(0.52f);
-			fx.Parameters["uFarDirLocal"]?.SetValue(farDirLocal);
-
-			quadScratch[0] = new ChrysosVertex2D(Projectile.Center - axisX * hx - axisY * hy, Color.White, new Vector3(0f, 0f, 1f));
-			quadScratch[1] = new ChrysosVertex2D(Projectile.Center + axisX * hx - axisY * hy, Color.White, new Vector3(1f, 0f, 1f));
-			quadScratch[2] = new ChrysosVertex2D(Projectile.Center - axisX * hx + axisY * hy, Color.White, new Vector3(0f, 1f, 1f));
-			quadScratch[3] = new ChrysosVertex2D(Projectile.Center + axisX * hx + axisY * hy, Color.White, new Vector3(1f, 1f, 1f));
-
-			// Far half first (3D dimmed), then near half — each with crimson body + white-hot core layer
-			DrawBladeLayers(device, fx, quadScratch, -1f, opacity, colorShift, frontGlow, thick * thickMul);
-			DrawBladeLayers(device, fx, quadScratch, 1f, opacity, colorShift, frontGlow, thick * thickMul);
-
-			ChrysosRenderState.JanitorAfterPrimitives(device);
-			device.BlendState = origBlend;
-			device.RasterizerState = origRaster;
-			device.DepthStencilState = origDepth;
-			device.SamplerStates[0] = origS0;
-			device.SamplerStates[1] = origS1;
-
-			state.Restore(sb);
-			return false;
-		}
-
-		private static void DrawBladeLayers(
-			GraphicsDevice device,
-			Effect fx,
-			ChrysosVertex2D[] verts,
-			float farSel,
-			float opacity,
-			float colorShift,
-			float frontGlow,
-			float activeThick)
-		{
-			fx.Parameters["uFarSel"]?.SetValue(farSel);
-
-			// 1. Primary crimson slash band
-			fx.Parameters["uColorShift"]?.SetValue(colorShift);
-			fx.Parameters["uOpacity"]?.SetValue(opacity);
-			fx.Parameters["uThick"]?.SetValue(activeThick);
-			fx.Parameters["uFrontGlow"]?.SetValue(frontGlow);
-			DrawQuad(device, fx, verts);
-
-			// 2. Thin white-hot razor core layer
-			fx.Parameters["uColorShift"]?.SetValue(0f);
-			fx.Parameters["uOpacity"]?.SetValue(opacity * 0.92f);
-			fx.Parameters["uThick"]?.SetValue(activeThick * 0.42f);
-			fx.Parameters["uFrontGlow"]?.SetValue(frontGlow * 1.25f);
-			DrawQuad(device, fx, verts);
-		}
-
-		private static void DrawQuad(GraphicsDevice device, Effect fx, ChrysosVertex2D[] verts)
-		{
-			foreach (EffectPass pass in fx.CurrentTechnique.Passes)
+			// 1. Streaking luminous violet phantom runner zipping along the cut vector (F57-F65)
+			if (timer <= RunnerFrames)
 			{
-				pass.Apply();
-				device.DrawUserPrimitives(PrimitiveType.TriangleStrip, verts, 0, 2);
+				float runT = ChrysosEasing.QuadOut(MathHelper.Clamp(timer / (float)RunnerFrames, 0f, 1f));
+				Vector2 runnerPos = Vector2.Lerp(worldStart, worldEnd, runT);
+				int dirSign = span.X >= 0f ? 1 : -1;
+				float runAlpha = (1f - 0.35f * runT) * 0.85f;
+				float g = Owner.gravDir >= 0f ? 1f : -1f;
+
+				NihilityAfterimageRenderer.SyncAppearance(Owner);
+				OctoboltClonePosePreset pose = WeepOctoboltTuning.GetClonePose(2, dirSign, g);
+				Rectangle bodyFrame = new(0, pose.BodyFrameIndex * 56, 40, 56);
+				Rectangle legFrame = new(0, pose.LegFrameIndex * 56, 40, 56);
+				var frontArm = new Player.CompositeArmData(true, pose.FrontArmStretch, pose.FrontArmRot);
+				var backArm = new Player.CompositeArmData(true, pose.BackArmStretch, pose.BackArmRot);
+
+				NihilityAfterimageRenderer.RenderOctoboltClone(
+					Owner, runnerPos, dirSign, g,
+					bodyFrame, legFrame, frontArm, backArm,
+					leanShear: dirSign * 0.42f, bodyTilt: dirSign * 0.24f,
+					scaleX: 1.24f, scaleY: 0.88f,
+					WeepOctoboltTuning.CloneBodyInk, WeepOctoboltTuning.HotLavender,
+					bodyAlpha: runAlpha * 0.65f, rimAlpha: runAlpha, rimOffsetPx: 2.8f);
 			}
+
+			// 2. Persistent razor laser-cut line + final collector spin ring (F57-F67)
+			var scope = OctoboltVfxRenderer.PassScope.Begin();
+			if (!scope.IsValid)
+				return false;
+
+			try
+			{
+				float fadeStart = Math.Max(1f, lingerDuration - 6f);
+				float fadeProgress = MathHelper.Clamp((timer - fadeStart) / 6f, 0f, 1f);
+				float flash = MathF.Max(0f, 1f - timer / 5f);
+				float halfWidth = WeepOctoboltTuning.CollectorBeamHalfWidth * (1f + 0.25f * Escalate);
+				float opacity = 0.96f * (1f - fadeProgress);
+
+				scope.DrawRazorBeam(worldStart, worldEnd, halfWidth, fadeProgress, flash, opacity, seed);
+
+				if (isFinalCollectorPass && timer <= 18)
+				{
+					float ringProg = MathHelper.Clamp(timer / 18f, 0f, 1f);
+					float ringAngle = span.ToRotation() + ringProg * MathHelper.Pi * 1.15f;
+					float ringRadius = WeepOctoboltTuning.CollectorSpinRingRadius * (0.78f + 0.34f * ChrysosEasing.QuadOut(ringProg));
+					scope.DrawCrescentArc(anchorWorld, ringRadius, ringAngle, 3.65f, 0.34f, 1f, ringProg, flash, 1f - ringProg * 0.85f, seed + 0.37f);
+				}
+			}
+			finally
+			{
+				scope.End();
+			}
+
+			return false;
 		}
 	}
 }

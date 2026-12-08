@@ -55,10 +55,13 @@ internal static partial class AcheronLedgerBuilder
                     string recastWin = AcheronCharmsCatalog.FormatSeconds(b.DashRecastWindowTicks);
                     string fuseSec = AcheronCharmsCatalog.FormatSeconds(b.CloneExpiryDelayTicks);
                     string cdSec = AcheronCharmsCatalog.FormatSeconds(b.DashCooldownTicks);
+                    int splashPct = AcheronCharmsCatalog.ToPercent(b.OctoboltRiftSplashRatio);
+                    int fullTotalPct = AcheronCharmsCatalog.ToPercent(4f * b.CycleSlashDamageMult);
+                    int e5TotalPct = AcheronCharmsCatalog.ToPercent(4f * b.E5CycleSlashDamageMult);
                     return
                         $"Blink forward ({RT.Num($"{b.DashMinDistPx / 16f:0.0}-{b.DashMaxDistPx / 16f:0.0} tiles")}) up to {RT.Num(b.DashMaxCharges.ToString())} times ({RT.Num("0.25s")} recast CD, {RT.Num($"{recastWin}s")} window, {RT.Num($"{cdSec}s")} CD from last charge).\n\n" +
                         $"Each dash slices enemies along your path ({RT.Num($"{d1}%/{d2}%/{d3}%")} True Melee DMG) and leaves a {RT.Keyword("Shadow Clone")}. " +
-                        $"{RT.Num($"{fuseSec}s")} after the 3rd charge or recast expiry, clones fire {RT.Num("1/2/4")} {RT.Keyword("Cycle Slashes")} ({RT.Num($"{cyclePct}%")} DMG, {RT.Num($"{e5Pct}%")} at E5) and grant {RT.Num("+1 Slashed Dream")} & {RT.Num("+1 Crimson Knot")}.";
+                        $"{RT.Num($"{fuseSec}s")} after the 3rd charge or recast expiry, clones chain {RT.Num("1/2/3")} converging cuts ({RT.Num("30%")}) into an {RT.Keyword("Octobolt Cross-Rift")} ({RT.Num("70%")} primary, {RT.Num($"{splashPct}%")} Blast AoE; {RT.Num($"{fullTotalPct}%")} total at 3 clones, {RT.Num($"{e5TotalPct}%")} at E5) and grant {RT.Num("+1 Slashed Dream")} & {RT.Num("+1 Crimson Knot")}.";
                 },
                 GetLiveStatus = static p =>
                 {
@@ -215,7 +218,7 @@ internal static partial class AcheronLedgerBuilder
                     NaughtBalanceProfile b = WeepBalance.Active;
                     return
                         $"{RT.Keyword("Stygian Resurge")} damage increased to {RT.Num($"{b.E5ResurgeBaseMult:0.00}x")} (+{RT.Num($"{b.E5ResurgeKnotMult:0.00}x")} per knot). " +
-                        $"{RT.Keyword("Overflow Dream")} cap raised to {RT.Num("5")}; Clone Cycle slashes deal {RT.Num($"{AcheronCharmsCatalog.ToPercent(b.E5CycleSlashDamageMult)}%")} damage.\n\n" +
+                        $"{RT.Keyword("Overflow Dream")} cap raised to {RT.Num("5")}; Clone Cycle unit scaling raised to {RT.Num($"{AcheronCharmsCatalog.ToPercent(b.E5CycleSlashDamageMult)}%")} ({RT.Num($"{AcheronCharmsCatalog.ToPercent(4f * b.E5CycleSlashDamageMult)}%")} at 3 clones).\n\n" +
                         RT.Muted("\"The spider lily withers, petals falling like rain, leaving quietude.\"");
                 }
             },
@@ -231,7 +234,7 @@ internal static partial class AcheronLedgerBuilder
                     int scalePct = AcheronCharmsCatalog.ToPercent(b.KarmaSeverE6Scale);
                     float bypassPct = b.KarmaSeverBossDrPeel * b.KarmaSeverE6Scale * 100f;
                     return
-                        $"Odachi combos, Clone Cycle slashes, and EX waves inherit {RT.Keyword("Ultimate")} status (full E4 {RT.Num("+8%")}, {RT.Num($"{scalePct}%")} Severance scaling: {RT.Num($"{bypassPct:0.#}%")} DR bypass / defense pierce). Base Clone Cycle volley gains {RT.Num("+1 slash")}.\n\n" +
+                        $"Odachi combos, Clone Cycle slashes, and EX waves inherit {RT.Keyword("Ultimate")} status (full E4 {RT.Num("+8%")}, {RT.Num($"{scalePct}%")} Severance scaling: {RT.Num($"{bypassPct:0.#}%")} DR bypass / defense pierce). Clone Cycle adds {RT.Num("+1 converging cut")} before the Cross-Rift.\n\n" +
                         RT.Muted("\"From the severance of thought, all is void. I sever all karma; my name is Acheron.\"");
                 }
             },

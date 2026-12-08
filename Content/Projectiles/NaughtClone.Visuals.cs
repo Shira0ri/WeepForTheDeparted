@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.UI.NihilityLedger;
@@ -32,10 +33,8 @@ namespace WeepForTheDeparted.Content.Projectiles
 				? 1f - ChrysosEasing.QuadIn(MathHelper.Clamp(syncDissipateTimer / (float)SyncDissipateDuration, 0f, 1f))
 				: (naughtPlayer != null && naughtPlayer.IsInUltimate ? 1f : ChrysosEasing.QuadOut(MathHelper.Clamp(Projectile.timeLeft / 35f, 0f, 1f)));
 
-			// Translucent ethereal phantom opacity (approx 40% base)
-			float opacity = fadeIn * fadeOut * 0.42f;
-
-			if (opacity <= 0.01f)
+			float visibility = fadeIn * fadeOut;
+			if (visibility <= 0.01f)
 				return false;
 
 			if (naughtPlayer != null)
@@ -68,19 +67,63 @@ namespace WeepForTheDeparted.Content.Projectiles
 			}
 
 			Vector2 drawPos = Projectile.position + snapshotDrawOffset;
+			Vector2 cloneWorldCenter = drawPos + Owner.Size * 0.5f;
+			float pulseT = collectionPulseTimer > 0
+				? MathHelper.Clamp(collectionPulseTimer / (float)WeepOctoboltTuning.CloneCollectionPulseTicks, 0f, 1f)
+				: 0f;
 
 			NihilityAfterimageRenderer.SyncAppearance(Owner);
 
-			// Single-pass translucent phantom render preserving armor and vanity
-			Color phantomTint = new Color(190, 140, 255, (byte)(255 * opacity));
-			NihilityAfterimageRenderer.RenderClone(drawPos, phantomTint, snapshotDirection,
-				snapshotBodyFrame, snapshotLegFrame, snapshotFullRotation,
-				snapshotFullRotationOrigin, snapshotGravDir);
+			OctoboltClonePosePreset pose = WeepOctoboltTuning.GetClonePose(PoseVariant, snapshotDirection, snapshotGravDir);
+			Rectangle bodyFrame = new(0, pose.BodyFrameIndex * Math.Max(1, snapshotBodyFrame.Height), Math.Max(40, snapshotBodyFrame.Width), Math.Max(56, snapshotBodyFrame.Height));
+			Rectangle legFrame = new(0, pose.LegFrameIndex * Math.Max(1, snapshotLegFrame.Height), Math.Max(40, snapshotLegFrame.Width), Math.Max(56, snapshotLegFrame.Height));
+			var frontArm = new Player.CompositeArmData(true, pose.FrontArmStretch, pose.FrontArmRot);
+			var backArm = new Player.CompositeArmData(true, pose.BackArmStretch, pose.BackArmRot);
 
-			// Draw sheathed scabbard properly resting at the player's waist/hip
-			DrawSheathAtHip(opacity);
+			float bodyAlpha = Math.Min(0.95f, visibility * (WeepOctoboltTuning.CloneBodyAlpha + 0.28f * pulseT));
+			float rimAlpha = Math.Min(1f, visibility * (WeepOctoboltTuning.CloneRimAlpha + 0.35f * pulseT));
+			float rimOffset = WeepOctoboltTuning.CloneRimOffsetPx + 1.4f * pulseT;
+			Color rimColor = Color.Lerp(WeepOctoboltTuning.CloneRimColor, Color.White, pulseT * 0.65f);
+
+			NihilityAfterimageRenderer.RenderOctoboltClone(
+				Owner, cloneWorldCenter, snapshotDirection, snapshotGravDir,
+				bodyFrame, legFrame, frontArm, backArm,
+				pose.LeanShear, pose.BodyTilt, pose.ScaleX, pose.ScaleY,
+				WeepOctoboltTuning.CloneBodyInk, rimColor,
+				bodyAlpha, rimAlpha, rimOffset);
+
+			DrawOctoboltCrescentRibbons(cloneWorldCenter, in pose, visibility, pulseT);
+
+			// Draw sheathed scabbard tinted to electric lavender-indigo matching silhouette
+			DrawSheathAtHip(visibility * 0.55f);
 
 			return false;
+		}
+
+		private void DrawOctoboltCrescentRibbons(Vector2 cloneCenter, in OctoboltClonePosePreset pose, float visibility, float pulseT)
+		{
+			var scope = OctoboltVfxRenderer.PassScope.Begin();
+			if (!scope.IsValid)
+				return;
+
+			try
+			{
+				float seed = (Projectile.identity % 19) * 0.17f;
+				float sway = MathF.Sin(Age * 0.08f + seed * 6.28f) * 0.16f;
+				float angle = pose.CrescentAngleOffset + sway;
+				float radius = pose.CrescentRadius * (1f + 0.18f * pulseT);
+				float flash = 0.25f + 0.85f * pulseT;
+				float opacity = visibility * (0.76f + 0.24f * pulseT);
+
+				scope.DrawCrescentArc(cloneCenter, radius, angle, 2.35f, WeepOctoboltTuning.CloneHoverCrescentWidth,
+					snapshotDirection, progress: 0.18f, flash: flash, opacity: opacity, seed: seed);
+				scope.DrawCrescentArc(cloneCenter, radius * 0.82f, angle + MathHelper.Pi * 0.88f, 1.75f, WeepOctoboltTuning.CloneHoverCrescentWidth * 0.78f,
+					-snapshotDirection, progress: 0.26f, flash: flash * 0.8f, opacity: opacity * 0.72f, seed: seed + 0.43f);
+			}
+			finally
+			{
+				scope.End();
+			}
 		}
 
 		private static void DrawPuppetString(Vector2 startScreen, Vector2 endScreen, float worldDist, int tetherStack, float visibility, int stringIndex)
@@ -203,7 +246,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				rotation = -rotation;
 			}
 
-			Color sheathGhostColor = new Color(195, 140, 255, (byte)(255 * opacity)) * 0.85f;
+			Color sheathGhostColor = new Color(150, 105, 240, (byte)(255 * opacity)) * 0.85f;
 			Main.EntitySpriteDraw(sheathTex, hipPos, null, sheathGhostColor, rotation, origin, 0.38f, effects, 0);
 		}
 

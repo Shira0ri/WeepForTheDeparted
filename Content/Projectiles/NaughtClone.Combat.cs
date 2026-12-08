@@ -101,20 +101,22 @@ namespace WeepForTheDeparted.Content.Projectiles
 					?.Configure(20, burstTint);
 			}
 
-			// Ethereal purple dispersion sparks and red petals
+			// Ethereal Octobolt violet dispersion sparks (keep crimson petals strictly for SyncDissipating)
 			int sparkCount = hasCrucible ? 12 : 8;
 			for (int i = 0; i < sparkCount; i++)
 			{
 				Vector2 vel = Main.rand.NextVector2Circular(hasCrucible ? 4.8f : 3.5f, hasCrucible ? 4.8f : 3.5f);
-				Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+				Color col = Main.rand.NextBool() ? WeepOctoboltTuning.ElectricViolet : WeepOctoboltTuning.HotLavender;
 				WeepParticles.Spawn<VoidSparkPRT>(Projectile.Center, vel, col, hasCrucible ? 0.95f : 0.85f);
 			}
 
-			int petalCount = SyncDissipating ? 9 : 3;
-			for (int p = 0; p < petalCount; p++)
+			if (SyncDissipating)
 			{
-				Vector2 pVel = Main.rand.NextVector2Circular(SyncDissipating ? 3.6f : 2f, SyncDissipating ? 3.6f : 2f) - Vector2.UnitY * 1.0f;
-				WeepParticles.Spawn<CrimsonPetalPRT>(Projectile.Center, pVel, new Color(245, 30, 55, 220), SyncDissipating ? 0.90f : 0.75f);
+				for (int p = 0; p < 9; p++)
+				{
+					Vector2 pVel = Main.rand.NextVector2Circular(3.6f, 3.6f) - Vector2.UnitY * 1.0f;
+					WeepParticles.Spawn<CrimsonPetalPRT>(Projectile.Center, pVel, new Color(245, 30, 55, 220), 0.90f);
+				}
 			}
 		}
 

@@ -1,23 +1,24 @@
-using System.IO;
 using System;
+using System.IO;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
-using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles
 {
 	public class NaughtDashTrail : WeepProjectile
 	{
-		public const int TrailLifetime = 22;
+		public const int TrailLifetime = WeepOctoboltTuning.DashTrailLifetime;
 
 		public override string Texture => "ChrysosLib/Assets/Textures/NoiseSoft01";
 
 		private Vector2 startPos;
 		private Vector2 endPos;
+		private byte chargeIndex;
 		private bool initialized = false;
 
 		public override void SetDefaults()
@@ -32,10 +33,11 @@ namespace WeepForTheDeparted.Content.Projectiles
 			Projectile.timeLeft = TrailLifetime;
 		}
 
-		public void InitTrail(Vector2 start, Vector2 end)
+		public void InitTrail(Vector2 start, Vector2 end, byte charge = 0)
 		{
 			startPos = start;
 			endPos = end;
+			chargeIndex = (byte)(charge % 3);
 			Projectile.Center = (start + end) * 0.5f;
 			initialized = true;
 		}
@@ -44,35 +46,28 @@ namespace WeepForTheDeparted.Content.Projectiles
 		{
 			writer.WriteVector(startPos);
 			writer.WriteVector(endPos);
+			writer.Write(chargeIndex);
 		}
 
 		internal override void ReadState(BinaryReader reader, bool accepted)
 		{
 			Vector2 start = reader.ReadFiniteVector(), end = reader.ReadFiniteVector();
-			if (accepted)
-				InitTrail(start, end);
+			byte charge = reader.ReadByte();
+			if (accepted && charge <= 2)
+				InitTrail(start, end, charge);
 		}
 
 		public override void AI()
 		{
-			// Ambient spatial particles along the ribbon
 			if (!Main.dedServ && Main.rand.NextBool(2) && initialized)
 			{
 				float f = Main.rand.NextFloat();
 				Vector2 p = Vector2.Lerp(startPos, endPos, f) + Main.rand.NextVector2Circular(8f, 8f);
 				Vector2 vel = -Vector2.UnitY * Main.rand.NextFloat(0.5f, 1.5f) + Main.rand.NextVector2Circular(1f, 1f);
-				Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+				Color col = Main.rand.NextBool() ? WeepOctoboltTuning.ElectricViolet : WeepOctoboltTuning.HotLavender;
 				WeepParticles.Spawn<VoidSparkPRT>(p, vel, col, 0.75f);
 			}
 		}
-
-		private static readonly ChrysosTrailPalette VioletTrailPalette = new(
-			Hot: new Color(255, 242, 255),
-			Bright: new Color(217, 51, 255),
-			Deep: new Color(107, 5, 166),
-			Dark: new Color(20, 3, 36),
-			Burn: new Color(255, 112, 51),
-			Glint: new Color(255, 242, 255));
 
 		public override bool PreDraw(ref Color lightColor)
 		{
@@ -80,41 +75,87 @@ namespace WeepForTheDeparted.Content.Projectiles
 				return false;
 
 			Vector2 diff = endPos - startPos;
-			if (diff.LengthSquared() < 64f)
+			float lenSq = diff.LengthSquared();
+			if (lenSq < 64f)
 				return false;
 
-			float progress = 1f - (Projectile.timeLeft / (float)TrailLifetime);
+			int age = TrailLifetime - Projectile.timeLeft;
+			float progress = MathHelper.Clamp(age / (float)TrailLifetime, 0f, 1f);
 			float opacity = MathHelper.Clamp(Projectile.timeLeft / (float)TrailLifetime, 0f, 1f);
+			float flash = MathHelper.Clamp(1f - progress * 2.6f, 0f, 1f);
+			float seed = (Projectile.identity % 17) * 0.17f + chargeIndex * 0.31f;
 
-			SpriteBatch sb = Main.spriteBatch;
-			var state = ChrysosRenderState.SpriteBatchSnapshot.Capture(sb);
-			sb.End();
+			float len = MathF.Sqrt(lenSq);
+			Vector2 dir = diff / len;
+			Vector2 perp = new(-dir.Y, dir.X);
+			float angle = dir.ToRotation();
+			float echoSign = chargeIndex == 1 ? -1f : 1f;
 
-			Span<Vector2> spine = stackalloc Vector2[2];
-			spine[0] = startPos;
-			spine[1] = endPos;
+			var scope = OctoboltVfxRenderer.PassScope.Begin();
+			if (!scope.IsValid)
+				return false;
 
-			ChrysosFlowParams flowParams = new()
+			try
 			{
-				HalfWidth = 32f,
-				SmoothSubdivisions = 1,
-				Opacity = opacity * 0.95f,
-				Retract = MathHelper.Clamp(progress * 1.25f, 0f, 1f),
-				NoiseTileLength = 260f,
-				Seed = Projectile.identity % 10,
-				FlowMul = 1.5f,
-				TearAmp = 0.45f,
-				HeadBoost = 1.0f,
-				Flash = MathHelper.Clamp(1f - progress * 3f, 0f, 1f),
-				Glint = 0f,
-				Palette = VioletTrailPalette,
+				// 1. 4-point tsuba cross-star glint at dash origin (F31-F33)
+				if (age <= WeepOctoboltTuning.StarGlintDuration)
+				{
+					float starProg = MathHelper.Clamp(age / (float)WeepOctoboltTuning.StarGlintDuration, 0f, 1f);
+					scope.DrawStarGlint(startPos, WeepOctoboltTuning.StarGlintHalfSize, angle + 0.15f * chargeIndex, starProg, 1f, seed);
+				}
+
+				// 2. Primary razor laser-slash dash beam (F34-F36)
+				scope.DrawRazorBeam(startPos - dir * 18f, endPos + dir * 24f, WeepOctoboltTuning.DashBeamHalfWidth, progress, flash, opacity, seed);
+
+				// 3. Angular zig-zag echo lines (F36-F37)
+				Vector2 mid = Vector2.Lerp(startPos, endPos, 0.45f) + perp * (echoSign * 18f);
+				Vector2 echoEndA = mid + dir.RotatedBy(echoSign * 0.34f) * (len * 0.62f);
+				Vector2 echoStartB = Vector2.Lerp(startPos, endPos, 0.25f) - perp * (echoSign * 14f);
+				Vector2 echoEndB = echoStartB + dir.RotatedBy(-echoSign * 0.28f) * (len * 0.54f);
+				scope.DrawRazorBeam(mid - dir * 20f, echoEndA, WeepOctoboltTuning.DashEchoHalfWidth, progress * 1.15f, flash * 0.8f, opacity * 0.82f, seed + 0.23f);
+				scope.DrawRazorBeam(echoStartB, echoEndB, WeepOctoboltTuning.DashEchoHalfWidth * 0.85f, progress * 1.25f, flash * 0.6f, opacity * 0.65f, seed + 0.51f);
+
+				// 4. Curved arrival energy crescent at destination (F38-F41)
+				scope.DrawCrescentArc(endPos, WeepOctoboltTuning.DashArrivalCrescentRadius, angle, 2.45f, 0.36f, echoSign, progress, flash * 0.85f, opacity * 0.90f, seed + 0.11f);
+
+				// 5. Crackling electric-violet lightning along the dash path
+				DrawDashLightning(startPos, endPos, dir, perp, opacity, flash, age);
+			}
+			finally
+			{
+				scope.End();
+			}
+
+			return false;
+		}
+
+		private void DrawDashLightning(Vector2 start, Vector2 end, Vector2 dir, Vector2 perp, float opacity, float flash, int age)
+		{
+			Span<Vector2> pts = stackalloc Vector2[6];
+			int jitterStep = age / 3;
+			float amp = 16f * (0.45f + 0.55f * opacity);
+			for (int i = 0; i < pts.Length; i++)
+			{
+				float t = i / (float)(pts.Length - 1);
+				float edgeGate = MathF.Sin(t * MathHelper.Pi);
+				float hash = MathF.Sin((Projectile.identity * 13.7f + i * 5.3f + jitterStep * 7.1f)) * amp * edgeGate;
+				pts[i] = Vector2.Lerp(start, end, t) + perp * hash;
+			}
+
+			ChrysosLightningParams lp = new()
+			{
+				HalfWidth = WeepOctoboltTuning.DashLightningHalfWidth,
+				Opacity = opacity * 0.92f,
+				Flash = flash,
+				Seed = (Projectile.identity % 23) * 0.13f + jitterStep * 0.29f,
+				CoreWidth = 0.28f,
+				CrackAmp = 0.55f,
+				DarkEdge = 0.35f,
+				TaperEnds = 0.35f,
+				Palette = WeepOctoboltTuning.OctoboltLightningPalette,
 				NoiseTexture = ChrysosShaderLoader.NoiseSoft01?.Value
 			};
-
-			ChrysosTrailRenderer.DrawFlow(spine, in flowParams);
-
-			state.Restore(sb);
-			return false;
+			ChrysosTrailRenderer.DrawLightning(pts, in lp);
 		}
 	}
 }

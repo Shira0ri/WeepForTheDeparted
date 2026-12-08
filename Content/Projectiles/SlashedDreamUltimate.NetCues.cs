@@ -100,6 +100,12 @@ namespace WeepForTheDeparted.Content.Projectiles
 					SoundEngine.PlaySound(variant == 0 ? WeepSound.KatanaA : variant == 1 ? WeepSound.KatanaB : SoundID.Item29,
 						position);
 					break;
+				case 34:
+					SoundEngine.PlaySound(WeepSound.KatanaHitB with { Pitch = -0.10f + 0.06f * variant, Volume = 0.85f }, position);
+					SoundEngine.PlaySound(SoundID.Item122 with { Pitch = 0.25f, Volume = 0.70f }, position);
+					if (variant >= 3)
+						SoundEngine.PlaySound(SoundID.Thunder with { Pitch = 0.45f, Volume = 0.35f }, position);
+					break;
 			}
 		}
 

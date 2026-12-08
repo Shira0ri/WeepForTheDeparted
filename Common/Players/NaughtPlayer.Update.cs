@@ -267,14 +267,7 @@ namespace WeepForTheDeparted.Common.Players
 				return;
 			}
 
-			if (pendingCycleSlashes > 0 && !NihilityTimeStopSystem.IsFrozen)
-			{
-				if (cycleSlashCooldown > 0)
-					cycleSlashCooldown--;
-
-				if (cycleSlashCooldown <= 0)
-					TryDispatchNextCycleSlash();
-			}
+			UpdatePendingCycleVolley();
 
 			if (pendingThunderBolts > 0 && !NihilityTimeStopSystem.IsFrozen)
 			{

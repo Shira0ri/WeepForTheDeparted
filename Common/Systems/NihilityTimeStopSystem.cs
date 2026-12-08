@@ -81,6 +81,7 @@ namespace WeepForTheDeparted.Common.Systems
 				ModContent.ProjectileType<NaughtDash>(),
 				ModContent.ProjectileType<NaughtDashTrail>(),
 				ModContent.ProjectileType<NaughtClone>(),
+				ModContent.ProjectileType<OctoboltCrossRift>(),
 				ModContent.ProjectileType<CrimsonKnotTransferBeam>(),
 				ModContent.ProjectileType<MirageWeftThread>(),
 				ModContent.ProjectileType<BloodLotusShockwave>()

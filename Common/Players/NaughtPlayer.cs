@@ -191,14 +191,7 @@ namespace WeepForTheDeparted.Common.Players
 		public const int CycleSlashIntervalTicks = 4;
 
 		public int LastCloneCycleFrame = -1;
-
-		private int pendingCycleSlashes = 0;
-		private int totalCycleSlashes = 0;
-		private int issuedCycleSlashes = 0;
-		private int cycleSlashCooldown = 0;
-		private int cycleSlashTargetWhoAmI = -1;
 		private float lastCycleSlashAngle = -999f;
-		private int cycleSlashFlip = 1;
 
 		public override void SaveData(TagCompound tag)
 		{

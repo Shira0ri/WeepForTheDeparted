@@ -140,7 +140,8 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 				"  4. Overhead Helm Splitter (Finisher Cleave)\n" +
 				"[Right-Click]: Flash Step Dash (3 Charges)\n" +
 				"  Slices enemies along your path (0.75x/1.00x/1.35x) and leaves Shadow Clones.\n" +
-				"  2s after spending all 3 charges or the 5.25s recast window, clones fire 1/2/4 Cycle Slashes.")
+				"  2s after spending all 3 charges or the 5.25s recast window, clones chain 1/2/3 converging cuts (30%)\n" +
+				"  into an Octobolt Cross-Rift detonation (70% primary, 50% Blast AoE).")
 			{
 				OverrideColor = new Color(185, 125, 255)
 			};

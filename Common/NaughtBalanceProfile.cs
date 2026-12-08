@@ -36,6 +36,8 @@ namespace WeepForTheDeparted.Common
 		public int AlliedDebuffCooldownTicks { get; init; }
 		public float CycleSlashDamageMult { get; init; }
 		public float E5CycleSlashDamageMult { get; init; }
+		public float OctoboltRiftSplashRatio { get; init; }
+		public ImmutableArray<float> OctoboltRiftRadiiPx { get; init; }
 		public float RainbladeBaseMult { get; init; }
 		public float RainbladeKnotMult { get; init; }
 		public float ResurgeBaseMult { get; init; }

@@ -142,7 +142,7 @@ internal static class AcheronCharmsCatalog
                     $"Gain +{p.RedOniMilestoneDream} Slashed Dream each time a boss crosses 75%, 50%, and 25% HP.";
 
             case "NamelessDecoy":
-                return $"Each expiring shadow clone adds +1 extra cycle slash (up to +{p.NamelessDecoyBonusSlashCap} bonus, {ToPercent(p.CycleSlashDamageMult)}% True Melee DMG; basekit: 1/2/4) and grants +1 bonus Crimson Knot per cycle.";
+                return $"Each expiring shadow clone adds +1 extra converging cut before the Cross-Rift (up to +{p.NamelessDecoyBonusSlashCap} bonus, {ToPercent(p.CycleSlashDamageMult)}% True Melee DMG each) and grants +1 bonus Crimson Knot per cycle.";
 
             case "FleetingStep":
             {
