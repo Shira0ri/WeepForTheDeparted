@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -92,10 +93,10 @@ namespace WeepForTheDeparted.Common.Networking
 			if (field == null || !caster.MatchesSession(field.Session))
 				fields[slot] = field = new Field { Session = caster.NetworkSession };
 
-			if (field.IsPartial || field.Phase == 3)
+			if ((field.IsPartial || field.Phase == 3) && !ChrysosDebug.BypassActiveLocks)
 				return;
 
-			if (field.Phase is 1 or 2)
+			if (field.Phase is 1 or 2 && !field.IsPartial)
 			{
 				field.StartRadius = field.Radius;
 				field.Phase = 3;
@@ -104,7 +105,7 @@ namespace WeepForTheDeparted.Common.Networking
 			}
 			else
 			{
-				if (caster.DomainCooldown > 0)
+				if (caster.DomainCooldown > 0 && !ChrysosDebug.NoAbilityCooldowns)
 					return;
 
 				field.IsPartial = false;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
@@ -265,7 +266,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (naughtPlayer == null || !WeepNet.Authority || !naughtPlayer.HasFleetingStep)
 				return;
 
-			if (fleetingStepTriggeredThisDash || naughtPlayer.FleetingStepDreamCooldown > 0)
+			if (fleetingStepTriggeredThisDash || (!ChrysosDebug.NoPassiveCooldowns && naughtPlayer.FleetingStepDreamCooldown > 0))
 				return;
 
 			Vector2 halfSize = Owner.Size * 0.5f;
@@ -303,7 +304,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 				var profile = WeepBalance.Active;
 				fleetingStepTriggeredThisDash = true;
 				naughtPlayer.AddSlashedDream(1);
-				naughtPlayer.FleetingStepDreamCooldown = profile.FleetingStepCooldownTicks;
+				naughtPlayer.FleetingStepDreamCooldown = ChrysosDebug.PassiveCooldown(profile.FleetingStepCooldownTicks);
 				naughtPlayer.FleetingStepSlowTimer = profile.FleetingStepSlowTicks;
 				Common.GlobalProjectiles.FleetingStepSystem.WindowStarted();
 

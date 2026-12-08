@@ -39,21 +39,24 @@ namespace WeepForTheDeparted.Common.Players
 
 			if (Main.netMode == NetmodeID.Server)
 			{
-				if (!IsInUltimate)
+				if (!IsInUltimate || ChrysosDebug.BypassActiveLocks)
 					DomainNet.Toggle(this);
 				return;
 			}
 
-			if (NihilityDomainSystem.IsDomainActive)
+			if (NihilityDomainSystem.IsDomainActive && !NihilityDomainSystem.IsPartialDomain && !NihilityDomainSystem.DomainClosingActive)
 			{
-				if (IsInUltimate || NihilityDomainSystem.IsPartialDomain || NihilityDomainSystem.DomainClosingActive)
+				if (IsInUltimate && !ChrysosDebug.BypassActiveLocks)
 					return;
 
 				NihilityDomainSystem.StartDomainClosing(Player.Center);
 			}
 			else
 			{
-				if (DomainCooldown > 0)
+				if (NihilityDomainSystem.IsDomainActive && !ChrysosDebug.BypassActiveLocks)
+					return;
+
+				if (DomainCooldown > 0 && !ChrysosDebug.NoAbilityCooldowns)
 					return;
 
 				DomainHoldTimer = WeepBalance.Active.DomainHoldDurationTicks;
@@ -112,7 +115,7 @@ namespace WeepForTheDeparted.Common.Players
 			}
 
 			domainEchoDamage.Clear();
-			DomainCooldown = WeepBalance.Active.DomainCooldownTicks;
+			DomainCooldown = ChrysosDebug.AbilityCooldown(WeepBalance.Active.DomainCooldownTicks);
 			DomainHoldTimer = 0;
 
 			if (echoedAny)

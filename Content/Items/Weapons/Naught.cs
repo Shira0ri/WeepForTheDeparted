@@ -43,7 +43,7 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 
 		public override bool CanUseItem(Player player)
 		{
-			if (player.GetModPlayer<NaughtPlayer>().IsInUltimate)
+			if (!ChrysosDebug.BypassActiveLocks && player.GetModPlayer<NaughtPlayer>().IsInUltimate)
 				return false;
 
 			if (player.altFunctionUse == 2)
@@ -52,8 +52,9 @@ namespace WeepForTheDeparted.Content.Items.Weapons
 				return naughtPlayer.CanCastFlashStep();
 			}
 
-			return CasterProjectile.Find<NaughtHeldSwing>(player.whoAmI) == null
-				&& CasterProjectile.Find<NaughtDash>(player.whoAmI) == null;
+			return ChrysosDebug.BypassActiveLocks
+				|| (CasterProjectile.Find<NaughtHeldSwing>(player.whoAmI) == null
+					&& CasterProjectile.Find<NaughtDash>(player.whoAmI) == null);
 		}
 
 		public override bool Shoot(Player player, EntitySource_ItemUse_WithAmmo source, Vector2 position, Vector2 velocity, int type, int damage, float knockback)

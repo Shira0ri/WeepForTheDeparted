@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
@@ -79,7 +80,7 @@ namespace WeepForTheDeparted.Common.Players
 			}
 
 			pendingThunderBolts--;
-			thunderBoltCooldown = pendingThunderBolts > 0 ? ThunderBoltIntervalTicks : 0;
+			thunderBoltCooldown = pendingThunderBolts > 0 ? ChrysosDebug.PassiveCooldown(ThunderBoltIntervalTicks) : 0;
 		}
 
 		private float PickNextCycleSlashAngle()

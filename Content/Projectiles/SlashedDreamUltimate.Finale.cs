@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
@@ -260,7 +261,7 @@ namespace WeepForTheDeparted.Content.Projectiles
 			if (naughtPlayer != null)
 			{
 				int refundedCharges = naughtPlayer.OverflowDream;
-				naughtPlayer.SlashedDream = refundedCharges;
+				naughtPlayer.SlashedDream = ChrysosDebug.InfiniteUltEnergy ? NaughtPlayer.MaxSlashedDream : refundedCharges;
 				naughtPlayer.OverflowDream = 0;
 
 				if (refundedCharges > 0)

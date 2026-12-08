@@ -20,7 +20,7 @@ namespace WeepForTheDeparted.Common.Players
 	{
 		public void StartUltimateRecastCooldown()
 		{
-			UltimateRecastCooldown = WeepBalance.Active.UltimateRecastCooldownTicks;
+			UltimateRecastCooldown = ChrysosDebug.AbilityCooldown(WeepBalance.Active.UltimateRecastCooldownTicks);
 		}
 
 		public int GetEffectiveDashCooldownTicks()
@@ -36,14 +36,14 @@ namespace WeepForTheDeparted.Common.Players
 
 		public bool CanCastFlashStep()
 		{
-			if (IsInUltimate || DashCharges <= 0 || DashRecastCooldown > 0)
+			if ((!ChrysosDebug.BypassActiveLocks && IsInUltimate) || DashCharges <= 0 || (!ChrysosDebug.NoRecastDebounce && DashRecastCooldown > 0))
 				return false;
 
 			bool fullCharges = DashCharges >= WeepBalance.Active.DashMaxCharges;
-			if (fullCharges ? DashCooldown > 0 : DashRecastWindow <= 0)
+			if (fullCharges ? (!ChrysosDebug.NoAbilityCooldowns && DashCooldown > 0) : DashRecastWindow <= 0)
 				return false;
 
-			return CasterProjectile.Find<NaughtDash>(Player.whoAmI) == null;
+			return ChrysosDebug.BypassActiveLocks || CasterProjectile.Find<NaughtDash>(Player.whoAmI) == null;
 		}
 
 		internal int ConsumeDashCharge()
@@ -52,11 +52,11 @@ namespace WeepForTheDeparted.Common.Players
 			int maxCharges = Math.Max(1, profile.DashMaxCharges);
 			int chargeIndex = Math.Clamp(maxCharges - DashCharges, 0, maxCharges - 1);
 			DashCharges = Math.Max(0, DashCharges - 1);
-			DashCooldown = GetEffectiveDashCooldownTicks();
+			DashCooldown = ChrysosDebug.AbilityCooldown(GetEffectiveDashCooldownTicks());
 
 			if (DashCharges > 0)
 			{
-				DashRecastCooldown = profile.DashRecastCooldownTicks;
+				DashRecastCooldown = ChrysosDebug.RecastDebounce(profile.DashRecastCooldownTicks);
 				DashRecastWindow = profile.DashRecastWindowTicks;
 			}
 			else
@@ -129,7 +129,7 @@ namespace WeepForTheDeparted.Common.Players
 		private void TriggerVoidPhasing()
 		{
 			VoidPhasingTimer = VoidPhasingDuration;
-			VoidPhasingCooldown = VoidPhasingCooldownDuration;
+			VoidPhasingCooldown = ChrysosDebug.PassiveCooldown(VoidPhasingCooldownDuration);
 			AddSlashedDream(WeepBalance.Active.RainleafDreamGrant);
 			if (Main.netMode == NetmodeID.Server)
 				DomainNet.SendCue(this, 25, Player.Center, variant: 1);
@@ -226,11 +226,15 @@ namespace WeepForTheDeparted.Common.Players
 			if (!IsNaughtActive)
 				return false;
 
-			if (SlashedDream < MaxSlashedDream || UltimateRecastCooldown > 0)
+			if (SlashedDream < MaxSlashedDream || (!ChrysosDebug.NoAbilityCooldowns && UltimateRecastCooldown > 0))
 				return false;
 
 			if (IsInUltimate)
-				return false;
+			{
+				if (!ChrysosDebug.BypassActiveLocks)
+					return false;
+				CasterProjectile.Find<SlashedDreamUltimate>(Player.whoAmI)?.Projectile.Kill();
+			}
 
 			FlushPendingOctoboltCycle();
 
@@ -317,10 +321,14 @@ namespace WeepForTheDeparted.Common.Players
 				: (isSelf ? SelfDebuffCooldownTicks : AlliedDebuffCooldownTicks);
 			Dictionary<int, ulong> pool = isSelf ? selfDebuffCooldowns : alliedDebuffCooldowns;
 
-			if (pool.TryGetValue(debuffType, out ulong readyAt) && applicationTick < readyAt)
+			if (!ChrysosDebug.NoPassiveCooldowns && pool.TryGetValue(debuffType, out ulong readyAt) && applicationTick < readyAt)
 				return false;
 
-			pool[debuffType] = applicationTick + (uint)cooldown;
+			int effectiveCooldown = ChrysosDebug.PassiveCooldown(cooldown);
+			if (effectiveCooldown > 0)
+				pool[debuffType] = applicationTick + (uint)effectiveCooldown;
+			else
+				pool.Remove(debuffType);
 			AddSlashedDream(1);
 			return true;
 		}

@@ -24,15 +24,15 @@ namespace WeepForTheDeparted.Common.Players
 			if (Main.netMode == NetmodeID.SinglePlayer)
 			{
 				if (domain) ToggleDomain();
-				if (ultimate && !IsInUltimate) TryActivateUltimate();
+				if (ultimate && (ChrysosDebug.BypassActiveLocks || !IsInUltimate)) TryActivateUltimate();
 				return;
 			}
 
 			if (!IsNaughtActive && !IsInUltimate && localHeld == 0)
 				return;
 
-			if (ultimate && !IsInUltimate && IsNaughtActive && !IsNaughtHeld
-				&& SlashedDream >= MaxSlashedDream && UltimateRecastCooldown <= 0)
+			if (ultimate && (ChrysosDebug.BypassActiveLocks || !IsInUltimate) && IsNaughtActive && !IsNaughtHeld
+				&& SlashedDream >= MaxSlashedDream && (ChrysosDebug.NoAbilityCooldowns || UltimateRecastCooldown <= 0))
 			{
 				ultLockedSlot = TrySelectNaughtHotbarSlot();
 			}
@@ -120,13 +120,13 @@ namespace WeepForTheDeparted.Common.Players
 			}
 
 			if ((buttons & 16) != 0) ToggleDomain();
-			if ((buttons & 32) != 0 && !IsInUltimate)
+			if ((buttons & 32) != 0 && (ChrysosDebug.BypassActiveLocks || !IsInUltimate))
 			{
 				remoteButtons &= 3;
 				TryActivateUltimate();
 			}
 
-			if (!IsNaughtHeld || IsInUltimate || Player.noItems || CasterProjectile.Find<NaughtDash>(Player.whoAmI) != null)
+			if (!IsNaughtHeld || (!ChrysosDebug.BypassActiveLocks && (IsInUltimate || CasterProjectile.Find<NaughtDash>(Player.whoAmI) != null)) || Player.noItems)
 			{
 				if ((edges & 8) != 0) PublishState(Player.whoAmI, force: true);
 				return;
@@ -139,7 +139,10 @@ namespace WeepForTheDeparted.Common.Players
 				swing?.Projectile.Kill();
 				int spawn = CasterProjectile.Spawn(Player.GetSource_ItemUse(Player.HeldItem), Player.MountedCenter, direction,
 					ModContent.ProjectileType<NaughtDash>(), 0, 0f, Player.whoAmI);
-				if (spawn < Main.maxProjectiles) DashRecastCooldown = Math.Max(DashRecastCooldown, 1);
+				if (spawn < Main.maxProjectiles)
+				{
+					if (!ChrysosDebug.NoRecastDebounce) DashRecastCooldown = Math.Max(DashRecastCooldown, 1);
+				}
 				else PublishState(Player.whoAmI, force: true);
 			}
 			else if ((buttons & 4) != 0 && swing == null)
@@ -243,7 +246,7 @@ namespace WeepForTheDeparted.Common.Players
 			naught.OverflowDream = overflow;
 			naught.DashCharges = dashCharges;
 			naught.DashCooldown = timers[0];
-			if (naught.dashPreview is { } preview && timers[0] == 0
+			if (naught.dashPreview is { } preview && timers[0] == 0 && !ChrysosDebug.NoAbilityCooldowns
 				&& (inputAck == preview.Sequence || WeepNet.Newer(inputAck, preview.Sequence)))
 			{
 				naught.Player.position = preview.Start;
@@ -270,15 +273,17 @@ namespace WeepForTheDeparted.Common.Players
 
 		private void TickReplicaTimers()
 		{
-			if (DashRecastCooldown > 0) DashRecastCooldown--;
+			ChrysosDebug.TickRecastDebounce(ref DashRecastCooldown);
 			if (DashRecastWindow > 0) DashRecastWindow--;
-			if (DashCooldown > 0) DashCooldown--;
-			if (DomainCooldown > 0 && !IsInUltimate && !DomainNet.IsFullActive(Player.whoAmI)) DomainCooldown--;
+			ChrysosDebug.TickAbilityCooldown(ref DashCooldown);
+			if (ChrysosDebug.NoAbilityCooldowns) DomainCooldown = 0;
+			else if (DomainCooldown > 0 && !IsInUltimate && !DomainNet.IsFullActive(Player.whoAmI)) DomainCooldown--;
 			if (DomainHoldTimer > 0 && !IsInUltimate) DomainHoldTimer--;
-			if (UltimateRecastCooldown > 0) UltimateRecastCooldown--;
-			if (FleetingStepDreamCooldown > 0) FleetingStepDreamCooldown--;
+			if (ChrysosDebug.NoAbilityCooldowns) UltimateRecastCooldown = 0;
+			else if (UltimateRecastCooldown > 0) UltimateRecastCooldown--;
+			ChrysosDebug.TickPassiveCooldown(ref FleetingStepDreamCooldown);
 			if (VoidPhasingTimer > 0) VoidPhasingTimer--;
-			if (VoidPhasingCooldown > 0) VoidPhasingCooldown--;
+			ChrysosDebug.TickPassiveCooldown(ref VoidPhasingCooldown);
 			if (ThunderCoreBuffTimer > 0) ThunderCoreBuffTimer--;
 			if (EmancipatorCritBuffTimer > 0 && !IsInUltimate) EmancipatorCritBuffTimer--;
 			if (SiphonMoveSpeedTimer > 0) SiphonMoveSpeedTimer--;

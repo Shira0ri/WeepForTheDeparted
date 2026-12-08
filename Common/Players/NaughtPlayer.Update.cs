@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
@@ -42,14 +43,15 @@ namespace WeepForTheDeparted.Common.Players
 				OverflowDream = CurrentMaxOverflowDream;
 
 			UpdateE2PassiveDream();
+			if (ChrysosDebug.InfiniteUltEnergy && Player.active && !Player.dead && SlashedDream < MaxSlashedDream)
+				SlashedDream = MaxSlashedDream;
 		}
 
 		private void UpdateCoreCooldowns()
 		{
 			if (!NihilityTimeStopSystem.IsFrozen)
 			{
-				if (DashRecastCooldown > 0)
-					DashRecastCooldown--;
+				ChrysosDebug.TickRecastDebounce(ref DashRecastCooldown);
 
 				if (DashRecastWindow > 0)
 				{
@@ -61,19 +63,17 @@ namespace WeepForTheDeparted.Common.Players
 					}
 				}
 
-				if (DashCooldown > 0)
-				{
-					DashCooldown--;
-					if (DashCooldown == 0 && DashCharges <= 0)
-					{
-						DashCharges = WeepBalance.Active.DashMaxCharges;
-					}
-				}
+				if (!ChrysosDebug.TickAbilityCooldown(ref DashCooldown) && DashCharges <= 0)
+					DashCharges = WeepBalance.Active.DashMaxCharges;
 
-				if (DomainCooldown > 0 && !IsInUltimate && !IsFullDomainActive)
+				if (ChrysosDebug.NoAbilityCooldowns)
+					DomainCooldown = 0;
+				else if (DomainCooldown > 0 && !IsInUltimate && !IsFullDomainActive)
 					DomainCooldown--;
 
-				if (UltimateRecastCooldown > 0)
+				if (ChrysosDebug.NoAbilityCooldowns)
+					UltimateRecastCooldown = 0;
+				else if (UltimateRecastCooldown > 0)
 					UltimateRecastCooldown--;
 			}
 
@@ -111,7 +111,9 @@ namespace WeepForTheDeparted.Common.Players
 				}
 			}
 
-			if (VoidPhasingCooldown > 0 && !NihilityTimeStopSystem.IsFrozen)
+			if (ChrysosDebug.NoPassiveCooldowns)
+				VoidPhasingCooldown = 0;
+			else if (VoidPhasingCooldown > 0 && !NihilityTimeStopSystem.IsFrozen)
 			{
 				VoidPhasingCooldown--;
 				if (VoidPhasingCooldown == 0 && HasRainleafPhasing && Player.whoAmI == Main.myPlayer && !Main.dedServ)
@@ -167,7 +169,8 @@ namespace WeepForTheDeparted.Common.Players
 				}
 			}
 
-			if (!NihilityTimeStopSystem.IsFrozen && FleetingStepDreamCooldown > 0) FleetingStepDreamCooldown--;
+			if (!NihilityTimeStopSystem.IsFrozen)
+				ChrysosDebug.TickPassiveCooldown(ref FleetingStepDreamCooldown);
 
 			if (!Player.active || Player.dead || Player.ghost || !HasFleetingStep)
 			{
@@ -271,10 +274,7 @@ namespace WeepForTheDeparted.Common.Players
 
 			if (pendingThunderBolts > 0 && !NihilityTimeStopSystem.IsFrozen)
 			{
-				if (thunderBoltCooldown > 0)
-					thunderBoltCooldown--;
-
-				if (thunderBoltCooldown <= 0)
+				if (!ChrysosDebug.TickPassiveCooldown(ref thunderBoltCooldown))
 					TryDispatchNextThunderBolt();
 			}
 		}
