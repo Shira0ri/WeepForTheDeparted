@@ -4,4 +4,4 @@ version = 0.1.0
 homepage = https://github.com/
 modReferences = ChrysosLib
 sortAfter = CalamityMod, CalamityOverhaul
-buildIgnore = *.md, *.py, *.bat, *.ps1, *.csproj, *.user, obj/*, bin/*, .vs/*, .git/*, .agents/*, TuningKnobs/*, Steps/*, docs/*, Directory.Build.targets, LICENSE
+buildIgnore = *.md, *.py, *.bat, *.ps1, *.csproj, *.user, obj/*, bin/*, .vs/*, .git/*, .agents/*, TuningKnobs/*, Steps/*, docs/*, Directory.Build.targets, Directory.Build.props, .editorconfig, .config/*, dotnet-tools.json, LICENSE

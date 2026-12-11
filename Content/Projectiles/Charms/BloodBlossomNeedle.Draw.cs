@@ -2,127 +2,151 @@ using System;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using ReLogic.Content;
 using Terraria;
 using Terraria.GameContent;
-using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Shaders;
 
-namespace WeepForTheDeparted.Content.Projectiles.Charms
+namespace WeepForTheDeparted.Content.Projectiles.Charms;
+
+public partial class BloodBlossomNeedle
 {
-	public partial class BloodBlossomNeedle
-	{
-		public override bool PreDraw(ref Color lightColor)
-		{
-			if (Main.dedServ || trailPoints.Count < 2)
-				return false;
+    public override bool PreDraw(ref Color lightColor)
+    {
+        if (Main.dedServ || trailPoints.Count < 2)
+            return false;
 
-			float lifeFade = MathHelper.Clamp(Projectile.timeLeft / 20f, 0f, 1f);
-			if (lifeFade <= 0.01f)
-				return false;
+        float lifeFade = MathHelper.Clamp(Projectile.timeLeft / 20f, 0f, 1f);
+        if (lifeFade <= 0.01f)
+            return false;
 
-			Effect fx = ShaderLoader.BloodBlossomNeedleShader;
-			Texture2D noise = ChrysosShaderLoader.NoiseSoft01?.Value;
+        Effect? fx = ShaderLoader.BloodBlossomNeedleShader;
+        Texture2D? noise = ChrysosShaderLoader.NoiseSoft01?.Value;
 
-			if (fx != null && noise != null)
-			{
-				DrawShaderRibbon(fx, noise, lifeFade);
-			}
-			else
-			{
-				DrawFallbackNeedle(lifeFade);
-			}
+        if (fx != null && noise != null)
+        {
+            DrawShaderRibbon(fx, noise, lifeFade);
+        }
+        else
+        {
+            DrawFallbackNeedle(lifeFade);
+        }
 
-			return false;
-		}
+        return false;
+    }
 
-		private void DrawShaderRibbon(Effect fx, Texture2D noise, float lifeFade)
-		{
-			SpriteBatch sb = Main.spriteBatch;
-			GraphicsDevice device = Main.graphics.GraphicsDevice;
-			var sbState = ChrysosRenderState.SpriteBatchSnapshot.Capture(sb);
-			sb.End();
+    private static VertexPositionColorTexture[] ribbonScratch =
+        Array.Empty<VertexPositionColorTexture>();
 
-			BlendState origBlend = device.BlendState;
-			RasterizerState origRaster = device.RasterizerState;
-			DepthStencilState origDepth = device.DepthStencilState;
+    private void DrawShaderRibbon(Effect fx, Texture2D noise, float lifeFade)
+    {
+        using var scope = WeepPrimitiveScope.Begin(Main.spriteBatch);
+        if (!scope.IsValid || scope.Device is null)
+            return;
 
-			device.BlendState = BlendState.AlphaBlend;
-			device.RasterizerState = RasterizerState.CullNone;
-			device.DepthStencilState = DepthStencilState.None;
+        fx.Parameters["transformMatrix"]?.SetValue(scope.ViewProjection);
+        fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
+        fx.Parameters["uSeed"]?.SetValue(shaderSeed);
+        fx.Parameters["uIntensity"]?.SetValue(1.15f);
+        fx.Parameters["uNoiseTex"]?.SetValue(noise);
 
-			Matrix projection = Matrix.CreateOrthographicOffCenter(0, Main.screenWidth, Main.screenHeight, 0, -4000f, 4000f);
-			Matrix view = Matrix.CreateTranslation(new Vector3(-Main.screenPosition.X, -Main.screenPosition.Y, 0)) * Main.GameViewMatrix.TransformationMatrix;
-			Matrix transformMatrix = view * projection;
+        int vertCount = BuildRibbonVertices(lifeFade);
 
-			fx.Parameters["transformMatrix"]?.SetValue(transformMatrix);
-			fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-			fx.Parameters["uSeed"]?.SetValue(shaderSeed);
-			fx.Parameters["uIntensity"]?.SetValue(1.15f);
-			fx.Parameters["uNoiseTex"]?.SetValue(noise);
+        foreach (EffectPass pass in fx.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+            scope.Device.DrawUserPrimitives(
+                PrimitiveType.TriangleStrip,
+                ribbonScratch,
+                0,
+                vertCount - 2
+            );
+        }
+    }
 
-			int count = trailPoints.Count;
-			// Extend the needle tip slightly ahead of Projectile.Center along velocity/rotation
-			Vector2 headDir = Projectile.rotation.ToRotationVector2();
-			Vector2 tipPos = trailPoints[0] + headDir * 16f;
+    private void DrawFallbackNeedle(float lifeFade)
+    {
+        Texture2D pixel = TextureAssets.MagicPixel.Value;
+        Vector2 drawPos = Projectile.Center - Main.screenPosition;
+        var needleSize = new Vector2(28f, 3f);
+        Color col = new Color(255, 230, 240) * lifeFade;
+        Color glow = new Color(238, 26, 56) * (0.9f * lifeFade);
 
-			int totalNodes = count + 1;
-			VertexPositionColorTexture[] verts = new VertexPositionColorTexture[totalNodes * 2];
-			Color vertColor = new Color(255, 255, 255, (int)(lifeFade * 255f));
+        Main.spriteBatch.Draw(
+            pixel,
+            drawPos,
+            new Rectangle(0, 0, 1, 1),
+            glow,
+            Projectile.rotation,
+            new Vector2(0.5f, 0.5f),
+            needleSize + new Vector2(6f, 3f),
+            SpriteEffects.None,
+            0f
+        );
+        Main.spriteBatch.Draw(
+            pixel,
+            drawPos,
+            new Rectangle(0, 0, 1, 1),
+            col,
+            Projectile.rotation,
+            new Vector2(0.5f, 0.5f),
+            needleSize,
+            SpriteEffects.None,
+            0f
+        );
+    }
 
-			for (int i = 0; i < totalNodes; i++)
-			{
-				// Index 0 = tail, totalNodes - 1 = tip
-				float u = i / (float)(totalNodes - 1);
-				Vector2 pos = i == totalNodes - 1 ? tipPos : trailPoints[count - 1 - i];
+    private int BuildRibbonVertices(float lifeFade)
+    {
+        int count = trailPoints.Count;
+        // Extend the needle tip slightly ahead of Projectile.Center along velocity/rotation
+        Vector2 headDir = Projectile.rotation.ToRotationVector2();
+        Vector2 tipPos = trailPoints[0] + headDir * 16f;
 
-				Vector2 tangent;
-				if (i == totalNodes - 1)
-				{
-					tangent = headDir;
-				}
-				else if (i == 0)
-				{
-					Vector2 nextPos = i + 1 == totalNodes - 1 ? tipPos : trailPoints[count - 2];
-					tangent = (nextPos - pos).SafeNormalize(headDir);
-				}
-				else
-				{
-					Vector2 prevPos = trailPoints[count - i];
-					Vector2 nextPos = i + 1 == totalNodes - 1 ? tipPos : trailPoints[count - 2 - i];
-					tangent = (nextPos - prevPos).SafeNormalize(headDir);
-				}
+        int totalNodes = count + 1;
+        int vertCount = totalNodes * 2;
+        if (ribbonScratch.Length < vertCount)
+            ribbonScratch = new VertexPositionColorTexture[vertCount];
+        var vertColor = new Color(255, 255, 255, (int)(lifeFade * 255f));
 
-				Vector2 normal = new Vector2(-tangent.Y, tangent.X);
-				float halfWidth = MathHelper.Lerp(8f, 13f, MathF.Sin(u * MathHelper.Pi * 0.85f));
+        for (int i = 0; i < totalNodes; i++)
+        {
+            // Index 0 = tail, totalNodes - 1 = tip
+            float u = i / (float)(totalNodes - 1);
+            Vector2 pos = i == totalNodes - 1 ? tipPos : trailPoints[count - 1 - i];
 
-				verts[i * 2] = new VertexPositionColorTexture(new Vector3(pos - normal * halfWidth, 0f), vertColor, new Vector2(u, 0f));
-				verts[i * 2 + 1] = new VertexPositionColorTexture(new Vector3(pos + normal * halfWidth, 0f), vertColor, new Vector2(u, 1f));
-			}
+            Vector2 tangent;
+            if (i == totalNodes - 1)
+            {
+                tangent = headDir;
+            }
+            else if (i == 0)
+            {
+                Vector2 nextPos = i + 1 == totalNodes - 1 ? tipPos : trailPoints[count - 2];
+                tangent = (nextPos - pos).SafeNormalize(headDir);
+            }
+            else
+            {
+                Vector2 prevPos = trailPoints[count - i];
+                Vector2 nextPos = i + 1 == totalNodes - 1 ? tipPos : trailPoints[count - 2 - i];
+                tangent = (nextPos - prevPos).SafeNormalize(headDir);
+            }
 
-			foreach (EffectPass pass in fx.CurrentTechnique.Passes)
-			{
-				pass.Apply();
-				device.DrawUserPrimitives(PrimitiveType.TriangleStrip, verts, 0, totalNodes * 2 - 2);
-			}
+            var normal = new Vector2(-tangent.Y, tangent.X);
+            float halfWidth = MathHelper.Lerp(8f, 13f, MathF.Sin(u * MathHelper.Pi * 0.85f));
 
-			device.BlendState = origBlend;
-			device.RasterizerState = origRaster;
-			device.DepthStencilState = origDepth;
+            ribbonScratch[i * 2] = new VertexPositionColorTexture(
+                new Vector3(pos - normal * halfWidth, 0f),
+                vertColor,
+                new Vector2(u, 0f)
+            );
+            ribbonScratch[i * 2 + 1] = new VertexPositionColorTexture(
+                new Vector3(pos + normal * halfWidth, 0f),
+                vertColor,
+                new Vector2(u, 1f)
+            );
+        }
 
-			sbState.Restore(sb);
-		}
-
-		private void DrawFallbackNeedle(float lifeFade)
-		{
-			Texture2D pixel = TextureAssets.MagicPixel.Value;
-			Vector2 drawPos = Projectile.Center - Main.screenPosition;
-			Vector2 needleSize = new Vector2(28f, 3f);
-			Color col = new Color(255, 230, 240) * lifeFade;
-			Color glow = new Color(238, 26, 56) * (0.9f * lifeFade);
-
-			Main.spriteBatch.Draw(pixel, drawPos, new Rectangle(0, 0, 1, 1), glow, Projectile.rotation, new Vector2(0.5f, 0.5f), needleSize + new Vector2(6f, 3f), SpriteEffects.None, 0f);
-			Main.spriteBatch.Draw(pixel, drawPos, new Rectangle(0, 0, 1, 1), col, Projectile.rotation, new Vector2(0.5f, 0.5f), needleSize, SpriteEffects.None, 0f);
-		}
-	}
+        return vertCount;
+    }
 }

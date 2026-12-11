@@ -8,189 +8,166 @@ using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 
-namespace WeepForTheDeparted.Content.Projectiles
+namespace WeepForTheDeparted.Content.Projectiles;
+
+public partial class SlashedDreamUltimate
 {
-	public partial class SlashedDreamUltimate
-	{
-		private void Cue(byte cue, byte variant = 0)
-		{
-			if (Main.netMode == NetmodeID.Server)
-				DomainNet.SendCue(Owner.GetModPlayer<NaughtPlayer>(), cue, Owner.Center, CastId, variant);
-			else if (Main.netMode == NetmodeID.SinglePlayer)
-				PlayNetworkCue(cue, Owner.Center, variant);
-		}
+    private void Cue(byte cue, byte variant = 0) =>
+        WeepCueRouter.Emit(
+            Owner.GetModPlayer<NaughtPlayer>(),
+            (WeepCueId)cue,
+            Owner.Center,
+            CastId,
+            variant
+        );
 
-		internal static void PlayNetworkCue(byte cue, Vector2 position, byte variant)
-		{
-			if (Main.dedServ)
-				return;
+    private ushort seamTarget = ushort.MaxValue;
+    private uint seamGeneration;
 
-			switch (cue)
-			{
-				case 4:
-					SoundEngine.PlaySound(SoundID.Item29 with { Pitch = -0.3f, Volume = 0.95f }, position);
-					SoundEngine.PlaySound(SoundID.Item4 with { Pitch = -0.2f, Volume = 0.9f }, position);
-					break;
-				case 5:
-					SoundEngine.PlaySound(WeepSound.AcheronUnsheath, position);
-					SoundEngine.PlaySound(SoundID.Item37 with { Pitch = 0.35f, Volume = 1f }, position);
-					break;
-				case 6:
-					SoundEngine.PlaySound(SoundID.Item30 with { Pitch = 0.35f, Volume = 1f }, position);
-					break;
-				case 7:
-					SoundEngine.PlaySound(WeepSound.AcheronWindup, position);
-					SoundEngine.PlaySound(SoundID.Item71 with { Pitch = -0.25f, Volume = 0.65f }, position);
-					break;
-				case 8:
-					SoundEngine.PlaySound(WeepSound.KatanaHit with { Volume = 0.72f, Pitch = 0.22f + variant * 0.08f }, position);
-					SoundEngine.PlaySound(SoundID.Item71 with { Pitch = 0.5f, Volume = 0.55f }, position);
-					break;
-				case 9:
-					SoundEngine.PlaySound(variant == 1 ? WeepSound.AcheronSlash1 : variant == 2 ? WeepSound.AcheronSlash2 : WeepSound.AcheronSlash3, position);
-					SoundEngine.PlaySound(SoundID.Item37 with { Pitch = 0.18f * variant, Volume = 0.85f }, position);
-					break;
-				case 10:
-					SoundEngine.PlaySound(WeepSound.AcheronResurge, position);
-					SoundEngine.PlaySound(SoundID.Item14 with { Pitch = -0.5f, Volume = 1f }, position);
-					break;
-				case 11:
-					SoundEngine.PlaySound(WeepSound.AcheronSheath, position);
-					break;
-				case 12:
-					SoundEngine.PlaySound(SoundID.Unlock with { Pitch = 0.2f, Volume = 0.85f }, position);
-					SoundEngine.PlaySound(SoundID.Item37 with { Pitch = 0.45f, Volume = 1f }, position);
-					break;
-				case 13:
-					SoundEngine.PlaySound(SoundID.Item71 with { Pitch = -0.15f, Volume = 1f }, position);
-					SoundEngine.PlaySound(WeepSound.KatanaHitB with { Pitch = -0.2f, Volume = 1f }, position);
-					break;
-				case 14:
-					SoundEngine.PlaySound(SoundID.Item71 with { Pitch = 0.35f, Volume = 0.75f }, position);
-					break;
-				case 15:
-					SoundEngine.PlaySound(WeepSound.KatanaHitB with { Pitch = 0.1f, Volume = 0.95f }, position);
-					break;
-				case 19:
-					SoundEngine.PlaySound(SoundID.Item29 with { Pitch = 0.65f, Volume = 0.7f }, position);
-					break;
-				case 20:
-					SoundEngine.PlaySound(WeepSound.KatanaSprint with { Volume = 0.85f, Pitch = 0.05f }, position);
-					break;
-				case 22:
-					SoundEngine.PlaySound(WeepSound.KatanaHit with { Pitch = -0.05f }, position);
-					break;
-				case 24:
-					SoundEngine.PlaySound(SoundID.Item122 with { Pitch = 0.15f, Volume = 0.80f }, position);
-					SoundEngine.PlaySound(SoundID.Thunder with { Pitch = 0.35f, Volume = 0.42f }, position);
-					break;
-				case 25:
-					SoundEngine.PlaySound(SoundID.Item29 with { Pitch = 0.5f, Volume = 0.95f }, position);
-					break;
-				case 31:
-					SoundEngine.PlaySound(SoundID.Item29 with { Pitch = 0.3f, Volume = 0.35f }, position);
-					break;
-				case 32:
-					SoundEngine.PlaySound(SoundID.Item71 with { Pitch = -0.05f + 0.014f * variant, Volume = 0.55f }, position);
-					break;
-				case 23:
-					SoundEngine.PlaySound(WeepSound.KatanaHit with { Pitch = 0.02f, Volume = 0.5f }, position);
-					break;
-				case 29:
-					SoundEngine.PlaySound(variant == 0 ? WeepSound.KatanaA : variant == 1 ? WeepSound.KatanaB : SoundID.Item29,
-						position);
-					break;
-				case 34:
-					SoundEngine.PlaySound(WeepSound.KatanaHitB with { Pitch = -0.10f + 0.06f * variant, Volume = 0.85f }, position);
-					SoundEngine.PlaySound(SoundID.Item122 with { Pitch = 0.25f, Volume = 0.70f }, position);
-					if (variant >= 3)
-						SoundEngine.PlaySound(SoundID.Thunder with { Pitch = 0.45f, Volume = 0.35f }, position);
-					break;
-			}
-		}
+    private void SendImpact(byte cue, byte variant, Vector2 position, NPC? target)
+    {
+        if (Main.netMode == NetmodeID.Server)
+            WeepCueRouter.Emit(
+                Owner.GetModPlayer<NaughtPlayer>(),
+                (WeepCueId)cue,
+                position,
+                CastId,
+                variant,
+                target: target == null ? ushort.MaxValue : (ushort)target.whoAmI,
+                targetGeneration: target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0
+            );
+    }
 
-		private ushort seamTarget = ushort.MaxValue;
-		private uint seamGeneration;
+    private void TrackLiveSeam()
+    {
+        NPC? target = seamTarget < Main.maxNPCs ? Main.npc[seamTarget] : null;
+        if (
+            target is not { active: true, life: > 0 }
+            || target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration != seamGeneration
+        )
+        {
+            target = FindPrimaryTarget();
+            seamTarget = target == null ? ushort.MaxValue : (ushort)target.whoAmI;
+            seamGeneration = target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0;
+        }
+        for (int i = 0; i < ActiveSeams.Count; i++)
+        {
+            var seam = ActiveSeams[i];
+            if (!seam.PersistUntilSnap)
+                continue;
+            seam.WorldCenter = target?.Center
+                ?? UltOrigin + new Vector2(LockedFacingDir * 160f, 0f);
+            ActiveSeams[i] = seam;
+        }
+    }
 
-		private void SendImpact(byte cue, byte variant, Vector2 position, NPC target)
-		{
-			if (Main.netMode == NetmodeID.Server)
-				DomainNet.SendCue(Owner.GetModPlayer<NaughtPlayer>(), cue, position, CastId, variant,
-					target: target == null ? ushort.MaxValue : (ushort)target.whoAmI,
-					targetGeneration: target?.GetGlobalNPC<CrimsonKnotGlobalNPC>().SpawnGeneration ?? 0);
-		}
+    internal void PresentImpact(
+        byte cue,
+        byte variant,
+        Vector2 position,
+        ushort target,
+        uint generation
+    )
+    {
+        if (!(DomainNet.CanPresent(Owner) || Owner?.whoAmI == Main.myPlayer))
+            return;
 
-		private void TrackLiveSeam()
-		{
-			NPC target = seamTarget < Main.maxNPCs ? Main.npc[seamTarget] : null;
-			if (target is not { active: true, life: > 0 } || target.GetGlobalNPC<CrimsonKnotGlobalNPC>().SpawnGeneration != seamGeneration)
-			{
-				target = FindPrimaryTarget();
-				seamTarget = target == null ? ushort.MaxValue : (ushort)target.whoAmI;
-				seamGeneration = target?.GetGlobalNPC<CrimsonKnotGlobalNPC>().SpawnGeneration ?? 0;
-			}
-			for (int i = 0; i < ActiveSeams.Count; i++)
-			{
-				var seam = ActiveSeams[i];
-				if (!seam.PersistUntilSnap)
-					continue;
-				seam.WorldCenter = target?.Center ?? UltOrigin + new Vector2(LockedFacingDir * 160f, 0f);
-				ActiveSeams[i] = seam;
-			}
-		}
+        float angle = (cue, variant) switch
+        {
+            (8, 1) => MathHelper.ToRadians(LockedFacingDir > 0 ? 8f : 172f),
+            (8, 2) => MathHelper.ToRadians(LockedFacingDir > 0 ? 26f : 154f),
+            (9, 1) => LockedFacingDir > 0 ? 0.04f : MathHelper.Pi - 0.04f,
+            (9, 2) => MathHelper.ToRadians(-146f),
+            (9, 3) => MathHelper.ToRadians(34f),
+            (10, _) => MathHelper.Pi,
+            _ => 0f,
+        };
 
-		internal void PresentImpact(byte cue, byte variant, Vector2 position, ushort target, uint generation)
-		{
-			if (!(DomainNet.CanPresent(Owner) || Owner?.whoAmI == Main.myPlayer))
-				return;
+        if (cue == 13)
+        {
+            ActiveSeams.Clear();
+            SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 220f, 26, 0.85f, true);
+        }
+        else if (cue is 8 or 9 or 10)
+        {
+            PresentCleaveImpact(cue, variant, position, target, generation, angle);
+        }
 
-			float angle = (cue, variant) switch
-			{
-				(8, 1) => MathHelper.ToRadians(LockedFacingDir > 0 ? 8f : 172f),
-				(8, 2) => MathHelper.ToRadians(LockedFacingDir > 0 ? 26f : 154f),
-				(9, 1) => LockedFacingDir > 0 ? 0.04f : MathHelper.Pi - 0.04f,
-				(9, 2) => MathHelper.ToRadians(-146f),
-				(9, 3) => MathHelper.ToRadians(34f),
-				(10, _) => MathHelper.Pi,
-				_ => 0f,
-			};
+        NihilityDomainSystem.AnomalyPulse = cue switch
+        {
+            8 => 0.36f,
+            13 => 0.85f,
+            _ => 1f,
+        };
+        float rainbladeFlash = variant == 3 ? 0.50f : 0.38f;
+        NihilityDomainSystem.NegativeFlash = cue switch
+        {
+            10 => 1f,
+            9 => rainbladeFlash,
+            _ => 0f,
+        };
+        if (Owner.whoAmI == Main.myPlayer)
+        {
+            NaughtPlayer naught = Owner.GetModPlayer<NaughtPlayer>();
+            naught.AddUltCameraRecoil(new Vector2(LockedFacingDir * (cue == 8 ? 4.5f : 14f), 2f));
+            float zoomPunch = cue switch
+            {
+                10 => -0.56f,
+                8 => -0.08f,
+                _ => -0.28f,
+            };
+            naught.PunchUltCameraZoom(zoomPunch);
+        }
+    }
 
-			if (cue == 13)
-			{
-				ActiveSeams.Clear();
-				SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 220f, 26, 0.85f, true);
-			}
-			else if (cue is 8 or 9 or 10)
-			{
-				if (cue == 10)
-				{
-					seamTarget = target;
-					seamGeneration = generation;
-				}
-				ActiveSeams.Add(new UltCleaveSeam3D
-				{
-					WorldCenter = position,
-					Angle = angle,
-					HalfLength = Main.screenWidth * (cue == 8 ? 0.42f : cue == 9 ? 0.72f : 0.95f),
-					HalfWidth = cue == 8 ? 8.5f : cue == 9 ? (variant == 3 ? 28f : 18f) : 52f,
-					Seed = variant * 0.23f,
-					MaxAge = cue == 8 ? 20 : cue == 9 ? 44 : 240,
-					PersistUntilSnap = cue == 10,
-				});
-				if (cue == 8)
-					SpawnPreemptiveImpactVisuals(position, angle);
-				else
-					SpawnImpactVisuals(position, cue == 10);
-			}
-
-			NihilityDomainSystem.AnomalyPulse = cue == 8 ? 0.36f : cue == 13 ? 0.85f : 1f;
-			NihilityDomainSystem.NegativeFlash = cue == 10 ? 1f : cue == 9 ? (variant == 3 ? 0.50f : 0.38f) : 0f;
-			if (Owner.whoAmI == Main.myPlayer)
-			{
-				NaughtPlayer naught = Owner.GetModPlayer<NaughtPlayer>();
-				naught.AddUltCameraRecoil(new Vector2(LockedFacingDir * (cue == 8 ? 4.5f : 14f), 2f));
-				naught.PunchUltCameraZoom(cue == 10 ? -0.56f : cue == 8 ? -0.08f : -0.28f);
-			}
-		}
-	}
+    private void PresentCleaveImpact(
+        byte cue,
+        byte variant,
+        Vector2 position,
+        ushort target,
+        uint generation,
+        float angle
+    )
+    {
+        if (cue == 10)
+        {
+            seamTarget = target;
+            seamGeneration = generation;
+        }
+        float halfLengthScale = cue switch
+        {
+            8 => 0.42f,
+            9 => 0.72f,
+            _ => 0.95f,
+        };
+        float rainbladeHalfWidth = variant == 3 ? 28f : 18f;
+        float halfWidth = cue switch
+        {
+            8 => 8.5f,
+            9 => rainbladeHalfWidth,
+            _ => 52f,
+        };
+        int maxAge = cue switch
+        {
+            8 => 20,
+            9 => 44,
+            _ => 240,
+        };
+        ActiveSeams.Add(
+            new UltCleaveSeam3D
+            {
+                WorldCenter = position,
+                Angle = angle,
+                HalfLength = Main.screenWidth * halfLengthScale,
+                HalfWidth = halfWidth,
+                Seed = variant * 0.23f,
+                MaxAge = maxAge,
+                PersistUntilSnap = cue == 10,
+            }
+        );
+        if (cue == 8)
+            SpawnPreemptiveImpactVisuals(position, angle);
+        else
+            SpawnImpactVisuals(position, cue == 10);
+    }
 }

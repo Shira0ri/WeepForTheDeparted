@@ -11,172 +11,234 @@ using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Projectiles.Charms;
 
-namespace WeepForTheDeparted.Common.Players
+namespace WeepForTheDeparted.Common.Players;
+
+public partial class NaughtPlayer : ModPlayer
 {
-	public partial class NaughtPlayer : ModPlayer
-	{
-		public void ClearPendingThunderBarrage()
-		{
-			pendingThunderBolts = 0;
-			thunderBoltCooldown = 0;
-			thunderPrimaryTargetWhoAmI = -1;
-			thunderFallbackOrigin = Vector2.Zero;
-		}
+    public void ClearPendingThunderBarrage()
+    {
+        pendingThunderBolts = 0;
+        thunderBoltCooldown = 0;
+        thunderPrimaryTargetWhoAmI = -1;
+        thunderFallbackOrigin = Vector2.Zero;
+    }
 
-		public void QueueThunderCoreBarrage(int primaryTargetWhoAmI, Vector2 fallbackOrigin)
-		{
-			pendingThunderBolts = ThunderBoltTotalCount;
-			thunderBoltCooldown = 0;
-			thunderPrimaryTargetWhoAmI = primaryTargetWhoAmI;
-			thunderFallbackOrigin = fallbackOrigin;
-			thunderBarrageId++;
-		}
+    public void QueueThunderCoreBarrage(int primaryTargetWhoAmI, Vector2 fallbackOrigin)
+    {
+        pendingThunderBolts = ThunderBoltTotalCount;
+        thunderBoltCooldown = 0;
+        thunderPrimaryTargetWhoAmI = primaryTargetWhoAmI;
+        thunderFallbackOrigin = fallbackOrigin;
+        thunderBarrageId++;
+    }
 
-		private void TryDispatchNextThunderBolt()
-		{
-			if (pendingThunderBolts <= 0)
-				return;
+    private void TryDispatchNextThunderBolt()
+    {
+        if (pendingThunderBolts <= 0)
+            return;
 
-			NPC target = null;
-			if (thunderPrimaryTargetWhoAmI >= 0 && thunderPrimaryTargetWhoAmI < Main.maxNPCs)
-			{
-				NPC candidate = Main.npc[thunderPrimaryTargetWhoAmI];
-				if (candidate.active && !candidate.friendly && (!candidate.dontTakeDamage || candidate.type == NPCID.TargetDummy))
-				{
-					target = candidate;
-				}
-			}
+        NPC? target = ResolveThunderBoltTarget();
+        Vector2 fallbackOrigin =
+            thunderFallbackOrigin != Vector2.Zero
+                ? thunderFallbackOrigin
+                : Player.Center + new Vector2(Player.direction * 200f, 0f);
+        Vector2 baseOrigin = target != null ? target.Center : fallbackOrigin;
+        Vector2 strikePos =
+            baseOrigin
+            + new Vector2(Main.rand.NextFloat(-68f, 68f), Main.rand.NextFloat(-24f, 24f));
 
-			if (target == null)
-			{
-				float bestDistSq = 1600f * 1600f;
-				for (int i = 0; i < Main.maxNPCs; i++)
-				{
-					NPC candidate = Main.npc[i];
-					if (candidate.active && !candidate.friendly && (!candidate.dontTakeDamage || candidate.type == NPCID.TargetDummy))
-					{
-						float dSq = Vector2.DistanceSquared(Player.MountedCenter, candidate.Center);
-						if (dSq < bestDistSq)
-						{
-							bestDistSq = dSq;
-							target = candidate;
-						}
-					}
-				}
-				thunderPrimaryTargetWhoAmI = target?.whoAmI ?? -1;
-			}
+        int boltIdx = CasterProjectile.Spawn(
+            Player.GetSource_FromThis(),
+            strikePos,
+            Vector2.Zero,
+            ModContent.ProjectileType<ThunderCoreBolt>(),
+            GetNaughtAbilityDamage(WeepBalance.Active.ThunderCoreBoltMult),
+            4f,
+            Player.whoAmI,
+            ai0: thunderBarrageId
+        );
+        if (
+            boltIdx >= 0
+            && boltIdx < Main.maxProjectiles
+            && Main.projectile[boltIdx].ModProjectile is ThunderCoreBolt bolt
+        )
+            bolt.Init(strikePos);
 
-			Vector2 baseOrigin = target != null
-				? target.Center
-				: (thunderFallbackOrigin != Vector2.Zero ? thunderFallbackOrigin : Player.Center + new Vector2(Player.direction * 200f, 0f));
+        pendingThunderBolts--;
+        thunderBoltCooldown =
+            pendingThunderBolts > 0 ? ChrysosDebug.PassiveCooldown(ThunderBoltIntervalTicks) : 0;
+    }
 
-			Vector2 strikePos = baseOrigin + new Vector2(Main.rand.NextFloat(-68f, 68f), Main.rand.NextFloat(-24f, 24f));
-			int boltDamage = GetNaughtAbilityDamage(WeepBalance.Active.ThunderCoreBoltMult);
-			int boltIdx = CasterProjectile.Spawn(Player.GetSource_FromThis(), strikePos, Vector2.Zero,
-				ModContent.ProjectileType<ThunderCoreBolt>(), boltDamage, 4f, Player.whoAmI, ai0: thunderBarrageId);
-			if (boltIdx >= 0 && boltIdx < Main.maxProjectiles && Main.projectile[boltIdx].ModProjectile is ThunderCoreBolt bolt)
-			{
-				bolt.Init(strikePos);
-			}
+    private NPC? ResolveThunderBoltTarget()
+    {
+        if (thunderPrimaryTargetWhoAmI >= 0 && thunderPrimaryTargetWhoAmI < Main.maxNPCs)
+        {
+            NPC candidate = Main.npc[thunderPrimaryTargetWhoAmI];
+            if (IsValidThunderTarget(candidate))
+                return candidate;
+        }
 
-			pendingThunderBolts--;
-			thunderBoltCooldown = pendingThunderBolts > 0 ? ChrysosDebug.PassiveCooldown(ThunderBoltIntervalTicks) : 0;
-		}
+        NPC? nearest = null;
+        float bestDistSq = 1600f * 1600f;
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC candidate = Main.npc[i];
+            if (!IsValidThunderTarget(candidate))
+                continue;
+            float dSq = Vector2.DistanceSquared(Player.MountedCenter, candidate.Center);
+            if (dSq < bestDistSq)
+            {
+                bestDistSq = dSq;
+                nearest = candidate;
+            }
+        }
 
-		private float PickNextCycleSlashAngle()
-		{
-			float angle;
-			if (lastCycleSlashAngle < -900f)
-			{
-				angle = Main.rand.NextFloat(-MathHelper.Pi, MathHelper.Pi);
-			}
-			else
-			{
-				float step = Main.rand.NextFloat(0.95f, 1.85f) * (Main.rand.NextBool() ? 1f : -1f);
-				angle = MathHelper.WrapAngle(lastCycleSlashAngle + step);
-			}
+        thunderPrimaryTargetWhoAmI = nearest?.whoAmI ?? -1;
+        return nearest;
+    }
 
-			lastCycleSlashAngle = angle;
-			return angle;
-		}
+    private static bool IsValidThunderTarget(NPC npc) =>
+        npc.active && !npc.friendly && (!npc.dontTakeDamage || npc.type == NPCID.TargetDummy);
 
-		private static bool IsValidCycleSlashTarget(NPC npc)
-		{
-			if (npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC || npc.life <= 0)
-				return false;
+    private OctoboltVolleyController? octoboltVolley;
+    private OctoboltVolleyController OctoboltVolley => octoboltVolley ??= new(this);
 
-			if (npc.type == NPCID.TargetDummy)
-				return true;
+    private void ClearPendingCycleVolley() => octoboltVolley?.Clear();
 
-			if (npc.dontTakeDamage)
-				return false;
+    private void UpdatePendingCycleVolley() => octoboltVolley?.Update();
 
-			bool isBoss = CrimsonKnotGlobalNPC.IsBossTarget(npc);
-			return isBoss || npc.CanBeChasedBy();
-		}
+    internal void StartCloneChainFuse(int triggerProjWhoAmI = -1) =>
+        OctoboltVolley.StartCloneChainFuse(triggerProjWhoAmI);
 
-		private NPC FindCycleSlashTarget(Vector2 preferredOrigin)
-		{
-			NPC target = FindHighestHpEnemy(preferredOrigin, 1800f, ignoreMaxedKnots: false, ignoreInvulnerable: true);
-			if (IsValidCycleSlashTarget(target))
-				return target;
+    public void OnCloneCycleComplete(
+        Vector2 clonePosition,
+        int expiringCloneCount = 1,
+        uint cycleId = 0
+    ) => OctoboltVolley.OnCloneCycleComplete(clonePosition, expiringCloneCount, cycleId);
 
-			if (preferredOrigin != Player.MountedCenter)
-			{
-				target = FindHighestHpEnemy(Player.MountedCenter, 1800f, ignoreMaxedKnots: false, ignoreInvulnerable: true);
-				if (IsValidCycleSlashTarget(target))
-					return target;
-			}
+    public void FlushPendingOctoboltCycle() => octoboltVolley?.Flush();
 
-			return null;
-		}
+    internal float PickNextCycleSlashAngle()
+    {
+        float angle;
+        if (lastCycleSlashAngle < -900f)
+        {
+            angle = Main.rand.NextFloat(-MathHelper.Pi, MathHelper.Pi);
+        }
+        else
+        {
+            float step = Main.rand.NextFloat(0.95f, 1.85f) * (Main.rand.NextBool() ? 1f : -1f);
+            angle = MathHelper.WrapAngle(lastCycleSlashAngle + step);
+        }
 
-		public static NPC FindHighestHpEnemy(Vector2 searchOrigin, float maxDistance = 1800f, bool ignoreMaxedKnots = false, bool ignoreInvulnerable = false)
-		{
-			NPC target = null;
-			int highestPriority = -1;
-			int highestHp = 0;
+        lastCycleSlashAngle = angle;
+        return angle;
+    }
 
-			for (int i = 0; i < Main.maxNPCs; i++)
-			{
-				NPC other = Main.npc[i];
-				if (other.active && !other.friendly && !other.isLikeATownNPC && other.lifeMax > 5)
-				{
-					bool isDummy = other.type == NPCID.TargetDummy;
-					bool isBoss = CrimsonKnotGlobalNPC.IsBossTarget(other);
+    internal static bool IsValidCycleSlashTarget(NPC? npc)
+    {
+        if (npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC || npc.life <= 0)
+            return false;
 
-					if (!other.CanBeChasedBy() && !isDummy && !isBoss)
-						continue;
+        if (npc.type == NPCID.TargetDummy)
+            return true;
 
-					if (ignoreInvulnerable && other.dontTakeDamage && !isDummy)
-						continue;
+        if (npc.dontTakeDamage)
+            return false;
 
-					NPC knotAnchor = CrimsonKnotGlobalNPC.ResolveKnotAnchor(other);
-					if (ignoreInvulnerable && knotAnchor != null && knotAnchor.dontTakeDamage && knotAnchor.type != NPCID.TargetDummy)
-						continue;
+        bool isBoss = CrimsonKnotGlobalNpc.IsBossTarget(npc);
+        return isBoss || npc.CanBeChasedBy();
+    }
 
-					if (ignoreMaxedKnots)
-					{
-						var knotNPC = knotAnchor.GetGlobalNPC<CrimsonKnotGlobalNPC>();
-						if (knotNPC != null && knotNPC.CrimsonKnotStacks >= CrimsonKnotGlobalNPC.MaxKnotStacks)
-							continue;
-					}
+    internal NPC? FindCycleSlashTarget(Vector2 preferredOrigin)
+    {
+        NPC? target = FindHighestHpEnemy(
+            preferredOrigin,
+            1800f,
+            ignoreMaxedKnots: false,
+            ignoreInvulnerable: true
+        );
+        if (IsValidCycleSlashTarget(target))
+            return target;
 
-					float dist = Vector2.Distance(searchOrigin, other.Center);
-					if (dist < maxDistance)
-					{
-						int priority = isBoss ? 2 : (!isDummy ? 1 : 0);
-						if (priority > highestPriority || (priority == highestPriority && other.life > highestHp))
-						{
-							highestPriority = priority;
-							highestHp = other.life;
-							target = other;
-						}
-					}
-				}
-			}
+        if (preferredOrigin != Player.MountedCenter)
+        {
+            target = FindHighestHpEnemy(
+                Player.MountedCenter,
+                1800f,
+                ignoreMaxedKnots: false,
+                ignoreInvulnerable: true
+            );
+            if (IsValidCycleSlashTarget(target))
+                return target;
+        }
 
-			return target != null ? CrimsonKnotGlobalNPC.ResolveKnotAnchor(target) : null;
-		}
-	}
+        return null;
+    }
+
+    public static NPC? FindHighestHpEnemy(
+        Vector2 searchOrigin,
+        float maxDistance = 1800f,
+        bool ignoreMaxedKnots = false,
+        bool ignoreInvulnerable = false
+    )
+    {
+        NPC? target = null;
+        int highestPriority = -1;
+        int highestHp = 0;
+
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC other = Main.npc[i];
+            if (other.active && !other.friendly && !other.isLikeATownNPC && other.lifeMax > 5)
+            {
+                bool isDummy = other.type == NPCID.TargetDummy;
+                bool isBoss = CrimsonKnotGlobalNpc.IsBossTarget(other);
+
+                if (!other.CanBeChasedBy() && !isDummy && !isBoss)
+                    continue;
+
+                if (ignoreInvulnerable && other.dontTakeDamage && !isDummy)
+                    continue;
+
+                NPC? knotAnchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(other);
+                if (
+                    ignoreInvulnerable
+                    && knotAnchor != null
+                    && knotAnchor.dontTakeDamage
+                    && knotAnchor.type != NPCID.TargetDummy
+                )
+                    continue;
+
+                if (ignoreMaxedKnots && knotAnchor != null)
+                {
+                    var knotNPC = knotAnchor.GetGlobalNPC<CrimsonKnotGlobalNpc>();
+                    if (
+                        knotNPC != null
+                        && knotNPC.CrimsonKnotStacks >= CrimsonKnotGlobalNpc.MaxKnotStacks
+                    )
+                        continue;
+                }
+
+                float dist = Vector2.Distance(searchOrigin, other.Center);
+                if (dist < maxDistance)
+                {
+                    int priority = isBoss ? 2 : 0;
+                    if (!isBoss && !isDummy)
+                        priority = 1;
+                    if (
+                        priority > highestPriority
+                        || (priority == highestPriority && other.life > highestHp)
+                    )
+                    {
+                        highestPriority = priority;
+                        highestHp = other.life;
+                        target = other;
+                    }
+                }
+            }
+        }
+
+        return target != null ? CrimsonKnotGlobalNpc.ResolveKnotAnchor(target) : null;
+    }
 }

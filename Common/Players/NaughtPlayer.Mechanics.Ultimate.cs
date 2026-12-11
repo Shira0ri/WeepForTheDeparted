@@ -1,0 +1,148 @@
+using System;
+using System.Collections.Generic;
+using ChrysosLib;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.Audio;
+using Terraria.ID;
+using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Systems;
+using WeepForTheDeparted.Content.Projectiles;
+
+namespace WeepForTheDeparted.Common.Players;
+
+public partial class NaughtPlayer : ModPlayer
+{
+    public bool TryActivateUltimate()
+    {
+        if (!CanActivateUltimate())
+            return false;
+
+        if (IsInUltimate)
+            CasterProjectile.Find<SlashedDreamUltimate>(Player.whoAmI)?.Projectile.Kill();
+
+        FlushPendingOctoboltCycle();
+        bool isPartial = DomainNet.BeginUlt(this);
+        ultLockedSlot = IsNaughtHeld ? Player.selectedItem : TrySelectNaughtHotbarSlot();
+        ChrysosUltLockHelper.BeginCinematicRelease(Player);
+
+        int projIdx = CasterProjectile.Spawn(
+            Player.GetSource_FromThis(),
+            Player.MountedCenter,
+            Vector2.Zero,
+            ModContent.ProjectileType<SlashedDreamUltimate>(),
+            GetNaughtAbilityDamage(),
+            8f,
+            Player.whoAmI
+        );
+        if (projIdx >= 0 && projIdx < Main.maxProjectiles)
+        {
+            ConfigureSpawnedUltimate(Main.projectile[projIdx], isPartial);
+            return true;
+        }
+
+        DomainNet.EndUlt(this, isPartial);
+        ultLockedSlot = -1;
+        return false;
+    }
+
+    private bool CanActivateUltimate()
+    {
+        if (
+            !WeepNet.Authority
+            || !Player.active
+            || Player.dead
+            || Player.ghost
+            || Player.CCed
+            || !IsNaughtActive
+            || SlashedDream < MaxSlashedDream
+            || (!ChrysosDebug.NoAbilityCooldowns && UltimateRecastCooldown > 0)
+        )
+            return false;
+
+        return !IsInUltimate || ChrysosDebug.BypassActiveLocks;
+    }
+
+    private void ConfigureSpawnedUltimate(Projectile proj, bool isPartial)
+    {
+        proj.CritChance = GetNaughtCritChance();
+        if (proj.ModProjectile is SlashedDreamUltimate ult)
+            ult.IsPartialDomain = isPartial;
+        ChrysosAuthoritySystem.NotifyUltCastServer(
+            Player.whoAmI,
+            NihilityProgression.AcheronHeirKey
+        );
+        NotifyBladeModUltimateCast();
+    }
+
+    private void NotifyBladeModUltimateCast()
+    {
+        if (bladeUltimateCastId >= int.MaxValue)
+            return;
+
+        bladeUltimateCastId++;
+        if (!ModLoader.TryGetMod("NowIAmBecomeBlade", out Mod blade))
+            return;
+
+        try
+        {
+            _ = blade.Call("NotifyAllyUltimateCastV2", Player, Player.Center, bladeUltimateCastId);
+        }
+        catch (Exception ex)
+            when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
+        {
+            // Optional cross-mod call; ignore incompatible Blade mod versions.
+        }
+    }
+
+    public void AddSlashedDream(int amount = 1)
+    {
+        if (!WeepNet.Authority || amount <= 0)
+            return;
+
+        int prevDream = SlashedDream;
+        for (int i = 0; i < amount; i++)
+        {
+            if (SlashedDream < MaxSlashedDream)
+                SlashedDream++;
+            else if (OverflowDream < CurrentMaxOverflowDream)
+                OverflowDream++;
+        }
+
+        if (!Main.dedServ && prevDream < MaxSlashedDream && SlashedDream >= MaxSlashedDream)
+            SoundEngine.PlaySound(
+                SoundID.Item4 with
+                {
+                    Volume = 0.85f,
+                    Pitch = 0.15f,
+                },
+                Player.MountedCenter
+            );
+    }
+
+    internal bool TryAwardDebuffDream(NaughtPlayer inflictor, int debuffType, ulong applicationTick)
+    {
+        bool isSelf = ReferenceEquals(inflictor, this);
+        int defaultCooldown = isSelf ? SelfDebuffCooldownTicks : AlliedDebuffCooldownTicks;
+        int cooldown = AttributedNpcDebuffSystem.IsBalefireBind(debuffType)
+            ? BalefireBindCooldownTicks
+            : defaultCooldown;
+        Dictionary<int, ulong> pool = isSelf ? selfDebuffCooldowns : alliedDebuffCooldowns;
+
+        if (
+            !ChrysosDebug.NoPassiveCooldowns
+            && pool.TryGetValue(debuffType, out ulong readyAt)
+            && applicationTick < readyAt
+        )
+            return false;
+
+        int effectiveCooldown = ChrysosDebug.PassiveCooldown(cooldown);
+        if (effectiveCooldown > 0)
+            pool[debuffType] = applicationTick + (uint)effectiveCooldown;
+        else
+            pool.Remove(debuffType);
+        AddSlashedDream(1);
+        return true;
+    }
+}

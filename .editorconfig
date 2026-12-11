@@ -1,0 +1,56 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+indent_style = space
+indent_size = 4
+trim_trailing_whitespace = true
+
+[*.cs]
+# Modern C# preferences
+csharp_style_namespace_declarations = file_scoped:warning
+csharp_style_var_for_built_in_types = false:suggestion
+csharp_style_var_when_type_is_apparent = true:warning
+csharp_style_prefer_braces = true:warning
+dotnet_style_readonly_field = true:warning
+csharp_prefer_simple_using_statement = true:warning
+
+# Naming conventions (private fields use _camelCase)
+dotnet_naming_rule.private_fields_should_be_camel_case.severity = warning
+dotnet_naming_rule.private_fields_should_be_camel_case.symbols = private_fields
+dotnet_naming_rule.private_fields_should_be_camel_case.style = prefix_underscore_camel_case
+
+dotnet_naming_symbols.private_fields.applicable_kinds = field
+dotnet_naming_symbols.private_fields.applicable_accessibilities = private
+
+dotnet_naming_style.prefix_underscore_camel_case.required_prefix = _
+dotnet_naming_style.prefix_underscore_camel_case.capitalization = camel_case
+
+# --- Pragmatic opt-outs for 'latest-all' ---
+# Disable ConfigureAwait(false) requirement (not needed for ASP.NET Core / console apps; remove if writing a library)
+dotnet_diagnostic.CA2007.severity = none
+dotnet_diagnostic.MA0004.severity = none
+
+# Disable localization resource-file requirement for string literals
+dotnet_diagnostic.CA1303.severity = none
+
+# Redundant when <Nullable>enable</Nullable> is active
+dotnet_diagnostic.CA1062.severity = none
+
+# Allow underscores in test method names (e.g., Method_Scenario_Expected)
+[*Tests/**/*.cs]
+dotnet_diagnostic.CA1707.severity = none
+
+# --- tModLoader & ChrysosLib structural opt-outs ---
+# Allow partial-class split filenames (e.g., Foo.Render.cs) required by check_hygiene.py <=350L
+[*.cs]
+dotnet_diagnostic.MA0048.severity = none
+# Allow ModSystem.Load()/Unload()/OnWorldUnload() instance overrides to register/clear static caches & hooks
+dotnet_diagnostic.S2696.severity = none
+
+# Allow public fields in tModLoader ModConfig classes (required for tML JSON serialization/UI)
+[*Config.cs]
+dotnet_diagnostic.CA1051.severity = none
+dotnet_diagnostic.S1104.severity = none

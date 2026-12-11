@@ -6,184 +6,95 @@ using Terraria.ID;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Visuals;
 
-namespace WeepForTheDeparted.Content.Projectiles
+namespace WeepForTheDeparted.Content.Projectiles;
+
+public partial class SlashedDreamUltimate
 {
-	public partial class SlashedDreamUltimate
-	{
-		private void EvaluateRainblade2(UltCoord3D prevPos)
-		{
-			float preFwd = ResolvePreemptiveForwardOffset(56f);
-			UltCoord3D preLowPos = new(preFwd, -68f, 172f);
-			UltCoord3D coilLowPos = Screen3D(38f, -76f, 174f);
-			UltCoord3D skyApexPos = Screen3D(-22f, 136f, -295f);
-			UltCoord3D skyZanshinPos = Screen3D(-24f, 138f, -298f);
+    private void EvaluateRainblade2(UltCoord3D prevPos)
+    {
+        float preFwd = ResolvePreemptiveForwardOffset(56f);
+        UltCoord3D preLowPos = new(preFwd, -68f, 172f);
+        UltCoord3D coilLowPos = Screen3D(38f, -76f, 174f);
+        UltCoord3D skyApexPos = Screen3D(-22f, 136f, -295f);
+        UltCoord3D skyZanshinPos = Screen3D(-24f, 138f, -298f);
 
-			if (swingTimer <= prePhaseEndTick)
-			{
-				EvaluateRainblade2Preemptive(prevPos, preFwd, preLowPos);
-			}
-			else if (swingTimer < coilEndTick)
-			{
-				// Sub-phase 2: Tight coiled low-draw crouch in Bottom-Right (-U, +Z)
-				if (!windupAudioPlayed)
-				{
-					windupAudioPlayed = true;
-					PlayWindupSounds();
-					SpawnWaterRipple(new UltCoord3D(coilLowPos.F, WaterPlaneU, coilLowPos.Z), 130f, 28, 0.68f, doubleRing: true);
-				}
+        if (swingTimer <= prePhaseEndTick)
+        {
+            EvaluateRainblade2Preemptive(prevPos, preFwd, preLowPos);
+        }
+        else if (swingTimer < coilEndTick)
+        {
+            EvaluateRainblade2Coil(preLowPos, coilLowPos);
+        }
+        else if (swingTimer <= blurEndTick)
+        {
+            EvaluateRainblade2Dash(prevPos, coilLowPos, skyApexPos);
+        }
+        else
+        {
+            EvaluateRainblade2Zanshin(skyApexPos, skyZanshinPos);
+        }
 
-				float c = (swingTimer - prePhaseEndTick) / (float)Math.Max(1, coilEndTick - prePhaseEndTick);
-				PlayerPos3D = UltCoord3D.Lerp(preLowPos, coilLowPos, c);
-				VisualDrawDirection = -1;
-				PlayerLeanShear = MathHelper.Lerp(0.30f * LockedFacingDir, 0.14f, c);
-				PlayerBodyTilt = -0.10f * c;
-				PlayerWidthScale = 1f;
-				PlayerSquashY = MathHelper.Lerp(0.80f, 0.76f, c);
-				PlayerStretchAmount = 0f;
-				BladeGlowIntensity = 0.60f + 0.25f * c;
+        PlayerVel3D = PlayerPos3D - prevPos;
+    }
 
-				SetBladeFromDirection(PlayerPos3D + Screen3D(4f, -8f, 8f), Screen3D(0.78f, -0.45f, 0.42f), BaseBladeLength3D, Screen3D(0f, 0.9f, 0.3f));
-			}
-			else if (swingTimer <= blurEndTick)
-			{
-				// Sub-phase 3: Explosive rising diagonal cleave from Bottom-Right (-U, +Z) up into Upper-Left (+U, -Z)
-				float u = (swingTimer - coilEndTick) / (float)Math.Max(1, blurEndTick - coilEndTick);
-				float dashEase = Ult3DProjection.EaseOutCubic(u);
-				PlayerPos3D = UltCoord3D.Lerp(coilLowPos, skyApexPos, dashEase);
-				VisualDrawDirection = -1;
-				PlayerLeanShear = MathHelper.Lerp(0.10f, -0.38f, dashEase);
-				PlayerBodyTilt = -0.22f * MathF.Sin(dashEase * MathHelper.PiOver2);
-				PlayerWidthScale = 1.05f;
-				PlayerSquashY = MathHelper.Lerp(0.82f, 1.06f, dashEase);
-				ApplyDashStretch(prevPos, PlayerPos3D, 1.65f * MathF.Sin(MathHelper.Clamp(u, 0.1f, 0.95f) * MathHelper.Pi));
-				EmitDashEchoes(prevPos, PlayerPos3D, count: 3, starkLead: true, initialAlpha: 0.68f);
-				EmitWaterSprayAlongPath(prevPos, PlayerPos3D, 3);
+    private void EvaluateRainblade2Preemptive(
+        UltCoord3D prevPos,
+        float preFwd,
+        UltCoord3D preLowPos
+    )
+    {
+        // Sub-phase 1: Committed Forward-Low-to-Screen (+F, -U, +Z) preemptive draw-slash across enemy plane
+        float p = swingTimer / (float)Math.Max(1, prePhaseEndTick);
+        float dropEase = Ult3DProjection.EaseOutCubic(MathHelper.Clamp(p * 1.45f, 0f, 1f));
 
-				if (!realRibbonSpawned)
-				{
-					realRibbonSpawned = true;
-					ActiveRibbons.Add(new UltSlashRibbon3D
-					{
-						Center3D = Screen3D(8f, 24f, -65f),
-						AxisU3D = Screen3D(0.60f, -0.68f, 0.42f),
-						AxisV3D = Screen3D(-0.55f, 0.56f, -0.62f),
-						StartAngle = MathHelper.ToRadians(-25f),
-						EndAngle = MathHelper.ToRadians(125f),
-						RadiusStart = 215f,
-						RadiusEnd = 265f,
-						WidthStart = 115f,
-						WidthEnd = 68f,
-						ZBiasEnd = -230f,
-						Thick = 0.64f,
-						Seed = 0.67f,
-						Age = 0,
-						MaxAge = 28,
-						SweepFrames = Math.Max(2, blurEndTick - coilEndTick),
-						Opacity = 1.0f,
-						RazorWiden = 0.48f,
-						IsPreemptive = false,
-						IsResurge = false,
-						DepthDimBias = 0.12f
-					});
-					SpawnWaterRipple(new UltCoord3D(coilLowPos.F, WaterPlaneU, coilLowPos.Z), 175f, 30, 0.80f, doubleRing: true);
-				}
+        BeginRainblade2Preemptive();
 
-				float whipT = MathHelper.Clamp(u * 1.15f - 0.10f, 0f, 1f);
-				UltCoord3D bladeDir = UltCoord3D.Lerp(Screen3D(0.75f, -0.45f, 0.48f), Screen3D(-0.62f, 0.68f, -0.38f), Ult3DProjection.EaseOutCubic(whipT))
-					.SafeNormalize(Screen3D(-0.6f, 0.7f, -0.4f));
-				SetBladeFromDirection(PlayerPos3D + Screen3D(-6f, 6f, -8f), bladeDir, BaseBladeLength3D * 1.08f, Screen3D(0.6f, 0.4f, 0.6f));
-				BladeGlowIntensity = 1.08f;
-			}
-			else
-			{
-				// Sub-phase 4: Held Upper-Left Zanshin end-pose storing gravity & rotational torque for Rainblade 3
-				float z = (swingTimer - blurEndTick) / (float)Math.Max(1, swingDuration - blurEndTick);
-				float settle = Ult3DProjection.EaseOutCubic(z);
-				PlayerPos3D = UltCoord3D.Lerp(skyApexPos, skyZanshinPos, settle);
-				VisualDrawDirection = -1;
-				PlayerLeanShear = MathHelper.Lerp(-0.38f, -0.22f, settle);
-				PlayerBodyTilt = MathHelper.Lerp(-0.20f, -0.10f, settle);
-				PlayerWidthScale = 1f;
-				PlayerSquashY = MathHelper.Lerp(1.04f, 0.96f, settle);
-				PlayerStretchAmount = 0f;
+        PlayerPos3D = UltCoord3D.Lerp(stageStartPos3D, preLowPos, dropEase);
+        VisualDrawDirection = LockedFacingDir;
+        PlayerLeanShear = MathHelper.Lerp(stageStartLean, 0.36f * LockedFacingDir, dropEase);
+        PlayerBodyTilt = 0.06f * LockedFacingDir * dropEase;
+        PlayerWidthScale = 1f;
+        PlayerSquashY = MathHelper.Lerp(0.92f, 0.80f, dropEase);
 
-				// Odachi angled high behind the opposite shoulder, ready to plunge downward in Stage 2 -> 3
-				UltCoord3D poisedHighDir = UltCoord3D.Lerp(Screen3D(-0.62f, 0.68f, -0.38f), Screen3D(0.55f, 0.74f, -0.38f), settle)
-					.SafeNormalize(Screen3D(0.55f, 0.74f, -0.38f));
-				SetBladeFromDirection(PlayerPos3D + Screen3D(4f, 10f, -6f), poisedHighDir, BaseBladeLength3D, Screen3D(0.2f, 0.4f, 0.85f));
-				BladeGlowIntensity = MathHelper.Lerp(0.85f, 0.42f, settle);
-			}
+        if (p < 0.72f)
+        {
+            ApplyDashStretch(
+                prevPos,
+                PlayerPos3D,
+                0.92f * MathF.Sin(MathHelper.Clamp(p / 0.72f, 0f, 1f) * MathHelper.Pi)
+            );
+            if (swingTimer % 2 == 1)
+                EmitDashEchoes(
+                    prevPos,
+                    PlayerPos3D,
+                    count: 1,
+                    starkLead: false,
+                    initialAlpha: 0.42f
+                );
+            EmitWaterSprayAlongPath(prevPos, PlayerPos3D, 2);
+        }
+        else
+        {
+            PlayerStretchAmount = 0f;
+        }
 
-			PlayerVel3D = PlayerPos3D - prevPos;
-		}
+        SpawnRainblade2PreemptiveRibbon(preFwd);
 
-		private void EvaluateRainblade2Preemptive(UltCoord3D prevPos, float preFwd, UltCoord3D preLowPos)
-		{
-			// Sub-phase 1: Committed Forward-Low-to-Screen (+F, -U, +Z) preemptive draw-slash across enemy plane
-			float p = swingTimer / (float)Math.Max(1, prePhaseEndTick);
-			float dropEase = Ult3DProjection.EaseOutCubic(MathHelper.Clamp(p * 1.45f, 0f, 1f));
-
-			if (swingTimer == 1)
-			{
-				if (Main.netMode == NetmodeID.SinglePlayer)
-					SoundEngine.PlaySound(WeepSound.KatanaB with { Volume = 0.62f, Pitch = 0.28f }, Owner.Center);
-				else if (Main.netMode == NetmodeID.Server)
-					Cue(29, 1);
-				SpawnWaterRipple(new UltCoord3D(stageStartPos3D.F, WaterPlaneU, stageStartPos3D.Z), 110f, 24, 0.60f, doubleRing: false);
-			}
-
-			PlayerPos3D = UltCoord3D.Lerp(stageStartPos3D, preLowPos, dropEase);
-			VisualDrawDirection = LockedFacingDir;
-			PlayerLeanShear = MathHelper.Lerp(stageStartLean, 0.36f * LockedFacingDir, dropEase);
-			PlayerBodyTilt = 0.06f * LockedFacingDir * dropEase;
-			PlayerWidthScale = 1f;
-			PlayerSquashY = MathHelper.Lerp(0.92f, 0.80f, dropEase);
-
-			if (p < 0.72f)
-			{
-				ApplyDashStretch(prevPos, PlayerPos3D, 0.92f * MathF.Sin(MathHelper.Clamp(p / 0.72f, 0f, 1f) * MathHelper.Pi));
-				if (swingTimer % 2 == 1)
-					EmitDashEchoes(prevPos, PlayerPos3D, count: 1, starkLead: false, initialAlpha: 0.42f);
-				EmitWaterSprayAlongPath(prevPos, PlayerPos3D, 2);
-			}
-			else
-			{
-				PlayerStretchAmount = 0f;
-			}
-
-			if (!preRibbonSpawned)
-			{
-				preRibbonSpawned = true;
-				ActiveRibbons.Add(new UltSlashRibbon3D
-				{
-					Center3D = new UltCoord3D(preFwd * 0.74f, -38f, 118f),
-					AxisU3D = new UltCoord3D(0.86f, -0.30f, 0.41f),
-					AxisV3D = new UltCoord3D(-0.32f, -0.78f, 0.54f),
-					StartAngle = MathHelper.ToRadians(-85f),
-					EndAngle = MathHelper.ToRadians(42f),
-					RadiusStart = 135f,
-					RadiusEnd = 175f,
-					WidthStart = 48f,
-					WidthEnd = 64f,
-					ZBiasEnd = 48f,
-					Thick = 0.48f,
-					Seed = 0.53f,
-					Age = 0,
-					MaxAge = Math.Max(10, prePhaseEndTick + 4),
-					SweepFrames = Math.Max(2, prePhaseEndTick / 2),
-					Opacity = 0.84f,
-					RazorWiden = 0.28f,
-					IsPreemptive = true,
-					IsResurge = false,
-					DepthDimBias = 0f
-				});
-			}
-
-			float whipT = MathHelper.Clamp(p * 1.35f, 0f, 1f);
-			UltCoord3D lowDir = UltCoord3D.Lerp(new UltCoord3D(0.55f, 0.34f, -0.15f), new UltCoord3D(0.84f, -0.38f, 0.38f), Ult3DProjection.EaseOutCubic(whipT))
-				.SafeNormalize(new UltCoord3D(0.84f, -0.38f, 0.38f));
-			SetBladeFromDirection(PlayerPos3D + new UltCoord3D(6f, -6f, 10f), lowDir, BaseBladeLength3D * 1.02f, new UltCoord3D(0f, 0.9f, 0.4f));
-			BladeGlowIntensity = 0.48f;
-		}
-	}
+        float whipT = MathHelper.Clamp(p * 1.35f, 0f, 1f);
+        UltCoord3D lowDir = UltCoord3D
+            .Lerp(
+                new UltCoord3D(0.55f, 0.34f, -0.15f),
+                new UltCoord3D(0.84f, -0.38f, 0.38f),
+                Ult3DProjection.EaseOutCubic(whipT)
+            )
+            .SafeNormalize(new UltCoord3D(0.84f, -0.38f, 0.38f));
+        SetBladeFromDirection(
+            PlayerPos3D + new UltCoord3D(6f, -6f, 10f),
+            lowDir,
+            BaseBladeLength3D * 1.02f,
+            new UltCoord3D(0f, 0.9f, 0.4f)
+        );
+        BladeGlowIntensity = 0.48f;
+    }
 }

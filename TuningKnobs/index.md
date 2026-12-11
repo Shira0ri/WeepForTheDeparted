@@ -1,12 +1,49 @@
 # WeepForTheDeparted — Tuning Knobs Pointer
-*(Read on-demand for numeric, progression, or visual feel tweaks.)*
+*(Repo-relative pointers; braces expand alternatives and wildcards include partials. Consumers below locate behavior, not duplicate tuning values.)*
 
-- **Balance & Progression Tables (`Common/WeepBalance.cs`, `Common/NaughtBalanceProfile.cs`, `Common/WeepOctoboltTuning.cs`):** Vanilla & Calamity stage-indexed base damage and bonus crit tables, basekit combo reaches, Flash Step timings/distances, Octobolt Cross-Rift Blast AoE radii/splash ratio & VFX palette/shard/resonance timings, clone caps, debuff ICDs, Ultimate multipliers, all Nihility Charm coefficients, and Eidolon (`E1`–`E6`, `EX`) scalings.
-- **Progression & Unlocks (`Common/Systems/NihilityProgression.cs`):** Charm world-boss unlock gates, Eidolon milestone bindings via `ChrysosLedgerSystem`, and `GetScaledBaseDamage` / `GetScaledBonusCrit` resolution.
-- **Server Config (`Common/Configs/WeepConfig.cs`):** `BalanceMode` (`Auto` / `Calamity` / `Vanilla`) and `UnlockAllInscriptions` sandbox bypass.
-- **Shared Combat Math (`Common/WeepCompatibility.cs`):** `ApplyProportionalDrBypass` (delegating to `ChrysosDamageBypassSystem` with armor-penetration fallback) and `TrueMelee` class detection.
-- **UI Palette & Styling (`Common/UI/NihilityLedger/NihilityLedgerTheme.cs`, `Common/UI/AcheronChrysosRegistration.cs`):** Nihility scarlet/violet/lacquer palette, HUD orb fluid & rim colors, and Inscriptions tab theme helpers.
-- **HLSL Shaders (`Content/Shaders/*.fx`, `Content/Shaders/ShaderLoader.cs`, `ChrysosLib` shared `ChrysosSlash.fx`/`ChrysosFlow.fx`):** Domain grade & Purple Resonance (`NihilityDomain.fx`, `BlackHoleSky.fx`), slashes & ult ribbons (`NaughtSlashArc.fx`, `SyncCrossSlash.fx`, `UltQuad.fx`, `SheathFlash.fx`), Octobolt RMB & Cross-Rift portal/shards (`OctoboltSlash.fx`, `OctoboltRift.fx`), dismemberment (`NihilityDismember.fx`), and charm VFX (`BloodBlossomNeedle.fx`, `BloodLotusShockwave.fx`, `CrimsonKnot.fx`, `FlowerBloom.fx`, `ThunderCoreLightning.fx`, `VoidHorizonPortal.fx`, `WitheredRiver.fx`).
-- **Particles (`Content/Visuals/Particles/WeepParticles.cs`, `Content/Visuals/Particles/*PRT.cs`):** `VoidSparkPRT`, `CrimsonPetalPRT`, `DimensionalExplosionPRT`, and `CrimsonBloomPRT` lifetimes, easing curves, and scale profiles.
-- **Buffs & Debuffs (`Content/Buffs/*.cs`):** `StillWaterFocusBuff`, `EmancipatorWillBuff`, `RainleafCooldownBuff`, `SiphonHasteBuff`, `AbyssGripDebuff`, `WitheredRiverDebuff`, `ShadowCrucibleDebuff`, and `NihilityDomainDebuff`.
-- **World Visuals (`Common/Visuals/NihilityDomain*.cs`, `DomainStarSystem.cs`, `Octobolt{PortalRenderSystem,VfxRenderer*}.cs`, `NaughtSlash{ArcRenderer,RenderSystem}.cs`, `Ult3DRenderHandle*.cs`, `Dismember/NihilityDismember*.cs`):** Domain reveal/close & Purple Resonance wave curves, starfield tinting, Cross-Rift depth-split portal/shard rendering, Odachi arc profiles, spatial slash ribbons, and dismemberment separation physics.
+## Tuning owners
+- **Balance/progression:** `Common/{WeepBalance,NaughtBalanceProfile,WeepOctoboltTuning}.cs` own damage, crit, timings, distances, charm/Eidolon coefficients and Octobolt visual tuning.
+- **Configuration/compatibility:** `Common/Configs/WeepConfig.cs`, `Common/WeepCompatibility.cs`, `Common/Systems/NihilityProgression.cs` select profiles, unlocks and compatibility behavior.
+- **Palette/theme:** `Common/UI/NihilityLedger/NihilityLedgerTheme.cs`, `Common/UI/AcheronChrysosRegistration.cs` define ledger/HUD presentation.
+- **Shaders:** `Content/Shaders/{ShaderLoader.cs,*.fx}` bind domain, slash, portal, dismember and charm effects; shared slash/flow shaders remain in ChrysosLib.
+
+## Structural consumer map
+- **Entry/tooling:** `WeepForTheDeparted.cs` declares `WeepForTheDepartedMod`; `.editorconfig`, `Directory.Build.{props,targets}`, `dotnet-tools.json`, `WeepForTheDeparted.csproj`, `build.txt` own analyzer/formatter/build integration.
+- **Items/player:** `Content/Items/{Weapons/Naught,Debug/NihilityDebugItem}.cs`, `Common/Players/{NaughtPlayer*,NihilityDebugPlayer}.cs` consume weapon, passive and domain tuning.
+- **Player splits:** `Common/Players/NaughtPlayer.{Mechanics.Ultimate,Net.State,Update.Passives,Visuals.Presentation}.cs` isolate ultimate activation, replicated state, passive ticks and presentation.
+- **Volley controller:** `Common/Players/OctoboltVolleyController{,.Plan,.Rewards,.Volley}.cs` is owned by `NaughtPlayer` and consumes volley timing, targeting and reward tuning.
+- **Knot state:** `Common/GlobalNPCs/CrimsonKnotGlobalNPC*.cs` declares `CrimsonKnotGlobalNpc`; `Common/Systems/CrimsonKnotSystem*.cs` runs knot passes.
+- **Knot/debuff splits:** `Common/GlobalNPCs/CrimsonKnotGlobalNPC.{Charms.Crucible,Debuffs.Queries,Targeting,Visuals.Knots}.cs` separates spread, debuff queries, target roots and drawing.
+- **Attributed debuffs:** `Common/Systems/AttributedNpcDebuffSystem{,.Native,.Hooks}.cs`, `Content/Buffs/*.cs` implement attribution, native hook adapters and buff mirrors.
+- **Time stop:** `Common/Systems/NihilityTimeStopSystem.cs`, `Common/GlobalNPCs/NihilityTimeStopNPC.cs`, `Common/GlobalProjectiles/NihilityTimeStopProjectile.cs` adapt freeze rules; the NPC type is `NihilityTimeStopNpc`.
+- **Fleeting Step:** `Common/GlobalProjectiles/FleetingStep{Projectile,System*}.cs`; `FleetingStepSystem.Net.cs` carries replicated state.
+- **Replication:** `Common/Networking/{WeepNet,WeepProjectile,CritFeedbackSystem,DismemberNet,UltimateNet}.cs` carries authority and feedback.
+- **Caster/domain splits:** `Common/Networking/{CasterProjectile*,DomainNet*}.cs`; `CasterProjectile.Damage.cs` isolates damage and `DomainNet.Update.cs` isolates domain updates.
+- **Cue routing:** `Common/Networking/WeepCueRouter.cs`, `Common/WeepSound.cs` centralize cue playback and sound definitions.
+- **World-pass routing:** `Common/Visuals/WeepWorldRenderHub.cs` owns pass registration/cleanup, projectile buckets and knot drawing; no separate CrimsonKnotRenderHandle remains.
+- **Render utilities:** `Common/Visuals/{WeepRenderScope,Weep2DPrimitives}.cs` provide state scopes, quads and basic shapes, not gameplay tuning.
+- **Domain/starfield:** `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs`; `DomainStarSystem.Render.cs` isolates starfield drawing.
+- **Trails/sheath:** `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer}.cs` consumes afterimage and sheath presentation parameters.
+- **Slash profiles:** `Common/Visuals/{NaughtSlashArcRenderer*,NaughtSlashRenderSystem}.cs`; `NaughtSlashArcRenderer.Presets.cs` locates arc profile construction.
+- **Octobolt visuals:** `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*}.cs`; `OctoboltVfxRenderer.Slash.cs` owns slash geometry.
+- **Ultimate geometry:** `Common/Visuals/{Ult3DProjection,Ult3DTypes,Ult3DRenderHandle*}.cs` locates projection, geometry types and rendering consumers.
+- **Ultimate render splits:** `Common/Visuals/Ult3DRenderHandle.{Sheath,SeamsAndGleams}.cs` isolates sheath/hilt layers and seam/gleam geometry.
+- **Dismember:** `Common/Visuals/Dismember/NihilityDismember*.cs` consumes dismember geometry/render settings; `NihilityDismemberNPC.cs` declares `NihilityDismemberNpc`.
+- **Dismember splits:** `Common/Visuals/Dismember/NihilityDismember{.Targets,DrawHook}.cs` isolates target queries and draw-hook lifecycle.
+- **Combo/dash/clone:** `Content/Projectiles/Naught{HeldSwing*,Slash*,Dash*,Clone*,CycleSlash*,ExWave}.cs` consumes swing, dash, clone and collector parameters.
+- **Clone splits:** `Content/Projectiles/NaughtClone.{AI,Expiry,PoseVisuals,UpgradeVisuals}.cs` isolates phases, expiry and visual feedback.
+- **Combo splits:** `Content/Projectiles/{NaughtDash.Clones,NaughtHeldSwing.Events,NaughtCycleSlash.CollectorVisuals}.cs` isolates clone placement, event dispatch and collector visuals.
+- **Cross-Rift:** `Content/Projectiles/OctoboltCrossRift*.cs` consumes rift/shard tuning; `Content/Projectiles/OctoboltCrossRift.{Ambient,Combat,Lightning,ShardMotion}.cs` isolates those responsibilities.
+- **Ultimate:** `Content/Projectiles/SlashedDreamUltimate*.cs` consumes choreography, damage, camera and pose tuning.
+- **Ultimate phase splits:** `Content/Projectiles/SlashedDreamUltimate.{Rainblade1Phases,Rainblade2Phases,Rainblade3Phases,StygianResurgePhases}.cs` isolates phase orchestration.
+- **Ultimate support splits:** `Content/Projectiles/SlashedDreamUltimate.{Camera,RainbladeHits,Resurge,Siphon,Stance}.cs` isolates camera, shared hits, resurge, siphon and stance behavior.
+- **Charm projectiles:** `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs`; `Content/Projectiles/Charms/VoidFissure.Targets.cs` isolates target collection.
+- **Particle plumbing:** `Content/Visuals/Particles/WeepParticles.cs` owns spawn configuration and asset caching; the `WeepParticle` base replaces `IWeepSpawnSync`.
+- **Particles:** `Content/Visuals/Particles/*PRT.cs` locates lifetime/easing consumers; `CrimsonBloomPrt`, `CrimsonPetalPrt`, `DimensionalExplosionPrt` and `VoidSparkPrt` retain `PRT` filenames.
+- **Ledger:** `Common/UI/{AcheronLedgerBuilder*,AcheronCharmsCatalog*,AcheronCharmsTab*}.cs` locates descriptors, catalog data and tab behavior.
+- **Catalog/layout splits:** `Common/UI/{AcheronCharmsCatalog.Descriptions,AcheronCharmsTab.Layout}.cs` isolates descriptions and layout.
+- **Ledger draw splits:** `Common/UI/AcheronCharmsTab.Draw.{Inspector,Sockets}.cs` isolates inspector/socket drawing.
+
+## Retired paths
+- `Common/Players/NaughtPlayer.Mechanics.Octobolt{,Plan,Volley}.cs` moved into `Common/Players/OctoboltVolleyController*.cs`; tune the existing balance owners, not copied controller constants.
+- `Common/Visuals/CrimsonKnotRenderHandle.cs` was removed; `Common/Visuals/WeepWorldRenderHub.cs` now owns knot drawing and pass registration.

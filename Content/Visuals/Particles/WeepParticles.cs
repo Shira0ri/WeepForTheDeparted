@@ -5,69 +5,85 @@ using ReLogic.Content;
 using Terraria;
 using Terraria.ModLoader;
 
-namespace WeepForTheDeparted.Content.Visuals.Particles
+namespace WeepForTheDeparted.Content.Visuals.Particles;
+
+public abstract class WeepParticle : ChrysosParticle
 {
-	internal interface IWeepSpawnSync
-	{
-		void SyncSpawnParams();
-	}
+    protected Color BaseColor { get; set; }
 
-	public static class WeepParticles
-	{
-		public static T Spawn<T>(Vector2 position, Vector2 velocity, Color color, float scale = 1f)
-			where T : ChrysosParticle, new()
-		{
-			T particle = ChrysosParticleSystem.Spawn<T>(position);
-			if (particle == null)
-				return null;
+    public override void Reset()
+    {
+        base.Reset();
+        BaseColor = default;
+    }
 
-			particle.Velocity = velocity;
-			particle.Color = color;
-			particle.Scale = scale;
+    internal virtual void OnConfigured() => BaseColor = Color;
+}
 
-			if (particle is IWeepSpawnSync sync)
-				sync.SyncSpawnParams();
+public static class WeepParticles
+{
+    public static T? Spawn<T>(
+        Vector2 position,
+        Vector2 velocity,
+        Color color,
+        float scale = 1f,
+        int lifetime = 0
+    )
+        where T : ChrysosParticle, new()
+    {
+        T? particle = ChrysosParticleSystem.Spawn<T>(position);
+        if (particle == null)
+            return null;
 
-			return particle;
-		}
-	}
+        particle.Velocity = velocity;
+        particle.Color = color;
+        particle.Scale = scale;
+        if (lifetime > 0)
+            particle.Lifetime = lifetime;
 
-	[Autoload(Side = ModSide.Client)]
-	internal sealed class WeepParticleAssetCache : ModSystem
-	{
-		private static Asset<Texture2D> driftingPetal;
-		private static Asset<Texture2D> dimensionalExplosion;
-		private static Asset<Texture2D> crimsonFlowerBloom;
+        if (particle is WeepParticle wp)
+            wp.OnConfigured();
 
-		internal static Texture2D DriftingPetal =>
-			(driftingPetal ??= RequestTex("WeepForTheDeparted/Content/Visuals/DriftingPetal"))?.Value;
+        return particle;
+    }
+}
 
-		internal static Texture2D DimensionalExplosion =>
-			(dimensionalExplosion ??= RequestTex("WeepForTheDeparted/Content/Visuals/DimensionalExplosion"))?.Value;
+[Autoload(Side = ModSide.Client)]
+public sealed class WeepParticleAssetCache : ModSystem
+{
+    private static Asset<Texture2D>? driftingPetal;
+    private static Asset<Texture2D>? dimensionalExplosion;
+    private static Asset<Texture2D>? crimsonFlowerBloom;
 
-		internal static Texture2D CrimsonFlowerBloom =>
-			(crimsonFlowerBloom ??= RequestTex("WeepForTheDeparted/Content/Visuals/CrimsonFlowerBloom"))?.Value;
+    internal static Texture2D? DriftingPetal =>
+        (driftingPetal ??= RequestTex("WeepForTheDeparted/Content/Visuals/DriftingPetal"))?.Value;
 
-		private static Asset<Texture2D> RequestTex(string path)
-		{
-			if (Main.dedServ)
-				return null;
+    internal static Texture2D? DimensionalExplosion =>
+        (
+            dimensionalExplosion ??= RequestTex(
+                "WeepForTheDeparted/Content/Visuals/DimensionalExplosion"
+            )
+        )?.Value;
 
-			try
-			{
-				return ModContent.Request<Texture2D>(path, AssetRequestMode.ImmediateLoad);
-			}
-			catch
-			{
-				return null;
-			}
-		}
+    internal static Texture2D? CrimsonFlowerBloom =>
+        (
+            crimsonFlowerBloom ??= RequestTex(
+                "WeepForTheDeparted/Content/Visuals/CrimsonFlowerBloom"
+            )
+        )?.Value;
 
-		public override void Unload()
-		{
-			driftingPetal = null;
-			dimensionalExplosion = null;
-			crimsonFlowerBloom = null;
-		}
-	}
+    private static Asset<Texture2D>? RequestTex(string path)
+    {
+        if (Main.dedServ || !ModContent.HasAsset(path))
+            return null;
+
+        return ModContent.Request<Texture2D>(path, AssetRequestMode.ImmediateLoad);
+    }
+
+    public override void Unload()
+    {
+        driftingPetal = null;
+        dimensionalExplosion = null;
+        crimsonFlowerBloom = null;
+    }
 }

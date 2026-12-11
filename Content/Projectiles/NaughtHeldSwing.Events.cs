@@ -1,0 +1,101 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using ChrysosLib;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
+using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Content.Items.Weapons;
+using WeepForTheDeparted.Content.Visuals.Particles;
+
+namespace WeepForTheDeparted.Content.Projectiles;
+
+public partial class NaughtHeldSwing
+{
+    private void UpdateActiveSlashEvents()
+    {
+        for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
+        {
+            ActiveSlash a = ActiveSlashes[i];
+            float lt = ComboAge - a.BirthAge;
+            if (lt >= a.Def.Life)
+            {
+                ActiveSlashes.RemoveAt(i);
+                continue;
+            }
+
+            if (lt >= a.Def.GatherFrames)
+            {
+                if (!a.SoundPlayed)
+                {
+                    a.SoundPlayed = true;
+                    PlayMelodicSlashSound(a.Beat);
+                }
+                if (a.Beat == 3 && !a.FinisherReleased)
+                {
+                    a.FinisherReleased = true;
+                    OnFinisherRelease(a.Beat, a.Aim.ToRotationVector2(), Projectile.damage);
+                }
+            }
+
+            if (lt >= a.Def.GatherFrames && lt <= a.Def.SweepFrames)
+            {
+                float sweepP = NaughtSlashArcRenderer.Sweep(in a.Def, lt);
+                Vector2 center = CenterOf(a);
+                Vector2 tip = NaughtSlashArcRenderer.OuterPointAt(
+                    in a.Def,
+                    center,
+                    MathHelper.Clamp(sweepP, 0.05f, 0.95f),
+                    lt
+                );
+                OnBeatSlash(a.Beat, sweepP, tip);
+
+                if (WeepNet.Authority && !a.ExWaveSpawned && sweepP >= 0.45f)
+                {
+                    a.ExWaveSpawned = true;
+                    SpawnExWave(a);
+                }
+
+                SpawnActiveSlashParticles(a, lt, center, sweepP);
+            }
+        }
+    }
+
+    private static void SpawnActiveSlashParticles(
+        ActiveSlash a,
+        float lt,
+        Vector2 center,
+        float sweepP
+    )
+    {
+        if (!Main.dedServ && Main.rand.NextBool(2))
+        {
+            float u = Main.rand.NextFloat(0.15f, MathF.Max(0.20f, sweepP));
+            Vector2 sparkPos = NaughtSlashArcRenderer.OuterPointAt(in a.Def, center, u, lt);
+            float dirSign = MathF.Sign(a.Def.Flip);
+            Vector2 tangent = (sparkPos - center)
+                .SafeNormalize(Vector2.UnitX)
+                .RotatedBy(dirSign * MathHelper.PiOver2);
+            Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+            WeepParticles.Spawn<VoidSparkPrt>(
+                sparkPos,
+                tangent * Main.rand.NextFloat(2.2f, 4.8f),
+                sCol,
+                0.85f
+            );
+
+            if (a.Beat == 3 && Main.rand.NextBool(3))
+                WeepParticles.Spawn<CrimsonPetalPrt>(
+                    sparkPos,
+                    tangent * Main.rand.NextFloat(1.1f, 2.5f),
+                    new Color(245, 30, 55, 220),
+                    0.72f
+                );
+        }
+    }
+}

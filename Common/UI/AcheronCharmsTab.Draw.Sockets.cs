@@ -1,0 +1,159 @@
+using ChrysosLib.UI;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Graphics;
+using Terraria;
+using Terraria.GameContent;
+using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Systems;
+using WeepForTheDeparted.Common.UI.NihilityLedger;
+
+namespace WeepForTheDeparted.Common.UI;
+
+internal static partial class AcheronCharmsTab
+{
+    private static void DrawSocketBar(
+        SpriteBatch sb,
+        NaughtPlayer mp,
+        in TabLayout layout,
+        Point mouse,
+        float alpha
+    )
+    {
+        DynamicSpriteFont font = FontAssets.MouseText.Value;
+        if (font == null)
+            return;
+
+        for (int slot = 0; slot < 3; slot++)
+            DrawSocketSlot(sb, font, mp, in layout, slot, mouse, alpha);
+    }
+
+    private static void DrawSocketSlot(
+        SpriteBatch sb,
+        DynamicSpriteFont font,
+        NaughtPlayer mp,
+        in TabLayout layout,
+        int slot,
+        Point mouse,
+        float alpha
+    )
+    {
+        Rectangle rect = layout.GetSocketRect(slot);
+        bool selected = slot == _selectedSlot;
+        bool hovered = rect.Contains(mouse);
+        string eqKey = mp.EquippedCharms[slot];
+        bool hasEquipped = !string.IsNullOrEmpty(eqKey);
+        bool eqUnlocked = hasEquipped && NihilityProgression.IsCharmUnlocked(eqKey);
+
+        Color bg;
+        if (selected)
+            bg =
+                Color.Lerp(
+                    NihilityLedgerTheme.LacquerBlack,
+                    NihilityLedgerTheme.DeepBurgundy,
+                    0.38f
+                ) * (0.94f * alpha);
+        else
+            bg = NihilityLedgerTheme.LacquerBlack * ((hovered ? 0.88f : 0.74f) * alpha);
+        Color border;
+        if (selected)
+            border = NihilityLedgerTheme.AcheronScarlet * alpha;
+        else if (hovered)
+            border = NihilityLedgerTheme.LacquerGold * (0.85f * alpha);
+        else
+            border = NihilityLedgerTheme.LacquerBorder * alpha;
+
+        NihilityLedgerTheme.DrawBeveledBox(sb, rect, bg, border, selected ? 2f : 1f);
+        DrawSocketSlotText(sb, font, rect, slot, selected, eqKey, hasEquipped, eqUnlocked, alpha);
+        if (hasEquipped)
+            DrawSocketClearButton(sb, font, layout.GetSocketClearRect(slot), mouse, alpha);
+    }
+
+    private static void DrawSocketSlotText(
+        SpriteBatch sb,
+        DynamicSpriteFont font,
+        Rectangle rect,
+        int slot,
+        bool selected,
+        string eqKey,
+        bool hasEquipped,
+        bool eqUnlocked,
+        float alpha
+    )
+    {
+        string header =
+            $"{AcheronCharmsCatalog.SlotRoman[slot]} · {AcheronCharmsCatalog.SlotNames[slot].ToUpperInvariant()}";
+        Color headerCol =
+            (selected ? NihilityLedgerTheme.LacquerGold : NihilityLedgerTheme.TextDim) * alpha;
+        Utils.DrawBorderStringFourWay(
+            sb,
+            font,
+            header,
+            rect.X + 12,
+            rect.Y + 8,
+            headerCol,
+            Color.Black * alpha,
+            Vector2.Zero,
+            0.76f
+        );
+
+        string eqLabel = "Empty Socket";
+        if (hasEquipped)
+            eqLabel = AcheronCharmsCatalog.TryFind(eqKey, out AcheronCharmDef def)
+                ? def.Title
+                : eqKey;
+        if (hasEquipped && !eqUnlocked)
+            eqLabel += " [Locked]";
+
+        Color eqCol;
+        if (!hasEquipped)
+            eqCol = NihilityLedgerTheme.TextDisabled * alpha;
+        else if (eqUnlocked)
+            eqCol = NihilityLedgerTheme.PaperWhite * alpha;
+        else
+            eqCol = new Color(210, 120, 130) * alpha;
+        DrawClippedSingleLine(
+            sb,
+            font,
+            eqLabel,
+            new Vector2(rect.X + 12, rect.Y + 33),
+            rect.Width - 38,
+            0.78f,
+            eqCol
+        );
+    }
+
+    private static void DrawSocketClearButton(
+        SpriteBatch sb,
+        DynamicSpriteFont font,
+        Rectangle clearRect,
+        Point mouse,
+        float alpha
+    )
+    {
+        Color clearBg =
+            (
+                clearRect.Contains(mouse)
+                    ? NihilityLedgerTheme.AcheronScarlet
+                    : NihilityLedgerTheme.DarkShadow
+            ) * (0.85f * alpha);
+        NihilityLedgerTheme.DrawBeveledBox(
+            sb,
+            clearRect,
+            clearBg,
+            NihilityLedgerTheme.LacquerBorder * alpha,
+            1f
+        );
+        Utils.DrawBorderStringFourWay(
+            sb,
+            font,
+            "x",
+            clearRect.X + 6,
+            clearRect.Y + 1,
+            NihilityLedgerTheme.PaperWhite * alpha,
+            Color.Black * alpha,
+            Vector2.Zero,
+            0.70f
+        );
+    }
+}

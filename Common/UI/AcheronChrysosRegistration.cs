@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.Text;
 using ChrysosLib;
 using ChrysosLib.UI;
@@ -22,10 +23,11 @@ namespace WeepForTheDeparted.Common.UI;
 
 public class AcheronChrysosRegistration : ModSystem
 {
-    private const string EmblemTexturePath = "WeepForTheDeparted/Content/Visuals/CrimsonFlowerBloom";
+    private const string EmblemTexturePath =
+        "WeepForTheDeparted/Content/Visuals/CrimsonFlowerBloom";
     private const string HudLocalizationPrefix = "Mods.WeepForTheDeparted.AcheronHud.";
 
-    private static Asset<Texture2D> _emblemAsset;
+    private static Asset<Texture2D>? _emblemAsset;
 
     // Must run in SetStaticDefaults so HeirRegistrySystem.PostSetupContent indexes Naught's item type.
     public override void SetStaticDefaults()
@@ -33,18 +35,22 @@ public class AcheronChrysosRegistration : ModSystem
         HeirRegistrySystem.Instance?.RegisterCharacter(
             NihilityProgression.AcheronHeirKey,
             ModContent.ItemType<Naught>(),
-            isChrysosHeir: false);
+            isChrysosHeir: false
+        );
     }
 
     public override void PostSetupContent()
     {
-        _emblemAsset = Main.dedServ
-            ? null
-            : ModContent.Request<Texture2D>(EmblemTexturePath);
+        _emblemAsset = Main.dedServ ? null : ModContent.Request<Texture2D>(EmblemTexturePath);
 
         ChrysosHudRegistry.Register(BuildHudDescriptor());
-        ChrysosLedgerRegistry.Register(AcheronLedgerBuilder.BuildDescriptor(static () => _emblemAsset?.Value));
+        ChrysosLedgerRegistry.Register(
+            AcheronLedgerBuilder.BuildDescriptor(static () => _emblemAsset?.Value)
+        );
     }
+
+    internal static string ResolveKey(ModKeybind? keybind, string fallback) =>
+        keybind != null ? RT.ResolveKeybind(keybind, fallback) : fallback;
 
     public override void Unload()
     {
@@ -74,40 +80,86 @@ public class AcheronChrysosRegistration : ModSystem
             {
                 if (player == null || !player.active)
                     return (0, NaughtPlayer.MaxSlashedDream);
-                return (player.GetModPlayer<NaughtPlayer>().SlashedDream, NaughtPlayer.MaxSlashedDream);
+                return (
+                    player.GetModPlayer<NaughtPlayer>().SlashedDream,
+                    NaughtPlayer.MaxSlashedDream
+                );
             },
             GetSkillCooldown = GetDomainCooldown,
             GetSecondaryCooldown = GetDashSecondaryCooldown,
             GetStatus = GetHudStatus,
             GetSecondaryStacks = GetSecondaryStacks,
-            GetCustomTooltip = GetCustomTooltip
+            GetCustomTooltip = GetCustomTooltip,
         };
     }
 
-    private static (int remaining, int max) GetDomainCooldown(Player player)
+    private static ChrysosPipCooldown GetDomainCooldown(Player player)
     {
         if (player == null || !player.active)
-            return (0, WeepBalance.Active.DomainCooldownTicks);
+            return new ChrysosPipCooldown(0, WeepBalance.Active.DomainCooldownTicks);
 
         NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
-        return (mp.DomainCooldown, WeepBalance.Active.DomainCooldownTicks);
+        return new ChrysosPipCooldown(mp.DomainCooldown, WeepBalance.Active.DomainCooldownTicks);
     }
 
-    private static ChrysosSecondaryCooldown GetDashSecondaryCooldown(Player player)
+    private static ChrysosPipCooldown GetDashSecondaryCooldown(Player player)
     {
         NaughtBalanceProfile p = WeepBalance.Active;
         if (player == null || !player.active)
-            return new ChrysosSecondaryCooldown(0, p.DashCooldownTicks, "RMB", p.DashMaxCharges, p.DashMaxCharges);
+            return new ChrysosPipCooldown(
+                0,
+                p.DashCooldownTicks,
+                "RMB",
+                p.DashMaxCharges,
+                p.DashMaxCharges
+            );
 
         NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
         int maxCd = mp.GetEffectiveDashCooldownTicks();
         if (mp.DashRecastWindow > 0 && mp.DashCharges > 0)
-            return new ChrysosSecondaryCooldown(mp.DashRecastWindow, p.DashRecastWindowTicks, "RMB", mp.DashCharges, p.DashMaxCharges, IsRecastWindow: true);
+            return new ChrysosPipCooldown(
+                mp.DashRecastWindow,
+                p.DashRecastWindowTicks,
+                "RMB",
+                mp.DashCharges,
+                p.DashMaxCharges,
+                IsRecastWindow: true
+            );
 
         if (mp.DashCooldown > 0 && mp.DashCharges <= 0)
-            return new ChrysosSecondaryCooldown(mp.DashCooldown, maxCd, "RMB", 0, p.DashMaxCharges);
+            return new ChrysosPipCooldown(mp.DashCooldown, maxCd, "RMB", 0, p.DashMaxCharges);
 
-        return new ChrysosSecondaryCooldown(0, maxCd, "RMB", mp.DashCharges, p.DashMaxCharges);
+        return new ChrysosPipCooldown(0, maxCd, "RMB", mp.DashCharges, p.DashMaxCharges);
+    }
+
+    internal static string FormatDomainStatus(Player player, NaughtPlayer mp)
+    {
+        if (IsDomainActiveFor(player))
+            return mp.DomainHoldTimer > 0 ? $"Active ({mp.DomainHoldTimer / 60f:0.0}s)" : "Closing";
+
+        return mp.DomainCooldown > 0 ? $"Cooldown ({mp.DomainCooldown / 60f:0.0}s)" : "Ready";
+    }
+
+    internal static string FormatDashStatus(NaughtPlayer mp, bool verbose)
+    {
+        int maxCharges = WeepBalance.Active.DashMaxCharges;
+        if (mp.DashRecastWindow > 0 && mp.DashCharges > 0)
+        {
+            return verbose
+                ? $"{mp.DashCharges}/{maxCharges} charges (recast {mp.DashRecastWindow / 60f:0.0}s · CD {mp.DashCooldown / 60f:0.0}s)"
+                : $"Recast {mp.DashRecastWindow / 60f:0.0}s ({mp.DashCharges}/{maxCharges})";
+        }
+
+        if (mp.DashCooldown > 0 && mp.DashCharges <= 0)
+        {
+            return verbose
+                ? $"0/{maxCharges} charges ({mp.DashCooldown / 60f:0.0}s cooldown)"
+                : $"CD {mp.DashCooldown / 60f:0.0}s";
+        }
+
+        return verbose
+            ? $"{mp.DashCharges}/{maxCharges} charges Ready"
+            : $"Ready ({mp.DashCharges}/{maxCharges})";
     }
 
     private static ChrysosHudStatus GetHudStatus(Player player)
@@ -124,7 +176,8 @@ public class AcheronChrysosRegistration : ModSystem
             TotalTicks: domainActive ? totalHold : 0,
             IsSummoned: domainActive,
             Stacks: mp.OverflowDream,
-            MaxStacks: mp.CurrentMaxOverflowDream);
+            MaxStacks: NaughtPlayer.CurrentMaxOverflowDream
+        );
     }
 
     private static (string label, int stacks, int maxStacks) GetSecondaryStacks(Player player)
@@ -147,85 +200,81 @@ public class AcheronChrysosRegistration : ModSystem
             return string.Empty;
 
         NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
-        bool domainActive = IsDomainActiveFor(player);
-        string domainKey = RT.ResolveKeybind(ChrysosKeybindSystem.SkillKeybind, "C");
-        string ultKey = RT.ResolveKeybind(ChrysosKeybindSystem.UltKeybind, "V");
+        string domainKey = ResolveKey(ChrysosKeybindSystem.SkillKeybind, "C");
+        string ultKey = ResolveKey(ChrysosKeybindSystem.UltKeybind, "V");
 
         StringBuilder sb = new(256);
-        sb.Append($"Overflow Dream: {mp.OverflowDream}/{mp.CurrentMaxOverflowDream}");
-        string domainState = domainActive
-            ? (mp.DomainHoldTimer > 0 ? $"Active ({mp.DomainHoldTimer / 60f:0.0}s)" : "Closing")
-            : (mp.DomainCooldown > 0 ? $"Cooldown ({mp.DomainCooldown / 60f:0.0}s)" : "Ready");
-        sb.Append($"\nNihility Domain [{domainKey}]: {domainState}");
-
-        int maxCharges = WeepBalance.Active.DashMaxCharges;
-        string dashState = mp.DashRecastWindow > 0 && mp.DashCharges > 0
-            ? $"{mp.DashCharges}/{maxCharges} charges (recast {mp.DashRecastWindow / 60f:0.0}s · CD {mp.DashCooldown / 60f:0.0}s)"
-            : (mp.DashCooldown > 0 && mp.DashCharges <= 0
-                ? $"0/{maxCharges} charges ({mp.DashCooldown / 60f:0.0}s cooldown)"
-                : $"{mp.DashCharges}/{maxCharges} charges Ready");
-        sb.Append($"\nFlash Step [RMB]: {dashState}");
+        sb.Append(
+            CultureInfo.InvariantCulture,
+            $"Overflow Dream: {mp.OverflowDream}/{NaughtPlayer.CurrentMaxOverflowDream}"
+        );
+        sb.Append(
+            CultureInfo.InvariantCulture,
+            $"\nNihility Domain [{domainKey}]: {FormatDomainStatus(player, mp)}"
+        );
+        sb.Append(
+            CultureInfo.InvariantCulture,
+            $"\nFlash Step [RMB]: {FormatDashStatus(mp, verbose: true)}"
+        );
 
         int clones = CountActiveClones(player);
         if (clones > 0)
         {
             int maxClones = mp.HasShadowMarionette ? 4 : WeepBalance.Active.BasekitMaxClones;
-            sb.Append($"\nShadow Clones: {clones}/{maxClones}");
+            sb.Append(CultureInfo.InvariantCulture, $"\nShadow Clones: {clones}/{maxClones}");
         }
 
-        if (mp.UltimateRecastCooldown > 0)
-        {
-            sb.Append('\n');
-            sb.Append(Language.GetTextValue(HudLocalizationPrefix + "RecastCountdown", mp.UltimateRecastCooldown / 60f));
-        }
-        else if (mp.SlashedDream >= NaughtPlayer.MaxSlashedDream)
-        {
-            sb.Append($"\n[c/FF5672:Primed] — Press [{ultKey}] (Full Domain for Void Echo, or bare Partial Domain).");
-        }
+        AppendUltimateTooltip(sb, mp, ultKey);
 
         if (mp.IsEmancipatorCritActive)
         {
             int critBonus = (int)MathF.Round(WeepBalance.Active.EmancipatorCritBonus);
-            sb.Append($"\nSevered Will: +{critBonus}% True Melee Crit ({mp.EmancipatorCritBuffTimer / 60f:0.0}s)");
+            sb.Append(
+                CultureInfo.InvariantCulture,
+                $"\nSevered Will: +{critBonus}% True Melee Crit ({mp.EmancipatorCritBuffTimer / 60f:0.0}s)"
+            );
         }
 
-        sb.Append($"\nInscriptions: {FormatEquippedSummary(mp)}");
+        sb.Append(CultureInfo.InvariantCulture, $"\nInscriptions: {FormatEquippedSummary(mp)}");
         sb.Append('\n');
-        sb.Append(Language.GetTextValue(
-            HudLocalizationPrefix + "DebuffCharge",
-            NaughtPlayer.SelfDebuffCooldownTicks / 60f,
-            NaughtPlayer.AlliedDebuffCooldownTicks / 60f,
-            NaughtPlayer.BalefireBindCooldownTicks / 60f));
+        sb.Append(
+            Language.GetTextValue(
+                HudLocalizationPrefix + "DebuffCharge",
+                NaughtPlayer.SelfDebuffCooldownTicks / 60f,
+                NaughtPlayer.AlliedDebuffCooldownTicks / 60f,
+                NaughtPlayer.BalefireBindCooldownTicks / 60f
+            )
+        );
 
         return sb.ToString();
     }
 
-    internal static bool IsDomainActiveFor(Player player)
+    private static void AppendUltimateTooltip(StringBuilder sb, NaughtPlayer mp, string ultKey)
     {
-        if (player == null || !player.active)
-            return false;
-
-        return Main.netMode == NetmodeID.SinglePlayer
-            ? NihilityDomainSystem.IsFullDomainActive
-            : DomainNet.IsFullActive(player.whoAmI);
-    }
-
-    internal static int CountActiveClones(Player player)
-    {
-        if (player == null || !player.active)
-            return 0;
-
-        int cloneType = ModContent.ProjectileType<NaughtClone>();
-        int count = 0;
-        for (int i = 0; i < Main.maxProjectiles; i++)
+        if (mp.UltimateRecastCooldown > 0)
         {
-            Projectile proj = Main.projectile[i];
-            if (proj.active && proj.type == cloneType && CasterProjectile.Slot(proj) == player.whoAmI)
-                count++;
+            sb.Append('\n');
+            sb.Append(
+                Language.GetTextValue(
+                    HudLocalizationPrefix + "RecastCountdown",
+                    mp.UltimateRecastCooldown / 60f
+                )
+            );
         }
-
-        return count;
+        else if (mp.SlashedDream >= NaughtPlayer.MaxSlashedDream)
+        {
+            sb.Append(
+                CultureInfo.InvariantCulture,
+                $"\n[c/FF5672:Primed] — Press [{ultKey}] (Full Domain for Void Echo, or bare Partial Domain)."
+            );
+        }
     }
+
+    internal static bool IsDomainActiveFor(Player player) =>
+        player != null && player.active && DomainNet.IsFullActive(player.whoAmI);
+
+    internal static int CountActiveClones(Player player) =>
+        player != null && player.active ? NaughtClone.CountForOwner(player.whoAmI) : 0;
 
     internal static string FormatEquippedSummary(NaughtPlayer mp)
     {

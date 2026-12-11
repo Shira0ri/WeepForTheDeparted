@@ -1,0 +1,101 @@
+using Terraria;
+using WeepForTheDeparted.Common.Players;
+
+namespace WeepForTheDeparted.Common.Networking;
+
+internal static partial class DomainNet
+{
+    internal static void Update()
+    {
+        if (!WeepNet.Authority)
+            return;
+
+        for (int i = 0; i < fields.Length; i++)
+        {
+            if (fields[i] is not { Phase: > 0 } field)
+                continue;
+
+            var caster = Main.player[i].GetModPlayer<NaughtPlayer>();
+            if (
+                caster.Player is not { active: true, dead: false }
+                || !caster.MatchesSession(field.Session)
+            )
+            {
+                field.Phase = field.Wave = 0;
+                Send(i);
+                continue;
+            }
+
+            bool changed = AdvanceFieldPhase(field, caster);
+            changed |= AdvanceFieldWave(field);
+            if (changed)
+                Send(i);
+        }
+    }
+
+    private static bool AdvanceFieldPhase(Field field, NaughtPlayer caster)
+    {
+        if (field.Phase == 1 && field.Progress >= 1f)
+        {
+            field.Phase = 2;
+            field.HoldTicks = WeepBalance.Active.DomainHoldDurationTicks;
+            caster.DomainHoldTimer = field.HoldTicks;
+            return true;
+        }
+
+        if (
+            field.Phase == 2
+            && !field.IsPartial
+            && !caster.IsInUltimate
+            && !Systems.NihilityTimeStopSystem.IsFrozen
+        )
+        {
+            if (field.HoldTicks > 0)
+                field.HoldTicks--;
+            caster.DomainHoldTimer = field.HoldTicks;
+            if (field.HoldTicks <= 0)
+            {
+                field.StartRadius = MaxRadius;
+                field.Phase = 3;
+                field.CloseCenter = caster.Player.Center;
+                field.Start = WeepNet.Tick;
+                WeepCueRouter.Emit(caster, WeepCueId.DomainClose, field.CloseCenter);
+                return true;
+            }
+            return false;
+        }
+
+        if (field.Phase == 3)
+        {
+            field.CloseCenter = caster.Player.Center;
+            if (field.Progress <= 0f)
+            {
+                field.Phase = field.Wave = 0;
+                field.IsPartial = false;
+                WeepCueRouter.Emit(caster, WeepCueId.DomainFinish, field.CloseCenter);
+                caster.DetonateDomainEchoAndStartCooldown();
+                return true;
+            }
+            return WeepNet.Tick % 15 == 0;
+        }
+
+        return false;
+    }
+
+    private static bool AdvanceFieldWave(Field field)
+    {
+        if (field.Wave == 1 && field.WaveProgress >= 1f)
+        {
+            field.Wave = 2;
+            return true;
+        }
+
+        if (field.Wave == 3 && field.WaveProgress <= 0f)
+        {
+            field.Wave = 0;
+            return true;
+        }
+
+        return false;
+    }
+}

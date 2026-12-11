@@ -7,308 +7,297 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Players;
 
-namespace WeepForTheDeparted.Common.Networking
+namespace WeepForTheDeparted.Common.Networking;
+
+internal static partial class DomainNet
 {
-	internal static partial class DomainNet
-	{
-		internal const float MaxRadius = 2800f;
-		private const float RangeSquared = MaxRadius * MaxRadius;
+    internal const float MaxRadius = 2800f;
+    private const float RangeSquared = MaxRadius * MaxRadius;
 
-		internal sealed class Field
-		{
-			internal uint Session, Revision, Start, WaveStart;
-			internal byte Phase, Wave;
-			internal bool IsPartial;
-			internal int HoldTicks;
-			internal Vector2 Origin, CloseCenter, WaveOrigin;
-			internal float StartRadius, WaveStartRadius;
+    internal sealed class Field
+    {
+        internal uint Session,
+            Revision,
+            Start,
+            WaveStart;
+        internal byte Phase,
+            Wave;
+        internal bool IsPartial;
+        internal int HoldTicks;
+        internal Vector2 Origin,
+            CloseCenter,
+            WaveOrigin;
+        internal float StartRadius,
+            WaveStartRadius;
 
-			internal float ActiveMaxRadius => IsPartial ? WeepBalance.Active.PartialDomainRadiusPx : MaxRadius;
-			internal Vector2 AudienceOrigin(int slot) => Phase == 3 && Main.player[slot] is { active: true } player
-				? player.Center : Phase == 3 ? CloseCenter : Origin;
-			internal float Progress => Phase == 3
-				? Math.Max(0f, MathF.Sqrt(StartRadius / Math.Max(1f, ActiveMaxRadius)) - Elapsed(Start, 150))
-				: Phase == 1 ? Elapsed(Start, 300) : 1f;
+        internal float ActiveMaxRadius =>
+            IsPartial ? WeepBalance.Active.PartialDomainRadiusPx : MaxRadius;
 
-			internal float Radius => Phase switch
-			{
-				1 => Expand(Progress) * ActiveMaxRadius,
-				2 => ActiveMaxRadius,
-				3 => Progress * Progress * ActiveMaxRadius,
-				_ => 0f,
-			};
+        internal Vector2 AudienceOrigin(int slot)
+        {
+            if (Phase != 3)
+                return Origin;
+            return Main.player[slot] is { active: true } player ? player.Center : CloseCenter;
+        }
 
-			internal float WaveProgress => Wave == 3 ? 1f - Elapsed(WaveStart, 154) : Wave == 1 ? Elapsed(WaveStart, 180) : 1f;
-			internal float WaveRadius => Wave switch
-			{
-				1 => Expand(WaveProgress) * ActiveMaxRadius,
-				2 => ActiveMaxRadius,
-				3 => WaveStartRadius * WaveProgress * WaveProgress,
-				_ => 0f,
-			};
-		}
+        internal float Progress =>
+            Phase switch
+            {
+                3 => Math.Max(
+                    0f,
+                    MathF.Sqrt(StartRadius / Math.Max(1f, ActiveMaxRadius)) - Elapsed(Start, 150)
+                ),
+                1 => Elapsed(Start, 300),
+                _ => 1f,
+            };
 
-		private static readonly Field[] fields = new Field[Main.maxPlayers];
-		private static uint eventId, lastCue;
-		internal static int SelectedCaster { get; private set; } = -1;
-		internal static Field Selected => SelectedCaster < 0 ? null : fields[SelectedCaster];
+        internal float Radius =>
+            Phase switch
+            {
+                1 => Expand(Progress) * ActiveMaxRadius,
+                2 => ActiveMaxRadius,
+                3 => Progress * Progress * ActiveMaxRadius,
+                _ => 0f,
+            };
 
-		private static float Elapsed(uint start, int duration) => MathHelper.Clamp(unchecked(WeepNet.Tick - start) / (float)duration, 0f, 1f);
-		private static float Expand(float t) => 1f - (1f - t) * (1f - t);
-		private static bool Eligible(Field field) => field != null && field.Phase != 0 && (field.Phase != 3 || field.Radius > 0f);
-		internal static bool IsActive(int slot) => Eligible(fields[slot]);
-		internal static bool IsFullActive(int slot) => Eligible(fields[slot]) && !fields[slot].IsPartial;
-		internal static bool CanCast(int slot) => fields[slot] is { IsPartial: false, Phase: 1 or 2 };
-		internal static bool Contains(int slot, Vector2 position)
-		{
-			if (fields[slot] is not { } field || !Eligible(field))
-				return false;
-			float radius = field.IsPartial ? field.WaveRadius : field.Radius;
-			return radius > 16f && Vector2.DistanceSquared(position, field.AudienceOrigin(slot)) <= radius * radius;
-		}
-		internal static bool ContainsFull(int slot, Vector2 position) => IsFullActive(slot) && Contains(slot, position);
+        internal float WaveProgress =>
+            Wave switch
+            {
+                3 => 1f - Elapsed(WaveStart, 154),
+                1 => Elapsed(WaveStart, 180),
+                _ => 1f,
+            };
+        internal float WaveRadius =>
+            Wave switch
+            {
+                1 => Expand(WaveProgress) * ActiveMaxRadius,
+                2 => ActiveMaxRadius,
+                3 => WaveStartRadius * WaveProgress * WaveProgress,
+                _ => 0f,
+            };
+    }
 
-		internal static bool IsNearby(Vector2 listener, Vector2 origin) => Vector2.DistanceSquared(listener, origin) <= RangeSquared;
+    private static readonly Field[] fields = new Field[Main.maxPlayers];
+    private static uint eventId,
+        lastCue;
+    internal static int SelectedCaster { get; private set; } = -1;
+    internal static Field? Selected => SelectedCaster < 0 ? null : fields[SelectedCaster];
 
-		internal static bool CanPresent(Player caster) => !Main.dedServ && caster != null
-			&& (Main.netMode == NetmodeID.SinglePlayer || SelectedCaster == caster.whoAmI);
+    private static float Elapsed(uint start, int duration) =>
+        MathHelper.Clamp(unchecked(WeepNet.Tick - start) / (float)duration, 0f, 1f);
 
-		internal static bool ViewportInside(Vector2 origin)
-		{
-			if (Main.netMode == NetmodeID.SinglePlayer)
-				return true;
+    private static float Expand(float t) => 1f - (1f - t) * (1f - t);
 
-			Matrix inverse = Matrix.Invert(Main.GameViewMatrix.TransformationMatrix);
-			return IsNearby(Main.screenPosition + Vector2.Transform(Vector2.Zero, inverse), origin)
-				&& IsNearby(Main.screenPosition + Vector2.Transform(new Vector2(Main.screenWidth, 0), inverse), origin)
-				&& IsNearby(Main.screenPosition + Vector2.Transform(new Vector2(0, Main.screenHeight), inverse), origin)
-				&& IsNearby(Main.screenPosition + Vector2.Transform(new Vector2(Main.screenWidth, Main.screenHeight), inverse), origin);
-		}
+    private static bool Eligible(Field field) =>
+        field != null && field.Phase != 0 && (field.Phase != 3 || field.Radius > 0f);
 
-		internal static void Toggle(NaughtPlayer caster)
-		{
-			int slot = caster.Player.whoAmI;
-			caster.EnsureSession();
-			Field field = fields[slot];
-			if (field == null || !caster.MatchesSession(field.Session))
-				fields[slot] = field = new Field { Session = caster.NetworkSession };
+    internal static bool IsActive(int slot) => Eligible(fields[slot]);
 
-			if ((field.IsPartial || field.Phase == 3) && !ChrysosDebug.BypassActiveLocks)
-				return;
+    internal static bool IsFullActive(int slot) =>
+        Eligible(fields[slot]) && !fields[slot].IsPartial;
 
-			if (field.Phase is 1 or 2 && !field.IsPartial)
-			{
-				field.StartRadius = field.Radius;
-				field.Phase = 3;
-				field.CloseCenter = caster.Player.Center;
-				SendCue(caster, 2, field.CloseCenter);
-			}
-			else
-			{
-				if (caster.DomainCooldown > 0 && !ChrysosDebug.NoAbilityCooldowns)
-					return;
+    internal static bool CanCast(int slot) => fields[slot] is { IsPartial: false, Phase: 1 or 2 };
 
-				field.IsPartial = false;
-				field.HoldTicks = WeepBalance.Active.DomainHoldDurationTicks;
-				caster.DomainHoldTimer = field.HoldTicks;
-				field.Phase = 1;
-				field.StartRadius = 0f;
-				field.Origin = caster.Player.Center;
-				field.CloseCenter = field.Origin;
-				SendCue(caster, 1, field.Origin);
-			}
+    internal static bool Contains(int slot, Vector2 position)
+    {
+        if (fields[slot] is not { } field || !Eligible(field))
+            return false;
+        float radius = field.IsPartial ? field.WaveRadius : field.Radius;
+        return radius > 16f
+            && Vector2.DistanceSquared(position, field.AudienceOrigin(slot)) <= radius * radius;
+    }
 
-			field.Start = WeepNet.Tick;
-			Send(slot);
-		}
+    internal static bool ContainsFull(int slot, Vector2 position) =>
+        IsFullActive(slot) && Contains(slot, position);
 
-		internal static bool BeginUlt(NaughtPlayer caster)
-		{
-			int slot = caster.Player.whoAmI;
-			caster.EnsureSession();
-			Field field = fields[slot];
-			if (field == null || !caster.MatchesSession(field.Session))
-				fields[slot] = field = new Field { Session = caster.NetworkSession };
+    internal static bool IsNearby(Vector2 listener, Vector2 origin) =>
+        Vector2.DistanceSquared(listener, origin) <= RangeSquared;
 
-			if (!field.IsPartial && field.Phase is 1 or 2 or 3 && Eligible(field))
-			{
-				field.Phase = 2;
-				field.StartRadius = MaxRadius;
-				field.Start = WeepNet.Tick;
-				Send(slot);
-				return false;
-			}
+    internal static bool CanPresent(Player caster) =>
+        !Main.dedServ
+        && caster != null
+        && (Main.netMode == NetmodeID.SinglePlayer || SelectedCaster == caster.whoAmI);
 
-			field.IsPartial = true;
-			field.Phase = 2;
-			field.Wave = 0;
-			field.StartRadius = field.ActiveMaxRadius;
-			field.Origin = caster.Player.MountedCenter;
-			field.CloseCenter = field.Origin;
-			field.WaveOrigin = field.Origin;
-			field.Start = WeepNet.Tick;
-			Send(slot);
-			return true;
-		}
+    internal static bool ViewportInside(Vector2 origin)
+    {
+        if (Main.netMode == NetmodeID.SinglePlayer)
+            return true;
 
-		internal static void EndUlt(NaughtPlayer caster, bool isPartial)
-		{
-			int slot = caster.Player.whoAmI;
-			if (fields[slot] is not { Phase: > 0 } field || !caster.MatchesSession(field.Session))
-				return;
+        var inverse = Matrix.Invert(Main.GameViewMatrix.TransformationMatrix);
+        return IsNearby(Main.screenPosition + Vector2.Transform(Vector2.Zero, inverse), origin)
+            && IsNearby(
+                Main.screenPosition + Vector2.Transform(new Vector2(Main.screenWidth, 0), inverse),
+                origin
+            )
+            && IsNearby(
+                Main.screenPosition + Vector2.Transform(new Vector2(0, Main.screenHeight), inverse),
+                origin
+            )
+            && IsNearby(
+                Main.screenPosition
+                    + Vector2.Transform(new Vector2(Main.screenWidth, Main.screenHeight), inverse),
+                origin
+            );
+    }
 
-			if (isPartial || field.IsPartial)
-			{
-				field.Phase = field.Wave = 0;
-				field.IsPartial = false;
-				field.Start = field.WaveStart = WeepNet.Tick;
-				Send(slot);
-				return;
-			}
+    internal static void Toggle(NaughtPlayer caster)
+    {
+        int slot = caster.Player.whoAmI;
+        caster.EnsureSession();
+        Field field = fields[slot];
+        if (field == null || !caster.MatchesSession(field.Session))
+            fields[slot] = field = new Field { Session = caster.NetworkSession };
 
-			field.Wave = 0;
-			field.StartRadius = MaxRadius;
-			field.Phase = 3;
-			field.CloseCenter = caster.Player.Center;
-			field.Start = WeepNet.Tick;
-			SendCue(caster, 2, field.CloseCenter);
-			Send(slot);
-		}
+        if ((field.IsPartial || field.Phase == 3) && !ChrysosDebug.BypassActiveLocks)
+            return;
 
-		internal static void SetWave(NaughtPlayer caster, byte phase, Vector2 origin)
-		{
-			if (Main.netMode != NetmodeID.Server || fields[caster.Player.whoAmI] is not { } field)
-				return;
+        if (field.Phase is 1 or 2 && !field.IsPartial)
+        {
+            field.StartRadius = field.Radius;
+            field.Phase = 3;
+            field.CloseCenter = caster.Player.Center;
+            WeepCueRouter.Emit(caster, WeepCueId.DomainClose, field.CloseCenter);
+        }
+        else
+        {
+            if (caster.DomainCooldown > 0 && !ChrysosDebug.NoAbilityCooldowns)
+                return;
 
-			field.WaveStartRadius = phase == 3 ? field.WaveRadius : 0f;
-			field.WaveStart = WeepNet.Tick;
-			field.WaveOrigin = origin;
-			field.Wave = phase;
-			Send(caster.Player.whoAmI);
-		}
+            field.IsPartial = false;
+            field.HoldTicks = WeepBalance.Active.DomainHoldDurationTicks;
+            caster.DomainHoldTimer = field.HoldTicks;
+            field.Phase = 1;
+            field.StartRadius = 0f;
+            field.Origin = caster.Player.Center;
+            field.CloseCenter = field.Origin;
+            WeepCueRouter.Emit(caster, WeepCueId.DomainOpen, field.Origin);
+        }
 
-		internal static void Remove(NaughtPlayer caster)
-		{
-			int slot = caster.Player.whoAmI;
-			if (fields[slot] is not { Phase: > 0 } field || !caster.MatchesSession(field.Session))
-				return;
+        field.Start = WeepNet.Tick;
+        Send(slot);
+    }
 
-			field.Phase = field.Wave = 0;
-			field.Start = field.WaveStart = WeepNet.Tick;
-			Send(slot);
-		}
+    internal static bool BeginUlt(NaughtPlayer caster)
+    {
+        int slot = caster.Player.whoAmI;
+        caster.EnsureSession();
+        Field field = fields[slot];
+        if (field == null || !caster.MatchesSession(field.Session))
+            fields[slot] = field = new Field { Session = caster.NetworkSession };
 
-		internal static void Clear()
-		{
-			Array.Clear(fields);
-			SelectedCaster = -1;
-			eventId = lastCue = 0;
-		}
+        if (!field.IsPartial && field.Phase is 1 or 2 or 3 && Eligible(field))
+        {
+            field.Phase = 2;
+            field.StartRadius = MaxRadius;
+            field.Start = WeepNet.Tick;
+            Send(slot);
+            return false;
+        }
 
-		internal static void Select()
-		{
-			SelectedCaster = -1;
-			if (Main.dedServ || Main.LocalPlayer is not { active: true } listener)
-				return;
+        field.IsPartial = true;
+        field.Phase = 2;
+        field.Wave = 0;
+        field.StartRadius = field.ActiveMaxRadius;
+        field.Origin = caster.Player.MountedCenter;
+        field.CloseCenter = field.Origin;
+        field.WaveOrigin = field.Origin;
+        field.Start = WeepNet.Tick;
+        Send(slot);
+        return true;
+    }
 
-			bool bestUltimate = false;
-			float bestDistance = float.PositiveInfinity;
-			for (int i = 0; i < fields.Length; i++)
-			{
-				Field field = fields[i];
-				Player caster = Main.player[i];
-				if (!Eligible(field) || caster is not { active: true, dead: false })
-					continue;
+    internal static void EndUlt(NaughtPlayer caster, bool isPartial)
+    {
+        int slot = caster.Player.whoAmI;
+        if (fields[slot] is not { Phase: > 0 } field || !caster.MatchesSession(field.Session))
+            return;
 
-				var naught = caster.GetModPlayer<NaughtPlayer>();
-				float distance = Vector2.DistanceSquared(listener.Center, field.AudienceOrigin(i));
-				if (distance > RangeSquared || (naught.NetworkSession != 0 && !naught.MatchesSession(field.Session)))
-					continue;
+        if (isPartial || field.IsPartial)
+        {
+            field.Phase = field.Wave = 0;
+            field.IsPartial = false;
+            field.Start = field.WaveStart = WeepNet.Tick;
+            Send(slot);
+            return;
+        }
 
-				if (i == Main.myPlayer)
-				{
-					SelectedCaster = i;
-					return;
-				}
+        field.Wave = 0;
+        field.StartRadius = MaxRadius;
+        field.Phase = 3;
+        field.CloseCenter = caster.Player.Center;
+        field.Start = WeepNet.Tick;
+        WeepCueRouter.Emit(caster, WeepCueId.DomainClose, field.CloseCenter);
+        Send(slot);
+    }
 
-				bool ultimate = naught.IsInUltimate;
-				if ((ultimate && !bestUltimate) || (ultimate == bestUltimate && distance < bestDistance))
-				{
-					SelectedCaster = i;
-					bestUltimate = ultimate;
-					bestDistance = distance;
-				}
-			}
-		}
+    internal static void SetWave(NaughtPlayer caster, byte phase, Vector2 origin)
+    {
+        if (!WeepNet.Authority || fields[caster.Player.whoAmI] is not { } field)
+            return;
 
-		internal static void Update()
-		{
-			if (Main.netMode != NetmodeID.Server)
-				return;
+        field.WaveStartRadius = phase == 3 ? field.WaveRadius : 0f;
+        field.WaveStart = WeepNet.Tick;
+        field.WaveOrigin = origin;
+        field.Wave = phase;
+        Send(caster.Player.whoAmI);
+    }
 
-			for (int i = 0; i < fields.Length; i++)
-			{
-				if (fields[i] is not { Phase: > 0 } field)
-					continue;
+    internal static void Remove(NaughtPlayer caster)
+    {
+        int slot = caster.Player.whoAmI;
+        if (fields[slot] is not { Phase: > 0 } field || !caster.MatchesSession(field.Session))
+            return;
 
-				var caster = Main.player[i].GetModPlayer<NaughtPlayer>();
-				if (caster.Player is not { active: true, dead: false } || !caster.MatchesSession(field.Session))
-				{
-					field.Phase = field.Wave = 0;
-					Send(i);
-					continue;
-				}
+        field.Phase = field.Wave = 0;
+        field.Start = field.WaveStart = WeepNet.Tick;
+        Send(slot);
+    }
 
-				bool changed = false;
-				if (field.Phase == 1 && field.Progress >= 1f)
-				{
-					field.Phase = 2;
-					field.HoldTicks = WeepBalance.Active.DomainHoldDurationTicks;
-					caster.DomainHoldTimer = field.HoldTicks;
-					changed = true;
-				}
-				else if (field.Phase == 2 && !field.IsPartial && !caster.IsInUltimate)
-				{
-					if (field.HoldTicks > 0)
-						field.HoldTicks--;
-					caster.DomainHoldTimer = field.HoldTicks;
-					if (field.HoldTicks <= 0)
-					{
-						field.StartRadius = MaxRadius;
-						field.Phase = 3;
-						field.CloseCenter = caster.Player.Center;
-						field.Start = WeepNet.Tick;
-						SendCue(caster, 2, field.CloseCenter);
-						changed = true;
-					}
-				}
-				else if (field.Phase == 3)
-				{
-					field.CloseCenter = caster.Player.Center;
-					if (field.Progress <= 0f)
-					{
-						field.Phase = field.Wave = 0;
-						field.IsPartial = false;
-						SendCue(caster, 3, field.CloseCenter);
-						caster.DetonateDomainEchoAndStartCooldown();
-						changed = true;
-					}
-					changed |= WeepNet.Tick % 15 == 0;
-				}
+    internal static void Clear()
+    {
+        Array.Clear(fields);
+        SelectedCaster = -1;
+        eventId = lastCue = 0;
+    }
 
-				if (field.Wave == 1 && field.WaveProgress >= 1f)
-				{
-					field.Wave = 2;
-					changed = true;
-				}
-				else if (field.Wave == 3 && field.WaveProgress <= 0f)
-				{
-					field.Wave = 0;
-					changed = true;
-				}
+    internal static void Select()
+    {
+        SelectedCaster = -1;
+        if (Main.dedServ || Main.LocalPlayer is not { active: true } listener)
+            return;
 
-				if (changed) Send(i);
-			}
-		}
-	}
+        bool bestUltimate = false;
+        float bestDistance = float.PositiveInfinity;
+        for (int i = 0; i < fields.Length; i++)
+        {
+            Field field = fields[i];
+            Player caster = Main.player[i];
+            if (!Eligible(field) || caster is not { active: true, dead: false })
+                continue;
+
+            var naught = caster.GetModPlayer<NaughtPlayer>();
+            float distance = Vector2.DistanceSquared(listener.Center, field.AudienceOrigin(i));
+            if (
+                distance > RangeSquared
+                || (naught.NetworkSession != 0 && !naught.MatchesSession(field.Session))
+            )
+                continue;
+
+            if (i == Main.myPlayer)
+            {
+                SelectedCaster = i;
+                return;
+            }
+
+            bool ultimate = naught.IsInUltimate;
+            if (
+                (ultimate && !bestUltimate) || (ultimate == bestUltimate && distance < bestDistance)
+            )
+            {
+                SelectedCaster = i;
+                bestUltimate = ultimate;
+                bestDistance = distance;
+            }
+        }
+    }
 }

@@ -9,221 +9,249 @@ using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Dismember;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
-namespace WeepForTheDeparted.Content.Projectiles
+namespace WeepForTheDeparted.Content.Projectiles;
+
+public partial class SlashedDreamUltimate : WeepProjectile
 {
-	public partial class SlashedDreamUltimate : WeepProjectile
-	{
-		private void InitializeFreezeAnchor(NaughtPlayer naughtPlayer)
-		{
-			hasSetFreezePos = true;
-			freezePosition = Owner.position;
-			UltOrigin = Owner.MountedCenter;
-			LockedFacingDir = ResolveInitialFacingDir();
-			VisualDrawDirection = LockedFacingDir;
-			Owner.direction = LockedFacingDir;
+    private void InitializeFreezeAnchor(NaughtPlayer naughtPlayer)
+    {
+        hasSetFreezePos = true;
+        freezePosition = Owner.position;
+        UltOrigin = Owner.MountedCenter;
+        LockedFacingDir = ResolveInitialFacingDir();
+        VisualDrawDirection = LockedFacingDir;
+        Owner.direction = LockedFacingDir;
 
-			Vector2 capturedScreenPos = Main.dedServ ? Vector2.Zero : Main.screenPosition;
-			Vector2 baseAnchorScreenPos = Main.dedServ ? UltOrigin : ComputeCombatAnchorScreenPos();
-			if (naughtPlayer != null && !Main.dedServ)
-			{
-				if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
-				{
-					naughtPlayer.BeginUltCamera(capturedScreenPos, baseAnchorScreenPos);
-				}
-				naughtPlayer.IsUltVisualActive = true;
-			}
-			SafeFrameOrigin = Main.dedServ ? UltOrigin : Ult3DProjection.ComputeSafeFrameOrigin(UltOrigin, baseAnchorScreenPos);
-		}
+        Vector2 capturedScreenPos = Main.dedServ ? Vector2.Zero : Main.screenPosition;
+        Vector2 baseAnchorScreenPos = Main.dedServ ? UltOrigin : ComputeCombatAnchorScreenPos();
+        if (naughtPlayer != null && !Main.dedServ)
+        {
+            if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
+            {
+                naughtPlayer.BeginUltCamera(capturedScreenPos, baseAnchorScreenPos);
+            }
+            naughtPlayer.IsUltVisualActive = true;
+        }
+        SafeFrameOrigin = Main.dedServ
+            ? UltOrigin
+            : Ult3DProjection.ComputeSafeFrameOrigin(UltOrigin, baseAnchorScreenPos);
+    }
 
-		private void ProcessUnsheathMilestones(NaughtPlayer naughtPlayer)
-		{
-			// Act 0: Stance Preparation (Frame 1)
-			if (Timer == 1)
-			{
-				NihilityTimeStopSystem.Enter("SlashedDreamUltimate");
+    private void ProcessUnsheathMilestones(NaughtPlayer naughtPlayer)
+    {
+        // Act 0: Stance Preparation (Frame 1)
+        if (Timer == 1)
+        {
+            BeginUnsheathMilestone(naughtPlayer);
+        }
 
-				for (int i = 0; !Main.dedServ && i < 35; i++)
-				{
-					Vector2 randPos = Main.screenPosition + new Vector2(Main.rand.NextFloat(Main.screenWidth), Main.rand.NextFloat(Main.screenHeight));
-					Vector2 randVel = new(Main.rand.NextFloat(-1.8f, -0.4f), Main.rand.NextFloat(0.6f, 1.8f));
-					WeepParticles.Spawn<CrimsonPetalPRT>(randPos, randVel, new Color(245, 30, 55, 230), Main.rand.NextFloat(0.7f, 1.2f));
-				}
+        // Unsheath sound cue on frame 35
+        if (Timer == 35)
+        {
+            Cue(5);
+        }
 
-				Cue(4);
-				if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
-				{
-					naughtPlayer.AddUltCameraRecoil(new Vector2(-LockedFacingDir * 7f, 0f));
-					naughtPlayer.PunchUltCameraZoom(0.10f);
-				}
+        // Unsheath blade draw begins on frame 60
+        if (Timer == 60)
+        {
+            if (WeepNet.Authority && naughtPlayer != null)
+                DomainNet.SetWave(naughtPlayer, 1, IsPartialDomain ? UltOrigin : Owner.Bottom);
+            if (Main.netMode == NetmodeID.SinglePlayer)
+                NihilityDomainSystem.TargetMusicSilence = 1f;
+        }
 
-				SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 90f, 34, 0.55f, doubleRing: true);
-			}
+        // At frame 240: blade fully drawn, enter Ready Zanshin stance
+        if (Timer == UnsheathDuration)
+        {
+            Cue(6);
+            if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
+            {
+                naughtPlayer.AddUltCameraRecoil(new Vector2(LockedFacingDir * 9f, 0f));
+                naughtPlayer.PunchUltCameraZoom(-0.18f);
+            }
+            SpawnWaterRipple(
+                new UltCoord3D(0f, WaterPlaneU, 0f),
+                130f,
+                32,
+                0.72f,
+                doubleRing: true
+            );
+            StartUltMusic();
+        }
+    }
 
-			// Unsheath sound cue on frame 35
-			if (Timer == 35)
-			{
-				Cue(5);
-			}
+    private void ProcessPendingStrikes()
+    {
+        // Process dedicated preemptive slash hit before main dash-blur strike
+        if (hasPendingPreemptiveStrike)
+        {
+            preemptiveDelayTimer--;
+            if (preemptiveDelayTimer <= 0)
+            {
+                hasPendingPreemptiveStrike = false;
+                if (!preemptiveHitDone)
+                {
+                    preemptiveHitDone = true;
+                    ExecutePreemptiveRainblade(preemptiveStrikeStage, preemptiveStrikeAngle);
+                }
+            }
+        }
 
-			// Unsheath blade draw begins on frame 60
-			if (Timer == 60)
-			{
-				if (Main.netMode == NetmodeID.Server)
-					DomainNet.SetWave(naughtPlayer, 1, UltOrigin);
-				else
-				{
-					float? waveMax = IsPartialDomain ? WeepBalance.Active.PartialDomainRadiusPx : null;
-					NihilityDomainSystem.StartReflectionRipple(IsPartialDomain ? UltOrigin : Owner.Bottom, waveMax);
-					NihilityDomainSystem.TargetMusicSilence = 1f;
-				}
-			}
+        // Process delayed impact strike at the apex of the dash-blur
+        if (hasPendingStrike)
+        {
+            impactDelayTimer--;
+            if (impactDelayTimer <= 0)
+            {
+                hasPendingStrike = false;
+                if (pendingStrikeIndex < 4)
+                {
+                    ExecuteRainblade(pendingStrikeIndex, pendingStrikeAngle);
+                }
+                else
+                {
+                    ExecuteStygianResurge(pendingStrikeAngle);
+                }
+            }
+        }
 
-			// At frame 240: blade fully drawn, enter Ready Zanshin stance
-			if (Timer == UnsheathDuration)
-			{
-				Cue(6);
-				if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
-				{
-					naughtPlayer.AddUltCameraRecoil(new Vector2(LockedFacingDir * 9f, 0f));
-					naughtPlayer.PunchUltCameraZoom(-0.18f);
-				}
-				SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 130f, 32, 0.72f, doubleRing: true);
-				StartUltMusic();
-			}
-		}
+        if (isSwinging)
+        {
+            swingTimer++;
+            if (swingTimer >= swingDuration)
+            {
+                isSwinging = false;
+            }
+        }
 
-		private void ProcessPendingStrikes()
-		{
-			// Process dedicated preemptive slash hit before main dash-blur strike
-			if (hasPendingPreemptiveStrike)
-			{
-				preemptiveDelayTimer--;
-				if (preemptiveDelayTimer <= 0)
-				{
-					hasPendingPreemptiveStrike = false;
-					if (!preemptiveHitDone)
-					{
-						preemptiveHitDone = true;
-						ExecutePreemptiveRainblade(preemptiveStrikeStage, preemptiveStrikeAngle);
-					}
-				}
-			}
+        if (slashCooldown > 0)
+        {
+            slashCooldown--;
+        }
+    }
 
-			// Process delayed impact strike at the apex of the dash-blur
-			if (hasPendingStrike)
-			{
-				impactDelayTimer--;
-				if (impactDelayTimer <= 0)
-				{
-					hasPendingStrike = false;
-					if (pendingStrikeIndex < 4)
-					{
-						ExecuteRainblade(pendingStrikeIndex, pendingStrikeAngle, pendingStrikeTilt);
-					}
-					else
-					{
-						ExecuteStygianResurge(pendingStrikeAngle, pendingStrikeTilt);
-					}
-				}
-			}
+    private void UpdateSlashingWindow(NaughtPlayer naughtPlayer)
+    {
+        remainingSlashingTime--;
 
-			if (isSwinging)
-			{
-				swingTimer++;
-				if (swingTimer >= swingDuration)
-				{
-					isSwinging = false;
-				}
-			}
+        bool isHolding = naughtPlayer.UltimateHeld;
+        bool justPressed = naughtPlayer.ConsumeUltimatePress();
 
-			if (slashCooldown > 0)
-			{
-				slashCooldown--;
-			}
-		}
+        if (isHolding)
+        {
+            holdTimer++;
+        }
+        else
+        {
+            holdTimer = 0;
+        }
 
-		private void UpdateSlashingWindow(NaughtPlayer naughtPlayer)
-		{
-			remainingSlashingTime--;
+        // BladesongRain scales Stages 0-2 by 0.65f, leaving Stage 3 unscaled
+        bool bladesongFast = naughtPlayer != null && naughtPlayer.HasBladesongRain;
+        int stage1Hold = bladesongFast ? (int)(22 * 0.65f) : 22;
+        int stage2Hold = bladesongFast ? (int)(22 * 0.65f) : 22;
+        int stage3Hold = bladesongFast ? (int)(24 * 0.65f) : 24;
+        const int resurgeHold = 30;
 
-			bool isHolding = naughtPlayer.UltimateHeld;
-			bool justPressed = naughtPlayer.ConsumeUltimatePress();
+        bool autoAdvance =
+            (SlashStage == 0 && holdTimer >= stage1Hold)
+            || (SlashStage == 1 && holdTimer >= stage2Hold)
+            || (SlashStage == 2 && holdTimer >= stage3Hold)
+            || (SlashStage == 3 && holdTimer >= resurgeHold);
 
-			if (isHolding)
-			{
-				holdTimer++;
-			}
-			else
-			{
-				holdTimer = 0;
-			}
+        bool timedOut = remainingSlashingTime <= 0;
 
-			// BladesongRain scales Stages 0-2 by 0.65f, leaving Stage 3 unscaled
-			bool bladesongFast = naughtPlayer != null && naughtPlayer.HasBladesongRain;
-			int stage1Hold = bladesongFast ? (int)(22 * 0.65f) : 22;
-			int stage2Hold = bladesongFast ? (int)(22 * 0.65f) : 22;
-			int stage3Hold = bladesongFast ? (int)(24 * 0.65f) : 24;
-			const int resurgeHold = 30;
+        if (
+            ((justPressed && slashCooldown <= 0 && !hasPendingStrike) || autoAdvance || timedOut)
+            && !hasPendingStrike
+        )
+        {
+            AdvanceSlash();
+        }
+    }
 
-			bool autoAdvance =
-				(SlashStage == 0 && holdTimer >= stage1Hold)
-				|| (SlashStage == 1 && holdTimer >= stage2Hold)
-				|| (SlashStage == 2 && holdTimer >= stage3Hold)
-				|| (SlashStage == 3 && holdTimer >= resurgeHold);
+    private bool UpdateSheathingSequence(NaughtPlayer naughtPlayer)
+    {
+        // Post-Resurge: Wait for follow-through to settle, then begin reverse sheathing
+        if (isSwinging || hasPendingStrike)
+            return false;
 
-			bool timedOut = remainingSlashingTime <= 0;
+        if (!isSheathing)
+        {
+            isSheathing = true;
+            sheathTimer = 0;
+            sheathClickDone = false;
+            sheathDamageDone = false;
+            sheathStartPos3D = PlayerPos3D;
+            sheathStartLean = PlayerLeanShear;
+            Cue(11);
+            if (WeepNet.Authority)
+                DomainNet.SetWave(naughtPlayer, 3, IsPartialDomain ? UltOrigin : Owner.Bottom);
+        }
 
-			if (((justPressed && slashCooldown <= 0 && !hasPendingStrike) || autoAdvance || timedOut) && !hasPendingStrike)
-			{
-				AdvanceSlash();
-			}
-		}
+        sheathTimer++;
+        if (Main.netMode == NetmodeID.SinglePlayer)
+            NihilityDismember.ReassembleFactor = 0f;
 
-		private bool UpdateSheathingSequence(NaughtPlayer naughtPlayer)
-		{
-			// Post-Resurge: Wait for follow-through to settle, then begin reverse sheathing
-			if (isSwinging || hasPendingStrike)
-				return false;
+        if (sheathTimer >= SheathSlideDuration && !sheathClickDone)
+        {
+            sheathClickDone = true;
+            Cue(12);
+            SpawnWaterRipple(
+                new UltCoord3D(0f, WaterPlaneU, 0f),
+                120f,
+                30,
+                0.70f,
+                doubleRing: false
+            );
+        }
 
-			if (!isSheathing)
-			{
-				isSheathing = true;
-				sheathTimer = 0;
-				sheathClickDone = false;
-				sheathDamageDone = false;
-				sheathStartPos3D = PlayerPos3D;
-				sheathStartLean = PlayerLeanShear;
-				Cue(11);
-				if (Main.netMode == NetmodeID.Server)
-					DomainNet.SetWave(naughtPlayer, 3, IsPartialDomain ? UltOrigin : Owner.Bottom);
-				else
-					NihilityDomainSystem.StartReflectionRippleReverse(IsPartialDomain ? UltOrigin : Owner.Bottom, SheathSlideDuration);
-			}
+        if (sheathTimer >= SheathSlideDuration + SheathPostDelay && !sheathDamageDone)
+        {
+            sheathDamageDone = true;
+            ExecuteSheathingSnap(naughtPlayer);
+        }
 
-			sheathTimer++;
-			if (Main.netMode == NetmodeID.SinglePlayer)
-				NihilityDismember.ReassembleFactor = 0f;
+        if (sheathTimer >= SheathSlideDuration + SheathPostDelay + SheathFinishDelay)
+        {
+            Projectile.Kill();
+            return true;
+        }
 
-			if (sheathTimer >= SheathSlideDuration && !sheathClickDone)
-			{
-				sheathClickDone = true;
-				Cue(12);
-				SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 120f, 30, 0.70f, doubleRing: false);
-			}
+        return false;
+    }
 
-			if (sheathTimer >= SheathSlideDuration + SheathPostDelay && !sheathDamageDone)
-			{
-				sheathDamageDone = true;
-				ExecuteSheathingSnap(naughtPlayer);
-			}
+    private void BeginUnsheathMilestone(NaughtPlayer naughtPlayer)
+    {
+        NihilityTimeStopSystem.Enter("SlashedDreamUltimate");
 
-			if (sheathTimer >= SheathSlideDuration + SheathPostDelay + SheathFinishDelay)
-			{
-				Projectile.Kill();
-				return true;
-			}
+        for (int i = 0; !Main.dedServ && i < 35; i++)
+        {
+            Vector2 randPos =
+                Main.screenPosition
+                + new Vector2(
+                    Main.rand.NextFloat(Main.screenWidth),
+                    Main.rand.NextFloat(Main.screenHeight)
+                );
+            Vector2 randVel = new(
+                Main.rand.NextFloat(-1.8f, -0.4f),
+                Main.rand.NextFloat(0.6f, 1.8f)
+            );
+            WeepParticles.Spawn<CrimsonPetalPrt>(
+                randPos,
+                randVel,
+                new Color(245, 30, 55, 230),
+                Main.rand.NextFloat(0.7f, 1.2f)
+            );
+        }
 
-			return false;
-		}
-	}
+        Cue(4);
+        if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
+        {
+            naughtPlayer.AddUltCameraRecoil(new Vector2(-LockedFacingDir * 7f, 0f));
+            naughtPlayer.PunchUltCameraZoom(0.10f);
+        }
+
+        SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 90f, 34, 0.55f, doubleRing: true);
+    }
 }

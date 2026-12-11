@@ -8,180 +8,223 @@ using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 
-namespace WeepForTheDeparted.Content.Projectiles
+namespace WeepForTheDeparted.Content.Projectiles;
+
+public partial class SlashedDreamUltimate
 {
-	public partial class SlashedDreamUltimate
-	{
-		internal uint CastId { get; private set; }
-		private uint netRevision, replicaRevision, lastPublishTick;
-		private (byte Phase, int Stage, bool Hitstop, byte Flags) lastPublished;
-		private bool replicaReady;
-		private bool musicStartedForAudience;
+    internal uint CastId { get; private set; }
+    private uint netRevision,
+        replicaRevision,
+        lastPublishTick;
+    private (byte Phase, int Stage, bool Hitstop, byte Flags) lastPublished;
+    private bool replicaReady;
+    private bool musicStartedForAudience;
 
-		private byte NetPhase => isSheathing ? (byte)4 : isSwinging ? (byte)3 : Timer >= UnsheathDuration ? (byte)2 : (byte)1;
-		private byte NetFlags => (byte)((sheathClickDone ? 1 : 0) | (sheathDamageDone ? 2 : 0) | (IsPartialDomain ? 4 : 0));
+    private byte NetPhase
+    {
+        get
+        {
+            if (isSheathing)
+                return 4;
+            if (isSwinging)
+                return 3;
+            return Timer >= UnsheathDuration ? (byte)2 : (byte)1;
+        }
+    }
+    private byte NetFlags =>
+        (byte)((sheathClickDone ? 1 : 0) | (sheathDamageDone ? 2 : 0) | (IsPartialDomain ? 4 : 0));
 
-		internal override void WriteState(BinaryWriter writer)
-		{
-			writer.Write(CastId == 0 ? CasterProjectile.Generation(Projectile) : CastId);
-			writer.Write((byte)(IsPartialDomain ? 1 : 0));
-		}
+    internal override void WriteState(BinaryWriter writer)
+    {
+        writer.Write(CastId == 0 ? CasterProjectile.Generation(Projectile) : CastId);
+        writer.Write((byte)(IsPartialDomain ? 1 : 0));
+    }
 
-		internal override void ReadState(BinaryReader reader, bool accepted)
-		{
-			uint cast = reader.ReadUInt32();
-			byte partial = reader.ReadByte();
-			if (accepted && CastId == 0 && cast != 0)
-				CastId = cast;
-			if (accepted && partial <= 1)
-				IsPartialDomain = partial == 1;
-		}
+    internal override void ReadState(BinaryReader reader, bool accepted)
+    {
+        uint cast = reader.ReadUInt32();
+        byte partial = reader.ReadByte();
+        if (accepted && CastId == 0 && cast != 0)
+            CastId = cast;
+        if (accepted && partial <= 1)
+            IsPartialDomain = partial == 1;
+    }
 
-		internal void Publish(int toWho = -1, bool ended = false)
-		{
-			if (Main.netMode != NetmodeID.Server || Owner?.GetModPlayer<NaughtPlayer>() is not { } caster)
-				return;
+    internal void Publish(int toWho = -1, bool ended = false)
+    {
+        if (
+            Main.netMode != NetmodeID.Server
+            || Owner?.GetModPlayer<NaughtPlayer>() is not { } caster
+        )
+            return;
 
-			CastId = CasterProjectile.Generation(Projectile);
-			byte phase = ended ? (byte)0 : NetPhase;
-			var transition = (phase, SlashStage, hitstopFrames > 0, NetFlags);
-			if (toWho < 0 && !ended && transition == lastPublished && unchecked(WeepNet.Tick - lastPublishTick) < 15)
-				return;
+        CastId = CasterProjectile.Generation(Projectile);
+        byte phase = ended ? (byte)0 : NetPhase;
+        var transition = (phase, SlashStage, hitstopFrames > 0, NetFlags);
+        if (
+            toWho < 0
+            && !ended
+            && transition == lastPublished
+            && unchecked(WeepNet.Tick - lastPublishTick) < 15
+        )
+            return;
 
-			using ModPacket packet = WeepNet.Packet(WeepPacketType.UltimateState);
-			caster.WritePlayerRef(packet);
-			packet.Write(CastId);
-			packet.Write(++netRevision);
-			packet.Write(WeepNet.Tick);
-			packet.Write(ended ? (byte)0 : (byte)Projectile.owner);
-			packet.Write(ended ? -1 : Projectile.identity);
-			packet.Write(ended ? 0 : Projectile.type);
-			packet.Write(ended ? 0u : CasterProjectile.Generation(Projectile));
-			packet.Write(phase);
-			packet.Write((byte)SlashStage);
-			packet.Write((sbyte)LockedFacingDir);
-			packet.WriteVector(freezePosition);
-			packet.WriteVector(UltOrigin);
-			packet.Write((ushort)Timer);
-			packet.Write((ushort)swingTimer);
-			packet.Write((ushort)swingDuration);
-			packet.Write((ushort)sheathTimer);
-			packet.Write((ushort)Math.Max(0, remainingSlashingTime));
-			packet.Write((ushort)hitstopFrames);
-			packet.Write((byte)swingType);
-			packet.Write(NetFlags);
-			packet.WriteVector(new(stageStartPos3D.F, stageStartPos3D.U));
-			packet.Write(stageStartPos3D.Z);
-			packet.Write(stageStartLean);
-			packet.WriteVector(new(sheathStartPos3D.F, sheathStartPos3D.U));
-			packet.Write(sheathStartPos3D.Z);
-			packet.Write(sheathStartLean);
-			packet.Send(toWho);
-			if (toWho < 0)
-			{
-				lastPublished = transition;
-				lastPublishTick = WeepNet.Tick;
-			}
-		}
+        using ModPacket packet = WeepNet.Packet(WeepPacketType.UltimateState);
+        caster.WritePlayerRef(packet);
+        packet.Write(CastId);
+        packet.Write(++netRevision);
+        packet.Write(WeepNet.Tick);
+        packet.Write(ended ? (byte)0 : (byte)Projectile.owner);
+        packet.Write(ended ? -1 : Projectile.identity);
+        packet.Write(ended ? 0 : Projectile.type);
+        packet.Write(ended ? 0u : CasterProjectile.Generation(Projectile));
+        packet.Write(phase);
+        packet.Write((byte)SlashStage);
+        packet.Write((sbyte)LockedFacingDir);
+        packet.WriteVector(freezePosition);
+        packet.WriteVector(UltOrigin);
+        packet.Write((ushort)Timer);
+        packet.Write((ushort)swingTimer);
+        packet.Write((ushort)swingDuration);
+        packet.Write((ushort)sheathTimer);
+        packet.Write((ushort)Math.Max(0, remainingSlashingTime));
+        packet.Write((ushort)hitstopFrames);
+        packet.Write((byte)swingType);
+        packet.Write(NetFlags);
+        packet.WriteVector(new(stageStartPos3D.F, stageStartPos3D.U));
+        packet.Write(stageStartPos3D.Z);
+        packet.Write(stageStartLean);
+        packet.WriteVector(new(sheathStartPos3D.F, sheathStartPos3D.U));
+        packet.Write(sheathStartPos3D.Z);
+        packet.Write(sheathStartLean);
+        packet.Send(toWho);
+        if (toWho < 0)
+        {
+            lastPublished = transition;
+            lastPublishTick = WeepNet.Tick;
+        }
+    }
 
-		private void SampleReplica(NaughtPlayer naught)
-		{
-			bool seedPose = !playerPose.HasValue;
-			if (UltimateNet.TryGet(this, replicaRevision, out var state, out int elapsed))
-			{
-				replicaRevision = state.Revision;
-				if (state.Phase == 0)
-				{
-					Projectile.Kill();
-					return;
-				}
+    private void SampleReplica(NaughtPlayer naught)
+    {
+        bool seedPose = !playerPose.HasValue;
+        if (UltimateNet.TryGet(this, replicaRevision, out var state, out int elapsed))
+        {
+            replicaRevision = state.Revision;
+            if (state.Phase == 0)
+            {
+                Projectile.Kill();
+                return;
+            }
 
-				bool newSwing = state.Phase == 3 && (!isSwinging || swingType != state.SwingType);
-				seedPose |= newSwing || (state.Phase == 4 && !isSheathing);
-				bool startCamera = !replicaReady && Owner.whoAmI == Main.myPlayer;
-				if (!replicaReady)
-					VisualDrawDirection = state.Facing;
-				replicaReady = hasSetFreezePos = true;
-				UltOrigin = state.Origin;
-				freezePosition = state.FreezePosition;
-				LockedFacingDir = state.Facing;
-				Timer = state.Timer + elapsed;
-				SlashStage = state.Stage;
-				isSwinging = state.Phase == 3;
-				isSheathing = state.Phase == 4;
-				swingType = state.SwingType;
-				swingDuration = state.SwingDuration;
-				hitstopFrames = Math.Max(0, state.Hitstop - elapsed);
-				swingTimer = state.SwingTimer + Math.Max(0, elapsed - state.Hitstop);
-				sheathTimer = state.SheathTimer + Math.Max(0, elapsed - state.Hitstop);
-				remainingSlashingTime = state.SlashingRemaining;
-				sheathClickDone = (state.Flags & 1) != 0;
-				sheathDamageDone = (state.Flags & 2) != 0;
-				IsPartialDomain = (state.Flags & 4) != 0;
-				stageStartPos3D = new(state.StageXY.X, state.StageXY.Y, state.StageZ);
-				stageStartLean = state.StageLean;
-				sheathStartPos3D = new(state.SheathXY.X, state.SheathXY.Y, state.SheathZ);
-				sheathStartLean = state.SheathLean;
-				SetReplicaChoreography();
+            bool newSwing = state.Phase == 3 && (!isSwinging || swingType != state.SwingType);
+            seedPose |= newSwing || (state.Phase == 4 && !isSheathing);
+            bool startCamera = !replicaReady && Owner.whoAmI == Main.myPlayer;
+            if (!replicaReady)
+                VisualDrawDirection = state.Facing;
+            ApplyReplicaState(state, elapsed, newSwing, startCamera, naught);
+        }
+        else if (replicaReady)
+        {
+            Timer++;
+            if (hitstopFrames > 0)
+                hitstopFrames--;
+            else if (isSwinging && swingTimer < swingDuration)
+                swingTimer++;
+            else if (isSheathing)
+                sheathTimer++;
+        }
 
-				if (newSwing)
-				{
-					preRibbonSpawned = false;
-					windupAudioPlayed = true;
-					realRibbonSpawned = false;
-					resurgeWindupFlashSpawned = false;
-				}
+        if (!replicaReady || !Projectile.active)
+            return;
 
-				Vector2 screenAnchor = ComputeCombatAnchorScreenPos();
-				SafeFrameOrigin = Ult3DProjection.ComputeSafeFrameOrigin(UltOrigin, screenAnchor);
-				if (startCamera)
-					naught.BeginUltCamera(Main.screenPosition, screenAnchor);
-			}
-			else if (replicaReady)
-			{
-				Timer++;
-				if (hitstopFrames > 0)
-					hitstopFrames--;
-				else if (isSwinging && swingTimer < swingDuration)
-					swingTimer++;
-				else if (isSheathing)
-					sheathTimer++;
-			}
+        LockCaster(naught);
+        UpdateUltMusic();
+        TrackLiveSeam();
+        bool inHitstop = hitstopFrames > 0;
+        if (inHitstop && !seedPose)
+            return;
 
-			if (!replicaReady || !Projectile.active)
-				return;
+        if (DomainNet.CanPresent(Owner))
+        {
+            if (!inHitstop)
+                UpdateVisualBuffers();
+            UpdateChoreographyAndPlayerPose();
+        }
+        Owner.direction = VisualDrawDirection >= 0 ? 1 : -1;
+        UpdateUltCameraDirector(naught);
+    }
 
-			LockCaster(naught);
-			UpdateUltMusic();
-			TrackLiveSeam();
-			bool inHitstop = hitstopFrames > 0;
-			if (inHitstop && !seedPose)
-				return;
+    private void SetReplicaChoreography()
+    {
+        if (swingType < 2)
+        {
+            PartitionPreemptiveStageTiming(
+                swingDuration,
+                out prePhaseEndTick,
+                out coilEndTick,
+                out blurEndTick
+            );
+        }
+        else
+        {
+            prePhaseEndTick = 0;
+            if (swingType == 2)
+                coilEndTick = Math.Max(3, (int)MathF.Round(swingDuration * 0.24f));
+            else
+                coilEndTick = swingDuration == 28 ? 11 : 19;
+            blurEndTick =
+                swingType == 2
+                    ? Math.Max(
+                        coilEndTick + 2,
+                        Math.Min(swingDuration - 5, (int)MathF.Round(swingDuration * 0.34f))
+                    )
+                    : coilEndTick + 2;
+        }
+    }
 
-			if (DomainNet.CanPresent(Owner))
-			{
-				if (!inHitstop)
-					UpdateVisualBuffers();
-				UpdateChoreographyAndPlayerPose();
-			}
-			Owner.direction = VisualDrawDirection >= 0 ? 1 : -1;
-			UpdateUltCameraDirector(naught);
-		}
+    private void ApplyReplicaState(
+        UltimateNet.State state,
+        int elapsed,
+        bool newSwing,
+        bool startCamera,
+        NaughtPlayer naught
+    )
+    {
+        replicaReady = hasSetFreezePos = true;
+        UltOrigin = state.Origin;
+        freezePosition = state.FreezePosition;
+        LockedFacingDir = state.Facing;
+        Timer = state.Timer + elapsed;
+        SlashStage = state.Stage;
+        isSwinging = state.Phase == 3;
+        isSheathing = state.Phase == 4;
+        swingType = state.SwingType;
+        swingDuration = state.SwingDuration;
+        hitstopFrames = Math.Max(0, state.Hitstop - elapsed);
+        swingTimer = state.SwingTimer + Math.Max(0, elapsed - state.Hitstop);
+        sheathTimer = state.SheathTimer + Math.Max(0, elapsed - state.Hitstop);
+        remainingSlashingTime = state.SlashingRemaining;
+        sheathClickDone = (state.Flags & 1) != 0;
+        sheathDamageDone = (state.Flags & 2) != 0;
+        IsPartialDomain = (state.Flags & 4) != 0;
+        stageStartPos3D = new(state.StageXY.X, state.StageXY.Y, state.StageZ);
+        stageStartLean = state.StageLean;
+        sheathStartPos3D = new(state.SheathXY.X, state.SheathXY.Y, state.SheathZ);
+        sheathStartLean = state.SheathLean;
+        SetReplicaChoreography();
 
-		private void SetReplicaChoreography()
-		{
-			if (swingType < 2)
-			{
-				PartitionPreemptiveStageTiming(swingDuration, out prePhaseEndTick, out coilEndTick, out blurEndTick);
-			}
-			else
-			{
-				prePhaseEndTick = 0;
-				coilEndTick = swingType == 2 ? Math.Max(3, (int)MathF.Round(swingDuration * 0.24f))
-					: swingDuration == 28 ? 11 : 19;
-				blurEndTick = swingType == 2 ? Math.Max(coilEndTick + 2, Math.Min(swingDuration - 5, (int)MathF.Round(swingDuration * 0.34f)))
-					: coilEndTick + 2;
-			}
-		}
-	}
+        if (newSwing)
+        {
+            preRibbonSpawned = false;
+            windupAudioPlayed = true;
+            realRibbonSpawned = false;
+            resurgeWindupFlashSpawned = false;
+        }
+
+        Vector2 screenAnchor = ComputeCombatAnchorScreenPos();
+        SafeFrameOrigin = Ult3DProjection.ComputeSafeFrameOrigin(UltOrigin, screenAnchor);
+        if (startCamera)
+            naught.BeginUltCamera(Main.screenPosition, screenAnchor);
+    }
 }

@@ -20,7 +20,7 @@ internal static partial class AcheronCharmsTab
     private const int CardGap = 10;
 
     private static int _selectedSlot;
-    private static string _focusedCharmKey;
+    private static string? _focusedCharmKey;
     private static float _gridScroll;
     private static float _gridMaxScroll;
     private static float _inspectorScroll;
@@ -38,7 +38,7 @@ internal static partial class AcheronCharmsTab
             ScreenTitle = "Nihility Inscriptions",
             Draw = Draw,
             HandleClick = HandleClick,
-            HandleScroll = HandleScroll
+            HandleScroll = HandleScroll,
         };
     }
 
@@ -55,71 +55,6 @@ internal static partial class AcheronCharmsTab
         _loreWrapScratch.Clear();
     }
 
-    private readonly struct TabLayout
-    {
-        public readonly Rectangle SocketBar;
-        public readonly Rectangle GridPanel;
-        public readonly Rectangle GridViewport;
-        public readonly Rectangle InspectorPanel;
-        public readonly Rectangle InspectorBody;
-        public readonly int Columns;
-        public readonly int CardWidth;
-
-        public TabLayout(Rectangle bodyRect)
-        {
-            SocketBar = new Rectangle(bodyRect.X, bodyRect.Y, bodyRect.Width, SocketBarHeight);
-
-            int contentTop = SocketBar.Bottom + SectionGap;
-            int contentH = Math.Max(140, bodyRect.Bottom - contentTop);
-            int inspectorW = Math.Clamp((int)(bodyRect.Width * 0.36f), 230, 390);
-            if (bodyRect.Width - inspectorW - SectionGap < 260)
-                inspectorW = Math.Max(180, bodyRect.Width / 3);
-
-            int gridW = Math.Max(220, bodyRect.Width - inspectorW - SectionGap);
-            GridPanel = new Rectangle(bodyRect.X, contentTop, gridW, contentH);
-            InspectorPanel = new Rectangle(GridPanel.Right + SectionGap, contentTop, bodyRect.Right - (GridPanel.Right + SectionGap), contentH);
-
-            GridViewport = new Rectangle(GridPanel.X + 10, GridPanel.Y + 34, Math.Max(60, GridPanel.Width - 20), Math.Max(60, GridPanel.Height - 44));
-            InspectorBody = new Rectangle(InspectorPanel.X + 14, InspectorPanel.Y + 104, Math.Max(60, InspectorPanel.Width - 28), Math.Max(40, InspectorPanel.Height - 144));
-
-            Columns = GridViewport.Width >= 420 ? 2 : 1;
-            int totalColGap = (Columns - 1) * CardGap;
-            CardWidth = Math.Max(120, (GridViewport.Width - totalColGap - 8) / Columns);
-        }
-
-        public Rectangle GetSocketRect(int slot)
-        {
-            int gap = 10;
-            int w = (SocketBar.Width - gap * 2) / 3;
-            int x = SocketBar.X + slot * (w + gap);
-            int width = slot == 2 ? SocketBar.Right - x : w;
-            return new Rectangle(x, SocketBar.Y, width, SocketBar.Height);
-        }
-
-        public Rectangle GetSocketClearRect(int slot)
-        {
-            Rectangle r = GetSocketRect(slot);
-            return new Rectangle(r.Right - 26, r.Y + 6, 20, 20);
-        }
-
-        public Rectangle GetCardRect(int index, float scrollY)
-        {
-            int col = index % Columns;
-            int row = index / Columns;
-            int x = GridViewport.X + col * (CardWidth + CardGap);
-            int y = GridViewport.Y + row * (CardHeight + CardGap) - (int)MathF.Round(scrollY);
-            return new Rectangle(x, y, CardWidth, CardHeight);
-        }
-
-        public int ComputeGridContentHeight(int itemCount)
-        {
-            if (itemCount <= 0)
-                return 0;
-            int rows = (itemCount + Columns - 1) / Columns;
-            return rows * CardHeight + Math.Max(0, rows - 1) * CardGap;
-        }
-    }
-
     private static void PopulateSlotCharms(int slot)
     {
         _slotCharms.Clear();
@@ -131,7 +66,11 @@ internal static partial class AcheronCharmsTab
         }
     }
 
-    private static AcheronCharmDef ResolveInspectedCharm(NaughtPlayer mp, in TabLayout layout, Point mouse)
+    private static AcheronCharmDef ResolveInspectedCharm(
+        NaughtPlayer mp,
+        in TabLayout layout,
+        Point mouse
+    )
     {
         // Prefer hovered card in the active grid viewport.
         if (layout.GridViewport.Contains(mouse))
@@ -140,7 +79,13 @@ internal static partial class AcheronCharmsTab
             {
                 if (layout.GetCardRect(i, _gridScroll).Contains(mouse))
                 {
-                    if (!string.Equals(_focusedCharmKey, _slotCharms[i].Key, StringComparison.Ordinal))
+                    if (
+                        !string.Equals(
+                            _focusedCharmKey,
+                            _slotCharms[i].Key,
+                            StringComparison.Ordinal
+                        )
+                    )
                     {
                         _focusedCharmKey = _slotCharms[i].Key;
                         _inspectorScroll = 0f;
@@ -159,9 +104,10 @@ internal static partial class AcheronCharmsTab
             }
         }
 
-        string equipped = mp?.EquippedCharms != null && _selectedSlot < mp.EquippedCharms.Length
-            ? mp.EquippedCharms[_selectedSlot]
-            : null;
+        string? equipped =
+            mp?.EquippedCharms != null && _selectedSlot < mp.EquippedCharms.Length
+                ? mp.EquippedCharms[_selectedSlot]
+                : null;
         if (!string.IsNullOrEmpty(equipped))
         {
             for (int i = 0; i < _slotCharms.Count; i++)
@@ -183,15 +129,24 @@ internal static partial class AcheronCharmsTab
         TabLayout layout = new(bodyRect);
         PopulateSlotCharms(_selectedSlot);
 
-        // 1. Socket strip clicks (clear button or slot switch)
+        if (TryHandleSocketClick(mp, in layout, mouse))
+            return;
+        if (layout.GridViewport.Contains(mouse))
+            TryHandleCardClick(mp, in layout, mouse);
+    }
+
+    private static bool TryHandleSocketClick(NaughtPlayer mp, in TabLayout layout, Point mouse)
+    {
         for (int slot = 0; slot < 3; slot++)
         {
-            Rectangle clearRect = layout.GetSocketClearRect(slot);
-            if (!string.IsNullOrEmpty(mp.EquippedCharms[slot]) && clearRect.Contains(mouse))
+            if (
+                !string.IsNullOrEmpty(mp.EquippedCharms[slot])
+                && layout.GetSocketClearRect(slot).Contains(mouse)
+            )
             {
                 mp.SetCharmPreference(slot, string.Empty);
                 SoundEngine.PlaySound(SoundID.Item37 with { Pitch = -0.25f, Volume = 0.72f });
-                return;
+                return true;
             }
 
             if (layout.GetSocketRect(slot).Contains(mouse))
@@ -204,14 +159,14 @@ internal static partial class AcheronCharmsTab
                     _inspectorScroll = 0f;
                     SoundEngine.PlaySound(SoundID.MenuTick);
                 }
-                return;
+                return true;
             }
         }
+        return false;
+    }
 
-        // 2. Charm card clicks (equip / toggle unequip)
-        if (!layout.GridViewport.Contains(mouse))
-            return;
-
+    private static void TryHandleCardClick(NaughtPlayer mp, in TabLayout layout, Point mouse)
+    {
         for (int i = 0; i < _slotCharms.Count; i++)
         {
             if (!layout.GetCardRect(i, _gridScroll).Contains(mouse))
@@ -227,13 +182,19 @@ internal static partial class AcheronCharmsTab
                 return;
             }
 
-            bool alreadyEquipped = string.Equals(mp.EquippedCharms[charm.Slot], charm.Key, StringComparison.Ordinal);
+            bool alreadyEquipped = string.Equals(
+                mp.EquippedCharms[charm.Slot],
+                charm.Key,
+                StringComparison.Ordinal
+            );
             mp.SetCharmPreference(charm.Slot, alreadyEquipped ? string.Empty : charm.Key);
-            SoundEngine.PlaySound(SoundID.Item37 with
-            {
-                Pitch = alreadyEquipped ? -0.22f : 0.18f,
-                Volume = 0.78f
-            });
+            SoundEngine.PlaySound(
+                SoundID.Item37 with
+                {
+                    Pitch = alreadyEquipped ? -0.22f : 0.18f,
+                    Volume = 0.78f,
+                }
+            );
             return;
         }
     }
@@ -256,20 +217,20 @@ internal static partial class AcheronCharmsTab
     private static readonly RasterizerState ScissorRaster = new()
     {
         CullMode = CullMode.None,
-        ScissorTestEnable = true
+        ScissorTestEnable = true,
     };
 
     private static ScissorGuard BeginScissor(SpriteBatch sb, Rectangle uiRect) => new(sb, uiRect);
 
     private readonly struct ScissorGuard : IDisposable
     {
-        private readonly SpriteBatch _sb;
-        private readonly GraphicsDevice _gd;
+        private readonly SpriteBatch? _sb;
+        private readonly GraphicsDevice? _gd;
         private readonly Rectangle _prevScissor;
-        private readonly ChrysosRenderState.SpriteBatchSnapshot _snap;
+        private readonly ChrysosSpriteBatchSnapshot _snap;
         private readonly bool _active;
 
-        public ScissorGuard(SpriteBatch sb, Rectangle uiRect)
+        public ScissorGuard(SpriteBatch? sb, Rectangle uiRect)
         {
             _sb = sb;
             _gd = Main.graphics?.GraphicsDevice;
@@ -282,7 +243,7 @@ internal static partial class AcheronCharmsTab
             }
 
             _prevScissor = _gd.ScissorRectangle;
-            _snap = ChrysosRenderState.SpriteBatchSnapshot.Capture(sb);
+            _snap = ChrysosSpriteBatchSnapshot.Capture(sb);
             if (_snap.BeginCalled)
                 sb.End();
 
@@ -294,13 +255,14 @@ internal static partial class AcheronCharmsTab
                 DepthStencilState.None,
                 ScissorRaster,
                 null,
-                Main.UIScaleMatrix);
+                Main.UIScaleMatrix
+            );
             _active = true;
         }
 
         public void Dispose()
         {
-            if (!_active)
+            if (!_active || _sb == null || _gd == null)
                 return;
 
             _sb.End();

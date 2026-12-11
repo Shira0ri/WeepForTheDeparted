@@ -1,0 +1,31 @@
+<Project>
+    <PropertyGroup>
+        <!-- Strict compiler & nullability -->
+        <Nullable>enable</Nullable>
+        <ImplicitUsings>disable</ImplicitUsings>
+        <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+
+        <!-- Turn on ALL built-in .NET SDK analyzers -->
+        <AnalysisLevel>latest-all</AnalysisLevel>
+        <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+        <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <!-- 1. Modern C# best practices, perf, culture, security, cancellation tokens -->
+        <PackageReference Include="Meziantou.Analyzer" Version="3.0.350" PrivateAssets="all" />
+
+        <!-- 2. Catches bugs, security flaws, and overly complex AI-generated logic -->
+        <PackageReference
+            Include="SonarAnalyzer.CSharp"
+            Version="10.38.0.16364"
+            PrivateAssets="all"
+        />
+
+        <!-- 3. Simplifies verbose boilerplate AI loves to write -->
+        <PackageReference Include="Roslynator.Analyzers" Version="5.0.1" PrivateAssets="all" />
+
+        <!-- 4. Catches async/await anti-patterns (blocking calls, redundant state machines) -->
+        <PackageReference Include="AsyncFixer" Version="2.1.0" PrivateAssets="all" />
+    </ItemGroup>
+</Project>

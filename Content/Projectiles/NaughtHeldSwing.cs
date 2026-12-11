@@ -13,283 +13,272 @@ using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
-namespace WeepForTheDeparted.Content.Projectiles
+namespace WeepForTheDeparted.Content.Projectiles;
+
+public partial class NaughtHeldSwing : WeepProjectile
 {
-	public partial class NaughtHeldSwing : WeepProjectile
-	{
-		internal sealed class ActiveSlash
-		{
-			public NaughtSlashArcDef Def;
-			public float BirthAge;
-			public int Beat;
-			public float Aim;
-			public int Facing;
-			public float ReachPx;
-			public float GatherFromRot;
-			public float GatherFromDepth;
-			public bool HasGatherFrom;
-			public bool SoundPlayed;
-			public bool ExWaveSpawned;
-			public bool FinisherReleased;
-			public readonly HashSet<int> HitTargets = new();
-		}
+    internal sealed class ActiveSlash
+    {
+        public NaughtSlashArcDef Def;
+        public float BirthAge;
+        public int Beat;
+        public float Aim;
+        public int Facing;
+        public float ReachPx;
+        public float GatherFromRot;
+        public float GatherFromDepth;
+        public bool HasGatherFrom;
+        public bool SoundPlayed;
+        public bool ExWaveSpawned;
+        public bool FinisherReleased;
+        public readonly HashSet<int> HitTargets = new();
+    }
 
-		public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";
+    public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";
 
-		public Player Owner => CasterProjectile.GetCaster(Projectile);
+    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
 
-		public int ComboStep
-		{
-			get => (int)Projectile.ai[0];
-			set => Projectile.ai[0] = value;
-		}
+    public int ComboStep
+    {
+        get => (int)Projectile.ai[0];
+        set => Projectile.ai[0] = value;
+    }
 
-		public bool IsFinisher => ComboStep == 3;
+    public bool IsFinisher => ComboStep == 3;
 
-		internal readonly List<ActiveSlash> ActiveSlashes = new(6);
-		internal float ComboAge;
+    internal readonly List<ActiveSlash> ActiveSlashes = new(6);
+    internal float ComboAge;
 
-		private float beatElapsed;
-		private float speedMult = 1f;
-		private int lockedDirection = 1;
-		private float beatAimAngle;
-		private float currentReachPx;
-		private ushort beatSerial;
-		private ushort lastReceivedBeatSerial;
-		private bool receivedBeat;
-		private bool beatInitialized;
-		private bool flashStepCancelled;
+    private float beatElapsed;
+    private float speedMult = 1f;
+    private int lockedDirection = 1;
+    private float beatAimAngle;
+    private float currentReachPx;
+    private ushort beatSerial;
+    private ushort lastReceivedBeatSerial;
+    private bool receivedBeat;
+    private bool beatInitialized;
+    private bool flashStepCancelled;
 
-		private float BeatDuration => IsFinisher ? 20f : 14f;
+    private float BeatDuration => IsFinisher ? 20f : 14f;
 
-		private float BladeReach
-		{
-			get
-			{
-				var reaches = WeepBalance.Active.ComboBaseReachPx;
-				int step = Math.Clamp(ComboStep, 0, reaches.Length - 1);
-				return reaches[step];
-			}
-		}
+    private float BladeReach
+    {
+        get
+        {
+            var reaches = WeepBalance.Active.ComboBaseReachPx;
+            int step = Math.Clamp(ComboStep, 0, reaches.Length - 1);
+            return reaches[step];
+        }
+    }
 
-		public override void SetDefaults()
-		{
-			Projectile.width = 64;
-			Projectile.height = 64;
-			Projectile.aiStyle = -1;
-			Projectile.friendly = true;
-			Projectile.tileCollide = false;
-			Projectile.ignoreWater = true;
-			Projectile.penetrate = -1;
-			Projectile.usesLocalNPCImmunity = true;
-			Projectile.localNPCHitCooldown = 2;
-			Projectile.ownerHitCheck = false;
-			Projectile.DamageType = WeepCompatibility.TrueMelee;
-		}
+    public override void SetDefaults()
+    {
+        Projectile.width = 64;
+        Projectile.height = 64;
+        Projectile.aiStyle = -1;
+        Projectile.friendly = true;
+        Projectile.tileCollide = false;
+        Projectile.ignoreWater = true;
+        Projectile.penetrate = -1;
+        Projectile.usesLocalNPCImmunity = true;
+        Projectile.localNPCHitCooldown = 2;
+        Projectile.ownerHitCheck = false;
+        Projectile.DamageType = WeepCompatibility.TrueMelee;
+    }
 
-		public virtual void OnBeatStart(int beat, ref float speed, ref float reach) { }
-		public virtual void OnBeatSlash(int beat, float progress, Vector2 bladeTip) { }
-		public virtual void OnBeatHit(int beat, NPC target, NPC.HitInfo hit, int damageDone) { }
-		public virtual void OnFinisherRelease(int beat, Vector2 aimDir, int beatDamage) { }
-		public virtual void OnComboInterrupt(Vector2 cancelPosition) { }
+    public virtual void OnBeatStart(int beat, ref float speed, ref float reach) { }
 
-		internal bool TryGetArmPose(
-			out float frontRotation,
-			out Player.CompositeArmStretchAmount frontStretch,
-			out float backRotation,
-			out Player.CompositeArmStretchAmount backStretch)
-		{
-			frontRotation = bladeRotation - MathHelper.PiOver2;
-			frontStretch = bladeArmStretch;
-			backStretch = bladeArmStretch == Player.CompositeArmStretchAmount.Full
-				? Player.CompositeArmStretchAmount.ThreeQuarters
-				: Player.CompositeArmStretchAmount.Quarter;
-			backRotation = frontRotation + 0.16f * bladeFacing;
-			return bladePoseInitialized && bladeOpacity > 0.02f;
-		}
+    public virtual void OnBeatSlash(int beat, float progress, Vector2 bladeTip) { }
 
-		internal override void WriteState(BinaryWriter writer)
-		{
-			writer.Write((byte)ComboStep);
-			writer.Write(beatSerial);
-			writer.Write((sbyte)lockedDirection);
-			writer.Write(beatElapsed);
-			writer.Write(speedMult);
-			writer.Write(beatAimAngle);
-			writer.Write(currentReachPx);
-		}
+    public virtual void OnBeatHit(int beat, NPC target, NPC.HitInfo hit, int damageDone) { }
 
-		internal override void ReadState(BinaryReader reader, bool accepted)
-		{
-			byte beat = reader.ReadByte();
-			ushort serial = reader.ReadUInt16();
-			sbyte facing = reader.ReadSByte();
-			float elapsed = reader.ReadSingle();
-			float speed = reader.ReadSingle();
-			float aim = reader.ReadSingle();
-			float reachPx = reader.ReadSingle();
+    public virtual void OnFinisherRelease(int beat, Vector2 aimDir, int beatDamage) { }
 
-			if (!accepted || beat > 3 || facing is not (-1 or 1)
-				|| !float.IsFinite(elapsed) || elapsed < 0f
-				|| !float.IsFinite(speed) || speed <= 0f
-				|| !float.IsFinite(aim) || !float.IsFinite(reachPx) || reachPx <= 0f)
-				return;
+    public virtual void OnComboInterrupt(Vector2 cancelPosition) { }
 
-			ComboStep = beat;
-			lockedDirection = facing;
-			speedMult = speed;
-			beatAimAngle = aim;
-			currentReachPx = reachPx;
+    internal bool TryGetArmPose(
+        out float frontRotation,
+        out Player.CompositeArmStretchAmount frontStretch,
+        out float backRotation,
+        out Player.CompositeArmStretchAmount backStretch
+    )
+    {
+        frontRotation = bladeRotation - MathHelper.PiOver2;
+        frontStretch = bladeArmStretch;
+        backStretch =
+            bladeArmStretch == Player.CompositeArmStretchAmount.Full
+                ? Player.CompositeArmStretchAmount.ThreeQuarters
+                : Player.CompositeArmStretchAmount.Quarter;
+        backRotation = frontRotation + 0.16f * bladeFacing;
+        return bladePoseInitialized && bladeOpacity > 0.02f;
+    }
 
-			if (Owner is { } player)
-				Projectile.scale = (IsFinisher ? 1.30f : 1.10f) * player.GetModPlayer<NaughtPlayer>().GetOdachiReachMultiplier();
+    internal override void WriteState(BinaryWriter writer)
+    {
+        writer.Write((byte)ComboStep);
+        writer.Write(beatSerial);
+        writer.Write((sbyte)lockedDirection);
+        writer.Write(beatElapsed);
+        writer.Write(speedMult);
+        writer.Write(beatAimAngle);
+        writer.Write(currentReachPx);
+    }
 
-			if (!receivedBeat || serial != lastReceivedBeatSerial)
-			{
-				lastReceivedBeatSerial = serial;
-				beatElapsed = elapsed;
-				ActiveSlash slash = BuildActiveSlash(beat, aim, facing, reachPx, ComboAge - elapsed);
-				slash.SoundPlayed = elapsed >= slash.Def.GatherFrames;
-				slash.ExWaveSpawned = elapsed >= slash.Def.SweepFrames;
-				slash.FinisherReleased = elapsed >= slash.Def.GatherFrames;
-				PushActiveSlash(slash);
-			}
-			else
-			{
-				beatElapsed = elapsed;
-			}
+    internal override void ReadState(BinaryReader reader, bool accepted)
+    {
+        byte beat = reader.ReadByte();
+        ushort serial = reader.ReadUInt16();
+        sbyte facing = reader.ReadSByte();
+        float elapsed = reader.ReadSingle();
+        float speed = reader.ReadSingle();
+        float aim = reader.ReadSingle();
+        float reachPx = reader.ReadSingle();
 
-			receivedBeat = true;
-		}
+        if (
+            !accepted
+            || beat > 3
+            || facing is not (-1 or 1)
+            || !float.IsFinite(elapsed)
+            || elapsed < 0f
+            || !float.IsFinite(speed)
+            || speed <= 0f
+            || !float.IsFinite(aim)
+            || !float.IsFinite(reachPx)
+            || reachPx <= 0f
+        )
+            return;
 
-		public override void AI()
-		{
-			if (Owner == null || !Owner.active || Owner.dead || Owner.CCed || Owner.noItems
-				|| Owner.HeldItem?.type != ModContent.ItemType<Naught>())
-			{
-				Projectile.Kill();
-				return;
-			}
+        ComboStep = beat;
+        lockedDirection = facing;
+        speedMult = speed;
+        beatAimAngle = aim;
+        currentReachPx = reachPx;
 
-			if (!Main.dedServ && Main.netMode == NetmodeID.SinglePlayer && Owner.whoAmI == Main.myPlayer
-				&& Main.mouseRight && Main.mouseRightRelease)
-			{
-				var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-				if (naughtPlayer.CanCastFlashStep())
-				{
-					OnComboInterrupt(Owner.MountedCenter);
-					flashStepCancelled = true;
-					Projectile.Kill();
-					CasterProjectile.Spawn(
-						Projectile.GetSource_FromThis(),
-						Owner.MountedCenter,
-						(Main.MouseWorld - Owner.MountedCenter).SafeNormalize(Vector2.UnitX * Owner.direction),
-						ModContent.ProjectileType<NaughtDash>(),
-						0,
-						0f,
-						Owner.whoAmI);
-					return;
-				}
-			}
+        if (Owner != null)
+            Projectile.scale = (IsFinisher ? 1.30f : 1.10f) * NaughtPlayer.OdachiReachMultiplier;
 
-			if (!WeepNet.Authority && !receivedBeat)
-				return;
+        if (!receivedBeat || serial != lastReceivedBeatSerial)
+        {
+            lastReceivedBeatSerial = serial;
+            beatElapsed = elapsed;
+            ActiveSlash slash = BuildActiveSlash(beat, aim, facing, reachPx, ComboAge - elapsed);
+            slash.SoundPlayed = elapsed >= slash.Def.GatherFrames;
+            slash.ExWaveSpawned = elapsed >= slash.Def.SweepFrames;
+            slash.FinisherReleased = elapsed >= slash.Def.GatherFrames;
+            PushActiveSlash(slash);
+        }
+        else
+        {
+            beatElapsed = elapsed;
+        }
 
-			if (WeepNet.Authority && !beatInitialized)
-			{
-				beatInitialized = true;
-				InitComboBeat();
-			}
+        receivedBeat = true;
+    }
 
-			ComboAge += speedMult;
-			if (WeepNet.Authority || beatElapsed < BeatDuration)
-				beatElapsed = MathF.Min(beatElapsed + speedMult, WeepNet.Authority ? float.MaxValue : BeatDuration);
+    public override void AI()
+    {
+        if (
+            Owner == null
+            || !Owner.active
+            || Owner.dead
+            || Owner.CCed
+            || Owner.noItems
+            || Owner.HeldItem?.type != ModContent.ItemType<Naught>()
+        )
+        {
+            Projectile.Kill();
+            return;
+        }
 
-			UpdateActiveSlashEvents();
-			UpdateBladePose();
-			UpdatePlayerPose();
+        if (TryCancelIntoFlashStep())
+            return;
 
-			if (WeepNet.Authority && beatElapsed >= BeatDuration)
-			{
-				if (Owner.GetModPlayer<NaughtPlayer>().SwingHeld && !Owner.noItems && !Owner.CCed)
-				{
-					ComboStep = (ComboStep + 1) % 4;
-					InitComboBeat();
-				}
-				else
-				{
-					Projectile.Kill();
-				}
-			}
-		}
+        if (!WeepNet.Authority && !receivedBeat)
+            return;
 
-		private void UpdateActiveSlashEvents()
-		{
-			for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
-			{
-				ActiveSlash a = ActiveSlashes[i];
-				float lt = ComboAge - a.BirthAge;
-				if (lt >= a.Def.Life)
-				{
-					ActiveSlashes.RemoveAt(i);
-					continue;
-				}
+        if (WeepNet.Authority && !beatInitialized)
+        {
+            beatInitialized = true;
+            InitComboBeat();
+        }
 
-				if (lt >= a.Def.GatherFrames)
-				{
-					if (!a.SoundPlayed)
-					{
-						a.SoundPlayed = true;
-						PlayMelodicSlashSound(a.Beat);
-					}
-					if (a.Beat == 3 && !a.FinisherReleased)
-					{
-						a.FinisherReleased = true;
-						OnFinisherRelease(a.Beat, a.Aim.ToRotationVector2(), Projectile.damage);
-					}
-				}
+        ComboAge += speedMult;
+        if (WeepNet.Authority || beatElapsed < BeatDuration)
+            beatElapsed = MathF.Min(
+                beatElapsed + speedMult,
+                WeepNet.Authority ? float.MaxValue : BeatDuration
+            );
 
-				if (lt >= a.Def.GatherFrames && lt <= a.Def.SweepFrames)
-				{
-					float sweepP = NaughtSlashArcRenderer.Sweep(in a.Def, lt);
-					Vector2 center = CenterOf(a);
-					Vector2 tip = NaughtSlashArcRenderer.OuterPointAt(in a.Def, center, MathHelper.Clamp(sweepP, 0.05f, 0.95f), lt);
-					OnBeatSlash(a.Beat, sweepP, tip);
+        UpdateActiveSlashEvents();
+        UpdateBladePose();
+        UpdatePlayerPose();
 
-					if (WeepNet.Authority && !a.ExWaveSpawned && sweepP >= 0.45f)
-					{
-						a.ExWaveSpawned = true;
-						SpawnExWave(a);
-					}
+        if (WeepNet.Authority && beatElapsed >= BeatDuration)
+        {
+            if (Owner.GetModPlayer<NaughtPlayer>().SwingHeld && !Owner.noItems && !Owner.CCed)
+            {
+                ComboStep = (ComboStep + 1) % 4;
+                InitComboBeat();
+            }
+            else
+            {
+                Projectile.Kill();
+            }
+        }
+    }
 
-					if (!Main.dedServ && Main.rand.NextBool(2))
-					{
-						float u = Main.rand.NextFloat(0.15f, MathF.Max(0.20f, sweepP));
-						Vector2 sparkPos = NaughtSlashArcRenderer.OuterPointAt(in a.Def, center, u, lt);
-						float dirSign = MathF.Sign(a.Def.Flip);
-						Vector2 tangent = (sparkPos - center).SafeNormalize(Vector2.UnitX).RotatedBy(dirSign * MathHelper.PiOver2);
-						Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-						WeepParticles.Spawn<VoidSparkPRT>(sparkPos, tangent * Main.rand.NextFloat(2.2f, 4.8f), sCol, 0.85f);
+    private bool TryCancelIntoFlashStep()
+    {
+        if (
+            !Main.dedServ
+            && Main.netMode == NetmodeID.SinglePlayer
+            && Owner.whoAmI == Main.myPlayer
+            && Main.mouseRight
+            && Main.mouseRightRelease
+        )
+        {
+            var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
+            if (naughtPlayer.CanCastFlashStep())
+            {
+                OnComboInterrupt(Owner.MountedCenter);
+                flashStepCancelled = true;
+                Projectile.Kill();
+                CasterProjectile.Spawn(
+                    Projectile.GetSource_FromThis(),
+                    Owner.MountedCenter,
+                    (Main.MouseWorld - Owner.MountedCenter).SafeNormalize(
+                        Vector2.UnitX * Owner.direction
+                    ),
+                    ModContent.ProjectileType<NaughtDash>(),
+                    0,
+                    0f,
+                    Owner.whoAmI
+                );
+                return true;
+            }
+        }
 
-						if (a.Beat == 3 && Main.rand.NextBool(3))
-							WeepParticles.Spawn<CrimsonPetalPRT>(sparkPos, tangent * Main.rand.NextFloat(1.1f, 2.5f), new Color(245, 30, 55, 220), 0.72f);
-					}
-				}
-			}
-		}
+        return false;
+    }
 
-		public override void OnKill(int timeLeft)
-		{
-			if (Main.dedServ || Owner == null)
-				return;
+    public override void OnKill(int timeLeft)
+    {
+        if (Main.dedServ || Owner == null)
+            return;
 
-			int maxRemain = flashStepCancelled ? 6 : -1;
-			for (int i = 0; i < ActiveSlashes.Count; i++)
-			{
-				ActiveSlash a = ActiveSlashes[i];
-				NaughtSlashRenderSystem.AddLingering(in a.Def, CenterOf(a), ComboAge - a.BirthAge, speedMult, maxRemain);
-			}
-			ActiveSlashes.Clear();
-		}
-	}
+        int maxRemain = flashStepCancelled ? 6 : -1;
+        for (int i = 0; i < ActiveSlashes.Count; i++)
+        {
+            ActiveSlash a = ActiveSlashes[i];
+            NaughtSlashRenderSystem.AddLingering(
+                in a.Def,
+                CenterOf(a),
+                ComboAge - a.BirthAge,
+                speedMult,
+                maxRemain
+            );
+        }
+        ActiveSlashes.Clear();
+    }
 }

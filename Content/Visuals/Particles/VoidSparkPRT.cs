@@ -5,77 +5,94 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 
-namespace WeepForTheDeparted.Content.Visuals.Particles
+namespace WeepForTheDeparted.Content.Visuals.Particles;
+
+public class VoidSparkPrt : WeepParticle
 {
-	public class VoidSparkPRT : ChrysosParticle, IWeepSpawnSync
-	{
-		private Color sparkColor;
-		private float lengthMult = 1f;
+    private float lengthMult = 1f;
 
-		public VoidSparkPRT Configure(int lifetime, Color color, float length = 1f)
-		{
-			Lifetime = lifetime;
-			sparkColor = color;
-			Color = color;
-			lengthMult = length;
-			return this;
-		}
+    public VoidSparkPrt Configure(int lifetime, Color color, float length = 1f)
+    {
+        Lifetime = lifetime;
+        BaseColor = color;
+        Color = color;
+        lengthMult = length;
+        return this;
+    }
 
-		public override void Reset()
-		{
-			base.Reset();
-			sparkColor = default;
-			lengthMult = 1f;
-		}
+    public override void Reset()
+    {
+        base.Reset();
+        lengthMult = 1f;
+    }
 
-		public override void OnSpawn()
-		{
-			Blend = ChrysosParticleBlend.Additive;
-			Layer = ChrysosParticleLayer.Foreground;
-			Lifetime = Main.rand.Next(14, 26);
-			sparkColor = default;
-			lengthMult = 1f;
-		}
+    public override void OnSpawn()
+    {
+        Blend = ChrysosParticleBlend.Additive;
+        Layer = ChrysosParticleLayer.Foreground;
+        Lifetime = Main.rand.Next(14, 26);
+        lengthMult = 1f;
+    }
 
-		void IWeepSpawnSync.SyncSpawnParams()
-		{
-			sparkColor = Color == default
-				? (Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60))
-				: Color;
-			Color = sparkColor;
-			if (Velocity.LengthSquared() > 0.0001f)
-				Rotation = Velocity.ToRotation();
-		}
+    internal override void OnConfigured()
+    {
+        Color fallbackColor = Main.rand.NextBool()
+            ? new Color(185, 45, 255)
+            : new Color(255, 30, 60);
+        BaseColor = Color == default ? fallbackColor : Color;
+        Color = BaseColor;
+        if (Velocity.LengthSquared() > 0.0001f)
+            Rotation = Velocity.ToRotation();
+    }
 
-		public override void Update()
-		{
-			Velocity *= 0.92f;
-			Rotation = Velocity.ToRotation();
-			base.Update();
+    public override void Update()
+    {
+        Velocity *= 0.92f;
+        Rotation = Velocity.ToRotation();
+        base.Update();
 
-			Color baseCol = sparkColor == default ? Color : sparkColor;
-			Color = Color.Lerp(baseCol, Color.Transparent, ChrysosEasing.QuadIn(Progress));
-		}
+        Color baseCol = BaseColor == default ? Color : BaseColor;
+        Color = Color.Lerp(baseCol, Color.Transparent, ChrysosEasing.QuadIn(Progress));
+    }
 
-		public override void Draw(SpriteBatch sb)
-		{
-			Texture2D tex = ChrysosShaderLoader.SoftBloomOrb?.Value;
-			if (tex == null)
-				return;
+    public override void Draw(SpriteBatch sb)
+    {
+        Texture2D? tex = ChrysosShaderLoader.SoftBloomOrb?.Value;
+        if (tex == null)
+            return;
 
-			Vector2 origin = tex.Size() * 0.5f;
-			Vector2 drawPos = Position - Main.screenPosition;
+        Vector2 origin = tex.Size() * 0.5f;
+        Vector2 drawPos = Position - Main.screenPosition;
 
-			float speed = Velocity.Length();
-			float stretch = 1f + speed * 0.35f * lengthMult;
-			float sizeNorm = 512f / Math.Max(1, tex.Width);
-			Vector2 scale = new Vector2(stretch, 0.35f) * (Scale * 0.08f * sizeNorm);
+        float speed = Velocity.Length();
+        float stretch = 1f + speed * 0.35f * lengthMult;
+        float sizeNorm = 512f / Math.Max(1, tex.Width);
+        Vector2 scale = new Vector2(stretch, 0.35f) * (Scale * 0.08f * sizeNorm);
 
-			// Outer luminous spark trail
-			sb.Draw(tex, drawPos, null, Color * 0.75f, Rotation, origin, scale * 1.4f, SpriteEffects.None, 0f);
+        // Outer luminous spark trail
+        sb.Draw(
+            tex,
+            drawPos,
+            null,
+            Color * 0.75f,
+            Rotation,
+            origin,
+            scale * 1.4f,
+            SpriteEffects.None,
+            0f
+        );
 
-			// Inner bright core
-			sb.Draw(tex, drawPos, null, Color.White * (Color.A / 255f), Rotation, origin, scale * 0.7f, SpriteEffects.None, 0f);
-		}
-	}
+        // Inner bright core
+        sb.Draw(
+            tex,
+            drawPos,
+            null,
+            Color.White * (Color.A / 255f),
+            Rotation,
+            origin,
+            scale * 0.7f,
+            SpriteEffects.None,
+            0f
+        );
+    }
 }

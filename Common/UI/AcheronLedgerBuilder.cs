@@ -14,11 +14,11 @@ namespace WeepForTheDeparted.Common.UI;
 
 internal static partial class AcheronLedgerBuilder
 {
-    private static Item _previewWeapon;
+    private static Item? _previewWeapon;
 
     public static void Unload() => _previewWeapon = null;
 
-    public static ChrysosLedgerDescriptor BuildDescriptor(Func<Texture2D> getEmblemTexture)
+    public static ChrysosLedgerDescriptor BuildDescriptor(Func<Texture2D?> getEmblemTexture)
     {
         return new ChrysosLedgerDescriptor
         {
@@ -30,14 +30,15 @@ internal static partial class AcheronLedgerBuilder
             Palette = new ChrysosLedgerPalette(
                 NihilityLedgerTheme.AcheronScarlet,
                 NihilityLedgerTheme.NihilityViolet,
-                NihilityLedgerTheme.DarkShadow),
+                NihilityLedgerTheme.DarkShadow
+            ),
             WeaponAcquisitionText = "10 Iron/Lead Bar + 5 Fallen Star + 15 Wood @ Anvil",
             GetEmblemTexture = getEmblemTexture,
             CustomStats = BuildCustomStats(),
             LightCone = null,
             Traces = BuildTraces(),
             Eidolons = BuildEidolons(),
-            CustomTab = AcheronCharmsTab.CreateTab()
+            CustomTab = AcheronCharmsTab.CreateTab(),
         };
     }
 
@@ -66,7 +67,7 @@ internal static partial class AcheronLedgerBuilder
         return _previewWeapon;
     }
 
-    private static IReadOnlyList<ChrysosLedgerStatLine> BuildCustomStats()
+    private static ChrysosLedgerStatLine[] BuildCustomStats()
     {
         return new ChrysosLedgerStatLine[]
         {
@@ -74,19 +75,20 @@ internal static partial class AcheronLedgerBuilder
             {
                 Label = "Scaled Base Damage",
                 GetValue = static _ => $"{NihilityProgression.GetScaledBaseDamage()}",
-                AccentColor = NihilityLedgerTheme.LacquerGold
+                AccentColor = NihilityLedgerTheme.LacquerGold,
             },
             new()
             {
                 Label = "Live Naught Damage",
                 GetValue = static p => $"{p.GetWeaponDamage(GetDisplayNaughtItem(p))}",
-                AccentColor = Color.White
+                AccentColor = Color.White,
             },
             new()
             {
                 Label = "True Melee Crit Chance",
-                GetValue = static p => $"{p.GetWeaponCrit(GetDisplayNaughtItem(p))}% (+{NihilityProgression.GetScaledBonusCrit()}% Stage)",
-                AccentColor = new Color(124, 232, 255)
+                GetValue = static p =>
+                    $"{p.GetWeaponCrit(GetDisplayNaughtItem(p))}% (+{NihilityProgression.GetScaledBonusCrit()}% Stage)",
+                AccentColor = new Color(124, 232, 255),
             },
             new()
             {
@@ -96,7 +98,7 @@ internal static partial class AcheronLedgerBuilder
                     NaughtPlayer mp = p.GetModPlayer<NaughtPlayer>();
                     return $"{mp.SlashedDream} / {NaughtPlayer.MaxSlashedDream}";
                 },
-                AccentColor = NihilityLedgerTheme.AcheronScarlet
+                AccentColor = NihilityLedgerTheme.AcheronScarlet,
             },
             new()
             {
@@ -104,22 +106,26 @@ internal static partial class AcheronLedgerBuilder
                 GetValue = static p =>
                 {
                     NaughtPlayer mp = p.GetModPlayer<NaughtPlayer>();
-                    return $"{mp.OverflowDream} / {mp.CurrentMaxOverflowDream}";
+                    return $"{mp.OverflowDream} / {NaughtPlayer.CurrentMaxOverflowDream}";
                 },
-                AccentColor = NihilityLedgerTheme.VioletGlow
+                AccentColor = NihilityLedgerTheme.VioletGlow,
             },
             new()
             {
                 Label = "Balance Profile",
-                GetValue = static _ => WeepCompatibility.IsCalamityBalanceActive ? "Calamity" : "Vanilla",
-                AccentColor = new Color(180, 210, 255)
+                GetValue = static _ =>
+                    WeepCompatibility.IsCalamityBalanceActive ? "Calamity" : "Vanilla",
+                AccentColor = new Color(180, 210, 255),
             },
             new()
             {
                 Label = "Active Inscriptions",
-                GetValue = static p => AcheronChrysosRegistration.FormatEquippedSummary(p.GetModPlayer<NaughtPlayer>()),
-                AccentColor = new Color(255, 196, 150)
-            }
+                GetValue = static p =>
+                    AcheronChrysosRegistration.FormatEquippedSummary(
+                        p.GetModPlayer<NaughtPlayer>()
+                    ),
+                AccentColor = new Color(255, 196, 150),
+            },
         };
     }
 }

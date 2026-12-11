@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Graphics;
@@ -12,281 +13,309 @@ using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
-namespace WeepForTheDeparted.Content.Projectiles.Charms
+namespace WeepForTheDeparted.Content.Projectiles.Charms;
+
+public partial class MirageWeftThread : WeepProjectile
 {
-	public partial class MirageWeftThread : WeepProjectile
-	{
-		public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
+    public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
-		private const float ThreadHitWidth = 16f;
-		private const float HitboxPadding = 16f;
-		private const int StripSamples = 18;
+    private const float ThreadHitWidth = 16f;
+    private const float HitboxPadding = 16f;
+    private const int StripSamples = 18;
 
-		public Player Owner => CasterProjectile.GetCaster(Projectile);
+    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
 
-		private readonly struct ThreadSegment
-		{
-			public readonly Vector2 Start;
-			public readonly Vector2 End;
-			public readonly float Alpha;
+    [StructLayout(LayoutKind.Auto)]
+    private readonly struct ThreadSegment
+    {
+        public readonly Vector2 Start;
+        public readonly Vector2 End;
+        public readonly float Alpha;
 
-			public ThreadSegment(Vector2 start, Vector2 end, float alpha)
-			{
-				Start = start;
-				End = end;
-				Alpha = alpha;
-			}
-		}
+        public ThreadSegment(Vector2 start, Vector2 end, float alpha)
+        {
+            Start = start;
+            End = end;
+            Alpha = alpha;
+        }
+    }
 
-		private readonly List<NaughtClone> activeClones = new List<NaughtClone>(16);
-		private readonly List<ThreadSegment> segments = new List<ThreadSegment>(16);
-		private readonly List<WeepProjectileRef> chain = new(6);
-		private Rectangle segmentBounds;
+    private readonly List<NaughtClone> activeClones = new List<NaughtClone>(16);
+    private readonly List<ThreadSegment> segments = new List<ThreadSegment>(16);
+    private readonly List<WeepProjectileRef> chain = new(6);
+    private Rectangle segmentBounds;
 
-		// Reusable strip buffers to avoid per-frame allocations
-		private readonly VertexStrip outerStrip = new VertexStrip();
-		private readonly VertexStrip coreStrip = new VertexStrip();
-		private readonly Vector2[] samplePositions = new Vector2[StripSamples];
-		private readonly float[] sampleRotations = new float[StripSamples];
-		private float activeDrawAlpha = 1f;
+    // Reusable strip buffers to avoid per-frame allocations
+    private readonly VertexStrip outerStrip = new VertexStrip();
+    private readonly VertexStrip coreStrip = new VertexStrip();
+    private readonly Vector2[] samplePositions = new Vector2[StripSamples];
+    private readonly float[] sampleRotations = new float[StripSamples];
+    private float activeDrawAlpha = 1f;
 
-		public override void SetStaticDefaults()
-		{
-			ProjectileID.Sets.DrawScreenCheckFluff[Type] = 4800;
-		}
+    public override void SetStaticDefaults()
+    {
+        ProjectileID.Sets.DrawScreenCheckFluff[Type] = 4800;
+    }
 
-		public override void SetDefaults()
-		{
-			Projectile.width = 16;
-			Projectile.height = 16;
-			Projectile.friendly = true;
-			Projectile.hostile = false;
-			Projectile.tileCollide = false;
-			Projectile.ignoreWater = true;
-			Projectile.penetrate = -1;
-			Projectile.timeLeft = 2;
-			Projectile.DamageType = WeepCompatibility.TrueMelee;
-			Projectile.noEnchantments = false;
-			Projectile.usesLocalNPCImmunity = true;
-			Projectile.localNPCHitCooldown = WeepBalance.Active.MirageWeftHitCooldownTicks;
-			Projectile.netImportant = true;
-		}
+    public override void SetDefaults()
+    {
+        Projectile.width = 16;
+        Projectile.height = 16;
+        Projectile.friendly = true;
+        Projectile.hostile = false;
+        Projectile.tileCollide = false;
+        Projectile.ignoreWater = true;
+        Projectile.penetrate = -1;
+        Projectile.timeLeft = 2;
+        Projectile.DamageType = WeepCompatibility.TrueMelee;
+        Projectile.noEnchantments = false;
+        Projectile.usesLocalNPCImmunity = true;
+        Projectile.localNPCHitCooldown = WeepBalance.Active.MirageWeftHitCooldownTicks;
+        Projectile.netImportant = true;
+    }
 
-		public override bool ShouldUpdatePosition() => false;
+    public override bool ShouldUpdatePosition() => false;
 
-		public override bool? CanDamage()
-		{
-			if (NihilityTimeStopSystem.IsFrozen || segments.Count == 0)
-				return false;
+    public override bool? CanDamage()
+    {
+        if (NihilityTimeStopSystem.IsFrozen || segments.Count == 0)
+            return false;
 
-			return null;
-		}
+        return null;
+    }
 
-		public override void AI()
-		{
-			if (Owner == null || !Owner.active || Owner.dead || Owner.ghost)
-			{
-				Projectile.Kill();
-				return;
-			}
+    public override void AI()
+    {
+        if (Owner == null || !Owner.active || Owner.dead || Owner.ghost)
+        {
+            Projectile.Kill();
+            return;
+        }
 
-			var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-			if (naughtPlayer == null || (WeepNet.Authority && !naughtPlayer.HasMirageWeft))
-			{
-				Projectile.Kill();
-				return;
-			}
+        var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
+        if (naughtPlayer == null || (WeepNet.Authority && !naughtPlayer.HasMirageWeft))
+        {
+            Projectile.Kill();
+            return;
+        }
 
-			RebuildChainSegments();
-			if (segments.Count == 0)
-			{
-				if (WeepNet.Authority)
-					Projectile.Kill();
-				else
-					Projectile.timeLeft = 2;
-				return;
-			}
+        RebuildChainSegments();
+        if (segments.Count == 0)
+        {
+            if (WeepNet.Authority)
+                Projectile.Kill();
+            else
+                Projectile.timeLeft = 2;
+            return;
+        }
 
-			var profile = WeepBalance.Active;
-			Projectile.timeLeft = 2;
-			Projectile.damage = naughtPlayer.GetNaughtAbilityDamage(profile.MirageWeftDamageMult);
-			Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
-			Projectile.knockBack = 0f;
-			Projectile.localNPCHitCooldown = profile.MirageWeftHitCooldownTicks;
+        var profile = WeepBalance.Active;
+        Projectile.timeLeft = 2;
+        Projectile.damage = naughtPlayer.GetNaughtAbilityDamage(profile.MirageWeftDamageMult);
+        Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
+        Projectile.knockBack = 0f;
+        Projectile.localNPCHitCooldown = profile.MirageWeftHitCooldownTicks;
 
-			UpdateSegmentBoundingBox();
-		}
+        UpdateSegmentBoundingBox();
+    }
 
-		internal override void WriteState(BinaryWriter writer)
-		{
-			writer.Write((byte)chain.Count);
-			foreach (WeepProjectileRef clone in chain) clone.Write(writer);
-		}
+    internal override void WriteState(BinaryWriter writer)
+    {
+        writer.Write((byte)chain.Count);
+        foreach (WeepProjectileRef clone in chain)
+            clone.Write(writer);
+    }
 
-		internal override void ReadState(BinaryReader reader, bool accepted)
-		{
-			int count = reader.ReadByte();
-			if (count > 6)
-				throw new InvalidDataException();
-			if (accepted)
-				chain.Clear();
-			for (int i = 0; i < count; i++)
-			{
-				WeepProjectileRef clone = WeepProjectileRef.Read(reader);
-				if (accepted) chain.Add(clone);
-			}
-		}
+    internal override void ReadState(BinaryReader reader, bool accepted)
+    {
+        int count = reader.ReadByte();
+        if (count > 6)
+            throw new InvalidDataException();
+        if (accepted)
+            chain.Clear();
+        for (int i = 0; i < count; i++)
+        {
+            var clone = WeepProjectileRef.Read(reader);
+            if (accepted)
+                chain.Add(clone);
+        }
+    }
 
-		private void RebuildChainSegments()
-		{
-			activeClones.Clear();
-			segments.Clear();
+    private void RebuildChainSegments()
+    {
+        activeClones.Clear();
+        segments.Clear();
 
-			int cloneType = ModContent.ProjectileType<NaughtClone>();
-			if (WeepNet.Authority)
-			{
-				foreach (Projectile p in Main.ActiveProjectiles)
-					if (p.type == cloneType && CasterProjectile.Slot(p) == CasterProjectile.Slot(Projectile) && p.ModProjectile is NaughtClone clone)
-						activeClones.Add(clone);
-			}
-			else
-			{
-				foreach (WeepProjectileRef reference in chain)
-					if (reference.Find<NaughtClone>() is { } clone) activeClones.Add(clone);
-			}
+        int cloneType = ModContent.ProjectileType<NaughtClone>();
+        if (WeepNet.Authority)
+        {
+            foreach (Projectile p in Main.ActiveProjectiles)
+                if (
+                    p.type == cloneType
+                    && CasterProjectile.Slot(p) == CasterProjectile.Slot(Projectile)
+                    && p.ModProjectile is NaughtClone clone
+                )
+                    activeClones.Add(clone);
+        }
+        else
+        {
+            foreach (WeepProjectileRef reference in chain)
+                if (reference.Find<NaughtClone>() is { } clone)
+                    activeClones.Add(clone);
+        }
 
-			if (activeClones.Count == 0)
-				return;
+        if (activeClones.Count == 0)
+            return;
 
-			activeClones.Sort(static (a, b) =>
-			{
-				int seqCmp = a.SpawnSequence.CompareTo(b.SpawnSequence);
-				if (seqCmp != 0)
-					return seqCmp;
+        activeClones.Sort(
+            static (a, b) =>
+            {
+                int seqCmp = a.SpawnSequence.CompareTo(b.SpawnSequence);
+                if (seqCmp != 0)
+                    return seqCmp;
 
-				int ageCmp = b.Age.CompareTo(a.Age);
-				if (ageCmp != 0)
-					return ageCmp;
+                int ageCmp = b.Age.CompareTo(a.Age);
+                if (ageCmp != 0)
+                    return ageCmp;
 
-				return a.Projectile.whoAmI.CompareTo(b.Projectile.whoAmI);
-			});
+                return a.Projectile.whoAmI.CompareTo(b.Projectile.whoAmI);
+            }
+        );
 
-			if (Main.netMode == NetmodeID.Server)
-			{
-				bool dirty = chain.Count != activeClones.Count;
-				for (int i = 0; !dirty && i < chain.Count; i++)
-					dirty = chain[i] != WeepProjectileRef.Of(activeClones[i].Projectile);
-				if (dirty)
-				{
-					chain.Clear();
-					foreach (NaughtClone clone in activeClones) chain.Add(WeepProjectileRef.Of(clone.Projectile));
-					Projectile.netUpdate = true;
-				}
-			}
+        SyncChainIfServer();
 
-			for (int i = 0; i < activeClones.Count - 1; i++)
-			{
-				NaughtClone from = activeClones[i];
-				NaughtClone to = activeClones[i + 1];
-				float alpha = MathF.Min(GetCloneAlpha(from), GetCloneAlpha(to));
-				segments.Add(new ThreadSegment(from.Projectile.Center, to.Projectile.Center, alpha));
-			}
+        for (int i = 0; i < activeClones.Count - 1; i++)
+        {
+            NaughtClone from = activeClones[i];
+            NaughtClone to = activeClones[i + 1];
+            float alpha = MathF.Min(GetCloneAlpha(from), GetCloneAlpha(to));
+            segments.Add(new ThreadSegment(from.Projectile.Center, to.Projectile.Center, alpha));
+        }
 
-			NaughtClone latest = activeClones[activeClones.Count - 1];
-			segments.Add(new ThreadSegment(latest.Projectile.Center, Owner.MountedCenter, GetCloneAlpha(latest)));
-		}
+        NaughtClone latest = activeClones[activeClones.Count - 1];
+        segments.Add(
+            new ThreadSegment(latest.Projectile.Center, Owner.MountedCenter, GetCloneAlpha(latest))
+        );
+    }
 
-		private static float GetCloneAlpha(NaughtClone clone)
-		{
-			float fadeIn = MathHelper.Clamp(clone.Age / 10f, 0f, 1f);
-			float fadeOut = MathHelper.Clamp(clone.Projectile.timeLeft / 25f, 0f, 1f);
-			return fadeIn * fadeOut;
-		}
+    private void SyncChainIfServer()
+    {
+        if (Main.netMode == NetmodeID.Server)
+        {
+            bool dirty = chain.Count != activeClones.Count;
+            for (int i = 0; !dirty && i < chain.Count; i++)
+                dirty = chain[i] != WeepProjectileRef.Of(activeClones[i].Projectile);
+            if (dirty)
+            {
+                chain.Clear();
+                foreach (NaughtClone clone in activeClones)
+                    chain.Add(WeepProjectileRef.Of(clone.Projectile));
+                Projectile.netUpdate = true;
+            }
+        }
+    }
 
-		private void UpdateSegmentBoundingBox()
-		{
-			float minX = float.MaxValue;
-			float minY = float.MaxValue;
-			float maxX = float.MinValue;
-			float maxY = float.MinValue;
+    private static float GetCloneAlpha(NaughtClone clone)
+    {
+        float fadeIn = MathHelper.Clamp(clone.Age / 10f, 0f, 1f);
+        float fadeOut = MathHelper.Clamp(clone.Projectile.timeLeft / 25f, 0f, 1f);
+        return fadeIn * fadeOut;
+    }
 
-			for (int i = 0; i < segments.Count; i++)
-			{
-				Vector2 a = segments[i].Start;
-				Vector2 b = segments[i].End;
+    private void UpdateSegmentBoundingBox()
+    {
+        float minX = float.MaxValue;
+        float minY = float.MaxValue;
+        float maxX = float.MinValue;
+        float maxY = float.MinValue;
 
-				if (a.X < minX) minX = a.X;
-				if (b.X < minX) minX = b.X;
-				if (a.Y < minY) minY = a.Y;
-				if (b.Y < minY) minY = b.Y;
+        for (int i = 0; i < segments.Count; i++)
+        {
+            Vector2 a = segments[i].Start;
+            Vector2 b = segments[i].End;
 
-				if (a.X > maxX) maxX = a.X;
-				if (b.X > maxX) maxX = b.X;
-				if (a.Y > maxY) maxY = a.Y;
-				if (b.Y > maxY) maxY = b.Y;
-			}
+            if (a.X < minX)
+                minX = a.X;
+            if (b.X < minX)
+                minX = b.X;
+            if (a.Y < minY)
+                minY = a.Y;
+            if (b.Y < minY)
+                minY = b.Y;
 
-			int x = (int)MathF.Floor(minX - HitboxPadding);
-			int y = (int)MathF.Floor(minY - HitboxPadding);
-			int width = Math.Max(16, (int)MathF.Ceiling(maxX + HitboxPadding) - x);
-			int height = Math.Max(16, (int)MathF.Ceiling(maxY + HitboxPadding) - y);
+            if (a.X > maxX)
+                maxX = a.X;
+            if (b.X > maxX)
+                maxX = b.X;
+            if (a.Y > maxY)
+                maxY = a.Y;
+            if (b.Y > maxY)
+                maxY = b.Y;
+        }
 
-			segmentBounds = new Rectangle(x, y, width, height);
-			Projectile.position = new Vector2(x, y);
-			Projectile.width = width;
-			Projectile.height = height;
-		}
+        int x = (int)MathF.Floor(minX - HitboxPadding);
+        int y = (int)MathF.Floor(minY - HitboxPadding);
+        int width = Math.Max(16, (int)MathF.Ceiling(maxX + HitboxPadding) - x);
+        int height = Math.Max(16, (int)MathF.Ceiling(maxY + HitboxPadding) - y);
 
-		public override void ModifyDamageHitbox(ref Rectangle hitbox)
-		{
-			if (segments.Count > 0)
-			{
-				hitbox = segmentBounds;
-			}
-		}
+        segmentBounds = new Rectangle(x, y, width, height);
+        Projectile.position = new Vector2(x, y);
+        Projectile.width = width;
+        Projectile.height = height;
+    }
 
-		public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox)
-		{
-			if (segments.Count == 0 || !projHitbox.Intersects(targetHitbox))
-				return false;
+    public override void ModifyDamageHitbox(ref Rectangle hitbox)
+    {
+        if (segments.Count > 0)
+        {
+            hitbox = segmentBounds;
+        }
+    }
 
-			for (int i = 0; i < segments.Count; i++)
-			{
-				float collisionPoint = 0f;
-				if (Collision.CheckAABBvLineCollision(
-					targetHitbox.TopLeft(),
-					targetHitbox.Size(),
-					segments[i].Start,
-					segments[i].End,
-					ThreadHitWidth,
-					ref collisionPoint))
-				{
-					return true;
-				}
-			}
+    public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox)
+    {
+        if (segments.Count == 0 || !projHitbox.Intersects(targetHitbox))
+            return false;
 
-			return false;
-		}
+        for (int i = 0; i < segments.Count; i++)
+        {
+            float collisionPoint = 0f;
+            if (
+                Collision.CheckAABBvLineCollision(
+                    targetHitbox.TopLeft(),
+                    targetHitbox.Size(),
+                    segments[i].Start,
+                    segments[i].End,
+                    ThreadHitWidth,
+                    ref collisionPoint
+                )
+            )
+            {
+                return true;
+            }
+        }
 
-		public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers)
-		{
-			if (Owner != null && Owner.active)
-			{
-				modifiers.HitDirectionOverride = target.Center.X >= Owner.MountedCenter.X ? 1 : -1;
-			}
-		}
+        return false;
+    }
 
-		public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
-		{
-			if (Main.dedServ)
-				return;
+    public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers)
+    {
+        if (Owner != null && Owner.active)
+        {
+            modifiers.HitDirectionOverride = target.Center.X >= Owner.MountedCenter.X ? 1 : -1;
+        }
+    }
 
-			for (int s = 0; s < 5; s++)
-			{
-				Vector2 vel = Main.rand.NextVector2Circular(3.8f, 3.8f);
-				Color col = s % 2 == 0 ? new Color(238, 26, 56) : new Color(185, 45, 255);
-				WeepParticles.Spawn<VoidSparkPRT>(target.Center, vel, col, 0.8f);
-			}
-		}
-	}
+    public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
+    {
+        if (Main.dedServ)
+            return;
+
+        for (int s = 0; s < 5; s++)
+        {
+            Vector2 vel = Main.rand.NextVector2Circular(3.8f, 3.8f);
+            Color col = s % 2 == 0 ? new Color(238, 26, 56) : new Color(185, 45, 255);
+            WeepParticles.Spawn<VoidSparkPrt>(target.Center, vel, col, 0.8f);
+        }
+    }
 }

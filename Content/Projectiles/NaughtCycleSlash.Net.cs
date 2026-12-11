@@ -3,64 +3,72 @@ using System.IO;
 using Microsoft.Xna.Framework;
 using WeepForTheDeparted.Common.Networking;
 
-namespace WeepForTheDeparted.Content.Projectiles
+namespace WeepForTheDeparted.Content.Projectiles;
+
+public partial class NaughtCycleSlash
 {
-	public partial class NaughtCycleSlash
-	{
-		internal override void WriteState(BinaryWriter writer)
-		{
-			targetRef.Write(writer);
-			writer.WriteVector(anchorWorld);
-			writer.WriteVector(startOffset);
-			writer.WriteVector(midOffset);
-			writer.WriteVector(endOffset);
-			writer.Write((ushort)timer);
-			writer.Write((ushort)lingerDuration);
-			writer.Write(legFlags);
-			writer.Write(travelTicks);
-			writer.Write(pauseTicks);
-			writer.Write(strikeTick);
-			writer.Write(poseVariant);
-			writer.Write(seed);
-		}
+    internal override void WriteState(BinaryWriter writer)
+    {
+        targetRef.Write(writer);
+        writer.WriteVector(anchorWorld);
+        writer.WriteVector(startOffset);
+        writer.WriteVector(midOffset);
+        writer.WriteVector(endOffset);
+        writer.Write((ushort)timer);
+        writer.Write((ushort)lingerDuration);
+        writer.Write(legFlags);
+        writer.Write(travelTicks);
+        writer.Write(pauseTicks);
+        writer.Write(strikeTick);
+        writer.Write(poseVariant);
+        writer.Write(seed);
+    }
 
-		internal override void ReadState(BinaryReader reader, bool accepted)
-		{
-			WeepNpcRef target = WeepNpcRef.Read(reader);
-			Vector2 anchor = reader.ReadFiniteVector();
-			Vector2 sOff = reader.ReadFiniteVector();
-			Vector2 mOff = reader.ReadFiniteVector();
-			Vector2 eOff = reader.ReadFiniteVector();
-			ushort elapsed = reader.ReadUInt16();
-			ushort linger = reader.ReadUInt16();
-			byte flags = reader.ReadByte();
-			byte travel = reader.ReadByte();
-			byte pause = reader.ReadByte();
-			byte strike = reader.ReadByte();
-			byte pose = reader.ReadByte();
-			float suppliedSeed = reader.ReadSingle();
+    internal override void ReadState(BinaryReader reader, bool accepted)
+    {
+        var target = WeepNpcRef.Read(reader);
+        Vector2 anchor = reader.ReadFiniteVector();
+        Vector2 sOff = reader.ReadFiniteVector();
+        Vector2 mOff = reader.ReadFiniteVector();
+        Vector2 eOff = reader.ReadFiniteVector();
+        ushort elapsed = reader.ReadUInt16();
+        ushort linger = reader.ReadUInt16();
+        byte flags = reader.ReadByte();
+        byte travel = reader.ReadByte();
+        byte pause = reader.ReadByte();
+        byte strike = reader.ReadByte();
+        byte pose = reader.ReadByte();
+        float suppliedSeed = reader.ReadSingle();
 
-			if (!accepted || linger is < 1 or > 240 || elapsed > linger || flags > 63
-				|| travel is < 1 or > 60 || pause > 30 || strike < 1 || strike > travel
-				|| pose > 2 || !float.IsFinite(suppliedSeed))
-				return;
+        if (
+            !accepted
+            || linger is < 1 or > 240
+            || elapsed > linger
+            || flags > 63
+            || travel is < 1 or > 60
+            || pause > 30
+            || strike < 1
+            || strike > travel
+            || pose > 2
+            || !float.IsFinite(suppliedSeed)
+        )
+            return;
 
-			targetRef = target;
-			anchorWorld = anchor;
-			startOffset = sOff;
-			midOffset = mOff;
-			endOffset = eOff;
-			timer = elapsed;
-			lingerDuration = linger;
-			legFlags = flags;
-			travelTicks = travel;
-			pauseTicks = pause;
-			strikeTick = strike;
-			poseVariant = pose;
-			seed = suppliedSeed;
-			initialized = true;
-			Projectile.Center = anchor;
-			Projectile.timeLeft = Math.Max(1, linger - elapsed + 2);
-		}
-	}
+        targetRef = target;
+        anchorWorld = anchor;
+        startOffset = sOff;
+        midOffset = mOff;
+        endOffset = eOff;
+        timer = elapsed;
+        lingerDuration = linger;
+        legFlags = flags;
+        travelTicks = travel;
+        pauseTicks = pause;
+        strikeTick = strike;
+        poseVariant = pose;
+        seed = suppliedSeed;
+        initialized = true;
+        Projectile.Center = anchor;
+        Projectile.timeLeft = Math.Max(1, linger - elapsed + 2);
+    }
 }

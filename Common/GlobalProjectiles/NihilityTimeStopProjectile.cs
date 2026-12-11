@@ -4,63 +4,71 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Systems;
 
-namespace WeepForTheDeparted.Common.GlobalProjectiles
+namespace WeepForTheDeparted.Common.GlobalProjectiles;
+
+public sealed class NihilityTimeStopProjectile : GlobalProjectile
 {
-	public sealed class NihilityTimeStopProjectile : GlobalProjectile
-	{
-		public override bool InstancePerEntity => true;
+    public override bool InstancePerEntity => true;
 
-		private TimeStopSnapshot snapshot;
+    private TimeStopSnapshot snapshot;
 
-		public bool IsFrozen => snapshot.Active;
+    public bool IsFrozen => snapshot.Active;
 
-		public override bool PreAI(Projectile projectile)
-		{
-			if (Main.netMode != NetmodeID.SinglePlayer || projectile.GetGlobalProjectile<FleetingStepProjectile>().Controlled)
-				return true;
+    public override bool PreAI(Projectile projectile)
+    {
+        if (
+            Main.netMode != NetmodeID.SinglePlayer
+            || projectile.GetGlobalProjectile<FleetingStepProjectile>().Controlled
+        )
+            return true;
 
-			if (NihilityTimeStopSystem.IsFrozen && !NihilityTimeStopSystem.IsProjectileExempt(projectile))
-			{
-				if (!snapshot.Active)
-				{
-					snapshot = new TimeStopSnapshot
-					{
-						Active = true,
-						Position = projectile.position,
-						SavedVelocity = projectile.velocity,
-						Rotation = projectile.rotation,
-						FrameIndex = projectile.frame,
-						SpriteDirection = projectile.spriteDirection
-					};
-				}
+        if (
+            NihilityTimeStopSystem.IsFrozen
+            && !NihilityTimeStopSystem.IsProjectileExempt(projectile)
+        )
+        {
+            if (!snapshot.Active)
+            {
+                snapshot = new TimeStopSnapshot
+                {
+                    Active = true,
+                    Position = projectile.position,
+                    SavedVelocity = projectile.velocity,
+                    Rotation = projectile.rotation,
+                    FrameIndex = projectile.frame,
+                    SpriteDirection = projectile.spriteDirection,
+                };
+            }
 
-				projectile.position = snapshot.Position;
-				projectile.velocity = Vector2.Zero;
-				projectile.rotation = snapshot.Rotation;
-				projectile.frame = snapshot.FrameIndex;
-				projectile.spriteDirection = snapshot.SpriteDirection;
+            projectile.position = snapshot.Position;
+            projectile.velocity = Vector2.Zero;
+            projectile.rotation = snapshot.Rotation;
+            projectile.frame = snapshot.FrameIndex;
+            projectile.spriteDirection = snapshot.SpriteDirection;
 
-				if (projectile.timeLeft < int.MaxValue)
-					projectile.timeLeft++;
+            if (projectile.timeLeft < int.MaxValue)
+                projectile.timeLeft++;
 
-				return false;
-			}
+            return false;
+        }
 
-			if (snapshot.Active)
-			{
-				snapshot.Active = false;
-				projectile.velocity = snapshot.SavedVelocity;
-			}
+        if (snapshot.Active)
+        {
+            snapshot.Active = false;
+            projectile.velocity = snapshot.SavedVelocity;
+        }
 
-			return true;
-		}
+        return true;
+    }
 
-		public override bool ShouldUpdatePosition(Projectile projectile)
-		{
-			if (Main.netMode != NetmodeID.SinglePlayer)
-				return true;
+    public override bool ShouldUpdatePosition(Projectile projectile)
+    {
+        if (Main.netMode != NetmodeID.SinglePlayer)
+            return true;
 
-			return !(NihilityTimeStopSystem.IsFrozen && !NihilityTimeStopSystem.IsProjectileExempt(projectile));
-		}
-	}
+        return !(
+            NihilityTimeStopSystem.IsFrozen
+            && !NihilityTimeStopSystem.IsProjectileExempt(projectile)
+        );
+    }
 }

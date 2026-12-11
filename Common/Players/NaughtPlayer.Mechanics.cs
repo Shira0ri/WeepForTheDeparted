@@ -14,323 +14,251 @@ using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
-namespace WeepForTheDeparted.Common.Players
+namespace WeepForTheDeparted.Common.Players;
+
+public partial class NaughtPlayer : ModPlayer
 {
-	public partial class NaughtPlayer : ModPlayer
-	{
-		public void StartUltimateRecastCooldown()
-		{
-			UltimateRecastCooldown = ChrysosDebug.AbilityCooldown(WeepBalance.Active.UltimateRecastCooldownTicks);
-		}
+    public void StartUltimateRecastCooldown()
+    {
+        UltimateRecastCooldown = ChrysosDebug.AbilityCooldown(
+            WeepBalance.Active.UltimateRecastCooldownTicks
+        );
+    }
 
-		public int GetEffectiveDashCooldownTicks()
-		{
-			NaughtBalanceProfile profile = WeepBalance.Active;
-			float mult = 1f;
-			if (HasFleetingStep)
-				mult = MathF.Min(mult, profile.FleetingStepDashCdMult);
-			if (HasMirageWeft)
-				mult = MathF.Min(mult, profile.MirageWeftDashCdMult);
-			return Math.Max(1, (int)MathF.Round(profile.DashCooldownTicks * mult));
-		}
+    public int GetEffectiveDashCooldownTicks()
+    {
+        NaughtBalanceProfile profile = WeepBalance.Active;
+        float mult = 1f;
+        if (HasFleetingStep)
+            mult = MathF.Min(mult, profile.FleetingStepDashCdMult);
+        if (HasMirageWeft)
+            mult = MathF.Min(mult, profile.MirageWeftDashCdMult);
+        return Math.Max(1, (int)MathF.Round(profile.DashCooldownTicks * mult));
+    }
 
-		public bool CanCastFlashStep()
-		{
-			if ((!ChrysosDebug.BypassActiveLocks && IsInUltimate) || DashCharges <= 0 || (!ChrysosDebug.NoRecastDebounce && DashRecastCooldown > 0))
-				return false;
+    public bool CanCastFlashStep()
+    {
+        if (
+            (!ChrysosDebug.BypassActiveLocks && IsInUltimate)
+            || DashCharges <= 0
+            || (!ChrysosDebug.NoRecastDebounce && DashRecastCooldown > 0)
+        )
+            return false;
 
-			bool fullCharges = DashCharges >= WeepBalance.Active.DashMaxCharges;
-			if (fullCharges ? (!ChrysosDebug.NoAbilityCooldowns && DashCooldown > 0) : DashRecastWindow <= 0)
-				return false;
+        bool fullCharges = DashCharges >= WeepBalance.Active.DashMaxCharges;
+        if (
+            fullCharges
+                ? (!ChrysosDebug.NoAbilityCooldowns && DashCooldown > 0)
+                : DashRecastWindow <= 0
+        )
+            return false;
 
-			return ChrysosDebug.BypassActiveLocks || CasterProjectile.Find<NaughtDash>(Player.whoAmI) == null;
-		}
+        return ChrysosDebug.BypassActiveLocks
+            || CasterProjectile.Find<NaughtDash>(Player.whoAmI) == null;
+    }
 
-		internal int ConsumeDashCharge()
-		{
-			NaughtBalanceProfile profile = WeepBalance.Active;
-			int maxCharges = Math.Max(1, profile.DashMaxCharges);
-			int chargeIndex = Math.Clamp(maxCharges - DashCharges, 0, maxCharges - 1);
-			DashCharges = Math.Max(0, DashCharges - 1);
-			DashCooldown = ChrysosDebug.AbilityCooldown(GetEffectiveDashCooldownTicks());
+    internal int ConsumeDashCharge()
+    {
+        NaughtBalanceProfile profile = WeepBalance.Active;
+        int maxCharges = Math.Max(1, profile.DashMaxCharges);
+        int chargeIndex = Math.Clamp(maxCharges - DashCharges, 0, maxCharges - 1);
+        DashCharges = Math.Max(0, DashCharges - 1);
+        DashCooldown = ChrysosDebug.AbilityCooldown(GetEffectiveDashCooldownTicks());
 
-			if (DashCharges > 0)
-			{
-				DashRecastCooldown = ChrysosDebug.RecastDebounce(profile.DashRecastCooldownTicks);
-				DashRecastWindow = profile.DashRecastWindowTicks;
-			}
-			else
-			{
-				DashRecastCooldown = 0;
-				DashRecastWindow = 0;
-			}
+        if (DashCharges > 0)
+        {
+            DashRecastCooldown = ChrysosDebug.RecastDebounce(profile.DashRecastCooldownTicks);
+            DashRecastWindow = profile.DashRecastWindowTicks;
+        }
+        else
+        {
+            DashRecastCooldown = 0;
+            DashRecastWindow = 0;
+        }
 
-			return chargeIndex;
-		}
+        return chargeIndex;
+    }
 
-		public bool CanTriggerRedOniBossEncounter() => !redOniBossEncounterTriggered;
+    public bool CanTriggerRedOniBossEncounter() => !redOniBossEncounterTriggered;
 
-		public void MarkRedOniBossEncounterTriggered()
-		{
-			redOniBossEncounterTriggered = true;
-			noBossAliveTicks = 0;
-		}
+    public void MarkRedOniBossEncounterTriggered()
+    {
+        redOniBossEncounterTriggered = true;
+        noBossAliveTicks = 0;
+    }
 
-		private static bool IsAnyBossAliveInWorld()
-		{
-			for (int i = 0; i < Main.maxNPCs; i++)
-			{
-				NPC npc = Main.npc[i];
-				if (npc.active && npc.lifeMax > 5 && CrimsonKnotGlobalNPC.IsBossTarget(npc))
-					return true;
-			}
-			return false;
-		}
+    private static bool IsAnyBossAliveInWorld()
+    {
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC npc = Main.npc[i];
+            if (npc.active && npc.lifeMax > 5 && CrimsonKnotGlobalNpc.IsBossTarget(npc))
+                return true;
+        }
+        return false;
+    }
 
-		/// <summary>
-		/// Mark of the Red Oni opener: floors Slashed Dream and Crimson Knots on the highest-HP
-		/// valid target within 1800f px to RedOniOpenerFloor stacks.
-		/// </summary>
-		public void TryTriggerRedOniOpener(bool applyKnots = true)
-		{
-			if (!WeepNet.Authority || !HasRedOniTrace)
-				return;
+    /// <summary>
+    /// Mark of the Red Oni opener: floors Slashed Dream and Crimson Knots on the highest-HP
+    /// valid target within 1800f px to RedOniOpenerFloor stacks.
+    /// </summary>
+    public void TryTriggerRedOniOpener(bool applyKnots = true)
+    {
+        if (!WeepNet.Authority || !HasRedOniTrace)
+            return;
 
-			int floor = WeepBalance.Active.RedOniOpenerFloor;
-			bool gainedDream = false;
-			if (SlashedDream < floor)
-			{
-				SlashedDream = floor;
-				gainedDream = true;
-			}
+        int floor = WeepBalance.Active.RedOniOpenerFloor;
+        bool gainedDream = false;
+        if (SlashedDream < floor)
+        {
+            SlashedDream = floor;
+            gainedDream = true;
+        }
 
-			bool appliedKnots = false;
-			if (applyKnots)
-			{
-				NPC target = FindHighestHpEnemy(Player.MountedCenter, 1800f, ignoreMaxedKnots: true);
-				if (target != null && target.TryGetGlobalNPC<CrimsonKnotGlobalNPC>(out var knotData))
-				{
-					int toAdd = Math.Max(0, floor - knotData.CrimsonKnotStacks);
-					if (toAdd > 0)
-					{
-						CrimsonKnotGlobalNPC.AddKnot(target, toAdd, target.Center, this);
-						CrimsonKnotTransferBeam.SpawnBeam(Player.GetSource_FromThis(), Player.MountedCenter, target.whoAmI);
-						appliedKnots = true;
-					}
-				}
-			}
+        bool appliedKnots = false;
+        if (applyKnots)
+        {
+            NPC? target = FindHighestHpEnemy(Player.MountedCenter, 1800f, ignoreMaxedKnots: true);
+            if (target != null && target.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knotData))
+            {
+                int toAdd = Math.Max(0, floor - knotData.CrimsonKnotStacks);
+                if (toAdd > 0)
+                {
+                    CrimsonKnotGlobalNpc.AddKnot(target, toAdd, target.Center, this);
+                    CrimsonKnotTransferBeam.SpawnBeam(
+                        Player.GetSource_FromThis(),
+                        Player.MountedCenter,
+                        target.whoAmI
+                    );
+                    appliedKnots = true;
+                }
+            }
+        }
 
-			if (gainedDream || appliedKnots)
-			{
-				SoundEngine.PlaySound(SoundID.Item4 with { Pitch = 0.25f, Volume = 0.8f }, Player.MountedCenter);
-			}
-		}
+        if (gainedDream || appliedKnots)
+        {
+            SoundEngine.PlaySound(
+                SoundID.Item4 with
+                {
+                    Pitch = 0.25f,
+                    Volume = 0.8f,
+                },
+                Player.MountedCenter
+            );
+        }
+    }
 
-		private void TriggerVoidPhasing()
-		{
-			VoidPhasingTimer = VoidPhasingDuration;
-			VoidPhasingCooldown = ChrysosDebug.PassiveCooldown(VoidPhasingCooldownDuration);
-			AddSlashedDream(WeepBalance.Active.RainleafDreamGrant);
-			if (Main.netMode == NetmodeID.Server)
-				DomainNet.SendCue(this, 25, Player.Center, variant: 1);
+    private void TriggerVoidPhasing()
+    {
+        VoidPhasingTimer = VoidPhasingDuration;
+        VoidPhasingCooldown = ChrysosDebug.PassiveCooldown(VoidPhasingCooldownDuration);
+        AddSlashedDream(WeepBalance.Active.RainleafDreamGrant);
+        WeepCueRouter.Emit(this, WeepCueId.DreamGain, Player.Center, variant: 1);
 
-			if (!Main.dedServ)
-			{
-				SoundEngine.PlaySound(SoundID.Item29 with { Pitch = 0.5f, Volume = 0.95f }, Player.Center);
+        if (!Main.dedServ)
+        {
+            for (int i = 0; i < 16; i++)
+            {
+                float ang = MathHelper.TwoPi * i / 16f + Main.rand.NextFloat(-0.12f, 0.12f);
+                Vector2 dir = ang.ToRotationVector2();
+                Color sparkCol = i % 2 == 0 ? new Color(185, 95, 255) : new Color(255, 65, 110);
+                WeepParticles.Spawn<VoidSparkPrt>(
+                    Player.MountedCenter + dir * 10f,
+                    dir * Main.rand.NextFloat(3.5f, 7.5f),
+                    sparkCol,
+                    0.9f
+                );
+            }
 
-				for (int i = 0; i < 16; i++)
-				{
-					float ang = MathHelper.TwoPi * i / 16f + Main.rand.NextFloat(-0.12f, 0.12f);
-					Vector2 dir = ang.ToRotationVector2();
-					Color sparkCol = i % 2 == 0 ? new Color(185, 95, 255) : new Color(255, 65, 110);
-					WeepParticles.Spawn<VoidSparkPRT>(Player.MountedCenter + dir * 10f, dir * Main.rand.NextFloat(3.5f, 7.5f), sparkCol, 0.9f);
-				}
+            for (int i = 0; i < 8; i++)
+            {
+                Vector2 vel = Main.rand.NextVector2Circular(3.2f, 3.2f) + new Vector2(0f, -1.0f);
+                Color petalCol = Main.rand.NextBool()
+                    ? new Color(210, 120, 255, 225)
+                    : new Color(245, 45, 85, 225);
+                WeepParticles.Spawn<CrimsonPetalPrt>(
+                    Player.MountedCenter + Main.rand.NextVector2Circular(16f, 22f),
+                    vel,
+                    petalCol,
+                    0.75f
+                );
+            }
+        }
+    }
 
-				for (int i = 0; i < 8; i++)
-				{
-					Vector2 vel = Main.rand.NextVector2Circular(3.2f, 3.2f) + new Vector2(0f, -1.0f);
-					Color petalCol = Main.rand.NextBool() ? new Color(210, 120, 255, 225) : new Color(245, 45, 85, 225);
-					WeepParticles.Spawn<CrimsonPetalPRT>(Player.MountedCenter + Main.rand.NextVector2Circular(16f, 22f), vel, petalCol, 0.75f);
-				}
-			}
-		}
+    private void ResetStillWaterOnDamage()
+    {
+        bool wasActive = StillWaterFocusTimer >= StillWaterFocusDuration;
+        StillWaterFocusTimer = 0;
 
-		private void ResetStillWaterOnDamage()
-		{
-			bool wasActive = StillWaterFocusTimer >= StillWaterFocusDuration;
-			StillWaterFocusTimer = 0;
+        if (wasActive && Player.whoAmI == Main.myPlayer && !Main.dedServ)
+        {
+            SoundEngine.PlaySound(
+                SoundID.Item27 with
+                {
+                    Pitch = -0.25f,
+                    Volume = 0.55f,
+                },
+                Player.Center
+            );
+            for (int i = 0; i < 8; i++)
+            {
+                float ang = MathHelper.TwoPi * i / 8f + Main.rand.NextFloat(-0.2f, 0.2f);
+                Vector2 dir = ang.ToRotationVector2();
+                Color col = i % 2 == 0 ? new Color(140, 220, 255) : new Color(195, 165, 255);
+                WeepParticles.Spawn<VoidSparkPrt>(
+                    Player.MountedCenter + dir * 8f,
+                    dir * Main.rand.NextFloat(2.5f, 4.5f),
+                    col,
+                    0.65f
+                );
+            }
+        }
+    }
 
-			if (wasActive && Player.whoAmI == Main.myPlayer && !Main.dedServ)
-			{
-				SoundEngine.PlaySound(SoundID.Item27 with { Pitch = -0.25f, Volume = 0.55f }, Player.Center);
-				for (int i = 0; i < 8; i++)
-				{
-					float ang = MathHelper.TwoPi * i / 8f + Main.rand.NextFloat(-0.2f, 0.2f);
-					Vector2 dir = ang.ToRotationVector2();
-					Color col = i % 2 == 0 ? new Color(140, 220, 255) : new Color(195, 165, 255);
-					WeepParticles.Spawn<VoidSparkPRT>(Player.MountedCenter + dir * 8f, dir * Main.rand.NextFloat(2.5f, 4.5f), col, 0.65f);
-				}
-			}
-		}
+    private bool IsAnyBossAliveNearby(float maxDist)
+    {
+        float maxDistSq = maxDist * maxDist;
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC npc = Main.npc[i];
+            if (
+                npc.active
+                && CrimsonKnotGlobalNpc.IsBossTarget(npc)
+                && Vector2.DistanceSquared(Player.MountedCenter, npc.Center) <= maxDistSq
+            )
+                return true;
+        }
+        return false;
+    }
 
-		private bool IsAnyBossAliveNearby(float maxDist)
-		{
-			float maxDistSq = maxDist * maxDist;
-			for (int i = 0; i < Main.maxNPCs; i++)
-			{
-				NPC npc = Main.npc[i];
-				if (npc.active && CrimsonKnotGlobalNPC.IsBossTarget(npc) && Vector2.DistanceSquared(Player.MountedCenter, npc.Center) <= maxDistSq)
-					return true;
-			}
-			return false;
-		}
+    internal void MarkE2CombatActivity(NPC target, int damageDone)
+    {
+        if (damageDone <= 0)
+            return;
 
-		internal void MarkE2CombatActivity(NPC target, int damageDone)
-		{
-			if (damageDone <= 0)
-				return;
+        if (target != null && (target.type == NPCID.TargetDummy || target.friendly))
+            return;
 
-			if (target != null && (target.type == NPCID.TargetDummy || target.friendly))
-				return;
+        e2CombatActivityTimer = E2CombatTimeoutTicks;
+    }
 
-			e2CombatActivityTimer = E2CombatTimeoutTicks;
-		}
+    internal int TrySelectNaughtHotbarSlot()
+    {
+        int naughtType = ModContent.ItemType<Naught>();
+        if (Player.inventory != null)
+        {
+            for (int i = 0; i < 10 && i < Player.inventory.Length; i++)
+            {
+                Item item = Player.inventory[i];
+                if (item != null && !item.IsAir && item.type == naughtType)
+                {
+                    Player.selectedItem = i;
+                    return i;
+                }
+            }
+        }
 
-		internal int TrySelectNaughtHotbarSlot()
-		{
-			int naughtType = ModContent.ItemType<Naught>();
-			if (Player.inventory != null)
-			{
-				for (int i = 0; i < 10 && i < Player.inventory.Length; i++)
-				{
-					Item item = Player.inventory[i];
-					if (item != null && !item.IsAir && item.type == naughtType)
-					{
-						Player.selectedItem = i;
-						return i;
-					}
-				}
-			}
-
-			return Player.selectedItem;
-		}
-
-		public bool TryActivateUltimate()
-		{
-			if (!WeepNet.Authority)
-				return false;
-
-			if (!Player.active || Player.dead || Player.ghost || Player.CCed)
-				return false;
-
-			if (!IsNaughtActive)
-				return false;
-
-			if (SlashedDream < MaxSlashedDream || (!ChrysosDebug.NoAbilityCooldowns && UltimateRecastCooldown > 0))
-				return false;
-
-			if (IsInUltimate)
-			{
-				if (!ChrysosDebug.BypassActiveLocks)
-					return false;
-				CasterProjectile.Find<SlashedDreamUltimate>(Player.whoAmI)?.Projectile.Kill();
-			}
-
-			FlushPendingOctoboltCycle();
-
-			bool isPartial;
-			if (Main.netMode == NetmodeID.Server)
-			{
-				isPartial = DomainNet.BeginUlt(this);
-			}
-			else if (NihilityDomainSystem.IsFullDomainActive)
-			{
-				NihilityDomainSystem.HoldFullDomainForUlt(Player.Center);
-				isPartial = false;
-			}
-			else
-			{
-				NihilityDomainSystem.StartPartialDomainUlt(Player.MountedCenter);
-				isPartial = true;
-			}
-
-			ultLockedSlot = IsNaughtHeld ? Player.selectedItem : TrySelectNaughtHotbarSlot();
-			ChrysosUltLockHelper.BeginCinematicRelease(Player);
-
-			int damage = GetNaughtAbilityDamage();
-			float knockback = 8f;
-			int projIdx = CasterProjectile.Spawn(Player.GetSource_FromThis(), Player.MountedCenter, Vector2.Zero, ModContent.ProjectileType<SlashedDreamUltimate>(), damage, knockback, Player.whoAmI);
-			if (projIdx >= 0 && projIdx < Main.maxProjectiles)
-			{
-				Projectile proj = Main.projectile[projIdx];
-				proj.CritChance = GetNaughtCritChance();
-				if (proj.ModProjectile is SlashedDreamUltimate ult)
-					ult.IsPartialDomain = isPartial;
-				ChrysosAuthoritySystem.NotifyUltCastServer(Player.whoAmI, NihilityProgression.AcheronHeirKey);
-				if (bladeUltimateCastId < int.MaxValue)
-				{
-					bladeUltimateCastId++;
-					if (ModLoader.TryGetMod("NowIAmBecomeBlade", out Mod blade))
-					{
-						try { _ = blade.Call("NotifyAllyUltimateCastV2", Player, Player.Center, bladeUltimateCastId); }
-						catch (Exception) { }
-					}
-				}
-				return true;
-			}
-
-			if (Main.netMode == NetmodeID.Server)
-				DomainNet.EndUlt(this, isPartial);
-			else if (isPartial)
-				NihilityDomainSystem.DeactivateDomain();
-
-			ultLockedSlot = -1;
-			return false;
-		}
-
-		public void AddSlashedDream(int amount = 1)
-		{
-			if (!WeepNet.Authority || amount <= 0)
-				return;
-
-			int prevDream = SlashedDream;
-
-			for (int i = 0; i < amount; i++)
-			{
-				if (SlashedDream < MaxSlashedDream)
-				{
-					SlashedDream++;
-				}
-				else if (OverflowDream < CurrentMaxOverflowDream)
-				{
-					OverflowDream++;
-				}
-			}
-
-			if (!Main.dedServ && prevDream < MaxSlashedDream && SlashedDream >= MaxSlashedDream)
-			{
-				SoundEngine.PlaySound(SoundID.Item4 with { Volume = 0.85f, Pitch = 0.15f }, Player.MountedCenter);
-			}
-		}
-
-		internal bool TryAwardDebuffDream(NaughtPlayer inflictor, int debuffType, ulong applicationTick)
-		{
-			bool isSelf = ReferenceEquals(inflictor, this);
-			int cooldown = AttributedNpcDebuffSystem.IsBalefireBind(debuffType)
-				? BalefireBindCooldownTicks
-				: (isSelf ? SelfDebuffCooldownTicks : AlliedDebuffCooldownTicks);
-			Dictionary<int, ulong> pool = isSelf ? selfDebuffCooldowns : alliedDebuffCooldowns;
-
-			if (!ChrysosDebug.NoPassiveCooldowns && pool.TryGetValue(debuffType, out ulong readyAt) && applicationTick < readyAt)
-				return false;
-
-			int effectiveCooldown = ChrysosDebug.PassiveCooldown(cooldown);
-			if (effectiveCooldown > 0)
-				pool[debuffType] = applicationTick + (uint)effectiveCooldown;
-			else
-				pool.Remove(debuffType);
-			AddSlashedDream(1);
-			return true;
-		}
-	}
+        return Player.selectedItem;
+    }
 }

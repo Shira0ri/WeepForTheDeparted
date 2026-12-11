@@ -1,313 +1,203 @@
-using System.IO;
 using System;
 using System.Collections.Generic;
-using ChrysosLib;
-using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Common.Networking;
-using Terraria.Audio;
-using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
-using WeepForTheDeparted.Common.GlobalNPCs;
-using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.UI.NihilityLedger;
-using ReLogic.Content;
-using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Items.Weapons;
-using WeepForTheDeparted.Content.Shaders;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
-namespace WeepForTheDeparted.Content.Projectiles
+namespace WeepForTheDeparted.Content.Projectiles;
+
+public partial class NaughtClone : WeepProjectile
 {
-	public partial class NaughtClone : WeepProjectile
-	{
-		public const int DefaultLifetime = 540; // 9 seconds @ 60 ticks/sec
-		public const int MaxMarionetteClones = 4;
-		public const float MarionetteTetherRange = 350f;
-		public const float MarionetteSlackRadius = 175f;
-		public const int MaxMarionetteTethersPerClone = 3;
-		public const float CrucibleRadius = 288f; // 18 blocks
-		public const int MaxCrucibleClones = 3;
+    public const int DefaultLifetime = 540; // 9 seconds @ 60 ticks/sec
+    public const int MaxMarionetteClones = 4;
+    public const float MarionetteTetherRange = 350f;
+    public const float MarionetteSlackRadius = 175f;
+    public const int MaxMarionetteTethersPerClone = 3;
+    public const float CrucibleRadius = 288f; // 18 blocks
+    public const int MaxCrucibleClones = 3;
 
-		public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
+    public static int CountForOwner(int ownerSlot)
+    {
+        int count = 0;
+        int cloneType = ModContent.ProjectileType<NaughtClone>();
+        for (int i = 0; i < Main.maxProjectiles; i++)
+        {
+            Projectile p = Main.projectile[i];
+            if (p.active && p.type == cloneType && CasterProjectile.Slot(p) == ownerSlot)
+                count++;
+        }
+        return count;
+    }
 
-		public Player Owner => CasterProjectile.GetCaster(Projectile);
+    public static void ForEachOwnerClone(int ownerSlot, Action<NaughtClone> action)
+    {
+        int cloneType = ModContent.ProjectileType<NaughtClone>();
+        for (int i = 0; i < Main.maxProjectiles; i++)
+        {
+            Projectile p = Main.projectile[i];
+            if (
+                p.active
+                && p.type == cloneType
+                && CasterProjectile.Slot(p) == ownerSlot
+                && p.ModProjectile is NaughtClone clone
+            )
+                action(clone);
+        }
+    }
 
-		public int Age = 0;
-		public uint SpawnSequence = 0;
-		public bool IsMarionetteIndefinite = false;
-		public bool SuppressCycleOnKill = false;
-		public bool SyncDissipating = false;
-		public bool AwaitingChainEnd = false;
-		public bool IsBeingCollected = false;
-		public byte PoseVariant = 0;
+    public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
-		private int collectionPulseTimer = 0;
-		private int collectPopTimer = 0;
-		private byte collectionPulseSeq = 0;
-		private int syncDissipateTimer = 0;
-		private const int SyncDissipateDuration = 18;
-		private int syncCrossSlashTimer = 0;
-		private const int SyncCrossSlashDuration = 22;
-		private Vector2 syncCrossSlashStart;
-		private Vector2 syncCrossSlashEnd;
-		private Vector2 syncCrossSlashTargetCenter;
-		private bool syncEmitRuptureFlash = false;
-		private float syncShaderSeed = 0f;
+    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
 
-		// Extensible data dictionary for future charms to modify this clone's behavior
-		public readonly Dictionary<string, object> CharmData = new Dictionary<string, object>();
+    internal int Age;
+    internal uint SpawnSequence;
+    internal bool IsMarionetteIndefinite;
+    internal bool SuppressCycleOnKill;
+    internal bool SyncDissipating;
+    internal bool AwaitingChainEnd;
+    internal bool IsBeingCollected;
+    internal byte PoseVariant;
 
-		// Shadow Marionette tethered enemy anchor IDs (deduplicated via ResolveKnotAnchor)
-		public readonly List<int> MarionetteTetherNPCs = new List<int>();
-		private readonly Dictionary<int, float> marionetteCandidateDistSq = new Dictionary<int, float>();
-		private readonly List<(int AnchorId, float DistSq)> marionetteSortedCandidates = new List<(int, float)>();
+    private int collectionPulseTimer;
+    private int collectPopTimer;
+    private byte collectionPulseSeq;
+    private int syncDissipateTimer;
+    private const int SyncDissipateDuration = 18;
+    private int syncCrossSlashTimer;
+    private const int SyncCrossSlashDuration = 22;
+    private Vector2 syncCrossSlashStart;
+    private Vector2 syncCrossSlashEnd;
+    private Vector2 syncCrossSlashTargetCenter;
+    private bool syncEmitRuptureFlash;
+    private float syncShaderSeed;
 
-		// Shadow Crucible per-clone furnace heat telemetry (updated by CrimsonKnotSystem)
-		public int CrucibleActiveOverlapMax = 0;
-		public bool CrucibleHasBurningTarget = false;
+    // Extensible data dictionary for future charms to modify this clone's behavior
+    internal readonly Dictionary<string, object> CharmData = new(StringComparer.Ordinal);
 
-		private bool poseCaptured = false;
-		private Vector2 snapshotDrawOffset;
-		private int snapshotDirection = 1;
-		private float snapshotGravDir = 1f;
-		private Rectangle snapshotBodyFrame;
-		private Rectangle snapshotLegFrame;
-		private float snapshotFullRotation;
-		private Vector2 snapshotFullRotationOrigin;
+    // Shadow Marionette tethered enemy anchor IDs (deduplicated via ResolveKnotAnchor)
+    internal readonly List<int> MarionetteTetherNPCs = new List<int>();
+    private readonly Dictionary<int, float> marionetteCandidateDistSq =
+        new Dictionary<int, float>();
+    private readonly List<(int AnchorId, float DistSq)> marionetteSortedCandidates =
+        new List<(int, float)>();
 
-		public override void SetDefaults()
-		{
-			Projectile.width = 36;
-			Projectile.height = 52;
-			Projectile.friendly = false;
-			Projectile.hostile = false;
-			Projectile.penetrate = -1;
-			Projectile.tileCollide = false;
-			Projectile.ignoreWater = true;
-			Projectile.timeLeft = DefaultLifetime;
-			Projectile.DamageType = WeepCompatibility.TrueMelee;
-			Projectile.netImportant = true;
-		}
+    // Shadow Crucible per-clone furnace heat telemetry (updated by CrimsonKnotSystem)
+    internal int CrucibleActiveOverlapMax;
+    internal bool CrucibleHasBurningTarget;
 
-		public override bool? CanDamage() => false;
+    private bool poseCaptured;
+    private Vector2 snapshotDrawOffset;
+    private int snapshotDirection = 1;
+    private float snapshotGravDir = 1f;
+    private Rectangle snapshotBodyFrame;
+    private Rectangle snapshotLegFrame;
+    private float snapshotFullRotation;
+    private Vector2 snapshotFullRotationOrigin;
 
-		public override bool ShouldUpdatePosition() => false;
+    public override void SetDefaults()
+    {
+        Projectile.width = 36;
+        Projectile.height = 52;
+        Projectile.friendly = false;
+        Projectile.hostile = false;
+        Projectile.penetrate = -1;
+        Projectile.tileCollide = false;
+        Projectile.ignoreWater = true;
+        Projectile.timeLeft = DefaultLifetime;
+        Projectile.DamageType = WeepCompatibility.TrueMelee;
+        Projectile.netImportant = true;
+    }
 
-		public void CapturePose(Player player)
-		{
-			poseCaptured = true;
-			snapshotDrawOffset = player.position - Projectile.position;
-			snapshotDirection = player.direction >= 0 ? 1 : -1;
-			snapshotGravDir = player.gravDir >= 0f ? 1f : -1f;
-			snapshotBodyFrame = player.bodyFrame;
-			snapshotLegFrame = player.legFrame;
-			snapshotFullRotation = player.fullRotation;
-			snapshotFullRotationOrigin = player.fullRotationOrigin;
-		}
+    public override bool? CanDamage() => false;
 
-		internal uint CycleId;
+    public override bool ShouldUpdatePosition() => false;
 
-		public void TriggerCollectorLaunch()
-		{
-			if (IsMarionetteIndefinite)
-			{
-				TriggerCollectionPulse();
-				return;
-			}
+    public void CapturePose(Player player)
+    {
+        poseCaptured = true;
+        snapshotDrawOffset = player.position - Projectile.position;
+        snapshotDirection = player.direction >= 0 ? 1 : -1;
+        snapshotGravDir = player.gravDir >= 0f ? 1f : -1f;
+        snapshotBodyFrame = player.bodyFrame;
+        snapshotLegFrame = player.legFrame;
+        snapshotFullRotation = player.fullRotation;
+        snapshotFullRotationOrigin = player.fullRotationOrigin;
+    }
 
-			if (IsBeingCollected)
-				return;
+    internal uint CycleId;
 
-			IsBeingCollected = true;
-			SuppressCycleOnKill = true;
-			AwaitingChainEnd = false;
-			collectPopTimer = 0;
-			Projectile.Kill();
-		}
+    public void TriggerCollectorLaunch()
+    {
+        if (IsMarionetteIndefinite)
+        {
+            TriggerCollectionPulse();
+            return;
+        }
 
-		public void TriggerCollectionConsume()
-		{
-			if (IsMarionetteIndefinite)
-			{
-				TriggerCollectionPulse();
-				return;
-			}
+        if (IsBeingCollected)
+            return;
 
-			if (IsBeingCollected)
-				return;
+        IsBeingCollected = true;
+        SuppressCycleOnKill = true;
+        AwaitingChainEnd = false;
+        collectPopTimer = 0;
+        Projectile.Kill();
+    }
 
-			IsBeingCollected = true;
-			SuppressCycleOnKill = true;
-			AwaitingChainEnd = false;
-			collectPopTimer = WeepOctoboltTuning.CloneCollectionPopTicks;
-			Projectile.timeLeft = WeepOctoboltTuning.CloneCollectionPopTicks + 1;
+    public void TriggerCollectionConsume()
+    {
+        if (IsMarionetteIndefinite)
+        {
+            TriggerCollectionPulse();
+            return;
+        }
 
-			if (WeepNet.Authority)
-			{
-				collectionPulseSeq++;
-				if (Main.netMode == NetmodeID.Server)
-					Projectile.netUpdate = true;
-			}
+        if (IsBeingCollected)
+            return;
 
-			TriggerCollectionPulseLocal();
-		}
+        IsBeingCollected = true;
+        SuppressCycleOnKill = true;
+        AwaitingChainEnd = false;
+        collectPopTimer = WeepOctoboltTuning.CloneCollectionPopTicks;
+        Projectile.timeLeft = WeepOctoboltTuning.CloneCollectionPopTicks + 1;
 
-		public void TriggerCollectionPulse()
-		{
-			if (WeepNet.Authority)
-			{
-				collectionPulseSeq++;
-				if (Main.netMode == NetmodeID.Server)
-					Projectile.netUpdate = true;
-			}
-			TriggerCollectionPulseLocal();
-		}
+        if (WeepNet.Authority)
+        {
+            collectionPulseSeq++;
+            if (Main.netMode == NetmodeID.Server)
+                Projectile.netUpdate = true;
+        }
 
-		private void TriggerCollectionPulseLocal()
-		{
-			if (Main.dedServ)
-				return;
+        TriggerCollectionPulseLocal();
+    }
 
-			collectionPulseTimer = WeepOctoboltTuning.CloneCollectionPulseTicks;
-			for (int i = 0; i < 6; i++)
-			{
-				Vector2 vel = Main.rand.NextVector2Circular(4.2f, 4.2f);
-				Color col = i % 2 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-				WeepParticles.Spawn<VoidSparkPRT>(Projectile.Center, vel, col, 0.85f);
-			}
-		}
+    public void TriggerCollectionPulse()
+    {
+        if (WeepNet.Authority)
+        {
+            collectionPulseSeq++;
+            if (Main.netMode == NetmodeID.Server)
+                Projectile.netUpdate = true;
+        }
+        TriggerCollectionPulseLocal();
+    }
 
-		public override void AI()
-		{
-			if (Owner == null || !Owner.active || Owner.dead || Owner.ghost)
-			{
-				AwaitingChainEnd = false;
-				if (IsMarionetteIndefinite)
-				{
-					SuppressCycleOnKill = true;
-					Projectile.Kill();
-					return;
-				}
-			}
-			else if (WeepNet.Authority && !poseCaptured)
-			{
-				CapturePose(Owner);
-			}
+    private void TriggerCollectionPulseLocal()
+    {
+        if (Main.dedServ)
+            return;
 
-			Age++;
-
-			if (collectionPulseTimer > 0)
-				collectionPulseTimer--;
-
-			if (IsBeingCollected)
-			{
-				SuppressCycleOnKill = true;
-				if (collectPopTimer > 0)
-					collectPopTimer--;
-
-				if (collectPopTimer <= 0)
-				{
-					Projectile.Kill();
-					return;
-				}
-			}
-
-			if (syncCrossSlashTimer > 0)
-				syncCrossSlashTimer--;
-
-			if (SyncDissipating)
-			{
-				syncDissipateTimer++;
-				if (!Main.dedServ && syncDissipateTimer % 3 == 0)
-				{
-					Vector2 pVel = Main.rand.NextVector2Circular(2.4f, 2.4f) - Vector2.UnitY * 0.8f;
-					WeepParticles.Spawn<CrimsonPetalPRT>(Projectile.Center, pVel, new Color(245, 30, 55, 220), 0.85f);
-				}
-
-				if (syncDissipateTimer >= SyncDissipateDuration)
-				{
-					SuppressCycleOnKill = true;
-					Projectile.Kill();
-					return;
-				}
-			}
-
-			// Subtle ambient ethereal Octobolt violet sparks
-			if (!Main.dedServ && Age % 18 == 0)
-			{
-				Vector2 dustPos = Projectile.position + new Vector2(Main.rand.NextFloat(Projectile.width), Main.rand.NextFloat(Projectile.height));
-				Vector2 vel = -Vector2.UnitY * Main.rand.NextFloat(0.4f, 1.0f);
-				Color col = Main.rand.NextBool() ? WeepOctoboltTuning.ElectricViolet : WeepOctoboltTuning.HotLavender;
-				WeepParticles.Spawn<VoidSparkPRT>(dustPos, vel, col, 0.65f);
-			}
-
-			// Soft ethereal purple lighting
-			if (!Main.dedServ)
-				Lighting.AddLight(Projectile.Center, new Vector3(0.25f, 0.08f, 0.35f));
-
-			var naughtPlayer = Owner?.GetModPlayer<NaughtPlayer>();
-			if (naughtPlayer != null)
-			{
-				// Synchronized Execution / Flash Step recast window: hold clone expiry until chain ends or Ult finishes
-				if ((naughtPlayer.IsInUltimate || AwaitingChainEnd) && !IsMarionetteIndefinite && !SyncDissipating)
-				{
-					if (AwaitingChainEnd)
-						Projectile.timeLeft = Math.Max(Projectile.timeLeft + 1, WeepBalance.Active.CloneExpiryDelayTicks);
-					else
-					{
-						Projectile.timeLeft++;
-						if (Projectile.timeLeft < 2)
-							Projectile.timeLeft = 2;
-					}
-				}
-
-				if (!WeepNet.Authority)
-				{
-					MarionetteTetherNPCs.Clear();
-					foreach (WeepNpcRef tether in replicaTethers)
-						if (tether.Resolve() is { } npc) MarionetteTetherNPCs.Add(npc.whoAmI);
-					if (IsMarionetteIndefinite) Projectile.timeLeft = DefaultLifetime;
-					return;
-				}
-
-				// Shadow Marionette: Indefinite lifetime while equipped + deduplicated tethers to up to 3 nearest enemy anchors
-				if (naughtPlayer.HasShadowMarionette)
-				{
-					IsMarionetteIndefinite = true;
-					Projectile.timeLeft = DefaultLifetime;
-
-					if (Age == 1 || Age % 12 == 0)
-					{
-						RefreshMarionetteTethers();
-						Projectile.netUpdate = Main.netMode == NetmodeID.Server;
-					}
-					else
-					{
-						PruneInactiveMarionetteTethers();
-					}
-				}
-				else
-				{
-					IsMarionetteIndefinite = false;
-					if (MarionetteTetherNPCs.Count > 0)
-					{
-						MarionetteTetherNPCs.Clear();
-					}
-				}
-			}
-			else
-			{
-				IsMarionetteIndefinite = false;
-				if (MarionetteTetherNPCs.Count > 0)
-				{
-					MarionetteTetherNPCs.Clear();
-				}
-			}
-		}
-	}
+        collectionPulseTimer = WeepOctoboltTuning.CloneCollectionPulseTicks;
+        for (int i = 0; i < 6; i++)
+        {
+            Vector2 vel = Main.rand.NextVector2Circular(4.2f, 4.2f);
+            Color col =
+                i % 2 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
+            WeepParticles.Spawn<VoidSparkPrt>(Projectile.Center, vel, col, 0.85f);
+        }
+    }
 }

@@ -12,171 +12,215 @@ using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Dismember;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
-namespace WeepForTheDeparted.Content.Projectiles
+namespace WeepForTheDeparted.Content.Projectiles;
+
+public partial class SlashedDreamUltimate : WeepProjectile
 {
-	public partial class SlashedDreamUltimate : WeepProjectile
-	{
-		private void LockCaster(NaughtPlayer naughtPlayer)
-		{
-			// Keep logical Owner.position safely anchored at ultStartPos (zero tile clipping)
-			Owner.position = freezePosition;
-			Owner.velocity = Vector2.Zero;
-			Owner.gravity = 0f;
-			Owner.gfxOffY = 0f;
-			Owner.fallStart = (int)(Owner.position.Y / 16f);
-			Owner.immune = Main.netMode != NetmodeID.SinglePlayer;
-			Owner.immuneTime = Main.netMode != NetmodeID.SinglePlayer ? 2 : 0;
-			Owner.immuneAlpha = 0;
-			Owner.immuneNoBlink = true;
-			Owner.itemAnimation = 2;
-			Owner.itemTime = 2;
-			Projectile.Center = UltOrigin;
+    private void LockCaster(NaughtPlayer naughtPlayer)
+    {
+        // Keep logical Owner.position safely anchored at ultStartPos (zero tile clipping)
+        Owner.position = freezePosition;
+        Owner.velocity = Vector2.Zero;
+        Owner.gravity = 0f;
+        Owner.gfxOffY = 0f;
+        Owner.fallStart = (int)(Owner.position.Y / 16f);
+        Owner.immune = Main.netMode != NetmodeID.SinglePlayer;
+        Owner.immuneTime = Main.netMode != NetmodeID.SinglePlayer ? 2 : 0;
+        Owner.immuneAlpha = 0;
+        Owner.immuneNoBlink = true;
+        Owner.itemAnimation = 2;
+        Owner.itemTime = 2;
+        Projectile.Center = UltOrigin;
 
-			if (!Main.dedServ && naughtPlayer != null)
-			{
-				naughtPlayer.IsUltVisualActive = DomainNet.CanPresent(Owner);
-				naughtPlayer.ActiveUltProjIndex = Projectile.whoAmI;
-			}
+        if (!Main.dedServ && naughtPlayer != null)
+        {
+            naughtPlayer.IsUltVisualActive = DomainNet.CanPresent(Owner);
+            naughtPlayer.ActiveUltProjIndex = Projectile.whoAmI;
+        }
 
-			// Keep player well-lit in dark caves and Nihility Domain dimness
-			Owner.heldProj = Projectile.whoAmI;
-			if (!Main.dedServ)
-				Lighting.AddLight((int)(Owner.position.X + Owner.width * 0.5f) / 16, (int)(Owner.position.Y + Owner.height * 0.5f) / 16, 0.95f, 1.0f, 1.0f);
-		}
+        // Keep player well-lit in dark caves and Nihility Domain dimness
+        Owner.heldProj = Projectile.whoAmI;
+        if (!Main.dedServ)
+            Lighting.AddLight(
+                (int)(Owner.position.X + Owner.width * 0.5f) / 16,
+                (int)(Owner.position.Y + Owner.height * 0.5f) / 16,
+                0.95f,
+                1.0f,
+                1.0f
+            );
+    }
 
-		private int ResolveInitialFacingDir()
-		{
-			NPC primary = FindPrimaryTarget();
-			if (primary != null)
-			{
-				float dx = primary.Center.X - Owner.MountedCenter.X;
-				if (Math.Abs(dx) > 4f)
-					return dx >= 0f ? 1 : -1;
-			}
+    private int ResolveInitialFacingDir()
+    {
+        NPC? primary = FindPrimaryTarget();
+        if (primary != null)
+        {
+            float dx = primary.Center.X - Owner.MountedCenter.X;
+            if (Math.Abs(dx) > 4f)
+                return dx >= 0f ? 1 : -1;
+        }
 
-			if (WeepNet.Authority)
-			{
-				float dx = Owner.GetModPlayer<NaughtPlayer>().AimWorld.X - Owner.MountedCenter.X;
-				if (Math.Abs(dx) > 4f)
-					return dx >= 0f ? 1 : -1;
-			}
+        if (WeepNet.Authority)
+        {
+            float dx = Owner.GetModPlayer<NaughtPlayer>().AimWorld.X - Owner.MountedCenter.X;
+            if (Math.Abs(dx) > 4f)
+                return dx >= 0f ? 1 : -1;
+        }
 
-			return Owner.direction >= 0 ? 1 : -1;
-		}
+        return Owner.direction >= 0 ? 1 : -1;
+    }
 
-		private static bool IsValidUltimateTarget(NPC npc)
-		{
-			if (npc == null || !npc.active || npc.life <= 0 || npc.friendly || npc.isLikeATownNPC)
-				return false;
+    private static bool IsValidUltimateTarget(NPC npc)
+    {
+        if (npc == null || !npc.active || npc.life <= 0 || npc.friendly || npc.isLikeATownNPC)
+            return false;
 
-			if (npc.type == NPCID.TargetDummy)
-				return true;
+        if (npc.type == NPCID.TargetDummy)
+            return true;
 
-			if (npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || npc.realLife >= 0)
-				return true;
+        if (npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || npc.realLife >= 0)
+            return true;
 
-			return npc.CanBeChasedBy();
-		}
+        return npc.CanBeChasedBy();
+    }
 
-		public NPC FindPrimaryTarget()
-		{
-			NPC bestTarget = null;
-			int highestPriority = -1;
-			int highestKnots = -1;
-			int highestHp = -1;
+    public NPC? FindPrimaryTarget()
+    {
+        NPC? bestTarget = null;
+        int highestPriority = -1;
+        int highestKnots = -1;
+        int highestHp = -1;
 
-			for (int i = 0; i < Main.maxNPCs; i++)
-			{
-				NPC target = Main.npc[i];
-				if (IsValidUltimateTarget(target))
-				{
-					float dist = Vector2.Distance(Owner.MountedCenter, target.Center);
-					if (dist < 2200f)
-					{
-						NPC root = CrimsonKnotGlobalNPC.ResolveKnotAnchor(target) ?? target;
-						var knotNPC = root.GetGlobalNPC<CrimsonKnotGlobalNPC>();
-						int knots = knotNPC != null ? knotNPC.CrimsonKnotStacks : 0;
-						bool isBoss = target.boss || NPCID.Sets.ShouldBeCountedAsBoss[target.type] || (target.realLife >= 0 && Main.npc[target.realLife].boss);
-						int priority = isBoss ? 2 : (target.type != NPCID.TargetDummy ? 1 : 0);
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC target = Main.npc[i];
+            if (IsValidUltimateTarget(target))
+            {
+                float dist = Vector2.Distance(Owner.MountedCenter, target.Center);
+                if (dist < 2200f)
+                {
+                    NPC root = CrimsonKnotGlobalNpc.ResolveKnotAnchor(target) ?? target;
+                    var knotNPC = root.GetGlobalNPC<CrimsonKnotGlobalNpc>();
+                    int knots = knotNPC != null ? knotNPC.CrimsonKnotStacks : 0;
+                    bool isBoss =
+                        target.boss
+                        || NPCID.Sets.ShouldBeCountedAsBoss[target.type]
+                        || (target.realLife >= 0 && Main.npc[target.realLife].boss);
+                    int priority = isBoss ? 2 : 0;
+                    if (!isBoss && target.type != NPCID.TargetDummy)
+                        priority = 1;
 
-						if (priority > highestPriority || (priority == highestPriority && (knots > highestKnots || (knots == highestKnots && target.life > highestHp))))
-						{
-							highestPriority = priority;
-							highestKnots = knots;
-							highestHp = target.life;
-							bestTarget = target;
-						}
-					}
-				}
-			}
+                    if (
+                        priority > highestPriority
+                        || (
+                            priority == highestPriority
+                            && (
+                                knots > highestKnots
+                                || (knots == highestKnots && target.life > highestHp)
+                            )
+                        )
+                    )
+                    {
+                        highestPriority = priority;
+                        highestKnots = knots;
+                        highestHp = target.life;
+                        bestTarget = target;
+                    }
+                }
+            }
+        }
 
-			return bestTarget;
-		}
+        return bestTarget;
+    }
 
-		public override void OnKill(int timeLeft)
-		{
-			hasPendingPreemptiveStrike = false;
-			hasPendingStrike = false;
-			preemptiveHitDone = false;
-			StopUltMusic();
-			NihilityTimeStopSystem.Exit("SlashedDreamUltimate");
+    public override void OnKill(int timeLeft)
+    {
+        hasPendingPreemptiveStrike = false;
+        hasPendingStrike = false;
+        preemptiveHitDone = false;
+        StopUltMusic();
+        NihilityTimeStopSystem.Exit("SlashedDreamUltimate");
 
-			if (Owner != null && Owner.TryGetModPlayer<NaughtPlayer>(out var np))
-			{
-				if (WeepNet.Authority)
-					np.StartUltimateRecastCooldown();
-				bool immediateCam = !Owner.active || Owner.dead || Owner.ghost;
-				np.ResetUltVisualAndCameraState(immediateCamera: immediateCam);
+        if (Owner != null && Owner.TryGetModPlayer<NaughtPlayer>(out var np))
+        {
+            if (WeepNet.Authority)
+                np.StartUltimateRecastCooldown();
+            bool immediateCam = !Owner.active || Owner.dead || Owner.ghost;
+            np.ResetUltVisualAndCameraState(immediateCamera: immediateCam);
 
-				if (WeepNet.Authority && Owner.active && !Owner.dead && sheathDamageDone && np.HasThunderCore)
-				{
-					np.ThunderCoreBuffTimer = WeepBalance.Active.ThunderCoreBuffTicks;
-				}
-			}
+            if (
+                WeepNet.Authority
+                && Owner.active
+                && !Owner.dead
+                && sheathDamageDone
+                && np.HasThunderCore
+            )
+            {
+                np.ThunderCoreBuffTimer = WeepBalance.Active.ThunderCoreBuffTicks;
+            }
+        }
 
-			if (Main.netMode == NetmodeID.Server && Owner != null)
-			{
-				Publish(ended: true);
-				DomainNet.EndUlt(Owner.GetModPlayer<NaughtPlayer>(), IsPartialDomain);
-			}
-			else if (Main.netMode == NetmodeID.SinglePlayer)
-			{
-				NihilityDomainSystem.TargetMusicSilence = 0f;
-				NihilityDomainSystem.ResetReflectionRipple();
-				if (IsPartialDomain)
-					NihilityDomainSystem.DeactivateDomain();
-				else if (NihilityDomainSystem.IsFullDomainActive && Owner != null)
-					NihilityDomainSystem.StartDomainClosing(Owner.Center);
-			}
-			NihilityDismember.SnapBackAll();
-			if (Main.netMode == NetmodeID.SinglePlayer)
-				NihilityDismember.ReassembleFactor = 0f;
-			pendingResurgeHits.Clear();
-			Afterimages.Clear();
-			BladeGhosts.Clear();
-			WaterRipples.Clear();
-			ActiveRibbons.Clear();
-			ActiveSeams.Clear();
-			ActiveGleams.Clear();
+        if (Owner != null)
+        {
+            if (Main.netMode == NetmodeID.Server)
+                Publish(ended: true);
+            if (WeepNet.Authority)
+                DomainNet.EndUlt(Owner.GetModPlayer<NaughtPlayer>(), IsPartialDomain);
+        }
+        if (Main.netMode == NetmodeID.SinglePlayer)
+            NihilityDomainSystem.TargetMusicSilence = 0f;
+        NihilityDismember.SnapBackAll();
+        if (Main.netMode == NetmodeID.SinglePlayer)
+            NihilityDismember.ReassembleFactor = 0f;
+        pendingResurgeHits.Clear();
+        Afterimages.Clear();
+        BladeGhosts.Clear();
+        WaterRipples.Clear();
+        ActiveRibbons.Clear();
+        ActiveSeams.Clear();
+        ActiveGleams.Clear();
 
-			if (WeepNet.Authority && Owner != null && Owner.active && !Owner.dead && !Owner.ghost && totalKnotsDetonatedInUlt > 0)
-			{
-				var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-				if (naughtPlayer != null && naughtPlayer.HasDepartedSiphon)
-				{
-					naughtPlayer.SiphonMoveSpeedTimer = 480;
-					if (!Main.dedServ && Owner.whoAmI == Main.myPlayer)
-					{
-						SoundEngine.PlaySound(SoundID.Run with { Pitch = 0.35f, Volume = 0.7f }, Owner.Center);
-						for (int i = 0; i < 10; i++)
-						{
-							float ang = MathHelper.TwoPi * i / 10f;
-							Vector2 dir = ang.ToRotationVector2();
-							WeepParticles.Spawn<VoidSparkPRT>(Owner.MountedCenter + dir * 8f, dir * 3.5f, new Color(255, 80, 120), 0.75f);
-						}
-					}
-				}
-			}
-		}
-	}
+        ApplyPostUltimateSiphonHaste();
+    }
+
+    private void ApplyPostUltimateSiphonHaste()
+    {
+        if (
+            WeepNet.Authority
+            && Owner != null
+            && Owner.active
+            && !Owner.dead
+            && !Owner.ghost
+            && totalKnotsDetonatedInUlt > 0
+        )
+        {
+            var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
+            if (naughtPlayer != null && naughtPlayer.HasDepartedSiphon)
+            {
+                naughtPlayer.SiphonMoveSpeedTimer = 480;
+                if (!Main.dedServ && Owner.whoAmI == Main.myPlayer)
+                {
+                    SoundEngine.PlaySound(
+                        SoundID.Run with
+                        {
+                            Pitch = 0.35f,
+                            Volume = 0.7f,
+                        },
+                        Owner.Center
+                    );
+                    for (int i = 0; i < 10; i++)
+                    {
+                        float ang = MathHelper.TwoPi * i / 10f;
+                        Vector2 dir = ang.ToRotationVector2();
+                        WeepParticles.Spawn<VoidSparkPrt>(
+                            Owner.MountedCenter + dir * 8f,
+                            dir * 3.5f,
+                            new Color(255, 80, 120),
+                            0.75f
+                        );
+                    }
+                }
+            }
+        }
+    }
 }

@@ -1,153 +1,170 @@
-using System.IO;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
-using WeepForTheDeparted.Common.Networking;
 using Terraria.Audio;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Content.Projectiles.Charms;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
-namespace WeepForTheDeparted.Content.Projectiles
+namespace WeepForTheDeparted.Content.Projectiles;
+
+public partial class NaughtDash : WeepProjectile
 {
-	public partial class NaughtDash : WeepProjectile
-	{
-		public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
+    public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
-		public Player Owner => CasterProjectile.GetCaster(Projectile);
+    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
 
-		internal const int DashDuration = 7;
-		private Vector2 startPos;
-		private Vector2 targetPos;
-		private Vector2 dashDir;
-		private bool initialized = false;
-		private bool fleetingStepTriggeredThisDash = false;
-		private int dashChargeIndex = 0;
-		private readonly HashSet<int> hitNPCs = new();
+    internal const int DashDuration = 7;
+    private Vector2 startPos;
+    private Vector2 targetPos;
+    private Vector2 dashDir;
+    private bool initialized;
+    private bool fleetingStepTriggeredThisDash;
+    private int dashChargeIndex;
+    private readonly HashSet<int> hitNPCs = new();
 
-		public override void SetDefaults()
-		{
-			Projectile.width = 32;
-			Projectile.height = 32;
-			Projectile.friendly = false;
-			Projectile.hostile = false;
-			Projectile.tileCollide = false;
-			Projectile.ignoreWater = true;
-			Projectile.penetrate = -1;
-			Projectile.timeLeft = DashDuration;
-		}
+    public override void SetDefaults()
+    {
+        Projectile.width = 32;
+        Projectile.height = 32;
+        Projectile.friendly = false;
+        Projectile.hostile = false;
+        Projectile.tileCollide = false;
+        Projectile.ignoreWater = true;
+        Projectile.penetrate = -1;
+        Projectile.timeLeft = DashDuration;
+    }
 
-		public override bool? CanDamage() => false;
+    public override bool? CanDamage() => false;
 
-		internal override void WriteState(BinaryWriter writer)
-		{
-			writer.WriteVector(startPos);
-			writer.WriteVector(targetPos);
-			writer.Write((byte)Math.Clamp(DashDuration - Projectile.timeLeft, 0, DashDuration));
-			writer.Write((byte)(fleetingStepTriggeredThisDash ? 1 : 0));
-			writer.Write((byte)Math.Clamp(dashChargeIndex, 0, 10));
-		}
+    internal override void WriteState(BinaryWriter writer)
+    {
+        writer.WriteVector(startPos);
+        writer.WriteVector(targetPos);
+        writer.Write((byte)Math.Clamp(DashDuration - Projectile.timeLeft, 0, DashDuration));
+        writer.Write((byte)(fleetingStepTriggeredThisDash ? 1 : 0));
+        writer.Write((byte)Math.Clamp(dashChargeIndex, 0, 10));
+    }
 
-		internal override void ReadState(BinaryReader reader, bool accepted)
-		{
-			Vector2 start = reader.ReadFiniteVector(), end = reader.ReadFiniteVector();
-			byte elapsed = reader.ReadByte(), flags = reader.ReadByte(), chargeIdx = reader.ReadByte();
-			if (!accepted || elapsed > DashDuration || flags > 1 || chargeIdx > 10)
-				return;
+    internal override void ReadState(BinaryReader reader, bool accepted)
+    {
+        Vector2 start = reader.ReadFiniteVector(),
+            end = reader.ReadFiniteVector();
+        byte elapsed = reader.ReadByte(),
+            flags = reader.ReadByte(),
+            chargeIdx = reader.ReadByte();
+        if (!accepted || elapsed > DashDuration || flags > 1 || chargeIdx > 10)
+            return;
 
-			startPos = start;
-			targetPos = end;
-			dashDir = (end - start).SafeNormalize(Projectile.velocity.SafeNormalize(Vector2.UnitX));
-			fleetingStepTriggeredThisDash = flags == 1;
-			dashChargeIndex = chargeIdx;
-			initialized = true;
-			if (Owner is { } owner && owner.whoAmI == Main.myPlayer)
-				owner.GetModPlayer<NaughtPlayer>().ConfirmDashController();
-		}
+        startPos = start;
+        targetPos = end;
+        dashDir = (end - start).SafeNormalize(Projectile.velocity.SafeNormalize(Vector2.UnitX));
+        fleetingStepTriggeredThisDash = flags == 1;
+        dashChargeIndex = chargeIdx;
+        initialized = true;
+        if (Owner is { } owner && owner.whoAmI == Main.myPlayer)
+            owner.GetModPlayer<NaughtPlayer>().ConfirmDashController();
+    }
 
-		public override bool ShouldUpdatePosition() => false;
+    public override bool ShouldUpdatePosition() => false;
 
-		public override void OnKill(int timeLeft)
-		{
-			if (initialized && timeLeft <= 0 && Main.netMode != NetmodeID.SinglePlayer && Owner is { active: true, dead: false } player)
-			{
-				player.position = targetPos;
-				if (Main.netMode == NetmodeID.Server)
-					NetMessage.SendData(MessageID.PlayerControls, number: player.whoAmI);
-			}
-		}
+    public override void OnKill(int timeLeft)
+    {
+        if (
+            initialized
+            && timeLeft <= 0
+            && Main.netMode != NetmodeID.SinglePlayer
+            && Owner is { active: true, dead: false } player
+        )
+        {
+            player.position = targetPos;
+            if (Main.netMode == NetmodeID.Server)
+                NetMessage.SendData(MessageID.PlayerControls, number: player.whoAmI);
+        }
+    }
 
-		internal static (Vector2 Direction, Vector2 End) FindPath(Player player, Vector2 aim)
-		{
-			Vector2 offset = aim - player.MountedCenter;
-			Vector2 direction = offset.SafeNormalize(Vector2.UnitX * player.direction);
-			Vector2 start = player.position;
-			Vector2 end = start;
-			var profile = WeepBalance.Active;
-			float reach = MathHelper.Clamp(offset.Length(), profile.DashMinDistPx, profile.DashMaxDistPx);
-			for (float distance = 16f; distance <= reach; distance += 12f)
-			{
-				Vector2 sample = start + direction * distance;
-				Vector2 step = direction * 0.1f;
-				if (Collision.TileCollision(sample, step, player.width, player.height, true, true) != step)
-					return (direction, start + direction * Math.Max(0f, distance - 12f));
-				end = sample;
-			}
-			return (direction, end);
-		}
+    internal static (Vector2 Direction, Vector2 End) FindPath(Player player, Vector2 aim)
+    {
+        Vector2 offset = aim - player.MountedCenter;
+        Vector2 direction = offset.SafeNormalize(Vector2.UnitX * player.direction);
+        Vector2 start = player.position;
+        Vector2 end = start;
+        var profile = WeepBalance.Active;
+        float reach = MathHelper.Clamp(
+            offset.Length(),
+            profile.DashMinDistPx,
+            profile.DashMaxDistPx
+        );
+        for (float distance = 16f; distance <= reach; distance += 12f)
+        {
+            Vector2 sample = start + direction * distance;
+            Vector2 step = direction * 0.1f;
+            if (
+                Collision.TileCollision(sample, step, player.width, player.height, true, true)
+                != step
+            )
+                return (direction, start + direction * Math.Max(0f, distance - 12f));
+            end = sample;
+        }
+        return (direction, end);
+    }
 
-		public override void AI()
-		{
-			if (Owner == null || !Owner.active || Owner.dead)
-			{
-				Projectile.Kill();
-				return;
-			}
+    public override void AI()
+    {
+        if (Owner == null || !Owner.active || Owner.dead)
+        {
+            Projectile.Kill();
+            return;
+        }
 
-			if (!initialized)
-			{
-				if (!WeepNet.Authority)
-					return;
-				InitializeDash();
-			}
+        if (!initialized)
+        {
+            if (!WeepNet.Authority)
+                return;
+            InitializeDash();
+        }
 
-			// Evasion & invulnerability during flash step (capped linger so total i-frames match active balance profile)
-			Owner.immune = true;
-			Owner.immuneTime = Math.Max(Owner.immuneTime, WeepBalance.Active.DashLingerIFrames);
-			Owner.immuneNoBlink = true;
+        // Evasion & invulnerability during flash step (capped linger so total i-frames match active balance profile)
+        Owner.immune = true;
+        Owner.immuneTime = Math.Max(Owner.immuneTime, WeepBalance.Active.DashLingerIFrames);
+        Owner.immuneNoBlink = true;
 
-			// Smooth interpolation from start to destination using ChrysosEasing
-			float progress = 1f - (Projectile.timeLeft / (float)DashDuration);
-			float ease = ChrysosEasing.QuadInOut(progress);
-			Owner.direction = dashDir.X < 0f ? -1 : 1;
-			Owner.position = Vector2.Lerp(startPos, targetPos, ease);
-			Owner.velocity = dashDir * 3f;
+        // Smooth interpolation from start to destination using ChrysosEasing
+        float progress = 1f - (Projectile.timeLeft / (float)DashDuration);
+        float ease = ChrysosEasing.QuadInOut(progress);
+        Owner.direction = dashDir.X < 0f ? -1 : 1;
+        Owner.position = Vector2.Lerp(startPos, targetPos, ease);
+        Owner.velocity = dashDir * 3f;
 
-			// Catch moving bosses or worm segments that enter the player's path mid-dash
-			var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-			PerformDashThroughSlashes(naughtPlayer, checkSweptPath: false);
-			if (!fleetingStepTriggeredThisDash)
-			{
-				TryTriggerFleetingStep(naughtPlayer, checkSweptPath: false);
-			}
+        // Catch moving bosses or worm segments that enter the player's path mid-dash
+        var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
+        PerformDashThroughSlashes(naughtPlayer, checkSweptPath: false);
+        if (!fleetingStepTriggeredThisDash)
+        {
+            TryTriggerFleetingStep(naughtPlayer, checkSweptPath: false);
+        }
 
-			// Ambient Octobolt violet void sparks along dash path
-			if (!Main.dedServ && Main.rand.NextBool(2))
-			{
-				Vector2 sparkVel = -dashDir * Main.rand.NextFloat(2f, 5f) + Main.rand.NextVector2Circular(2f, 2f);
-				Color sCol = Main.rand.NextBool() ? WeepOctoboltTuning.ElectricViolet : WeepOctoboltTuning.HotLavender;
-				WeepParticles.Spawn<VoidSparkPRT>(Owner.MountedCenter, sparkVel, sCol, 0.85f);
-			}
+        // Ambient Octobolt violet void sparks along dash path
+        if (!Main.dedServ && Main.rand.NextBool(2))
+        {
+            Vector2 sparkVel =
+                -dashDir * Main.rand.NextFloat(2f, 5f) + Main.rand.NextVector2Circular(2f, 2f);
+            Color sCol = Main.rand.NextBool()
+                ? WeepOctoboltTuning.ElectricViolet
+                : WeepOctoboltTuning.HotLavender;
+            WeepParticles.Spawn<VoidSparkPrt>(Owner.MountedCenter, sparkVel, sCol, 0.85f);
+        }
 
-			Projectile.Center = Owner.MountedCenter;
-		}
+        Projectile.Center = Owner.MountedCenter;
+    }
 
-		public override bool PreDraw(ref Color lightColor) => false;
-	}
+    public override bool PreDraw(ref Color lightColor) => false;
 }

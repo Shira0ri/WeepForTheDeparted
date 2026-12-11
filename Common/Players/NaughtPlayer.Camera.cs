@@ -7,280 +7,327 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Projectiles;
 
-namespace WeepForTheDeparted.Common.Players
+namespace WeepForTheDeparted.Common.Players;
+
+public partial class NaughtPlayer
 {
-	public partial class NaughtPlayer
-	{
-		// Ultimate 3D choreography damped cinematic camera, dynamic zoom, & offscreen warped player state
-		public bool UltCameraLocked { get; private set; }
-		public Vector2 UltLockedScreenPos => ClampScreenPosition(ultCamCurrentScreenPos);
-		public Vector2 UltBaseAnchorScreenPos => ultBaseAnchorScreenPos;
-		public Vector2 UltCameraVelocity => ultCamVelocity;
-		public Vector2 UltCameraRecoil { get; private set; }
-		public float UltCameraZoom { get; private set; } = 1f;
-		public float UltCameraVignetteIntensity { get; private set; }
+    // Ultimate 3D choreography damped cinematic camera, dynamic zoom, & offscreen warped player state
+    public bool UltCameraLocked { get; private set; }
+    public Vector2 UltLockedScreenPos => ClampScreenPosition(ultCamCurrentScreenPos);
+    public Vector2 UltBaseAnchorScreenPos => ultBaseAnchorScreenPos;
+    public Vector2 UltCameraVelocity => ultCamVelocity;
+    public Vector2 UltCameraRecoil { get; private set; }
+    public float UltCameraZoom { get; private set; } = 1f;
+    public float UltCameraVignetteIntensity { get; private set; }
 
-		private Vector2 ultBaseAnchorScreenPos;
-		private Vector2 ultCamCurrentScreenPos;
-		private Vector2 ultCamDesiredScreenPos;
-		private Vector2 ultCamVelocity;
-		private float ultCamStiffness = 7.5f;
-		private float ultCamDesiredZoom = 1f;
-		private float ultCamZoomVel = 0f;
-		private float ultCamZoomStiffness = 6.5f;
-		private float ultCamDesiredVignette = 0f;
-		private Vector2 ultReleaseStartScreenPos;
-		private float ultReleaseStartZoom = 1f;
-		private float ultReleaseStartVignette = 0f;
-		private int ultCameraReleaseTicks = 0;
-		private int ultCameraReleaseDuration = 18;
-		private ulong lastUltCameraTick = ulong.MaxValue;
-		private float octoboltShakeIntensity;
-		public int OctoboltVignetteTimer { get; private set; }
-		public float OctoboltVignetteAlpha => OctoboltVignetteTimer > 0
-			? WeepOctoboltTuning.RiftVignetteMaxAlpha * (OctoboltVignetteTimer / (float)WeepOctoboltTuning.RiftVignetteTicks)
-			: 0f;
+    private Vector2 ultBaseAnchorScreenPos;
+    private Vector2 ultCamCurrentScreenPos;
+    private Vector2 ultCamDesiredScreenPos;
+    private Vector2 ultCamVelocity;
+    private float ultCamStiffness = 7.5f;
+    private float ultCamDesiredZoom = 1f;
+    private float ultCamZoomVel;
+    private float ultCamZoomStiffness = 6.5f;
+    private float ultCamDesiredVignette;
+    private Vector2 ultReleaseStartScreenPos;
+    private float ultReleaseStartZoom = 1f;
+    private float ultReleaseStartVignette;
+    private int ultCameraReleaseTicks;
+    private int ultCameraReleaseDuration = 18;
+    private ulong lastUltCameraTick = ulong.MaxValue;
+    private float octoboltShakeIntensity;
+    public int OctoboltVignetteTimer { get; private set; }
+    public float OctoboltVignetteAlpha =>
+        OctoboltVignetteTimer > 0
+            ? WeepOctoboltTuning.RiftVignetteMaxAlpha
+                * (OctoboltVignetteTimer / (float)WeepOctoboltTuning.RiftVignetteTicks)
+            : 0f;
 
-		public bool IsUltVisualActive { get; set; }
-		public int ActiveUltProjIndex { get; set; } = -1;
+    public bool IsUltVisualActive { get; set; }
+    public int ActiveUltProjIndex { get; set; } = -1;
 
-		internal SlashedDreamUltimate FindActiveUltimate()
-		{
-			if (ActiveUltProjIndex >= 0 && ActiveUltProjIndex < Main.maxProjectiles)
-			{
-				Projectile cached = Main.projectile[ActiveUltProjIndex];
-				if (cached.active && cached.ModProjectile is SlashedDreamUltimate cachedUlt && cachedUlt.Owner == Player)
-					return cachedUlt;
-			}
+    internal SlashedDreamUltimate? FindActiveUltimate()
+    {
+        if (ActiveUltProjIndex >= 0 && ActiveUltProjIndex < Main.maxProjectiles)
+        {
+            Projectile cached = Main.projectile[ActiveUltProjIndex];
+            if (
+                cached.active
+                && cached.ModProjectile is SlashedDreamUltimate cachedUlt
+                && cachedUlt.Owner == Player
+            )
+                return cachedUlt;
+        }
 
-			int ultType = ModContent.ProjectileType<SlashedDreamUltimate>();
-			for (int i = 0; i < Main.maxProjectiles; i++)
-			{
-				Projectile p = Main.projectile[i];
-				if (p.active && p.type == ultType && p.ModProjectile is SlashedDreamUltimate scannedUlt && scannedUlt.Owner == Player)
-				{
-					ActiveUltProjIndex = i;
-					return scannedUlt;
-				}
-			}
+        int ultType = ModContent.ProjectileType<SlashedDreamUltimate>();
+        for (int i = 0; i < Main.maxProjectiles; i++)
+        {
+            Projectile p = Main.projectile[i];
+            if (
+                p.active
+                && p.type == ultType
+                && p.ModProjectile is SlashedDreamUltimate scannedUlt
+                && scannedUlt.Owner == Player
+            )
+            {
+                ActiveUltProjIndex = i;
+                return scannedUlt;
+            }
+        }
 
-			return null;
-		}
+        return null;
+    }
 
-		public static Vector2 ClampScreenPosition(Vector2 pos)
-		{
-			float maxX = Math.Max(0f, Main.maxTilesX * 16f - Main.screenWidth);
-			float maxY = Math.Max(0f, Main.maxTilesY * 16f - Main.screenHeight);
-			return new Vector2(MathHelper.Clamp(pos.X, 0f, maxX), MathHelper.Clamp(pos.Y, 0f, maxY));
-		}
+    public static Vector2 ClampScreenPosition(Vector2 pos)
+    {
+        float maxX = Math.Max(0f, Main.maxTilesX * 16f - Main.screenWidth);
+        float maxY = Math.Max(0f, Main.maxTilesY * 16f - Main.screenHeight);
+        return new Vector2(MathHelper.Clamp(pos.X, 0f, maxX), MathHelper.Clamp(pos.Y, 0f, maxY));
+    }
 
-		public void BeginUltCamera(Vector2 initialScreenPos, Vector2 baseAnchorScreenPos)
-		{
-			Ult3DRenderHandle.ResetSessionHealth();
-			UltCameraLocked = true;
-			ultBaseAnchorScreenPos = ClampScreenPosition(baseAnchorScreenPos);
-			ultCamCurrentScreenPos = ClampScreenPosition(initialScreenPos);
-			ultCamDesiredScreenPos = ultBaseAnchorScreenPos;
-			ultCamVelocity = Vector2.Zero;
-			ultCamStiffness = 6.2f;
-			UltCameraRecoil = Vector2.Zero;
-			UltCameraZoom = 1f;
-			ultCamDesiredZoom = 1.04f;
-			ultCamZoomVel = 0f;
-			ultCamZoomStiffness = 5.5f;
-			UltCameraVignetteIntensity = 0f;
-			ultCamDesiredVignette = 0.28f;
-			ultCameraReleaseTicks = 0;
-			lastUltCameraTick = Main.GameUpdateCount;
-		}
+    public void BeginUltCamera(Vector2 initialScreenPos, Vector2 baseAnchorScreenPos)
+    {
+        Ult3DRenderHandle.ResetSessionHealth();
+        UltCameraLocked = true;
+        ultBaseAnchorScreenPos = ClampScreenPosition(baseAnchorScreenPos);
+        ultCamCurrentScreenPos = ClampScreenPosition(initialScreenPos);
+        ultCamDesiredScreenPos = ultBaseAnchorScreenPos;
+        ultCamVelocity = Vector2.Zero;
+        ultCamStiffness = 6.2f;
+        UltCameraRecoil = Vector2.Zero;
+        UltCameraZoom = 1f;
+        ultCamDesiredZoom = 1.04f;
+        ultCamZoomVel = 0f;
+        ultCamZoomStiffness = 5.5f;
+        UltCameraVignetteIntensity = 0f;
+        ultCamDesiredVignette = 0.28f;
+        ultCameraReleaseTicks = 0;
+        lastUltCameraTick = Main.GameUpdateCount;
+    }
 
-		public void SetUltCameraTarget(
-			Vector2 desiredScreenPos,
-			float posStiffness,
-			float desiredZoom,
-			float zoomStiffness,
-			float desiredVignette)
-		{
-			ultCamDesiredScreenPos = ClampScreenPosition(desiredScreenPos);
-			ultCamStiffness = MathHelper.Clamp(posStiffness, 2.5f, 16f);
-			ultCamDesiredZoom = MathHelper.Clamp(desiredZoom, 0.95f, 1.09f);
-			ultCamZoomStiffness = MathHelper.Clamp(zoomStiffness, 2.5f, 16f);
-			ultCamDesiredVignette = MathHelper.Clamp(desiredVignette, 0f, 1f);
-		}
+    public void SetUltCameraTarget(
+        Vector2 desiredScreenPos,
+        float posStiffness,
+        float desiredZoom,
+        float zoomStiffness,
+        float desiredVignette
+    )
+    {
+        ultCamDesiredScreenPos = ClampScreenPosition(desiredScreenPos);
+        ultCamStiffness = MathHelper.Clamp(posStiffness, 2.5f, 16f);
+        ultCamDesiredZoom = MathHelper.Clamp(desiredZoom, 0.95f, 1.09f);
+        ultCamZoomStiffness = MathHelper.Clamp(zoomStiffness, 2.5f, 16f);
+        ultCamDesiredVignette = MathHelper.Clamp(desiredVignette, 0f, 1f);
+    }
 
-		public void UpdateUltBaseAnchor(Vector2 baseAnchorScreenPos)
-		{
-			ultBaseAnchorScreenPos = ClampScreenPosition(baseAnchorScreenPos);
-		}
+    public void UpdateUltBaseAnchor(Vector2 baseAnchorScreenPos)
+    {
+        ultBaseAnchorScreenPos = ClampScreenPosition(baseAnchorScreenPos);
+    }
 
-		public void PunchUltCameraZoom(float zoomVelocityKick, float immediateDelta = 0f)
-		{
-			UltCameraZoom = MathHelper.Clamp(UltCameraZoom + immediateDelta, 0.94f, 1.10f);
-			ultCamZoomVel += zoomVelocityKick;
-		}
+    public void PunchUltCameraZoom(float zoomVelocityKick, float immediateDelta = 0f)
+    {
+        UltCameraZoom = MathHelper.Clamp(UltCameraZoom + immediateDelta, 0.94f, 1.10f);
+        ultCamZoomVel += zoomVelocityKick;
+    }
 
-		public void LockUltCamera(Vector2 screenPos)
-		{
-			BeginUltCamera(screenPos, screenPos);
-		}
+    public void LockUltCamera(Vector2 screenPos)
+    {
+        BeginUltCamera(screenPos, screenPos);
+    }
 
-		public void AddUltCameraRecoil(Vector2 impulse)
-		{
-			UltCameraRecoil += impulse;
-			if (UltCameraRecoil.LengthSquared() > 34f * 34f)
-			{
-				UltCameraRecoil = Vector2.Normalize(UltCameraRecoil) * 34f;
-			}
-		}
+    public void AddUltCameraRecoil(Vector2 impulse)
+    {
+        UltCameraRecoil += impulse;
+        if (UltCameraRecoil.LengthSquared() > 34f * 34f)
+        {
+            UltCameraRecoil = Vector2.Normalize(UltCameraRecoil) * 34f;
+        }
+    }
 
-		private static Vector2 StepCriticallyDampedSpring(Vector2 current, ref Vector2 velocity, Vector2 target, float omega, float dt)
-		{
-			float f = 1f + 2f * dt * omega;
-			float oo = omega * omega;
-			float hoo = dt * oo;
-			float hhoo = dt * hoo;
-			float detInv = 1f / (f + hhoo);
-			Vector2 nextPos = (f * current + dt * velocity + hhoo * target) * detInv;
-			velocity = (velocity + hoo * (target - current)) * detInv;
-			return nextPos;
-		}
+    private static Vector2 StepCriticallyDampedSpring(
+        Vector2 current,
+        ref Vector2 velocity,
+        Vector2 target,
+        float omega,
+        float dt
+    )
+    {
+        float f = 1f + 2f * dt * omega;
+        float oo = omega * omega;
+        float hoo = dt * oo;
+        float hhoo = dt * hoo;
+        float detInv = 1f / (f + hhoo);
+        Vector2 nextPos = (f * current + dt * velocity + hhoo * target) * detInv;
+        velocity = (velocity + hoo * (target - current)) * detInv;
+        return nextPos;
+    }
 
-		private static float StepCriticallyDampedSpring(float current, ref float velocity, float target, float omega, float dt)
-		{
-			float f = 1f + 2f * dt * omega;
-			float oo = omega * omega;
-			float hoo = dt * oo;
-			float hhoo = dt * hoo;
-			float detInv = 1f / (f + hhoo);
-			float nextVal = (f * current + dt * velocity + hhoo * target) * detInv;
-			velocity = (velocity + hoo * (target - current)) * detInv;
-			return nextVal;
-		}
+    private static float StepCriticallyDampedSpring(
+        float current,
+        ref float velocity,
+        float target,
+        float omega,
+        float dt
+    )
+    {
+        float f = 1f + 2f * dt * omega;
+        float oo = omega * omega;
+        float hoo = dt * oo;
+        float hhoo = dt * hoo;
+        float detInv = 1f / (f + hhoo);
+        float nextVal = (f * current + dt * velocity + hhoo * target) * detInv;
+        velocity = (velocity + hoo * (target - current)) * detInv;
+        return nextVal;
+    }
 
-		public void ReleaseUltCamera(bool immediate = false)
-		{
-			if (immediate || !UltCameraLocked)
-			{
-				UltCameraLocked = false;
-				UltCameraRecoil = Vector2.Zero;
-				ultCamVelocity = Vector2.Zero;
-				ultCamZoomVel = 0f;
-				UltCameraZoom = 1f;
-				ultCamDesiredZoom = 1f;
-				UltCameraVignetteIntensity = 0f;
-				ultCamDesiredVignette = 0f;
-				ultCameraReleaseTicks = 0;
-				return;
-			}
+    public void ReleaseUltCamera(bool immediate = false)
+    {
+        if (immediate || !UltCameraLocked)
+        {
+            UltCameraLocked = false;
+            UltCameraRecoil = Vector2.Zero;
+            ultCamVelocity = Vector2.Zero;
+            ultCamZoomVel = 0f;
+            UltCameraZoom = 1f;
+            ultCamDesiredZoom = 1f;
+            UltCameraVignetteIntensity = 0f;
+            ultCamDesiredVignette = 0f;
+            ultCameraReleaseTicks = 0;
+            return;
+        }
 
-			ultReleaseStartScreenPos = ClampScreenPosition(ultCamCurrentScreenPos + UltCameraRecoil);
-			ultReleaseStartZoom = UltCameraZoom;
-			ultReleaseStartVignette = UltCameraVignetteIntensity;
-			UltCameraLocked = false;
-			UltCameraRecoil = Vector2.Zero;
-			ultCamVelocity = Vector2.Zero;
-			ultCamZoomVel = 0f;
-			ultCameraReleaseDuration = 18;
-			ultCameraReleaseTicks = ultCameraReleaseDuration;
-			lastUltCameraTick = Main.GameUpdateCount;
-		}
+        ultReleaseStartScreenPos = ClampScreenPosition(ultCamCurrentScreenPos + UltCameraRecoil);
+        ultReleaseStartZoom = UltCameraZoom;
+        ultReleaseStartVignette = UltCameraVignetteIntensity;
+        UltCameraLocked = false;
+        UltCameraRecoil = Vector2.Zero;
+        ultCamVelocity = Vector2.Zero;
+        ultCamZoomVel = 0f;
+        ultCameraReleaseDuration = 18;
+        ultCameraReleaseTicks = ultCameraReleaseDuration;
+        lastUltCameraTick = Main.GameUpdateCount;
+    }
 
-		public void AddOctoboltCameraPunch(Vector2 worldOrigin, float baseStrength)
-		{
-			if (Main.dedServ || Player.whoAmI != Main.myPlayer || UltCameraLocked)
-				return;
+    public void AddOctoboltCameraPunch(Vector2 worldOrigin, float baseStrength)
+    {
+        if (Main.dedServ || Player.whoAmI != Main.myPlayer || UltCameraLocked)
+            return;
 
-			float dist = Vector2.Distance(Player.Center, worldOrigin);
-			float taper = 1f - ChrysosEasing.SmoothStep((dist - WeepOctoboltTuning.RiftCameraTaperStartPx) / (WeepOctoboltTuning.RiftCameraTaperEndPx - WeepOctoboltTuning.RiftCameraTaperStartPx));
-			if (taper <= 0.01f)
-				return;
+        float dist = Vector2.Distance(Player.Center, worldOrigin);
+        float taper =
+            1f
+            - ChrysosEasing.SmoothStep(
+                (dist - WeepOctoboltTuning.RiftCameraTaperStartPx)
+                    / (
+                        WeepOctoboltTuning.RiftCameraTaperEndPx
+                        - WeepOctoboltTuning.RiftCameraTaperStartPx
+                    )
+            );
+        if (taper <= 0.01f)
+            return;
 
-			octoboltShakeIntensity = Math.Min(WeepOctoboltTuning.RiftCameraPunchMaxPx, Math.Max(octoboltShakeIntensity, baseStrength * taper));
-		}
+        octoboltShakeIntensity = Math.Min(
+            WeepOctoboltTuning.RiftCameraPunchMaxPx,
+            Math.Max(octoboltShakeIntensity, baseStrength * taper)
+        );
+    }
 
-		public void TriggerOctoboltImpactVignette()
-		{
-			if (Main.dedServ || Player.whoAmI != Main.myPlayer || UltCameraLocked)
-				return;
+    public void TriggerOctoboltImpactVignette()
+    {
+        if (Main.dedServ || Player.whoAmI != Main.myPlayer || UltCameraLocked)
+            return;
 
-			OctoboltVignetteTimer = WeepOctoboltTuning.RiftVignetteTicks;
-		}
+        OctoboltVignetteTimer = WeepOctoboltTuning.RiftVignetteTicks;
+    }
 
-		public void ResetUltVisualAndCameraState(bool immediateCamera = true)
-		{
-			IsUltVisualActive = false;
-			ActiveUltProjIndex = -1;
-			octoboltShakeIntensity = 0f;
-			OctoboltVignetteTimer = 0;
-			ReleaseUltCamera(immediateCamera);
-		}
+    public void ResetUltVisualAndCameraState(bool immediateCamera = true)
+    {
+        IsUltVisualActive = false;
+        ActiveUltProjIndex = -1;
+        octoboltShakeIntensity = 0f;
+        OctoboltVignetteTimer = 0;
+        ReleaseUltCamera(immediateCamera);
+    }
 
-		public override void ModifyScreenPosition()
-		{
-			if (Main.dedServ || Main.gameMenu || Player.whoAmI != Main.myPlayer)
-				return;
+    public override void ModifyScreenPosition()
+    {
+        if (Main.dedServ || Main.gameMenu || Player.whoAmI != Main.myPlayer)
+            return;
 
-			if (UltCameraLocked)
-			{
-				Main.screenPosition = ClampScreenPosition(ultCamCurrentScreenPos + UltCameraRecoil);
-			}
-			else if (ultCameraReleaseTicks > 0)
-			{
-				if (lastUltCameraTick != Main.GameUpdateCount && !Main.gamePaused)
-				{
-					lastUltCameraTick = Main.GameUpdateCount;
-					ultCameraReleaseTicks--;
-					float releaseProg = 1f - (ultCameraReleaseTicks / (float)Math.Max(1, ultCameraReleaseDuration));
-					float releaseEase = Ult3DProjection.EaseOutCubic(releaseProg);
-					UltCameraZoom = MathHelper.Lerp(ultReleaseStartZoom, 1f, releaseEase);
-					UltCameraVignetteIntensity = MathHelper.Lerp(ultReleaseStartVignette, 0f, releaseEase);
-				}
+        if (UltCameraLocked)
+        {
+            Main.screenPosition = ClampScreenPosition(ultCamCurrentScreenPos + UltCameraRecoil);
+        }
+        else if (ultCameraReleaseTicks > 0)
+        {
+            if (lastUltCameraTick != Main.GameUpdateCount && !Main.gamePaused)
+            {
+                lastUltCameraTick = Main.GameUpdateCount;
+                ultCameraReleaseTicks--;
+                float releaseProg =
+                    1f - (ultCameraReleaseTicks / (float)Math.Max(1, ultCameraReleaseDuration));
+                float releaseEase = Ult3DProjection.EaseOutCubic(releaseProg);
+                UltCameraZoom = MathHelper.Lerp(ultReleaseStartZoom, 1f, releaseEase);
+                UltCameraVignetteIntensity = MathHelper.Lerp(
+                    ultReleaseStartVignette,
+                    0f,
+                    releaseEase
+                );
+            }
 
-				float progress = 1f - (ultCameraReleaseTicks / (float)Math.Max(1, ultCameraReleaseDuration));
-				float eased = Ult3DProjection.EaseOutCubic(progress);
-				Vector2 blended = Vector2.Lerp(ultReleaseStartScreenPos, Main.screenPosition, eased);
-				Main.screenPosition = ClampScreenPosition(blended);
+            float progress =
+                1f - (ultCameraReleaseTicks / (float)Math.Max(1, ultCameraReleaseDuration));
+            float eased = Ult3DProjection.EaseOutCubic(progress);
+            var blended = Vector2.Lerp(ultReleaseStartScreenPos, Main.screenPosition, eased);
+            Main.screenPosition = ClampScreenPosition(blended);
 
-				if (ultCameraReleaseTicks <= 0)
-				{
-					UltCameraZoom = 1f;
-					UltCameraVignetteIntensity = 0f;
-				}
-			}
-			else if (octoboltShakeIntensity > 0.08f && !Main.gamePaused)
-			{
-				Main.screenPosition = ClampScreenPosition(Main.screenPosition + Main.rand.NextVector2Circular(octoboltShakeIntensity, octoboltShakeIntensity));
-			}
-		}
-	}
+            if (ultCameraReleaseTicks <= 0)
+            {
+                UltCameraZoom = 1f;
+                UltCameraVignetteIntensity = 0f;
+            }
+        }
+        else if (octoboltShakeIntensity > 0.08f && !Main.gamePaused)
+        {
+            Main.screenPosition = ClampScreenPosition(
+                Main.screenPosition
+                    + Main.rand.NextVector2Circular(octoboltShakeIntensity, octoboltShakeIntensity)
+            );
+        }
+    }
+}
 
-	public sealed class UltCameraSystem : ModSystem
-	{
-		public override void ModifyTransformMatrix(ref SpriteViewMatrix Transform)
-		{
-			if (Main.dedServ || Main.gameMenu)
-				return;
+public sealed class UltCameraSystem : ModSystem
+{
+    public override void ModifyTransformMatrix(ref SpriteViewMatrix Transform)
+    {
+        if (Main.dedServ || Main.gameMenu)
+            return;
 
-			Player localPlayer = Main.LocalPlayer;
-			if (localPlayer == null || !localPlayer.active)
-				return;
+        Player localPlayer = Main.LocalPlayer;
+        if (localPlayer == null || !localPlayer.active)
+            return;
 
-			if (!localPlayer.TryGetModPlayer<NaughtPlayer>(out var np))
-				return;
+        if (!localPlayer.TryGetModPlayer<NaughtPlayer>(out var np))
+            return;
 
-			float zoom = np.UltCameraZoom;
-			if (Math.Abs(zoom - 1f) > 0.0005f)
-			{
-				Transform.Zoom *= zoom;
-			}
-		}
+        float zoom = np.UltCameraZoom;
+        if (Math.Abs(zoom - 1f) > 0.0005f)
+        {
+            Transform.Zoom *= zoom;
+        }
+    }
 
-		public override void OnWorldUnload()
-		{
-			if (!Main.dedServ && Main.LocalPlayer != null && Main.LocalPlayer.TryGetModPlayer<NaughtPlayer>(out var np))
-			{
-				np.ResetUltVisualAndCameraState(immediateCamera: true);
-			}
-		}
-	}
+    public override void OnWorldUnload()
+    {
+        if (
+            !Main.dedServ
+            && Main.LocalPlayer != null
+            && Main.LocalPlayer.TryGetModPlayer<NaughtPlayer>(out var np)
+        )
+        {
+            np.ResetUltVisualAndCameraState(immediateCamera: true);
+        }
+    }
 }
