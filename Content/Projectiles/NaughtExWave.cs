@@ -48,6 +48,17 @@ public class NaughtExWave : WeepProjectile
     /// Shared per-beat hit set from the spawning NaughtHeldSwing (local owner only).
     /// </summary>
     internal HashSet<int>? SharedBeatHits;
+    internal bool DomainRed { get; set; }
+
+    internal override void WriteState(BinaryWriter writer) =>
+        writer.Write((byte)(DomainRed ? 1 : 0));
+
+    internal override void ReadState(BinaryReader reader, bool accepted)
+    {
+        byte red = reader.ReadByte();
+        if (accepted && red <= 1)
+            DomainRed = red != 0;
+    }
 
     public override void SetStaticDefaults()
     {
@@ -100,13 +111,23 @@ public class NaughtExWave : WeepProjectile
             else
             {
                 Color col = Main.rand.NextBool() ? new Color(238, 26, 56) : new Color(185, 45, 255);
-                WeepParticles.SpawnNaught<VoidSparkPrt>(Projectile.owner, pos, vel, col, 0.72f);
+                WeepParticles.SpawnNaught<VoidSparkPrt>(
+                    Projectile.owner,
+                    pos,
+                    vel,
+                    NaughtDomainAttackVisuals.Tint(col, DomainRed),
+                    0.72f
+                );
             }
         }
 
         float fade = MathHelper.Clamp(Projectile.timeLeft / 7f, 0f, 1f);
         if (!Main.dedServ)
-            Lighting.AddLight(Projectile.Center, new Vector3(0.75f, 0.14f, 0.45f) * fade);
+            Lighting.AddLight(
+                Projectile.Center,
+                (DomainRed ? NaughtDomainAttackTuning.Deep : new Vector3(0.75f, 0.14f, 0.45f))
+                    * fade
+            );
     }
 
     private float GetTiltAngle()
@@ -167,7 +188,7 @@ public class NaughtExWave : WeepProjectile
                     Projectile.owner,
                     target.Center,
                     vel,
-                    col,
+                    NaughtDomainAttackVisuals.Tint(col, DomainRed),
                     0.85f
                 );
             }
@@ -230,15 +251,30 @@ public class NaughtExWave : WeepProjectile
         fx.Parameters["uSeed"]?.SetValue((Projectile.identity * 0.618f) % 1f);
 
         Vector3 hot = new(1.0f, 0.94f, 0.96f);
-        fx.Parameters["uColHot"]?.SetValue(hot);
+        fx.Parameters["uColHot"]?.SetValue(DomainRed ? NaughtDomainAttackTuning.Hot : hot);
         fx.Parameters["uColBright"]
-            ?.SetValue(new Vector3(0.98f, 0.14f, 0.34f) * NihilityDomainSystem.FallbackRed);
+            ?.SetValue(
+                DomainRed
+                    ? NaughtDomainAttackTuning.Bright
+                    : new Vector3(0.98f, 0.14f, 0.34f) * NihilityDomainSystem.FallbackRed
+            );
         fx.Parameters["uColDeep"]
-            ?.SetValue(new Vector3(0.55f, 0.04f, 0.45f) * NihilityDomainSystem.FallbackRed);
+            ?.SetValue(
+                DomainRed
+                    ? NaughtDomainAttackTuning.Deep
+                    : new Vector3(0.55f, 0.04f, 0.45f) * NihilityDomainSystem.FallbackRed
+            );
         fx.Parameters["uColDark"]
-            ?.SetValue(new Vector3(0.12f, 0.01f, 0.14f) * NihilityDomainSystem.FallbackRed);
-        fx.Parameters["uColBurn"]?.SetValue(new Vector3(1.15f, 0.24f, 0.46f));
-        fx.Parameters["uColGlint"]?.SetValue(hot);
+            ?.SetValue(
+                DomainRed
+                    ? NaughtDomainAttackTuning.Dark
+                    : new Vector3(0.12f, 0.01f, 0.14f) * NihilityDomainSystem.FallbackRed
+            );
+        fx.Parameters["uColBurn"]
+            ?.SetValue(
+                DomainRed ? NaughtDomainAttackTuning.Bright : new Vector3(1.15f, 0.24f, 0.46f)
+            );
+        fx.Parameters["uColGlint"]?.SetValue(DomainRed ? NaughtDomainAttackTuning.Hot : hot);
 
         fx.Parameters["uMode"]?.SetValue(0f);
         fx.Parameters["uSweep"]?.SetValue(1f);

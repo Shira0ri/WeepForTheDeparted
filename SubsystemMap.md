@@ -21,10 +21,11 @@
 | Cue router | `Common/Networking/WeepCueRouter*.cs`, `Common/{WeepSound,WeepAudioTuning}.cs` | Routed feedback, authored sound parameters and sound definitions |
 | World render hub | `Common/Visuals/WeepWorldRenderHub.cs` | Pass registration/cleanup, projectile buckets and knot drawing; replaces CrimsonKnotRenderHandle |
 | Render scopes | `Common/Visuals/{WeepRenderScope,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive/SpriteBatch state scopes, quads, lines and circles |
-| Domain/starfield | `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs` | Lifecycle, resonance; `DomainStarSystem.Lensing.cs` owns stateless halo-local star geometry |
+| Domain/starfield | `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs` | Lifecycle and scenery; `DomainStarSystem.Lensing.cs` owns stateless halo-local star geometry |
 | Player/Naught water | [NaughtWaterReflectionSystem.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/Visuals/NaughtWaterReflectionSystem.cs) | Local-only capture, tracked footing and rippled composition |
 | Afterimages/sheath | `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer}.cs` | Player trails and sheath layer |
 | Slash rendering | `Common/Visuals/{NaughtSlashArcRenderer*,NaughtSlashRenderSystem}.cs` | Arc geometry, pass routing and `NaughtSlashArcRenderer.Presets.cs` profiles |
+| Domain attack visuals | `Common/Visuals/NaughtDomainAttackVisuals.cs`, `Common/NaughtDomainAttackTuning.cs` | Owner-field stage snapshots; replicated crimson palette; `OctoboltCrossRift.DomainVisuals.cs` brief portal-free finish |
 | Octobolt rendering | `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*}.cs` | Portal passes, rift geometry and `OctoboltVfxRenderer.Slash.cs` drawing |
 | Ultimate rendering | `Common/Visuals/{Ult*3D,UltPlayerPose,Ult3DProjection,Ult3DRenderHandle*}.cs` | Shared geometry types, projection and weapon/environment/ribbon rendering |
 | Ultimate render splits | `Common/Visuals/Ult3DRenderHandle.{Sheath,SeamsAndGleams}.cs` | Sheath/hilt layers and seam/gleam geometry |
@@ -32,7 +33,7 @@
 | Dismember splits | `Common/Visuals/Dismember/NihilityDismember{.Targets,DrawHook}.cs` | Target filtering and standalone draw-hook lifecycle |
 | Combo/dash/clone | `Content/Projectiles/Naught{HeldSwing*,Slash*,Dash*,Clone*,CycleSlash*,ExWave}.cs` | Odachi beats, Flash Step, clones and collector |
 | Clone splits | `Content/Projectiles/NaughtClone.{AI,Expiry,PoseVisuals,UpgradeVisuals}.cs` | AI phases, expiry rules, pose trails and upgrade feedback |
-| Combo splits | `Content/Projectiles/{NaughtDash.Clones,NaughtHeldSwing.Events,NaughtCycleSlash.CollectorVisuals}.cs` | Clone placement, swing events and collector feedback |
+| Combo splits | `Content/Projectiles/{NaughtDash.Clones,NaughtHeldSwing.Events,NaughtCycleSlash.Initialization,NaughtCycleSlash.CollectorVisuals}.cs` | Clone placement, swing events, collector setup and feedback |
 | Cross-Rift | `Content/Projectiles/OctoboltCrossRift*.cs` | Rift lifecycle, shard spawning, rendering and replication |
 | Cross-Rift splits | `Content/Projectiles/OctoboltCrossRift.{Ambient,Combat,Lightning,ShardMotion}.cs` | Ambient effects, hits, lightning and shard integration |
 | Ultimate choreography | `Content/Projectiles/SlashedDreamUltimate*.cs` | Authority, state machine, poses, hit transport and finale |

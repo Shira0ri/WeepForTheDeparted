@@ -8,6 +8,7 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -57,6 +58,7 @@ public partial class NaughtCycleSlash : WeepProjectile
     private byte strikeTick = 7;
     private byte poseVariant = 2;
     private bool initialized;
+    private bool domainRed;
     private int timer;
     private float seed;
 
@@ -129,37 +131,6 @@ public partial class NaughtCycleSlash : WeepProjectile
         return null;
     }
 
-    private void ConfigureSegment(
-        NPC target,
-        Vector2 startWorld,
-        Vector2 waypointOffset,
-        Vector2 endWorld,
-        byte flags,
-        byte travel,
-        byte pause,
-        byte strike,
-        byte pose,
-        int linger
-    )
-    {
-        initialized = true;
-        targetRef = WeepNpcRef.Of(target.whoAmI);
-        anchorWorld = target.Center;
-        legFlags = (byte)(flags & 63);
-        travelTicks = (byte)Math.Clamp((int)travel, 1, 60);
-        pauseTicks = (byte)Math.Clamp((int)pause, 0, 30);
-        strikeTick = (byte)Math.Clamp((int)strike, 1, travelTicks);
-        poseVariant = (byte)(pose % 3);
-        startOffset = StartWorldFixed ? startWorld : startWorld - anchorWorld;
-        midOffset = HasWaypoint ? waypointOffset : Vector2.Zero;
-        endOffset = EndWorldFixed ? endWorld : endWorld - anchorWorld;
-        lingerDuration = linger;
-        seed = (Projectile.identity * 0.6180339887f) % 1f;
-        if (seed < 0f)
-            seed += 1f;
-        Projectile.timeLeft = lingerDuration + 2;
-    }
-
     public override void SetDefaults()
     {
         Projectile.width = 32;
@@ -211,19 +182,10 @@ public partial class NaughtCycleSlash : WeepProjectile
         }
 
         if (WeepNet.Authority && !initialized)
-        {
-            NPC? fallback = ResolveTarget();
-            Vector2 fallbackCenter = fallback?.Center ?? Projectile.Center;
-            anchorWorld = fallbackCenter;
-            legFlags = FlagDealsDamage;
-            startOffset = new Vector2(-180f, -60f);
-            midOffset = Vector2.Zero;
-            endOffset = new Vector2(180f, 60f);
-            seed = (Projectile.identity * 0.6180339887f) % 1f;
-            if (seed < 0f)
-                seed += 1f;
-            initialized = true;
-        }
+            InitializeFallbackSegment();
+
+        if (!initialized)
+            return;
 
         NPC? target = ResolveTarget();
         if (target != null && target.active)
@@ -247,7 +209,12 @@ public partial class NaughtCycleSlash : WeepProjectile
         {
             float lightFade =
                 1f - MathHelper.Clamp(timer / (float)Math.Max(1, lingerDuration), 0f, 1f);
-            Lighting.AddLight(anchorWorld, new Vector3(0.65f, 0.22f, 1.15f) * lightFade * 0.55f);
+            Lighting.AddLight(
+                anchorWorld,
+                (domainRed ? NaughtDomainAttackTuning.Deep : new Vector3(0.65f, 0.22f, 1.15f))
+                    * lightFade
+                    * 0.55f
+            );
         }
 
         if (timer >= lingerDuration)

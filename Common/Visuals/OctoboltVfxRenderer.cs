@@ -27,6 +27,7 @@ internal static partial class OctoboltVfxRenderer
         public readonly Matrix ViewProjection;
 
         public bool IsValid { get; }
+        public bool DomainRed { get; set; }
 
         private PassScope(
             SpriteBatch? sb,
@@ -50,6 +51,7 @@ internal static partial class OctoboltVfxRenderer
             origS0 = s0;
             ViewProjection = vp;
             IsValid = true;
+            DomainRed = false;
         }
 
         public static PassScope Begin()

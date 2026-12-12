@@ -10,6 +10,7 @@ using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Projectiles.Charms;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -24,6 +25,7 @@ public partial class NaughtDash : WeepProjectile
 
         initialized = true;
         startPos = Owner.position;
+        domainRed = NaughtDomainAttackVisuals.Capture(Projectile.owner, Owner.Center);
 
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
         (dashDir, targetPos) = FindPath(Owner, naughtPlayer.AimWorld);
@@ -96,7 +98,7 @@ public partial class NaughtDash : WeepProjectile
         {
             Vector2 pStart = startPos + new Vector2(Owner.width * 0.5f, Owner.height * 0.5f);
             Vector2 pEnd = targetPos + new Vector2(Owner.width * 0.5f, Owner.height * 0.5f);
-            trail.InitTrail(pStart, pEnd, (byte)(dashChargeIndex % 3));
+            trail.InitTrail(pStart, pEnd, (byte)(dashChargeIndex % 3), domainRed);
         }
     }
 
@@ -217,7 +219,7 @@ public partial class NaughtDash : WeepProjectile
                     Projectile.owner,
                     npc.Center,
                     sVel,
-                    sCol,
+                    NaughtDomainAttackVisuals.Tint(sCol, domainRed),
                     1.0f
                 );
             }
@@ -308,7 +310,7 @@ public partial class NaughtDash : WeepProjectile
                 Projectile.owner,
                 burstCenter + Main.rand.NextVector2Circular(16f, 16f),
                 pVel,
-                pCol,
+                NaughtDomainAttackVisuals.Tint(pCol, domainRed),
                 0.8f
             );
         }
@@ -320,7 +322,7 @@ public partial class NaughtDash : WeepProjectile
                 Projectile.owner,
                 Owner.MountedCenter,
                 sVel,
-                sCol,
+                NaughtDomainAttackVisuals.Tint(sCol, domainRed),
                 0.9f
             );
         }

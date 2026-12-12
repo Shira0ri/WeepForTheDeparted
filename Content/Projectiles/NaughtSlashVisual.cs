@@ -33,6 +33,7 @@ public class NaughtSlashVisual : WeepProjectile
     internal float SlashSpan = 2.8f;
     internal bool AnchorToOwner = true;
     internal bool VisualOnly;
+    private bool domainRed;
 
     internal Vector3 ColHot = new(1.35f, 1.18f, 1.40f);
     internal Vector3 ColBright = new(0.92f, 0.22f, 1.25f);
@@ -78,6 +79,7 @@ public class NaughtSlashVisual : WeepProjectile
     )
     {
         Projectile.Center = center;
+        domainRed = NaughtDomainAttackVisuals.Capture(Projectile.owner, center);
         Projectile.rotation = angle;
         FlipDirection = direction;
         SlashRadius = radius;
@@ -150,7 +152,7 @@ public class NaughtSlashVisual : WeepProjectile
     internal override void WriteState(BinaryWriter writer)
     {
         parentRef.Write(writer);
-        writer.Write((byte)((AnchorToOwner ? 1 : 0) | (VisualOnly ? 2 : 0)));
+        writer.Write((byte)((AnchorToOwner ? 1 : 0) | (VisualOnly ? 2 : 0) | (domainRed ? 4 : 0)));
         writer.Write((ushort)MaxTime);
         writer.Write(SlashRadius);
         writer.Write(SlashSpan);
@@ -165,7 +167,7 @@ public class NaughtSlashVisual : WeepProjectile
         float span = reader.ReadSingle();
         if (
             !accepted
-            || flags > 3
+            || flags > 7
             || lifetime == 0
             || !float.IsFinite(radius)
             || radius <= 0f
@@ -177,6 +179,7 @@ public class NaughtSlashVisual : WeepProjectile
         parentRef = parent;
         AnchorToOwner = (flags & 1) != 0;
         VisualOnly = (flags & 2) != 0;
+        domainRed = (flags & 4) != 0;
         MaxTime = lifetime;
         SlashRadius = radius;
         SlashSpan = span;
@@ -228,10 +231,10 @@ public class NaughtSlashVisual : WeepProjectile
             BrushInk = 0.20f,
             DryBrush = 0.30f,
             SplitTail = 0.40f,
-            ColCore = ColHot,
-            ColMid = ColBright,
-            ColDeep = ColDeep,
-            ColEdge = ColDark,
+            ColCore = domainRed ? NaughtDomainAttackTuning.Hot : ColHot,
+            ColMid = domainRed ? NaughtDomainAttackTuning.Bright : ColBright,
+            ColDeep = domainRed ? NaughtDomainAttackTuning.Deep : ColDeep,
+            ColEdge = domainRed ? NaughtDomainAttackTuning.Dark : ColDark,
         };
     }
 

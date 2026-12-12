@@ -75,7 +75,7 @@ public partial class NaughtDash
                     ? activeClones[^1].CycleId
                     : clone.SpawnSequence;
             clone.PoseVariant = (byte)(dashChargeIndex % 3);
-            clone.CapturePose(naughtPlayer.Player);
+            clone.CapturePose(naughtPlayer.Player, domainRed);
         }
     }
 

@@ -28,6 +28,7 @@
 - **Player/Naught water:** [NaughtWaterReflectionSystem.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/Visuals/NaughtWaterReflectionSystem.cs) owns selective capture, surface tracking and water composition.
 - **Trails/sheath:** `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer}.cs` consumes afterimage and sheath presentation parameters.
 - **Slash profiles:** `Common/Visuals/{NaughtSlashArcRenderer*,NaughtSlashRenderSystem}.cs`; `NaughtSlashArcRenderer.Presets.cs` locates arc profile construction.
+- **Domain attacks:** `Common/NaughtDomainAttackTuning.cs` owns crimson palette and brief finale tuning; `Common/Visuals/NaughtDomainAttackVisuals.cs` samples owner fields. Projectile payloads retain stage choices; purple domain reaction removed.
 - **Octobolt visuals:** `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*}.cs`; `OctoboltVfxRenderer.Slash.cs` owns slash geometry.
 - **Ultimate geometry:** `Common/Visuals/{Ult*3D,UltPlayerPose,Ult3DProjection,Ult3DRenderHandle*}.cs` locates projection, geometry types and rendering consumers.
 - **Ultimate render splits:** `Common/Visuals/Ult3DRenderHandle.{Sheath,SeamsAndGleams}.cs` isolates sheath/hilt layers and seam/gleam geometry.
@@ -35,7 +36,7 @@
 - **Dismember splits:** `Common/Visuals/Dismember/NihilityDismember{.Targets,DrawHook}.cs` isolates target queries and draw-hook lifecycle.
 - **Combo/dash/clone:** `Content/Projectiles/Naught{HeldSwing*,Slash*,Dash*,Clone*,CycleSlash*,ExWave}.cs` consumes swing, dash, clone and collector parameters.
 - **Clone splits:** `Content/Projectiles/NaughtClone.{AI,Expiry,PoseVisuals,UpgradeVisuals}.cs` isolates phases, expiry and visual feedback.
-- **Combo splits:** `Content/Projectiles/{NaughtDash.Clones,NaughtHeldSwing.Events,NaughtCycleSlash.CollectorVisuals}.cs` isolates clone placement, event dispatch and collector visuals.
+- **Combo splits:** `Content/Projectiles/{NaughtDash.Clones,NaughtHeldSwing.Events,NaughtCycleSlash.Initialization,NaughtCycleSlash.CollectorVisuals}.cs` isolates clone placement, event dispatch, collector setup and visuals.
 - **Cross-Rift:** `Content/Projectiles/OctoboltCrossRift*.cs` consumes rift/shard tuning; `Content/Projectiles/OctoboltCrossRift.{Ambient,Combat,Lightning,ShardMotion}.cs` isolates those responsibilities.
 - **Ultimate:** `Content/Projectiles/SlashedDreamUltimate*.cs` consumes choreography, damage, camera and pose tuning.
 - **Ultimate phase splits:** `Content/Projectiles/SlashedDreamUltimate.{Rainblade1Phases,Rainblade2Phases,Rainblade3Phases,StygianResurgePhases}.cs` isolates phase orchestration.

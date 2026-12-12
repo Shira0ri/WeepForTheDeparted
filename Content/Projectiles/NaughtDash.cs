@@ -11,6 +11,7 @@ using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Projectiles.Charms;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -27,6 +28,7 @@ public partial class NaughtDash : WeepProjectile
     private Vector2 targetPos;
     private Vector2 dashDir;
     private bool initialized;
+    private bool domainRed;
     private bool fleetingStepTriggeredThisDash;
     private int dashChargeIndex;
     private readonly HashSet<int> hitNPCs = new();
@@ -50,7 +52,7 @@ public partial class NaughtDash : WeepProjectile
         writer.WriteVector(startPos);
         writer.WriteVector(targetPos);
         writer.Write((byte)Math.Clamp(DashDuration - Projectile.timeLeft, 0, DashDuration));
-        writer.Write((byte)(fleetingStepTriggeredThisDash ? 1 : 0));
+        writer.Write((byte)((fleetingStepTriggeredThisDash ? 1 : 0) | (domainRed ? 2 : 0)));
         writer.Write((byte)Math.Clamp(dashChargeIndex, 0, 10));
     }
 
@@ -61,13 +63,14 @@ public partial class NaughtDash : WeepProjectile
         byte elapsed = reader.ReadByte(),
             flags = reader.ReadByte(),
             chargeIdx = reader.ReadByte();
-        if (!accepted || elapsed > DashDuration || flags > 1 || chargeIdx > 10)
+        if (!accepted || elapsed > DashDuration || flags > 3 || chargeIdx > 10)
             return;
 
         startPos = start;
         targetPos = end;
         dashDir = (end - start).SafeNormalize(Projectile.velocity.SafeNormalize(Vector2.UnitX));
-        fleetingStepTriggeredThisDash = flags == 1;
+        fleetingStepTriggeredThisDash = (flags & 1) != 0;
+        domainRed = (flags & 2) != 0;
         dashChargeIndex = chargeIdx;
         initialized = true;
         if (Owner is { } owner && owner.whoAmI == Main.myPlayer)
@@ -164,7 +167,7 @@ public partial class NaughtDash : WeepProjectile
                 Projectile.owner,
                 Owner.MountedCenter,
                 sparkVel,
-                sCol,
+                NaughtDomainAttackVisuals.Tint(sCol, domainRed),
                 0.85f
             );
         }

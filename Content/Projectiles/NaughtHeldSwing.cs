@@ -22,6 +22,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         public NaughtSlashArcDef Def;
         public float BirthAge;
         public int Beat;
+        public bool DomainRed;
         public float Aim;
         public int Facing;
         public float ReachPx;
@@ -58,6 +59,7 @@ public partial class NaughtHeldSwing : WeepProjectile
     private ushort lastReceivedBeatSerial;
     private bool receivedBeat;
     private bool beatInitialized;
+    private bool beatDomainRed;
     private bool flashStepCancelled;
 
     private float BeatDuration => IsFinisher ? 20f : 14f;
@@ -123,6 +125,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         writer.Write(speedMult);
         writer.Write(beatAimAngle);
         writer.Write(currentReachPx);
+        writer.Write((byte)(beatDomainRed ? 1 : 0));
     }
 
     internal override void ReadState(BinaryReader reader, bool accepted)
@@ -134,10 +137,12 @@ public partial class NaughtHeldSwing : WeepProjectile
         float speed = reader.ReadSingle();
         float aim = reader.ReadSingle();
         float reachPx = reader.ReadSingle();
+        byte red = reader.ReadByte();
 
         if (
             !accepted
             || beat > 3
+            || red > 1
             || facing is not (-1 or 1)
             || !float.IsFinite(elapsed)
             || elapsed < 0f
@@ -154,6 +159,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         speedMult = speed;
         beatAimAngle = aim;
         currentReachPx = reachPx;
+        beatDomainRed = red != 0;
 
         if (Owner != null)
             Projectile.scale = (IsFinisher ? 1.30f : 1.10f) * NaughtPlayer.OdachiReachMultiplier;

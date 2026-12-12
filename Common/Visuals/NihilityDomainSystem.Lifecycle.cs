@@ -80,7 +80,6 @@ public partial class NihilityDomainSystem : ModSystem
             if (projectile.ModProjectile is SlashedDreamUltimate ultimate)
                 ultimate.StopUltMusic();
         DeactivateDomain();
-        ResetPurpleResonance();
         UpdateDomainFilter(0f);
         NegativeFlash = AnomalyPulse = MusicSilenceFactor = 0f;
         visibleCaster = -1;
@@ -253,7 +252,6 @@ public partial class NihilityDomainSystem : ModSystem
             return;
 
         ApplySpectatorField();
-        UpdatePurpleResonance();
         UpdateMusicAndFlashes();
 
         float filterOpacity = (IsDomainActive || DomainClosingActive) ? DomainIntensity : 0f;

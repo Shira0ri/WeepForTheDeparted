@@ -25,7 +25,11 @@ public partial class NaughtHeldSwing : WeepProjectile
         float seed = (beat * 0.191f + ComboAge * 0.037f) % 1f;
         return new ActiveSlash
         {
-            Def = NaughtSlashArcRenderer.BuildBeatDef(beat, aim, facing, reachPx, seed),
+            Def = NaughtDomainAttackVisuals.Tint(
+                NaughtSlashArcRenderer.BuildBeatDef(beat, aim, facing, reachPx, seed),
+                beatDomainRed
+            ),
+            DomainRed = beatDomainRed,
             BirthAge = birthAge,
             Beat = beat,
             Aim = aim,
@@ -67,6 +71,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         Projectile.scale = beatScale;
         currentReachPx = reach * (IsFinisher ? 1.30f : 1.10f);
 
+        beatDomainRed = NaughtDomainAttackVisuals.Capture(Projectile.owner, Owner.MountedCenter);
         beatSerial++;
         beatElapsed = 0f;
         PushActiveSlash(
@@ -122,7 +127,11 @@ public partial class NaughtHeldSwing : WeepProjectile
         {
             waveProj.CritChance = naughtPlayer.GetNaughtCritChance();
             if (waveProj.ModProjectile is NaughtExWave exWave)
+            {
                 exWave.SharedBeatHits = slash.HitTargets;
+                exWave.DomainRed = slash.DomainRed;
+                waveProj.netUpdate = true;
+            }
         }
     }
 
@@ -233,7 +242,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         bool finisher = a.Beat == 3;
         if (!Main.dedServ)
         {
-            SpawnHitParticles(Projectile.owner, target, finisher);
+            SpawnHitParticles(Projectile.owner, target, finisher, a.DomainRed);
 
             if (ActiveSlashes.Count > 0 && a == ActiveSlashes[^1])
             {
@@ -244,13 +253,16 @@ public partial class NaughtHeldSwing : WeepProjectile
         }
     }
 
-    private static void SpawnHitParticles(int owner, NPC target, bool finisher)
+    private static void SpawnHitParticles(int owner, NPC target, bool finisher, bool domainRed)
     {
         int sparkCount = finisher ? 16 : 8;
         for (int i = 0; i < sparkCount; i++)
         {
             Vector2 velocity = Main.rand.NextVector2Circular(6f, 6f);
-            Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+            Color sCol = NaughtDomainAttackVisuals.Tint(
+                Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60),
+                domainRed
+            );
             WeepParticles.SpawnNaught<VoidSparkPrt>(
                 owner,
                 target.Center,

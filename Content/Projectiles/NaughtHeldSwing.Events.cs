@@ -85,7 +85,10 @@ public partial class NaughtHeldSwing
             Vector2 tangent = (sparkPos - center)
                 .SafeNormalize(Vector2.UnitX)
                 .RotatedBy(dirSign * MathHelper.PiOver2);
-            Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+            Color sCol = NaughtDomainAttackVisuals.Tint(
+                Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60),
+                a.DomainRed
+            );
             WeepParticles.SpawnNaught<VoidSparkPrt>(
                 owner,
                 sparkPos,

@@ -6,6 +6,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -62,6 +63,7 @@ public partial class NaughtClone : WeepProjectile
     internal bool AwaitingChainEnd;
     internal bool IsBeingCollected;
     internal byte PoseVariant;
+    internal bool DomainRed;
 
     private int collectionPulseTimer;
     private int collectPopTimer;
@@ -117,10 +119,12 @@ public partial class NaughtClone : WeepProjectile
 
     public override bool ShouldUpdatePosition() => false;
 
-    public void CapturePose(Player player)
+    public void CapturePose(Player player, bool domainRed = false)
     {
         ArgumentNullException.ThrowIfNull(player);
         poseCaptured = true;
+        DomainRed = domainRed;
+        Projectile.netUpdate = true;
         snapshotDrawOffset = player.position - Projectile.position;
         snapshotDirection = player.direction >= 0 ? 1 : -1;
         snapshotGravDir = player.gravDir >= 0f ? 1f : -1f;
@@ -203,7 +207,7 @@ public partial class NaughtClone : WeepProjectile
                 Projectile.owner,
                 Projectile.Center,
                 vel,
-                col,
+                NaughtDomainAttackVisuals.Tint(col, DomainRed),
                 0.85f
             );
         }

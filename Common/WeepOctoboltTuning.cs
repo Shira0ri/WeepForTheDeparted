@@ -60,7 +60,7 @@ internal static class WeepOctoboltTuning
     public const int CollectorSpinRingDuration = 20;
     public const float CollectorWaypointOvershootPx = 42f;
 
-    // Phase D: Boss-Scale Shattered Cross-Rift Finale, Floating Portal Shards & Domain Resonance
+    // Phase D: Boss-Scale Shattered Cross-Rift Finale & Floating Portal Shards
     public const int RiftImpactTicks = 6;
     public const int RiftPortalStartTick = 5;
     public const int RiftRipOpenEndTick = 18;
@@ -74,9 +74,6 @@ internal static class WeepOctoboltTuning
     public const int RiftVignetteTicks = 5;
     public const float RiftVignetteMaxAlpha = 0.44f;
     public const float RiftDomainFadeRate = 0.14f;
-    public const float RiftResonanceExpandTicks = 22f;
-    public const float RiftResonanceCloseTicks = 24f;
-    public const float RiftResonanceMaxRadius = 2600f;
     public static readonly float[] RiftVisualHalfSizes = [260f, 330f, 410f];
     public static readonly int[] RiftShardCounts = [10, 13, 16];
     public static readonly int[] RiftShardArcCounts = [2, 3, 4];

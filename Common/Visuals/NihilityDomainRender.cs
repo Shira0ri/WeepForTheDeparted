@@ -38,16 +38,6 @@ public static class NihilityDomainRender
             matrix
         );
 
-        float resIntensity = NihilityDomainSystem.ResonanceIntensity;
-        bool resWaveActive = resIntensity > 0.005f && NihilityDomainSystem.ResonanceWaveActive;
-        var (resUV, resRadiusNorm) = NihilityDomainSystem.ProjectResonanceMask(
-            NihilityDomainSystem.ResonanceOrigin,
-            NihilityDomainSystem.ResonanceWaveRadius,
-            Main.screenPosition,
-            screenSize,
-            matrix
-        );
-
         DrawDomainVoidLayer(
             spriteBatch,
             screenSize,
@@ -55,11 +45,7 @@ public static class NihilityDomainRender
             NihilityDomainSystem.DomainIntensity,
             revealUV,
             revealRadiusNorm,
-            revealActive,
-            resIntensity,
-            resUV,
-            resRadiusNorm,
-            resWaveActive
+            revealActive
         );
     }
 
@@ -90,11 +76,7 @@ public static class NihilityDomainRender
             NihilityDomainSystem.WorldDarkenAmount,
             ultUV,
             ultRadiusNorm,
-            ultWaveActive,
-            0f,
-            Vector2.Zero,
-            0f,
-            false
+            ultWaveActive
         );
     }
 
@@ -105,11 +87,7 @@ public static class NihilityDomainRender
         float opacity,
         Vector2 rippleCenter,
         float rippleRadius,
-        bool rippleActive,
-        float purpleResonance,
-        Vector2 resWaveCenter,
-        float resWaveRadius,
-        bool resWaveActive
+        bool rippleActive
     )
     {
         var audience = AudienceMask(Main.screenPosition, screenSize, matrix);
@@ -130,11 +108,7 @@ public static class NihilityDomainRender
             rippleCenter,
             rippleRadius,
             rippleActive,
-            audience,
-            purpleResonance,
-            resWaveCenter,
-            resWaveRadius,
-            resWaveActive
+            audience
         );
         spriteBatch.End();
 
@@ -154,11 +128,7 @@ public static class NihilityDomainRender
             rippleCenter,
             rippleRadius,
             rippleActive,
-            audience,
-            purpleResonance,
-            resWaveCenter,
-            resWaveRadius,
-            resWaveActive
+            audience
         );
         spriteBatch.End();
     }
@@ -185,11 +155,7 @@ public static class NihilityDomainRender
         Vector2 rippleCenter,
         float rippleRadius,
         bool rippleActive,
-        (Vector2 Center, float Radius)? audience,
-        float purpleResonance,
-        Vector2 resWaveCenter,
-        float resWaveRadius,
-        bool resWaveActive
+        (Vector2 Center, float Radius)? audience
     )
     {
         Effect? shader = ShaderLoader.BlackHoleSkyShader;
@@ -227,10 +193,8 @@ public static class NihilityDomainRender
         shader.Parameters["uRippleCenter"]?.SetValue(rippleCenter);
         shader.Parameters["uRippleRadius"]?.SetValue(rippleRadius);
         shader.Parameters["uRippleActive"]?.SetValue(rippleActive ? 1.0f : 0.0f);
-        shader.Parameters["uPurpleResonance"]?.SetValue(purpleResonance);
-        shader.Parameters["uResWaveCenter"]?.SetValue(resWaveCenter);
-        shader.Parameters["uResWaveRadius"]?.SetValue(resWaveRadius);
-        shader.Parameters["uResWaveActive"]?.SetValue(resWaveActive ? 1.0f : 0.0f);
+        shader.Parameters["uPurpleResonance"]?.SetValue(0f);
+        shader.Parameters["uResWaveActive"]?.SetValue(0f);
 
         shader.CurrentTechnique.Passes[0].Apply();
         Texture2D canvas = noiseTex ?? TextureAssets.MagicPixel.Value;

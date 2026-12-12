@@ -31,6 +31,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         public bool FlipVertical;
         public int TicksLeft;
         public float Intensity;
+        public bool DomainRed;
     }
 
     private readonly SmearSlice[] smearRing = new SmearSlice[RingCapacity];
@@ -98,6 +99,7 @@ public partial class NaughtHeldSwing : WeepProjectile
             DrawScale = bladeScale * DepthScaleFactor(bladeDepth),
             FlipVertical = bladeFlipVertically,
             TicksLeft = SmearTicks,
+            DomainRed = bladeDomainRed,
             Intensity = MathHelper.Clamp((absDelta - 0.06f) / 0.42f, 0f, 1f) * bladeOpacity,
         };
         ringCursor = (ringCursor + 1) % RingCapacity;
@@ -187,7 +189,9 @@ public partial class NaughtHeldSwing : WeepProjectile
 
         if (IsFinisher && bladeInBurst)
         {
-            Color edgeBloom = new Color(210, 60, 255, 0) * (0.45f * layerWeight);
+            Color edgeBloom =
+                NaughtDomainAttackVisuals.Tint(new Color(210, 60, 255, 0), bladeDomainRed)
+                * (0.45f * layerWeight);
             DrawPinnedBlade(sb, tex, bladeRotation, scale * 1.04f, edgeBloom, bladeFlipVertically);
         }
     }
@@ -208,7 +212,10 @@ public partial class NaughtHeldSwing : WeepProjectile
                 MaxSlicesPerFrame
             );
             float trimTail = ageT * 0.65f;
-            var tint = Color.Lerp(new Color(195, 50, 255, 0), new Color(240, 35, 110, 0), ageT);
+            var tint = NaughtDomainAttackVisuals.Tint(
+                Color.Lerp(new Color(195, 50, 255, 0), new Color(240, 35, 110, 0), ageT),
+                slice.DomainRed
+            );
 
             for (int k = 0; k < steps; k++)
             {

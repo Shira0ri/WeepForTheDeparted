@@ -66,6 +66,8 @@ public partial class OctoboltCrossRift
 
     internal void DrawPortalBackground(ref OctoboltVfxRenderer.PassScope scope)
     {
+        if (domainRed || !domainVisualReady)
+            return;
         float portalFactor = PortalBackgroundFactor;
         if (
             portalFactor <= 0.01f
@@ -104,6 +106,12 @@ public partial class OctoboltCrossRift
         if (!IsAnyVisualVisible)
             return;
 
+        if (domainRed)
+        {
+            DrawDomainFinale(ref scope);
+            return;
+        }
+        scope.DomainRed = false;
         float visualHalf = VisualHalfSize;
 
         DrawImpactFrame(ref scope, visualHalf);

@@ -24,6 +24,7 @@ public partial class NaughtHeldSwing : WeepProjectile
     private bool bladeFlipVertically;
     private bool bladePoseInitialized;
     private bool bladeInBurst;
+    private bool bladeDomainRed;
     private bool bladeLanding;
     private float bladeSpeedFade;
     private float bladeScale = 1f;
@@ -111,6 +112,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         }
 
         ActiveSlash active = ActiveSlashes[^1];
+        bladeDomainRed = active.DomainRed;
         float localTick = MathF.Max(0f, ComboAge - active.BirthAge);
         bladeFacing = active.Facing;
         bladeOpacity = 1f;

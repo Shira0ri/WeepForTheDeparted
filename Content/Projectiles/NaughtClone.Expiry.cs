@@ -3,6 +3,7 @@ using Terraria;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -41,7 +42,7 @@ public partial class NaughtClone
                     Projectile.owner,
                     Projectile.Center,
                     vel,
-                    col,
+                    NaughtDomainAttackVisuals.Tint(col, DomainRed),
                     0.72f
                 );
             }
@@ -92,7 +93,7 @@ public partial class NaughtClone
                     Color.White,
                     0.72f
                 )
-                ?.Configure(20, burstTint);
+                ?.Configure(20, NaughtDomainAttackVisuals.Tint(burstTint, DomainRed));
         }
 
         // Ethereal Octobolt violet dispersion sparks (keep crimson petals strictly for SyncDissipating)
@@ -110,7 +111,7 @@ public partial class NaughtClone
                 Projectile.owner,
                 Projectile.Center,
                 vel,
-                col,
+                NaughtDomainAttackVisuals.Tint(col, DomainRed),
                 hasCrucible ? 0.95f : 0.85f
             );
         }

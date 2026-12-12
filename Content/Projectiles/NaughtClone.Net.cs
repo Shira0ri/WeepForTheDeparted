@@ -45,6 +45,7 @@ public partial class NaughtClone
         writer.Write((byte)MarionetteTetherNPCs.Count);
         foreach (int slot in MarionetteTetherNPCs)
             WeepNpcRef.Of(slot).Write(writer);
+        writer.Write((byte)(DomainRed ? 1 : 0));
     }
 
     internal override void ReadState(BinaryReader reader, bool accepted)
@@ -69,10 +70,12 @@ public partial class NaughtClone
             target = reader.ReadFiniteVector();
         // Preserve wire consumption and the existing tether mutation even for rejected state.
         ReadReplicaTethers(reader);
+        byte red = reader.ReadByte();
         if (
             !accepted
             || age < 0
             || flags > 127
+            || red > 1
             || facing is not (-1 or 1)
             || gravity is not (-1 or 1)
             || !float.IsFinite(rotation)
@@ -86,6 +89,7 @@ public partial class NaughtClone
         CycleId = cycle;
         Age = age;
         PoseVariant = poseVar;
+        DomainRed = red != 0;
         if (pulseSeq != collectionPulseSeq)
         {
             collectionPulseSeq = pulseSeq;

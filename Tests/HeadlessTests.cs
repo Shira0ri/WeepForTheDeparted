@@ -33,6 +33,8 @@ public static partial class HeadlessTests
         Run(nameof(DomainStarSystem.RunAuthoredStarTests), DomainStarSystem.RunAuthoredStarTests);
         Run(nameof(DomainStarSystem.RunStarLensingTests), DomainStarSystem.RunStarLensingTests);
         Run(nameof(NaughtReflectionTests.Run), NaughtReflectionTests.Run);
+        Run(nameof(NaughtDomainAttackVisualTests.Run), NaughtDomainAttackVisualTests.Run);
+        Run(nameof(DomainNet.RunAttackVisualSnapshotTests), DomainNet.RunAttackVisualSnapshotTests);
         Run(
             nameof(NihilityDomainSystem.RunActiveDomainAdmissionTests),
             NihilityDomainSystem.RunActiveDomainAdmissionTests
@@ -43,6 +45,7 @@ public static partial class HeadlessTests
             nameof(CasterProjectile.RunCasterContractTests),
             CasterProjectile.RunCasterContractTests
         );
+        Run(nameof(DomainAttackPayloadTests.Run), DomainAttackPayloadTests.Run);
         Run(
             nameof(SlashedDreamUltimate.RunMissingOwnerRetirementTests),
             SlashedDreamUltimate.RunMissingOwnerRetirementTests

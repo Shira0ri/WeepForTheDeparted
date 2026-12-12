@@ -19,6 +19,7 @@ public class NaughtDashTrail : WeepProjectile
     private Vector2 endPos;
     private byte chargeIndex;
     private bool initialized;
+    private bool domainRed;
 
     public override void SetDefaults()
     {
@@ -32,11 +33,12 @@ public class NaughtDashTrail : WeepProjectile
         Projectile.timeLeft = TrailLifetime;
     }
 
-    public void InitTrail(Vector2 start, Vector2 end, byte charge = 0)
+    public void InitTrail(Vector2 start, Vector2 end, byte charge = 0, bool red = false)
     {
         startPos = start;
         endPos = end;
         chargeIndex = (byte)(charge % 3);
+        domainRed = red;
         Projectile.Center = (start + end) * 0.5f;
         initialized = true;
     }
@@ -46,6 +48,7 @@ public class NaughtDashTrail : WeepProjectile
         writer.WriteVector(startPos);
         writer.WriteVector(endPos);
         writer.Write(chargeIndex);
+        writer.Write((byte)(domainRed ? 1 : 0));
     }
 
     internal override void ReadState(BinaryReader reader, bool accepted)
@@ -53,8 +56,9 @@ public class NaughtDashTrail : WeepProjectile
         Vector2 start = reader.ReadFiniteVector(),
             end = reader.ReadFiniteVector();
         byte charge = reader.ReadByte();
-        if (accepted && charge <= 2)
-            InitTrail(start, end, charge);
+        byte red = reader.ReadByte();
+        if (accepted && charge <= 2 && red <= 1)
+            InitTrail(start, end, charge, red != 0);
     }
 
     public override void AI()
@@ -69,7 +73,13 @@ public class NaughtDashTrail : WeepProjectile
             Color col = Main.rand.NextBool()
                 ? WeepOctoboltTuning.ElectricViolet
                 : WeepOctoboltTuning.HotLavender;
-            WeepParticles.SpawnNaught<VoidSparkPrt>(Projectile.owner, p, vel, col, 0.70f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Projectile.owner,
+                p,
+                vel,
+                NaughtDomainAttackVisuals.Tint(col, domainRed),
+                0.70f
+            );
         }
     }
 
@@ -96,6 +106,7 @@ public class NaughtDashTrail : WeepProjectile
         float echoSign = chargeIndex == 1 ? -1f : 1f;
 
         var scope = OctoboltVfxRenderer.PassScope.Begin();
+        scope.DomainRed = domainRed;
         if (!scope.IsValid)
             return false;
 

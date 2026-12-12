@@ -102,19 +102,8 @@ public sealed partial class NaughtWaterReflectionSystem
         shader.Parameters["uRippleActive"]?.SetValue(revealActive ? 1f : 0f);
         shader.Parameters["uRippleCenter"]?.SetValue(revealCenter);
         shader.Parameters["uRippleRadius"]?.SetValue(revealRadius);
-        var (resCenter, resRadius) = NihilityDomainSystem.ProjectResonanceMask(
-            NihilityDomainSystem.ResonanceOrigin,
-            NihilityDomainSystem.ResonanceWaveRadius,
-            Main.screenPosition,
-            size,
-            matrix
-        );
-        shader.Parameters["uPurpleResonance"]?.SetValue(NihilityDomainSystem.ResonanceIntensity);
-        shader
-            .Parameters["uResWaveActive"]
-            ?.SetValue(NihilityDomainSystem.ResonanceWaveActive ? 1f : 0f);
-        shader.Parameters["uResWaveCenter"]?.SetValue(resCenter);
-        shader.Parameters["uResWaveRadius"]?.SetValue(resRadius);
+        shader.Parameters["uPurpleResonance"]?.SetValue(0f);
+        shader.Parameters["uResWaveActive"]?.SetValue(0f);
         bool audienceActive = Main.netMode == NetmodeID.MultiplayerClient;
         var (audienceCenter, audienceRadius) = NihilityDomainSystem.ProjectMask(
             NihilityDomainSystem.DomainRevealOrigin,

@@ -22,6 +22,7 @@ public partial class NaughtCycleSlash
         writer.Write(strikeTick);
         writer.Write(poseVariant);
         writer.Write(seed);
+        writer.Write((byte)(domainRed ? 1 : 0));
     }
 
     internal override void ReadState(BinaryReader reader, bool accepted)
@@ -39,6 +40,7 @@ public partial class NaughtCycleSlash
         byte strike = reader.ReadByte();
         byte pose = reader.ReadByte();
         float suppliedSeed = reader.ReadSingle();
+        byte red = reader.ReadByte();
 
         if (
             !accepted
@@ -50,6 +52,7 @@ public partial class NaughtCycleSlash
             || strike < 1
             || strike > travel
             || pose > 2
+            || red > 1
             || !float.IsFinite(suppliedSeed)
         )
             return;
@@ -67,6 +70,7 @@ public partial class NaughtCycleSlash
         strikeTick = strike;
         poseVariant = pose;
         seed = suppliedSeed;
+        domainRed = red != 0;
         initialized = true;
         Projectile.Center = anchor;
         Projectile.timeLeft = Math.Max(1, linger - elapsed + 2);

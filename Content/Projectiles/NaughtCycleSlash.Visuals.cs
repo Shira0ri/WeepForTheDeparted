@@ -73,7 +73,7 @@ public partial class NaughtCycleSlash
                 Projectile.owner,
                 pos,
                 vel,
-                col,
+                NaughtDomainAttackVisuals.Tint(col, domainRed),
                 Main.rand.NextFloat(0.62f, 0.85f)
             );
         }
@@ -99,6 +99,7 @@ public partial class NaughtCycleSlash
     private void DrawRazorAndSpinEffects(Vector2 wStart, Vector2 wMid, Vector2 wEnd)
     {
         var scope = OctoboltVfxRenderer.PassScope.Begin();
+        scope.DomainRed = domainRed;
         if (!scope.IsValid)
             return;
 
@@ -263,7 +264,13 @@ public partial class NaughtCycleSlash
                 cutDir * Main.rand.NextFloat(3.5f, 7.5f) * (i % 2 == 0 ? 1f : -1f)
                 + Main.rand.NextVector2Circular(2f, 2f);
             Color col = i < 2 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-            WeepParticles.SpawnNaught<VoidSparkPrt>(Projectile.owner, hitPos, vel, col, 0.88f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Projectile.owner,
+                hitPos,
+                vel,
+                NaughtDomainAttackVisuals.Tint(col, domainRed),
+                0.88f
+            );
         }
     }
 }

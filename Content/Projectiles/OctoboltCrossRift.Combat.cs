@@ -96,6 +96,12 @@ public partial class OctoboltCrossRift
                 localNaught.TriggerOctoboltImpactVignette();
         }
 
+        if (domainRed)
+        {
+            SpawnDomainFinaleSparks();
+            return;
+        }
+
         int sparkCount = 16 + tier * 8;
         for (int i = 0; i < sparkCount; i++)
         {

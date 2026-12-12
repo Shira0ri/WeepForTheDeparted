@@ -285,9 +285,16 @@ internal static partial class OctoboltVfxRenderer
             fx.Parameters["uThick"]?.SetValue(thick);
             fx.Parameters["uFlip"]?.SetValue(flip);
             fx.Parameters["uEllipseY"]?.SetValue(ellipseY);
-            fx.Parameters["uColHot"]?.SetValue(WeepOctoboltTuning.ColHotVec);
-            fx.Parameters["uColBright"]?.SetValue(WeepOctoboltTuning.ColBrightVec);
-            fx.Parameters["uColDeep"]?.SetValue(WeepOctoboltTuning.ColDeepVec);
+            fx.Parameters["uColHot"]
+                ?.SetValue(DomainRed ? NaughtDomainAttackTuning.Hot : WeepOctoboltTuning.ColHotVec);
+            fx.Parameters["uColBright"]
+                ?.SetValue(
+                    DomainRed ? NaughtDomainAttackTuning.Bright : WeepOctoboltTuning.ColBrightVec
+                );
+            fx.Parameters["uColDeep"]
+                ?.SetValue(
+                    DomainRed ? NaughtDomainAttackTuning.Deep : WeepOctoboltTuning.ColDeepVec
+                );
             fx.Parameters["uNoiseTex"]?.SetValue(noise);
         }
 

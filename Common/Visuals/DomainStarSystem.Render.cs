@@ -15,11 +15,7 @@ public static partial class DomainStarSystem
         Vector2? rippleCenter = null,
         float rippleRadius = 0f,
         bool rippleActive = false,
-        (Vector2 Center, float Radius)? audience = null,
-        float purpleResonance = 0f,
-        Vector2? resWaveCenter = null,
-        float resWaveRadius = 0f,
-        bool resWaveActive = false
+        (Vector2 Center, float Radius)? audience = null
     )
     {
         if (Main.dedServ || domainOpacity <= 0.01f)
@@ -40,11 +36,7 @@ public static partial class DomainStarSystem
             rippleCenter,
             rippleRadius,
             rippleActive,
-            audience,
-            purpleResonance,
-            resWaveCenter,
-            resWaveRadius,
-            resWaveActive
+            audience
         );
     }
 
@@ -56,19 +48,12 @@ public static partial class DomainStarSystem
         Vector2? rippleCenter,
         float rippleRadius,
         bool rippleActive,
-        (Vector2 Center, float Radius)? audience,
-        float purpleResonance,
-        Vector2? resWaveCenter,
-        float resWaveRadius,
-        bool resWaveActive
+        (Vector2 Center, float Radius)? audience
     )
     {
         float horizonScreenY = HorizonY * screenSize.Y;
         float aspect = screenSize.X / screenSize.Y;
         Vector2 rCenter = rippleCenter ?? new Vector2(0.5f, 0.5f);
-        Vector2 resCenter = resWaveCenter ?? new Vector2(0.5f, 0.5f);
-        float resZeroFade = resWaveActive ? MathHelper.Clamp(resWaveRadius / 0.08f, 0f, 1f) : 1f;
-        var purpleStarTint = new Color(212, 162, 255);
 
         foreach (DomainStar star in stars)
         {
@@ -108,12 +93,6 @@ public static partial class DomainStarSystem
                 screenY,
                 size,
                 col,
-                purpleResonance,
-                resWaveActive,
-                resCenter,
-                resWaveRadius,
-                resZeroFade,
-                purpleStarTint * alpha,
                 lensing.Strength,
                 -lensing.Rotation
             );
@@ -172,35 +151,6 @@ public static partial class DomainStarSystem
         return !(alpha <= 0.01f);
     }
 
-    private static Color GetStarTint(
-        Color baseCol,
-        Vector2 reflectionUv,
-        float aspect,
-        float purpleResonance,
-        bool resWaveActive,
-        Vector2 resCenter,
-        float resWaveRadius,
-        float resZeroFade,
-        Color purpleStarTint
-    )
-    {
-        if (purpleResonance > 0.01f)
-        {
-            float resFactor = purpleResonance;
-            if (resWaveActive)
-            {
-                Vector2 resD = reflectionUv - resCenter;
-                resD.X *= aspect;
-                resFactor *=
-                    MathHelper.Clamp((resWaveRadius - resD.Length() + 0.03f) / 0.07f, 0f, 1f)
-                    * resZeroFade;
-            }
-            if (resFactor > 0.01f)
-                baseCol = Color.Lerp(baseCol, purpleStarTint, resFactor * 0.72f);
-        }
-        return baseCol;
-    }
-
     private static void DrawReflection(
         SpriteBatch sb,
         Texture2D pixel,
@@ -212,12 +162,6 @@ public static partial class DomainStarSystem
         float screenY,
         float size,
         Color col,
-        float purpleResonance,
-        bool resWaveActive,
-        Vector2 resCenter,
-        float resWaveRadius,
-        float resZeroFade,
-        Color purpleStarTint,
         float lensingStrength,
         float lensingRotation
     )
@@ -230,18 +174,7 @@ public static partial class DomainStarSystem
                 (float)Math.Sin(depth * 0.08f - Main.timeForVisualEffects * 0.06f) * 0.015f * depth;
             float refX = screenX + ripple;
 
-            Color refCol =
-                GetStarTint(
-                    col,
-                    new Vector2(refX, refY) / screenSize,
-                    aspect,
-                    purpleResonance,
-                    resWaveActive,
-                    resCenter,
-                    resWaveRadius,
-                    resZeroFade,
-                    purpleStarTint
-                ) * 0.42f;
+            Color refCol = col * 0.42f;
             if (WithinAudience(new Vector2(refX, refY) / screenSize, aspect, audience))
             {
                 DrawStarLensingGlow(

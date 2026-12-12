@@ -78,19 +78,7 @@ public class NihilityDomainShaderData : ScreenShaderData
         effect.Parameters["uRippleRadius"]?.SetValue(rippleRadiusNorm);
         effect.Parameters["uRippleActive"]?.SetValue(waveActive ? 1.0f : 0.0f);
 
-        float resIntensity = NihilityDomainSystem.ResonanceIntensity;
-        var (resUV, resRadiusNorm) = NihilityDomainSystem.ProjectResonanceMask(
-            NihilityDomainSystem.ResonanceOrigin,
-            NihilityDomainSystem.ResonanceWaveRadius,
-            Main.screenPosition,
-            screenSize,
-            matrix
-        );
-        effect.Parameters["uPurpleResonance"]?.SetValue(resIntensity);
-        effect.Parameters["uResWaveCenter"]?.SetValue(resUV);
-        effect.Parameters["uResWaveRadius"]?.SetValue(resRadiusNorm);
-        effect
-            .Parameters["uResWaveActive"]
-            ?.SetValue(NihilityDomainSystem.ResonanceWaveActive ? 1.0f : 0.0f);
+        effect.Parameters["uPurpleResonance"]?.SetValue(0f);
+        effect.Parameters["uResWaveActive"]?.SetValue(0f);
     }
 }

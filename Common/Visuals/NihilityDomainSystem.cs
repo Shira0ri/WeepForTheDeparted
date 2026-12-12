@@ -156,7 +156,6 @@ public partial class NihilityDomainSystem : ModSystem
         TimeStopFactor = 1f;
         TargetMusicSilence = 0f;
         ResetReflectionRipple();
-        ResetPurpleResonance();
 
         if (!Main.dedServ && skyRegistered)
             SkyManager.Instance.Deactivate(BlackHoleSky.Name);

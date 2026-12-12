@@ -5,6 +5,7 @@ using Terraria.ID;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -27,6 +28,9 @@ public partial class NaughtClone
         {
             CapturePose(Owner);
         }
+
+        if (!WeepNet.Authority && !poseCaptured)
+            return;
 
         Age++;
 
@@ -101,12 +105,21 @@ public partial class NaughtClone
             Color col = Main.rand.NextBool()
                 ? WeepOctoboltTuning.ElectricViolet
                 : WeepOctoboltTuning.HotLavender;
-            WeepParticles.SpawnNaught<VoidSparkPrt>(Projectile.owner, dustPos, vel, col, 0.65f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Projectile.owner,
+                dustPos,
+                vel,
+                NaughtDomainAttackVisuals.Tint(col, DomainRed),
+                0.65f
+            );
         }
 
         // Soft ethereal purple lighting
         if (!Main.dedServ)
-            Lighting.AddLight(Projectile.Center, new Vector3(0.25f, 0.08f, 0.35f));
+            Lighting.AddLight(
+                Projectile.Center,
+                DomainRed ? NaughtDomainAttackTuning.CloneLight : new Vector3(0.25f, 0.08f, 0.35f)
+            );
     }
 
     private void UpdateLifetimeAndTethers()

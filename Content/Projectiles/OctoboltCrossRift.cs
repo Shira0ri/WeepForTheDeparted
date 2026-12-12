@@ -17,8 +17,8 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 /// <summary>
 /// Boss-scale Octobolt Black-Hole Cross-Rift finale projectile:
-/// world-anchored at detonation, deals full finale damage to the primary target +
-/// Blast AoE splash on tick 1, then hangs suspended as a shattered purple Nihility rift.
+/// World-anchored primary/splash strike with a snapshotted crimson domain finish
+/// or the normal shattered purple rift.
 /// </summary>
 public partial class OctoboltCrossRift : WeepProjectile
 {
@@ -39,16 +39,20 @@ public partial class OctoboltCrossRift : WeepProjectile
     private float domainBlend;
     private bool domainBlendInitialized;
     private bool clientDetonated;
+    private bool domainVisualReady;
+    private bool domainRed;
 
-    internal int CurrentTimer => timer;
     internal float VisualHalfSize =>
         WeepOctoboltTuning.RiftVisualHalfSizes[Math.Clamp(tier - 1, 0, 2)];
-    internal float DomainBlend => domainBlend;
-    internal float PortalBackgroundFactor => 1f - domainBlend;
+    internal float PortalBackgroundFactor => domainRed ? 0f : 1f - domainBlend;
     internal bool IsAnyVisualVisible =>
-        initialized && timer > 0 && timer < WeepOctoboltTuning.RiftLifetime;
+        initialized && domainVisualReady && timer > 0 && timer < VisualLifetime;
+    internal int VisualLifetime =>
+        domainRed ? NaughtDomainAttackTuning.FinaleVisualTicks : WeepOctoboltTuning.RiftLifetime;
     internal bool IsPortalVisible =>
         initialized
+        && domainVisualReady
+        && !domainRed
         && timer >= WeepOctoboltTuning.RiftPortalStartTick
         && timer < WeepOctoboltTuning.RiftLifetime;
 
@@ -138,6 +142,7 @@ public partial class OctoboltCrossRift : WeepProjectile
         writer.Write(tiltAngle);
         writer.Write(seed);
         writer.Write((ushort)timer);
+        writer.Write((byte)((domainVisualReady ? 1 : 0) | (domainRed ? 2 : 0)));
     }
 
     internal override void ReadState(BinaryReader reader, bool accepted)
@@ -149,6 +154,7 @@ public partial class OctoboltCrossRift : WeepProjectile
         float tilt = reader.ReadSingle();
         float s = reader.ReadSingle();
         ushort elapsed = reader.ReadUInt16();
+        byte visual = reader.ReadByte();
 
         if (
             !accepted
@@ -160,6 +166,7 @@ public partial class OctoboltCrossRift : WeepProjectile
             || !float.IsFinite(tilt)
             || !float.IsFinite(s)
             || elapsed > WeepOctoboltTuning.RiftLifetime
+            || visual is not (0 or 1 or 3)
         )
             return;
 
@@ -170,6 +177,8 @@ public partial class OctoboltCrossRift : WeepProjectile
         tiltAngle = tilt;
         seed = s;
         timer = elapsed;
+        domainVisualReady = (visual & 1) != 0;
+        domainRed = (visual & 2) != 0;
         initialized = true;
         Projectile.timeLeft = Math.Max(1, WeepOctoboltTuning.RiftLifetime - elapsed + 2);
     }
@@ -194,8 +203,17 @@ public partial class OctoboltCrossRift : WeepProjectile
             );
         }
 
+        if (!WeepNet.Authority && !domainVisualReady)
+            return;
+
         // World-anchored at detonation point: never glue Projectile.Center to a moving NPC.
         timer++;
+        if (WeepNet.Authority && timer == 1)
+        {
+            domainRed = NaughtDomainAttackVisuals.Capture(Projectile.owner, Projectile.Center);
+            domainVisualReady = true;
+            Projectile.netUpdate = true;
+        }
 
         if (timer == 1)
             Detonate(targetRef.Resolve());
@@ -204,18 +222,23 @@ public partial class OctoboltCrossRift : WeepProjectile
 
         if (!Main.dedServ)
         {
-            UpdateDomainBlend();
-            UpdateAmbientLightAndEmbers();
+            if (domainRed)
+                UpdateDomainFinaleLight();
+            else
+            {
+                UpdatePartialDomainBlend();
+                UpdateAmbientLightAndEmbers();
+            }
         }
 
         if (timer >= WeepOctoboltTuning.RiftLifetime)
             Projectile.Kill();
     }
 
-    private void UpdateDomainBlend()
+    private void UpdatePartialDomainBlend()
     {
         bool inDomain =
-            NihilityDomainSystem.IsDomainActive
+            NihilityDomainSystem.IsPartialDomain
             && NihilityDomainSystem.DomainIntensity > 0.02f
             && NihilityDomainSystem.IsPositionInsideDomain(Projectile.Center);
         float targetBlend = inDomain
