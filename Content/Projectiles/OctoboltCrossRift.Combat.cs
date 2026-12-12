@@ -103,7 +103,8 @@ public partial class OctoboltCrossRift
             Vector2 vel = ang.ToRotationVector2() * Main.rand.NextFloat(6.0f, 15.5f);
             Color col =
                 i % 3 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-            WeepParticles.Spawn<VoidSparkPrt>(
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Projectile.owner,
                 Projectile.Center,
                 vel,
                 col,

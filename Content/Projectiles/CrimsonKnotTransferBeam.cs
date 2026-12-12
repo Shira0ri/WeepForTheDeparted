@@ -86,7 +86,7 @@ public class CrimsonKnotTransferBeam : ModProjectile
             Vector2 vel =
                 (targetPos - startPos).SafeNormalize(Vector2.UnitX) * Main.rand.NextFloat(3f, 7f);
             Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-            WeepParticles.Spawn<VoidSparkPrt>(particlePos, vel, col, 0.85f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(Projectile.owner, particlePos, vel, col, 0.85f);
         }
     }
 
@@ -134,7 +134,7 @@ public class CrimsonKnotTransferBeam : ModProjectile
                 SpriteSortMode.Deferred,
                 BlendState.Additive,
                 SamplerState.LinearClamp,
-                transform: Main.GameViewMatrix.TransformationMatrix
+                transform: WeepRenderScope.WorldTransform
             )
         )
         {

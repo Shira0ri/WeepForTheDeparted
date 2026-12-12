@@ -89,7 +89,8 @@ public class NaughtExWave : WeepProjectile
                 dir * Main.rand.NextFloat(1.5f, 4.0f) + Main.rand.NextVector2Circular(1f, 1f);
             if (Main.rand.NextBool(3))
             {
-                WeepParticles.Spawn<CrimsonPetalPrt>(
+                WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                    Projectile.owner,
                     pos,
                     vel * 0.7f,
                     new Color(245, 35, 70, 220),
@@ -99,7 +100,7 @@ public class NaughtExWave : WeepProjectile
             else
             {
                 Color col = Main.rand.NextBool() ? new Color(238, 26, 56) : new Color(185, 45, 255);
-                WeepParticles.Spawn<VoidSparkPrt>(pos, vel, col, 0.72f);
+                WeepParticles.SpawnNaught<VoidSparkPrt>(Projectile.owner, pos, vel, col, 0.72f);
             }
         }
 
@@ -162,7 +163,13 @@ public class NaughtExWave : WeepProjectile
             {
                 Vector2 vel = Main.rand.NextVector2Circular(4.5f, 4.5f);
                 Color col = i % 2 == 0 ? new Color(245, 35, 70) : new Color(185, 45, 255);
-                WeepParticles.Spawn<VoidSparkPrt>(target.Center, vel, col, 0.85f);
+                WeepParticles.SpawnNaught<VoidSparkPrt>(
+                    Projectile.owner,
+                    target.Center,
+                    vel,
+                    col,
+                    0.85f
+                );
             }
         }
     }

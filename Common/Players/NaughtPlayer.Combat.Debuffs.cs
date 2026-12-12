@@ -89,18 +89,19 @@ public partial class NaughtPlayer : ModPlayer
         if (after > before && !Main.dedServ)
         {
             anchorData.WitheredRiverApplyFlash = 1f;
-            SpawnWitheredRiverApplyBurst(target, before == 0);
+            SpawnWitheredRiverApplyBurst(Player.whoAmI, target, before == 0);
         }
     }
 
-    private static void SpawnWitheredRiverApplyBurst(NPC target, bool isFirstApply)
+    private static void SpawnWitheredRiverApplyBurst(int owner, NPC target, bool isFirstApply)
     {
         int sparkCount = isFirstApply ? 9 : 5;
         for (int i = 0; i < sparkCount; i++)
         {
             Vector2 vel = Main.rand.NextVector2Circular(4.2f, 4.2f) + new Vector2(0f, 0.8f);
             Color col = i % 3 == 0 ? new Color(215, 195, 200) : new Color(215, 32, 60);
-            WeepParticles.Spawn<VoidSparkPrt>(
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                owner,
                 target.Center,
                 vel,
                 col,
@@ -112,7 +113,8 @@ public partial class NaughtPlayer : ModPlayer
         for (int p = 0; p < petalCount; p++)
         {
             Vector2 pVel = Main.rand.NextVector2Circular(2.6f, 2.2f) + Vector2.UnitY * 0.9f;
-            WeepParticles.Spawn<CrimsonPetalPrt>(
+            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                owner,
                 target.Center,
                 pVel,
                 new Color(185, 32, 54, 215),

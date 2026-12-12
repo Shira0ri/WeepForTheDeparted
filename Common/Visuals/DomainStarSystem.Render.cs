@@ -88,17 +88,7 @@ public static partial class DomainStarSystem
             )
                 continue;
 
-            Color baseCol = GetStarTint(
-                star,
-                aspect,
-                purpleResonance,
-                resWaveActive,
-                resCenter,
-                resWaveRadius,
-                resZeroFade,
-                purpleStarTint
-            );
-            Color col = baseCol * alpha;
+            Color col = star.StarColor * alpha;
             float size = star.BaseSize;
 
             // 1. Draw Star Core & Glow in the Sky
@@ -115,7 +105,13 @@ public static partial class DomainStarSystem
                 screenX,
                 screenY,
                 size,
-                col
+                col,
+                purpleResonance,
+                resWaveActive,
+                resCenter,
+                resWaveRadius,
+                resZeroFade,
+                purpleStarTint * alpha
             );
         }
     }
@@ -166,7 +162,8 @@ public static partial class DomainStarSystem
     }
 
     private static Color GetStarTint(
-        DomainStar star,
+        Color baseCol,
+        Vector2 reflectionUv,
         float aspect,
         float purpleResonance,
         bool resWaveActive,
@@ -176,13 +173,12 @@ public static partial class DomainStarSystem
         Color purpleStarTint
     )
     {
-        Color baseCol = star.StarColor;
         if (purpleResonance > 0.01f)
         {
             float resFactor = purpleResonance;
             if (resWaveActive)
             {
-                Vector2 resD = star.Position - resCenter;
+                Vector2 resD = reflectionUv - resCenter;
                 resD.X *= aspect;
                 resFactor *=
                     MathHelper.Clamp((resWaveRadius - resD.Length() + 0.03f) / 0.07f, 0f, 1f)
@@ -204,7 +200,13 @@ public static partial class DomainStarSystem
         float screenX,
         float screenY,
         float size,
-        Color col
+        Color col,
+        float purpleResonance,
+        bool resWaveActive,
+        Vector2 resCenter,
+        float resWaveRadius,
+        float resZeroFade,
+        Color purpleStarTint
     )
     {
         if (screenY < horizonScreenY)
@@ -215,7 +217,18 @@ public static partial class DomainStarSystem
                 (float)Math.Sin(depth * 0.08f - Main.timeForVisualEffects * 0.06f) * 0.015f * depth;
             float refX = screenX + ripple;
 
-            Color refCol = col * 0.42f;
+            Color refCol =
+                GetStarTint(
+                    col,
+                    new Vector2(refX, refY) / screenSize,
+                    aspect,
+                    purpleResonance,
+                    resWaveActive,
+                    resCenter,
+                    resWaveRadius,
+                    resZeroFade,
+                    purpleStarTint
+                ) * 0.42f;
             if (WithinAudience(new Vector2(refX, refY) / screenSize, aspect, audience))
                 DrawSingleStar(sb, pixel, new Vector2(refX, refY), size * 0.85f, refCol);
         }

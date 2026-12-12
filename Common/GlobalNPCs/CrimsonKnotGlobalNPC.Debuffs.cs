@@ -101,7 +101,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             inflictorData.LastRewardedThunderBarrage = barrageId;
 
         anchorData.SetContributor(inflictorData);
-        anchorData.AddCrimsonKnot(1, target.Center);
+        anchorData.AddCrimsonKnot(1, target.Center, inflictorData.Player.whoAmI);
         anchor.netUpdate = Main.netMode == NetmodeID.Server || anchor.netUpdate;
         return true;
     }

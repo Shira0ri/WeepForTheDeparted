@@ -86,14 +86,16 @@ public partial class SlashedDreamUltimate
                 velDir * Main.rand.NextFloat(3.5f, 9f)
                 + new Vector2(Main.rand.NextFloat(-2f, 2f), Main.rand.NextFloat(-4f, 1f));
             if (i % 2 == 0)
-                WeepParticles.Spawn<VoidSparkPrt>(
+                WeepParticles.SpawnNaught<VoidSparkPrt>(
+                    Projectile.owner,
                     pos,
                     vel,
                     new Color(255, 45, 80),
                     Main.rand.NextFloat(0.7f, 1.25f)
                 );
             else
-                WeepParticles.Spawn<CrimsonPetalPrt>(
+                WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                    Projectile.owner,
                     pos,
                     vel * 0.7f,
                     new Color(245, 30, 55, 230),

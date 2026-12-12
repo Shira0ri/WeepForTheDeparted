@@ -20,6 +20,7 @@ internal static class NaughtSlashRenderSystem
     private struct LingeringSlash
     {
         public NaughtSlashArcDef Def;
+        public int Owner;
         public Vector2 Center;
         public float Age;
         public float SpeedMult;
@@ -34,6 +35,7 @@ internal static class NaughtSlashRenderSystem
         Vector2 frozenCenter,
         float currentAge,
         float speedMult,
+        int owner,
         int maxRemainFrames = -1
     )
     {
@@ -51,6 +53,7 @@ internal static class NaughtSlashRenderSystem
             new LingeringSlash
             {
                 Def = def,
+                Owner = owner,
                 Center = frozenCenter,
                 Age = age,
                 SpeedMult = MathF.Max(0.1f, speedMult),
@@ -113,14 +116,17 @@ internal static class NaughtSlashRenderSystem
             {
                 for (int i = 0; i < swings.Count; i++)
                 {
-                    if (swings[i].Projectile.active)
+                    if (
+                        swings[i].Projectile.active
+                        && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
+                    )
                         swings[i].DrawArcLayers(device, fx!, farPass: true);
                 }
 
                 for (int i = 0; i < lingeringSlashes.Count; i++)
                 {
                     LingeringSlash item = lingeringSlashes[i];
-                    if (item.Def.FarDim > 0f)
+                    if (item.Def.FarDim > 0f && WeepRenderScope.AllowsOwner(item.Owner))
                         NaughtSlashArcRenderer.DrawTwoLayers(
                             device,
                             fx!,
@@ -143,7 +149,11 @@ internal static class NaughtSlashRenderSystem
         bool anyFarBlade = false;
         for (int i = 0; i < swings.Count; i++)
         {
-            if (swings[i].Projectile.active && swings[i].NeedsFarBladeDraw)
+            if (
+                swings[i].Projectile.active
+                && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
+                && swings[i].NeedsFarBladeDraw
+            )
             {
                 anyFarBlade = true;
                 break;
@@ -160,13 +170,16 @@ internal static class NaughtSlashRenderSystem
             DepthStencilState.None,
             RasterizerState.CullNone,
             null,
-            Main.GameViewMatrix.TransformationMatrix
+            WeepRenderScope.WorldTransform
         );
         try
         {
             for (int i = 0; i < swings.Count; i++)
             {
-                if (swings[i].Projectile.active)
+                if (
+                    swings[i].Projectile.active
+                    && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
+                )
                     swings[i].DrawBladeLayer(sb, nearSide: false);
             }
         }
@@ -198,13 +211,18 @@ internal static class NaughtSlashRenderSystem
         {
             for (int i = 0; i < swings.Count; i++)
             {
-                if (swings[i].Projectile.active)
+                if (
+                    swings[i].Projectile.active
+                    && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
+                )
                     swings[i].DrawArcLayers(device, fx!, farPass: false);
             }
 
             for (int i = 0; i < lingeringSlashes.Count; i++)
             {
                 LingeringSlash item = lingeringSlashes[i];
+                if (!WeepRenderScope.AllowsOwner(item.Owner))
+                    continue;
                 float depthPass = item.Def.FarDim > 0f ? 1f : 0f;
                 NaughtSlashArcRenderer.DrawTwoLayers(
                     device,
@@ -218,7 +236,10 @@ internal static class NaughtSlashRenderSystem
 
             for (int i = 0; i < mirrors.Count; i++)
             {
-                if (mirrors[i].Projectile.active)
+                if (
+                    mirrors[i].Projectile.active
+                    && WeepRenderScope.AllowsOwner(mirrors[i].Projectile.owner)
+                )
                     mirrors[i].DrawArc(device, fx!);
             }
         }
@@ -241,13 +262,16 @@ internal static class NaughtSlashRenderSystem
             DepthStencilState.None,
             RasterizerState.CullNone,
             null,
-            Main.GameViewMatrix.TransformationMatrix
+            WeepRenderScope.WorldTransform
         );
         try
         {
             for (int i = 0; i < swings.Count; i++)
             {
-                if (swings[i].Projectile.active)
+                if (
+                    swings[i].Projectile.active
+                    && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
+                )
                     swings[i].DrawBladeLayer(sb, nearSide: true);
             }
         }

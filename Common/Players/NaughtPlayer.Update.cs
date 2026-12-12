@@ -112,14 +112,7 @@ public partial class NaughtPlayer : ModPlayer
             Player.immuneNoBlink = true;
 
             if (!Main.dedServ && VoidPhasingTimer % 4 == 0)
-            {
-                Vector2 offset = Main.rand.NextVector2Circular(14f, 20f);
-                Vector2 vel = -Player.velocity * 0.25f + Main.rand.NextVector2Circular(0.8f, 0.8f);
-                Color col = Main.rand.NextBool()
-                    ? new Color(185, 95, 255, 210)
-                    : new Color(245, 55, 110, 200);
-                WeepParticles.Spawn<VoidSparkPrt>(Player.MountedCenter + offset, vel, col, 0.7f);
-            }
+                SpawnVoidPhasingSpark();
         }
 
         if (ChrysosDebug.NoPassiveCooldowns)
@@ -165,6 +158,22 @@ public partial class NaughtPlayer : ModPlayer
         }
     }
 
+    private void SpawnVoidPhasingSpark()
+    {
+        Vector2 offset = Main.rand.NextVector2Circular(14f, 20f);
+        Vector2 vel = -Player.velocity * 0.25f + Main.rand.NextVector2Circular(0.8f, 0.8f);
+        Color col = Main.rand.NextBool()
+            ? new Color(185, 95, 255, 210)
+            : new Color(245, 55, 110, 200);
+        WeepParticles.SpawnNaught<VoidSparkPrt>(
+            Player.whoAmI,
+            Player.MountedCenter + offset,
+            vel,
+            col,
+            0.7f
+        );
+    }
+
     private void UpdateCharmBuffTimers()
     {
         if (ThunderCoreBuffTimer > 0 && !NihilityTimeStopSystem.IsFrozen)
@@ -199,7 +208,13 @@ public partial class NaughtPlayer : ModPlayer
                 Main.rand.NextFloat(-1.4f, -0.5f)
             );
             Color col = Main.rand.NextBool() ? new Color(255, 45, 75) : new Color(255, 195, 75);
-            WeepParticles.Spawn<VoidSparkPrt>(Player.MountedCenter + offset, vel, col, 0.58f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Player.whoAmI,
+                Player.MountedCenter + offset,
+                vel,
+                col,
+                0.58f
+            );
         }
     }
 
@@ -227,7 +242,13 @@ public partial class NaughtPlayer : ModPlayer
             Color col = Main.rand.NextBool()
                 ? new Color(255, 75, 115, 220)
                 : new Color(235, 30, 65, 210);
-            WeepParticles.Spawn<VoidSparkPrt>(Player.MountedCenter + offset, vel, col, 0.65f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Player.whoAmI,
+                Player.MountedCenter + offset,
+                vel,
+                col,
+                0.65f
+            );
         }
     }
 
@@ -255,7 +276,13 @@ public partial class NaughtPlayer : ModPlayer
             Color col = Main.rand.NextBool()
                 ? new Color(238, 26, 56, 220)
                 : new Color(185, 45, 255, 210);
-            WeepParticles.Spawn<CrimsonPetalPrt>(Player.MountedCenter + offset, vel, col, 0.65f);
+            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                Player.whoAmI,
+                Player.MountedCenter + offset,
+                vel,
+                col,
+                0.65f
+            );
         }
     }
 }

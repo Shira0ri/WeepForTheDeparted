@@ -169,7 +169,7 @@ public static partial class Ult3DRenderHandle
             DepthStencilState.None,
             RasterizerState.CullNone,
             null,
-            Main.GameViewMatrix.TransformationMatrix
+            WeepRenderScope.WorldTransform
         );
 
         for (int i = 0; i < ult.ActiveGleams.Count; i++)

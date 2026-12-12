@@ -90,42 +90,17 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
         redBoostedSrc.gb = src.gb * 0.82;
     }
 
-    // Purple Resonance Wave mask (fast expand on rift open, fast contract on rift collapse)
-    float resMask = uPurpleResonance;
-    float resShock = 0.0;
-    if (uResWaveActive > 0.5)
-    {
-        float2 resDelta = uv - uResWaveCenter;
-        resDelta.x *= aspect;
-        float resDist = length(resDelta);
-        float resEdge = 1.0 - smoothstep(uResWaveRadius - 0.025, uResWaveRadius + 0.045, resDist);
-        float resZeroFade = smoothstep(0.0, 0.08, uResWaveRadius);
-        resShock = exp(-abs(resDist - uResWaveRadius) * 48.0) * 1.45 * uPurpleResonance * resZeroFade;
-        resMask = saturate(uPurpleResonance * resEdge * resZeroFade);
-    }
-
-    // Preserve deep indigo-purple nebula & violet reflections during Purple Resonance without leaking mundane blues
-    float indigoDom = min(src.b - src.g * 1.35, (src.r - src.g) * 2.2);
-    float resVioletMask = smoothstep(0.03, 0.14, indigoDom) * resMask;
-    float totalVioletMask = max(violetMask, resVioletMask);
-    preserveMask = saturate(redMask * 1.2 + totalVioletMask);
-
-    // Subtle purple-violet shadow/midtone shift & boosted violet pop during Cross-Rift resonance
+    // Authored violet pixels survive the grade; resonance recolors only isolated water layers.
     float3 boostedSrc = redBoostedSrc;
-    boostedSrc.rb = lerp(boostedSrc.rb, saturate(boostedSrc.rb * 1.18 + float2(0.04, 0.08)), totalVioletMask * resMask);
-
     float3 mutedColor = lerp(mono, src * 0.95, 0.42);
-    float3 purpleMuted = mutedColor * float3(0.95, 0.83, 1.16) + float3(0.032, 0.006, 0.068) * (1.0 - luma * 0.65);
-    mutedColor = lerp(mutedColor, purpleMuted, resMask * 0.72);
 
     float3 domainGraded = lerp(mutedColor, boostedSrc, preserveMask * 0.98);
 
-    // Subtle dark vignette at screen edges (tinted slightly indigo during purple resonance)
+    // Neutral domain vignette does not participate in water resonance.
     float2 centerOffset = (uv - 0.5) * 1.25;
     float vignetteStrength = fallbackGrade ? 0.16 : 0.28;
     float vignette = saturate(1.0 - dot(centerOffset, centerOffset) * vignetteStrength);
     domainGraded *= vignette;
-    domainGraded += float3(0.045, 0.008, 0.095) * (1.0 - vignette) * resMask * 0.65;
 
     // Wave Masking: Tied directly to the expanding / contracting wave boundary!
     float waveMask = uOpacity;
@@ -151,8 +126,6 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
     // Brilliant glowing reflection shockwave line at the wave boundary!
     finalColor += float3(1.0, 0.92, 0.96) * (shockwave * uOpacity);
 
-    // Fast lavender-violet resonance wave crest inside the Domain
-    finalColor += float3(0.84, 0.52, 1.24) * (resShock * waveMask * 0.68);
 
     // Negative flash on activation
     finalColor = lerp(finalColor, 1.0 - finalColor, uNegativeFlash * 0.88);

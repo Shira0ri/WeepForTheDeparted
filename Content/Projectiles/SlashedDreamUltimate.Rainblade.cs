@@ -59,7 +59,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         if (enemiesHit == 0)
         {
-            SpawnPreemptiveImpactVisuals(cutCenter, angle);
+            SpawnPreemptiveImpactVisuals(Projectile.owner, cutCenter, angle);
         }
     }
 
@@ -100,7 +100,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         // Crisp shader-rendered dimensional scar across cut angle
         AddRainbladeSeam(index, angle, cutCenter);
 
-        SpawnImpactVisuals(cutCenter, false);
+        SpawnImpactVisuals(Projectile.owner, cutCenter, false);
 
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
 
@@ -163,7 +163,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
     }
 
-    private static void SpawnRainbladeEmptyDust(Vector2 cutCenter, float angle)
+    private void SpawnRainbladeEmptyDust(Vector2 cutCenter, float angle)
     {
         Vector2 dir = angle.ToRotationVector2();
         Vector2 slashStart = cutCenter - dir * (Main.screenWidth * 0.65f);
@@ -171,7 +171,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
         for (int d = 0; !Main.dedServ && d < 20; d++)
         {
             var pos = Vector2.Lerp(slashStart, slashEnd, Main.rand.NextFloat());
-            var dust = Dust.NewDustPerfect(
+            var dust = NaughtDustReflection.Spawn(
+                Projectile.owner,
                 pos,
                 DustID.CrimsonTorch,
                 Main.rand.NextVector2Circular(3f, 3f),

@@ -66,7 +66,8 @@ public partial class NaughtClone
             if (!Main.dedServ && syncDissipateTimer % 3 == 0)
             {
                 Vector2 pVel = Main.rand.NextVector2Circular(2.4f, 2.4f) - Vector2.UnitY * 0.8f;
-                WeepParticles.Spawn<CrimsonPetalPrt>(
+                WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                    Projectile.owner,
                     Projectile.Center,
                     pVel,
                     new Color(245, 30, 55, 220),
@@ -100,7 +101,7 @@ public partial class NaughtClone
             Color col = Main.rand.NextBool()
                 ? WeepOctoboltTuning.ElectricViolet
                 : WeepOctoboltTuning.HotLavender;
-            WeepParticles.Spawn<VoidSparkPrt>(dustPos, vel, col, 0.65f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(Projectile.owner, dustPos, vel, col, 0.65f);
         }
 
         // Soft ethereal purple lighting

@@ -69,7 +69,13 @@ public partial class NaughtCycleSlash
             Vector2 vel =
                 -dir * Main.rand.NextFloat(2.5f, 5.2f) + Main.rand.NextVector2Circular(1.4f, 1.4f);
             Color col = k == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-            WeepParticles.Spawn<VoidSparkPrt>(pos, vel, col, Main.rand.NextFloat(0.62f, 0.85f));
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Projectile.owner,
+                pos,
+                vel,
+                col,
+                Main.rand.NextFloat(0.62f, 0.85f)
+            );
         }
     }
 
@@ -257,7 +263,7 @@ public partial class NaughtCycleSlash
                 cutDir * Main.rand.NextFloat(3.5f, 7.5f) * (i % 2 == 0 ? 1f : -1f)
                 + Main.rand.NextVector2Circular(2f, 2f);
             Color col = i < 2 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-            WeepParticles.Spawn<VoidSparkPrt>(hitPos, vel, col, 0.88f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(Projectile.owner, hitPos, vel, col, 0.88f);
         }
     }
 }

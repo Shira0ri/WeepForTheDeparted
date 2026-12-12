@@ -233,7 +233,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         bool finisher = a.Beat == 3;
         if (!Main.dedServ)
         {
-            SpawnHitParticles(target, finisher);
+            SpawnHitParticles(Projectile.owner, target, finisher);
 
             if (ActiveSlashes.Count > 0 && a == ActiveSlashes[^1])
             {
@@ -244,14 +244,15 @@ public partial class NaughtHeldSwing : WeepProjectile
         }
     }
 
-    private static void SpawnHitParticles(NPC target, bool finisher)
+    private static void SpawnHitParticles(int owner, NPC target, bool finisher)
     {
         int sparkCount = finisher ? 16 : 8;
         for (int i = 0; i < sparkCount; i++)
         {
             Vector2 velocity = Main.rand.NextVector2Circular(6f, 6f);
             Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-            WeepParticles.Spawn<VoidSparkPrt>(
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                owner,
                 target.Center,
                 velocity,
                 sCol,
@@ -266,7 +267,8 @@ public partial class NaughtHeldSwing : WeepProjectile
                 Vector2 pVel =
                     Main.rand.NextVector2Circular(4f, 4f)
                     - Vector2.UnitY * Main.rand.NextFloat(1f, 2.5f);
-                WeepParticles.Spawn<CrimsonPetalPrt>(
+                WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                    owner,
                     target.Center,
                     pVel,
                     new Color(245, 30, 55, 220),

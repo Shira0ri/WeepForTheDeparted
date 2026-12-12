@@ -69,7 +69,7 @@ public class NaughtDashTrail : WeepProjectile
             Color col = Main.rand.NextBool()
                 ? WeepOctoboltTuning.ElectricViolet
                 : WeepOctoboltTuning.HotLavender;
-            WeepParticles.Spawn<VoidSparkPrt>(p, vel, col, 0.70f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(Projectile.owner, p, vel, col, 0.70f);
         }
     }
 

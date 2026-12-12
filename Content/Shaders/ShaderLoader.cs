@@ -14,6 +14,7 @@ public sealed class ShaderLoader : ModSystem
     {
         BlackHoleSky,
         NihilityDomain,
+        WaterReflection,
         Dismember,
         FlowerBloom,
         SheathFlash,
@@ -77,6 +78,9 @@ public sealed class ShaderLoader : ModSystem
 
     public static Asset<Effect>? NihilityDomainShaderAsset =>
         GetAsset(Slot.NihilityDomain, "Content/Shaders/NihilityDomain");
+
+    public static Effect? WaterReflectionShader =>
+        Get(Slot.WaterReflection, "Content/Shaders/NaughtWaterReflection");
 
     public static Effect? BlackHoleSkyShader =>
         Get(Slot.BlackHoleSky, "Content/Shaders/BlackHoleSky");

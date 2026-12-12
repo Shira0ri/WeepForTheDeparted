@@ -249,7 +249,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 Main.rand.NextFloat(-1.8f, -0.4f),
                 Main.rand.NextFloat(0.6f, 1.8f)
             );
-            WeepParticles.Spawn<CrimsonPetalPrt>(
+            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                Projectile.owner,
                 randPos,
                 randVel,
                 new Color(245, 30, 55, 230),

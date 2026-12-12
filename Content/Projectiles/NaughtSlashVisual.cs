@@ -290,7 +290,13 @@ public class NaughtSlashVisual : WeepProjectile
         {
             Vector2 vel = Main.rand.NextVector2Circular(5f, 5f);
             Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-            WeepParticles.Spawn<VoidSparkPrt>(target.Center, vel, col, 0.9f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Projectile.owner,
+                target.Center,
+                vel,
+                col,
+                0.9f
+            );
         }
     }
 

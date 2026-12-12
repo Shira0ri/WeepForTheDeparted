@@ -6,14 +6,26 @@ using Terraria;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-internal static class WeepRenderScope
+internal static partial class WeepRenderScope
 {
     private static readonly VertexPositionColorTexture[] QuadScratch =
         new VertexPositionColorTexture[4];
 
     public static Matrix BuildWorldViewProjection(GraphicsDevice gd, float zRange = 4000f) =>
         Matrix.CreateTranslation(-Main.screenPosition.X, -Main.screenPosition.Y, 0f)
-        * ChrysosRenderState.BuildWorldProjection(gd, zRange);
+        * (
+            IsReflectionCapture
+                ? Main.GameViewMatrix.TransformationMatrix
+                    * Matrix.CreateOrthographicOffCenter(
+                        0f,
+                        Main.screenWidth,
+                        Main.screenHeight,
+                        0f,
+                        -zRange,
+                        zRange
+                    )
+                : ChrysosRenderState.BuildWorldProjection(gd, zRange)
+        );
 
     public static void DrawQuad(
         GraphicsDevice gd,

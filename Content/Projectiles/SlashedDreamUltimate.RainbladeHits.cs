@@ -60,7 +60,7 @@ public partial class SlashedDreamUltimate
                         }
                     }
 
-                    SpawnPreemptiveImpactVisuals(target.Center, angle);
+                    SpawnPreemptiveImpactVisuals(Projectile.owner, target.Center, angle);
                     enemiesHit++;
                 }
             }
@@ -203,7 +203,15 @@ public partial class SlashedDreamUltimate
         {
             int dustType = detonated > 0 ? DustID.CrimsonTorch : DustID.Shadowflame;
             Vector2 vel = Main.rand.NextVector2Circular(6f, 6f);
-            var dust = Dust.NewDustPerfect(target.Center, dustType, vel, 100, default, 1.5f);
+            var dust = NaughtDustReflection.Spawn(
+                Projectile.owner,
+                target.Center,
+                dustType,
+                vel,
+                100,
+                default,
+                1.5f
+            );
             dust.noGravity = true;
         }
 
@@ -248,7 +256,7 @@ public partial class SlashedDreamUltimate
         }
     }
 
-    private static void SpawnRainbladeFallbackDust(int enemiesHit, Vector2 cutCenter, float angle)
+    private void SpawnRainbladeFallbackDust(int enemiesHit, Vector2 cutCenter, float angle)
     {
         if (!Main.dedServ && enemiesHit == 0)
         {

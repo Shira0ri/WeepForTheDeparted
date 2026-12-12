@@ -94,7 +94,7 @@ public static partial class Ult3DRenderHandle
             DepthStencilState.None,
             Main.Rasterizer,
             null,
-            Main.GameViewMatrix.TransformationMatrix
+            WeepRenderScope.WorldTransform
         );
 
         // 1. Emerging / retracting hilt underneath scabbard mouth

@@ -31,6 +31,7 @@ public static partial class HeadlessTests
             NihilityDismemberRender.RunCaptureAdmissionTests
         );
         Run(nameof(DomainStarSystem.RunAuthoredStarTests), DomainStarSystem.RunAuthoredStarTests);
+        Run(nameof(NaughtReflectionTests.Run), NaughtReflectionTests.Run);
         Run(
             nameof(NihilityDomainSystem.RunActiveDomainAdmissionTests),
             NihilityDomainSystem.RunActiveDomainAdmissionTests

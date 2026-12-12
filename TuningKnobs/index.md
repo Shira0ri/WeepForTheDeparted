@@ -3,6 +3,7 @@
 
 ## Tuning owners
 - **Balance/progression:** `Common/{WeepBalance,NaughtBalanceProfile,WeepOctoboltTuning}.cs` own damage, crit, timings, distances, charm/Eidolon coefficients and Octobolt visual tuning.
+- **Domain presentation:** [NihilityDomainVisualTuning.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/NihilityDomainVisualTuning.cs) owns scenery palette, ring shape and reflected-water surface, material and illumination parameters.
 - **Audio:** `Common/WeepAudioTuning.cs` owns authored local cue pitch, volume and escalation; `Common/Networking/WeepCueRouter*.cs` consumes them.
 - **Configuration/compatibility:** `Common/Configs/WeepConfig.cs`, `Common/WeepCompatibility.cs`, `Common/Systems/NihilityProgression.cs` select profiles, unlocks and compatibility behavior.
 - **Palette/theme:** `Common/UI/NihilityLedger/NihilityLedgerTheme.cs`, `Common/UI/AcheronChrysosRegistration.cs` define ledger/HUD presentation.
@@ -24,6 +25,7 @@
 - **World-pass routing:** `Common/Visuals/WeepWorldRenderHub.cs` owns pass registration/cleanup, projectile buckets and knot drawing; no separate CrimsonKnotRenderHandle remains.
 - **Render utilities:** `Common/Visuals/{WeepRenderScope,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` provide state scopes, quads and basic shapes, not gameplay tuning.
 - **Domain/starfield:** `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs`; `DomainStarSystem.Render.cs` isolates starfield drawing.
+- **Player/Naught water:** [NaughtWaterReflectionSystem.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/Visuals/NaughtWaterReflectionSystem.cs) owns selective capture, surface tracking and water composition.
 - **Trails/sheath:** `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer}.cs` consumes afterimage and sheath presentation parameters.
 - **Slash profiles:** `Common/Visuals/{NaughtSlashArcRenderer*,NaughtSlashRenderSystem}.cs`; `NaughtSlashArcRenderer.Presets.cs` locates arc profile construction.
 - **Octobolt visuals:** `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*}.cs`; `OctoboltVfxRenderer.Slash.cs` owns slash geometry.

@@ -36,8 +36,8 @@ public static partial class DomainStarSystem
     private static readonly List<DomainStar> stars = new List<DomainStar>();
     private static bool initialized;
 
-    public static readonly Vector2 BlackHoleCenter = new Vector2(0.65f, 0.45f);
-    public const float HorizonY = 0.45f;
+    public static readonly Vector2 BlackHoleCenter = NihilityDomainVisualTuning.BlackHoleCenter;
+    public const float HorizonY = NihilityDomainVisualTuning.HorizonY;
 
     internal static void Clear()
     {
@@ -122,12 +122,9 @@ public static partial class DomainStarSystem
 
     private static Color PickStarColor(UnifiedRandom rng)
     {
-        double p = rng.NextDouble();
-        if (p < 0.60)
-            return new Color(255, 255, 255);
-        if (p < 0.85)
-            return new Color(210, 235, 255);
-        return new Color(255, 195, 210);
+        return rng.NextDouble() < NihilityDomainVisualTuning.WhiteStarShare
+            ? Color.White
+            : NihilityDomainVisualTuning.CrimsonStar;
     }
 
     public static void Update()

@@ -64,12 +64,13 @@ public partial class NaughtHeldSwing
                     SpawnExWave(a);
                 }
 
-                SpawnActiveSlashParticles(a, lt, center, sweepP);
+                SpawnActiveSlashParticles(Projectile.owner, a, lt, center, sweepP);
             }
         }
     }
 
     private static void SpawnActiveSlashParticles(
+        int owner,
         ActiveSlash a,
         float lt,
         Vector2 center,
@@ -85,7 +86,8 @@ public partial class NaughtHeldSwing
                 .SafeNormalize(Vector2.UnitX)
                 .RotatedBy(dirSign * MathHelper.PiOver2);
             Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-            WeepParticles.Spawn<VoidSparkPrt>(
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                owner,
                 sparkPos,
                 tangent * Main.rand.NextFloat(2.2f, 4.8f),
                 sCol,
@@ -93,7 +95,8 @@ public partial class NaughtHeldSwing
             );
 
             if (a.Beat == 3 && Main.rand.NextBool(3))
-                WeepParticles.Spawn<CrimsonPetalPrt>(
+                WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                    owner,
                     sparkPos,
                     tangent * Main.rand.NextFloat(1.1f, 2.5f),
                     new Color(245, 30, 55, 220),

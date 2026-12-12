@@ -281,6 +281,7 @@ public partial class NaughtHeldSwing : WeepProjectile
                     CenterOf(Owner, a),
                     ComboAge - a.BirthAge,
                     speedMult,
+                    Projectile.owner,
                     maxRemain
                 );
             }

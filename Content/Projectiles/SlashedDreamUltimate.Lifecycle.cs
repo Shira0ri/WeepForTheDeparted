@@ -215,7 +215,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     {
                         float ang = MathHelper.TwoPi * i / 10f;
                         Vector2 dir = ang.ToRotationVector2();
-                        WeepParticles.Spawn<VoidSparkPrt>(
+                        WeepParticles.SpawnNaught<VoidSparkPrt>(
+                            Projectile.owner,
                             Owner.MountedCenter + dir * 8f,
                             dir * 3.5f,
                             new Color(255, 80, 120),

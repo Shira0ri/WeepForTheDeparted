@@ -34,6 +34,7 @@ public static class OctoboltPortalRenderSystem
             OctoboltCrossRift rift = rifts[i];
             if (
                 rift.Projectile.active
+                && WeepRenderScope.AllowsOwner(rift.Projectile.owner)
                 && rift.IsPortalVisible
                 && rift.PortalBackgroundFactor > 0.01f
                 && IsWithinViewport(rift.Projectile.Center, rift.VisualHalfSize * 1.65f)
@@ -54,6 +55,7 @@ public static class OctoboltPortalRenderSystem
             OctoboltCrossRift rift = rifts[i];
             if (
                 rift.Projectile.active
+                && WeepRenderScope.AllowsOwner(rift.Projectile.owner)
                 && rift.IsAnyVisualVisible
                 && IsWithinViewport(rift.Projectile.Center, rift.VisualHalfSize * 1.65f)
             )
@@ -91,6 +93,7 @@ public static class OctoboltPortalRenderSystem
                 OctoboltCrossRift rift = rifts[i];
                 if (
                     rift.Projectile.active
+                    && WeepRenderScope.AllowsOwner(rift.Projectile.owner)
                     && rift.IsPortalVisible
                     && rift.PortalBackgroundFactor > 0.01f
                     && IsWithinViewport(rift.Projectile.Center, rift.VisualHalfSize * 1.65f)
@@ -120,6 +123,7 @@ public static class OctoboltPortalRenderSystem
                 OctoboltCrossRift rift = rifts[i];
                 if (
                     rift.Projectile.active
+                    && WeepRenderScope.AllowsOwner(rift.Projectile.owner)
                     && rift.IsAnyVisualVisible
                     && IsWithinViewport(rift.Projectile.Center, rift.VisualHalfSize * 1.65f)
                 )
@@ -139,6 +143,8 @@ public static class OctoboltPortalRenderSystem
         GraphicsDevice graphicsDevice
     )
     {
+        if (WeepRenderScope.IsReflectionCapture)
+            return;
         float alpha = GetLocalVignetteAlpha();
         if (alpha <= 0.01f)
             return;

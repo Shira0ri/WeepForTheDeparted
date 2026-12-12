@@ -160,7 +160,13 @@ public partial class NaughtDash : WeepProjectile
             Color sCol = Main.rand.NextBool()
                 ? WeepOctoboltTuning.ElectricViolet
                 : WeepOctoboltTuning.HotLavender;
-            WeepParticles.Spawn<VoidSparkPrt>(Owner.MountedCenter, sparkVel, sCol, 0.85f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Projectile.owner,
+                Owner.MountedCenter,
+                sparkVel,
+                sCol,
+                0.85f
+            );
         }
 
         Projectile.Center = Owner.MountedCenter;

@@ -27,12 +27,13 @@ public partial class SlashedDreamUltimate : WeepProjectile
         Cue(7);
     }
 
-    private static void SpawnImpactVisuals(Vector2 impactPos, bool isResurge)
+    private static void SpawnImpactVisuals(int owner, Vector2 impactPos, bool isResurge)
     {
         if (Main.dedServ)
             return;
         float expScale = (isResurge ? 1.8f : 1.25f) * Main.rand.NextFloat(0.95f, 1.30f);
-        WeepParticles.Spawn<DimensionalExplosionPrt>(
+        WeepParticles.SpawnNaught<DimensionalExplosionPrt>(
+            owner,
             impactPos,
             Vector2.Zero,
             new Color(255, 45, 75),
@@ -45,7 +46,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
             Vector2 pVel =
                 Main.rand.NextVector2Circular(6f, 5f)
                 - Vector2.UnitY * Main.rand.NextFloat(1f, 3.5f);
-            WeepParticles.Spawn<CrimsonPetalPrt>(
+            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                owner,
                 impactPos,
                 pVel,
                 new Color(245, 30, 55, 230),
@@ -58,7 +60,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
         {
             Vector2 sVel = Main.rand.NextVector2Circular(8f, 8f);
             Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-            WeepParticles.Spawn<VoidSparkPrt>(
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                owner,
                 impactPos,
                 sVel,
                 sCol,
@@ -67,7 +70,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
     }
 
-    private static void SpawnPreemptiveImpactVisuals(Vector2 impactPos, float angle)
+    private static void SpawnPreemptiveImpactVisuals(int owner, Vector2 impactPos, float angle)
     {
         if (Main.dedServ)
             return;
@@ -79,7 +82,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 cutDir * Main.rand.NextFloat(5.5f, 10.5f)
                 + Main.rand.NextVector2Circular(2.5f, 2.5f);
             Color sparkCol = i % 2 == 0 ? new Color(255, 65, 95) : new Color(255, 200, 215);
-            WeepParticles.Spawn<VoidSparkPrt>(
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                owner,
                 impactPos + Main.rand.NextVector2Circular(10f, 10f),
                 sparkVel,
                 sparkCol,
@@ -91,7 +95,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
         {
             Vector2 petalVel =
                 cutDir * Main.rand.NextFloat(3.5f, 6.5f) + Main.rand.NextVector2Circular(2f, 2f);
-            WeepParticles.Spawn<CrimsonPetalPrt>(
+            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                owner,
                 impactPos,
                 petalVel,
                 new Color(245, 35, 70, 220),
@@ -103,7 +108,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
         {
             Vector2 dustVel =
                 cutDir * Main.rand.NextFloat(4f, 8f) + Main.rand.NextVector2Circular(2f, 2f);
-            var dust = Dust.NewDustPerfect(
+            var dust = NaughtDustReflection.Spawn(
+                owner,
                 impactPos,
                 DustID.CrimsonTorch,
                 dustVel,

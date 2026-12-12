@@ -57,7 +57,8 @@ public partial class SlashedDreamUltimate
                     LockedFacingDir,
                     out _
                 );
-                WeepParticles.Spawn<VoidSparkPrt>(
+                WeepParticles.SpawnNaught<VoidSparkPrt>(
+                    Projectile.owner,
                     tipWorld,
                     new Vector2(0f, -0.7f),
                     new Color(255, 50, 85),
@@ -88,7 +89,8 @@ public partial class SlashedDreamUltimate
                 LockedFacingDir,
                 out _
             );
-            WeepParticles.Spawn<VoidSparkPrt>(
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Projectile.owner,
                 tipWorld,
                 new Vector2(-VisualDrawDirection * 0.8f, -0.6f),
                 new Color(245, 35, 70),

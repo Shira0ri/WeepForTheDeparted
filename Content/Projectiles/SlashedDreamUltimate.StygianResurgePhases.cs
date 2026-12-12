@@ -27,7 +27,8 @@ public partial class SlashedDreamUltimate
                 out _
             );
             var edgePos = Vector2.Lerp(hiltWorld, tipWorld, Main.rand.NextFloat());
-            WeepParticles.Spawn<VoidSparkPrt>(
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Projectile.owner,
                 edgePos + Main.rand.NextVector2Circular(12f, 12f),
                 (hiltWorld - edgePos).SafeNormalize(Vector2.Zero) * 1.8f,
                 new Color(255, 65, 95),

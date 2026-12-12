@@ -170,8 +170,8 @@ public partial class SlashedDreamUltimate
             }
         );
         if (cue == 8)
-            SpawnPreemptiveImpactVisuals(position, angle);
+            SpawnPreemptiveImpactVisuals(Projectile.owner, position, angle);
         else
-            SpawnImpactVisuals(position, cue == 10);
+            SpawnImpactVisuals(Projectile.owner, position, cue == 10);
     }
 }

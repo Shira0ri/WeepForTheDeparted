@@ -64,7 +64,13 @@ public partial class OctoboltCrossRift
                 Color col =
                     i == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
                 WeepParticles
-                    .Spawn<VoidSparkPrt>(spawnPos, vel, col, Main.rand.NextFloat(0.65f, 1.05f))
+                    .SpawnNaught<VoidSparkPrt>(
+                        Projectile.owner,
+                        spawnPos,
+                        vel,
+                        col,
+                        Main.rand.NextFloat(0.65f, 1.05f)
+                    )
                     ?.Configure(Main.rand.Next(10, 16), col, 1.25f);
             }
         }
@@ -86,7 +92,13 @@ public partial class OctoboltCrossRift
                 ? WeepOctoboltTuning.HotLavender
                 : WeepOctoboltTuning.ElectricViolet;
             WeepParticles
-                .Spawn<VoidSparkPrt>(spawnPos, vel, col, Main.rand.NextFloat(0.45f, 0.78f))
+                .SpawnNaught<VoidSparkPrt>(
+                    Projectile.owner,
+                    spawnPos,
+                    vel,
+                    col,
+                    Main.rand.NextFloat(0.45f, 0.78f)
+                )
                 ?.Configure(Main.rand.Next(24, 38), col, 0.85f);
         }
     }

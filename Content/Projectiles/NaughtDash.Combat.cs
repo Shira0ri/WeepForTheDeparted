@@ -213,7 +213,13 @@ public partial class NaughtDash : WeepProjectile
                     + Main.rand.NextVector2Circular(1.2f, 1.2f);
                 Color sCol =
                     s < 4 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-                WeepParticles.Spawn<VoidSparkPrt>(npc.Center, sVel, sCol, 1.0f);
+                WeepParticles.SpawnNaught<VoidSparkPrt>(
+                    Projectile.owner,
+                    npc.Center,
+                    sVel,
+                    sCol,
+                    1.0f
+                );
             }
         }
     }
@@ -298,7 +304,8 @@ public partial class NaughtDash : WeepProjectile
             Color pCol = Main.rand.NextBool()
                 ? new Color(238, 26, 56, 230)
                 : new Color(185, 45, 255, 220);
-            WeepParticles.Spawn<CrimsonPetalPrt>(
+            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                Projectile.owner,
                 burstCenter + Main.rand.NextVector2Circular(16f, 16f),
                 pVel,
                 pCol,
@@ -309,7 +316,13 @@ public partial class NaughtDash : WeepProjectile
         {
             Vector2 sVel = Main.rand.NextVector2Circular(5.5f, 5.5f);
             Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-            WeepParticles.Spawn<VoidSparkPrt>(Owner.MountedCenter, sVel, sCol, 0.9f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Projectile.owner,
+                Owner.MountedCenter,
+                sVel,
+                sCol,
+                0.9f
+            );
         }
     }
 }

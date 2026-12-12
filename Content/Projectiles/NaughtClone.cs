@@ -199,7 +199,13 @@ public partial class NaughtClone : WeepProjectile
             Vector2 vel = Main.rand.NextVector2Circular(4.2f, 4.2f);
             Color col =
                 i % 2 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-            WeepParticles.Spawn<VoidSparkPrt>(Projectile.Center, vel, col, 0.85f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Projectile.owner,
+                Projectile.Center,
+                vel,
+                col,
+                0.85f
+            );
         }
     }
 }

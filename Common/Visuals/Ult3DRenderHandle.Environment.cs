@@ -238,13 +238,15 @@ public static partial class Ult3DRenderHandle
         try
         {
             sb.Begin(
-                SpriteSortMode.Deferred,
+                WeepRenderScope.IsReflectionCapture
+                    ? SpriteSortMode.Immediate
+                    : SpriteSortMode.Deferred,
                 BlendState.AlphaBlend,
                 SamplerState.PointClamp,
                 DepthStencilState.None,
                 RasterizerState.CullNone,
                 null,
-                Main.GameViewMatrix.TransformationMatrix
+                WeepRenderScope.WorldTransform
             );
             batchBegan = true;
 

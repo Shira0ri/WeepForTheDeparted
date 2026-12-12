@@ -64,7 +64,7 @@ public static partial class Ult3DRenderHandle
         for (int i = 0; i < ults.Count; i++)
         {
             SlashedDreamUltimate ult = ults[i];
-            if (ult.Projectile.active)
+            if (ult.Projectile.active && WeepRenderScope.AllowsOwner(ult.Projectile.owner))
                 activeUltsScratch.Add(ult);
         }
     }
@@ -319,7 +319,8 @@ public static partial class Ult3DRenderHandle
 
         // 7. Subtle Dark-Crimson Edge Vignette Anchoring Smooth Camera Glides
         if (
-            ult.Owner.whoAmI == Main.myPlayer
+            !WeepRenderScope.IsReflectionCapture
+            && ult.Owner.whoAmI == Main.myPlayer
             && ult.Owner.TryGetModPlayer<NaughtPlayer>(out var np)
             && np.UltCameraVignetteIntensity > 0.01f
         )

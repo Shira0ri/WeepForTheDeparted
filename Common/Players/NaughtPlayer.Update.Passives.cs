@@ -49,7 +49,8 @@ public partial class NaughtPlayer : ModPlayer
                 float ang = MathHelper.TwoPi * i / 12f;
                 Vector2 dir = ang.ToRotationVector2();
                 Color col = i % 2 == 0 ? new Color(150, 230, 255) : new Color(210, 175, 255);
-                WeepParticles.Spawn<VoidSparkPrt>(
+                WeepParticles.SpawnNaught<VoidSparkPrt>(
+                    Player.whoAmI,
                     Player.MountedCenter + dir * 10f,
                     dir * 3.2f,
                     col,
@@ -159,7 +160,8 @@ public partial class NaughtPlayer : ModPlayer
                     {
                         Vector2 dir = Main.rand.NextVector2CircularEdge(1f, 1f);
                         Color col = i % 2 == 0 ? new Color(185, 65, 255) : new Color(245, 35, 75);
-                        WeepParticles.Spawn<VoidSparkPrt>(
+                        WeepParticles.SpawnNaught<VoidSparkPrt>(
+                            Player.whoAmI,
                             Player.MountedCenter + dir * 10f,
                             dir * Main.rand.NextFloat(1.8f, 3.8f),
                             col,

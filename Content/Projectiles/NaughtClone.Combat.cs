@@ -259,7 +259,8 @@ public partial class NaughtClone : WeepProjectile
     {
         for (int p = 0; !Main.dedServ && p < 6; p++)
         {
-            WeepParticles.Spawn<CrimsonPetalPrt>(
+            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                Projectile.owner,
                 centerPos,
                 Main.rand.NextVector2Circular(4f, 4f),
                 new Color(238, 26, 56),

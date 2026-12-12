@@ -200,7 +200,13 @@ public static class NihilityDomainRender
 
         shader.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
         shader.Parameters["uResolution"]?.SetValue(screenSize);
-        shader.Parameters["uCenter"]?.SetValue(new Vector2(0.65f, 0.45f)); // Offset upper right
+        shader.Parameters["uCenter"]?.SetValue(NihilityDomainVisualTuning.BlackHoleCenter);
+        shader.Parameters["uHorizonShape"]?.SetValue(NihilityDomainVisualTuning.HorizonShape);
+        shader.Parameters["uRingGlow"]?.SetValue(NihilityDomainVisualTuning.RingGlow);
+        shader.Parameters["uOuterRing"]?.SetValue(NihilityDomainVisualTuning.OuterRing);
+        shader.Parameters["uDiskShape"]?.SetValue(NihilityDomainVisualTuning.DiskShape);
+        shader.Parameters["uCrimson"]?.SetValue(NihilityDomainVisualTuning.Crimson);
+        shader.Parameters["uAccentShare"]?.SetValue(NihilityDomainVisualTuning.AccentShare);
         shader.Parameters["uOpacity"]?.SetValue(opacity);
         shader
             .Parameters["uFallbackGrade"]

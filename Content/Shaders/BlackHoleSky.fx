@@ -18,6 +18,14 @@ float2 uResWaveCenter;
 float uResWaveRadius;
 float uResWaveActive;
 
+// Authored shape/palette values are supplied by NihilityDomainVisualTuning.
+float4 uHorizonShape;
+float4 uRingGlow;
+float4 uOuterRing;
+float4 uDiskShape;
+float3 uCrimson;
+float uAccentShare;
+
 float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
     // Reflection line is directly at the middle (equator) of the black hole!
@@ -39,38 +47,47 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     delta.x *= aspect;
 
     float dist = length(delta);
-    float angle = atan2(delta.y, delta.x);
+    float2 direction = delta / max(dist, 0.0001);
 
     // Balanced black hole with subtle upward lensing flare
-    float radius = 0.33;
+    float radius = uHorizonShape.x;
     float edgeDist = dist - radius;
     float outsideCore = smoothstep(0.0, 0.006, edgeDist);
 
     // Upward gravitational lensing flare (lensing halo looping over the top, delta.y < 0)
     float upFactor = saturate(-delta.y / (dist + 0.0001));
-    float topFlare = pow(upFactor, 1.8) * 0.38;
+    float topFlare = upFactor * upFactor * uHorizonShape.w;
 
     // Dynamic noise texture along the photon ring
-    float2 polarUV = float2(angle / 6.2831853 + 0.5 + uTime * 0.02, dist * 1.5 - uTime * 0.05);
+    // Cartesian directional noise avoids the polar texture seam at the left rim.
+    float2 polarUV = direction * 0.38 + float2(uTime * 0.032, dist * 1.55 - uTime * 0.060);
     float noise = tex2D(uImage0, polarUV).r;
 
     // Intense, crisp white photon ring around the entire horizon
-    float ringSharpness = 30.0 - topFlare * 8.0;
-    float innerRim = exp(-max(edgeDist, 0.0) * ringSharpness) * (1.5 + topFlare * 0.6);
+    float ringSharpness = uHorizonShape.y - topFlare * 12.0;
+    float innerRim = exp(-max(edgeDist, 0.0) * ringSharpness) * (uRingGlow.x + topFlare * uRingGlow.y);
 
     // Soft atmospheric bloom
-    float wideBloom = exp(-max(edgeDist, 0.0) * 7.0) * (0.38 + 0.15 * noise);
+    float wideBloom = exp(-max(edgeDist, 0.0) * uHorizonShape.z) * (uRingGlow.z + 0.24 * noise + topFlare * 0.36);
 
     // Secondary gravitational lensing outer ring
-    float outerDist = dist - (radius + 0.10 + topFlare * 0.04);
-    float outerRing = exp(-(outerDist * outerDist) / 0.00035) * (0.35 + topFlare * 0.25);
+    float outerDist = dist - (radius + uOuterRing.x + topFlare * uOuterRing.y);
+    float outerRing = exp(-(outerDist * outerDist) / uOuterRing.z) * (uRingGlow.w + topFlare * uOuterRing.w);
 
     // Lensed accretion disk arc looping around the equator
-    float diskY = delta.y * 3.2 + delta.x * 0.3;
-    float diskDist = length(float2(delta.x, diskY));
-    float accretionArc = exp(-abs(diskDist - 0.38) * 18.0) * 0.38 * (0.6 + 0.4 * noise);
-
-    float blackHoleGlow = (innerRim + wideBloom + outerRing + accretionArc) * outsideCore;
+    float2 disk = float2(delta.x * uDiskShape.x + delta.y * uDiskShape.y,
+                         -delta.x * uDiskShape.y + delta.y * uDiskShape.x);
+    float diskDist = length(float2(disk.x, disk.y * uDiskShape.z));
+    float swirl = tex2D(uImage0, float2(disk.x * 1.60 + uTime * 0.22, diskDist * 2.35 - uTime * 0.18)).r;
+    // Back bands disappear behind the void; the tilted near side crosses in front.
+    float frontMask = saturate((disk.y + 0.015) * 22.0);
+    float diskVisibility = lerp(outsideCore, 1.0, frontMask * uDiskShape.w);
+    float accretionArc = (exp(-abs(diskDist - radius * 1.42) * 19.0) * (0.54 + 0.66 * swirl)
+                        + exp(-abs(diskDist - radius * 1.88) * 13.5) * (0.28 + 0.42 * noise) * 0.62) * diskVisibility;
+    float glareX = abs(disk.x) / max(radius * 2.95, 0.001);
+    float glare = exp(-abs(disk.y) * 64.8) * saturate((1.02 - glareX) * 2.15) * diskVisibility;
+    float redWisp = smoothstep(1.0 - uAccentShare, 1.0, swirl) * accretionArc;
+    float blackHoleGlow = (innerRim + wideBloom + outerRing) * outsideCore + accretionArc + glare;
 
     // Background Spiral Galaxy dust wisps
     float2 gDelta = uv - float2(0.28, 0.28);
@@ -96,16 +113,19 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     }
 
     float3 baseVoid = uFallbackGrade > 0.5 ? float3(0.040, 0.028, 0.037) : float3(0.012, 0.012, 0.016);
-    float3 finalColor = saturate(lerp(baseVoid, float3(1.0, 1.0, 1.0), totalLight));
-
-    if (uFallbackGrade > 0.5)
-        finalColor += float3(0.055, 0.004, 0.012) * saturate(accretionArc * 2.0) * (1.0 - saturate(totalLight));
-
-    // Core remains pure black void
-    finalColor *= outsideCore;
+    // White remains dominant; crimson belongs to selected wisps and distant detail,
+    // never to the photon ring or the entire sky. Keep the void black except for
+    // the explicitly front-facing accretion geometry.
+    float reflectionDim = isReflection ? 0.60 : 1.0;
+    float accentLight = (redWisp + nebula * uAccentShare) * reflectionDim;
+    float whiteLight = max(totalLight - accentLight, 0.0);
+    float3 finalColor = baseVoid * outsideCore
+                      + float3(whiteLight, whiteLight, whiteLight)
+                      + uCrimson * accentLight;
+    finalColor = saturate(finalColor);
 
     // Temporary Purple Domain Resonance (Cross-Rift active inside Domain)
-    float resMask = uPurpleResonance;
+    float resMask = isReflection ? uPurpleResonance : 0.0;
     float resShock = 0.0;
     if (uResWaveActive > 0.5)
     {
@@ -114,8 +134,8 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         float resDist = length(resDelta);
         float resEdge = 1.0 - smoothstep(uResWaveRadius - 0.025, uResWaveRadius + 0.045, resDist);
         float resZeroFade = smoothstep(0.0, 0.08, uResWaveRadius);
-        resShock = exp(-abs(resDist - uResWaveRadius) * 46.0) * 1.55 * uPurpleResonance * resZeroFade;
-        resMask = saturate(uPurpleResonance * resEdge * resZeroFade);
+        resShock = exp(-abs(resDist - uResWaveRadius) * 46.0) * 1.55 * resMask * resZeroFade;
+        resMask = saturate(resMask * resEdge * resZeroFade);
     }
 
     // Pure recolor of existing Domain features into Octobolt violet-lavender (no added smoke/clouds)
@@ -135,7 +155,7 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         purpleSky += (colBright * 0.65 + colHot * 0.35) * horizonSeam;
     }
 
-    purpleSky *= outsideCore;
+    purpleSky *= saturate(outsideCore + frontMask * (accretionArc + glare));
     finalColor = lerp(finalColor, saturate(purpleSky), resMask);
     finalColor += float3(0.86, 0.52, 1.28) * resShock;
 

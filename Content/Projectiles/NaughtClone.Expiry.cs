@@ -37,7 +37,13 @@ public partial class NaughtClone
                 Vector2 vel = Main.rand.NextVector2Circular(2.8f, 2.8f);
                 Color col =
                     i == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-                WeepParticles.Spawn<VoidSparkPrt>(Projectile.Center, vel, col, 0.72f);
+                WeepParticles.SpawnNaught<VoidSparkPrt>(
+                    Projectile.owner,
+                    Projectile.Center,
+                    vel,
+                    col,
+                    0.72f
+                );
             }
             return;
         }
@@ -79,7 +85,13 @@ public partial class NaughtClone
                 ? new Color(255, 55, 115)
                 : new Color(195, 55, 255);
             WeepParticles
-                .Spawn<DimensionalExplosionPrt>(Projectile.Center, Vector2.Zero, Color.White, 0.72f)
+                .SpawnNaught<DimensionalExplosionPrt>(
+                    Projectile.owner,
+                    Projectile.Center,
+                    Vector2.Zero,
+                    Color.White,
+                    0.72f
+                )
                 ?.Configure(20, burstTint);
         }
 
@@ -94,7 +106,8 @@ public partial class NaughtClone
             Color col = Main.rand.NextBool()
                 ? WeepOctoboltTuning.ElectricViolet
                 : WeepOctoboltTuning.HotLavender;
-            WeepParticles.Spawn<VoidSparkPrt>(
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                Projectile.owner,
                 Projectile.Center,
                 vel,
                 col,
@@ -107,7 +120,8 @@ public partial class NaughtClone
             for (int p = 0; p < 9; p++)
             {
                 Vector2 pVel = Main.rand.NextVector2Circular(3.6f, 3.6f) - Vector2.UnitY * 1.0f;
-                WeepParticles.Spawn<CrimsonPetalPrt>(
+                WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                    Projectile.owner,
                     Projectile.Center,
                     pVel,
                     new Color(245, 30, 55, 220),

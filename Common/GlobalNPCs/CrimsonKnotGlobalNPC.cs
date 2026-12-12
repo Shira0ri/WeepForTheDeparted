@@ -206,10 +206,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
         if (source != null)
             knotData.SetContributor(source);
-        knotData.AddCrimsonKnot(count, visualPos ?? target.Center);
+        knotData.AddCrimsonKnot(count, visualPos ?? target.Center, source?.Player.whoAmI ?? -1);
     }
 
-    public void AddCrimsonKnot(int count = 1, Vector2? visualPos = null)
+    public void AddCrimsonKnot(int count = 1, Vector2? visualPos = null, int naughtOwner = -1)
     {
         if (!WeepNet.Authority || count <= 0)
             return;
@@ -225,7 +225,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             {
                 Vector2 vel = Main.rand.NextVector2Circular(5f, 5f);
                 Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-                WeepParticles.Spawn<VoidSparkPrt>(center, vel, col, 0.85f);
+                WeepParticles.SpawnNaught<VoidSparkPrt>(naughtOwner, center, vel, col, 0.85f);
             }
 
             if (CrimsonKnotStacks >= 6)
@@ -233,7 +233,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 for (int p = 0; p < 3; p++)
                 {
                     Vector2 pVel = Main.rand.NextVector2Circular(3f, 3f) - Vector2.UnitY * 1.5f;
-                    WeepParticles.Spawn<CrimsonPetalPrt>(
+                    WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                        naughtOwner,
                         center,
                         pVel,
                         new Color(245, 30, 55, 220),
