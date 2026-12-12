@@ -22,6 +22,10 @@ float uResWaveActive;
 float4 uHorizonShape;
 float4 uRingGlow;
 float4 uOuterRing;
+// Radial striation frequency, inner/outer added radiance, ridge exponent.
+float4 uRingDetail;
+// Angular drift, directional-noise scale, phase bend, moving highlight strength.
+float4 uRingMotion;
 float4 uDiskShape;
 // Angular speed (radians per shader-time unit), radial shear exponent,
 // minimum relative orbital radius, and continuous directional-noise scale.
@@ -82,6 +86,27 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     // Secondary gravitational lensing outer ring
     float outerDist = dist - (radius + uOuterRing.x + topFlare * uOuterRing.y);
     float outerRing = exp(-(outerDist * outerDist) / uOuterRing.z) * (uRingGlow.w + topFlare * uOuterRing.w);
+
+    // Fine detail rides inside the ORIGINAL ring envelopes. Only add radiance:
+    // no narrowing, dimming, displaced edges, or changes to the broad bloom.
+    // Rotated Cartesian direction carries highlights around both arcs without
+    // a polar-coordinate seam or synchronized whole-ring brightness pulsing.
+    float ringSin = sin(uTime * uRingMotion.x);
+    float ringCos = cos(uTime * uRingMotion.x);
+    float2 ringFlowUV = float2(direction.x * ringCos - direction.y * ringSin,
+                              direction.x * ringSin + direction.y * ringCos) * uRingMotion.y;
+    ringFlowUV += float2(dist * 1.55, 0.0);
+    float ringFlow = tex2D(uImage0, ringFlowUV).r;
+    float innerPhase = edgeDist * uRingDetail.x + ringFlow * uRingMotion.z;
+    float outerPhase = outerDist * uRingDetail.x - ringFlow * uRingMotion.z;
+    float innerStriation = pow(saturate(0.5 + 0.5 * sin(innerPhase)), uRingDetail.w);
+    float outerStriation = pow(saturate(0.5 + 0.5 * sin(outerPhase)), uRingDetail.w);
+    // Suppress only unresolved new detail, never the underlying ring light.
+    innerStriation *= 1.0 - smoothstep(1.0, 3.0, fwidth(innerPhase));
+    outerStriation *= 1.0 - smoothstep(1.0, 3.0, fwidth(outerPhase));
+    float movingHighlight = ringFlow * ringFlow * uRingMotion.w;
+    innerRim *= 1.0 + innerStriation * uRingDetail.y + movingHighlight;
+    outerRing *= 1.0 + outerStriation * uRingDetail.z + movingHighlight;
 
     // Lensed accretion disk arc looping around the equator
     float2 disk = float2(delta.x * uDiskShape.x + delta.y * uDiskShape.y,

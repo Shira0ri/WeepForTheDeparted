@@ -9,6 +9,8 @@ internal static class NihilityDomainVisualTuning
     internal static readonly Vector4 HorizonShape = new(0.33f, 48f, 15.5f, 0.5f);
     internal static readonly Vector4 RingGlow = new(1.92f, 0.78f, 0.44f, 0.62f);
     internal static readonly Vector4 OuterRing = new(0.10f, 0.04f, 0.00025f, 0.44f);
+    internal static readonly Vector4 RingDetail = new(720f, 0.10f, 0.08f, 3f);
+    internal static readonly Vector4 RingMotion = new(0.012f, 0.75f, 2.5f, 0.07f);
     internal static readonly Vector4 DiskShape = new(0.990216f, 0.139543f, 3.85f, 0.90f);
     internal static readonly Vector4 DiskOrbit = new(0.045f, 1.5f, 0.65f, 0.75f);
     internal static readonly Vector4 DiskPlasma = new(155f, 9f, 6f, 0.40f);
