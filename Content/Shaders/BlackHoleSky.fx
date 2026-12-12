@@ -26,6 +26,7 @@ float4 uDiskShape;
 float3 uCrimson;
 float uAccentShare;
 float uDiskRedShare;
+float2 uDiskOcclusion;
 
 float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
@@ -91,7 +92,9 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     // both bands and their equatorial glare are crimson; photon-ring light stays white.
     float redWisp = smoothstep(1.0 - uAccentShare, 1.0, swirl) * accretionArc;
     float redDisk = lerp(redWisp, accretionArc + glare, saturate(uDiskRedShare));
-    float blackHoleGlow = (innerRim + wideBloom + outerRing) * outsideCore + accretionArc + glare;
+    float diskLight = accretionArc + glare;
+    float diskCoverage = smoothstep(uDiskOcclusion.x, uDiskOcclusion.y, diskLight);
+    float blackHoleGlow = (innerRim + wideBloom + outerRing) * outsideCore;
 
     // Background Spiral Galaxy dust wisps
     float2 gDelta = uv - float2(0.28, 0.28);
@@ -117,10 +120,9 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     }
 
     float3 baseVoid = uFallbackGrade > 0.5 ? float3(0.040, 0.028, 0.037) : float3(0.012, 0.012, 0.016);
-    // Tint only the disk and selected distant detail, never the photon ring or
-    // the entire sky. Keep the void black except for front-facing disk geometry.
+    // Resolve the distant sky and photon-ring layers before the foreground disk.
     float reflectionDim = isReflection ? 0.60 : 1.0;
-    float accentLight = (redDisk + nebula * uAccentShare) * reflectionDim;
+    float accentLight = nebula * uAccentShare * reflectionDim;
     float whiteLight = max(totalLight - accentLight, 0.0);
     float3 finalColor = baseVoid * outsideCore
                       + float3(whiteLight, whiteLight, whiteLight)
@@ -149,7 +151,7 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
 
     float3 purpleSky = purpleBase
                      + colDeep * (wideBloom * 0.72 + (galaxy + nebula) * 1.15)
-                     + colBright * (wideBloom * 0.42 + outerRing * 0.92 + accretionArc * 0.98)
+                     + colBright * (wideBloom * 0.42 + outerRing * 0.92)
                      + colHot * (innerRim * 1.00 + outerRing * 0.28);
 
     if (isReflection)
@@ -158,9 +160,17 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         purpleSky += (colBright * 0.65 + colHot * 0.35) * horizonSeam;
     }
 
-    purpleSky *= saturate(outsideCore + frontMask * (accretionArc + glare));
+    purpleSky *= outsideCore;
     finalColor = lerp(finalColor, saturate(purpleSky), resMask);
     finalColor += float3(0.86, 0.52, 1.28) * resShock;
+
+    // Soft disk edges transmit the background, but dense bands occlude even the
+    // white-hot ring. Clamp the background first so HDR bloom cannot burn through.
+    float whiteDisk = max(diskLight - redDisk, 0.0);
+    float3 diskColor = (float3(whiteDisk, whiteDisk, whiteDisk) + uCrimson * redDisk) * reflectionDim;
+    float3 purpleDisk = (colBright * accretionArc * 0.98 + colHot * glare) * reflectionDim;
+    diskColor = lerp(diskColor, purpleDisk, resMask);
+    finalColor = saturate(saturate(finalColor) * (1.0 - diskCoverage) + diskColor);
 
     float finalAlpha = uOpacity;
 
