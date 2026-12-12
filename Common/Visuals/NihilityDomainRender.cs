@@ -206,6 +206,9 @@ public static class NihilityDomainRender
         shader.Parameters["uOuterRing"]?.SetValue(NihilityDomainVisualTuning.OuterRing);
         shader.Parameters["uRingDetail"]?.SetValue(NihilityDomainVisualTuning.RingDetail);
         shader.Parameters["uRingMotion"]?.SetValue(NihilityDomainVisualTuning.RingMotion);
+        shader.Parameters["uWaterSurface"]?.SetValue(NihilityDomainVisualTuning.WaterSurface);
+        shader.Parameters["uWaterUndulation"]?.SetValue(NihilityDomainVisualTuning.WaterUndulation);
+        shader.Parameters["uWaterRipple"]?.SetValue(NihilityDomainVisualTuning.WaterRipple);
         shader.Parameters["uDiskShape"]?.SetValue(NihilityDomainVisualTuning.DiskShape);
         shader.Parameters["uDiskOrbit"]?.SetValue(NihilityDomainVisualTuning.DiskOrbit);
         shader.Parameters["uDiskPlasma"]?.SetValue(NihilityDomainVisualTuning.DiskPlasma);

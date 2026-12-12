@@ -38,6 +38,12 @@ float3 uCrimson;
 float uAccentShare;
 float uDiskRedShare;
 float2 uDiskOcclusion;
+// Mirror compression, depth fade rate, added highlight radiance, ridge exponent.
+float4 uWaterSurface;
+// Broad horizontal-wave frequency, angular speed, UV amplitude per unit depth.
+float3 uWaterUndulation;
+// Fine-wave frequency, angular speed, UV amplitude per depth, lateral phase scale.
+float4 uWaterRipple;
 
 float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
@@ -46,12 +52,25 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float2 uv = coords;
     bool isReflection = uv.y > horizonY;
 
-    // Reflective floor below the horizon line with water ripples
+    // Both wave scales vanish at the horizon, keeping the mirrored image joined.
+    // Slow, broad displacement carries the heavy water; fine waves bend across x
+    // instead of producing mechanically straight, full-width scanlines.
+    float waterDepth = max(coords.y - horizonY, 0.0);
+    float waterFade = saturate(waterDepth * uWaterSurface.y);
+    float broadPhase = waterDepth * uWaterUndulation.x - uTime * uWaterUndulation.y;
+    float finePhase = waterDepth * uWaterRipple.x - uTime * uWaterRipple.y
+                    + sin(coords.x * uWaterRipple.w + uTime * uWaterUndulation.y);
+    // Evaluate derivatives outside the reflection branch. Fade only new detail
+    // when its wavelength is unresolved; never fade the underlying reflection.
+    float fineResolved = 1.0 - smoothstep(1.0, 3.0, fwidth(finePhase));
+    float fineWave = sin(finePhase) * fineResolved;
+    float waterRidge = pow(saturate(0.5 + 0.5 * fineWave), uWaterSurface.w)
+                     * fineResolved * waterFade;
     if (isReflection)
     {
-        float depth = uv.y - horizonY;
-        uv.y = horizonY - depth * 0.90;
-        uv.x += sin(depth * 80.0 - uTime * 2.5) * 0.007 * depth * 8.0;
+        uv.y = horizonY - waterDepth * uWaterSurface.x;
+        uv.x += waterDepth * (sin(broadPhase) * uWaterUndulation.z
+                           + fineWave * uWaterRipple.z * waterFade);
     }
 
     // Aspect-correct vector from black hole center
@@ -227,6 +246,16 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float3 purpleDisk = (colBright * accretionArc * 0.98 + colHot * glare) * reflectionDim;
     diskColor = lerp(diskColor, purpleDisk, resMask);
     finalColor = saturate(saturate(finalColor) * (1.0 - diskCoverage) + diskColor);
+
+    // Fine horizontal ridges redistribute the visible highlight emphasis without
+    // cutting holes in the reflection or lowering its existing 0.60 radiance.
+    // Dark water stays dark: the extra light is proportional to reflected light
+    // squared, so no independent white lines appear inside the black silhouette.
+    if (isReflection)
+    {
+        float reflectedHighlight = max(finalColor.r, max(finalColor.g, finalColor.b));
+        finalColor = saturate(finalColor * (1.0 + waterRidge * uWaterSurface.z * reflectedHighlight));
+    }
 
     float finalAlpha = uOpacity;
 

@@ -21,6 +21,9 @@ internal static class NihilityDomainVisualTuning
     internal const float DiskRedShare = 0.5f;
     internal static readonly Vector2 DiskOcclusion = new(0.025f, 0.30f);
     internal const float WhiteStarShare = 0.5f;
+    internal static readonly Vector4 WaterSurface = new(0.90f, 8f, 0.18f, 3f);
+    internal static readonly Vector3 WaterUndulation = new(24f, 0.16f, 0.012f);
+    internal static readonly Vector4 WaterRipple = new(460f, 0.30f, 0.0018f, 18f);
     internal const int ReflectionDownsample = 2;
     internal const float ReflectionOpacity = 0.42f;
     internal const float ReflectionFade = 0.65f;
