@@ -13,9 +13,9 @@ internal static class NihilityDomainVisualTuning
     internal static readonly Vector3 Crimson = new(0.90f, 0.025f, 0.09f);
     internal static readonly Color CrimsonStar = new(255, 55, 85);
     internal const float AccentShare = 0.25f;
-    internal const float DiskRedShare = 1f;
+    internal const float DiskRedShare = 0.5f;
     internal static readonly Vector2 DiskOcclusion = new(0.025f, 0.30f);
-    internal const float WhiteStarShare = 1f - AccentShare;
+    internal const float WhiteStarShare = 0.5f;
     internal const int ReflectionDownsample = 2;
     internal const float ReflectionOpacity = 0.42f;
     internal const float ReflectionFade = 0.65f;
