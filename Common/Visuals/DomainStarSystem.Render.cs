@@ -72,11 +72,13 @@ public static partial class DomainStarSystem
 
         foreach (DomainStar star in stars)
         {
-            float screenX = star.Position.X * screenSize.X;
-            float screenY = star.Position.Y * screenSize.Y;
+            var lensing = GetStarLensing(star.Position, aspect);
+            float screenX = lensing.Position.X * screenSize.X;
+            float screenY = lensing.Position.Y * screenSize.Y;
             if (
                 !TryGetVisibleStarAlpha(
                     star,
+                    lensing.Position,
                     aspect,
                     audience,
                     rippleActive,
@@ -92,7 +94,7 @@ public static partial class DomainStarSystem
             float size = star.BaseSize;
 
             // 1. Draw Star Core & Glow in the Sky
-            DrawSingleStar(sb, pixel, new Vector2(screenX, screenY), size, col);
+            DrawLensedStar(sb, pixel, screenSize, size, col, lensing);
 
             // 2. Draw Reflection on the Water Surface below horizon line
             DrawReflection(
@@ -111,13 +113,16 @@ public static partial class DomainStarSystem
                 resCenter,
                 resWaveRadius,
                 resZeroFade,
-                purpleStarTint * alpha
+                purpleStarTint * alpha,
+                lensing.Strength,
+                -lensing.Rotation
             );
         }
     }
 
     private static bool TryGetVisibleStarAlpha(
         DomainStar star,
+        Vector2 renderedPosition,
         float aspect,
         (Vector2 Center, float Radius)? audience,
         bool rippleActive,
@@ -128,7 +133,10 @@ public static partial class DomainStarSystem
     )
     {
         alpha = 0f;
-        if (!WithinAudience(star.Position, aspect, audience))
+        if (
+            !WithinAudience(star.Position, aspect, audience)
+            || !WithinAudience(renderedPosition, aspect, audience)
+        )
             return false;
 
         // Skip stars inside the black hole event horizon (0.32 normalized radius)
@@ -142,7 +150,10 @@ public static partial class DomainStarSystem
         {
             Vector2 rDelta = star.Position - rCenter;
             rDelta.X *= aspect;
-            float starDist = rDelta.Length();
+            Vector2 renderedDelta = renderedPosition - rCenter;
+            renderedDelta.X *= aspect;
+            // Lensing cannot reveal a star before either source or displayed position.
+            float starDist = Math.Max(rDelta.Length(), renderedDelta.Length());
 
             // If wave hasn't reached this star yet, skip drawing it
             if (starDist > rippleRadius + 0.03f)
@@ -206,7 +217,9 @@ public static partial class DomainStarSystem
         Vector2 resCenter,
         float resWaveRadius,
         float resZeroFade,
-        Color purpleStarTint
+        Color purpleStarTint,
+        float lensingStrength,
+        float lensingRotation
     )
     {
         if (screenY < horizonScreenY)
@@ -230,7 +243,18 @@ public static partial class DomainStarSystem
                     purpleStarTint
                 ) * 0.42f;
             if (WithinAudience(new Vector2(refX, refY) / screenSize, aspect, audience))
+            {
+                DrawStarLensingGlow(
+                    sb,
+                    pixel,
+                    new Vector2(refX, refY),
+                    size * 0.85f,
+                    refCol,
+                    lensingStrength,
+                    lensingRotation
+                );
                 DrawSingleStar(sb, pixel, new Vector2(refX, refY), size * 0.85f, refCol);
+            }
         }
     }
 

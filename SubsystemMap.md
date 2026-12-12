@@ -21,7 +21,7 @@
 | Cue router | `Common/Networking/WeepCueRouter*.cs`, `Common/{WeepSound,WeepAudioTuning}.cs` | Routed feedback, authored sound parameters and sound definitions |
 | World render hub | `Common/Visuals/WeepWorldRenderHub.cs` | Pass registration/cleanup, projectile buckets and knot drawing; replaces CrimsonKnotRenderHandle |
 | Render scopes | `Common/Visuals/{WeepRenderScope,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive/SpriteBatch state scopes, quads, lines and circles |
-| Domain/starfield | `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs` | Domain lifecycle, resonance and `DomainStarSystem.Render.cs` drawing |
+| Domain/starfield | `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs` | Lifecycle, resonance; `DomainStarSystem.Lensing.cs` owns stateless halo-local star geometry |
 | Player/Naught water | [NaughtWaterReflectionSystem.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/Visuals/NaughtWaterReflectionSystem.cs) | Local-only capture, tracked footing and rippled composition |
 | Afterimages/sheath | `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer}.cs` | Player trails and sheath layer |
 | Slash rendering | `Common/Visuals/{NaughtSlashArcRenderer*,NaughtSlashRenderSystem}.cs` | Arc geometry, pass routing and `NaughtSlashArcRenderer.Presets.cs` profiles |
