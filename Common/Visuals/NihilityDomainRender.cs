@@ -205,6 +205,12 @@ public static class NihilityDomainRender
         shader.Parameters["uRingGlow"]?.SetValue(NihilityDomainVisualTuning.RingGlow);
         shader.Parameters["uOuterRing"]?.SetValue(NihilityDomainVisualTuning.OuterRing);
         shader.Parameters["uDiskShape"]?.SetValue(NihilityDomainVisualTuning.DiskShape);
+        shader.Parameters["uDiskBands"]?.SetValue(NihilityDomainVisualTuning.DiskBands);
+        shader.Parameters["uDiskFlow"]?.SetValue(NihilityDomainVisualTuning.DiskFlow);
+        shader.Parameters["uDiskFilaments"]?.SetValue(NihilityDomainVisualTuning.DiskFilaments);
+        shader.Parameters["uWaterShape"]?.SetValue(NihilityDomainVisualTuning.WaterShape);
+        shader.Parameters["uWaterLight"]?.SetValue(NihilityDomainVisualTuning.WaterLight);
+        shader.Parameters["uWaterDetail"]?.SetValue(NihilityDomainVisualTuning.WaterDetail);
         shader.Parameters["uCrimson"]?.SetValue(NihilityDomainVisualTuning.Crimson);
         shader.Parameters["uAccentShare"]?.SetValue(NihilityDomainVisualTuning.AccentShare);
         shader.Parameters["uDiskRedShare"]?.SetValue(NihilityDomainVisualTuning.DiskRedShare);
