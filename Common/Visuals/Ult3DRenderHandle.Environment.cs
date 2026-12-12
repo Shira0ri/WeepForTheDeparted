@@ -225,7 +225,7 @@ public static partial class Ult3DRenderHandle
         int facing
     )
     {
-        if (ult.Afterimages.Count == 0)
+        if (ult.Owner == null || ult.Afterimages.Count == 0)
             return;
 
         sortedAfterimagesScratch.Clear();
@@ -279,6 +279,9 @@ public static partial class Ult3DRenderHandle
         int facing
     )
     {
+        if (ult.Owner == null)
+            return;
+
         float life = 1f - MathHelper.Clamp(ghost.Age / (float)Math.Max(1, ghost.MaxAge), 0f, 1f);
         float alpha = life * life * ghost.InitialAlpha;
         if (alpha <= 0.01f)

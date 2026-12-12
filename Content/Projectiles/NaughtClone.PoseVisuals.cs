@@ -13,6 +13,9 @@ public partial class NaughtClone
 {
     private void DrawCloneSilhouette(float visibility)
     {
+        if (Owner == null)
+            return;
+
         Vector2 drawPos = Projectile.position + snapshotDrawOffset;
         Vector2 cloneWorldCenter = drawPos + Owner.Size * 0.5f;
         float pulseT =
@@ -43,6 +46,9 @@ public partial class NaughtClone
         float pulseT
     )
     {
+        if (Owner == null)
+            return;
+
         Rectangle bodyFrame = new(
             0,
             pose.BodyFrameIndex * Math.Max(1, snapshotBodyFrame.Height),

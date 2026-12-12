@@ -36,10 +36,9 @@ public class VoidSparkPrt : WeepParticle
 
     internal override void OnConfigured()
     {
-        Color fallbackColor = Main.rand.NextBool()
-            ? new Color(185, 45, 255)
-            : new Color(255, 30, 60);
-        BaseColor = Color == default ? fallbackColor : Color;
+        BaseColor = Color;
+        if (BaseColor == default)
+            BaseColor = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
         Color = BaseColor;
         if (Velocity.LengthSquared() > 0.0001f)
             Rotation = Velocity.ToRotation();
@@ -57,6 +56,7 @@ public class VoidSparkPrt : WeepParticle
 
     public override void Draw(SpriteBatch sb)
     {
+        ArgumentNullException.ThrowIfNull(sb);
         Texture2D? tex = ChrysosShaderLoader.SoftBloomOrb?.Value;
         if (tex == null)
             return;

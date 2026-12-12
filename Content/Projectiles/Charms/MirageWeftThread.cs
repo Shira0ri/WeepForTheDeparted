@@ -23,7 +23,7 @@ public partial class MirageWeftThread : WeepProjectile
     private const float HitboxPadding = 16f;
     private const int StripSamples = 18;
 
-    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
+    public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     [StructLayout(LayoutKind.Auto)]
     private readonly struct ThreadSegment
@@ -143,6 +143,9 @@ public partial class MirageWeftThread : WeepProjectile
 
     private void RebuildChainSegments()
     {
+        if (Owner == null)
+            return;
+
         activeClones.Clear();
         segments.Clear();
 
@@ -300,6 +303,7 @@ public partial class MirageWeftThread : WeepProjectile
 
     public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers)
     {
+        ArgumentNullException.ThrowIfNull(target);
         if (Owner != null && Owner.active)
         {
             modifiers.HitDirectionOverride = target.Center.X >= Owner.MountedCenter.X ? 1 : -1;
@@ -308,6 +312,7 @@ public partial class MirageWeftThread : WeepProjectile
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
+        ArgumentNullException.ThrowIfNull(target);
         if (Main.dedServ)
             return;
 

@@ -111,7 +111,7 @@ public partial class CrimsonKnotSystem : ModSystem
             if (!p.active || p.type != cloneType || p.ModProjectile is not NaughtClone clone)
                 continue;
 
-            Player owner = clone.Owner;
+            Player? owner = clone.Owner;
             if (
                 owner is not { active: true, dead: false, ghost: false }
                 || !owner.GetModPlayer<NaughtPlayer>().HasShadowMarionette

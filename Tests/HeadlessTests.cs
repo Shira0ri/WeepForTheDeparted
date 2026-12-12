@@ -1,0 +1,101 @@
+using System;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.Utilities;
+using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Dismember;
+using WeepForTheDeparted.Content.Projectiles;
+using WeepForTheDeparted.Content.Visuals.Particles;
+
+namespace WeepForTheDeparted.Tests;
+
+public static partial class HeadlessTests
+{
+    public static void RunAll()
+    {
+        Terraria.Program.SavePath = AppContext.BaseDirectory;
+        Run(nameof(VerifyPublicReferenceContracts), VerifyPublicReferenceContracts);
+        Run(nameof(NaughtPlayer.RunModalInputTests), NaughtPlayer.RunModalInputTests);
+        Run(
+            nameof(NaughtPlayer.RunRemoteInputTransitionTests),
+            NaughtPlayer.RunRemoteInputTransitionTests
+        );
+        Run(
+            nameof(VerifyExplicitSparkColorKeepsRandomSequence),
+            VerifyExplicitSparkColorKeepsRandomSequence
+        );
+        Run(
+            nameof(NihilityDismemberRender.RunCaptureAdmissionTests),
+            NihilityDismemberRender.RunCaptureAdmissionTests
+        );
+        Run(nameof(DomainStarSystem.RunAuthoredStarTests), DomainStarSystem.RunAuthoredStarTests);
+        Run(
+            nameof(NihilityDomainSystem.RunActiveDomainAdmissionTests),
+            NihilityDomainSystem.RunActiveDomainAdmissionTests
+        );
+        Run(nameof(WeepCueRouter.RunAuthoredCueTests), WeepCueRouter.RunAuthoredCueTests);
+        Run(nameof(NihilityAfterimageRenderer.RunRimTests), NihilityAfterimageRenderer.RunRimTests);
+        Run(
+            nameof(CasterProjectile.RunCasterContractTests),
+            CasterProjectile.RunCasterContractTests
+        );
+        Run(
+            nameof(SlashedDreamUltimate.RunMissingOwnerRetirementTests),
+            SlashedDreamUltimate.RunMissingOwnerRetirementTests
+        );
+        var owner = new NihilityDismember();
+        Run(nameof(owner.OnWorldLoad), () => VerifyReset(owner.OnWorldLoad));
+        Run(nameof(owner.ClearWorld), () => VerifyReset(owner.ClearWorld));
+        Run(nameof(owner.OnWorldUnload), () => VerifyReset(owner.OnWorldUnload));
+        Run(nameof(owner.Unload), () => VerifyReset(owner.Unload));
+    }
+
+    private static void Run(string name, Action action)
+    {
+        action();
+        Console.WriteLine($"PASS {name}");
+    }
+
+    private static void VerifyExplicitSparkColorKeepsRandomSequence()
+    {
+        UnifiedRandom saved = Main.rand;
+        try
+        {
+            Main.rand = new UnifiedRandom(42);
+            var expected = new UnifiedRandom(42);
+            var spark = new VoidSparkPrt().Configure(20, Color.White);
+            spark.OnConfigured();
+            if (Main.rand.Next() != expected.Next() || spark.Color != Color.White)
+                throw new InvalidOperationException(
+                    "Explicit spark color consumed fallback randomness."
+                );
+            var fallback = new VoidSparkPrt().Configure(20, default);
+            fallback.OnConfigured();
+            expected.NextBool();
+            if (Main.rand.Next() != expected.Next() || fallback.Color == default)
+                throw new InvalidOperationException(
+                    "Default spark color did not consume one fallback draw."
+                );
+        }
+        finally
+        {
+            Main.rand = saved;
+        }
+    }
+
+    private static void VerifyReset(Action reset)
+    {
+        NihilityDismember.Actors.Add(new SeveredActor { Slot = 1, CastId = 2 });
+        NihilityDismember.ReassembleFactor = 0.75f;
+        reset();
+        if (
+            NihilityDismember.Actors.Count != 0
+            || NihilityDismember.Targets.Count != 0
+            || NihilityDismember.ReassembleFactor != 0f
+        )
+            throw new InvalidOperationException("Dismember reset retained session state.");
+        reset();
+    }
+}

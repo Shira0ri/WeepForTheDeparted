@@ -22,6 +22,9 @@ public partial class SlashedDreamUltimate
         ref int enemiesHit
     )
     {
+        if (Owner == null)
+            return;
+
         // 25% base damage forward slash; consumes 0 Knots and avoids main-hit Ruin/Tide charm procs
         for (int i = 0; i < Main.maxNPCs; i++)
         {
@@ -84,6 +87,9 @@ public partial class SlashedDreamUltimate
 
     private void ApplyRainbladeCameraRecoil(int index, NaughtPlayer? naughtPlayer)
     {
+        if (Owner == null)
+            return;
+
         if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
         {
             Vector2 recoilVec = index switch
@@ -215,6 +221,9 @@ public partial class SlashedDreamUltimate
         ref int enemiesHit
     )
     {
+        if (Owner == null)
+            return;
+
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC target = Main.npc[i];

@@ -9,50 +9,6 @@ using Terraria.ID;
 
 namespace WeepForTheDeparted.Common.Visuals.Dismember;
 
-[StructLayout(LayoutKind.Auto)]
-internal struct SeverPlane
-{
-    public Vector2 AnchorLocal;
-    public Vector2 UnitNormal;
-    public int SpawnTick;
-    public int HoldTicks;
-}
-
-internal sealed class SeverShard
-{
-    public Vector2[] Polygon = [];
-    public Vector2 CenterOfMass;
-    public readonly List<sbyte> PlaneSigns = new();
-    public readonly List<float> AngularRates = new();
-}
-
-internal sealed class SeveredActor
-{
-    public int Slot;
-    public uint CastId;
-    public uint GenerationId;
-    public int CasterSlot = -1;
-    public int TypeId;
-    public int Age;
-    public int MaxAge;
-    public Vector2 WorldPivot;
-    public bool FollowActor;
-    public bool BehindTiles;
-    public int SnapshotWidth;
-    public int SnapshotHeight;
-    public bool HasSnapshot;
-    public int FailedCaptures;
-    public readonly List<SeverPlane> Planes = new();
-    public readonly List<SeverShard> Shards = new();
-
-    public const int FadeTicks = 25;
-
-    public (int Slot, uint CastId) TargetKey => (Slot, CastId);
-
-    public float Opacity =>
-        1f - MathHelper.Clamp((Age - (MaxAge - FadeTicks)) / (float)FadeTicks, 0f, 1f);
-}
-
 public partial class NihilityDismember
 {
     private static readonly List<Vector2> posHalfScratch = new(16);

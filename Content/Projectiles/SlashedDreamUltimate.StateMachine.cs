@@ -16,17 +16,17 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private void InitializeFreezeAnchor(NaughtPlayer naughtPlayer)
     {
         hasSetFreezePos = true;
-        freezePosition = Owner.position;
-        UltOrigin = Owner.MountedCenter;
-        LockedFacingDir = ResolveInitialFacingDir();
+        freezePosition = naughtPlayer.Player.position;
+        UltOrigin = naughtPlayer.Player.MountedCenter;
+        LockedFacingDir = ResolveInitialFacingDir(naughtPlayer.Player);
         VisualDrawDirection = LockedFacingDir;
-        Owner.direction = LockedFacingDir;
+        naughtPlayer.Player.direction = LockedFacingDir;
 
         Vector2 capturedScreenPos = Main.dedServ ? Vector2.Zero : Main.screenPosition;
         Vector2 baseAnchorScreenPos = Main.dedServ ? UltOrigin : ComputeCombatAnchorScreenPos();
         if (naughtPlayer != null && !Main.dedServ)
         {
-            if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
+            if (naughtPlayer.Player.whoAmI == Main.myPlayer && !Main.dedServ)
             {
                 naughtPlayer.BeginUltCamera(capturedScreenPos, baseAnchorScreenPos);
             }
@@ -55,7 +55,11 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (Timer == 60)
         {
             if (WeepNet.Authority && naughtPlayer != null)
-                DomainNet.SetWave(naughtPlayer, 1, IsPartialDomain ? UltOrigin : Owner.Bottom);
+                DomainNet.SetWave(
+                    naughtPlayer,
+                    1,
+                    IsPartialDomain ? UltOrigin : naughtPlayer.Player.Bottom
+                );
             if (Main.netMode == NetmodeID.SinglePlayer)
                 NihilityDomainSystem.TargetMusicSilence = 1f;
         }
@@ -64,7 +68,11 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (Timer == UnsheathDuration)
         {
             Cue(6);
-            if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
+            if (
+                naughtPlayer != null
+                && naughtPlayer.Player.whoAmI == Main.myPlayer
+                && !Main.dedServ
+            )
             {
                 naughtPlayer.AddUltCameraRecoil(new Vector2(LockedFacingDir * 9f, 0f));
                 naughtPlayer.PunchUltCameraZoom(-0.18f);
@@ -186,7 +194,11 @@ public partial class SlashedDreamUltimate : WeepProjectile
             sheathStartLean = PlayerLeanShear;
             Cue(11);
             if (WeepNet.Authority)
-                DomainNet.SetWave(naughtPlayer, 3, IsPartialDomain ? UltOrigin : Owner.Bottom);
+                DomainNet.SetWave(
+                    naughtPlayer,
+                    3,
+                    IsPartialDomain ? UltOrigin : naughtPlayer.Player.Bottom
+                );
         }
 
         sheathTimer++;
@@ -246,7 +258,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
 
         Cue(4);
-        if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
+        if (naughtPlayer != null && naughtPlayer.Player.whoAmI == Main.myPlayer && !Main.dedServ)
         {
             naughtPlayer.AddUltCameraRecoil(new Vector2(-LockedFacingDir * 7f, 0f));
             naughtPlayer.PunchUltCameraZoom(0.10f);

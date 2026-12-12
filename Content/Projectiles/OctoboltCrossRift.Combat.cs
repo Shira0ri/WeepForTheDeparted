@@ -19,6 +19,9 @@ public partial class OctoboltCrossRift
 {
     private void Detonate(NPC? primary)
     {
+        if (Owner == null)
+            return;
+
         NaughtPlayer naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
         if (naughtPlayer != null)
             WeepCueRouter.Emit(
@@ -133,7 +136,7 @@ public partial class OctoboltCrossRift
                 splashAnchorsScratch.Add(primaryAnchor.whoAmI);
             splashAnchorsScratch.Add(primary.whoAmI);
 
-            int hitDir = primary.Center.X >= Owner.MountedCenter.X ? 1 : -1;
+            int hitDir = primary.Center.X >= naughtPlayer.Player.MountedCenter.X ? 1 : -1;
             naughtPlayer.StrikeNPC(
                 primary,
                 Projectile.damage,

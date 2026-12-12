@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using Terraria;
 using Terraria.ID;
@@ -15,8 +16,11 @@ public class WeepForTheDepartedMod : Mod
 
     public override void Unload() => WeepCompatibility.Unload();
 
-    public override void HandlePacket(BinaryReader reader, int whoAmI) =>
+    public override void HandlePacket(BinaryReader reader, int whoAmI)
+    {
+        ArgumentNullException.ThrowIfNull(reader);
         WeepNet.Handle(reader, whoAmI);
+    }
 
     public override object Call(params object[] args)
     {

@@ -219,12 +219,14 @@ public partial class NaughtPlayer : ModPlayer
 
     public override void ModifyWeaponDamage(Item item, ref StatModifier damage)
     {
+        ArgumentNullException.ThrowIfNull(item);
         if (item.type == ModContent.ItemType<Naught>() && IsThunderCoreActive)
             damage += WeepBalance.Active.ThunderCoreBuffDamage;
     }
 
     public override void ModifyWeaponCrit(Item item, ref float crit)
     {
+        ArgumentNullException.ThrowIfNull(item);
         if (item.type == ModContent.ItemType<Naught>())
         {
             NaughtBalanceProfile profile = WeepBalance.Active;
@@ -241,6 +243,7 @@ public partial class NaughtPlayer : ModPlayer
 
     public override void ModifyHitNPCWithItem(Item item, NPC target, ref NPC.HitModifiers modifiers)
     {
+        ArgumentNullException.ThrowIfNull(item);
         if (WeepCompatibility.IsNaughtDamageClass(item.DamageType))
         {
             ApplyNaughtHitModifiers(
@@ -259,6 +262,7 @@ public partial class NaughtPlayer : ModPlayer
         ref NPC.HitModifiers modifiers
     )
     {
+        ArgumentNullException.ThrowIfNull(proj);
         if (WeepCompatibility.IsNaughtDamageClass(proj.DamageType))
         {
             ApplyNaughtHitModifiers(
@@ -273,6 +277,7 @@ public partial class NaughtPlayer : ModPlayer
 
     public override void OnHitNPCWithItem(Item item, NPC target, NPC.HitInfo hit, int damageDone)
     {
+        ArgumentNullException.ThrowIfNull(item);
         MarkE2CombatActivity(target, damageDone);
 
         if (item.type == ModContent.ItemType<Naught>())
@@ -289,6 +294,7 @@ public partial class NaughtPlayer : ModPlayer
         int damageDone
     )
     {
+        ArgumentNullException.ThrowIfNull(proj);
         MarkE2CombatActivity(target, damageDone);
 
         if (

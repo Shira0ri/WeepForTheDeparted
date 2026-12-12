@@ -18,56 +18,56 @@ public partial class SlashedDreamUltimate : WeepProjectile
 {
     private void LockCaster(NaughtPlayer naughtPlayer)
     {
-        // Keep logical Owner.position safely anchored at ultStartPos (zero tile clipping)
-        Owner.position = freezePosition;
-        Owner.velocity = Vector2.Zero;
-        Owner.gravity = 0f;
-        Owner.gfxOffY = 0f;
-        Owner.fallStart = (int)(Owner.position.Y / 16f);
-        Owner.immune = Main.netMode != NetmodeID.SinglePlayer;
-        Owner.immuneTime = Main.netMode != NetmodeID.SinglePlayer ? 2 : 0;
-        Owner.immuneAlpha = 0;
-        Owner.immuneNoBlink = true;
-        Owner.itemAnimation = 2;
-        Owner.itemTime = 2;
+        // Keep logical naughtPlayer.Player.position safely anchored at ultStartPos (zero tile clipping)
+        naughtPlayer.Player.position = freezePosition;
+        naughtPlayer.Player.velocity = Vector2.Zero;
+        naughtPlayer.Player.gravity = 0f;
+        naughtPlayer.Player.gfxOffY = 0f;
+        naughtPlayer.Player.fallStart = (int)(naughtPlayer.Player.position.Y / 16f);
+        naughtPlayer.Player.immune = Main.netMode != NetmodeID.SinglePlayer;
+        naughtPlayer.Player.immuneTime = Main.netMode != NetmodeID.SinglePlayer ? 2 : 0;
+        naughtPlayer.Player.immuneAlpha = 0;
+        naughtPlayer.Player.immuneNoBlink = true;
+        naughtPlayer.Player.itemAnimation = 2;
+        naughtPlayer.Player.itemTime = 2;
         Projectile.Center = UltOrigin;
 
-        if (!Main.dedServ && naughtPlayer != null)
+        if (!Main.dedServ)
         {
-            naughtPlayer.IsUltVisualActive = DomainNet.CanPresent(Owner);
+            naughtPlayer.IsUltVisualActive = DomainNet.CanPresent(naughtPlayer.Player);
             naughtPlayer.ActiveUltProjIndex = Projectile.whoAmI;
         }
 
         // Keep player well-lit in dark caves and Nihility Domain dimness
-        Owner.heldProj = Projectile.whoAmI;
+        naughtPlayer.Player.heldProj = Projectile.whoAmI;
         if (!Main.dedServ)
             Lighting.AddLight(
-                (int)(Owner.position.X + Owner.width * 0.5f) / 16,
-                (int)(Owner.position.Y + Owner.height * 0.5f) / 16,
+                (int)(naughtPlayer.Player.position.X + naughtPlayer.Player.width * 0.5f) / 16,
+                (int)(naughtPlayer.Player.position.Y + naughtPlayer.Player.height * 0.5f) / 16,
                 0.95f,
                 1.0f,
                 1.0f
             );
     }
 
-    private int ResolveInitialFacingDir()
+    private int ResolveInitialFacingDir(Player owner)
     {
         NPC? primary = FindPrimaryTarget();
         if (primary != null)
         {
-            float dx = primary.Center.X - Owner.MountedCenter.X;
+            float dx = primary.Center.X - owner.MountedCenter.X;
             if (Math.Abs(dx) > 4f)
                 return dx >= 0f ? 1 : -1;
         }
 
         if (WeepNet.Authority)
         {
-            float dx = Owner.GetModPlayer<NaughtPlayer>().AimWorld.X - Owner.MountedCenter.X;
+            float dx = owner.GetModPlayer<NaughtPlayer>().AimWorld.X - owner.MountedCenter.X;
             if (Math.Abs(dx) > 4f)
                 return dx >= 0f ? 1 : -1;
         }
 
-        return Owner.direction >= 0 ? 1 : -1;
+        return owner.direction >= 0 ? 1 : -1;
     }
 
     private static bool IsValidUltimateTarget(NPC npc)
@@ -86,6 +86,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     public NPC? FindPrimaryTarget()
     {
+        if (Owner == null)
+            return null;
+
         NPC? bestTarget = null;
         int highestPriority = -1;
         int highestKnots = -1;

@@ -26,10 +26,16 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         Color drawColor
     ) => !TryDrawDismembered(npc, spriteBatch);
 
-    public static bool CanTakeOverDraw(NPC npc) => TryResolveRenderState(npc, out _, out _, out _);
+    public static bool CanTakeOverDraw(NPC npc)
+    {
+        ArgumentNullException.ThrowIfNull(npc);
+        return TryResolveRenderState(npc, out _, out _, out _);
+    }
 
     public static bool TryDrawDismembered(NPC npc, SpriteBatch spriteBatch)
     {
+        ArgumentNullException.ThrowIfNull(npc);
+        ArgumentNullException.ThrowIfNull(spriteBatch);
         if (
             !TryResolveRenderState(
                 npc,

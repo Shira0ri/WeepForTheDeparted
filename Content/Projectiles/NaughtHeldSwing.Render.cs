@@ -107,6 +107,9 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     internal void DrawArcLayers(GraphicsDevice device, Effect fx, bool farPass)
     {
+        if (Owner == null)
+            return;
+
         for (int i = 0; i < ActiveSlashes.Count; i++)
         {
             ActiveSlash slash = ActiveSlashes[i];
@@ -122,7 +125,7 @@ public partial class NaughtHeldSwing : WeepProjectile
                 device,
                 fx,
                 in slash.Def,
-                CenterOf(slash),
+                CenterOf(Owner, slash),
                 localTick,
                 depthPass
             );
@@ -131,6 +134,9 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     internal void DrawBladeLayer(SpriteBatch sb, bool nearSide)
     {
+        if (Owner == null)
+            return;
+
         Texture2D tex = FetchBladeTexture();
         if (tex == null)
             return;

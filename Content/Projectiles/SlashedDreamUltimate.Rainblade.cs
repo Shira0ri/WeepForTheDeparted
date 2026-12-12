@@ -17,11 +17,14 @@ public partial class SlashedDreamUltimate : WeepProjectile
 {
     private void ExecutePreemptiveRainblade(int preIndex, float angle)
     {
+        if (Owner == null)
+            return;
+
         if (Main.netMode == NetmodeID.SinglePlayer)
             Cue(8, (byte)preIndex);
 
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-        if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
+        if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
         {
             // Subtle ~30% directional recoil along the forward-depth cut vector (zero random shake)
             Vector2 preRecoil = new(LockedFacingDir * 4.5f, preIndex == 2 ? 4f : -1.5f);
@@ -40,20 +43,14 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         AddPreemptiveRainbladeSeam(preIndex, angle, cutCenter);
 
-        if (naughtPlayer != null)
-        {
-            Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
-        }
+        Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
 
         NaughtBalanceProfile profile = WeepBalance.Active;
         int baseDamage =
-            Projectile.damage > 0
-                ? Projectile.damage
-                : (naughtPlayer?.GetNaughtAbilityDamage() ?? profile.BaseSwordDamage);
-        float combinedBaseMult =
-            (naughtPlayer != null && NaughtPlayer.HasEidolon3)
-                ? profile.E3RainbladeBaseMult
-                : profile.RainbladeBaseMult;
+            Projectile.damage > 0 ? Projectile.damage : naughtPlayer.GetNaughtAbilityDamage();
+        float combinedBaseMult = NaughtPlayer.HasEidolon3
+            ? profile.E3RainbladeBaseMult
+            : profile.RainbladeBaseMult;
         float preBaseMult = combinedBaseMult * 0.25f;
         int preDamage = Math.Max(1, (int)(baseDamage * preBaseMult));
         int enemiesHit = 0;
@@ -68,6 +65,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void ExecuteRainblade(int index, float angle)
     {
+        if (Owner == null)
+            return;
+
         var uniqueKnotRoots = new HashSet<int>();
         var cutRoots = new HashSet<int>();
         if (Main.netMode == NetmodeID.SinglePlayer)
@@ -86,7 +86,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         Vector2 lockedCenter;
         if (Main.netMode != NetmodeID.SinglePlayer)
             lockedCenter = UltOrigin + new Vector2(LockedFacingDir * 160f, 0f);
-        else if (naughtPlayer != null && naughtPlayer.UltCameraLocked)
+        else if (naughtPlayer.UltCameraLocked)
             lockedCenter =
                 naughtPlayer.UltLockedScreenPos
                 + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
@@ -102,16 +102,11 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         SpawnImpactVisuals(cutCenter, false);
 
-        if (naughtPlayer != null)
-        {
-            Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
-        }
+        Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
 
         NaughtBalanceProfile profile = WeepBalance.Active;
         int baseDamage =
-            Projectile.damage > 0
-                ? Projectile.damage
-                : (naughtPlayer?.GetNaughtAbilityDamage() ?? profile.BaseSwordDamage);
+            Projectile.damage > 0 ? Projectile.damage : naughtPlayer.GetNaughtAbilityDamage();
         int enemiesHit = 0;
 
         StrikeRainbladeTargets(
@@ -128,7 +123,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         SpawnRainbladeFallbackDust(enemiesHit, cutCenter, angle);
     }
 
-    private void SpawnBladesongNeedles(
+    private static void SpawnBladesongNeedles(
         NaughtPlayer naughtPlayer,
         NaughtBalanceProfile profile,
         NPC target,
@@ -143,7 +138,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         for (int n = 0; n < detonated; n++)
         {
-            BloodBlossomNeedle.EnforceCap(Owner.whoAmI);
+            BloodBlossomNeedle.EnforceCap(naughtPlayer.Player.whoAmI);
             float fanAngle =
                 baseFanAngle
                 + MathHelper.TwoPi * (n / (float)detonated)
@@ -151,13 +146,13 @@ public partial class SlashedDreamUltimate : WeepProjectile
             Vector2 needleVel = fanAngle.ToRotationVector2() * Main.rand.NextFloat(12f, 16f);
             float launchUpdates = Main.rand.Next(30, 42);
             int nIdx = CasterProjectile.Spawn(
-                Owner.GetSource_FromThis(),
+                naughtPlayer.Player.GetSource_FromThis(),
                 target.Center,
                 needleVel,
                 ModContent.ProjectileType<BloodBlossomNeedle>(),
                 needleDamage,
                 2f,
-                Owner.whoAmI,
+                naughtPlayer.Player.whoAmI,
                 ai0: encodedOrigin,
                 ai1: launchUpdates
             );

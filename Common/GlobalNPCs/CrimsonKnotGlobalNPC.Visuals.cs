@@ -65,6 +65,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         Color drawColor
     )
     {
+        ArgumentNullException.ThrowIfNull(spriteBatch);
         RestoreLeakedWitherBatch(spriteBatch);
         if (
             npc == null
@@ -148,6 +149,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         Color drawColor
     )
     {
+        ArgumentNullException.ThrowIfNull(spriteBatch);
         if (witherShaderActive && (npc == null || witherShaderNpcIndex == npc.whoAmI))
         {
             EndWitherShaderBatch(spriteBatch);

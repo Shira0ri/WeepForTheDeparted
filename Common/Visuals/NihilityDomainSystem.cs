@@ -13,88 +13,6 @@ using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public class NihilityDomainShaderData : ScreenShaderData
-{
-    public NihilityDomainShaderData(Asset<Effect> shader, string passName)
-        : base(shader, passName) { }
-
-    public override void Apply()
-    {
-        Effect effect = Shader;
-        if (effect != null)
-        {
-            var screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
-            effect.Parameters["uScreenSize"]?.SetValue(screenSize);
-            effect.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
-            float currentOpacity =
-                (NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainClosingActive)
-                    ? NihilityDomainSystem.DomainIntensity
-                    : 0f;
-            effect.Parameters["uOpacity"]?.SetValue(currentOpacity);
-            effect.Parameters["uNegativeFlash"]?.SetValue(NihilityDomainSystem.NegativeFlash);
-            effect.Parameters["uAnomalyPulse"]?.SetValue(NihilityDomainSystem.AnomalyPulse);
-            effect
-                .Parameters["uFallbackGrade"]
-                ?.SetValue(WeepCompatibility.HasNotQuiteNitrate ? 0f : 1f);
-
-            ApplyDomainMasks(effect, screenSize);
-        }
-
-        base.Apply();
-    }
-
-    private static void ApplyDomainMasks(Effect effect, Vector2 screenSize)
-    {
-        bool waveActive =
-            NihilityDomainSystem.DomainRevealActive
-            || NihilityDomainSystem.DomainClosingActive
-            || NihilityDomainSystem.IsPartialDomain;
-
-        Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
-        var (rippleUV, rippleRadiusNorm) = NihilityDomainSystem.ProjectMask(
-            NihilityDomainSystem.DomainRevealOrigin,
-            NihilityDomainSystem.DomainRevealRadius,
-            Main.screenPosition,
-            screenSize,
-            matrix
-        );
-        var (audienceUV, audienceRadius) = NihilityDomainSystem.ProjectMask(
-            NihilityDomainSystem.DomainRevealOrigin,
-            NihilityDomainSystem.ActiveAudienceMaxRadius,
-            Main.screenPosition,
-            screenSize,
-            matrix
-        );
-        bool multiplayer = Main.netMode == NetmodeID.MultiplayerClient;
-        effect.Parameters["uAudienceActive"]?.SetValue(multiplayer ? 1f : 0f);
-        effect.Parameters["uAudienceCenter"]?.SetValue(audienceUV);
-        effect.Parameters["uAudienceRadius"]?.SetValue(audienceRadius);
-        float maskAmbient = 0f;
-        if (multiplayer && !DomainNet.ViewportInside(NihilityDomainSystem.DomainRevealOrigin))
-            maskAmbient = WeepCompatibility.HasNotQuiteNitrate ? 0.50f : 0.28f;
-        effect.Parameters["uMaskAmbient"]?.SetValue(maskAmbient);
-
-        effect.Parameters["uRippleCenter"]?.SetValue(rippleUV);
-        effect.Parameters["uRippleRadius"]?.SetValue(rippleRadiusNorm);
-        effect.Parameters["uRippleActive"]?.SetValue(waveActive ? 1.0f : 0.0f);
-
-        float resIntensity = NihilityDomainSystem.ResonanceIntensity;
-        var (resUV, resRadiusNorm) = NihilityDomainSystem.ProjectResonanceMask(
-            NihilityDomainSystem.ResonanceOrigin,
-            NihilityDomainSystem.ResonanceWaveRadius,
-            Main.screenPosition,
-            screenSize,
-            matrix
-        );
-        effect.Parameters["uPurpleResonance"]?.SetValue(resIntensity);
-        effect.Parameters["uResWaveCenter"]?.SetValue(resUV);
-        effect.Parameters["uResWaveRadius"]?.SetValue(resRadiusNorm);
-        effect
-            .Parameters["uResWaveActive"]
-            ?.SetValue(NihilityDomainSystem.ResonanceWaveActive ? 1.0f : 0.0f);
-    }
-}
-
 public partial class NihilityDomainSystem : ModSystem
 {
     public const string FilterName = "WeepForTheDeparted:NihilityDomain";
@@ -204,6 +122,14 @@ public partial class NihilityDomainSystem : ModSystem
         return Vector2.DistanceSquared(worldPos, DomainRevealOrigin)
             <= DomainRevealRadius * DomainRevealRadius;
     }
+
+    public static bool IsPositionInActiveDomain(Vector2 worldPos) =>
+        (
+            Main.netMode == NetmodeID.SinglePlayer
+            && IsFullDomainActive
+            && !DomainRevealActive
+            && !DomainClosingActive
+        ) || IsPositionInsideDomain(worldPos);
 
     public static bool IsPositionInsideFullDomain(Vector2 worldPos) =>
         IsFullDomainActive && IsPositionInsideDomain(worldPos);

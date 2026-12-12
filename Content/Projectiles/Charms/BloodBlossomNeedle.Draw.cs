@@ -35,8 +35,7 @@ public partial class BloodBlossomNeedle
         return false;
     }
 
-    private static VertexPositionColorTexture[] ribbonScratch =
-        Array.Empty<VertexPositionColorTexture>();
+    private VertexPositionColorTexture[] ribbonScratch = Array.Empty<VertexPositionColorTexture>();
 
     private void DrawShaderRibbon(Effect fx, Texture2D noise, float lifeFade)
     {

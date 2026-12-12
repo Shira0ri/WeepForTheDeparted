@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -12,21 +13,17 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember;
 /// Client pass capturing un-drawn NPC snapshots into dedicated RenderTargets
 /// ahead of vanilla NPC rendering. Registered by WeepWorldRenderHub.
 /// </summary>
-public static class NihilityDismemberRender
+public static partial class NihilityDismemberRender
 {
     private const int CaptureBudgetPerFrame = 24;
     private static readonly List<(int Slot, uint CastId)> staleKeys = new();
 
-    internal static void OnWorldUnload()
-    {
-        if (!Main.dedServ)
-            NihilityDismember.DisposeAllSnapshots();
-    }
+    private static RenderTarget2D? screenBackup;
 
-    internal static void OnUnload()
+    internal static void ResetSession()
     {
-        if (!Main.dedServ)
-            NihilityDismember.DisposeAllSnapshots();
+        screenBackup?.Dispose();
+        screenBackup = null;
         staleKeys.Clear();
     }
 
@@ -39,25 +36,130 @@ public static class NihilityDismemberRender
         if (!NeedsAnyCapture())
             return;
 
-        RenderTarget2D backSwap = Main.screenTargetSwap;
-        RenderTarget2D mainTarget = Main.screenTarget;
-        if (backSwap == null || backSwap.IsDisposed || mainTarget == null || mainTarget.IsDisposed)
+        RenderTargetBinding[] savedBindings = gd.GetRenderTargets();
+        if (!TryGetCaptureTarget(savedBindings, Main.screenTarget, out RenderTarget2D? mainTarget))
             return;
 
-        RenderTargetBinding[] savedBindings = gd.GetRenderTargets();
+        RenderTarget2D? backup = AcquireScreenBackup(gd, mainTarget);
+        if (backup == null)
+            return;
 
-        // Back up current screen buffer before switching targets
-        gd.SetRenderTarget(backSwap);
-        gd.Clear(Color.Transparent);
-        sb.Begin(SpriteSortMode.Deferred, BlendState.Opaque);
-        sb.Draw(mainTarget, Vector2.Zero, Color.White);
-        sb.End();
+        Viewport savedViewport = gd.Viewport;
+        Rectangle savedScissor = gd.ScissorRectangle;
+        bool backedUp = false;
+        try
+        {
+            gd.SetRenderTarget(backup);
+            CopyTarget(sb, mainTarget);
+            backedUp = true;
+            CaptureActors(sb, gd);
+        }
+        finally
+        {
+            try
+            {
+                gd.SetRenderTargets(savedBindings);
+                // Restore pixels after the final bind: rebinding DiscardContents again loses them.
+                if (backedUp)
+                    CopyTarget(sb, backup);
+            }
+            finally
+            {
+                gd.Viewport = savedViewport;
+                gd.ScissorRectangle = savedScissor;
+            }
+        }
+    }
 
+    private static bool TryGetCaptureTarget(
+        RenderTargetBinding[] bindings,
+        RenderTarget2D? screenTarget,
+        [NotNullWhen(true)] out RenderTarget2D? target
+    )
+    {
+        // Only the normal color-only screen pass has a restorable content contract.
+        // Backbuffer, MRT, cube/depth and alternate passes defer capture without rebinding.
+        target = null;
+        if (
+            bindings.Length != 1
+            || bindings[0].RenderTarget is not RenderTarget2D candidate
+            || !ReferenceEquals(candidate, screenTarget)
+            || candidate.IsDisposed
+            || candidate.DepthStencilFormat != DepthFormat.None
+            || candidate.MultiSampleCount != 0
+        )
+            return false;
+
+        target = candidate;
+        return true;
+    }
+
+    private static RenderTarget2D? AcquireScreenBackup(GraphicsDevice gd, RenderTarget2D source)
+    {
+        if (
+            screenBackup is { IsDisposed: false }
+            && ReferenceEquals(screenBackup.GraphicsDevice, gd)
+            && screenBackup.Width == source.Width
+            && screenBackup.Height == source.Height
+            && screenBackup.Format == source.Format
+        )
+            return screenBackup;
+
+        ResetSession();
+        try
+        {
+            screenBackup = new RenderTarget2D(
+                gd,
+                source.Width,
+                source.Height,
+                false,
+                source.Format,
+                DepthFormat.None,
+                0,
+                RenderTargetUsage.PreserveContents
+            );
+            return screenBackup;
+        }
+        catch (Exception ex)
+            when (ex
+                    is InvalidOperationException
+                        or ObjectDisposedException
+                        or ArgumentException
+                        or OutOfMemoryException
+            )
+        {
+            return null;
+        }
+    }
+
+    private static void CopyTarget(SpriteBatch sb, Texture2D source)
+    {
+        sb.Begin(
+            SpriteSortMode.Deferred,
+            BlendState.Opaque,
+            SamplerState.PointClamp,
+            DepthStencilState.None,
+            RasterizerState.CullNone,
+            null,
+            Matrix.Identity
+        );
+        try
+        {
+            sb.Draw(source, Vector2.Zero, Color.White);
+        }
+        finally
+        {
+            sb.End();
+        }
+    }
+
+    private static void CaptureActors(SpriteBatch sb, GraphicsDevice gd)
+    {
         int done = 0;
         for (int i = 0; i < NihilityDismember.Actors.Count; i++)
         {
             SeveredActor actor = NihilityDismember.Actors[i];
-            if (actor.HasSnapshot || actor.SnapshotWidth <= 0)
+            if (actor.HasSnapshot || actor.SnapshotWidth <= 0 || (uint)actor.Slot >= Main.maxNPCs)
                 continue;
 
             NPC npc = Main.npc[actor.Slot];
@@ -68,20 +170,6 @@ public static class NihilityDismemberRender
             if (++done >= CaptureBudgetPerFrame)
                 break;
         }
-
-        // Restore screen target contents
-        gd.SetRenderTarget(mainTarget);
-        gd.Clear(Color.Transparent);
-        sb.Begin(SpriteSortMode.Deferred, BlendState.Opaque);
-        sb.Draw(backSwap, Vector2.Zero, Color.White);
-        sb.End();
-
-        if (
-            savedBindings != null
-            && savedBindings.Length > 0
-            && savedBindings[0].RenderTarget != mainTarget
-        )
-            gd.SetRenderTargets(savedBindings);
     }
 
     private static void SnapshotSingleNpc(

@@ -97,6 +97,7 @@ public partial class BloodBlossomNeedle : WeepProjectile
 
     public override bool? CanHitNPC(NPC target)
     {
+        ArgumentNullException.ThrowIfNull(target);
         if (
             perNpcHits.TryGetValue(WeepNpcRef.Of(target.whoAmI), out int hits)
             && hits >= WeepBalance.Active.BladesongMaxHitsPerNpc
@@ -250,6 +251,7 @@ public partial class BloodBlossomNeedle : WeepProjectile
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
+        ArgumentNullException.ThrowIfNull(target);
         perNpcHits.TryGetValue(WeepNpcRef.Of(target.whoAmI), out int hits);
         perNpcHits[WeepNpcRef.Of(target.whoAmI)] = hits + 1;
 

@@ -30,19 +30,25 @@ public partial class SlashedDreamUltimate
 
         int cappedKnots = Math.Min(MaxSiphonKnotsPerUlt, totalKnotsDetonatedInUlt);
         int targetTotalHeal = (int)
-            MathF.Round(Owner.statLifeMax2 * (cappedKnots * WeepBalance.Active.SiphonHealPerKnot));
+            MathF.Round(
+                naughtPlayer.Player.statLifeMax2
+                    * (cappedKnots * WeepBalance.Active.SiphonHealPerKnot)
+            );
         int healNow = targetTotalHeal - siphonHealedHpInUlt;
         if (healNow > 0)
         {
             siphonHealedHpInUlt += healNow;
-            int before = Owner.statLife;
+            int before = naughtPlayer.Player.statLife;
             if (Main.netMode == NetmodeID.Server)
             {
-                Owner.statLife = Math.Min(Owner.statLifeMax2, before + healNow);
-                naughtPlayer.SendVitals(2, Owner.statLife - before);
+                naughtPlayer.Player.statLife = Math.Min(
+                    naughtPlayer.Player.statLifeMax2,
+                    before + healNow
+                );
+                naughtPlayer.SendVitals(2, naughtPlayer.Player.statLife - before);
             }
             else
-                Owner.Heal(healNow);
+                naughtPlayer.Player.Heal(healNow);
 
             if (!Main.dedServ)
             {
@@ -53,13 +59,13 @@ public partial class SlashedDreamUltimate
                             Pitch = 0.55f,
                             Volume = 0.55f,
                         },
-                        Owner.Center
+                        naughtPlayer.Player.Center
                     );
                 for (int i = 0; i < 6; i++)
                 {
                     Vector2 burstVel = Main.rand.NextVector2Circular(3.2f, 3.2f);
                     WeepParticles.Spawn<VoidSparkPrt>(
-                        Owner.MountedCenter + Main.rand.NextVector2Circular(8f, 12f),
+                        naughtPlayer.Player.MountedCenter + Main.rand.NextVector2Circular(8f, 12f),
                         burstVel,
                         new Color(255, 110, 145),
                         0.75f
@@ -71,6 +77,9 @@ public partial class SlashedDreamUltimate
 
     private void EmitDepartedSiphonTrails(Vector2 sourceCenter, int knotsDetonated)
     {
+        if (Owner == null)
+            return;
+
         int trailCount = Math.Clamp(knotsDetonated * 3, 4, 14);
         Vector2 toOwner = Owner.MountedCenter - sourceCenter;
         float dist = toOwner.Length();

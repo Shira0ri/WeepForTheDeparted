@@ -188,7 +188,6 @@ public sealed class WeepWorldRenderHub : ModSystem
 
         ClearBuckets();
         NaughtSlashRenderSystem.ClearAll();
-        NihilityDismemberRender.OnUnload();
         Ult3DRenderHandle.DisposeAllResources();
     }
 
@@ -202,7 +201,6 @@ public sealed class WeepWorldRenderHub : ModSystem
     {
         ClearBuckets();
         NaughtSlashRenderSystem.ClearAll();
-        NihilityDismemberRender.OnWorldUnload();
         Ult3DRenderHandle.ResetSessionHealth();
     }
 
@@ -224,8 +222,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         if (Main.gameMenu)
         {
             ClearBuckets();
-            if (NihilityDismember.Targets.Count > 0)
-                NihilityDismember.DisposeAllSnapshots();
+            NihilityDismember.ResetSession();
             return;
         }
 
@@ -283,6 +280,7 @@ public sealed class WeepWorldRenderHub : ModSystem
             else if (
                 type == ultType
                 && p.ModProjectile is SlashedDreamUltimate ult
+                && ult.Owner != null
                 && DomainNet.CanPresent(ult.Owner)
                 && ult.Owner.active
                 && !ult.Owner.dead

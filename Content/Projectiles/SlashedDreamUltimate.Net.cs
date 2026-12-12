@@ -119,7 +119,7 @@ public partial class SlashedDreamUltimate
 
             bool newSwing = state.Phase == 3 && (!isSwinging || swingType != state.SwingType);
             seedPose |= newSwing || (state.Phase == 4 && !isSheathing);
-            bool startCamera = !replicaReady && Owner.whoAmI == Main.myPlayer;
+            bool startCamera = !replicaReady && naught.Player.whoAmI == Main.myPlayer;
             if (!replicaReady)
                 VisualDrawDirection = state.Facing;
             ApplyReplicaState(state, elapsed, newSwing, startCamera, naught);
@@ -145,13 +145,13 @@ public partial class SlashedDreamUltimate
         if (inHitstop && !seedPose)
             return;
 
-        if (DomainNet.CanPresent(Owner))
+        if (DomainNet.CanPresent(naught.Player))
         {
             if (!inHitstop)
                 UpdateVisualBuffers();
             UpdateChoreographyAndPlayerPose();
         }
-        Owner.direction = VisualDrawDirection >= 0 ? 1 : -1;
+        naught.Player.direction = VisualDrawDirection >= 0 ? 1 : -1;
         UpdateUltCameraDirector(naught);
     }
 

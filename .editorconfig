@@ -28,29 +28,44 @@ dotnet_naming_symbols.private_fields.applicable_accessibilities = private
 dotnet_naming_style.prefix_underscore_camel_case.required_prefix = _
 dotnet_naming_style.prefix_underscore_camel_case.capitalization = camel_case
 
-# --- Pragmatic opt-outs for 'latest-all' ---
-# Disable ConfigureAwait(false) requirement (not needed for ASP.NET Core / console apps; remove if writing a library)
-dotnet_diagnostic.CA2007.severity = none
-dotnet_diagnostic.MA0004.severity = none
-
-# Disable localization resource-file requirement for string literals
-dotnet_diagnostic.CA1303.severity = none
-
-# Redundant when <Nullable>enable</Nullable> is active
-dotnet_diagnostic.CA1062.severity = none
-
 # Allow underscores in test method names (e.g., Method_Scenario_Expected)
 [*Tests/**/*.cs]
 dotnet_diagnostic.CA1707.severity = none
 
-# --- tModLoader & ChrysosLib structural opt-outs ---
-# Allow partial-class split filenames (e.g., Foo.Render.cs) required by check_hygiene.py <=350L
-[*.cs]
-dotnet_diagnostic.MA0048.severity = none
-# Allow ModSystem.Load()/Unload()/OnWorldUnload() instance overrides to register/clear static caches & hooks
+# Existing S2696 allowance, narrowed from every C# file to framework-owned state seams.
+# Spawn/session hooks advance process-wide generation identities.
+[Common/GlobalNPCs/CrimsonKnotGlobalNPC.cs]
+dotnet_diagnostic.S2696.severity = none
+[Common/Players/NaughtPlayer.Net.cs]
+dotnet_diagnostic.S2696.severity = none
+[Common/Systems/DebuffNpcIncarnation.cs]
 dotnet_diagnostic.S2696.severity = none
 
-# Allow public fields in tModLoader ModConfig classes (required for tML JSON serialization/UI)
+# tML lifecycle/update hooks own shared leases, native compatibility hooks and caches.
+[Common/GlobalProjectiles/FleetingStepSystem.cs]
+dotnet_diagnostic.S2696.severity = none
+[Common/Networking/CritFeedbackSystem.cs]
+dotnet_diagnostic.S2696.severity = none
+[Common/Systems/AttributedNpcDebuffSystem.cs]
+dotnet_diagnostic.S2696.severity = none
+[Common/Systems/NihilityTimeStopSystem.cs]
+dotnet_diagnostic.S2696.severity = none
+[Common/UI/AcheronChrysosRegistration.cs]
+dotnet_diagnostic.S2696.severity = none
+[Common/Visuals/NihilityAfterimageRenderer.cs]
+dotnet_diagnostic.S2696.severity = none
+[Common/Visuals/NihilityDomainSystem.Lifecycle.cs]
+dotnet_diagnostic.S2696.severity = none
+[Content/Visuals/Particles/WeepParticleAssetCache.cs]
+dotnet_diagnostic.S2696.severity = none
+
+# Required vanilla callback protocols mutate Main.screenPosition and DelegateMethods.tilecut_0.
+[Common/Players/NaughtPlayer.Camera.cs]
+dotnet_diagnostic.S2696.severity = none
+[Content/Projectiles/NaughtSlashVisual.cs]
+dotnet_diagnostic.S2696.severity = none
+
+# Public fields are the established tML ModConfig UI convention.
 [*Config.cs]
 dotnet_diagnostic.CA1051.severity = none
 dotnet_diagnostic.S1104.severity = none

@@ -4,15 +4,6 @@ using WeepForTheDeparted.Common.Players;
 
 namespace WeepForTheDeparted.Common.UI;
 
-internal readonly record struct AcheronCharmDef(
-    string Key,
-    int Slot,
-    string Title,
-    string ShortTitle,
-    string Subtitle,
-    string Lore
-);
-
 internal static partial class AcheronCharmsCatalog
 {
     public static readonly string[] SlotNames = { "Soul", "Tide", "Ruin" };

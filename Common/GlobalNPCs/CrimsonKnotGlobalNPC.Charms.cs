@@ -62,7 +62,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             if (!p.active || p.type != cloneProjType || p.ModProjectile is not NaughtClone clone)
                 continue;
 
-            Player owner = clone.Owner;
+            Player? owner = clone.Owner;
             if (owner == null || !owner.active || owner.dead)
                 continue;
 
@@ -82,8 +82,11 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         int crucibleDebuffType
     )
     {
+        if (clone.Owner is not { } owner)
+            return;
+
         Vector2 clonePos = clone.Projectile.Center;
-        int ownerWhoAmI = clone.Owner.whoAmI;
+        int ownerWhoAmI = owner.whoAmI;
         int desiredBuffTicks = Math.Max(15, clone.Projectile.timeLeft + 15);
         crucibleTouchedAnchors.Clear();
 

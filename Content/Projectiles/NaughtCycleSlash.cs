@@ -28,7 +28,7 @@ public partial class NaughtCycleSlash : WeepProjectile
 
     public override string Texture => "ChrysosLib/Assets/Textures/SlashBrush01";
 
-    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
+    public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     public int TargetWhoAmI
     {
@@ -256,18 +256,25 @@ public partial class NaughtCycleSlash : WeepProjectile
 
     private void PlayLaunchWhooshAudio()
     {
+        if (Owner == null)
+            return;
+
         float escalate = Escalate;
         byte cueVariant = DealsDamage ? (byte)Math.Clamp(escalate * 10f, 0, 255) : (byte)16;
         WeepCueRouter.Emit(
             Owner.GetModPlayer<NaughtPlayer>(),
             WeepCueId.CycleSlashWhoosh,
             Projectile.Center,
-            variant: cueVariant
+            variant: cueVariant,
+            escalation: escalate
         );
     }
 
     private void ExecuteStrikeAndAudio(ref NPC? target)
     {
+        if (Owner == null)
+            return;
+
         if (!Main.dedServ)
             SpawnStrikeSparks();
 
@@ -314,6 +321,11 @@ public partial class NaughtCycleSlash : WeepProjectile
         );
 
         if (damageDone > 0)
-            WeepCueRouter.Emit(naughtPlayer, WeepCueId.CycleSlashHit, target.Center);
+            WeepCueRouter.Emit(
+                naughtPlayer,
+                WeepCueId.CycleSlashHit,
+                target.Center,
+                escalation: Escalate
+            );
     }
 }

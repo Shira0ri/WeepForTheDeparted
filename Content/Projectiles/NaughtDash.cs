@@ -20,7 +20,7 @@ public partial class NaughtDash : WeepProjectile
 {
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
-    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
+    public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     internal const int DashDuration = 7;
     private Vector2 startPos;

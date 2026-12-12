@@ -1,3 +1,4 @@
+using System;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
@@ -15,6 +16,7 @@ public class NihilityDebugPlayer : ModPlayer
 
     public override void OnHitNPCWithItem(Item item, NPC target, NPC.HitInfo hit, int damageDone)
     {
+        ArgumentNullException.ThrowIfNull(item);
         if (
             DebuffInflictionActive
             && (
@@ -34,6 +36,7 @@ public class NihilityDebugPlayer : ModPlayer
         int damageDone
     )
     {
+        ArgumentNullException.ThrowIfNull(proj);
         if (
             DebuffInflictionActive
             && (

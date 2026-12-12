@@ -32,6 +32,7 @@ public static class NihilityLedgerTheme
         float borderWidth = 2f
     )
     {
+        ArgumentNullException.ThrowIfNull(sb);
         Texture2D? pixel = TextureAssets.MagicPixel.Value;
         if (pixel == null)
             return;

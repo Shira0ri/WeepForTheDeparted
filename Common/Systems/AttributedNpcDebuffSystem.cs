@@ -13,16 +13,6 @@ using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Common.Systems;
 
-internal enum DebuffRewardSource
-{
-    Normal,
-    MirageWeft,
-    ThunderCore,
-}
-
-[StructLayout(LayoutKind.Auto)]
-internal readonly record struct DebuffMutation(ulong Lifetime, ulong Sequence);
-
 public sealed partial class AttributedNpcDebuffSystem : ModSystem
 {
     private const ulong NativeHitWindow = 30;

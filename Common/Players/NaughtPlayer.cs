@@ -208,6 +208,7 @@ public partial class NaughtPlayer : ModPlayer
 
     public override void SaveData(TagCompound tag)
     {
+        ArgumentNullException.ThrowIfNull(tag);
         if (preferredLoadout is { } preferences)
         {
             tag["EquippedCharms"] = new List<string>
@@ -227,6 +228,7 @@ public partial class NaughtPlayer : ModPlayer
 
     public override void LoadData(TagCompound tag)
     {
+        ArgumentNullException.ThrowIfNull(tag);
         if (tag.ContainsKey("EquippedCharms"))
         {
             var list = tag.Get<List<string>>("EquippedCharms");

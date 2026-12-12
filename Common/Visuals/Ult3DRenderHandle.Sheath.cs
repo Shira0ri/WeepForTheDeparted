@@ -15,6 +15,9 @@ public static partial class Ult3DRenderHandle
         int facing
     )
     {
+        if (ult.Owner == null)
+            return;
+
         Texture2D? sheathTex = cachedSheathTex;
         if (sheathTex == null)
             return;

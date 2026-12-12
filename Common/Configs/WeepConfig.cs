@@ -4,13 +4,6 @@ using Terraria.ModLoader.Config;
 
 namespace WeepForTheDeparted.Common.Configs;
 
-public enum WeepBalanceMode
-{
-    Auto,
-    Calamity,
-    Vanilla,
-}
-
 public class WeepConfig : ModConfig
 {
     public override ConfigScope Mode => ConfigScope.ServerSide;

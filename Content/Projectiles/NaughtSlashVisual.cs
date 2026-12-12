@@ -39,7 +39,7 @@ public class NaughtSlashVisual : WeepProjectile
     internal Vector3 ColDeep = new(0.44f, 0.04f, 0.72f);
     internal Vector3 ColDark = new(0.10f, 0.015f, 0.18f);
 
-    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
+    public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     private WeepProjectileRef parentRef = new(0, -1, 0, 0);
 
@@ -275,11 +275,13 @@ public class NaughtSlashVisual : WeepProjectile
 
     public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers)
     {
+        ArgumentNullException.ThrowIfNull(target);
         modifiers.HitDirectionOverride = target.Center.X >= Projectile.Center.X ? 1 : -1;
     }
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
+        ArgumentNullException.ThrowIfNull(target);
         if (Main.dedServ)
             return;
 

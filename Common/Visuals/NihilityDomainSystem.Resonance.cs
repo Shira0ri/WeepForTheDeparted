@@ -132,7 +132,7 @@ public partial class NihilityDomainSystem
             )
                 continue;
 
-            if (!IsPositionInsideDomain(p.Center))
+            if (!IsPositionInActiveDomain(p.Center))
                 continue;
 
             int age = rift.CurrentTimer;

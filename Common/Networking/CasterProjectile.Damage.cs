@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -13,6 +14,7 @@ public sealed partial class CasterProjectile : GlobalProjectile
 
     public override void PostAI(Projectile projectile)
     {
+        ArgumentNullException.ThrowIfNull(projectile);
         if (
             Main.netMode != NetmodeID.Server
             || !projectile.active

@@ -19,6 +19,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 {
     public static void DrawAllKnots(SpriteBatch spriteBatch, Vector2 screenPos)
     {
+        ArgumentNullException.ThrowIfNull(spriteBatch);
         if (Main.gameMenu || Main.dedServ)
             return;
 
@@ -135,6 +136,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     public static void DrawKnotDirect(NPC npc, SpriteBatch spriteBatch, Vector2 screenPos)
     {
+        ArgumentNullException.ThrowIfNull(spriteBatch);
         if (npc == null || !npc.active)
             return;
 

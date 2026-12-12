@@ -44,6 +44,9 @@ public partial class SlashedDreamUltimate
         UltCoord3D preEndPos
     )
     {
+        if (Owner == null)
+            return;
+
         // Sub-phase 1: Committed Forward-into-Background (+F, -Z) preemptive lunge across the enemy plane
         float p = swingTimer / (float)Math.Max(1, prePhaseEndTick);
         int preDashStart = Math.Max(1, prePhaseEndTick / 4);

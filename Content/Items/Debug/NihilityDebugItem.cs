@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -32,6 +33,7 @@ public class NihilityDebugItem : ModItem
 
     public override void UpdateAccessory(Player player, bool hideVisual)
     {
+        ArgumentNullException.ThrowIfNull(player);
         if (Main.netMode != NetmodeID.SinglePlayer)
             return;
         player.GetModPlayer<NihilityDebugPlayer>().DebuffInflictionActive = true;
@@ -45,6 +47,7 @@ public class NihilityDebugItem : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
+        ArgumentNullException.ThrowIfNull(tooltips);
         tooltips.Add(
             new TooltipLine(Mod, "DebugTag", "[DEV / QA TESTING TOOL]")
             {

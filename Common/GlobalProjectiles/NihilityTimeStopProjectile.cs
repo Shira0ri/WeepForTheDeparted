@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -16,6 +17,7 @@ public sealed class NihilityTimeStopProjectile : GlobalProjectile
 
     public override bool PreAI(Projectile projectile)
     {
+        ArgumentNullException.ThrowIfNull(projectile);
         if (
             Main.netMode != NetmodeID.SinglePlayer
             || projectile.GetGlobalProjectile<FleetingStepProjectile>().Controlled

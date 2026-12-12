@@ -35,6 +35,7 @@ public partial class NaughtClone : WeepProjectile
 
     public static void ForEachOwnerClone(int ownerSlot, Action<NaughtClone> action)
     {
+        ArgumentNullException.ThrowIfNull(action);
         int cloneType = ModContent.ProjectileType<NaughtClone>();
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
@@ -51,7 +52,7 @@ public partial class NaughtClone : WeepProjectile
 
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
-    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
+    public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     internal int Age;
     internal uint SpawnSequence;
@@ -118,6 +119,7 @@ public partial class NaughtClone : WeepProjectile
 
     public void CapturePose(Player player)
     {
+        ArgumentNullException.ThrowIfNull(player);
         poseCaptured = true;
         snapshotDrawOffset = player.position - Projectile.position;
         snapshotDirection = player.direction >= 0 ? 1 : -1;

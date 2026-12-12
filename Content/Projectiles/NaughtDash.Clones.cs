@@ -32,12 +32,12 @@ public partial class NaughtDash
 
         int cloneIdx = CasterProjectile.Spawn(
             Projectile.GetSource_FromThis(),
-            Owner.position,
+            naughtPlayer.Player.position,
             Vector2.Zero,
             cloneType,
             0,
             0f,
-            Owner.whoAmI
+            naughtPlayer.Player.whoAmI
         );
 
         if (
@@ -75,7 +75,7 @@ public partial class NaughtDash
                     ? activeClones[^1].CycleId
                     : clone.SpawnSequence;
             clone.PoseVariant = (byte)(dashChargeIndex % 3);
-            clone.CapturePose(Owner);
+            clone.CapturePose(naughtPlayer.Player);
         }
     }
 
@@ -91,7 +91,7 @@ public partial class NaughtDash
             Projectile p = Main.projectile[i];
             if (
                 p.active
-                && CasterProjectile.Slot(p) == Owner.whoAmI
+                && CasterProjectile.Slot(p) == naughtPlayer.Player.whoAmI
                 && p.type == cloneType
                 && p.ModProjectile is NaughtClone existingClone
             )

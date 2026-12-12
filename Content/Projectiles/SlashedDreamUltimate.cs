@@ -14,7 +14,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 {
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtUltBlade";
 
-    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
+    public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     public int Timer
     {

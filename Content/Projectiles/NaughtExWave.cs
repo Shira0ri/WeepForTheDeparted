@@ -121,6 +121,7 @@ public class NaughtExWave : WeepProjectile
 
     public override bool? CanHitNPC(NPC target)
     {
+        ArgumentNullException.ThrowIfNull(target);
         if (SharedBeatHits != null && SharedBeatHits.Contains(target.whoAmI))
             return false;
 
@@ -152,6 +153,7 @@ public class NaughtExWave : WeepProjectile
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
+        ArgumentNullException.ThrowIfNull(target);
         SharedBeatHits?.Add(target.whoAmI);
 
         if (!Main.dedServ)

@@ -19,6 +19,9 @@ public partial class NaughtDash : WeepProjectile
 {
     private void InitializeDash()
     {
+        if (Owner == null)
+            return;
+
         initialized = true;
         startPos = Owner.position;
 
@@ -71,6 +74,9 @@ public partial class NaughtDash : WeepProjectile
 
     private void SpawnDashTrail()
     {
+        if (Owner == null)
+            return;
+
         // 2. Spawn the OniKamui flowing spatial ribbon trail!
         int trailIdx = CasterProjectile.Spawn(
             Projectile.GetSource_FromThis(),
@@ -96,6 +102,9 @@ public partial class NaughtDash : WeepProjectile
 
     private bool DoesDashPathHit(NPC npc, bool checkSweptPath, int inflatePx)
     {
+        if (Owner == null)
+            return false;
+
         if (!checkSweptPath)
         {
             Rectangle currentHitbox = Owner.Hitbox;
@@ -178,23 +187,33 @@ public partial class NaughtDash : WeepProjectile
                 sourceProj: Projectile
             );
 
-            WeepCueRouter.Emit(naughtPlayer, WeepCueId.SlashHit, npc.Center);
+            PresentDashImpact(naughtPlayer, npc);
+        }
+    }
 
-            if (!Main.dedServ)
+    private void PresentDashImpact(NaughtPlayer naughtPlayer, NPC npc)
+    {
+        WeepCueRouter.Emit(
+            naughtPlayer,
+            WeepCueId.DashHit,
+            npc.Center,
+            variant: (byte)dashChargeIndex
+        );
+
+        if (!Main.dedServ)
+        {
+            Vector2 cutA = dashDir.RotatedBy(MathHelper.PiOver4);
+            Vector2 cutB = dashDir.RotatedBy(-MathHelper.PiOver4);
+            for (int s = 0; s < 10; s++)
             {
-                Vector2 cutA = dashDir.RotatedBy(MathHelper.PiOver4);
-                Vector2 cutB = dashDir.RotatedBy(-MathHelper.PiOver4);
-                for (int s = 0; s < 10; s++)
-                {
-                    Vector2 axis = (s % 2 == 0) ? cutA : cutB;
-                    float sign = (s % 4 < 2) ? 1f : -1f;
-                    Vector2 sVel =
-                        axis * sign * Main.rand.NextFloat(3.5f, 7.5f)
-                        + Main.rand.NextVector2Circular(1.2f, 1.2f);
-                    Color sCol =
-                        s < 4 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-                    WeepParticles.Spawn<VoidSparkPrt>(npc.Center, sVel, sCol, 1.0f);
-                }
+                Vector2 axis = (s % 2 == 0) ? cutA : cutB;
+                float sign = (s % 4 < 2) ? 1f : -1f;
+                Vector2 sVel =
+                    axis * sign * Main.rand.NextFloat(3.5f, 7.5f)
+                    + Main.rand.NextVector2Circular(1.2f, 1.2f);
+                Color sCol =
+                    s < 4 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
+                WeepParticles.Spawn<VoidSparkPrt>(npc.Center, sVel, sCol, 1.0f);
             }
         }
     }
@@ -219,7 +238,7 @@ public partial class NaughtDash : WeepProjectile
         )
             return;
 
-        Vector2 halfSize = Owner.Size * 0.5f;
+        Vector2 halfSize = naughtPlayer.Player.Size * 0.5f;
         Vector2 startCenter = startPos + halfSize;
         Vector2 endCenter = targetPos + halfSize;
 
@@ -238,13 +257,17 @@ public partial class NaughtDash : WeepProjectile
             naughtPlayer.FleetingStepSlowTimer = profile.FleetingStepSlowTicks;
             Common.GlobalProjectiles.FleetingStepSystem.WindowStarted();
 
-            WeepCueRouter.Emit(naughtPlayer, WeepCueId.FleetingStepTrigger, Owner.MountedCenter);
+            WeepCueRouter.Emit(
+                naughtPlayer,
+                WeepCueId.FleetingStepTrigger,
+                naughtPlayer.Player.MountedCenter
+            );
 
             if (!Main.dedServ)
             {
                 Vector2 burstCenter = checkSweptPath
                     ? Vector2.Lerp(startCenter, endCenter, 0.5f)
-                    : Owner.MountedCenter;
+                    : naughtPlayer.Player.MountedCenter;
                 SpawnFleetingStepParticles(burstCenter);
             }
 
@@ -266,6 +289,9 @@ public partial class NaughtDash : WeepProjectile
 
     private void SpawnFleetingStepParticles(Vector2 burstCenter)
     {
+        if (Owner == null)
+            return;
+
         for (int p = 0; p < 12; p++)
         {
             Vector2 pVel = Main.rand.NextVector2Circular(4.5f, 4.5f);

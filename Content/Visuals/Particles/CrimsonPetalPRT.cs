@@ -81,6 +81,7 @@ public sealed class CrimsonPetalPrt : WeepParticle
 
     public override void Draw(SpriteBatch sb)
     {
+        ArgumentNullException.ThrowIfNull(sb);
         Texture2D? tex = WeepParticleAssetCache.DriftingPetal;
         if (tex == null)
             return;

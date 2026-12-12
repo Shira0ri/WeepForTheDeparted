@@ -19,6 +19,9 @@ public partial class NaughtHeldSwing
 {
     private void UpdateActiveSlashEvents()
     {
+        if (Owner == null)
+            return;
+
         for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
         {
             ActiveSlash a = ActiveSlashes[i];
@@ -46,7 +49,7 @@ public partial class NaughtHeldSwing
             if (lt >= a.Def.GatherFrames && lt <= a.Def.SweepFrames)
             {
                 float sweepP = NaughtSlashArcRenderer.Sweep(in a.Def, lt);
-                Vector2 center = CenterOf(a);
+                Vector2 center = CenterOf(Owner, a);
                 Vector2 tip = NaughtSlashArcRenderer.OuterPointAt(
                     in a.Def,
                     center,

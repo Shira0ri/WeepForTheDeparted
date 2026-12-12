@@ -26,8 +26,11 @@ public sealed partial class CasterProjectile : GlobalProjectile
     internal static bool IsWeep(ModProjectile projectile) =>
         projectile is WeepProjectile or CrimsonKnotTransferBeam;
 
-    public override bool AppliesToEntity(Projectile projectile, bool lateInstantiation) =>
-        lateInstantiation && projectile.ModProjectile is WeepProjectile;
+    public override bool AppliesToEntity(Projectile projectile, bool lateInstantiation)
+    {
+        ArgumentNullException.ThrowIfNull(projectile);
+        return lateInstantiation && projectile.ModProjectile is WeepProjectile;
+    }
 
     internal static void ResetGenerations() => nextGeneration = 0;
 
@@ -35,7 +38,7 @@ public sealed partial class CasterProjectile : GlobalProjectile
     private static extern void InvokeStatusNpc(Projectile projectile, int npcIndex);
 
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "TryDoingOnHitEffects")]
-    private static extern void InvokeTryDoingOnHitEffects(Projectile projectile, NPC target);
+    private static extern void InvokeTryDoingOnHitEffects(Projectile projectile, Entity target);
 
     public override void Load() => On_MessageBuffer.GetData += ScopeMessageBuffer;
 
@@ -270,7 +273,11 @@ public sealed partial class CasterProjectile : GlobalProjectile
         return index < Main.maxProjectiles ? Main.projectile[index] : null;
     }
 
-    public override void SetDefaults(Projectile projectile) => projectile.netImportant = true;
+    public override void SetDefaults(Projectile projectile)
+    {
+        ArgumentNullException.ThrowIfNull(projectile);
+        projectile.netImportant = true;
+    }
 
     internal void WriteHeader(Projectile projectile, BinaryWriter writer)
     {
@@ -317,6 +324,7 @@ public sealed partial class CasterProjectile : GlobalProjectile
 
     public override bool PreAI(Projectile projectile)
     {
+        ArgumentNullException.ThrowIfNull(projectile);
         if (Main.netMode == NetmodeID.SinglePlayer)
             return true;
 

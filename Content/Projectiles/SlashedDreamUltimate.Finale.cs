@@ -48,7 +48,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             Vector2 strikeOrigin =
                 primaryTarget != null
                     ? primaryTarget.Center
-                    : Owner.Center + new Vector2(LockedFacingDir * 200f, 0f);
+                    : np.Player.Center + new Vector2(LockedFacingDir * 200f, 0f);
             np.QueueThunderCoreBarrage(primaryTarget?.whoAmI ?? -1, strikeOrigin);
         }
 
@@ -67,7 +67,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             np.EmancipatorCritBuffTimer = 600;
         }
 
-        if (np != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
+        if (np != null && np.Player.whoAmI == Main.myPlayer && !Main.dedServ)
         {
             np.AddUltCameraRecoil(new Vector2(LockedFacingDir * 14f, 2f));
             np.PunchUltCameraZoom(-0.24f);
@@ -149,16 +149,16 @@ public partial class SlashedDreamUltimate : WeepProjectile
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
             Projectile p = Main.projectile[i];
-            if (p.active && CasterProjectile.Slot(p) == Owner.whoAmI && p.type == cloneType)
+            if (p.active && CasterProjectile.Slot(p) == np.Player.whoAmI && p.type == cloneType)
             {
                 int fIdx = CasterProjectile.Spawn(
-                    Owner.GetSource_FromThis(),
+                    np.Player.GetSource_FromThis(),
                     p.Center,
                     Vector2.Zero,
                     ModContent.ProjectileType<VoidFissure>(),
                     fissureDmg,
                     0f,
-                    Owner.whoAmI,
+                    np.Player.whoAmI,
                     ai0: 0f
                 );
                 if (
@@ -186,6 +186,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void SpawnFallbackVoidFissure(NPC? primaryTarget, int fissureDmg)
     {
+        if (Owner == null)
+            return;
+
         Vector2 fallbackPos =
             primaryTarget != null
                 ? primaryTarget.Center
@@ -217,6 +220,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void PerformCloneSheathingCrossSlash(ref NPC? primaryTarget)
     {
+        if (Owner == null)
+            return;
+
         if (primaryTarget == null || !primaryTarget.active)
             primaryTarget = FindPrimaryTarget();
 

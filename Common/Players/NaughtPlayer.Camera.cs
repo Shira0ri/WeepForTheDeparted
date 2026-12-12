@@ -297,37 +297,3 @@ public partial class NaughtPlayer
         }
     }
 }
-
-public sealed class UltCameraSystem : ModSystem
-{
-    public override void ModifyTransformMatrix(ref SpriteViewMatrix Transform)
-    {
-        if (Main.dedServ || Main.gameMenu)
-            return;
-
-        Player localPlayer = Main.LocalPlayer;
-        if (localPlayer == null || !localPlayer.active)
-            return;
-
-        if (!localPlayer.TryGetModPlayer<NaughtPlayer>(out var np))
-            return;
-
-        float zoom = np.UltCameraZoom;
-        if (Math.Abs(zoom - 1f) > 0.0005f)
-        {
-            Transform.Zoom *= zoom;
-        }
-    }
-
-    public override void OnWorldUnload()
-    {
-        if (
-            !Main.dedServ
-            && Main.LocalPlayer != null
-            && Main.LocalPlayer.TryGetModPlayer<NaughtPlayer>(out var np)
-        )
-        {
-            np.ResetUltVisualAndCameraState(immediateCamera: true);
-        }
-    }
-}

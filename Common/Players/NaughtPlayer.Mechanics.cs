@@ -154,6 +154,8 @@ public partial class NaughtPlayer : ModPlayer
         VoidPhasingCooldown = ChrysosDebug.PassiveCooldown(VoidPhasingCooldownDuration);
         AddSlashedDream(WeepBalance.Active.RainleafDreamGrant);
         WeepCueRouter.Emit(this, WeepCueId.DreamGain, Player.Center, variant: 1);
+        if (!Main.dedServ && Main.netMode == NetmodeID.MultiplayerClient)
+            WeepCueRouter.PlayCue(WeepCueId.DreamGain, Player.Center, variant: 1);
 
         if (!Main.dedServ)
         {

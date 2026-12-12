@@ -13,16 +13,63 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer
 {
+    private byte blockedHeld;
+
+    private static bool IsLocalWorldInputBlocked =>
+        !Main.dedServ && ChrysosUltInputSystem.IsWorldInputBlocked();
+
+    private static byte SamplePhysicalHeld() =>
+        (byte)(
+            (Main.mouseLeft ? 1 : 0)
+            | (ChrysosKeybindSystem.UltKeybind?.Current == true ? 2 : 0)
+            | (Main.mouseRight ? 4 : 0)
+        );
+
+    private void AdmitLocalInput(bool blocked, byte physicalHeld, ref byte held, ref byte edges)
+    {
+        blockedHeld &= physicalHeld;
+        if (blocked)
+        {
+            blockedHeld |= physicalHeld;
+            held = edges = 0;
+            return;
+        }
+
+        held &= (byte)~blockedHeld;
+        if ((blockedHeld & 1) != 0)
+            edges &= unchecked((byte)~4);
+        if ((blockedHeld & 2) != 0)
+            edges &= unchecked((byte)~32);
+        if ((blockedHeld & 4) != 0)
+            edges &= unchecked((byte)~8);
+    }
+
     public override void ProcessTriggers(TriggersSet triggersSet)
     {
         if (Main.dedServ || Player.whoAmI != Main.myPlayer)
             return;
 
-        bool domain = ChrysosKeybindSystem.SkillKeybind?.JustPressed == true;
-        bool ultimate = ChrysosKeybindSystem.UltKeybind?.JustPressed == true;
+        byte physicalHeld = SamplePhysicalHeld();
+        byte held = (byte)((physicalHeld & 2) | (Player.mouseInterface ? 0 : physicalHeld & 1));
+        byte edges = (byte)(
+            (ChrysosKeybindSystem.SkillKeybind?.JustPressed == true ? 16 : 0)
+            | (ChrysosKeybindSystem.UltKeybind?.JustPressed == true ? 32 : 0)
+        );
+        if (
+            Main.mouseRight
+            && Main.mouseRightRelease
+            && !Main.playerInventory
+            && !Player.mouseInterface
+            && CasterProjectile.Find<NaughtHeldSwing>(Player.whoAmI) != null
+        )
+            edges |= 8;
+        AdmitLocalInput(IsLocalWorldInputBlocked, physicalHeld, ref held, ref edges);
+        bool domain = (edges & 16) != 0;
+        bool ultimate = (edges & 32) != 0;
 
         if (Main.netMode == NetmodeID.SinglePlayer)
         {
+            localHeld = held;
             if (domain)
                 ToggleDomain();
             if (ultimate && (ChrysosDebug.BypassActiveLocks || !IsInUltimate))
@@ -45,20 +92,6 @@ public partial class NaughtPlayer
             ultLockedSlot = TrySelectNaughtHotbarSlot();
         }
 
-        byte held = (byte)(
-            (Main.mouseLeft && !Player.mouseInterface ? 1 : 0)
-            | (ChrysosKeybindSystem.UltKeybind?.Current == true ? 2 : 0)
-        );
-        byte edges = (byte)((domain ? 16 : 0) | (ultimate ? 32 : 0));
-        if (
-            Main.mouseRight
-            && Main.mouseRightRelease
-            && !Main.playerInventory
-            && !Player.mouseInterface
-            && CasterProjectile.Find<NaughtHeldSwing>(Player.whoAmI) != null
-        )
-            edges |= 8;
-
         bool changed = localHeld != held;
         localHeld = held;
         if (changed || edges != 0 || unchecked(WeepNet.Tick - lastSentTick) >= 10)
@@ -75,6 +108,10 @@ public partial class NaughtPlayer
             || Player.whoAmI != Main.myPlayer
         )
             return;
+
+        byte held = localHeld;
+        AdmitLocalInput(IsLocalWorldInputBlocked, SamplePhysicalHeld(), ref held, ref edges);
+        localHeld = held;
 
         using ModPacket packet = WeepNet.Packet(WeepPacketType.ActionInput);
         packet.Write(++inputSequence);
@@ -138,7 +175,12 @@ public partial class NaughtPlayer
             || buttons > 63
             || !WeepNet.Newer(sequence, acceptedInput)
             || (acceptedInput != 0 && unchecked(sequence - acceptedInput) > 120)
-            || (lastInputTick == WeepNet.Tick && acceptedInput != 0 && (buttons & 60) == 0)
+            || (
+                lastInputTick == WeepNet.Tick
+                && acceptedInput != 0
+                && (buttons & 60) == 0
+                && (buttons & 3) == (remoteButtons & 3)
+            )
         )
             return;
 
@@ -232,17 +274,21 @@ public partial class NaughtPlayer
         unchecked(WeepNet.Tick - lastInputTick) <= 30 && acceptedInput != 0;
     internal bool SwingHeld =>
         Main.netMode == NetmodeID.SinglePlayer
-            ? Player.channel
+            ? !IsLocalWorldInputBlocked && (blockedHeld & 1) == 0 && Player.channel
             : HasFreshInput && (remoteButtons & 1) != 0;
     internal bool UltimateHeld =>
         Main.netMode == NetmodeID.SinglePlayer
-            ? ChrysosKeybindSystem.UltKeybind?.Current == true
+            ? !IsLocalWorldInputBlocked
+                && (blockedHeld & 2) == 0
+                && ChrysosKeybindSystem.UltKeybind?.Current == true
             : HasFreshInput && (remoteButtons & 2) != 0;
 
     internal bool ConsumeUltimatePress()
     {
         if (Main.netMode == NetmodeID.SinglePlayer)
-            return ChrysosKeybindSystem.UltKeybind?.JustPressed == true;
+            return !IsLocalWorldInputBlocked
+                && (blockedHeld & 2) == 0
+                && ChrysosKeybindSystem.UltKeybind?.JustPressed == true;
 
         bool pressed = HasFreshInput && (remoteButtons & 32) != 0;
         remoteButtons &= 3;

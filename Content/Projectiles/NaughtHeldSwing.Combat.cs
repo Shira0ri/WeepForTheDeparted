@@ -46,6 +46,9 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     private void InitComboBeat()
     {
+        if (Owner == null)
+            return;
+
         Vector2 aim = Owner.GetModPlayer<NaughtPlayer>().AimWorld - Owner.MountedCenter;
         if (aim == Vector2.Zero)
             aim = Vector2.UnitX * Owner.direction;
@@ -87,6 +90,9 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     private void SpawnExWave(ActiveSlash slash)
     {
+        if (Owner == null)
+            return;
+
         if (!WeepNet.Authority)
             return;
 
@@ -129,13 +135,16 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     private bool IsSlashHittingTarget(ActiveSlash a, Rectangle greedyBox)
     {
+        if (Owner == null)
+            return false;
+
         float lt = ComboAge - a.BirthAge;
         if (lt < a.Def.DamageStart || lt > a.Def.DamageEnd)
             return false;
 
         return NaughtSlashArcRenderer.IntersectsArc(
             in a.Def,
-            CenterOf(a),
+            CenterOf(Owner, a),
             Owner.MountedCenter,
             lt,
             greedyBox,
@@ -159,6 +168,7 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     public override bool? CanHitNPC(NPC target)
     {
+        ArgumentNullException.ThrowIfNull(target);
         for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
         {
             ActiveSlash a = ActiveSlashes[i];
@@ -188,11 +198,19 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers)
     {
+        if (Owner == null)
+            return;
+
+        ArgumentNullException.ThrowIfNull(target);
         modifiers.HitDirectionOverride = target.Center.X >= Owner.MountedCenter.X ? 1 : -1;
     }
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
+        if (Owner == null)
+            return;
+
+        ArgumentNullException.ThrowIfNull(target);
         ActiveSlash? a = FindDamagingSlash(target);
         if (a == null && ActiveSlashes.Count > 0)
         {
@@ -220,7 +238,7 @@ public partial class NaughtHeldSwing : WeepProjectile
             if (ActiveSlashes.Count > 0 && a == ActiveSlashes[^1])
             {
                 impactRecoil = 1f;
-                impactRecoilSign = ResolveSweepDirection(in a.Def, a.Aim, a.Facing);
+                impactRecoilSign = ResolveSweepDirection(Owner, in a.Def, a.Aim, a.Facing);
                 bladeScalePulse = 0.045f;
             }
         }

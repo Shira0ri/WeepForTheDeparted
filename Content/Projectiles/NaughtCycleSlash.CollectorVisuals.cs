@@ -11,6 +11,9 @@ public partial class NaughtCycleSlash
 {
     private void DrawMovingCollectorClone(Vector2 wStart, Vector2 wMid, Vector2 wEnd)
     {
+        if (Owner == null)
+            return;
+
         float g = Owner.gravDir >= 0f ? 1f : -1f;
 
         if (timer <= travelTicks)
@@ -46,29 +49,39 @@ public partial class NaughtCycleSlash
         }
 
         if (postTicks <= pauseTicks)
-        {
-            float pauseT =
-                pauseTicks > 0 ? MathHelper.Clamp(postTicks / (float)pauseTicks, 0f, 1f) : 1f;
-            float flashRim = 1f - pauseT;
-            float segOriginX = HasWaypoint ? wMid.X : wStart.X;
-            int dirSign = (wEnd.X - segOriginX) >= 0f ? 1 : -1;
-            byte stancePose = (byte)((poseVariant + 1) % 2);
-            NihilityAfterimageRenderer.SyncAppearance(Owner);
-            DrawCollectorSilhouette(
-                wEnd,
-                dirSign,
-                g,
-                stancePose,
-                leanShear: dirSign * 0.16f,
-                bodyTilt: dirSign * 0.08f,
-                scaleX: 1.04f,
-                scaleY: 0.96f,
-                bodyAlpha: 0.86f,
-                rimAlpha: 0.90f + 0.10f * flashRim,
-                rimOffsetPx: 1.45f + 0.65f * flashRim,
-                Color.Lerp(WeepOctoboltTuning.CloneRimColor, Color.White, flashRim * 0.55f)
-            );
-        }
+            DrawPausedCollectorClone(Owner, wStart, wMid, wEnd, g, postTicks);
+    }
+
+    private void DrawPausedCollectorClone(
+        Player owner,
+        Vector2 wStart,
+        Vector2 wMid,
+        Vector2 wEnd,
+        float g,
+        int postTicks
+    )
+    {
+        float pauseT =
+            pauseTicks > 0 ? MathHelper.Clamp(postTicks / (float)pauseTicks, 0f, 1f) : 1f;
+        float flashRim = 1f - pauseT;
+        float segOriginX = HasWaypoint ? wMid.X : wStart.X;
+        int dirSign = (wEnd.X - segOriginX) >= 0f ? 1 : -1;
+        byte stancePose = (byte)((poseVariant + 1) % 2);
+        NihilityAfterimageRenderer.SyncAppearance(owner);
+        DrawCollectorSilhouette(
+            wEnd,
+            dirSign,
+            g,
+            stancePose,
+            leanShear: dirSign * 0.16f,
+            bodyTilt: dirSign * 0.08f,
+            scaleX: 1.04f,
+            scaleY: 0.96f,
+            bodyAlpha: 0.86f,
+            rimAlpha: 0.90f + 0.10f * flashRim,
+            rimOffsetPx: 1.45f + 0.65f * flashRim,
+            Color.Lerp(WeepOctoboltTuning.CloneRimColor, Color.White, flashRim * 0.55f)
+        );
     }
 
     private void DrawCollectorSilhouette(
@@ -86,6 +99,9 @@ public partial class NaughtCycleSlash
         Color rimColor
     )
     {
+        if (Owner == null)
+            return;
+
         OctoboltClonePosePreset pose = WeepOctoboltTuning.GetClonePose(
             poseVariant,
             dirSign,
@@ -119,6 +135,9 @@ public partial class NaughtCycleSlash
 
     private void DrawTravelingCollectorClone(Vector2 wStart, Vector2 wMid, Vector2 wEnd, float g)
     {
+        if (Owner == null)
+            return;
+
         float headU = MathHelper.Clamp(
             ChrysosEasing.QuadOut(timer / (float)Math.Max(1, (int)travelTicks)),
             0.02f,

@@ -180,8 +180,9 @@ public partial class NihilityDismember : ModSystem
         }
     }
 
-    public static void CollectGroup(NPC root, IList<NPC> output)
+    public static void CollectGroup(NPC? root, IList<NPC> output)
     {
+        ArgumentNullException.ThrowIfNull(output);
         output.Clear();
         if (root == null || !root.active)
             return;
@@ -304,7 +305,22 @@ public partial class NihilityDismember : ModSystem
         }
     }
 
-    public override void OnWorldUnload() => SnapBackAll();
+    internal static void ResetSession()
+    {
+        SnapBackAll();
+        groupBuffer.Clear();
+        posHalfScratch.Clear();
+        negHalfScratch.Clear();
+        nextShardsScratch.Clear();
+        lastAudioTick = 0;
+        NihilityDismemberRender.ResetSession();
+    }
 
-    public override void Unload() => SnapBackAll();
+    public override void OnWorldLoad() => ResetSession();
+
+    public override void ClearWorld() => ResetSession();
+
+    public override void OnWorldUnload() => ResetSession();
+
+    public override void Unload() => ResetSession();
 }

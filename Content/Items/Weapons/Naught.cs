@@ -43,6 +43,7 @@ public class Naught : ModItem
 
     public override bool CanUseItem(Player player)
     {
+        ArgumentNullException.ThrowIfNull(player);
         if (!ChrysosDebug.BypassActiveLocks && player.GetModPlayer<NaughtPlayer>().IsInUltimate)
             return false;
 
@@ -69,6 +70,7 @@ public class Naught : ModItem
         float knockback
     )
     {
+        ArgumentNullException.ThrowIfNull(player);
         if (Main.netMode != NetmodeID.SinglePlayer)
         {
             player.GetModPlayer<NaughtPlayer>().SendWeaponInput(player.altFunctionUse == 2);
@@ -103,6 +105,7 @@ public class Naught : ModItem
         ref float knockback
     )
     {
+        ArgumentNullException.ThrowIfNull(player);
         if (Main.dedServ || player.whoAmI != Main.myPlayer)
             return;
 
@@ -121,6 +124,7 @@ public class Naught : ModItem
         int whoAmI
     )
     {
+        ArgumentNullException.ThrowIfNull(spriteBatch);
         Texture2D sheathTex = ModContent
             .Request<Texture2D>(
                 "WeepForTheDeparted/Content/Items/Weapons/NaughtSheath",
@@ -181,6 +185,7 @@ public class Naught : ModItem
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
+        ArgumentNullException.ThrowIfNull(tooltips);
         int effectiveBase = NihilityProgression.GetScaledBaseDamage();
         int startingBase = WeepBalance.Active.BaseSwordDamage;
         int bonusDmg = Math.Max(0, effectiveBase - startingBase);

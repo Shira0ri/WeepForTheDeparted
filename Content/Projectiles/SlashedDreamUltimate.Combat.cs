@@ -16,6 +16,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
 {
     private void AdvanceSlash()
     {
+        if (Owner == null)
+            return;
+
         holdTimer = 0;
         var np = Owner.GetModPlayer<NaughtPlayer>();
         bool isHolding = np.UltimateHeld;
@@ -103,6 +106,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void MirrorRainbladeWithClones()
     {
+        if (Owner == null)
+            return;
+
         int cloneType = ModContent.ProjectileType<NaughtClone>();
         var syncClones = new List<NaughtClone>();
         for (int i = 0; i < Main.maxProjectiles; i++)
@@ -181,6 +187,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void BeginThirdRainblade(bool isHolding, bool hasBladesong)
     {
+        if (Owner == null)
+            return;
+
         // Rainblade 3: Direct continuation from Upper-Left (+U, -Z) -> Big Descending Diagonal to Bottom-Right (-U, +Z)
         int duration = isHolding ? 24 : 38;
         if (hasBladesong)

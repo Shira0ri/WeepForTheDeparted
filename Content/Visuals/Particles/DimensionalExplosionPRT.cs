@@ -50,6 +50,7 @@ public class DimensionalExplosionPrt : WeepParticle
 
     public override void Draw(SpriteBatch sb)
     {
+        ArgumentNullException.ThrowIfNull(sb);
         Texture2D? tex = WeepParticleAssetCache.DimensionalExplosion;
         if (tex == null)
             return;

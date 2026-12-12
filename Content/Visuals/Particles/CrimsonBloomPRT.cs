@@ -1,3 +1,4 @@
+using System;
 using ChrysosLib;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
@@ -42,6 +43,7 @@ public class CrimsonBloomPrt : WeepParticle
 
     public override void Draw(SpriteBatch sb)
     {
+        ArgumentNullException.ThrowIfNull(sb);
         Texture2D? tex = WeepParticleAssetCache.CrimsonFlowerBloom;
         if (tex == null)
             return;

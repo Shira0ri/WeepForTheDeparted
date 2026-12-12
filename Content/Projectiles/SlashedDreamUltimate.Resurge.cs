@@ -20,6 +20,9 @@ public partial class SlashedDreamUltimate
 {
     private void ExecuteStygianResurge(float resurgeAngle)
     {
+        if (Owner == null)
+            return;
+
         var uniqueKnotRoots = new HashSet<int>();
         var cutRoots = new HashSet<int>();
         if (Main.netMode == NetmodeID.SinglePlayer)
@@ -103,6 +106,9 @@ public partial class SlashedDreamUltimate
         float resurgeAngle
     )
     {
+        if (Owner == null)
+            return;
+
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC target = Main.npc[i];
@@ -209,7 +215,7 @@ public partial class SlashedDreamUltimate
                     Pitch = 0.35f,
                     Volume = 0.85f,
                 },
-                Owner.Center
+                naughtPlayer.Player.Center
             );
 
         if (naughtPlayer.HasEmancipatorWill)
@@ -228,12 +234,12 @@ public partial class SlashedDreamUltimate
                             Pitch = 0.45f,
                             Volume = 0.85f,
                         },
-                        Owner.Center
+                        naughtPlayer.Player.Center
                     );
-                if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
+                if (naughtPlayer.Player.whoAmI == Main.myPlayer && !Main.dedServ)
                 {
                     CombatText.NewText(
-                        Owner.Hitbox,
+                        naughtPlayer.Player.Hitbox,
                         new Color(255, 195, 75),
                         $"+{knotRefund} Slashed Dream",
                         dramatic: true

@@ -4,22 +4,6 @@ using Terraria;
 
 namespace WeepForTheDeparted.Common;
 
-[StructLayout(LayoutKind.Auto)]
-internal readonly record struct OctoboltClonePosePreset(
-    int BodyFrameIndex,
-    int LegFrameIndex,
-    float FrontArmRot,
-    Player.CompositeArmStretchAmount FrontArmStretch,
-    float BackArmRot,
-    Player.CompositeArmStretchAmount BackArmStretch,
-    float LeanShear,
-    float BodyTilt,
-    float ScaleX,
-    float ScaleY,
-    float CrescentAngleOffset,
-    float CrescentRadius
-);
-
 /// <summary>
 /// Single source of truth for Octobolt Flash RMB visual palette, timings,
 /// clone pose presets, and Cross-Rift scaling constants.

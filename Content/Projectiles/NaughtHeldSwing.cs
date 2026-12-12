@@ -36,7 +36,7 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";
 
-    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
+    public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     public int ComboStep
     {
@@ -230,6 +230,9 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     private bool TryCancelIntoFlashStep()
     {
+        if (Owner == null)
+            return false;
+
         if (
             !Main.dedServ
             && Main.netMode == NetmodeID.SinglePlayer
@@ -264,21 +267,27 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     public override void OnKill(int timeLeft)
     {
-        if (Main.dedServ || Owner == null)
-            return;
-
-        int maxRemain = flashStepCancelled ? 6 : -1;
-        for (int i = 0; i < ActiveSlashes.Count; i++)
+        try
         {
-            ActiveSlash a = ActiveSlashes[i];
-            NaughtSlashRenderSystem.AddLingering(
-                in a.Def,
-                CenterOf(a),
-                ComboAge - a.BirthAge,
-                speedMult,
-                maxRemain
-            );
+            if (Main.dedServ || Owner == null)
+                return;
+
+            int maxRemain = flashStepCancelled ? 6 : -1;
+            for (int i = 0; i < ActiveSlashes.Count; i++)
+            {
+                ActiveSlash a = ActiveSlashes[i];
+                NaughtSlashRenderSystem.AddLingering(
+                    in a.Def,
+                    CenterOf(Owner, a),
+                    ComboAge - a.BirthAge,
+                    speedMult,
+                    maxRemain
+                );
+            }
         }
-        ActiveSlashes.Clear();
+        finally
+        {
+            ActiveSlashes.Clear();
+        }
     }
 }

@@ -293,9 +293,3 @@ public sealed partial class NihilityAfterimageRenderer : ModSystem
         }
     }
 }
-
-public sealed class NihilityAfterimageTintPlayer : ModPlayer
-{
-    public override void TransformDrawData(ref PlayerDrawSet drawInfo) =>
-        NihilityAfterimageRenderer.ApplyToDrawSet(ref drawInfo);
-}

@@ -12,7 +12,7 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms;
 
 public partial class BloodLotusShockwave
 {
-    private static Asset<Texture2D>? cachedLotusAsset;
+    private Asset<Texture2D>? cachedLotusAsset;
 
     public override bool PreDraw(ref Color lightColor)
     {

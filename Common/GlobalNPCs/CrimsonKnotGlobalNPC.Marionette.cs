@@ -206,6 +206,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     public int EvaluateRedOniMilestones(float currentRatio, bool canAward, NaughtPlayer player)
     {
+        ArgumentNullException.ThrowIfNull(player);
         if (currentRatio > HighestObservedHpRatio)
         {
             HighestObservedHpRatio = currentRatio;
@@ -238,6 +239,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     public static void TriggerMilestoneFeedback(Player player, NPC bossAnchor, int dreamGain)
     {
+        ArgumentNullException.ThrowIfNull(bossAnchor);
         if (player == null || !player.active)
             return;
         if (Main.netMode == NetmodeID.Server)

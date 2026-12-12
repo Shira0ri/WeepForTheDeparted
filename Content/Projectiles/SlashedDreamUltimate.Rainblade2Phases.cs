@@ -155,6 +155,9 @@ public partial class SlashedDreamUltimate
 
     private void BeginRainblade2Preemptive()
     {
+        if (Owner == null)
+            return;
+
         if (swingTimer == 1)
         {
             if (Main.netMode == NetmodeID.SinglePlayer)

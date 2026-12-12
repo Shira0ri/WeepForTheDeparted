@@ -232,6 +232,9 @@ public static partial class Ult3DRenderHandle
         SlashedDreamUltimate ult
     )
     {
+        if (ult.Owner == null)
+            return;
+
         Vector2 origin = ult.SafeFrameOrigin;
         int facing = ult.LockedFacingDir;
         float playerZ = ult.PlayerPos3D.Z;
@@ -276,6 +279,9 @@ public static partial class Ult3DRenderHandle
         SlashedDreamUltimate ult
     )
     {
+        if (ult.Owner == null)
+            return;
+
         Vector2 origin = ult.SafeFrameOrigin;
         int facing = ult.LockedFacingDir;
         float playerZ = ult.PlayerPos3D.Z;

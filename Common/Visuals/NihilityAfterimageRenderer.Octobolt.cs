@@ -16,6 +16,8 @@ public sealed partial class NihilityAfterimageRenderer
         new(1f, 1f),
     ];
 
+    private static readonly List<DrawData> octoboltSourceScratch = new(64);
+    private static readonly List<DrawData> octoboltRimPassScratch = new(64);
     private static readonly List<DrawData> octoboltRimScratch = new(64);
 
     /// <summary>
@@ -84,52 +86,77 @@ public sealed partial class NihilityAfterimageRenderer
     private static void ApplyOctoboltDrawSet(ref PlayerDrawSet drawInfo)
     {
         Vector2 srcCenter = drawInfo.drawPlayer.MountedCenter - Main.screenPosition;
-        Ult3DProjection.TransformPlayerDrawData(
-            ref drawInfo,
-            srcCenter,
-            activePass.TargetScreen,
-            activePass.ScaleX,
-            activePass.ScaleY,
-            activePass.LeanShear,
-            activePass.BodyTilt,
-            activePass.InkColor,
-            activePass.TintStrength,
-            activePass.Alpha,
-            minOpaqueFloor: 0.85f
-        );
+        bool hasRim = drawInfo.DrawDataCache.Count > 0 && activePass.RimAlpha > 0.005f;
+        octoboltSourceScratch.Clear();
+        try
+        {
+            if (hasRim)
+                octoboltSourceScratch.AddRange(drawInfo.DrawDataCache);
+            Ult3DProjection.TransformPlayerDrawData(
+                ref drawInfo,
+                srcCenter,
+                activePass.TargetScreen,
+                activePass.ScaleX,
+                activePass.ScaleY,
+                activePass.LeanShear,
+                activePass.BodyTilt,
+                activePass.InkColor,
+                activePass.TintStrength,
+                activePass.Alpha,
+                minOpaqueFloor: 0.85f
+            );
+            if (hasRim)
+                AppendOctoboltRims(ref drawInfo, srcCenter);
+        }
+        finally
+        {
+            octoboltSourceScratch.Clear();
+            octoboltRimPassScratch.Clear();
+            octoboltRimScratch.Clear();
+        }
+    }
 
-        int coreCount = drawInfo.DrawDataCache.Count;
-        if (coreCount == 0 || activePass.RimAlpha <= 0.005f)
-            return;
-
+    private static void AppendOctoboltRims(ref PlayerDrawSet drawInfo, Vector2 srcCenter)
+    {
         octoboltRimScratch.Clear();
+        PlayerDrawSet rimInfo = drawInfo;
+        rimInfo.DrawDataCache = octoboltRimPassScratch;
         Color rim = activePass.RimColor;
-        float rimScale = activePass.RimAlpha / MathF.Max(0.05f, activePass.Alpha);
-
         for (int dir = 0; dir < OctoboltRimDirs.Length; dir++)
         {
-            Vector2 offset = OctoboltRimDirs[dir] * activePass.RimOffsetPx;
-            for (int i = 0; i < coreCount; i++)
+            octoboltRimPassScratch.Clear();
+            octoboltRimPassScratch.AddRange(octoboltSourceScratch);
+            // Apply the fractional target offset before destination-rectangle rounding.
+            Ult3DProjection.TransformPlayerDrawData(
+                ref rimInfo,
+                srcCenter,
+                activePass.TargetScreen + OctoboltRimDirs[dir] * activePass.RimOffsetPx,
+                activePass.ScaleX,
+                activePass.ScaleY,
+                activePass.LeanShear,
+                activePass.BodyTilt,
+                rim,
+                1f,
+                activePass.RimAlpha,
+                minOpaqueFloor: 0.85f
+            );
+            for (int i = 0; i < octoboltRimPassScratch.Count; i++)
             {
-                DrawData d = drawInfo.DrawDataCache[i];
-                float lum =
-                    Math.Max(
-                        d.color.A / 255f,
-                        Math.Max(d.color.R, Math.Max(d.color.G, d.color.B)) / 255f
-                    ) * rimScale;
-                d.position += offset;
-                d.color = new Color(
+                DrawData data = octoboltRimPassScratch[i];
+                float lum = Math.Max(
+                    data.color.A / 255f,
+                    Math.Max(data.color.R, Math.Max(data.color.G, data.color.B)) / 255f
+                );
+                data.color = new Color(
                     (byte)Math.Clamp(rim.R * lum, 0, 255),
                     (byte)Math.Clamp(rim.G * lum, 0, 255),
                     (byte)Math.Clamp(rim.B * lum, 0, 255),
                     (byte)0
                 );
-                d.shader = 0;
-                octoboltRimScratch.Add(d);
+                data.shader = 0;
+                octoboltRimScratch.Add(data);
             }
         }
-
         drawInfo.DrawDataCache.InsertRange(0, octoboltRimScratch);
-        octoboltRimScratch.Clear();
     }
 }

@@ -144,6 +144,9 @@ public partial class MirageWeftThread
 
     private void DrawAnchorFlares()
     {
+        if (Owner == null)
+            return;
+
         Texture2D? glowTex = TextureAssets.Extra[ExtrasID.ThePerfectGlow]?.Value;
         Texture2D? flareTex = TextureAssets.Extra[ExtrasID.SharpTears]?.Value;
         if (glowTex == null && flareTex == null)

@@ -37,28 +37,39 @@ public partial class NaughtHeldSwing : WeepProjectile
     private float impactRecoilSign = 1f;
     private float bladeScalePulse;
 
-    private Vector2 CenterOf(ActiveSlash slash) =>
-        Owner.MountedCenter + slash.Aim.ToRotationVector2() * slash.Def.OffsetAlongAim;
+    private static Vector2 CenterOf(Player owner, ActiveSlash slash) =>
+        owner.MountedCenter + slash.Aim.ToRotationVector2() * slash.Def.OffsetAlongAim;
 
-    private Vector2 HandPivot(int facing) =>
-        Owner.MountedCenter + new Vector2(facing * 3f, -4f * Owner.gravDir);
+    private static Vector2 HandPivot(Player owner, int facing) =>
+        owner.MountedCenter + new Vector2(facing * 3f, -4f * owner.gravDir);
 
-    private float SolveBladeAngle(in NaughtSlashArcDef def, float aim, int facing, float u)
+    private static float SolveBladeAngle(
+        Player owner,
+        in NaughtSlashArcDef def,
+        float aim,
+        int facing,
+        float u
+    )
     {
-        Vector2 arcOrigin = Owner.MountedCenter + aim.ToRotationVector2() * def.OffsetAlongAim;
+        Vector2 arcOrigin = owner.MountedCenter + aim.ToRotationVector2() * def.OffsetAlongAim;
         Vector2 bladePt = NaughtSlashArcRenderer.StaticPointAt(
             in def,
             arcOrigin,
             MathHelper.Clamp(u, BladeArcMinU, BladeArcMaxU)
         );
-        Vector2 dir = bladePt - HandPivot(facing);
+        Vector2 dir = bladePt - HandPivot(owner, facing);
         return dir.LengthSquared() > 1f ? dir.ToRotation() : aim;
     }
 
-    private float ResolveSweepDirection(in NaughtSlashArcDef def, float aim, int facing)
+    private static float ResolveSweepDirection(
+        Player owner,
+        in NaughtSlashArcDef def,
+        float aim,
+        int facing
+    )
     {
-        float a0 = SolveBladeAngle(in def, aim, facing, BladeArcMinU);
-        float a1 = SolveBladeAngle(in def, aim, facing, BladeArcMinU + 0.12f);
+        float a0 = SolveBladeAngle(owner, in def, aim, facing, BladeArcMinU);
+        float a1 = SolveBladeAngle(owner, in def, aim, facing, BladeArcMinU + 0.12f);
         return MathHelper.WrapAngle(a1 - a0) >= 0f ? 1f : -1f;
     }
 
@@ -84,6 +95,9 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     private void UpdateBladePose()
     {
+        if (Owner == null)
+            return;
+
         AgeSmearRing();
         bladeInBurst = false;
         bladeLanding = false;
@@ -104,7 +118,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         float depthAmp = NaughtSlashArcRenderer.DepthAmp(in active.Def);
         bladeDepthAmpPx = depthAmp > 0f ? depthAmp * 0.9f : 150f;
 
-        float sweepDir = ResolveSweepDirection(in active.Def, active.Aim, active.Facing);
+        float sweepDir = ResolveSweepDirection(Owner, in active.Def, active.Aim, active.Facing);
         bladeFlipVertically = sweepDir < 0f;
 
         Texture2D bladeTex = FetchBladeTexture();
@@ -112,6 +126,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         bladeScale = active.ReachPx / spriteLen;
 
         ComputeTargetBladePose(
+            Owner,
             in active,
             localTick,
             depthAmp,
@@ -155,6 +170,7 @@ public partial class NaughtHeldSwing : WeepProjectile
     }
 
     private void ComputeTargetBladePose(
+        Player owner,
         in ActiveSlash active,
         float localTick,
         float depthAmp,
@@ -164,7 +180,13 @@ public partial class NaughtHeldSwing : WeepProjectile
         out Player.CompositeArmStretchAmount armStretch
     )
     {
-        float entryRot = SolveBladeAngle(in active.Def, active.Aim, active.Facing, BladeArcMinU);
+        float entryRot = SolveBladeAngle(
+            owner,
+            in active.Def,
+            active.Aim,
+            active.Facing,
+            BladeArcMinU
+        );
         armStretch = Player.CompositeArmStretchAmount.Full;
 
         if (localTick < active.Def.GatherFrames)
@@ -196,7 +218,7 @@ public partial class NaughtHeldSwing : WeepProjectile
             );
             float bladeU = MathHelper.Clamp(sweepFrac * 1.04f, BladeArcMinU, BladeArcMaxU);
             targetRot =
-                SolveBladeAngle(in active.Def, active.Aim, active.Facing, bladeU)
+                SolveBladeAngle(owner, in active.Def, active.Aim, active.Facing, bladeU)
                 + (bladeLanding ? sweepDir * 0.07f : 0f);
             targetDepth =
                 depthAmp > 0f
@@ -205,7 +227,13 @@ public partial class NaughtHeldSwing : WeepProjectile
             return;
         }
 
-        float restRot = SolveBladeAngle(in active.Def, active.Aim, active.Facing, BladeArcMaxU);
+        float restRot = SolveBladeAngle(
+            owner,
+            in active.Def,
+            active.Aim,
+            active.Facing,
+            BladeArcMaxU
+        );
         targetRot = restRot + MathF.Sin(ComboAge * 0.85f) * 0.011f;
         targetDepth =
             depthAmp > 0f
@@ -228,6 +256,9 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     private void PlayMelodicSlashSound(int beat)
     {
+        if (Owner == null)
+            return;
+
         if (Main.dedServ)
             return;
 
@@ -260,6 +291,9 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     private void UpdatePlayerPose()
     {
+        if (Owner == null)
+            return;
+
         Owner.heldProj = Projectile.whoAmI;
         Owner.direction = bladeFacing;
         Owner.itemTime = Owner.itemAnimation = 2;

@@ -12,21 +12,25 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate
 {
-    private void Cue(byte cue, byte variant = 0) =>
+    private void Cue(byte cue, byte variant = 0)
+    {
+        if (Owner is not { } owner)
+            return;
         WeepCueRouter.Emit(
-            Owner.GetModPlayer<NaughtPlayer>(),
+            owner.GetModPlayer<NaughtPlayer>(),
             (WeepCueId)cue,
-            Owner.Center,
+            owner.Center,
             CastId,
             variant
         );
+    }
 
     private ushort seamTarget = ushort.MaxValue;
     private uint seamGeneration;
 
     private void SendImpact(byte cue, byte variant, Vector2 position, NPC? target)
     {
-        if (Main.netMode == NetmodeID.Server)
+        if (Main.netMode == NetmodeID.Server && Owner != null)
             WeepCueRouter.Emit(
                 Owner.GetModPlayer<NaughtPlayer>(),
                 (WeepCueId)cue,
@@ -69,7 +73,7 @@ public partial class SlashedDreamUltimate
         uint generation
     )
     {
-        if (!(DomainNet.CanPresent(Owner) || Owner?.whoAmI == Main.myPlayer))
+        if (Owner == null || !(DomainNet.CanPresent(Owner) || Owner.whoAmI == Main.myPlayer))
             return;
 
         float angle = (cue, variant) switch

@@ -26,7 +26,7 @@ public partial class OctoboltCrossRift : WeepProjectile
 
     public override string Texture => "ChrysosLib/Assets/Textures/NoiseSoft01";
 
-    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
+    public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     private WeepNpcRef targetRef;
     private byte tier = 1;

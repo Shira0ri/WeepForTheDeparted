@@ -6,40 +6,7 @@ using WeepForTheDeparted.Common.Players;
 
 namespace WeepForTheDeparted.Common.Networking;
 
-internal enum WeepCueId : byte
-{
-    DomainOpen = 1,
-    DomainClose = 2,
-    DomainFinish = 3,
-    UltCast = 4,
-    UltUnsheath = 5,
-    UltReady = 6,
-    UltWindup = 7,
-    UltPreemptiveHit = 8,
-    UltRainblade = 9,
-    UltResurge = 10,
-    UltSheath = 11,
-    UltSheathClick = 12,
-    UltSnap = 13,
-    CloneSyncSlash = 14,
-    CloneSyncRupture = 15,
-    KnotTransferBeam = 16,
-    RedOniMilestone = 18,
-    FleetingStepTrigger = 19,
-    DashSprint = 20,
-    SlashHit = 22,
-    CycleSlashHit = 23,
-    ThunderCoreStrike = 24,
-    DreamGain = 25,
-    CritFeedback = 28,
-    UltKatanaVariant = 29,
-    PassiveDreamTick = 31,
-    CycleSlashWhoosh = 32,
-    DomainEchoDetonate = 33,
-    OctoboltRiftImpact = 34,
-}
-
-internal static class WeepCueRouter
+internal static partial class WeepCueRouter
 {
     internal static void Emit(
         NaughtPlayer caster,
@@ -49,7 +16,8 @@ internal static class WeepCueRouter
         byte variant = 0,
         int value = 0,
         ushort target = ushort.MaxValue,
-        uint targetGeneration = 0
+        uint targetGeneration = 0,
+        float? escalation = null
     )
     {
         if (Main.netMode == NetmodeID.Server)
@@ -68,10 +36,15 @@ internal static class WeepCueRouter
         }
 
         if (Main.netMode == NetmodeID.SinglePlayer)
-            PlayCue(cue, position, variant);
+            PlayCue(cue, position, variant, escalation);
     }
 
-    internal static void PlayCue(WeepCueId cue, Vector2 position, byte variant = 0)
+    internal static void PlayCue(
+        WeepCueId cue,
+        Vector2 position,
+        byte variant = 0,
+        float? escalation = null
+    )
     {
         if (Main.dedServ)
             return;
@@ -80,7 +53,7 @@ internal static class WeepCueRouter
             return;
         if (TryPlayUltimateCue(cue, position, variant))
             return;
-        PlayCombatCue(cue, position, variant);
+        PlayCombatCue(cue, position, variant, escalation);
     }
 
     private static bool TryPlayDomainCue(WeepCueId cue, Vector2 position)
@@ -175,7 +148,12 @@ internal static class WeepCueRouter
         SoundEngine.PlaySound(katanaSound, position);
     }
 
-    private static void PlayCombatCue(WeepCueId cue, Vector2 position, byte variant)
+    private static void PlayCombatCue(
+        WeepCueId cue,
+        Vector2 position,
+        byte variant,
+        float? escalation
+    )
     {
         switch (cue)
         {
@@ -198,10 +176,12 @@ internal static class WeepCueRouter
                     SoundEngine.PlaySound(WeepSound.KatanaHit with { Pitch = -0.05f }, position);
                 break;
             case WeepCueId.CycleSlashHit:
-                PlaySound(WeepSound.KatanaHit, 0.02f, 0.5f, position);
+            case WeepCueId.CycleSlashWhoosh:
+            case WeepCueId.DashHit:
+                SoundEngine.PlaySound(GetAuthoredCombatSound(cue, variant, escalation), position);
                 break;
             case WeepCueId.ThunderCoreStrike:
-                PlaySound(SoundID.Item122, 0.15f, 0.80f, position);
+                SoundEngine.PlaySound(GetAuthoredCombatSound(cue, variant, escalation), position);
                 PlaySound(SoundID.Thunder, 0.35f, 0.42f, position);
                 break;
             case WeepCueId.DreamGain:
@@ -209,9 +189,6 @@ internal static class WeepCueRouter
                 break;
             case WeepCueId.PassiveDreamTick:
                 PlaySound(SoundID.Item29, 0.3f, 0.35f, position);
-                break;
-            case WeepCueId.CycleSlashWhoosh:
-                PlaySound(SoundID.Item71, -0.05f + 0.014f * variant, 0.55f, position);
                 break;
             case WeepCueId.OctoboltRiftImpact:
                 PlaySound(WeepSound.KatanaHitB, -0.10f + 0.06f * variant, 0.85f, position);

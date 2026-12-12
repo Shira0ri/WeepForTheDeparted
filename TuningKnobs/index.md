@@ -3,12 +3,13 @@
 
 ## Tuning owners
 - **Balance/progression:** `Common/{WeepBalance,NaughtBalanceProfile,WeepOctoboltTuning}.cs` own damage, crit, timings, distances, charm/Eidolon coefficients and Octobolt visual tuning.
+- **Audio:** `Common/WeepAudioTuning.cs` owns authored local cue pitch, volume and escalation; `Common/Networking/WeepCueRouter*.cs` consumes them.
 - **Configuration/compatibility:** `Common/Configs/WeepConfig.cs`, `Common/WeepCompatibility.cs`, `Common/Systems/NihilityProgression.cs` select profiles, unlocks and compatibility behavior.
 - **Palette/theme:** `Common/UI/NihilityLedger/NihilityLedgerTheme.cs`, `Common/UI/AcheronChrysosRegistration.cs` define ledger/HUD presentation.
 - **Shaders:** `Content/Shaders/{ShaderLoader.cs,*.fx}` bind domain, slash, portal, dismember and charm effects; shared slash/flow shaders remain in ChrysosLib.
 
 ## Structural consumer map
-- **Entry/tooling:** `WeepForTheDeparted.cs` declares `WeepForTheDepartedMod`; `.editorconfig`, `Directory.Build.{props,targets}`, `dotnet-tools.json`, `WeepForTheDeparted.csproj`, `build.txt` own analyzer/formatter/build integration.
+- **Entry/tooling:** `WeepForTheDepartedMod.cs` declares `WeepForTheDepartedMod`; `.editorconfig`, `Directory.Build.{props,targets}`, `dotnet-tools.json`, `WeepForTheDeparted.csproj`, `build.txt` own analyzer/formatter/build integration.
 - **Items/player:** `Content/Items/{Weapons/Naught,Debug/NihilityDebugItem}.cs`, `Common/Players/{NaughtPlayer*,NihilityDebugPlayer}.cs` consume weapon, passive and domain tuning.
 - **Player splits:** `Common/Players/NaughtPlayer.{Mechanics.Ultimate,Net.State,Update.Passives,Visuals.Presentation}.cs` isolate ultimate activation, replicated state, passive ticks and presentation.
 - **Volley controller:** `Common/Players/OctoboltVolleyController{,.Plan,.Rewards,.Volley}.cs` is owned by `NaughtPlayer` and consumes volley timing, targeting and reward tuning.
@@ -17,18 +18,18 @@
 - **Attributed debuffs:** `Common/Systems/AttributedNpcDebuffSystem{,.Native,.Hooks}.cs`, `Content/Buffs/*.cs` implement attribution, native hook adapters and buff mirrors.
 - **Time stop:** `Common/Systems/NihilityTimeStopSystem.cs`, `Common/GlobalNPCs/NihilityTimeStopNPC.cs`, `Common/GlobalProjectiles/NihilityTimeStopProjectile.cs` adapt freeze rules; the NPC type is `NihilityTimeStopNpc`.
 - **Fleeting Step:** `Common/GlobalProjectiles/FleetingStep{Projectile,System*}.cs`; `FleetingStepSystem.Net.cs` carries replicated state.
-- **Replication:** `Common/Networking/{WeepNet,WeepProjectile,CritFeedbackSystem,DismemberNet,UltimateNet}.cs` carries authority and feedback.
+- **Replication:** `Common/Networking/{Weep*,CritFeedbackSystem,DismemberNet,UltimateNet}.cs` carries authority and feedback.
 - **Caster/domain splits:** `Common/Networking/{CasterProjectile*,DomainNet*}.cs`; `CasterProjectile.Damage.cs` isolates damage and `DomainNet.Update.cs` isolates domain updates.
-- **Cue routing:** `Common/Networking/WeepCueRouter.cs`, `Common/WeepSound.cs` centralize cue playback and sound definitions.
+- **Cue routing:** `Common/Networking/WeepCueRouter*.cs`, `Common/{WeepSound,WeepAudioTuning}.cs` centralize cue playback and sound definitions.
 - **World-pass routing:** `Common/Visuals/WeepWorldRenderHub.cs` owns pass registration/cleanup, projectile buckets and knot drawing; no separate CrimsonKnotRenderHandle remains.
-- **Render utilities:** `Common/Visuals/{WeepRenderScope,Weep2DPrimitives}.cs` provide state scopes, quads and basic shapes, not gameplay tuning.
+- **Render utilities:** `Common/Visuals/{WeepRenderScope,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` provide state scopes, quads and basic shapes, not gameplay tuning.
 - **Domain/starfield:** `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs`; `DomainStarSystem.Render.cs` isolates starfield drawing.
 - **Trails/sheath:** `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer}.cs` consumes afterimage and sheath presentation parameters.
 - **Slash profiles:** `Common/Visuals/{NaughtSlashArcRenderer*,NaughtSlashRenderSystem}.cs`; `NaughtSlashArcRenderer.Presets.cs` locates arc profile construction.
 - **Octobolt visuals:** `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*}.cs`; `OctoboltVfxRenderer.Slash.cs` owns slash geometry.
-- **Ultimate geometry:** `Common/Visuals/{Ult3DProjection,Ult3DTypes,Ult3DRenderHandle*}.cs` locates projection, geometry types and rendering consumers.
+- **Ultimate geometry:** `Common/Visuals/{Ult*3D,UltPlayerPose,Ult3DProjection,Ult3DRenderHandle*}.cs` locates projection, geometry types and rendering consumers.
 - **Ultimate render splits:** `Common/Visuals/Ult3DRenderHandle.{Sheath,SeamsAndGleams}.cs` isolates sheath/hilt layers and seam/gleam geometry.
-- **Dismember:** `Common/Visuals/Dismember/NihilityDismember*.cs` consumes dismember geometry/render settings; `NihilityDismemberNPC.cs` declares `NihilityDismemberNpc`.
+- **Dismember:** `Common/Visuals/Dismember/{NihilityDismember*,Sever*}.cs` consumes dismember geometry/render settings; `NihilityDismemberNPC.cs` declares `NihilityDismemberNpc`.
 - **Dismember splits:** `Common/Visuals/Dismember/NihilityDismember{.Targets,DrawHook}.cs` isolates target queries and draw-hook lifecycle.
 - **Combo/dash/clone:** `Content/Projectiles/Naught{HeldSwing*,Slash*,Dash*,Clone*,CycleSlash*,ExWave}.cs` consumes swing, dash, clone and collector parameters.
 - **Clone splits:** `Content/Projectiles/NaughtClone.{AI,Expiry,PoseVisuals,UpgradeVisuals}.cs` isolates phases, expiry and visual feedback.
@@ -38,7 +39,7 @@
 - **Ultimate phase splits:** `Content/Projectiles/SlashedDreamUltimate.{Rainblade1Phases,Rainblade2Phases,Rainblade3Phases,StygianResurgePhases}.cs` isolates phase orchestration.
 - **Ultimate support splits:** `Content/Projectiles/SlashedDreamUltimate.{Camera,RainbladeHits,Resurge,Siphon,Stance}.cs` isolates camera, shared hits, resurge, siphon and stance behavior.
 - **Charm projectiles:** `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs`; `Content/Projectiles/Charms/VoidFissure.Targets.cs` isolates target collection.
-- **Particle plumbing:** `Content/Visuals/Particles/WeepParticles.cs` owns spawn configuration and asset caching; the `WeepParticle` base replaces `IWeepSpawnSync`.
+- **Particle plumbing:** `Content/Visuals/Particles/WeepParticle*.cs` owns the particle base, spawn configuration and asset caching.
 - **Particles:** `Content/Visuals/Particles/*PRT.cs` locates lifetime/easing consumers; `CrimsonBloomPrt`, `CrimsonPetalPrt`, `DimensionalExplosionPrt` and `VoidSparkPrt` retain `PRT` filenames.
 - **Ledger:** `Common/UI/{AcheronLedgerBuilder*,AcheronCharmsCatalog*,AcheronCharmsTab*}.cs` locates descriptors, catalog data and tab behavior.
 - **Catalog/layout splits:** `Common/UI/{AcheronCharmsCatalog.Descriptions,AcheronCharmsTab.Layout}.cs` isolates descriptions and layout.

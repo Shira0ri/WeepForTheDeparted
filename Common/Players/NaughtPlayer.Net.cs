@@ -118,7 +118,7 @@ public partial class NaughtPlayer
             loadoutAcknowledgement =
                 0;
         edgesThisTick = 0;
-        remoteButtons = localHeld = 0;
+        remoteButtons = localHeld = blockedHeld = 0;
         lastState = null;
         lastTimers = null;
         lastSentLoadout = null;
@@ -226,11 +226,15 @@ public partial class NaughtPlayer
         CasterProjectile.Find<SlashedDreamUltimate>(Player.whoAmI)?.Publish(toWho);
     }
 
-    public override void CopyClientState(ModPlayer targetCopy) =>
+    public override void CopyClientState(ModPlayer targetCopy)
+    {
+        ArgumentNullException.ThrowIfNull(targetCopy);
         ((NaughtPlayer)targetCopy).copiedPreference = preferredLoadout ?? CaptureLoadout();
+    }
 
     public override void SendClientChanges(ModPlayer clientPlayer)
     {
+        ArgumentNullException.ThrowIfNull(clientPlayer);
         if (
             loadoutSequence == 0
             || (

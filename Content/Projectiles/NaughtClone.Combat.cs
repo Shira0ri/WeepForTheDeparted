@@ -187,6 +187,9 @@ public partial class NaughtClone : WeepProjectile
 
     private void SpawnMirrorRainbladeArc(int slashStage, Vector2 dir)
     {
+        if (Owner == null)
+            return;
+
         bool facingRight = dir.X >= 0f;
         float slashAngle = slashStage switch
         {

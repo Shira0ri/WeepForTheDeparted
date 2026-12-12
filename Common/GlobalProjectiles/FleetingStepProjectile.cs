@@ -37,6 +37,7 @@ public sealed class FleetingStepProjectile : GlobalProjectile
 
     public override bool PreAI(Projectile projectile)
     {
+        ArgumentNullException.ThrowIfNull(projectile);
         if (
             Phase == 0
             && projectile.hostile

@@ -74,6 +74,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     public override void SendExtraAI(NPC npc, BitWriter bitWriter, BinaryWriter binaryWriter)
     {
+        ArgumentNullException.ThrowIfNull(binaryWriter);
         binaryWriter.Write(SpawnGeneration);
         binaryWriter.Write(++netRevision);
         binaryWriter.Write((byte)CrimsonKnotStacks);
@@ -98,6 +99,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     public override void ReceiveExtraAI(NPC npc, BitReader bitReader, BinaryReader binaryReader)
     {
+        ArgumentNullException.ThrowIfNull(binaryReader);
         uint generation = binaryReader.ReadUInt32(),
             revision = binaryReader.ReadUInt32();
         byte stacks = binaryReader.ReadByte(),
@@ -260,6 +262,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     public override bool PreAI(NPC npc)
     {
+        ArgumentNullException.ThrowIfNull(npc);
         if (
             Main.netMode == NetmodeID.SinglePlayer
             && NihilityDomainSystem.IsDomainActive

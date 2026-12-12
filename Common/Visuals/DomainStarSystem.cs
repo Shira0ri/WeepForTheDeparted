@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.Utilities;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -52,23 +53,24 @@ public static partial class DomainStarSystem
             return;
 
         stars.Clear();
-        uint rng = 42819u;
+        var rng = new UnifiedRandom(42819);
 
-        InitializeOrbitalStars(ref rng);
-        InitializeDriftingStars(ref rng);
+        InitializeOrbitalStars(rng);
+        InitializeDriftingStars(rng);
         initialized = true;
     }
 
-    private static void InitializeOrbitalStars(ref uint rng)
+    private static void InitializeOrbitalStars(UnifiedRandom rng)
     {
         // 1. Orbital stars around the black hole (55 stars)
         for (int i = 0; i < 55; i++)
         {
-            float r = 0.22f + NextFloat(ref rng) * 0.32f;
-            float angle = NextFloat(ref rng) * MathHelper.TwoPi;
-            float speed = (0.00035f + NextFloat(ref rng) * 0.00025f) / (r * 1.8f + 0.15f);
-            if (NextFloat(ref rng) < 0.1f)
-                speed = -speed;
+            float r = (float)(0.22 + rng.NextDouble() * 0.32);
+            float angle = (float)(rng.NextDouble() * Math.PI * 2.0);
+            // Keplerian: closer orbits slightly faster, overall very slow
+            float speed = (float)((0.00035 + rng.NextDouble() * 0.00025) / (r * 1.8 + 0.15));
+            if (rng.NextDouble() < 0.1)
+                speed = -speed; // rare counter-orbiting star
 
             stars.Add(
                 new DomainStar
@@ -77,26 +79,27 @@ public static partial class DomainStarSystem
                     OrbitRadius = r,
                     OrbitAngle = angle,
                     OrbitSpeed = speed,
-                    TwinklePhase = NextFloat(ref rng) * MathHelper.TwoPi,
-                    TwinkleSpeed = 0.03f + NextFloat(ref rng) * 0.04f,
-                    BaseSize = 1.2f + NextFloat(ref rng) * 1.8f,
-                    Brightness = 0.75f + NextFloat(ref rng) * 0.25f,
-                    StarColor = PickStarColor(ref rng),
+                    TwinklePhase = (float)(rng.NextDouble() * Math.PI * 2.0),
+                    TwinkleSpeed = (float)(0.03 + rng.NextDouble() * 0.04),
+                    BaseSize = (float)(1.2 + rng.NextDouble() * 1.8),
+                    Brightness = (float)(0.75 + rng.NextDouble() * 0.25),
+                    StarColor = PickStarColor(rng),
                 }
             );
         }
     }
 
-    private static void InitializeDriftingStars(ref uint rng)
+    private static void InitializeDriftingStars(UnifiedRandom rng)
     {
         // 2. Faraway drifting stars across the deep void (75 stars)
         for (int i = 0; i < 75; i++)
         {
-            float x = NextFloat(ref rng);
-            float y = NextFloat(ref rng) * 0.50f;
-            if (NextFloat(ref rng) < 0.65f)
+            // Bias towards the left side and top corners where the black hole isn't occupying
+            float x = (float)rng.NextDouble();
+            float y = (float)(rng.NextDouble() * 0.50); // Deep sky above water
+            if (rng.NextDouble() < 0.65)
             {
-                x = NextFloat(ref rng) * 0.55f;
+                x = (float)(rng.NextDouble() * 0.55); // Left half of screen
             }
 
             stars.Add(
@@ -104,33 +107,25 @@ public static partial class DomainStarSystem
                 {
                     IsOrbital = false,
                     Position = new Vector2(x, y),
-                    DriftPhaseX = NextFloat(ref rng) * MathHelper.TwoPi,
-                    DriftPhaseY = NextFloat(ref rng) * MathHelper.TwoPi,
-                    DriftSpeed = 0.00012f + NextFloat(ref rng) * 0.00016f,
-                    TwinklePhase = NextFloat(ref rng) * MathHelper.TwoPi,
-                    TwinkleSpeed = 0.025f + NextFloat(ref rng) * 0.035f,
-                    BaseSize = 1.0f + NextFloat(ref rng) * 1.6f,
-                    Brightness = 0.65f + NextFloat(ref rng) * 0.35f,
-                    StarColor = PickStarColor(ref rng),
+                    DriftPhaseX = (float)(rng.NextDouble() * Math.PI * 2.0),
+                    DriftPhaseY = (float)(rng.NextDouble() * Math.PI * 2.0),
+                    DriftSpeed = (float)(0.00012 + rng.NextDouble() * 0.00016),
+                    TwinklePhase = (float)(rng.NextDouble() * Math.PI * 2.0),
+                    TwinkleSpeed = (float)(0.025 + rng.NextDouble() * 0.035),
+                    BaseSize = (float)(1.0 + rng.NextDouble() * 1.6),
+                    Brightness = (float)(0.65 + rng.NextDouble() * 0.35),
+                    StarColor = PickStarColor(rng),
                 }
             );
         }
     }
 
-    private static float NextFloat(ref uint state)
+    private static Color PickStarColor(UnifiedRandom rng)
     {
-        state ^= state << 13;
-        state ^= state >> 17;
-        state ^= state << 5;
-        return (state & 0x00FFFFFFu) / 16777216f;
-    }
-
-    private static Color PickStarColor(ref uint rng)
-    {
-        float p = NextFloat(ref rng);
-        if (p < 0.60f)
+        double p = rng.NextDouble();
+        if (p < 0.60)
             return new Color(255, 255, 255);
-        if (p < 0.85f)
+        if (p < 0.85)
             return new Color(210, 235, 255);
         return new Color(255, 195, 210);
     }

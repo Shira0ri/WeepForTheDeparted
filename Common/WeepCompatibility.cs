@@ -176,6 +176,7 @@ public static class WeepCompatibility
 
     public static void ApplyDebugDebuffs(Player inflictor, NPC target)
     {
+        ArgumentNullException.ThrowIfNull(inflictor);
         if (target == null || !target.active)
             return;
 

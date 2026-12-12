@@ -66,6 +66,9 @@ public partial class SlashedDreamUltimate
 
     private void UpdateChoreographyAndPlayerPose()
     {
+        if (Owner == null)
+            return;
+
         int firstNewAfterimage = Afterimages.Count;
         UpdateChoreographyAndBlade();
         if (Main.dedServ)
@@ -143,6 +146,9 @@ public partial class SlashedDreamUltimate
 
     private void EmitSheathMouthGleam(float slideAdvance, float flashAlpha)
     {
+        if (Owner == null)
+            return;
+
         if (Main.dedServ)
             return;
         if (flashAlpha <= 0.002f)

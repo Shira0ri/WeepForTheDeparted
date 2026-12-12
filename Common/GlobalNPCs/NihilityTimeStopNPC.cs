@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -63,6 +64,7 @@ public sealed class NihilityTimeStopNpc : GlobalNPC
 
     public override bool PreAI(NPC npc)
     {
+        ArgumentNullException.ThrowIfNull(npc);
         if (Main.netMode != NetmodeID.SinglePlayer)
             return true;
 
@@ -80,6 +82,7 @@ public sealed class NihilityTimeStopNpc : GlobalNPC
 
     public override void PostAI(NPC npc)
     {
+        ArgumentNullException.ThrowIfNull(npc);
         if (
             Main.netMode == NetmodeID.SinglePlayer
             && NihilityTimeStopSystem.IsFrozen
@@ -93,6 +96,7 @@ public sealed class NihilityTimeStopNpc : GlobalNPC
 
     public override void UpdateLifeRegen(NPC npc, ref int damage)
     {
+        ArgumentNullException.ThrowIfNull(npc);
         if (!NihilityTimeStopSystem.IsFrozen)
             return;
 

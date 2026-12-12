@@ -190,6 +190,7 @@ public partial class NaughtPlayer : ModPlayer
         int baseCritChanceForNative = 0
     )
     {
+        ArgumentNullException.ThrowIfNull(damageType);
         if (
             suppressNaughtHitModifiers
             || target == null

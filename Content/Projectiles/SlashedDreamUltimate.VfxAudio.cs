@@ -127,6 +127,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void UpdateUltMusic()
     {
+        if (Owner == null)
+            return;
+
         if (Main.dedServ)
             return;
 

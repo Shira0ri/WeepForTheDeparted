@@ -37,7 +37,7 @@ public partial class VoidFissure : WeepProjectile
 
     private bool IsFallbackPortal => Projectile.ai[0] >= 0.5f;
 
-    public Player Owner => CasterProjectile.GetCaster(Projectile) ?? Main.player[Main.maxPlayers];
+    public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     public override void SetDefaults()
     {

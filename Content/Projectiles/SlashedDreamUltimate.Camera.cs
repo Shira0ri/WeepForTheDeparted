@@ -28,7 +28,7 @@ public partial class SlashedDreamUltimate
 
     private void UpdateUltCameraDirector(NaughtPlayer np)
     {
-        if (np == null || !np.UltCameraLocked || Owner.whoAmI != Main.myPlayer || Main.dedServ)
+        if (np == null || !np.UltCameraLocked || np.Player.whoAmI != Main.myPlayer || Main.dedServ)
             return;
 
         Vector2 halfScreen = new(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);

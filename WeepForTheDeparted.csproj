@@ -13,6 +13,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <Compile Remove="Tests/**/*.cs" />
         <Reference Include="ChrysosLib">
             <HintPath>..\ChrysosLib\bin\Debug\net8.0\ChrysosLib.dll</HintPath>
             <Private>false</Private>

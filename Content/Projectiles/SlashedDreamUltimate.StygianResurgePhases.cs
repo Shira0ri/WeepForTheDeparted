@@ -38,6 +38,9 @@ public partial class SlashedDreamUltimate
 
     private void EmitResurgeWindupGleam(float c)
     {
+        if (Owner == null)
+            return;
+
         if (c >= 0.70f)
         {
             Vector2 hiltWorld = Ult3DProjection.Project(

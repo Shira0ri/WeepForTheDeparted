@@ -42,7 +42,8 @@ public partial class NaughtPlayer : ModPlayer
             return true;
         }
 
-        DomainNet.EndUlt(this, isPartial);
+        if (Main.netMode != NetmodeID.SinglePlayer || isPartial)
+            DomainNet.EndUlt(this, isPartial);
         ultLockedSlot = -1;
         return false;
     }
