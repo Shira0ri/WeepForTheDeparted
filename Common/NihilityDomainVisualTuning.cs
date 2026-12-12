@@ -6,16 +6,10 @@ internal static class NihilityDomainVisualTuning
 {
     internal static readonly Vector2 BlackHoleCenter = new(0.65f, HorizonY);
     internal const float HorizonY = 0.45f;
-    internal static readonly Vector4 HorizonShape = new(0.33f, 230f, 65f, 0.24f);
-    internal static readonly Vector4 RingGlow = new(1.70f, 0.30f, 0.10f, 0.085f);
-    internal static readonly Vector4 OuterRing = new(0.038f, 0.012f, 0.000024f, 0.06f);
+    internal static readonly Vector4 HorizonShape = new(0.33f, 48f, 15.5f, 0.5f);
+    internal static readonly Vector4 RingGlow = new(1.92f, 0.78f, 0.44f, 0.62f);
+    internal static readonly Vector4 OuterRing = new(0.10f, 0.04f, 0.00025f, 0.44f);
     internal static readonly Vector4 DiskShape = new(0.990216f, 0.139543f, 3.85f, 0.90f);
-    internal static readonly Vector4 DiskBands = new(64f, 50f, 0.42f, 0.18f);
-    internal static readonly Vector4 DiskFlow = new(0.025f, 0.018f, 0.25f, 0.65f);
-    internal static readonly Vector4 DiskFilaments = new(155f, 0.32f, 150f, 0.22f);
-    internal static readonly Vector4 WaterShape = new(0.90f, 0.004f, 110f, 0.30f);
-    internal static readonly Vector4 WaterLight = new(0.36f, 1.30f, 0.035f, 240f);
-    internal static readonly Vector4 WaterDetail = new(135f, 0.22f, 4f, 0.012f);
     internal static readonly Vector3 Crimson = new(0.90f, 0.025f, 0.09f);
     internal static readonly Color CrimsonStar = new(255, 55, 85);
     internal const float AccentShare = 0.25f;

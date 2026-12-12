@@ -23,18 +23,6 @@ float4 uHorizonShape;
 float4 uRingGlow;
 float4 uOuterRing;
 float4 uDiskShape;
-// Band falloff (inner/outer), then their emissive weights.
-float4 uDiskBands;
-// Orbital speed, radial drift, dark-channel floor, noise contrast threshold.
-float4 uDiskFlow;
-// Radial filament frequency/floor, equatorial falloff/weight.
-float4 uDiskFilaments;
-// Mirror compression, lateral ripple amplitude, frequency, speed.
-float4 uWaterShape;
-// Reflected radiance, depth extinction, waterline radiance, waterline falloff.
-float4 uWaterLight;
-// Vertical streak frequency, minimum transmission, horizontal scale, drift.
-float4 uWaterDetail;
 float3 uCrimson;
 float uAccentShare;
 float uDiskRedShare;
@@ -47,20 +35,12 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float2 uv = coords;
     bool isReflection = uv.y > horizonY;
 
-    // Sample outside the reflection branch so texture derivatives stay valid.
-    // Stretched noise breaks reflected highlights into quiet horizontal fragments.
-    float depth = max(coords.y - horizonY, 0.0);
-    float waterNoise = tex2D(uImage0, float2(coords.x * uWaterDetail.z,
-                            depth * uWaterDetail.x - uTime * uWaterDetail.w)).r;
-    float waterTransmission = lerp(uWaterDetail.y, 1.0, smoothstep(0.25, 0.75, waterNoise));
-    float reflectionDim = isReflection
-        ? uWaterLight.x * exp(-depth * uWaterLight.y) * waterTransmission : 1.0;
+    // Reflective floor below the horizon line with water ripples
     if (isReflection)
     {
-        uv.y = horizonY - depth * uWaterShape.x;
-        float ripplePhase = depth * uWaterShape.z - uTime * uWaterShape.w;
-        float ripple = sin(ripplePhase) + sin(ripplePhase * 1.73 + coords.x * 12.0) * 0.35;
-        uv.x += ripple * uWaterShape.y * saturate(depth * 4.0);
+        float depth = uv.y - horizonY;
+        uv.y = horizonY - depth * 0.90;
+        uv.x += sin(depth * 80.0 - uTime * 2.5) * 0.007 * depth * 8.0;
     }
 
     // Aspect-correct vector from black hole center
@@ -74,10 +54,7 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     // Balanced black hole with subtle upward lensing flare
     float radius = uHorizonShape.x;
     float edgeDist = dist - radius;
-    // One screen-pixel boundary keeps a narrow rim luminous at different
-    // resolutions; a fixed wide feather would erase its high-frequency core.
-    float rimPixel = max(fwidth(dist), 1.0 / uResolution.y);
-    float outsideCore = smoothstep(0.0, rimPixel, edgeDist);
+    float outsideCore = smoothstep(0.0, 0.006, edgeDist);
 
     // Upward gravitational lensing flare (lensing halo looping over the top, delta.y < 0)
     float upFactor = saturate(-delta.y / (dist + 0.0001));
@@ -88,15 +65,12 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float2 polarUV = direction * 0.38 + float2(uTime * 0.032, dist * 1.55 - uTime * 0.060);
     float noise = tex2D(uImage0, polarUV).r;
 
-    // A narrow white photon rim carries the silhouette. The angular modulation
-    // changes radiance, never the circular boundary or the black interior.
+    // Intense, crisp white photon ring around the entire horizon
     float ringSharpness = uHorizonShape.y - topFlare * 12.0;
-    float innerRim = exp(-max(edgeDist, 0.0) * ringSharpness)
-                   * (uRingGlow.x + topFlare * uRingGlow.y) * lerp(0.88, 1.0, noise);
+    float innerRim = exp(-max(edgeDist, 0.0) * ringSharpness) * (uRingGlow.x + topFlare * uRingGlow.y);
 
-    // Keep atmospheric light close to the rim, subordinate to its white core.
-    float wideBloom = exp(-max(edgeDist, 0.0) * uHorizonShape.z)
-                    * uRingGlow.z * (0.72 + 0.28 * noise + topFlare);
+    // Soft atmospheric bloom
+    float wideBloom = exp(-max(edgeDist, 0.0) * uHorizonShape.z) * (uRingGlow.z + 0.24 * noise + topFlare * 0.36);
 
     // Secondary gravitational lensing outer ring
     float outerDist = dist - (radius + uOuterRing.x + topFlare * uOuterRing.y);
@@ -105,36 +79,20 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     // Lensed accretion disk arc looping around the equator
     float2 disk = float2(delta.x * uDiskShape.x + delta.y * uDiskShape.y,
                          -delta.x * uDiskShape.y + delta.y * uDiskShape.x);
-    float2 diskPlane = float2(disk.x, disk.y * uDiskShape.z);
-    float diskDist = length(diskPlane);
-    // Rotating Cartesian direction is continuous across the entire orbit: no
-    // atan2 seam and no detached moving color spots outside the accretion bands.
-    float2 orbit = diskPlane / max(diskDist, 0.0001);
-    float orbitSin = sin(uTime * uDiskFlow.x);
-    float orbitCos = cos(uTime * uDiskFlow.x);
-    float2 flowUV = float2(orbit.x * orbitCos - orbit.y * orbitSin,
-                          orbit.x * orbitSin + orbit.y * orbitCos) * 0.38;
-    flowUV += float2(diskDist * 1.60, -uTime * uDiskFlow.y);
-    float swirl = tex2D(uImage0, flowUV).r;
-    float channels = lerp(uDiskFlow.z, 1.0, smoothstep(1.0 - uDiskFlow.w, uDiskFlow.w, swirl));
-    float filament = 0.5 + 0.5 * sin(diskDist * uDiskFilaments.x + swirl * 6.2831853 - uTime * uDiskFlow.y);
-    float striations = lerp(uDiskFilaments.y, 1.0, filament * filament);
+    float diskDist = length(float2(disk.x, disk.y * uDiskShape.z));
+    float swirl = tex2D(uImage0, float2(disk.x * 1.60 + uTime * 0.22, diskDist * 2.35 - uTime * 0.18)).r;
     // Back bands disappear behind the void; the tilted near side crosses in front.
     float frontMask = saturate((disk.y + 0.015) * 22.0);
     float diskVisibility = lerp(outsideCore, 1.0, frontMask * uDiskShape.w);
-    float accretionArc = (exp(-abs(diskDist - radius * 1.42) * uDiskBands.x) * uDiskBands.z
-                        + exp(-abs(diskDist - radius * 1.88) * uDiskBands.y) * uDiskBands.w)
-                        * channels * striations * diskVisibility;
+    float accretionArc = (exp(-abs(diskDist - radius * 1.42) * 19.0) * (0.54 + 0.66 * swirl)
+                        + exp(-abs(diskDist - radius * 1.88) * 13.5) * (0.28 + 0.42 * noise) * 0.62) * diskVisibility;
     float glareX = abs(disk.x) / max(radius * 2.95, 0.001);
-    float glare = exp(-abs(disk.y) * uDiskFilaments.z) * saturate((1.02 - glareX) * 2.15)
-                * uDiskFilaments.w * channels * diskVisibility;
+    float glare = exp(-abs(disk.y) * 64.8) * saturate((1.02 - glareX) * 2.15) * diskVisibility;
+    // Disk tint is independent of the restrained scenery accents. At full share,
+    // both bands and their equatorial glare are crimson; photon-ring light stays white.
+    float redWisp = smoothstep(1.0 - uAccentShare, 1.0, swirl) * accretionArc;
+    float redDisk = lerp(redWisp, accretionArc + glare, saturate(uDiskRedShare));
     float diskLight = accretionArc + glare;
-    // Crimson and pale material follow the SAME flowing density, instead of
-    // washing every band pink or adding independent red flecks. Share endpoints
-    // still give an all-white/all-crimson disk; the midpoint exposes the flow mask.
-    float redFlow = smoothstep(1.0 - uDiskFlow.w, uDiskFlow.w, swirl);
-    float redMix = saturate(uDiskRedShare) * 2.0;
-    float redDisk = diskLight * lerp(redFlow * saturate(redMix), 1.0, saturate(redMix - 1.0));
     float diskCoverage = smoothstep(uDiskOcclusion.x, uDiskOcclusion.y, diskLight);
     float blackHoleGlow = (innerRim + wideBloom + outerRing) * outsideCore;
 
@@ -151,17 +109,22 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float nebula = exp(-nDist * 4.5) * 0.08 * outsideCore;
 
     // Composite total background lighting (stars are rendered persistently via DomainStarSystem to eliminate grid popping)
-    // The waterline is a faint broken glint OUTSIDE the void, not a gray bar
-    // slicing through the event horizon. Attenuate radiance before saturation.
-    float horizonSeam = isReflection
-        ? exp(-depth * uWaterLight.w) * uWaterLight.z * waterTransmission * outsideCore : 0.0;
-    float totalLight = (blackHoleGlow + galaxy + nebula) * reflectionDim + horizonSeam;
+    float totalLight = blackHoleGlow + galaxy + nebula;
+    float horizonSeam = isReflection ? exp(-abs(coords.y - horizonY) * 70.0) * 0.40 : 0.0;
+
+    // Dark reflective water floor adjustments
+    if (isReflection)
+    {
+        totalLight *= 0.60;
+        totalLight += horizonSeam;
+    }
 
     float3 baseVoid = uFallbackGrade > 0.5 ? float3(0.040, 0.028, 0.037) : float3(0.012, 0.012, 0.016);
     // Resolve the distant sky and photon-ring layers before the foreground disk.
+    float reflectionDim = isReflection ? 0.60 : 1.0;
     float accentLight = nebula * uAccentShare * reflectionDim;
     float whiteLight = max(totalLight - accentLight, 0.0);
-    float3 finalColor = baseVoid * outsideCore * (isReflection ? uWaterLight.x : 1.0)
+    float3 finalColor = baseVoid * outsideCore
                       + float3(whiteLight, whiteLight, whiteLight)
                       + uCrimson * accentLight;
     finalColor = saturate(finalColor);
@@ -193,7 +156,7 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
 
     if (isReflection)
     {
-        purpleSky *= reflectionDim;
+        purpleSky *= 0.60;
         purpleSky += (colBright * 0.65 + colHot * 0.35) * horizonSeam;
     }
 
