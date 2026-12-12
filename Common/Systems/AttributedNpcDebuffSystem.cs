@@ -8,7 +8,6 @@ using Terraria.Net.Sockets;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Content.Buffs;
 using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Common.Systems;
@@ -17,7 +16,6 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
 {
     private const ulong NativeHitWindow = 30;
     private static int balefireBindType;
-    private static int nihilityDomainDebuffType;
 
     [ThreadStatic]
     private static DebuffSource activeSource;
@@ -118,7 +116,6 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
 
     public override void PostSetupContent()
     {
-        nihilityDomainDebuffType = ModContent.BuffType<NihilityDomainDebuff>();
         if (
             ModLoader.TryGetMod("NowIAmBecomeBlade", out Mod blade)
             && blade.TryFind<ModBuff>("BalefireBindDebuff", out var bind)
@@ -140,7 +137,6 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
         On_MessageBuffer.GetData -= ObserveNativeReceive;
         On_NPC.StrikeNPC_HitInfo_bool_bool -= ObserveNativeStrike;
         balefireBindType = 0;
-        nihilityDomainDebuffType = 0;
         ClearWorld();
     }
 

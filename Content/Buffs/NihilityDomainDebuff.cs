@@ -1,13 +1,10 @@
+using ChrysosLib;
 using Terraria;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common;
 
 namespace WeepForTheDeparted.Content.Buffs;
 
-/// <summary>
-/// Applied to enemies inside Nihility Domain. Counts as a unique debuff for
-/// E1, Grip of the Abyss, and Shadow Crucible, but is excluded from Slashed Dream
-/// and Crimson Knot debuff-harvest generation.
-/// </summary>
 public class NihilityDomainDebuff : ModBuff
 {
     public override string Texture => "WeepForTheDeparted/Content/Buffs/AbyssGripDebuff";
@@ -17,5 +14,10 @@ public class NihilityDomainDebuff : ModBuff
         Main.debuff[Type] = true;
         Main.pvpBuff[Type] = true;
         Main.buffNoSave[Type] = true;
+        ChrysosCombatModifierSystem.RegisterDynamicDamageReductionShredBuff(
+            Type,
+            static () => WeepBalance.Active.DomainDrShredFraction,
+            static () => WeepBalance.Active.DomainDefenseShredFraction
+        );
     }
 }

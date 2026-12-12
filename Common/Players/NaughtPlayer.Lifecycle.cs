@@ -26,7 +26,6 @@ public partial class NaughtPlayer : ModPlayer
         DashRecastWindow = 0;
         DomainCooldown = 0;
         DomainHoldTimer = 0;
-        domainEchoDamage.Clear();
         UltimateRecastCooldown = 0;
         FleetingStepDreamCooldown = 0;
         ThunderCoreBuffTimer = 0;
@@ -77,7 +76,6 @@ public partial class NaughtPlayer : ModPlayer
     {
         if (WeepNet.Authority && !IsInUltimate)
             DomainNet.Remove(this);
-        domainEchoDamage.Clear();
         DomainHoldTimer = 0;
         ultLockedSlot = -1;
         ResetUltVisualAndCameraState(immediateCamera: true);

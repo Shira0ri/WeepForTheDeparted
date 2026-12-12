@@ -25,7 +25,9 @@ public sealed class NaughtBalanceProfile
     public int BasekitMaxClones { get; init; }
     public int DomainHoldDurationTicks { get; init; }
     public int DomainCooldownTicks { get; init; }
-    public float DomainEchoRatio { get; init; }
+    public int DomainShredDurationTicks { get; init; }
+    public float DomainDrShredFraction { get; init; }
+    public float DomainDefenseShredFraction { get; init; }
     public float PartialDomainRadiusPx { get; init; }
     public int UltimateRecastCooldownTicks { get; init; }
     public float AbilityAttackSpeedFactor { get; init; }

@@ -105,8 +105,8 @@ Buffs: {
 	}
 
 	NihilityDomainDebuff: {
-		DisplayName: Nihility Horizon
-		Description: Trapped within Nihility Domain; takes 12% accumulated Naught damage as Void Echo True Damage when the domain closes.
+		DisplayName: Crimson Nihility
+		Description: Naught hits within the full Domain refresh this debuff for 3 seconds. All attackers benefit from 10% proportional breakable DR shred, or 20% defense shred on targets without DR; never both. Counts for normal debuff rewards and may linger after the Domain closes.
 	}
 }
 

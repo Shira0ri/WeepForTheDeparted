@@ -73,7 +73,7 @@ internal static partial class DomainNet
                 field.Phase = field.Wave = 0;
                 field.IsPartial = false;
                 WeepCueRouter.Emit(caster, WeepCueId.DomainFinish, field.CloseCenter);
-                caster.DetonateDomainEchoAndStartCooldown();
+                caster.StartDomainCooldown();
                 return true;
             }
             return WeepNet.Tick % 15 == 0;

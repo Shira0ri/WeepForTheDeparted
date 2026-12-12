@@ -13,7 +13,7 @@
 | Knot/debuff state | `Common/GlobalNPCs/CrimsonKnotGlobalNPC*.cs` | `CrimsonKnotGlobalNpc`; debuff attribution, targeting and knot presentation |
 | Knot/debuff splits | `Common/GlobalNPCs/CrimsonKnotGlobalNPC.{Charms.Crucible,Debuffs.Queries,Targeting,Visuals.Knots}.cs` | Crucible spread, query helpers, root targeting and knot drawing |
 | Debuff systems | `Common/Systems/{CrimsonKnotSystem*,AttributedNpcDebuffSystem*,Debuff*}.cs` | Knot passes and attributed debuffs; `AttributedNpcDebuffSystem.Hooks.cs` owns hook adapters |
-| Buff mirrors | `Content/Buffs/*.cs` | Player mirrors and NPC debuff definitions |
+| Buff mirrors | `Content/Buffs/*.cs` | Player mirrors and NPC debuff definitions; NihilityDomainDebuff registers shared DR shred with defense fallback |
 | Time stop | `Common/Systems/NihilityTimeStopSystem.cs`, `Common/GlobalNPCs/NihilityTimeStopNPC.cs`, `Common/GlobalProjectiles/NihilityTimeStopProjectile.cs` | `NihilityTimeStopNpc` and projectile freeze adapters |
 | Fleeting Step | `Common/GlobalProjectiles/FleetingStep{Projectile,System*}.cs` | Projectile state and `FleetingStepSystem.Net.cs` replication |
 | Networking | `Common/Networking/{Weep*,CritFeedbackSystem,DismemberNet,UltimateNet}.cs` | Authority, feedback and replication |
@@ -25,7 +25,7 @@
 | Player/Naught water | [NaughtWaterReflectionSystem.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/Visuals/NaughtWaterReflectionSystem.cs) | Local-only capture, tracked footing and rippled composition |
 | Afterimages/sheath | `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer}.cs` | Player trails and sheath layer |
 | Slash rendering | `Common/Visuals/{NaughtSlashArcRenderer*,NaughtSlashRenderSystem}.cs` | Arc geometry, pass routing and `NaughtSlashArcRenderer.Presets.cs` profiles |
-| Domain attack visuals | `Common/Visuals/NaughtDomainAttackVisuals.cs`, `Common/NaughtDomainAttackTuning.cs` | Owner-field stage snapshots; replicated crimson palette; `OctoboltCrossRift.DomainVisuals.cs` brief portal-free finish |
+| Domain attack visuals | `Common/Visuals/NaughtDomainAttackVisuals.cs`, `Common/NaughtDomainAttackTuning.cs` | Stage palette snapshots; full/partial-domain blade sprites; `OctoboltCrossRift.DomainVisuals.cs` brief finish |
 | Octobolt rendering | `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*}.cs` | Portal passes, rift geometry and `OctoboltVfxRenderer.Slash.cs` drawing |
 | Ultimate rendering | `Common/Visuals/{Ult*3D,UltPlayerPose,Ult3DProjection,Ult3DRenderHandle*}.cs` | Shared geometry types, projection and weapon/environment/ribbon rendering |
 | Ultimate render splits | `Common/Visuals/Ult3DRenderHandle.{Sheath,SeamsAndGleams}.cs` | Sheath/hilt layers and seam/gleam geometry |

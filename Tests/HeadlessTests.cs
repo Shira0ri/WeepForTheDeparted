@@ -35,6 +35,11 @@ public static partial class HeadlessTests
         Run(nameof(NaughtReflectionTests.Run), NaughtReflectionTests.Run);
         Run(nameof(NaughtDomainAttackVisualTests.Run), NaughtDomainAttackVisualTests.Run);
         Run(nameof(DomainNet.RunAttackVisualSnapshotTests), DomainNet.RunAttackVisualSnapshotTests);
+        Run(nameof(DomainNet.RunBladeSpriteTests), DomainNet.RunBladeSpriteTests);
+        Run(
+            nameof(NaughtPlayer.RunDomainRewardCooldownTests),
+            NaughtPlayer.RunDomainRewardCooldownTests
+        );
         Run(
             nameof(NihilityDomainSystem.RunActiveDomainAdmissionTests),
             NihilityDomainSystem.RunActiveDomainAdmissionTests

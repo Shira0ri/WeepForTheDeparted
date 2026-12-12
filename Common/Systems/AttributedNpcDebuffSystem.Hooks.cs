@@ -74,8 +74,7 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
         Main.netMode == NetmodeID.MultiplayerClient
         || !IsLiveTarget(target)
         || !IsDebuff(debuffType)
-        || IsBalefireBind(debuffType)
-        || (nihilityDomainDebuffType > 0 && debuffType == nihilityDomainDebuffType);
+        || IsBalefireBind(debuffType);
 
     private static bool TryMatchNetworkBuffReceive(
         NativeReceive? receive,

@@ -124,7 +124,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             && debuffType > 0
             && debuffType < Main.debuff.Length
             && Main.debuff[debuffType]
-            && debuffType != ModContent.BuffType<NihilityDomainDebuff>()
             && before >= 0
             && after > before
             && target.TryGetGlobalNPC(out targetData);

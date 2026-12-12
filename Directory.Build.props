@@ -1,5 +1,7 @@
 <Project>
     <PropertyGroup>
+        <DefaultItemExcludes>$(DefaultItemExcludes);**/bin/**;**/obj/**</DefaultItemExcludes>
+
         <!-- Strict compiler & nullability -->
         <Nullable>enable</Nullable>
         <ImplicitUsings>disable</ImplicitUsings>

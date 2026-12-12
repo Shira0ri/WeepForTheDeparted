@@ -2,7 +2,7 @@
 *(Repo-relative pointers; braces expand alternatives and wildcards include partials. Consumers below locate behavior, not duplicate tuning values.)*
 
 ## Tuning owners
-- **Balance/progression:** `Common/{WeepBalance,NaughtBalanceProfile,WeepOctoboltTuning}.cs` own damage, crit, timings, distances, charm/Eidolon coefficients and Octobolt visual tuning.
+- **Balance/progression:** `Common/{WeepBalance,NaughtBalanceProfile,WeepOctoboltTuning}.cs` own damage, crit, timings, distances, domain shred duration/fractions, charm/Eidolon coefficients and Octobolt visual tuning.
 - **Domain presentation:** [NihilityDomainVisualTuning.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/NihilityDomainVisualTuning.cs) owns scenery palette, ring shape, stellar lensing and reflected-water surface, material and illumination parameters.
 - **Audio:** `Common/WeepAudioTuning.cs` owns authored local cue pitch, volume and escalation; `Common/Networking/WeepCueRouter*.cs` consumes them.
 - **Configuration/compatibility:** `Common/Configs/WeepConfig.cs`, `Common/WeepCompatibility.cs`, `Common/Systems/NihilityProgression.cs` select profiles, unlocks and compatibility behavior.
@@ -28,7 +28,7 @@
 - **Player/Naught water:** [NaughtWaterReflectionSystem.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/Visuals/NaughtWaterReflectionSystem.cs) owns selective capture, surface tracking and water composition.
 - **Trails/sheath:** `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer}.cs` consumes afterimage and sheath presentation parameters.
 - **Slash profiles:** `Common/Visuals/{NaughtSlashArcRenderer*,NaughtSlashRenderSystem}.cs`; `NaughtSlashArcRenderer.Presets.cs` locates arc profile construction.
-- **Domain attacks:** `Common/NaughtDomainAttackTuning.cs` owns crimson palette and brief finale tuning; `Common/Visuals/NaughtDomainAttackVisuals.cs` samples owner fields. Projectile payloads retain stage choices; purple domain reaction removed.
+- **Domain attacks:** `Common/NaughtDomainAttackTuning.cs` owns crimson palette and brief finale tuning; `Common/Visuals/NaughtDomainAttackVisuals.cs` samples owner fields and selects domain blade sprites separately from attack palettes. Projectile payloads retain stage choices; purple domain reaction removed.
 - **Octobolt visuals:** `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*}.cs`; `OctoboltVfxRenderer.Slash.cs` owns slash geometry.
 - **Ultimate geometry:** `Common/Visuals/{Ult*3D,UltPlayerPose,Ult3DProjection,Ult3DRenderHandle*}.cs` locates projection, geometry types and rendering consumers.
 - **Ultimate render splits:** `Common/Visuals/Ult3DRenderHandle.{Sheath,SeamsAndGleams}.cs` isolates sheath/hilt layers and seam/gleam geometry.

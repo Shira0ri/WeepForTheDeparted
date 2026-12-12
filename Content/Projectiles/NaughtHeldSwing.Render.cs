@@ -36,21 +36,28 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     private readonly SmearSlice[] smearRing = new SmearSlice[RingCapacity];
     private int ringCursor;
-    private static Texture2D? cachedBladeSprite;
+    private Texture2D? bladeSprite;
+    private string? bladeSpritePath;
 
     internal bool NeedsFarBladeDraw =>
         (bladeOpacity > 0.01f && 1f - FrontLayerWeight(bladeDepth) > 0.02f) || HasLiveSmears();
 
-    private static Texture2D FetchBladeTexture()
+    private Texture2D FetchBladeTexture()
     {
-        if (cachedBladeSprite == null || cachedBladeSprite.IsDisposed)
-            cachedBladeSprite = ModContent
-                .Request<Texture2D>(
-                    "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade",
-                    AssetRequestMode.ImmediateLoad
-                )
-                .Value;
-        return cachedBladeSprite;
+        string path = NaughtDomainAttackVisuals.BladeTexturePath(
+            Projectile.owner,
+            Owner?.MountedCenter ?? Projectile.Center
+        );
+        if (
+            bladeSprite is null
+            || bladeSprite.IsDisposed
+            || !string.Equals(bladeSpritePath, path, StringComparison.Ordinal)
+        )
+        {
+            bladeSprite = ModContent.Request<Texture2D>(path, AssetRequestMode.ImmediateLoad).Value;
+            bladeSpritePath = path;
+        }
+        return bladeSprite;
     }
 
     private static float MeasureSpriteBladeSpan(Texture2D tex)

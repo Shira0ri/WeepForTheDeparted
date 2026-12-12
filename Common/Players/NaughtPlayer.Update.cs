@@ -31,7 +31,6 @@ public partial class NaughtPlayer : ModPlayer
         }
 
         UpdateCoreCooldowns();
-        UpdateDomainAuraDebuff();
         UpdateRainleafPhasing();
         UpdateCharmBuffTimers();
         UpdateStillWaterFocus();

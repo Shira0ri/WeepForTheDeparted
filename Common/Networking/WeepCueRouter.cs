@@ -72,9 +72,6 @@ internal static partial class WeepCueRouter
                 PlaySound(SoundID.Unlock, -0.1f, 0.7f, position);
                 PlaySound(SoundID.Item37, 0.35f, 0.65f, position);
                 return true;
-            case WeepCueId.DomainEchoDetonate:
-                PlaySound(SoundID.Item71, -0.35f, 0.75f, position);
-                return true;
             default:
                 return false;
         }

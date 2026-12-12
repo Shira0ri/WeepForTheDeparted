@@ -266,7 +266,7 @@ public partial class NaughtPlayer : ModPlayer
         )
             TryApplyTideHitDebuffs(target);
         if (!nativeProjectileHit && WeepCompatibility.IsNaughtDamageClass(damageType))
-            RecordDomainEchoDamage(target, damageDone);
+            TryApplyDomainShred(target, damageDone);
 
         bool previousDispatch = CritFeedbackSystem.DispatchingWeepHit;
         CritFeedbackSystem.DispatchingWeepHit = Main.dedServ;

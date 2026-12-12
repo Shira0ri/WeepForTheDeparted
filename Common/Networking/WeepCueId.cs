@@ -35,7 +35,6 @@ internal enum WeepCueId : byte
     UltKatanaVariant = 29,
     PassiveDreamTick = 31,
     CycleSlashWhoosh = 32,
-    DomainEchoDetonate = 33,
     OctoboltRiftImpact = 34,
     DashHit = 35,
 }

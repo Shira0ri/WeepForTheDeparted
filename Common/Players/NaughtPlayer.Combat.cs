@@ -278,12 +278,13 @@ public partial class NaughtPlayer : ModPlayer
     public override void OnHitNPCWithItem(Item item, NPC target, NPC.HitInfo hit, int damageDone)
     {
         ArgumentNullException.ThrowIfNull(item);
+        ArgumentNullException.ThrowIfNull(target);
         MarkE2CombatActivity(target, damageDone);
 
         if (item.type == ModContent.ItemType<Naught>())
         {
             TryApplyTideHitDebuffs(target);
-            RecordDomainEchoDamage(target, damageDone);
+            TryApplyDomainShred(target, damageDone);
         }
     }
 
@@ -295,6 +296,7 @@ public partial class NaughtPlayer : ModPlayer
     )
     {
         ArgumentNullException.ThrowIfNull(proj);
+        ArgumentNullException.ThrowIfNull(target);
         MarkE2CombatActivity(target, damageDone);
 
         if (
@@ -303,7 +305,7 @@ public partial class NaughtPlayer : ModPlayer
         )
         {
             TryApplyTideHitDebuffs(target);
-            RecordDomainEchoDamage(target, damageDone);
+            TryApplyDomainShred(target, damageDone);
         }
     }
 

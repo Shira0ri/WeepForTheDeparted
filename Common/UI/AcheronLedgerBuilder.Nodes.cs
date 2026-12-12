@@ -171,9 +171,15 @@ internal static partial class AcheronLedgerBuilder
                     ChrysosKeybindSystem.SkillKeybind,
                     "C"
                 );
-                int echoPct = AcheronCharmsCatalog.ToPercent(WeepBalance.Active.DomainEchoRatio);
+                NaughtBalanceProfile profile = WeepBalance.Active;
+                int drPct = AcheronCharmsCatalog.ToPercent(profile.DomainDrShredFraction);
+                int defensePct = AcheronCharmsCatalog.ToPercent(profile.DomainDefenseShredFraction);
+                string duration = AcheronCharmsCatalog.FormatSeconds(
+                    profile.DomainShredDurationTicks
+                );
                 return $"Press [{domKey}] while {RT.Keyword("Naught")} is active to unfurl {RT.Keyword("Nihility Domain")} for {RT.Num("9s")} (extended for the full duration of Ultimate; {RT.Num("18s")} CD starts once closing finishes).\n\n"
-                    + $"Inflicts a unique Nihility debuff (excluded from Dream harvest) and records Naught damage inside the horizon, detonating {RT.Num($"{echoPct}%")} as {RT.Keyword("Void Echo")} True Damage when the Domain closes.";
+                    + $"Naught hits inside the full Domain apply {RT.Keyword("Crimson Nihility")} for {RT.Num($"{duration}s")}, refreshed on hit and allowed to linger after closing. Reduces breakable enemy DR proportionally by {RT.Num($"{drPct}%")}, or shreds {RT.Num($"{defensePct}%")} defense on targets without DR; never both. All attackers benefit, without stacking between casters.\n\n"
+                    + "Counts for Slashed Dream, Crimson Knots, and other debuff effects under their normal cooldowns. Withered River can extend the initial boss application. Partial Domain uses the red blade but does not apply the shred.";
             },
             GetLiveStatus = static p =>
                 AcheronChrysosRegistration.FormatDomainStatus(p, p.GetModPlayer<NaughtPlayer>()),
