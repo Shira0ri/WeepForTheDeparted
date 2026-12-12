@@ -207,6 +207,7 @@ public static class NihilityDomainRender
         shader.Parameters["uDiskShape"]?.SetValue(NihilityDomainVisualTuning.DiskShape);
         shader.Parameters["uCrimson"]?.SetValue(NihilityDomainVisualTuning.Crimson);
         shader.Parameters["uAccentShare"]?.SetValue(NihilityDomainVisualTuning.AccentShare);
+        shader.Parameters["uDiskRedShare"]?.SetValue(NihilityDomainVisualTuning.DiskRedShare);
         shader.Parameters["uOpacity"]?.SetValue(opacity);
         shader
             .Parameters["uFallbackGrade"]

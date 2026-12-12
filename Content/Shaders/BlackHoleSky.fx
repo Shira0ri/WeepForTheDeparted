@@ -25,6 +25,7 @@ float4 uOuterRing;
 float4 uDiskShape;
 float3 uCrimson;
 float uAccentShare;
+float uDiskRedShare;
 
 float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
@@ -86,7 +87,10 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
                         + exp(-abs(diskDist - radius * 1.88) * 13.5) * (0.28 + 0.42 * noise) * 0.62) * diskVisibility;
     float glareX = abs(disk.x) / max(radius * 2.95, 0.001);
     float glare = exp(-abs(disk.y) * 64.8) * saturate((1.02 - glareX) * 2.15) * diskVisibility;
+    // Disk tint is independent of the restrained scenery accents. At full share,
+    // both bands and their equatorial glare are crimson; photon-ring light stays white.
     float redWisp = smoothstep(1.0 - uAccentShare, 1.0, swirl) * accretionArc;
+    float redDisk = lerp(redWisp, accretionArc + glare, saturate(uDiskRedShare));
     float blackHoleGlow = (innerRim + wideBloom + outerRing) * outsideCore + accretionArc + glare;
 
     // Background Spiral Galaxy dust wisps
@@ -113,11 +117,10 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     }
 
     float3 baseVoid = uFallbackGrade > 0.5 ? float3(0.040, 0.028, 0.037) : float3(0.012, 0.012, 0.016);
-    // White remains dominant; crimson belongs to selected wisps and distant detail,
-    // never to the photon ring or the entire sky. Keep the void black except for
-    // the explicitly front-facing accretion geometry.
+    // Tint only the disk and selected distant detail, never the photon ring or
+    // the entire sky. Keep the void black except for front-facing disk geometry.
     float reflectionDim = isReflection ? 0.60 : 1.0;
-    float accentLight = (redWisp + nebula * uAccentShare) * reflectionDim;
+    float accentLight = (redDisk + nebula * uAccentShare) * reflectionDim;
     float whiteLight = max(totalLight - accentLight, 0.0);
     float3 finalColor = baseVoid * outsideCore
                       + float3(whiteLight, whiteLight, whiteLight)

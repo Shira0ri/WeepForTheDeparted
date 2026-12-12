@@ -12,7 +12,7 @@
 //                                       white-violet crack lip (always) & faceted
 //                                       crystal glass interior (Domain only)
 //   - CrossRiftOverlayTech   (T5-T120): Sharp ink-black reality depth bevel, razor
-//                                       white-violet tear lip, shockwave & Domain glare
+//                                       white-violet tear lip & shockwave
 //   - VignetteTech           (T1-T5):   Subtle caster-only dark edge vignette
 //
 // 100% branchless ps_3_0 / vs_3_0 (FNA3D / MojoShader safe, < 512 slots/pass).
@@ -497,7 +497,7 @@ float4 PortalShardCrystalPS(PSInput input) : COLOR0
 
 // ----------------------------------------------------------------------------
 // CrossRiftOverlayTech: Sharp ink-black reality depth bevel, razor white-violet
-// tear lip, expanding shockwave & Domain-only lensing glare.
+// tear lip & expanding shockwave.
 // Drawn over enemies (BeforePlayers); ZERO interior purple haze outside Domain!
 // ----------------------------------------------------------------------------
 float4 CrossRiftOverlayPS(PSInput input) : COLOR0
@@ -549,24 +549,14 @@ float4 CrossRiftOverlayPS(PSInput input) : COLOR0
     float shockCrest = (1.0 - smoothstep(0.004, 0.015, shockDist)) * shockFade;
     float shockTrail = (1.0 - smoothstep(0.011, 0.052, shockDist)) * shockFade * (1.0 - shockCrest);
 
-    // 4. Tilted equatorial lensing glare needle ONLY inside Domain (outside Domain, the opaque
-    //    portal renders its own razor-crisp black hole & accretion glare without over-NPC haze)
-    float orbScale = lerp(0.35, 1.0, saturate(openEnv)) * lerp(0.18, 1.0, closeEnv);
-    float orbR = 0.215 * orbScale;
-    float2 bhP0 = p0 - float2(0.0, -0.115);
-    float2 pEq = float2(bhP0.x * 0.990216 + bhP0.y * 0.139543, -bhP0.x * 0.139543 + bhP0.y * 0.990216);
-    float eqY = abs(pEq.y) * 9.5;
-    float eqX = abs(pEq.x) / max(orbR * 2.95, 0.02);
-    float eqNeedle = (1.0 - smoothstep(0.018, 0.088, eqY)) * (1.0 - smoothstep(0.62, 1.00, eqX)) * domainBlend;
-
-    // Exact Porter-Duff premultiplied Over (single-premultiplied): Ink Depth Bevel -> Violet Lip/Shock -> White Crack/Glare
+    // Exact Porter-Duff premultiplied Over (single-premultiplied): Ink Depth Bevel -> Violet Lip/Shock -> White Crack
     float boostRim = 1.0 + 0.28 * domainBlend;
     float violetA = saturate(max(violetLip * 0.92, shockTrail * 0.78));
     float3 violetPure = uColBright * (1.14 * boostRim);
     col = PremulOver(float4(violetPure * violetA, violetA), col);
 
-    float hotA = saturate(max(whiteCrack * 0.99, max(shockCrest * 0.95, eqNeedle * 0.88)));
-    float3 hotPure = lerp(uColHot * (1.25 * boostRim), uColHot * 1.20 + uColBright * 0.45, eqNeedle * (1.0 - whiteCrack));
+    float hotA = saturate(max(whiteCrack * 0.99, shockCrest * 0.95));
+    float3 hotPure = uColHot * (1.25 * boostRim);
     col = PremulOver(float4(hotPure * hotA, hotA), col);
 
     float masterA = saturate(outerMask * uOpacity * input.Color.a);
