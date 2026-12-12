@@ -23,6 +23,13 @@ float4 uHorizonShape;
 float4 uRingGlow;
 float4 uOuterRing;
 float4 uDiskShape;
+// Angular speed (radians per shader-time unit), radial shear exponent,
+// minimum relative orbital radius, and continuous directional-noise scale.
+float4 uDiskOrbit;
+// Filament radial frequency, noise-phase bend, ridge exponent, added radiance.
+float4 uDiskPlasma;
+// Material transition half-width, white-hot filament contribution.
+float2 uDiskMaterial;
 float3 uCrimson;
 float uAccentShare;
 float uDiskRedShare;
@@ -79,8 +86,25 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     // Lensed accretion disk arc looping around the equator
     float2 disk = float2(delta.x * uDiskShape.x + delta.y * uDiskShape.y,
                          -delta.x * uDiskShape.y + delta.y * uDiskShape.x);
-    float diskDist = length(float2(disk.x, disk.y * uDiskShape.z));
-    float swirl = tex2D(uImage0, float2(disk.x * 1.60 + uTime * 0.22, diskDist * 2.35 - uTime * 0.18)).r;
+    float2 diskPlane = float2(disk.x, disk.y * uDiskShape.z);
+    float diskDist = length(diskPlane);
+    // Advect material around elliptical orbits, with faster inner lanes. Using
+    // Cartesian direction avoids the wrap seam of an atan2-based flow texture.
+    float relativeRadius = max(diskDist / max(radius * 1.42, 0.0001), uDiskOrbit.z);
+    float orbitPhase = uTime * uDiskOrbit.x * pow(relativeRadius, -uDiskOrbit.y);
+    float2 orbit = diskPlane / max(diskDist, 0.0001);
+    float orbitSin = sin(orbitPhase);
+    float orbitCos = cos(orbitPhase);
+    float2 flowUV = float2(orbit.x * orbitCos - orbit.y * orbitSin,
+                          orbit.x * orbitSin + orbit.y * orbitCos) * uDiskOrbit.w;
+    flowUV += float2(diskDist * 2.35, 0.0);
+    float swirl = tex2D(uImage0, flowUV).r;
+    // Fine luminous ridges sit INSIDE the original broad disk/glare envelopes.
+    // Fade unresolved detail instead of letting compressed far-side lanes alias.
+    float plasmaPhase = diskDist * uDiskPlasma.x + swirl * uDiskPlasma.y;
+    float filament = pow(saturate(0.5 + 0.5 * sin(plasmaPhase)), uDiskPlasma.z);
+    filament *= 1.0 - smoothstep(1.0, 3.0, fwidth(plasmaPhase));
+    float plasmaGain = 1.0 + filament * uDiskPlasma.w;
     // Back bands disappear behind the void; the tilted near side crosses in front.
     float frontMask = saturate((disk.y + 0.015) * 22.0);
     float diskVisibility = lerp(outsideCore, 1.0, frontMask * uDiskShape.w);
@@ -88,11 +112,18 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
                         + exp(-abs(diskDist - radius * 1.88) * 13.5) * (0.28 + 0.42 * noise) * 0.62) * diskVisibility;
     float glareX = abs(disk.x) / max(radius * 2.95, 0.001);
     float glare = exp(-abs(disk.y) * 64.8) * saturate((1.02 - glareX) * 2.15) * diskVisibility;
-    // Disk tint is independent of the restrained scenery accents. At full share,
-    // both bands and their equatorial glare are crimson; photon-ring light stays white.
-    float redWisp = smoothstep(1.0 - uAccentShare, 1.0, swirl) * accretionArc;
-    float redDisk = lerp(redWisp, accretionArc + glare, saturate(uDiskRedShare));
+    // Add detail without narrowing, dimming, or replacing either existing band
+    // or the equatorial glare. Their tilt, visibility and occlusion stay intact.
+    accretionArc *= plasmaGain;
+    glare *= plasmaGain;
     float diskLight = accretionArc + glare;
+    // Interweave crimson material with white-hot ridges using the SAME advected
+    // density field. At half share, distinguish red/white streams rather than
+    // tinting every pixel pink. The share endpoints remain all-white/all-crimson.
+    float redFlow = smoothstep(0.5 - uDiskMaterial.x, 0.5 + uDiskMaterial.x, swirl);
+    redFlow *= 1.0 - filament * uDiskMaterial.y;
+    float redMix = saturate(uDiskRedShare) * 2.0;
+    float redDisk = diskLight * lerp(redFlow * saturate(redMix), 1.0, saturate(redMix - 1.0));
     float diskCoverage = smoothstep(uDiskOcclusion.x, uDiskOcclusion.y, diskLight);
     float blackHoleGlow = (innerRim + wideBloom + outerRing) * outsideCore;
 

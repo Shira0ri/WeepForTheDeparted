@@ -10,6 +10,9 @@ internal static class NihilityDomainVisualTuning
     internal static readonly Vector4 RingGlow = new(1.92f, 0.78f, 0.44f, 0.62f);
     internal static readonly Vector4 OuterRing = new(0.10f, 0.04f, 0.00025f, 0.44f);
     internal static readonly Vector4 DiskShape = new(0.990216f, 0.139543f, 3.85f, 0.90f);
+    internal static readonly Vector4 DiskOrbit = new(0.045f, 1.5f, 0.65f, 0.75f);
+    internal static readonly Vector4 DiskPlasma = new(155f, 9f, 6f, 0.40f);
+    internal static readonly Vector2 DiskMaterial = new(0.15f, 0.55f);
     internal static readonly Vector3 Crimson = new(0.90f, 0.025f, 0.09f);
     internal static readonly Color CrimsonStar = new(255, 55, 85);
     internal const float AccentShare = 0.25f;
