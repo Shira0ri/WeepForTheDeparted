@@ -203,41 +203,5 @@ public class NaughtDashTrail : WeepProjectile
                 seed + 0.51f
             );
         }
-
-        DrawArrival(ref scope, age, angle, echoSign, flash, opacity, seed);
-    }
-
-    private void DrawArrival(
-        ref OctoboltVfxRenderer.PassScope scope,
-        int age,
-        float angle,
-        float echoSign,
-        float flash,
-        float opacity,
-        float seed
-    )
-    {
-        // 3. Crisp cel-shaded arrival blade crescent at destination (F38)
-        if (age >= 2)
-        {
-            float arcProg = MathHelper.Clamp(
-                (age - 2) / (float)Math.Max(1, TrailLifetime - 2),
-                0f,
-                1f
-            );
-            scope.DrawCrescentArc(
-                endPos,
-                WeepOctoboltTuning.DashArrivalCrescentRadius,
-                angle,
-                2.30f,
-                0.28f,
-                echoSign,
-                arcProg,
-                flash * 0.90f,
-                opacity * 0.95f,
-                seed + 0.11f,
-                ellipseY: 1f
-            );
-        }
     }
 }

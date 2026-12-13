@@ -28,7 +28,6 @@ internal static class WeepOctoboltTuning
     public const float StarGlintHalfSize = 62f;
     public const float DashBeamHalfWidth = 13f;
     public const float DashEchoHalfWidth = 6.5f;
-    public const float DashArrivalCrescentRadius = 68f;
 
     // Phase B: Suspended Clones (F38-F55)
     public const float CloneBodyAlpha = 0.78f;

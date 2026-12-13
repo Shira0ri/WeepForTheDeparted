@@ -147,13 +147,15 @@ float EvalShatteredCrossSdf(float2 p, float openScale, float pinchCollapse)
     return SmoothMin(crossSdf, cavitySdf, kWaist * 0.72);
 }
 
-// Evaluates the authentic dark Purple-Accented Nihility Domain seen through the torn portal & shards:
+// Evaluates the Nihility Domain seen through the torn portal & shards, visually aligned
+// with BlackHoleSky.fx while keeping the full 360-deg event horizon above the waterline:
 //   - Two-plane camera parallax (deep cosmos/black-hole shifts 1.0x uParallax; rain shifts 0.50x uParallax)
-//   - Pitch-black abyssal Domain sky & obsidian mirror water floor (ZERO hazy purple fog wash!)
-//   - Complete razor-crisp circular event horizon (orbR = 0.215) kissing the shimmering horizon waterline,
-//     with blazing white-lavender photon ring, separated outer gravitational lensing arc, and tilted accretion disk
-//   - Jittered sharp twinkling stars + crisp horizontal-rippled star reflections in the water floor
-//   - Subtle tapered falling Domain rain needles in front of the distant cosmos + organic broken water ripples
+//   - Crisp white photon ring + outer lensing arc with fwidth-AA'd striations & orbital highlight drift,
+//     plus only a faint violet tint in the soft outer bloom
+//   - Differential Keplerian accretion disk with plasma filaments, interwoven white-hot & electric-violet
+//     streams (~50/50 like Domain's crimson/white disk), and opaque disk occlusion
+//   - Clean Domain-style obsidian mirror water floor with white horizon seam & highlight-scaled ripples
+//   - Subtle twinkling stars & lightly toned-down falling rain needles
 float3 EvalDomainWindow(float2 pWorld, float orbScale)
 {
     // Parallax shift: camera moving right shifts distant Domain content rightward inside the window
@@ -161,35 +163,34 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float2 pRain = pWorld - uParallax * 0.50;
 
     // Water reflection floor sits cleanly below the black hole's lower photon ring (horizonY = 0.13)
-    // so the full 360-deg black hole kisses the waterline while leaving an unmistakable mirror floor below.
+    // so the full 360-deg black hole kisses the waterline while leaving an obsidian mirror floor below.
     float horizonY = 0.13;
     float isWater = step(horizonY, pSky.y);
     float waterDepth = max(pSky.y - horizonY, 0.0);
 
-    // Perspective-compressed organic water ripples (fast triangle phase modulation saves ps_3_0 sin slots)
-    float wCoord = waterDepth / (0.14 + waterDepth * 0.55);
-    float2 xModPhase = float2(pSky.x * 1.05 + waterDepth * 1.3, pSky.x * 2.2 - uTime * 0.30 + waterDepth * 3.5);
-    float2 xModTri = abs(frac(xModPhase) - 0.5) * 4.0 - 1.0;
-    float ripWave1 = sin(wCoord * 28.0 - uTime * 3.6 + xModTri.x * 1.35);
-    float ripWave2 = sin(wCoord * 52.0 - uTime * 5.2 - pSky.x * 9.5) * 0.45;
-    float depthRamp = saturate(waterDepth * 26.0);
-    float rippleX = (ripWave1 + ripWave2) * (0.007 + waterDepth * 0.055) * depthRamp;
-    float rippleY = ripWave2 * 0.009 * depthRamp;
+    // Domain-style water undulation + fine fwidth-AA'd ridges (derivatives evaluated outside branch)
+    float waterFade = saturate(waterDepth * 8.0);
+    float broadPhase = waterDepth * 24.0 - uTime * 0.32;
+    float finePhase = waterDepth * 240.0 - uTime * 0.60 + sin(pSky.x * 18.0 + uTime * 0.32);
+    float fineResolved = 1.0 - smoothstep(1.0, 3.0, fwidth(finePhase));
+    float fineWave = sin(finePhase) * fineResolved;
+    float waterRidge = pow(saturate(0.5 + 0.5 * fineWave), 3.0) * fineResolved * waterFade;
+    float rippleX = waterDepth * (sin(broadPhase) * 0.018 + fineWave * 0.0027 * waterFade);
 
-    // Mirror Y across horizonY below the waterline so black hole, accretion disk & stars reflect authentically
+    // Mirror Y across horizonY below the waterline so black hole, accretion disk & stars reflect cleanly
     float2 samplePos = float2(
         pSky.x + rippleX * isWater,
-        lerp(pSky.y, horizonY - waterDepth * 0.86 + rippleY, isWater));
+        lerp(pSky.y, horizonY - waterDepth * 0.90, isWater));
 
     // Complete razor-crisp circular event horizon anchored cleanly above the waterline
     float2 bhDelta = samplePos - float2(0.0, -0.115);
     float dist = length(bhDelta);
-    float2 bhDir = bhDelta / max(dist, 0.001);
+    float2 bhDir = bhDelta / max(dist, 0.0001);
 
     float clampedOrbScale = max(orbScale, 0.14);
     float orbR = 0.215 * clampedOrbScale;
     float edgeDist = dist - orbR;
-    float outsideCore = saturate((edgeDist + 0.0025) * 165.0);
+    float outsideCore = smoothstep(0.0, 0.006, edgeDist);
 
     // Upward gravitational lensing flare (BlackHoleSky.fx-faithful silhouette, seamless Cartesian ring noise)
     float upFactor = saturate(-bhDir.y);
@@ -198,39 +199,74 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float2 polarUV = bhDir * 0.38 + float2(uTime * 0.032 + uSeed, dist * 1.55 - uTime * 0.060);
     float polarN = tex2D(noiseSamp, polarUV).r;
 
-    // Tilted purple-violet accretion disk coordinates + swirl texture
-    float2 pDisk = float2(bhDelta.x * 0.990216 + bhDelta.y * 0.139543, -bhDelta.x * 0.139543 + bhDelta.y * 0.990216);
-    float dEllR = length(float2(pDisk.x, pDisk.y * 3.85));
-    float swirl1 = tex2D(noiseSamp, float2(pDisk.x * 1.60 + uTime * 0.22 + uSeed, dEllR * 2.35 - uTime * 0.18)).r;
-
-    // Vectorized exponential falloffs for photon ring, lensing halo, and dual accretion bands
+    // Vectorized exponential falloffs for photon ring, soft bloom, outer lensing ring & white horizon seam
     float posEdge = max(edgeDist, 0.0);
+    float outerDist = dist - (orbR + (0.066 + topFlare * 0.026) * clampedOrbScale);
+    float outerDenom = max(0.00022 * clampedOrbScale * clampedOrbScale, 0.00005);
     float4 bhExp = exp(float4(
         -posEdge * (48.0 - topFlare * 12.0),
         -posEdge * 15.5,
-        -abs(dEllR - orbR * 1.42) * 19.0,
-        -abs(dEllR - orbR * 1.88) * 13.5));
+        -(outerDist * outerDist) / outerDenom,
+        -abs(pSky.y - horizonY) * 70.0));
 
     float innerRim = bhExp.x * (1.92 + topFlare * 0.78);
-    float lensingHalo = bhExp.y * (0.44 + 0.24 * polarN + topFlare * 0.36);
+    float wideBloom = bhExp.y * (0.44 + 0.24 * polarN + topFlare * 0.36);
+    float outerRing = bhExp.z * (0.62 + topFlare * 0.44);
+    float horizonSeam = isWater * bhExp.w * 0.40;
 
-    // Secondary crisp outer gravitational lensing arc + equatorial glare (vectorized float2 exp)
-    float outerDist = dist - (orbR + (0.066 + topFlare * 0.026) * clampedOrbScale);
-    float outerDenom = max(0.00022 * clampedOrbScale * clampedOrbScale, 0.00005);
-    float glareY = abs(pDisk.y) * 12.0;
-    float2 arcGlareExp = exp(float2(-(outerDist * outerDist) / outerDenom, -glareY * 5.4));
-    float outerRing = arcGlareExp.x * (0.62 + topFlare * 0.44);
+    // Fine ring striations & moving orbital highlight (matches BlackHoleSky.fx ring detail)
+    float ringSin = sin(uTime * 0.012);
+    float ringCos = cos(uTime * 0.012);
+    float2 ringFlowUV = float2(bhDir.x * ringCos - bhDir.y * ringSin,
+                               bhDir.x * ringSin + bhDir.y * ringCos) * 0.75
+                      + float2(dist * 1.55 + uSeed, 0.0);
+    float ringFlow = tex2D(noiseSamp, ringFlowUV).r;
+    float innerPhase = edgeDist * 460.0 + ringFlow * 2.5;
+    float outerPhase = outerDist * 460.0 - ringFlow * 2.5;
+    float innerStriation = pow(saturate(0.5 + 0.5 * sin(innerPhase)), 3.0)
+                         * (1.0 - smoothstep(1.0, 3.0, fwidth(innerPhase)));
+    float outerStriation = pow(saturate(0.5 + 0.5 * sin(outerPhase)), 3.0)
+                         * (1.0 - smoothstep(1.0, 3.0, fwidth(outerPhase)));
+    float movingHighlight = ringFlow * ringFlow * 0.07;
+    innerRim *= 1.0 + innerStriation * 0.10 + movingHighlight;
+    outerRing *= 1.0 + outerStriation * 0.08 + movingHighlight;
+
+    // Lensed accretion disk with differential Keplerian orbital advection & plasma filaments
+    float2 pDisk = float2(bhDelta.x * 0.990216 + bhDelta.y * 0.139543, -bhDelta.x * 0.139543 + bhDelta.y * 0.990216);
+    float2 diskPlane = float2(pDisk.x, pDisk.y * 3.85);
+    float dEllR = length(diskPlane);
+    float relativeRadius = max(dEllR / max(orbR * 1.42, 0.0001), 0.65);
+    float orbitPhase = uTime * 0.045 * pow(relativeRadius, -1.5);
+    float2 orbit = diskPlane / max(dEllR, 0.0001);
+    float orbitSin = sin(orbitPhase);
+    float orbitCos = cos(orbitPhase);
+    float2 flowUV = float2(orbit.x * orbitCos - orbit.y * orbitSin,
+                           orbit.x * orbitSin + orbit.y * orbitCos) * 0.75
+                  + float2(dEllR * 2.35 + uSeed, 0.0);
+    float swirl = tex2D(noiseSamp, flowUV).r;
+
+    float plasmaPhase = dEllR * 155.0 + swirl * 9.0;
+    float filament = pow(saturate(0.5 + 0.5 * sin(plasmaPhase)), 6.0)
+                   * (1.0 - smoothstep(1.0, 3.0, fwidth(plasmaPhase)));
+    float plasmaGain = 1.0 + filament * 0.40;
 
     float frontMask = saturate((pDisk.y + 0.015) * 22.0);
-    float accretion = (bhExp.z * (0.54 + 0.66 * swirl1) + bhExp.w * (0.28 + 0.42 * polarN) * 0.62)
-                    * lerp(outsideCore, 1.0, frontMask * 0.90);
+    float diskVisibility = lerp(outsideCore, 1.0, frontMask * 0.90);
+    float3 diskExp = exp(float3(
+        -abs(dEllR - orbR * 1.42) * 19.0,
+        -abs(dEllR - orbR * 1.88) * 13.5,
+        -abs(pDisk.y) * 64.8));
+    float accretionArc = (diskExp.x * (0.54 + 0.66 * swirl)
+                        + diskExp.y * (0.28 + 0.42 * polarN) * 0.62) * diskVisibility;
+    float glareX = abs(pDisk.x) / max(orbR * 2.95, 0.001);
+    float glare = diskExp.z * saturate((1.02 - glareX) * 2.15) * diskVisibility;
+    float diskLight = (accretionArc + glare) * plasmaGain;
 
-    float glareX = abs(pDisk.x) / max(orbR * 2.95, 0.02);
-    float glareXMask = saturate((1.02 - glareX) * 2.15);
-    float glareStreak = arcGlareExp.y * glareXMask * (0.72 + 0.28 * swirl1)
-                      * lerp(outsideCore, 1.0, frontMask * 0.80);
-    float glareCore = saturate((0.075 - glareY) * 16.0) * saturate((1.00 - glareX) * 2.50)
-                    * lerp(outsideCore, 1.0, frontMask * 0.90);
+    // Interweave electric-violet material with white-hot plasma ridges (~50/50 like Domain's crimson/white disk)
+    float purpleFlow = smoothstep(0.35, 0.65, swirl) * (1.0 - filament * 0.55);
+    float purpleDisk = diskLight * purpleFlow;
+    float whiteDisk = max(diskLight - purpleDisk, 0.0);
+    float diskCoverage = smoothstep(0.025, 0.30, diskLight);
 
     // Two-scale jittered pinpoint twinkling stars (SIMD float4 vectorized for ps_3_0 headroom!)
     float4 sAB = samplePos.xyxy * float4(11.5, 11.5, 23.0, 23.0) + float4(uSeed * 13.7, -uSeed * 9.3, -uSeed * 7.1, uSeed * 19.3);
@@ -252,7 +288,7 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float starA = (starCore.x + sparkA) * starVis.x;
     float starB = starCore.y * starVis.y;
 
-    // Subtle 2-layer falling Domain rain needles (short tapered streaks composited in front of distant cosmos)
+    // Subtle 2-layer falling Domain rain needles (lightly toned down so the black hole stays hero)
     float2 rainCoord = float2(pRain.x + pRain.y * 0.11, pRain.y);
     float2 rx = rainCoord.x * float2(28.0, 46.0) + float2(uSeed * 19.0, -uSeed * 11.0);
     float2 rCol = floor(rx);
@@ -269,39 +305,27 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float2 rainLayers = saturate(1.0 - abs(rLocX) * 16.0) * rTail * rTail * step(float2(0.64, 0.70), rCell);
     float rainMask = dot(rainLayers, float2(0.52, 0.32)) * (1.0 - isWater);
 
-    // Unbroken shimmering water horizon seam + organic noise-broken water surface glints (over reflection!)
-    float seamDist = abs(pSky.y - horizonY);
-    float seamSq = seamDist * seamDist;
-    float colFocus = 0.24 + 0.76 / (1.0 + pSky.x * pSky.x * 7.5);
-    float horizonCore = (1.0 / (1.0 + seamSq * 26000.0)) * (0.55 + 0.55 * colFocus);
-    float horizonGlow = (1.0 / (1.0 + seamSq * 900.0)) * 0.28 * colFocus;
-
-    float ripN = saturate(0.5 + 0.5 * ripWave1) * saturate(0.55 + 0.45 * xModTri.y);
-    float ripN2 = ripN * ripN;
-    float ripGlint = ripN2 * ripN2 * (0.45 + 0.75 * swirl1);
-    float waterBand = ripGlint * depthRamp * saturate((0.95 - waterDepth) * 1.8) * colFocus * isWater;
-    float waterMicro = ripN2 * depthRamp * 0.055 * isWater;
-
-    // Pitch-black abyssal Domain sky & obsidian mirror water floor (ZERO hazy purple cloud washout!)
-    float starWaterBoost = lerp(1.0, 1.38, isWater);
-    float3 baseVoid = lerp(float3(0.004, 0.002, 0.011), float3(0.002, 0.001, 0.008), isWater);
+    // Domain-faithful contrast: crisp white photon/outer rings + faint violet outer bloom tint
+    float3 baseVoid = float3(0.010, 0.010, 0.015);
+    float ringWhite = innerRim + outerRing + wideBloom * 0.84;
+    float3 bloomViolet = uColBright * (wideBloom * 0.12) + uColDeep * (wideBloom * 0.14);
     float3 skyRgb = baseVoid
-                  + uColDeep * (lensingHalo * 0.78)
-                  + uColBright * (lensingHalo * 0.76 + outerRing * 0.96)
-                  + uColHot * (innerRim * 1.12 + outerRing * 0.30)
-                  + float3(0.98, 0.94, 1.08) * (starA * 1.70 * starWaterBoost)
-                  + float3(0.80, 0.68, 1.06) * (starB * 1.30 * starWaterBoost);
+                  + float3(ringWhite, ringWhite, ringWhite)
+                  + bloomViolet
+                  + float3(0.98, 0.96, 1.02) * (starA * 1.55)
+                  + float3(0.84, 0.78, 1.02) * (starB * 1.15);
 
-    float waterAtten = lerp(1.0, 0.62, isWater);
-    skyRgb *= waterAtten;
+    float waterAtten = lerp(1.0, 0.60, isWater);
+    skyRgb = skyRgb * outsideCore * waterAtten + float3(horizonSeam, horizonSeam, horizonSeam);
 
-    // Composite event horizon core first, then front-crossing disk, water surface ripples, horizon seam & mid-depth rain
-    float3 orbVoid = float3(0.0015, 0.0007, 0.0045);
-    float3 col = lerp(orbVoid, skyRgb, outsideCore)
-               + uColBright * ((accretion * 0.96 + glareStreak * 0.48) * waterAtten + horizonGlow * 0.85 + waterBand * 0.52)
-               + uColHot * ((accretion * 0.34 + glareCore * 1.18 + glareStreak * 0.28) * waterAtten + horizonCore * 0.92 + waterBand * 0.26)
-               + uColDeep * (waterMicro * 1.35)
-               + float3(0.82, 0.74, 1.05) * rainMask;
+    // Opaque disk occlusion over the event horizon & photon ring, then Domain-style water highlight ridges
+    float3 diskViolet = saturate(uColBright * 0.56);
+    float3 diskColor = (float3(whiteDisk, whiteDisk, whiteDisk) + diskViolet * purpleDisk) * waterAtten;
+    float3 col = saturate(saturate(skyRgb) * (1.0 - diskCoverage) + diskColor);
+
+    float reflectedHighlight = max(col.r, max(col.g, col.b));
+    col = saturate(col * (1.0 + waterRidge * 0.18 * reflectedHighlight * isWater));
+    col = saturate(col + float3(0.86, 0.84, 0.94) * (rainMask * 0.55));
     return col;
 }
 
