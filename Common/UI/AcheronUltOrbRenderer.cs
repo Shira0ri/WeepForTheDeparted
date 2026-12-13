@@ -249,7 +249,7 @@ internal static partial class AcheronUltOrbRenderer
         shader.Parameters["uSwirlSpeed"]?.SetValue(swirlSpeed);
         shader
             .Parameters["uIntensity"]
-            ?.SetValue(0.85f + (0.35f * MathF.Max(_readyBlend, _domainCoreBlend)));
+            ?.SetValue(0.55f + (0.55f * MathF.Max(_readyBlend, _domainCoreBlend)));
         shader.Parameters["uTintColor"]?.SetValue(midCol.ToVector3());
         shader.Parameters["uHotColor"]?.SetValue(rimCol.ToVector3());
 

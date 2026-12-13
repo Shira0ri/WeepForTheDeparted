@@ -7,9 +7,9 @@ internal static class AcheronUltOrbTuning
     internal const int PetalCount = 9;
 
     // Geometry relative to ChrysosUltOrbHud's nominal OrbRadius
-    internal const float RingDiameterToOrbRadius = 3.28f;
-    internal const float VortexDiameterToOrbRadius = 1.02f;
-    internal const float EmblemDiameterToOrbRadius = 0.72f;
+    internal const float RingDiameterToOrbRadius = 2.48f;
+    internal const float VortexDiameterToOrbRadius = 0.78f;
+    internal const float EmblemDiameterToOrbRadius = 0.56f;
     internal const float ConsumeCollapseScaleDip = 0.14f;
 
     // Timings & framerate-independent blend rates (seconds / per-second)
