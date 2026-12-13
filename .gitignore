@@ -34,5 +34,21 @@ ehthumbs.db
 # Developer local shortcuts
 *.lnk
 
+# AI / Agent workflow & spec docs
+.agents/
 .codex-prompts/
+.rgignore
+AGENTS.md
+PROJECT_CONTEXT.md
+CHANGELOG.md
+TuningKnobs/
+Steps/
+BalanceSpecs/
+VisualSpecs/
+BALANCE_ARCHITECTURE.md
+VISUAL_ARCHITECTURE.md
+ApiMap/
+SubsystemMap.md
+docs/
+tools/
 Directory.Build.targets
