@@ -25,7 +25,7 @@ I'm looking for artists! The art assets listed below are currently AI-generated 
 - **Projectiles & VFX Textures:** `CrimsonKnotPurple.png`, `CrimsonKnotRed.png`, `BloodLotusBloom.png`, `CrimsonFlowerBloom.png`, `DimensionalExplosion.png`, `DriftingPetal.png`
 
 If you're interested, DM me on Discord: **@katashihaya**.
-This is a passion project, so I don't expect much — feel free to DM me even if you're in doubt!
+This is a passion project, so I don't expect much — if in doubt, DM me!
 
 ## License
 
