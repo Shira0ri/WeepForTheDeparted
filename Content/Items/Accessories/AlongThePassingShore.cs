@@ -29,6 +29,7 @@ public class AlongThePassingShore : ModItem
     {
         ArgumentNullException.ThrowIfNull(player);
         int tier = WeepLightConeTuning.CurrentTierIndex;
+        player.GetDamage(DamageClass.Melee) += WeepLightConeTuning.PassiveMeleeDamageBonus[tier];
         player.GetCritChance(DamageClass.Melee) += WeepLightConeTuning.PassiveCritChanceBonus[tier];
         player.GetModPlayer<AcheronLightConePlayer>().Equipped = true;
     }
@@ -86,9 +87,9 @@ public class AlongThePassingShore : ModItem
 
     private static string FormatPassiveTooltip(int tier)
     {
-        string critDmg = ChrysosLedgerRichText.FormatTierTriple(
+        string meleeDmg = ChrysosLedgerRichText.FormatTierTriple(
             tier,
-            WeepLightConeTuning.PassiveCritDamageBonus,
+            WeepLightConeTuning.PassiveMeleeDamageBonus,
             static v => $"{MathF.Round(v * 100f).ToString("0", CultureInfo.InvariantCulture)}%"
         );
         string critChance = ChrysosLedgerRichText.FormatTierTriple(
@@ -96,7 +97,7 @@ public class AlongThePassingShore : ModItem
             WeepLightConeTuning.PassiveCritChanceBonus,
             static v => $"{v.ToString("0", CultureInfo.InvariantCulture)}%"
         );
-        return $"+{critDmg} Melee Crit DMG, +{critChance} Melee Crit Chance";
+        return $"+{meleeDmg} Melee DMG, +{critChance} Melee Crit Chance";
     }
 
     private static string FormatSteererTooltip(int tier)

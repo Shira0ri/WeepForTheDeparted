@@ -87,8 +87,8 @@ internal static partial class AcheronLedgerBuilder
             GetPassiveDescription = static _ =>
             {
                 int tier = WeepLightConeTuning.CurrentTierIndex;
-                string critDmg = RT.Num(
-                    $"+{MathF.Round(WeepLightConeTuning.PassiveCritDamageBonus[tier] * 100f).ToString("0", CultureInfo.InvariantCulture)}%"
+                string meleeDmg = RT.Num(
+                    $"+{MathF.Round(WeepLightConeTuning.PassiveMeleeDamageBonus[tier] * 100f).ToString("0", CultureInfo.InvariantCulture)}%"
                 );
                 string critChance = RT.Num(
                     $"+{WeepLightConeTuning.PassiveCritChanceBonus[tier].ToString("0", CultureInfo.InvariantCulture)}%"
@@ -103,7 +103,7 @@ internal static partial class AcheronLedgerBuilder
                     WeepLightConeTuning.FizzleDebuffCap.ToString(CultureInfo.InvariantCulture)
                 );
 
-                return $"{RT.Keyword("Passive Stats:")} Grants {critDmg} Melee Crit DMG and {critChance} Melee Crit Chance.\n\n"
+                return $"{RT.Keyword("Passive Stats:")} Grants {meleeDmg} Melee DMG and {critChance} Melee Crit Chance.\n\n"
                     + $"{RT.Keyword("Mirage Fizzle:")} Close-range Melee Critical Hits inside your weapon-size sweet spot inflict {RT.Keyword("Mirage Fizzle")} for {dur}.\n\n"
                     + $"{RT.Keyword("Steerer:")} Deal up to {maxDmg} Final Melee DMG to targets afflicted with {RT.Keyword("Mirage Fizzle")}, scaling multiplicatively with distinct debuffs on the target (up to {cap}) and edge-to-edge proximity (100% inside sweet spot, decaying linearly to 0% at 2x sweet spot).";
             },

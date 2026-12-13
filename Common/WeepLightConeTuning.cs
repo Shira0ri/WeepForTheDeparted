@@ -10,11 +10,11 @@ namespace WeepForTheDeparted.Common;
 /// </summary>
 internal static class WeepLightConeTuning
 {
-    internal static readonly float[] PassiveCritDamageBonus = [0.16f, 0.16f, 0.17f];
+    internal static readonly float[] PassiveMeleeDamageBonus = [0.08f, 0.12f, 0.16f];
 
-    internal static readonly float[] PassiveCritChanceBonus = [4f, 4f, 4f];
+    internal static readonly float[] PassiveCritChanceBonus = [3f, 4f, 5f];
 
-    internal static readonly float[] MaxFizzleFinalDamageBonus = [0.12f, 0.12f, 0.12f];
+    internal static readonly float[] MaxFizzleFinalDamageBonus = [0.11f, 0.12f, 0.13f];
 
     internal const int FizzleDebuffCap = 4;
     internal const int FizzleDurationTicks = 9 * 60;

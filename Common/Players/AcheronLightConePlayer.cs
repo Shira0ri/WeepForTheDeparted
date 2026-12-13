@@ -48,7 +48,6 @@ public class AcheronLightConePlayer : ModPlayer
             return;
 
         int tier = WeepLightConeTuning.CurrentTierIndex;
-        modifiers.CritDamage += WeepLightConeTuning.PassiveCritDamageBonus[tier];
 
         int fizzleType = ModContent.BuffType<MirageFizzleDebuff>();
         if (!HasDebuffOnTargetOrHead(target, fizzleType))
