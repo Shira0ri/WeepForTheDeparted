@@ -61,6 +61,19 @@ internal static partial class DomainNet
                 _ => 0f,
             };
 
+        internal float RevealRadius =>
+            Phase switch
+            {
+                1 => ExpandRevealRadius(
+                    Progress,
+                    ActiveMaxRadius,
+                    surge: !IsPartial && Main.netMode == NetmodeID.SinglePlayer
+                ),
+                2 => ActiveMaxRadius,
+                3 => Progress * Progress * ActiveMaxRadius,
+                _ => 0f,
+            };
+
         internal float WaveProgress =>
             Wave switch
             {
@@ -89,6 +102,19 @@ internal static partial class DomainNet
 
     private static float Expand(float t) => 1f - (1f - t) * (1f - t);
 
+    internal static float ExpandRevealRadius(float progress, float maxRadius, bool surge)
+    {
+        float t = MathHelper.Clamp(progress, 0f, 1f);
+        if (!surge)
+            return Expand(t) * maxRadius;
+        float split = NihilityDomainVisualTuning.RevealSurgeStart;
+        if (t <= split)
+            return Expand(t / split) * maxRadius;
+        float s = (t - split) / (1f - split);
+        float s2 = s * s;
+        return maxRadius + NihilityDomainVisualTuning.RevealSurgeDistance * s2 * s2;
+    }
+
     private static bool Eligible(Field field) =>
         field != null && field.Phase != 0 && (field.Phase != 3 || field.Radius > 0f);
 
@@ -105,7 +131,7 @@ internal static partial class DomainNet
             return false;
         if (Main.netMode == NetmodeID.SinglePlayer && !field.IsPartial && field.Phase == 2)
             return true;
-        float radius = field.IsPartial ? field.WaveRadius : field.Radius;
+        float radius = field.IsPartial ? field.WaveRadius : field.RevealRadius;
         return radius > 16f
             && Vector2.DistanceSquared(position, field.AudienceOrigin(slot)) <= radius * radius;
     }

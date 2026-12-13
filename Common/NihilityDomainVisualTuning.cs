@@ -25,6 +25,8 @@ internal static class NihilityDomainVisualTuning
     internal const float ReflectionFade = 0.65f;
     internal const float CameraCutDistance = 640f;
     internal const float VisibilityThreshold = 0.005f;
+    internal const float RevealSurgeStart = 0.78f;
+    internal const float RevealSurgeDistance = 140_000f;
     internal const float EdgeFade = 0.035f;
     internal const float CinematicLight = 0.16f;
     internal static readonly Vector2 DustOrigin = new(4f);

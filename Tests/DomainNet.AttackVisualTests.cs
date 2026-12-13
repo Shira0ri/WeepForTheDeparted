@@ -44,6 +44,7 @@ internal static partial class DomainNet
             CheckAttackSnapshot(0, Vector2.Zero, false);
             fields[0].Phase = 0;
             CheckAttackSnapshot(0, Vector2.Zero, false);
+            VerifyRevealSurgeCurve();
         }
         finally
         {
@@ -52,6 +53,29 @@ internal static partial class DomainNet
             fields[1] = savedOther;
             Main.projectile = savedProjectiles;
         }
+    }
+
+    private static void VerifyRevealSurgeCurve()
+    {
+        float split = NihilityDomainVisualTuning.RevealSurgeStart;
+        float atTouch = ExpandRevealRadius(split, MaxRadius, surge: true);
+        float atEnd = ExpandRevealRadius(1f, MaxRadius, surge: true);
+        float mpAtEnd = ExpandRevealRadius(1f, MaxRadius, surge: false);
+        float earlyStep =
+            ExpandRevealRadius(split, MaxRadius, surge: true)
+            - ExpandRevealRadius(split - 0.05f, MaxRadius, surge: true);
+        float surgeStep =
+            ExpandRevealRadius(1f, MaxRadius, surge: true)
+            - ExpandRevealRadius(0.95f, MaxRadius, surge: true);
+        if (
+            Math.Abs(atTouch - MaxRadius) > 0.01f
+            || atEnd < MaxRadius + NihilityDomainVisualTuning.RevealSurgeDistance - 1f
+            || Math.Abs(mpAtEnd - MaxRadius) > 0.01f
+            || surgeStep <= earlyStep * 100f
+        )
+            throw new InvalidOperationException(
+                "Reveal wave must decelerate to MaxRadius then surge across the world in SP."
+            );
     }
 
     private static void CheckAttackSnapshot(int owner, Vector2 position, bool expected)

@@ -127,7 +127,7 @@ public partial class NihilityDomainSystem : ModSystem
         DomainRevealActive = field.Phase == 1;
         DomainClosingActive = field.Phase == 3;
         DomainRevealOrigin = field.AudienceOrigin(visibleCaster);
-        DomainRevealRadius = field.IsPartial ? field.WaveRadius : field.Radius;
+        DomainRevealRadius = field.IsPartial ? field.WaveRadius : field.RevealRadius;
         DomainRevealProgress = field.Progress;
         UltWaveActive = field.Wave == 1;
         UltWaveClosingActive = field.Wave == 3;
