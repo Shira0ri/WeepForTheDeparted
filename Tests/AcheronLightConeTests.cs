@@ -81,23 +81,23 @@ internal static class AcheronLightConeTests
 
     private static void VerifyFizzleDamageMultiplierAcrossTiersAndCaps()
     {
-        // Pre-HM (tier 0: max +9%): 2/4 debuffs at 100% proximity -> +4.5%
+        // Pre-HM (tier 0): 2/4 debuffs at 100% proximity -> half tier bonus
         AssertNear(
-            1.045f,
+            1f + WeepLightConeTuning.MaxFizzleFinalDamageBonus[0] * 0.5f,
             AcheronLightConePlayer.ComputeFizzleDamageMultiplier(0, 2, 1f),
             "Half debuff stacks at full proximity should yield half tier bonus."
         );
 
-        // Hardmode (tier 1: max +11%): 4/4 debuffs at 50% proximity -> +5.5%
+        // Hardmode (tier 1): 4/4 debuffs at 50% proximity -> half tier bonus
         AssertNear(
-            1.055f,
+            1f + WeepLightConeTuning.MaxFizzleFinalDamageBonus[1] * 0.5f,
             AcheronLightConePlayer.ComputeFizzleDamageMultiplier(1, 4, 0.5f),
             "Full debuffs at half proximity should yield half tier bonus."
         );
 
-        // Post-ML (tier 2: max +12%): >4 debuffs must cap at 4
+        // Post-ML (tier 2): >4 debuffs must cap at 4
         AssertNear(
-            1.12f,
+            1f + WeepLightConeTuning.MaxFizzleFinalDamageBonus[2],
             AcheronLightConePlayer.ComputeFizzleDamageMultiplier(2, 12, 1f),
             "Debuff count above cap must clamp to FizzleDebuffCap."
         );
