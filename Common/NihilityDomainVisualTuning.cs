@@ -7,7 +7,7 @@ internal static class NihilityDomainVisualTuning
     internal static readonly Vector2 BlackHoleCenter = new(0.65f, 0.34f);
     internal const float HorizonY = 0.60f;
     internal static readonly Vector4 HorizonShape = new(0.185f, 48f, 15.5f, 0.5f);
-    internal static readonly Vector4 DiskShape = new(0.990216f, -0.139543f, 3.85f, 0.90f);
+    internal static readonly Vector4 DiskShape = new(0.990216f, 0.139543f, 3.85f, 0.90f);
     internal static readonly Vector3 Crimson = new(0.90f, 0.025f, 0.09f);
     internal static readonly Color CrimsonStar = new(255, 55, 85);
     internal const float AccentShare = 0.25f;

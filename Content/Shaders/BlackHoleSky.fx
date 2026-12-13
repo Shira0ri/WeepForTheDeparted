@@ -105,12 +105,12 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         resMask = saturate(resMask * resEdge * resZeroFade);
     }
 
-    // Linear HDR palette: bold stark-white cores framed by rich crimson optical bloom
-    // (or Octobolt electric-violet when resonance is active).
-    float3 colCore = float3(1.00, 0.995, 0.99);
-    float3 colSilver = lerp(float3(0.95, 0.93, 0.94), float3(0.88, 0.82, 1.00), resMask);
-    float3 colGlow = lerp(uCrimson * 1.38 + float3(0.06, 0.04, 0.01), float3(0.62, 0.18, 1.42), resMask);
-    float3 colDeep = lerp(uCrimson * 0.48 + float3(0.02, 0.01, 0.005), float3(0.22, 0.04, 0.62), resMask);
+    // Linear HDR palette: crimson-kissed incandescent core that burns pure white at peak HDR
+    // while rolling naturally into vivid crimson (or electric-violet during resonance).
+    float3 colCore = lerp(float3(1.00, 0.91, 0.92), float3(0.96, 0.92, 1.00), resMask);
+    float3 colSilver = lerp(float3(0.98, 0.62, 0.66), float3(0.84, 0.68, 1.00), resMask);
+    float3 colGlow = lerp(uCrimson * 1.55 + float3(0.10, 0.04, 0.02), float3(0.68, 0.20, 1.50), resMask);
+    float3 colDeep = lerp(uCrimson * 0.58 + float3(0.03, 0.01, 0.005), float3(0.24, 0.05, 0.68), resMask);
     float3 baseVoidCrimson = uFallbackGrade > 0.5 ? float3(0.022, 0.012, 0.016) : float3(0.006, 0.004, 0.005);
     float3 baseVoidPurple = uFallbackGrade > 0.5 ? float3(0.020, 0.009, 0.036) : float3(0.005, 0.003, 0.010);
     float3 baseVoid = lerp(baseVoidCrimson, baseVoidPurple, resMask);
@@ -145,17 +145,17 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float companionDist = abs(omegaSdf - R * 0.038);
     float companionCore = exp(-companionDist / (R * 0.0075)) * (0.28 + 0.90 * flowFast + 0.80 * microStreak);
 
-    // 3-lobe optical exponential bloom: sleek stark-white core framed by lush colored optical halo.
+    // 3-lobe optical exponential bloom: white-hot core infused with rich crimson body & wide bloom.
     float coreMod = 0.78 + 0.44 * flowSlow + 0.72 * surgeWave;
     float haloMod = 0.62 + 0.55 * flowFast + 0.68 * surgeWave;
-    float archCore = (exp(-omegaDist / (R * 0.013)) * 2.65 * coreMod + companionCore) * upperVis;
-    float archWhite = exp(-omegaDist / (R * 0.032)) * (0.34 + 0.50 * surgeWave + 0.32 * microStreak) * upperVis;
-    float archTight = exp(-omegaDist / (R * 0.088)) * 0.78 * haloMod * upperVis;
-    float archWide = exp(-omegaDist / (R * 0.30)) * (0.28 + 0.18 * flowSlow) * upperVis;
+    float archCore = (exp(-omegaDist / (R * 0.012)) * 2.10 * coreMod + companionCore * 0.85) * upperVis;
+    float archMid = exp(-omegaDist / (R * 0.036)) * (0.48 + 0.52 * surgeWave + 0.34 * microStreak) * upperVis;
+    float archTight = exp(-omegaDist / (R * 0.092)) * 0.95 * haloMod * upperVis;
+    float archWide = exp(-omegaDist / (R * 0.30)) * (0.32 + 0.20 * flowSlow) * upperVis;
 
     // Keep event horizon pitch-black; let soft bloom gently kiss the wide dark gap.
     float gapAtten = lerp(0.28, 1.0, smoothstep(R * 1.02, R * 1.24, dist));
-    hdr += (colCore * archCore + colSilver * archWhite + colGlow * archTight + colDeep * archWide)
+    hdr += (colCore * archCore + colGlow * (archCore * 0.35 + archMid * 0.85 + archTight) + colSilver * (archMid * 0.40) + colDeep * archWide)
          * outsideCore * gapAtten;
 
     // 3) Lower lensed crescent arc + faint concentric inner hairline.
@@ -204,15 +204,18 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float shSpot = (exp(-length(shL * float2(0.55, 2.2)) / (R * 0.28))
                   + exp(-length(shR * float2(0.55, 2.2)) / (R * 0.28))) * 1.35;
 
-    // Balanced interwoven silky white threads + rich crimson/violet plasma lanes (no blotches).
-    float whiteStream = saturate(fineThread * 0.65 + smoothstep(0.52, 0.80, streakA) * 0.50);
-    float3 wispyCol = lerp(colDeep * 1.25 + colGlow * 0.65, colSilver * 1.05, whiteStream * 0.58);
-    float3 diskHdr = wispyCol * (wispySheet * 0.98)
-                   + lerp(colGlow, colSilver, 0.42) * (frontCore * 0.85 + shSpot * 0.70)
-                   + colCore * (frontCore * 1.85 + shSpot * 1.35 + fastStreak * 1.10);
+    // Rich crimson plasma body laced with razor-thin white-hot threads & crimson-infused front core.
+    float whiteStream = saturate(fineThread * 0.48 + smoothstep(0.58, 0.84, streakA) * 0.36);
+    float3 wispyCol = lerp(colDeep * 1.15 + colGlow * 0.95, colCore * 0.95, whiteStream * 0.42);
+    float3 diskHdr = wispyCol * (wispySheet * 1.12)
+                   + colGlow * (frontCore * 1.30 + shSpot * 1.15)
+                   + colCore * (frontCore * 1.05 + shSpot * 0.72 + fastStreak * 0.95);
 
+    // Only occlude background/void behind the front disk — NEVER cut a dark notch out of the
+    // arch's own optical bloom at the left/right shoulders!
     float diskOcclude = smoothstep(uDiskOcclusion.x * 2.4, uDiskOcclusion.y * 1.8, wispySheet + frontCore * 0.7) * frontMask;
-    hdr = hdr * (1.0 - diskOcclude * 0.85) + diskHdr;
+    float shadowOcclude = diskOcclude * (1.0 - outsideCore * 0.92);
+    hdr = hdr * (1.0 - shadowOcclude * 0.85) + diskHdr;
 
     // Soft ambient atmospheric haze radiating from disk & shoulders (pitch-black inside shadow).
     float atmoHaze = exp(-length(float2(d.x * 0.42, d.y * 1.05)) / (R * 1.45)) * 0.34 * outsideCore;

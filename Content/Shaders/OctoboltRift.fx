@@ -211,15 +211,15 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float edgeDist = dist - R;
     float outsideCore = smoothstep(-0.001, 0.0035, edgeDist);
 
-    // Subtle ~7.5-8 deg counterclockwise tilt (slopes gently upward left-to-right)
-    float2 d = float2(bhDelta.x * 0.990216 - bhDelta.y * 0.139543,
-                      bhDelta.x * 0.139543 + bhDelta.y * 0.990216);
+    // Subtle ~7.5-8 deg tilt matching preview & BlackHoleSky.fx orientation
+    float2 d = float2(bhDelta.x * 0.990216 + bhDelta.y * 0.139543,
+                     -bhDelta.x * 0.139543 + bhDelta.y * 0.990216);
 
-    // Linear HDR palette: bold stark-white cores framed by electric-violet optical bloom
-    float3 colCore   = float3(1.00, 0.995, 1.00);
-    float3 colSilver = float3(0.88, 0.82, 1.00);
-    float3 colGlow   = float3(0.58, 0.16, 1.38);
-    float3 colDeep   = float3(0.19, 0.03, 0.56);
+    // Linear HDR palette: violet-kissed incandescent core framed by electric-violet optical bloom
+    float3 colCore   = float3(0.96, 0.92, 1.00);
+    float3 colSilver = float3(0.84, 0.68, 1.00);
+    float3 colGlow   = float3(0.68, 0.20, 1.50);
+    float3 colDeep   = float3(0.24, 0.05, 0.68);
     float3 hdr       = float3(0.005, 0.003, 0.010) * outsideCore;
 
     // 1) Razor-thin 1px inner photon ring hugging the exact shadow perimeter
@@ -241,14 +241,14 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float microStreak = pow(saturate(0.5 + 0.5 * sin(arcCoord * 5.8 + uTime * 3.80 + flowFast * 1.8)), 4.0);
 
     float companionCore = exp(-abs(omegaSdf - R * 0.038) / (R * 0.0075)) * (0.28 + 0.90 * flowFast + 0.80 * microStreak);
-    float4 archExp = exp(-omegaDist / (R * float4(0.013, 0.032, 0.088, 0.30)));
-    float archCore  = (archExp.x * 2.65 * (0.78 + 0.44 * flowSlow + 0.72 * surgeWave) + companionCore) * upperVis;
-    float archWhite = archExp.y * (0.34 + 0.50 * surgeWave + 0.32 * microStreak) * upperVis;
-    float archTight = archExp.z * 0.78 * (0.62 + 0.55 * flowFast + 0.68 * surgeWave) * upperVis;
-    float archWide  = archExp.w * (0.28 + 0.18 * flowSlow) * upperVis;
+    float4 archExp = exp(-omegaDist / (R * float4(0.012, 0.036, 0.092, 0.30)));
+    float archCore  = (archExp.x * 2.10 * (0.78 + 0.44 * flowSlow + 0.72 * surgeWave) + companionCore * 0.85) * upperVis;
+    float archMid   = archExp.y * (0.48 + 0.52 * surgeWave + 0.34 * microStreak) * upperVis;
+    float archTight = archExp.z * 0.95 * (0.62 + 0.55 * flowFast + 0.68 * surgeWave) * upperVis;
+    float archWide  = archExp.w * (0.32 + 0.20 * flowSlow) * upperVis;
 
     float gapAtten = lerp(0.28, 1.0, smoothstep(R * 1.02, R * 1.24, dist));
-    hdr += (colCore * archCore + colSilver * archWhite + colGlow * archTight + colDeep * archWide)
+    hdr += (colCore * archCore + colGlow * (archCore * 0.35 + archMid * 0.85 + archTight) + colSilver * (archMid * 0.40) + colDeep * archWide)
          * outsideCore * gapAtten;
 
     // 3) Lower lensed crescent arc + faint inner hairline (also RIGHT -> LEFT)
@@ -290,14 +290,15 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float shSpot = (exp(-length(shL * float2(0.55, 2.2)) / (R * 0.28))
                   + exp(-length(shR * float2(0.55, 2.2)) / (R * 0.28))) * 1.35;
 
-    float whiteStream = saturate(fineThread * 0.65 + smoothstep(0.52, 0.80, streakA) * 0.50);
-    float3 wispyCol = lerp(colDeep * 1.25 + colGlow * 0.65, colSilver * 1.05, whiteStream * 0.58);
-    float3 diskHdr = wispyCol * (wispySheet * 0.98)
-                   + lerp(colGlow, colSilver, 0.42) * (frontCore * 0.85 + shSpot * 0.70)
-                   + colCore * (frontCore * 1.85 + shSpot * 1.35 + fastStreak * 1.10);
+    float whiteStream = saturate(fineThread * 0.48 + smoothstep(0.58, 0.84, streakA) * 0.36);
+    float3 wispyCol = lerp(colDeep * 1.15 + colGlow * 0.95, colCore * 0.95, whiteStream * 0.42);
+    float3 diskHdr = wispyCol * (wispySheet * 1.12)
+                   + colGlow * (frontCore * 1.30 + shSpot * 1.15)
+                   + colCore * (frontCore * 1.05 + shSpot * 0.72 + fastStreak * 0.95);
 
     float diskOcclude = smoothstep(0.06, 0.55, wispySheet + frontCore * 0.7) * frontMask;
-    hdr = hdr * (1.0 - diskOcclude * 0.85) + diskHdr;
+    float shadowOcclude = diskOcclude * (1.0 - outsideCore * 0.92);
+    hdr = hdr * (1.0 - shadowOcclude * 0.85) + diskHdr;
 
     // Soft ambient indigo-violet atmospheric haze
     float atmoHaze = exp(-length(float2(d.x * 0.42, d.y * 1.05)) / (R * 1.45)) * 0.34 * outsideCore;
