@@ -29,6 +29,7 @@ public sealed class ShaderLoader : ModSystem
         NaughtSlashArc,
         OctoboltSlash,
         OctoboltRift,
+        UltGauge,
         Count,
     }
 
@@ -110,4 +111,5 @@ public sealed class ShaderLoader : ModSystem
         Get(Slot.OctoboltSlash, "Content/Shaders/OctoboltSlash");
     public static Effect? OctoboltRiftShader =>
         Get(Slot.OctoboltRift, "Content/Shaders/OctoboltRift");
+    public static Effect? UltGaugeShader => Get(Slot.UltGauge, "Content/Shaders/UltGauge");
 }

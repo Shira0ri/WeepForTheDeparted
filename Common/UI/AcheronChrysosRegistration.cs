@@ -42,6 +42,7 @@ public class AcheronChrysosRegistration : ModSystem
     public override void PostSetupContent()
     {
         _emblemAsset = Main.dedServ ? null : ModContent.Request<Texture2D>(EmblemTexturePath);
+        AcheronUltOrbRenderer.Load(Mod);
 
         ChrysosHudRegistry.Register(BuildHudDescriptor());
         ChrysosLedgerRegistry.Register(
@@ -49,12 +50,17 @@ public class AcheronChrysosRegistration : ModSystem
         );
     }
 
+    public override void OnWorldUnload() => AcheronUltOrbRenderer.ResetRuntimeState();
+
+    public override void ClearWorld() => AcheronUltOrbRenderer.ResetRuntimeState();
+
     internal static string ResolveKey(ModKeybind? keybind, string fallback) =>
         keybind != null ? RT.ResolveKeybind(keybind, fallback) : fallback;
 
     public override void Unload()
     {
         _emblemAsset = null;
+        AcheronUltOrbRenderer.Unload();
         AcheronLedgerBuilder.Unload();
         AcheronCharmsTab.Unload();
     }
@@ -90,6 +96,9 @@ public class AcheronChrysosRegistration : ModSystem
             GetStatus = GetHudStatus,
             GetSecondaryStacks = GetSecondaryStacks,
             GetCustomTooltip = GetCustomTooltip,
+            DrawCustomOrb = static (sb, player, ctx) =>
+                AcheronUltOrbRenderer.Draw(sb, player, ctx, _emblemAsset?.Value),
+            SuppressDefaultEmblem = true,
         };
     }
 

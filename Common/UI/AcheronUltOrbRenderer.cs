@@ -1,0 +1,346 @@
+using System;
+using System.Diagnostics;
+using ChrysosLib.UI;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Content;
+using Terraria;
+using Terraria.GameContent;
+using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Content.Shaders;
+
+namespace WeepForTheDeparted.Common.UI;
+
+internal static partial class AcheronUltOrbRenderer
+{
+    private static Asset<Texture2D>? _petalEmpty;
+    private static Asset<Texture2D>? _petalFilled;
+    private static Asset<Texture2D>? _petalMask;
+    private static Asset<Texture2D>? _ringFullBase;
+    private static Asset<Texture2D>? _ringFullGlow;
+    private static Asset<Texture2D>? _ringFullMask;
+    private static Asset<Texture2D>? _coreNoise;
+
+    private static readonly float[] _slotFlashTimer = new float[AcheronUltOrbTuning.PetalCount];
+    private static readonly float[] _slotFlashDelay = new float[AcheronUltOrbTuning.PetalCount];
+    private static int _lastObservedStacks = -1;
+    private static int _lastObservedPlayer = -1;
+    private static long _lastDrawTicks;
+    private static float _readyBlend;
+    private static float _ultBlend;
+    private static float _domainCoreBlend;
+    private static float _consumeBurst;
+
+    internal static void Load(Mod mod)
+    {
+        if (Main.dedServ)
+            return;
+
+        _petalEmpty = mod.Assets.Request<Texture2D>("Assets/UI/UltGauge/Petal_Empty");
+        _petalFilled = mod.Assets.Request<Texture2D>("Assets/UI/UltGauge/Petal_Filled");
+        _petalMask = mod.Assets.Request<Texture2D>("Assets/UI/UltGauge/Petal_Mask");
+        _ringFullBase = mod.Assets.Request<Texture2D>("Assets/UI/UltGauge/Ring_FullBase");
+        _ringFullGlow = mod.Assets.Request<Texture2D>("Assets/UI/UltGauge/Ring_FullGlow");
+        _ringFullMask = mod.Assets.Request<Texture2D>("Assets/UI/UltGauge/Ring_FullMask");
+        _coreNoise = mod.Assets.Request<Texture2D>("Assets/UI/UltGauge/Core_Noise");
+        ResetRuntimeState();
+    }
+
+    internal static void Unload()
+    {
+        _petalEmpty = null;
+        _petalFilled = null;
+        _petalMask = null;
+        _ringFullBase = null;
+        _ringFullGlow = null;
+        _ringFullMask = null;
+        _coreNoise = null;
+        ResetRuntimeState();
+    }
+
+    internal static void ResetRuntimeState()
+    {
+        Array.Clear(_slotFlashTimer);
+        Array.Clear(_slotFlashDelay);
+        _lastObservedStacks = -1;
+        _lastObservedPlayer = -1;
+        _lastDrawTicks = 0;
+        _readyBlend = 0f;
+        _ultBlend = 0f;
+        _domainCoreBlend = 0f;
+        _consumeBurst = 0f;
+    }
+
+    internal static void Draw(
+        SpriteBatch sb,
+        Player player,
+        ChrysosCustomOrbContext ctx,
+        Texture2D? emblemTexture
+    )
+    {
+        if (Main.dedServ || player is null || !player.active)
+            return;
+
+        NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
+        int stacks = Math.Clamp(mp.SlashedDream, 0, AcheronUltOrbTuning.PetalCount);
+        int overflow = Math.Max(0, mp.OverflowDream);
+        bool ultActive = mp.FindActiveUltimate() is not null;
+        bool domainCoreOpen = ultActive || AcheronChrysosRegistration.IsDomainActiveFor(player);
+        bool recastLocked = mp.UltimateRecastCooldown > 0;
+        bool isReady = stacks >= AcheronUltOrbTuning.PetalCount && !recastLocked;
+
+        StepAnimation(player.whoAmI, stacks, isReady, ultActive, domainCoreOpen);
+
+        float time = Main.GlobalTimeWrappedHourly;
+        float collapseScale = 1f - (_consumeBurst * AcheronUltOrbTuning.ConsumeCollapseScaleDip);
+        float ringDrawDim =
+            ctx.OrbRadius * AcheronUltOrbTuning.RingDiameterToOrbRadius * collapseScale;
+        float vortexDrawDim =
+            ctx.OrbRadius * AcheronUltOrbTuning.VortexDiameterToOrbRadius * collapseScale;
+
+        try
+        {
+            Effect? shader = ShaderLoader.UltGaugeShader;
+            DrawVortexCore(sb, shader, _coreNoise?.Value, ctx.Center, vortexDrawDim, time);
+            DrawAllPetalLayers(
+                sb,
+                shader,
+                ctx.Center,
+                ringDrawDim,
+                stacks,
+                overflow,
+                recastLocked,
+                time
+            );
+        }
+        finally
+        {
+            RestoreUiSpriteBatch(sb);
+        }
+
+        DrawCenterEmblem(sb, emblemTexture, ctx.Center, ctx.OrbRadius * collapseScale, time);
+    }
+
+    private static void StepAnimation(
+        int whoAmI,
+        int stacks,
+        bool isReady,
+        bool ultActive,
+        bool domainCoreOpen
+    )
+    {
+        long now = Stopwatch.GetTimestamp();
+        float dt =
+            _lastDrawTicks == 0
+                ? (1f / 60f)
+                : Math.Clamp(
+                    (float)((now - _lastDrawTicks) / (double)Stopwatch.Frequency),
+                    0.0005f,
+                    AcheronUltOrbTuning.MaxDeltaSeconds
+                );
+        _lastDrawTicks = now;
+
+        if (_lastObservedPlayer != whoAmI)
+        {
+            ResetRuntimeState();
+            _lastObservedPlayer = whoAmI;
+            _lastObservedStacks = stacks;
+            _lastDrawTicks = now;
+            return;
+        }
+
+        HandleStackTransitions(stacks);
+        _lastObservedStacks = stacks;
+
+        _readyBlend +=
+            ((isReady ? 1f : 0f) - _readyBlend)
+            * MathF.Min(1f, dt * AcheronUltOrbTuning.ReadyCrossfadeRate);
+        _ultBlend +=
+            ((ultActive ? 1f : 0f) - _ultBlend)
+            * MathF.Min(1f, dt * AcheronUltOrbTuning.UltCrossfadeRate);
+        _domainCoreBlend +=
+            ((domainCoreOpen ? 1f : 0f) - _domainCoreBlend)
+            * MathF.Min(1f, dt * AcheronUltOrbTuning.DomainCoreCrossfadeRate);
+        _consumeBurst = MathF.Max(
+            0f,
+            _consumeBurst - (dt * AcheronUltOrbTuning.ConsumeBurstDecayRate)
+        );
+
+        float flashStep = dt / AcheronUltOrbTuning.PetalFlashDurationSec;
+        for (int i = 0; i < AcheronUltOrbTuning.PetalCount; i++)
+        {
+            if (_slotFlashDelay[i] > 0f)
+                _slotFlashDelay[i] = MathF.Max(0f, _slotFlashDelay[i] - dt);
+            else if (_slotFlashTimer[i] > 0f)
+                _slotFlashTimer[i] = MathF.Max(0f, _slotFlashTimer[i] - flashStep);
+        }
+    }
+
+    private static void HandleStackTransitions(int stacks)
+    {
+        if (_lastObservedStacks < 0)
+            return;
+
+        if (stacks > _lastObservedStacks)
+        {
+            int gained = stacks - _lastObservedStacks;
+            for (int k = 0; k < gained; k++)
+            {
+                int slot = _lastObservedStacks + k;
+                if (slot is >= 0 and < AcheronUltOrbTuning.PetalCount)
+                {
+                    _slotFlashDelay[slot] = k * AcheronUltOrbTuning.MultiStackFlashStaggerSec;
+                    _slotFlashTimer[slot] = 1f;
+                }
+            }
+        }
+        else if (
+            _lastObservedStacks >= AcheronUltOrbTuning.PetalCount
+            && stacks < _lastObservedStacks
+        )
+        {
+            _consumeBurst = 1f;
+            Array.Clear(_slotFlashTimer);
+            Array.Clear(_slotFlashDelay);
+        }
+    }
+
+    private static void DrawVortexCore(
+        SpriteBatch sb,
+        Effect? shader,
+        Texture2D? coreNoise,
+        Vector2 center,
+        float vortexDrawDim,
+        float time
+    )
+    {
+        if (shader is null || coreNoise is null)
+        {
+            DrawVortexFallback(sb, center, vortexDrawDim);
+            return;
+        }
+
+        var midCol = Color.Lerp(
+            AcheronUltOrbTuning.VortexVioletMid,
+            AcheronUltOrbTuning.VortexCrimsonMid,
+            _domainCoreBlend
+        );
+        var rimCol = Color.Lerp(
+            AcheronUltOrbTuning.VortexVioletRim,
+            AcheronUltOrbTuning.VortexCrimsonRim,
+            _domainCoreBlend
+        );
+        float baseSwirl = MathHelper.Lerp(
+            AcheronUltOrbTuning.VortexIdleSwirlSpeed,
+            AcheronUltOrbTuning.VortexReadySwirlSpeed,
+            _readyBlend
+        );
+        float swirlSpeed = MathHelper.Lerp(
+            baseSwirl,
+            AcheronUltOrbTuning.VortexDomainSwirlSpeed,
+            _domainCoreBlend
+        );
+
+        if (shader.Techniques["VortexCore"] is { } vortexTech)
+            shader.CurrentTechnique = vortexTech;
+
+        shader.Parameters["uTime"]?.SetValue(time);
+        shader.Parameters["uSwirlSpeed"]?.SetValue(swirlSpeed);
+        shader
+            .Parameters["uIntensity"]
+            ?.SetValue(0.85f + (0.35f * MathF.Max(_readyBlend, _domainCoreBlend)));
+        shader.Parameters["uTintColor"]?.SetValue(midCol.ToVector3());
+        shader.Parameters["uHotColor"]?.SetValue(rimCol.ToVector3());
+
+        sb.End();
+        sb.Begin(
+            SpriteSortMode.Immediate,
+            BlendState.AlphaBlend,
+            SamplerState.LinearWrap,
+            DepthStencilState.None,
+            RasterizerState.CullNone,
+            shader,
+            Main.UIScaleMatrix
+        );
+
+        Rectangle vortexRect = new(
+            (int)(center.X - (vortexDrawDim * 0.5f)),
+            (int)(center.Y - (vortexDrawDim * 0.5f)),
+            (int)vortexDrawDim,
+            (int)vortexDrawDim
+        );
+        sb.Draw(coreNoise, vortexRect, Color.White);
+    }
+
+    private static void DrawVortexFallback(SpriteBatch sb, Vector2 center, float vortexDrawDim)
+    {
+        var fallbackBg = Color.Lerp(new Color(24, 14, 46), new Color(62, 10, 26), _domainCoreBlend);
+        Rectangle fallbackRect = new(
+            (int)(center.X - (vortexDrawDim * 0.45f)),
+            (int)(center.Y - (vortexDrawDim * 0.45f)),
+            (int)(vortexDrawDim * 0.9f),
+            (int)(vortexDrawDim * 0.9f)
+        );
+        sb.Draw(TextureAssets.MagicPixel.Value, fallbackRect, fallbackBg * 0.92f);
+    }
+
+    private static void DrawCenterEmblem(
+        SpriteBatch sb,
+        Texture2D? emblem,
+        Vector2 center,
+        float orbRadius,
+        float time
+    )
+    {
+        if (emblem is null)
+            return;
+
+        float pulse =
+            1f
+            + (
+                MathF.Max(_domainCoreBlend, _readyBlend * 0.5f)
+                * AcheronUltOrbTuning.EmblemPulseAmp
+                * MathF.Sin(time * AcheronUltOrbTuning.EmblemPulseSpeed)
+            );
+        float targetDim = orbRadius * AcheronUltOrbTuning.EmblemDiameterToOrbRadius * pulse;
+        float scale = targetDim / MathF.Max(1f, MathF.Max(emblem.Width, emblem.Height));
+
+        var tint = Color.Lerp(
+            AcheronUltOrbTuning.EmblemIdleTint,
+            AcheronUltOrbTuning.EmblemDomainCrimsonTint,
+            _domainCoreBlend
+        );
+        float alpha = MathHelper.Lerp(
+            AcheronUltOrbTuning.EmblemIdleAlpha,
+            AcheronUltOrbTuning.EmblemDomainAlpha,
+            MathF.Max(_domainCoreBlend, _readyBlend * 0.35f)
+        );
+
+        sb.Draw(
+            emblem,
+            center,
+            null,
+            tint * alpha,
+            0f,
+            emblem.Size() * 0.5f,
+            scale,
+            SpriteEffects.None,
+            0f
+        );
+    }
+
+    private static void RestoreUiSpriteBatch(SpriteBatch sb)
+    {
+        sb.End();
+        sb.Begin(
+            SpriteSortMode.Deferred,
+            BlendState.AlphaBlend,
+            SamplerState.AnisotropicClamp,
+            DepthStencilState.None,
+            RasterizerState.CullNone,
+            null,
+            Main.UIScaleMatrix
+        );
+    }
+}
