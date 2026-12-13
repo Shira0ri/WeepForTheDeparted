@@ -172,9 +172,7 @@ float SMinRift(float a, float b, float k)
 
 float3 HdrToDisplayRift(float3 hdr)
 {
-    float3 a = hdr * (hdr + 0.0245786) - 0.000090537;
-    float3 b = hdr * (0.983729 * hdr + 0.4329510) + 0.238081;
-    return saturate(a / b);
+    return saturate(hdr / (1.0 + hdr * 0.42));
 }
 
 float3 EvalDomainWindow(float2 pWorld, float orbScale)
@@ -214,8 +212,8 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float outsideCore = smoothstep(-0.001, 0.0035, edgeDist);
 
     // Subtle ~7.5-8 deg counterclockwise tilt (slopes gently upward left-to-right)
-    float2 d = float2(bhDelta.x * 0.990216 + bhDelta.y * 0.139543,
-                     -bhDelta.x * 0.139543 + bhDelta.y * 0.990216);
+    float2 d = float2(bhDelta.x * 0.990216 - bhDelta.y * 0.139543,
+                      bhDelta.x * 0.139543 + bhDelta.y * 0.990216);
 
     // Linear HDR palette: bold stark-white cores framed by electric-violet optical bloom
     float3 colCore   = float3(1.00, 0.995, 1.00);
@@ -226,9 +224,9 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
 
     // 1) Razor-thin 1px inner photon ring hugging the exact shadow perimeter
     float photonDist = abs(edgeDist - R * 0.006);
-    float2 photonExp = exp(float2(-photonDist / (R * 0.0065), -photonDist / (R * 0.030)));
-    float photonWeight = lerp(0.45, 1.0, smoothstep(0.15, -0.35, d.y * invR));
-    hdr += (colCore * (photonExp.x * 1.45) + colSilver * (photonExp.y * 0.22)) * photonWeight * outsideCore;
+    float2 photonExp = exp(float2(-photonDist / (R * 0.0075), -photonDist / (R * 0.034)));
+    float photonWeight = lerp(0.50, 1.0, smoothstep(0.15, -0.35, d.y * invR));
+    hdr += (colCore * (photonExp.x * 1.95) + colSilver * (photonExp.y * 0.34)) * photonWeight * outsideCore;
 
     // 2) Continuous Omega-curve upper lensed arch (RIGHT -> LEFT, opposite front disk)
     float omegaSdf = SMinRift(dist - R * 1.38, -d.y - R * 0.02, R * 0.42);
@@ -237,17 +235,17 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
 
     float archAngle = atan2(max(-d.y, 0.0), -d.x);
     float arcCoord = archAngle * 1.45 + (d.x * invR) * 0.60;
-    float flowSlow = tex2D(noiseSamp, float2(arcCoord * 0.24 + uTime * 0.18 + uSeed, omegaSdf * invR * 0.22)).r;
-    float flowFast = tex2D(noiseSamp, float2(arcCoord * 0.42 + uTime * 0.34 + uSeed, omegaSdf * invR * 0.30 + 0.37)).r;
+    float flowSlow = tex2D(noiseSamp, float2(arcCoord * 0.65 + uTime * 0.36 + uSeed, omegaSdf * invR * 0.45)).r;
+    float flowFast = tex2D(noiseSamp, float2(arcCoord * 1.15 + uTime * 0.68 + uSeed, omegaSdf * invR * 0.60 + 0.37)).r;
     float surgeWave = pow(saturate(0.5 + 0.5 * sin(arcCoord * 2.6 + uTime * 2.20 + flowSlow * 1.6)), 3.0);
     float microStreak = pow(saturate(0.5 + 0.5 * sin(arcCoord * 5.8 + uTime * 3.80 + flowFast * 1.8)), 4.0);
 
-    float companionCore = exp(-abs(omegaSdf - R * 0.038) / (R * 0.0075)) * (0.22 + 0.85 * flowFast + 0.75 * microStreak);
-    float4 archExp = exp(-omegaDist / (R * float4(0.013, 0.030, 0.072, 0.25)));
-    float archCore  = (archExp.x * 2.45 * (0.74 + 0.42 * flowSlow + 0.68 * surgeWave) + companionCore) * upperVis;
-    float archWhite = archExp.y * (0.30 + 0.48 * surgeWave + 0.30 * microStreak) * upperVis;
-    float archTight = archExp.z * 0.65 * (0.58 + 0.52 * flowFast + 0.62 * surgeWave) * upperVis;
-    float archWide  = archExp.w * (0.18 + 0.14 * flowSlow) * upperVis;
+    float companionCore = exp(-abs(omegaSdf - R * 0.038) / (R * 0.0075)) * (0.28 + 0.90 * flowFast + 0.80 * microStreak);
+    float4 archExp = exp(-omegaDist / (R * float4(0.013, 0.032, 0.088, 0.30)));
+    float archCore  = (archExp.x * 2.65 * (0.78 + 0.44 * flowSlow + 0.72 * surgeWave) + companionCore) * upperVis;
+    float archWhite = archExp.y * (0.34 + 0.50 * surgeWave + 0.32 * microStreak) * upperVis;
+    float archTight = archExp.z * 0.78 * (0.62 + 0.55 * flowFast + 0.68 * surgeWave) * upperVis;
+    float archWide  = archExp.w * (0.28 + 0.18 * flowSlow) * upperVis;
 
     float gapAtten = lerp(0.28, 1.0, smoothstep(R * 1.02, R * 1.24, dist));
     hdr += (colCore * archCore + colSilver * archWhite + colGlow * archTight + colDeep * archWide)
@@ -269,11 +267,12 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float frontMask = smoothstep(-R * 0.05, R * 0.14, d.y);
     float diskVis = lerp(outsideCore, 1.0, frontMask);
 
-    float shearX = d.x * invR * 0.17 - uTime * 0.068 + uSeed;
-    float shearY = d.y * invR * 2.25;
-    float streakA = tex2D(noiseSamp, float2(shearX * 1.25, shearY + sin(d.x * invR * 1.8) * 0.12)).r;
-    float streakB = tex2D(noiseSamp, float2(shearX * 2.35 - uTime * 0.085, shearY * 1.65 + 0.41)).r;
-    float darkLanes = lerp(0.18, 1.0, smoothstep(0.28, 0.66, streakB));
+    float shearX = d.x * invR * 0.38 - uTime * 0.14 + uSeed;
+    float shearY = d.y * invR * 8.5;
+    float streakA = tex2D(noiseSamp, float2(shearX * 1.25, shearY + sin(d.x * invR * 1.8) * 0.18)).r;
+    float streakB = tex2D(noiseSamp, float2(shearX * 2.40 - uTime * 0.18, shearY * 1.85 + 0.41)).r;
+    float fineThread = pow(saturate(0.5 + 0.5 * sin(d.y * invR * 58.0 + streakA * 4.2)), 2.2);
+    float darkLanes = lerp(0.18, 1.0, smoothstep(0.24, 0.68, streakB));
 
     float3 diskEnvExp = exp(float3(
         -abs(d.y - R * 0.07) / (R * 0.24),
@@ -281,27 +280,27 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
         -abs(d.y - R * 0.02) / (R * 0.025)));
     float beneathFade = 1.0 - 0.58 * smoothstep(R * 0.18, R * 0.65, d.y) * smoothstep(R * 1.4, 0.0, abs(d.x));
     float wispySheet = diskEnvExp.x * smoothstep(R * 4.2, R * 0.9, abs(d.x)) * beneathFade
-                     * (0.28 + 0.95 * streakA * streakA) * darkLanes * diskVis;
+                     * (0.26 + 0.68 * streakA + 0.48 * fineThread) * darkLanes * diskVis;
     float fastStreak = pow(saturate(0.5 + 0.5 * sin(d.x * invR * 6.5 - uTime * 3.2 + streakA * 3.0)), 4.0)
                      * diskEnvExp.z * smoothstep(R * 2.3, R * 0.2, abs(d.x)) * frontMask;
-    float frontCore = (diskEnvExp.y * smoothstep(R * 3.4, R * 0.6, abs(d.x)) * (0.90 + 0.45 * streakA) + fastStreak * 0.85) * diskVis;
+    float frontCore = (diskEnvExp.y * smoothstep(R * 3.4, R * 0.6, abs(d.x)) * (1.05 + 0.45 * streakA) + fastStreak * 0.95) * diskVis;
 
     float2 shL = d - float2(-R * 1.65, R * 0.01);
     float2 shR = d - float2( R * 1.65, R * 0.01);
     float shSpot = (exp(-length(shL * float2(0.55, 2.2)) / (R * 0.28))
-                  + exp(-length(shR * float2(0.55, 2.2)) / (R * 0.28))) * 1.15;
+                  + exp(-length(shR * float2(0.55, 2.2)) / (R * 0.28))) * 1.35;
 
-    float whiteStream = smoothstep(0.54, 0.78, streakA);
-    float3 wispyCol = lerp(colDeep * 1.15 + colGlow * 0.55, colSilver * 0.95, whiteStream * 0.62);
-    float3 diskHdr = wispyCol * (wispySheet * 0.95)
-                   + lerp(colGlow, colSilver, 0.38) * (frontCore * 0.72 + shSpot * 0.60)
-                   + colCore * (frontCore * 1.45 + shSpot * 1.10 + fastStreak * 0.95);
+    float whiteStream = saturate(fineThread * 0.65 + smoothstep(0.52, 0.80, streakA) * 0.50);
+    float3 wispyCol = lerp(colDeep * 1.25 + colGlow * 0.65, colSilver * 1.05, whiteStream * 0.58);
+    float3 diskHdr = wispyCol * (wispySheet * 0.98)
+                   + lerp(colGlow, colSilver, 0.42) * (frontCore * 0.85 + shSpot * 0.70)
+                   + colCore * (frontCore * 1.85 + shSpot * 1.35 + fastStreak * 1.10);
 
     float diskOcclude = smoothstep(0.06, 0.55, wispySheet + frontCore * 0.7) * frontMask;
     hdr = hdr * (1.0 - diskOcclude * 0.85) + diskHdr;
 
     // Soft ambient indigo-violet atmospheric haze
-    float atmoHaze = exp(-length(float2(d.x * 0.42, d.y * 1.05)) / (R * 1.45)) * 0.22 * outsideCore;
+    float atmoHaze = exp(-length(float2(d.x * 0.42, d.y * 1.05)) / (R * 1.45)) * 0.34 * outsideCore;
     hdr += colDeep * atmoHaze;
 
     // Two-scale jittered pinpoint twinkling stars with tangential gravitational shearing near lensing shell

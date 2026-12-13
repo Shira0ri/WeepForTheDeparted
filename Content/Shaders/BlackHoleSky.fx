@@ -39,13 +39,11 @@ float SMin(float a, float b, float k)
     return lerp(b, a, h) - k * h * (1.0 - h);
 }
 
-// ACES-inspired filmic curve: preserves deep saturated crimson/violet mid-tones
-// while rolling high HDR cores (>1.2) cleanly to incandescent white without pink mud.
+// Soft-shoulder HDR tone curve: keeps low-energy optical bloom lush and visible
+// while letting incandescent cores (>2.0) burn cleanly to pure 1.0 white.
 float3 HdrToDisplay(float3 hdr)
 {
-    float3 a = hdr * (hdr + 0.0245786) - 0.000090537;
-    float3 b = hdr * (0.983729 * hdr + 0.4329510) + 0.238081;
-    return saturate(a / b);
+    return saturate(hdr / (1.0 + hdr * 0.42));
 }
 
 float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
@@ -110,9 +108,9 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     // Linear HDR palette: bold stark-white cores framed by rich crimson optical bloom
     // (or Octobolt electric-violet when resonance is active).
     float3 colCore = float3(1.00, 0.995, 0.99);
-    float3 colSilver = lerp(float3(0.95, 0.94, 0.95), float3(0.88, 0.82, 1.00), resMask);
-    float3 colGlow = lerp(uCrimson * 1.30, float3(0.58, 0.16, 1.38), resMask);
-    float3 colDeep = lerp(uCrimson * 0.44, float3(0.19, 0.03, 0.56), resMask);
+    float3 colSilver = lerp(float3(0.95, 0.93, 0.94), float3(0.88, 0.82, 1.00), resMask);
+    float3 colGlow = lerp(uCrimson * 1.38 + float3(0.06, 0.04, 0.01), float3(0.62, 0.18, 1.42), resMask);
+    float3 colDeep = lerp(uCrimson * 0.48 + float3(0.02, 0.01, 0.005), float3(0.22, 0.04, 0.62), resMask);
     float3 baseVoidCrimson = uFallbackGrade > 0.5 ? float3(0.022, 0.012, 0.016) : float3(0.006, 0.004, 0.005);
     float3 baseVoidPurple = uFallbackGrade > 0.5 ? float3(0.020, 0.009, 0.036) : float3(0.005, 0.003, 0.010);
     float3 baseVoid = lerp(baseVoidCrimson, baseVoidPurple, resMask);
@@ -121,9 +119,9 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
 
     // 1) Razor-thin 1px inner photon ring hugging the exact shadow perimeter.
     float photonDist = abs(edgeDist - R * 0.006);
-    float photonCore = exp(-photonDist / (R * 0.0065)) * 1.45;
-    float photonHalo = exp(-photonDist / (R * 0.030)) * 0.22;
-    float photonWeight = lerp(0.45, 1.0, smoothstep(0.15, -0.35, d.y / R));
+    float photonCore = exp(-photonDist / (R * 0.0075)) * 1.95;
+    float photonHalo = exp(-photonDist / (R * 0.034)) * 0.34;
+    float photonWeight = lerp(0.50, 1.0, smoothstep(0.15, -0.35, d.y / R));
     hdr += (colCore * photonCore + colSilver * photonHalo) * photonWeight * outsideCore;
 
     // 2) Continuous Omega-curve upper lensed arch (smin of semicircle + horizontal disk).
@@ -138,22 +136,22 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float arcCoord = archAngle * 1.45 + (d.x / R) * 0.60;
 
     // Two-speed silky tangential light surges racing smoothly RIGHT -> LEFT along the arch.
-    float flowSlow = tex2D(uImage0, float2(arcCoord * 0.24 + t * 0.18, omegaSdf / R * 0.22)).r;
-    float flowFast = tex2D(uImage0, float2(arcCoord * 0.42 + t * 0.34, omegaSdf / R * 0.30 + 0.37)).r;
+    float flowSlow = tex2D(uImage0, float2(arcCoord * 0.65 + t * 0.36, omegaSdf / R * 0.45)).r;
+    float flowFast = tex2D(uImage0, float2(arcCoord * 1.15 + t * 0.68, omegaSdf / R * 0.60 + 0.37)).r;
     float surgeWave = pow(saturate(0.5 + 0.5 * sin(arcCoord * 2.6 + t * 2.20 + flowSlow * 1.6)), 3.0);
     float microStreak = pow(saturate(0.5 + 0.5 * sin(arcCoord * 5.8 + t * 3.80 + flowFast * 1.8)), 4.0);
 
     // Sleek razor-thin companion hairline hugging closely outside the main arch (zero radial wobble).
     float companionDist = abs(omegaSdf - R * 0.038);
-    float companionCore = exp(-companionDist / (R * 0.0075)) * (0.22 + 0.85 * flowFast + 0.75 * microStreak);
+    float companionCore = exp(-companionDist / (R * 0.0075)) * (0.28 + 0.90 * flowFast + 0.80 * microStreak);
 
-    // 3-lobe optical exponential bloom: sleek stark-white core framed by rich colored optical halo.
-    float coreMod = 0.74 + 0.42 * flowSlow + 0.68 * surgeWave;
-    float haloMod = 0.58 + 0.52 * flowFast + 0.62 * surgeWave;
-    float archCore = (exp(-omegaDist / (R * 0.013)) * 2.45 * coreMod + companionCore) * upperVis;
-    float archWhite = exp(-omegaDist / (R * 0.030)) * (0.30 + 0.48 * surgeWave + 0.30 * microStreak) * upperVis;
-    float archTight = exp(-omegaDist / (R * 0.072)) * 0.65 * haloMod * upperVis;
-    float archWide = exp(-omegaDist / (R * 0.25)) * (0.18 + 0.14 * flowSlow) * upperVis;
+    // 3-lobe optical exponential bloom: sleek stark-white core framed by lush colored optical halo.
+    float coreMod = 0.78 + 0.44 * flowSlow + 0.72 * surgeWave;
+    float haloMod = 0.62 + 0.55 * flowFast + 0.68 * surgeWave;
+    float archCore = (exp(-omegaDist / (R * 0.013)) * 2.65 * coreMod + companionCore) * upperVis;
+    float archWhite = exp(-omegaDist / (R * 0.032)) * (0.34 + 0.50 * surgeWave + 0.32 * microStreak) * upperVis;
+    float archTight = exp(-omegaDist / (R * 0.088)) * 0.78 * haloMod * upperVis;
+    float archWide = exp(-omegaDist / (R * 0.30)) * (0.28 + 0.18 * flowSlow) * upperVis;
 
     // Keep event horizon pitch-black; let soft bloom gently kiss the wide dark gap.
     float gapAtten = lerp(0.28, 1.0, smoothstep(R * 1.02, R * 1.24, dist));
@@ -178,17 +176,19 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float frontMask = smoothstep(-R * 0.05, R * 0.14, d.y);
     float diskVis = lerp(outsideCore, 1.0, frontMask);
 
-    float shearX = d.x / R * 0.17 - t * 0.068;
-    float shearY = d.y / R * 2.25;
-    float streakA = tex2D(uImage0, float2(shearX * 1.25, shearY + sin(d.x / R * 1.8) * 0.12)).r;
-    float streakB = tex2D(uImage0, float2(shearX * 2.35 - t * 0.085, shearY * 1.65 + 0.41)).r;
-    float darkLanes = lerp(0.18, 1.0, smoothstep(0.28, 0.66, streakB));
+    // High-frequency horizontal velocity streaks (prevents large blotchy clouds from NoiseSoft01).
+    float shearX = d.x / R * 0.38 - t * 0.14;
+    float shearY = d.y / R * 8.5;
+    float streakA = tex2D(uImage0, float2(shearX * 1.25, shearY + sin(d.x / R * 1.8) * 0.18)).r;
+    float streakB = tex2D(uImage0, float2(shearX * 2.40 - t * 0.18, shearY * 1.85 + 0.41)).r;
+    float fineThread = pow(saturate(0.5 + 0.5 * sin(d.y / R * 58.0 + streakA * 4.2)), 2.2);
+    float darkLanes = lerp(0.18, 1.0, smoothstep(0.24, 0.68, streakB));
 
     float diskYEnv = exp(-abs(d.y - R * 0.07) / (R * 0.24));
     float diskXEnv = smoothstep(R * 4.2, R * 0.9, abs(d.x));
     // Open up slightly beneath the center so the lower shadow & bottom crescent remain crisp.
     float beneathFade = 1.0 - 0.58 * smoothstep(R * 0.18, R * 0.65, d.y) * smoothstep(R * 1.4, 0.0, abs(d.x));
-    float wispySheet = diskYEnv * diskXEnv * beneathFade * (0.28 + 0.95 * streakA * streakA) * darkLanes * diskVis;
+    float wispySheet = diskYEnv * diskXEnv * beneathFade * (0.26 + 0.68 * streakA + 0.48 * fineThread) * darkLanes * diskVis;
 
     // Incandescent front-crossing band + fast foreground luminous streaks sweeping LEFT -> RIGHT.
     float frontBandY = exp(-abs(d.y - R * 0.01) / (R * 0.036));
@@ -196,26 +196,26 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float fastStreak = pow(saturate(0.5 + 0.5 * sin(d.x / R * 6.5 - t * 3.2 + streakA * 3.0)), 4.0)
                      * exp(-abs(d.y - R * 0.02) / (R * 0.025))
                      * smoothstep(R * 2.3, R * 0.2, abs(d.x)) * frontMask;
-    float frontCore = (frontBandY * frontBandX * (0.90 + 0.45 * streakA) + fastStreak * 0.85) * diskVis;
+    float frontCore = (frontBandY * frontBandX * (1.05 + 0.45 * streakA) + fastStreak * 0.95) * diskVis;
 
     // Luminous shoulder hotspots where the Omega fillets merge into the horizontal disk.
     float2 shL = d - float2(-R * 1.65, R * 0.01);
     float2 shR = d - float2( R * 1.65, R * 0.01);
     float shSpot = (exp(-length(shL * float2(0.55, 2.2)) / (R * 0.28))
-                  + exp(-length(shR * float2(0.55, 2.2)) / (R * 0.28))) * 1.15;
+                  + exp(-length(shR * float2(0.55, 2.2)) / (R * 0.28))) * 1.35;
 
-    // Balanced interwoven stark-white streaks + rich crimson/violet plasma lanes.
-    float whiteStream = smoothstep(0.54, 0.78, streakA);
-    float3 wispyCol = lerp(colDeep * 1.15 + colGlow * 0.55, colSilver * 0.95, whiteStream * 0.62);
-    float3 diskHdr = wispyCol * (wispySheet * 0.95)
-                   + lerp(colGlow, colSilver, 0.38) * (frontCore * 0.72 + shSpot * 0.60)
-                   + colCore * (frontCore * 1.45 + shSpot * 1.10 + fastStreak * 0.95);
+    // Balanced interwoven silky white threads + rich crimson/violet plasma lanes (no blotches).
+    float whiteStream = saturate(fineThread * 0.65 + smoothstep(0.52, 0.80, streakA) * 0.50);
+    float3 wispyCol = lerp(colDeep * 1.25 + colGlow * 0.65, colSilver * 1.05, whiteStream * 0.58);
+    float3 diskHdr = wispyCol * (wispySheet * 0.98)
+                   + lerp(colGlow, colSilver, 0.42) * (frontCore * 0.85 + shSpot * 0.70)
+                   + colCore * (frontCore * 1.85 + shSpot * 1.35 + fastStreak * 1.10);
 
     float diskOcclude = smoothstep(uDiskOcclusion.x * 2.4, uDiskOcclusion.y * 1.8, wispySheet + frontCore * 0.7) * frontMask;
     hdr = hdr * (1.0 - diskOcclude * 0.85) + diskHdr;
 
     // Soft ambient atmospheric haze radiating from disk & shoulders (pitch-black inside shadow).
-    float atmoHaze = exp(-length(float2(d.x * 0.42, d.y * 1.05)) / (R * 1.45)) * 0.22 * outsideCore;
+    float atmoHaze = exp(-length(float2(d.x * 0.42, d.y * 1.05)) / (R * 1.45)) * 0.34 * outsideCore;
     hdr += colDeep * atmoHaze;
 
     // Distant background spiral galaxy & dwarf nebula wisps (stars rendered via DomainStarSystem).
