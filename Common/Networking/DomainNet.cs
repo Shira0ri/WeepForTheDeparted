@@ -103,6 +103,8 @@ internal static partial class DomainNet
     {
         if (fields[slot] is not { } field || !Eligible(field))
             return false;
+        if (Main.netMode == NetmodeID.SinglePlayer && !field.IsPartial && field.Phase == 2)
+            return true;
         float radius = field.IsPartial ? field.WaveRadius : field.Radius;
         return radius > 16f
             && Vector2.DistanceSquared(position, field.AudienceOrigin(slot)) <= radius * radius;
