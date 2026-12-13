@@ -265,14 +265,30 @@ public class NaughtSlashVisual : WeepProjectile
         );
     }
 
+    public override bool? CanCutTiles() => !VisualOnly && Owner != null;
+
     public override void CutTiles()
     {
-        DelegateMethods.tilecut_0 = Terraria.Enums.TileCuttingContext.AttackProjectile;
+        if (VisualOnly || Owner == null)
+            return;
+
         NaughtSlashArcDef def = BuildArcDef();
+        CutSlashArc(Owner, Projectile.trap, Projectile.Center, in def);
+    }
+
+    private static void CutSlashArc(
+        Player owner,
+        bool isTrap,
+        Vector2 center,
+        in NaughtSlashArcDef def
+    )
+    {
+        DelegateMethods.tilecut_0 = Terraria.Enums.TileCuttingContext.AttackProjectile;
+        DelegateMethods.tileCutIgnore = owner.GetTileCutIgnorance(false, isTrap);
         for (int k = 0; k < 12; k++)
         {
-            Vector2 tip = NaughtSlashArcRenderer.StaticPointAt(in def, Projectile.Center, k / 11f);
-            Utils.PlotTileLine(Projectile.Center, tip, 36f, DelegateMethods.CutTiles);
+            Vector2 tip = NaughtSlashArcRenderer.StaticPointAt(in def, center, k / 11f);
+            Utils.PlotTileLine(center, tip, 36f, DelegateMethods.CutTiles);
         }
     }
 

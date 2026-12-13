@@ -205,6 +205,54 @@ public partial class NaughtHeldSwing : WeepProjectile
         return false;
     }
 
+    public override bool? CanCutTiles()
+    {
+        if (Owner == null)
+            return false;
+
+        for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
+        {
+            ActiveSlash a = ActiveSlashes[i];
+            float lt = ComboAge - a.BirthAge;
+            if (lt >= a.Def.DamageStart && lt <= a.Def.DamageEnd)
+                return true;
+        }
+        return false;
+    }
+
+    public override void CutTiles()
+    {
+        if (Owner == null)
+            return;
+
+        for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
+        {
+            ActiveSlash a = ActiveSlashes[i];
+            float lt = ComboAge - a.BirthAge;
+            if (lt < a.Def.DamageStart || lt > a.Def.DamageEnd)
+                continue;
+
+            CutSlashArc(Owner, Projectile.trap, Owner.MountedCenter, CenterOf(Owner, a), in a.Def);
+        }
+    }
+
+    private static void CutSlashArc(
+        Player owner,
+        bool isTrap,
+        Vector2 rayOrigin,
+        Vector2 arcCenter,
+        in NaughtSlashArcDef def
+    )
+    {
+        DelegateMethods.tilecut_0 = Terraria.Enums.TileCuttingContext.AttackProjectile;
+        DelegateMethods.tileCutIgnore = owner.GetTileCutIgnorance(false, isTrap);
+        for (int k = 0; k < 12; k++)
+        {
+            Vector2 tip = NaughtSlashArcRenderer.StaticPointAt(in def, arcCenter, k / 11f);
+            Utils.PlotTileLine(rayOrigin, tip, 36f, DelegateMethods.CutTiles);
+        }
+    }
+
     public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers)
     {
         if (Owner == null)
