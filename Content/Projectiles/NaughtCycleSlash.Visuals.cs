@@ -73,7 +73,7 @@ public partial class NaughtCycleSlash
         scope.DomainRed = domainRed;
 
         // 1. Ult-style straight cleave seam held as a razor lattice until Cross-Rift snaps it
-        DrawCollectorCleaveSeam(ref scope, wStart);
+        DrawCollectorCleaveSeam(ref scope);
 
         if (!IsFinalLunge && timer <= travelTicks && (wEnd - wStart).LengthSquared() >= 16f)
             DrawCollectorSpeedRibbon(ref scope, wStart, wEnd);
@@ -105,7 +105,7 @@ public partial class NaughtCycleSlash
         );
     }
 
-    private void DrawCollectorCleaveSeam(ref OctoboltVfxRenderer.PassScope scope, Vector2 wStart)
+    private void DrawCollectorCleaveSeam(ref OctoboltVfxRenderer.PassScope scope)
     {
         float ageTicks = MathF.Max(0f, timer - 1f);
         int remaining = lingerDuration - timer;
@@ -117,10 +117,8 @@ public partial class NaughtCycleSlash
                     1f
                 )
                 : 1f;
-        var cutCenter = Vector2.Lerp(anchorWorld, wStart, 0.22f);
-
         scope.DrawCleaveSeam(
-            cutCenter,
+            anchorWorld,
             SeamAngle,
             WeepOctoboltTuning.CollectorTargetCutHalfLen,
             WeepOctoboltTuning.CollectorTargetCutHalfWidth,
