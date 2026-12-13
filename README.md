@@ -11,9 +11,7 @@ The following mods were used as references for some of the VFXs:
 - **Calamity Overhaul** (and **InnoVault**)
 - **Calamity Mod**
 - **Luminance**
-- **Mirror Wakizashi**
 - **WeaponOut Lite**
-- **ImprovedCrits**
 
 ## License
 
