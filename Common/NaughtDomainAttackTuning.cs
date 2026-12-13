@@ -12,11 +12,19 @@ internal static class NaughtDomainAttackTuning
     public static readonly Color WhiteHot = new(255, 242, 235);
     public static readonly Color Crimson = new(255, 26, 55);
     public const float SaturationGain = 2f;
-    public const int FinaleVisualTicks = 30;
-    public const float FinaleBeamHalfWidth = 16f;
-    public const float FinaleGlintScale = 0.38f;
-    public const int FinaleSparkCount = 24;
-    public const int FinaleSparkLifetime = 24;
+    public const int FinaleVisualTicks = 38;
+    public const float FinaleSingularityQuadScale = 1.18f;
+    public const float FinaleSingularityCoreNormRadius = 0.175f;
+    public const float FinaleSingularityPopTicks = 3f;
+    public const float FinaleSingularityPopMinScale = 0.72f;
+    public const float FinaleSingularityHoldTicks = 12f;
+    public const float FinaleSingularityCollapsePower = 1.45f;
+    public const float FinaleSingularityCollapseFloor = 0.04f;
+    public const float FinaleSingularityAlphaPower = 1.55f;
+    public const float FinaleSingularityAccretionDecay = 1.65f;
+    public const float FinaleSingularityAccretionPower = 1.6f;
+    public const int FinaleSparkCount = 30;
+    public const int FinaleSparkLifetime = 28;
     public const float FinaleSparkMinSpeed = 6f;
     public const float FinaleSparkMaxSpeed = 15.5f;
 }

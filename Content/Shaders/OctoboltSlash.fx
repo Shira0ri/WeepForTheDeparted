@@ -1,9 +1,10 @@
 // ============================================================================
 // OctoboltSlash.fx
 // Crisp anime ink-and-razor cel-shaded shaders for Acheron Octobolt Flash RMB:
-//   - StarGlintTech   (F31-F33, F57+): Tilted razor 4-point cross-star glint
-//   - RazorBeamTech   (F36-F37, F57-F67, lightning): Cel-stepped razor cut beam
-//   - CrescentArcTech (F38-F43, F61-F62): Cel-shaded crescent & tilted 3D oval
+//   - StarGlintTech          (F31-F33, F57+): Tilted razor 4-point cross-star glint
+//   - RazorBeamTech          (F36-F37, F57-F67, lightning): Cel-stepped razor cut beam
+//   - CrescentArcTech        (F38-F43, F61-F62): Cel-shaded crescent & tilted 3D oval
+//   - DomainSingularityTech  (Domain RMB finale): Void core + photon ring + tilted accretion flare + dual shockwave rings
 //
 // 100% branchless ps_3_0 / vs_3_0 (FNA3D / MojoShader safe).
 // Premultiplied alpha output for BlendState.AlphaBlend.
@@ -215,6 +216,97 @@ float4 CrescentArcPS(PSInput input) : COLOR0
     return float4(rgb * alpha, alpha);
 }
 
+// ----------------------------------------------------------------------------
+// DomainSingularityTech: Nihility Domain Octobolt RMB Crimson Singularity
+//   - uProgress : 0..1 burst lifetime
+//   - uAngle    : +atan2(DiskShape.Y, DiskShape.X) (~+8.02 deg CW, matching BlackHoleSky.fx)
+//   - uThick    : normalized void core radius in [-1, 1] quad space
+//   - uOpacity  : void core & halo opacity (holds solid, then fades during collapse)
+//   - uFlash    : accretion flare boost (1 at impact -> 0 decay)
+//   Premultiplied alpha output: solid #000000 void core masks additive/world behind it.
+// ----------------------------------------------------------------------------
+float4 DomainSingularityPS(PSInput input) : COLOR0
+{
+    float2 p = (input.TexCoords - 0.5) * 2.0;
+    float r = length(p);
+    float edgeGuard = 1.0 - smoothstep(0.92, 1.0, r);
+
+    // Seamless polar noise for subtle turbulent plasma on the halo & shockwave rings
+    float2 dir = p / max(r, 1e-4);
+    float n1 = tex2D(noiseSamp, dir * 0.26 + 0.5 + float2(r * 0.32 - uTime * 0.18 + uSeed, uTime * 0.08)).r;
+    float n2 = tex2D(noiseSamp, float2(-dir.y, dir.x) * 0.22 + 0.5 - float2(r * 0.25 + uTime * 0.14, uSeed)).r;
+    float noise = lerp(n1, n2, 0.5);
+
+    float coreR = max(uThick, 0.001);
+    float coreVis = smoothstep(0.006, 0.028, uThick) * saturate(uOpacity);
+
+    // 1) Primary blazing crimson-white shockwave ring expanding from coreR -> 0.90
+    float ease1 = 1.0 - pow(saturate(1.0 - uProgress), 3.3);
+    float ringR1 = lerp(max(coreR, 0.14), 0.90, ease1);
+    float ringFade1 = pow(saturate(1.0 - uProgress), 1.4);
+    float dRing1 = r - ringR1;
+    float wCrimson1 = lerp(0.056, 0.018, uProgress);
+    float wWhite1 = lerp(0.013, 0.0055, uProgress);
+    float ringCrimson1 = exp(-(dRing1 * dRing1) / (wCrimson1 * wCrimson1)) * (0.78 + 0.38 * noise) * ringFade1;
+    float ringWhite1 = exp(-(dRing1 * dRing1) / (wWhite1 * wWhite1)) * ringFade1;
+
+    // 2) Delayed trailing crimson echo ring
+    float p2 = saturate((uProgress - 0.06) / 0.94);
+    float ease2 = 1.0 - pow(1.0 - p2, 3.0);
+    float ringR2 = lerp(max(coreR, 0.12), 0.68, ease2);
+    float ringFade2 = pow(1.0 - p2, 1.55) * smoothstep(0.06, 0.13, uProgress);
+    float dRing2 = r - ringR2;
+    float wEcho = lerp(0.022, 0.009, p2);
+    float ringEcho = exp(-(dRing2 * dRing2) / (wEcho * wEcho)) * ringFade2 * 0.68;
+
+    float3 ringsRgb = uColBright * (ringCrimson1 * 0.96 + ringEcho * 0.85)
+                    + uColDeep * (ringCrimson1 * 0.35 + ringEcho * 0.25)
+                    + uColHot * (ringWhite1 * 1.15);
+    float ringsAlpha = saturate(ringCrimson1 * 0.92 + ringWhite1 * 0.96 + ringEcho * 0.60);
+
+    // 3) Outer crimson gravitational halo surrounding the void core
+    float outDist = max(0.0, r - coreR);
+    float haloTight = exp(-outDist / max(coreR * 0.42, 0.02)) * (0.82 + 0.32 * noise);
+    float haloWide = exp(-outDist / max(coreR * 1.25, 0.05)) * (0.70 + 0.35 * noise);
+    float3 haloRgb = (uColBright * (haloTight * 0.95) + uColDeep * (haloWide * 0.85)) * coreVis;
+    float haloAlpha = saturate((haloTight * 0.82 + haloWide * 0.38) * coreVis);
+
+    // Combine background rings + gravitational halo
+    float3 bgRgb = ringsRgb + haloRgb;
+    float bgAlpha = saturate(max(ringsAlpha, haloAlpha));
+
+    // 4) Solid pitch-black void core (masks world + shockwave center behind it)
+    float voidMask = (1.0 - smoothstep(coreR - 0.012, coreR + 0.004, r)) * coreVis;
+    float3 colRgb = bgRgb * (1.0 - voidMask);
+    float colAlpha = saturate(bgAlpha * (1.0 - voidMask) + voidMask);
+
+    // 5) Razor-sharp white-hot photon ring right on the event horizon (r == coreR)
+    float dPhoton = r - coreR;
+    float photonW = 0.011 + 0.004 * uFlash;
+    float photonRing = exp(-(dPhoton * dPhoton) / (photonW * photonW)) * coreVis;
+    colRgb += uColHot * (photonRing * 1.20) + uColBright * (photonRing * 0.35);
+    colAlpha = saturate(max(colAlpha, photonRing * 0.96));
+
+    // 6) Tilted accretion flare streak crossing IN FRONT of the black void core
+    //    Exact BlackHoleSky.fx rotation: d.y == 0 slopes downward left-to-right at +8.02 deg.
+    float c = cos(uAngle);
+    float s = sin(uAngle);
+    float2 d = float2(p.x * c + p.y * s, -p.x * s + p.y * c);
+    float diskLen = max(coreR * (3.6 + 2.6 * uFlash), 0.02);
+    float xFrac = saturate(abs(d.x) / diskLen);
+    float xTaper = pow(saturate(1.0 - xFrac), 1.35) * (1.0 - smoothstep(0.86, 1.0, xFrac));
+    float yOuterW = max(0.004, (0.022 + 0.032 * uFlash) * (0.18 + 0.82 * xTaper));
+    float yCoreW = max(0.002, yOuterW * 0.34);
+    float diskOuter = exp(-(d.y * d.y) / (yOuterW * yOuterW)) * xTaper * coreVis;
+    float diskCore = exp(-(d.y * d.y) / (yCoreW * yCoreW)) * xTaper * coreVis;
+
+    colRgb += uColBright * (diskOuter * 1.05) + uColHot * (diskCore * 1.30);
+    colAlpha = saturate(max(colAlpha, max(diskOuter * 0.88, diskCore * 0.98)));
+
+    float finalAlpha = saturate(colAlpha * edgeGuard * input.Color.a);
+    return float4(colRgb * edgeGuard * input.Color.a, finalAlpha);
+}
+
 technique StarGlintTech
 {
     pass P0
@@ -239,5 +331,14 @@ technique CrescentArcTech
     {
         VertexShader = compile vs_3_0 VertexShaderFunction();
         PixelShader = compile ps_3_0 CrescentArcPS();
+    }
+}
+
+technique DomainSingularityTech
+{
+    pass P0
+    {
+        VertexShader = compile vs_3_0 VertexShaderFunction();
+        PixelShader = compile ps_3_0 DomainSingularityPS();
     }
 }

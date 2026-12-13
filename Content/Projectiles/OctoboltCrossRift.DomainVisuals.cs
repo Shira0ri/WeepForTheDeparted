@@ -22,57 +22,58 @@ public partial class OctoboltCrossRift
     private void DrawDomainFinale(ref OctoboltVfxRenderer.PassScope scope)
     {
         scope.DomainRed = true;
-        float progress = MathHelper.Clamp(
-            (timer - 1f) / (NaughtDomainAttackTuning.FinaleVisualTicks - 1f),
-            0f,
-            1f
-        );
-        float opacity = 1f - progress;
-        float flash = MathHelper.Clamp(
-            1f - (timer - 1f) / WeepOctoboltTuning.RiftImpactTicks,
-            0f,
-            1f
-        );
-        DrawDomainCrossArm(
-            ref scope,
-            WeepOctoboltTuning.RiftPrimaryArmAngle,
-            progress,
-            flash,
-            opacity
-        );
-        DrawDomainCrossArm(
-            ref scope,
-            WeepOctoboltTuning.RiftSecondaryArmAngle,
-            progress,
-            flash,
-            opacity
-        );
-        scope.DrawStarGlint(
-            Projectile.Center,
-            VisualHalfSize * NaughtDomainAttackTuning.FinaleGlintScale,
-            tiltAngle,
-            progress,
-            opacity,
-            seed
-        );
-    }
+        float age = MathF.Max(0f, timer - 1f);
+        float total = NaughtDomainAttackTuning.FinaleVisualTicks - 1f;
+        float progress = MathHelper.Clamp(age / total, 0f, 1f);
 
-    private void DrawDomainCrossArm(
-        ref OctoboltVfxRenderer.PassScope scope,
-        float angle,
-        float progress,
-        float flash,
-        float opacity
-    )
-    {
-        Vector2 axis = (angle + tiltAngle).ToRotationVector2() * VisualHalfSize;
-        scope.DrawRazorBeam(
-            Projectile.Center - axis,
-            Projectile.Center + axis,
-            NaughtDomainAttackTuning.FinaleBeamHalfWidth,
+        float popT = MathHelper.Clamp(
+            age / NaughtDomainAttackTuning.FinaleSingularityPopTicks,
+            0f,
+            1f
+        );
+        float popScale = MathHelper.Lerp(
+            NaughtDomainAttackTuning.FinaleSingularityPopMinScale,
+            1f,
+            popT
+        );
+
+        float holdTicks = NaughtDomainAttackTuning.FinaleSingularityHoldTicks;
+        float collapseP =
+            age <= holdTicks
+                ? 0f
+                : MathHelper.Clamp((age - holdTicks) / (total - holdTicks), 0f, 1f);
+        float collapseScale =
+            1f
+            - MathF.Pow(collapseP, NaughtDomainAttackTuning.FinaleSingularityCollapsePower)
+                * (1f - NaughtDomainAttackTuning.FinaleSingularityCollapseFloor);
+        float coreNormRadius =
+            NaughtDomainAttackTuning.FinaleSingularityCoreNormRadius * popScale * collapseScale;
+        float coreAlpha =
+            1f - MathF.Pow(collapseP, NaughtDomainAttackTuning.FinaleSingularityAlphaPower);
+        float accretionBoost = MathF.Pow(
+            1f
+                - MathHelper.Clamp(
+                    progress * NaughtDomainAttackTuning.FinaleSingularityAccretionDecay,
+                    0f,
+                    1f
+                ),
+            NaughtDomainAttackTuning.FinaleSingularityAccretionPower
+        );
+
+        // Exact +8.02 deg downward-right tilt matching BlackHoleSky.fx (d.y == 0 in +Y-down space).
+        float domainTilt = MathF.Atan2(
+            NihilityDomainVisualTuning.DiskShape.Y,
+            NihilityDomainVisualTuning.DiskShape.X
+        );
+
+        scope.DrawDomainSingularity(
+            Projectile.Center,
+            VisualHalfSize * NaughtDomainAttackTuning.FinaleSingularityQuadScale,
+            domainTilt,
             progress,
-            flash,
-            opacity,
+            coreNormRadius,
+            accretionBoost,
+            coreAlpha,
             seed
         );
     }

@@ -146,6 +146,40 @@ internal static partial class OctoboltVfxRenderer
             DrawCenteredQuad(device, fx, worldCenter, halfSize);
         }
 
+        public void DrawDomainSingularity(
+            Vector2 worldCenter,
+            float halfSize,
+            float angle,
+            float progress,
+            float coreNormRadius,
+            float accretionBoost,
+            float coreAlpha,
+            float seed
+        )
+        {
+            Effect? fx = ShaderLoader.OctoboltSlashShader;
+            Texture2D? noise = GetRiftNoiseTexture();
+            if (!IsValid || device == null || fx == null || noise == null || halfSize <= 2f)
+                return;
+
+            device.BlendState = BlendState.AlphaBlend;
+            SetSlashCommon(
+                fx,
+                noise,
+                progress,
+                accretionBoost,
+                coreAlpha,
+                seed,
+                angle,
+                0f,
+                coreNormRadius,
+                1f,
+                1f
+            );
+            fx.CurrentTechnique = fx.Techniques["DomainSingularityTech"];
+            DrawCenteredQuad(device, fx, worldCenter, halfSize);
+        }
+
         public void DrawImpactVignette(float opacity)
         {
             Effect? fx = ShaderLoader.OctoboltRiftShader;
