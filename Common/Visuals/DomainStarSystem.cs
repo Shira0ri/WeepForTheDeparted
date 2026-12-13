@@ -96,7 +96,7 @@ public static partial class DomainStarSystem
         {
             // Bias towards the left side and top corners where the black hole isn't occupying
             float x = (float)rng.NextDouble();
-            float y = (float)(rng.NextDouble() * 0.50); // Deep sky above water
+            float y = (float)(rng.NextDouble() * HorizonY); // Deep sky above water
             if (rng.NextDouble() < 0.65)
             {
                 x = (float)(rng.NextDouble() * 0.55); // Left half of screen

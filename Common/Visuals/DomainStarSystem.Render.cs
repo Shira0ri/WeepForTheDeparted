@@ -118,10 +118,10 @@ public static partial class DomainStarSystem
         )
             return false;
 
-        // Skip stars inside the black hole event horizon (0.32 normalized radius)
+        // Skip stars inside the black hole event horizon
         Vector2 delta = star.Position - BlackHoleCenter;
         delta.X *= aspect;
-        if (delta.Length() < 0.325f)
+        if (delta.Length() < NihilityDomainVisualTuning.HorizonShape.X - 0.005f)
             return false;
 
         float starRippleMul = 1f;

@@ -3,6 +3,7 @@ sampler2D uImage0 : register(s0);
 float uTime;
 float2 uResolution;
 float2 uCenter;
+float uHorizonY;
 float uOpacity;
 float2 uRippleCenter;
 float uRippleRadius;
@@ -18,25 +19,11 @@ float2 uResWaveCenter;
 float uResWaveRadius;
 float uResWaveActive;
 
-// Authored shape/palette values are supplied by NihilityDomainVisualTuning.
+// Authored shape/palette values supplied by NihilityDomainVisualTuning.
 float4 uHorizonShape;
-float4 uRingGlow;
-float4 uOuterRing;
-// Radial striation frequency, inner/outer added radiance, ridge exponent.
-float4 uRingDetail;
-// Angular drift, directional-noise scale, phase bend, moving highlight strength.
-float4 uRingMotion;
 float4 uDiskShape;
-// Angular speed (radians per shader-time unit), radial shear exponent,
-// minimum relative orbital radius, and continuous directional-noise scale.
-float4 uDiskOrbit;
-// Filament radial frequency, noise-phase bend, ridge exponent, added radiance.
-float4 uDiskPlasma;
-// Material transition half-width, white-hot filament contribution.
-float2 uDiskMaterial;
 float3 uCrimson;
 float uAccentShare;
-float uDiskRedShare;
 float2 uDiskOcclusion;
 // Mirror compression, depth fade rate, added highlight radiance, ridge exponent.
 float4 uWaterSurface;
@@ -45,23 +32,40 @@ float3 uWaterUndulation;
 // Fine-wave frequency, angular speed, UV amplitude per depth, lateral phase scale.
 float4 uWaterRipple;
 
+// Polynomial smooth-min for seamless concave shoulder fillets on the Omega-arch.
+float SMin(float a, float b, float k)
+{
+    float h = saturate(0.5 + 0.5 * (b - a) / k);
+    return lerp(b, a, h) - k * h * (1.0 - h);
+}
+
+// ACES-inspired filmic curve: preserves deep saturated crimson/violet mid-tones
+// while rolling high HDR cores (>1.2) cleanly to incandescent white without pink mud.
+float3 HdrToDisplay(float3 hdr)
+{
+    float3 a = hdr * (hdr + 0.0245786) - 0.000090537;
+    float3 b = hdr * (0.983729 * hdr + 0.4329510) + 0.238081;
+    return saturate(a / b);
+}
+
 float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
-    // Reflection line is directly at the middle (equator) of the black hole!
-    float horizonY = uCenter.y;
+    // Real-time seconds (NihilityDomainRender supplies Main.timeForVisualEffects * 0.05 = 3.0/sec).
+    float t = uTime * 0.3333;
+
+    // Waterline sits below the lifted 360-degree black hole so both the sweeping tilted
+    // accretion disk and the delicate lower crescent reflect cleanly in the obsidian floor.
+    float horizonY = uHorizonY;
     float2 uv = coords;
     bool isReflection = uv.y > horizonY;
 
     // Both wave scales vanish at the horizon, keeping the mirrored image joined.
-    // Slow, broad displacement carries the heavy water; fine waves bend across x
-    // instead of producing mechanically straight, full-width scanlines.
     float waterDepth = max(coords.y - horizonY, 0.0);
     float waterFade = saturate(waterDepth * uWaterSurface.y);
     float broadPhase = waterDepth * uWaterUndulation.x - uTime * uWaterUndulation.y;
     float finePhase = waterDepth * uWaterRipple.x - uTime * uWaterRipple.y
                     + sin(coords.x * uWaterRipple.w + uTime * uWaterUndulation.y);
-    // Evaluate derivatives outside the reflection branch. Fade only new detail
-    // when its wavelength is unresolved; never fade the underlying reflection.
+    // Evaluate derivatives outside the reflection branch for ps_3_0 / MojoShader safety.
     float fineResolved = 1.0 - smoothstep(1.0, 3.0, fwidth(finePhase));
     float fineWave = sin(finePhase) * fineResolved;
     float waterRidge = pow(saturate(0.5 + 0.5 * fineWave), uWaterSurface.w)
@@ -73,136 +77,21 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
                            + fineWave * uWaterRipple.z * waterFade);
     }
 
-    // Aspect-correct vector from black hole center
+    // Aspect-correct vector from the lifted black hole center.
     float aspect = uResolution.x / uResolution.y;
     float2 delta = uv - uCenter;
     delta.x *= aspect;
 
     float dist = length(delta);
-    float2 direction = delta / max(dist, 0.0001);
+    float R = uHorizonShape.x;
 
-    // Balanced black hole with subtle upward lensing flare
-    float radius = uHorizonShape.x;
-    float edgeDist = dist - radius;
-    float outsideCore = smoothstep(0.0, 0.006, edgeDist);
+    // Subtle ~7.5-8 deg counterclockwise disk tilt (slopes gently upward left-to-right).
+    float2 d = float2(delta.x * uDiskShape.x + delta.y * uDiskShape.y,
+                     -delta.x * uDiskShape.y + delta.y * uDiskShape.x);
 
-    // Upward gravitational lensing flare (lensing halo looping over the top, delta.y < 0)
-    float upFactor = saturate(-delta.y / (dist + 0.0001));
-    float topFlare = upFactor * upFactor * uHorizonShape.w;
-
-    // Dynamic noise texture along the photon ring
-    // Cartesian directional noise avoids the polar texture seam at the left rim.
-    float2 polarUV = direction * 0.38 + float2(uTime * 0.032, dist * 1.55 - uTime * 0.060);
-    float noise = tex2D(uImage0, polarUV).r;
-
-    // Intense, crisp white photon ring around the entire horizon
-    float ringSharpness = uHorizonShape.y - topFlare * 12.0;
-    float innerRim = exp(-max(edgeDist, 0.0) * ringSharpness) * (uRingGlow.x + topFlare * uRingGlow.y);
-
-    // Soft atmospheric bloom
-    float wideBloom = exp(-max(edgeDist, 0.0) * uHorizonShape.z) * (uRingGlow.z + 0.24 * noise + topFlare * 0.36);
-
-    // Secondary gravitational lensing outer ring
-    float outerDist = dist - (radius + uOuterRing.x + topFlare * uOuterRing.y);
-    float outerRing = exp(-(outerDist * outerDist) / uOuterRing.z) * (uRingGlow.w + topFlare * uOuterRing.w);
-
-    // Fine detail rides inside the ORIGINAL ring envelopes. Only add radiance:
-    // no narrowing, dimming, displaced edges, or changes to the broad bloom.
-    // Rotated Cartesian direction carries highlights around both arcs without
-    // a polar-coordinate seam or synchronized whole-ring brightness pulsing.
-    float ringSin = sin(uTime * uRingMotion.x);
-    float ringCos = cos(uTime * uRingMotion.x);
-    float2 ringFlowUV = float2(direction.x * ringCos - direction.y * ringSin,
-                              direction.x * ringSin + direction.y * ringCos) * uRingMotion.y;
-    ringFlowUV += float2(dist * 1.55, 0.0);
-    float ringFlow = tex2D(uImage0, ringFlowUV).r;
-    float innerPhase = edgeDist * uRingDetail.x + ringFlow * uRingMotion.z;
-    float outerPhase = outerDist * uRingDetail.x - ringFlow * uRingMotion.z;
-    float innerStriation = pow(saturate(0.5 + 0.5 * sin(innerPhase)), uRingDetail.w);
-    float outerStriation = pow(saturate(0.5 + 0.5 * sin(outerPhase)), uRingDetail.w);
-    // Suppress only unresolved new detail, never the underlying ring light.
-    innerStriation *= 1.0 - smoothstep(1.0, 3.0, fwidth(innerPhase));
-    outerStriation *= 1.0 - smoothstep(1.0, 3.0, fwidth(outerPhase));
-    float movingHighlight = ringFlow * ringFlow * uRingMotion.w;
-    innerRim *= 1.0 + innerStriation * uRingDetail.y + movingHighlight;
-    outerRing *= 1.0 + outerStriation * uRingDetail.z + movingHighlight;
-
-    // Lensed accretion disk arc looping around the equator
-    float2 disk = float2(delta.x * uDiskShape.x + delta.y * uDiskShape.y,
-                         -delta.x * uDiskShape.y + delta.y * uDiskShape.x);
-    float2 diskPlane = float2(disk.x, disk.y * uDiskShape.z);
-    float diskDist = length(diskPlane);
-    // Advect material around elliptical orbits, with faster inner lanes. Using
-    // Cartesian direction avoids the wrap seam of an atan2-based flow texture.
-    float relativeRadius = max(diskDist / max(radius * 1.42, 0.0001), uDiskOrbit.z);
-    float orbitPhase = uTime * uDiskOrbit.x * pow(relativeRadius, -uDiskOrbit.y);
-    float2 orbit = diskPlane / max(diskDist, 0.0001);
-    float orbitSin = sin(orbitPhase);
-    float orbitCos = cos(orbitPhase);
-    float2 flowUV = float2(orbit.x * orbitCos - orbit.y * orbitSin,
-                          orbit.x * orbitSin + orbit.y * orbitCos) * uDiskOrbit.w;
-    flowUV += float2(diskDist * 2.35, 0.0);
-    float swirl = tex2D(uImage0, flowUV).r;
-    // Fine luminous ridges sit INSIDE the original broad disk/glare envelopes.
-    // Fade unresolved detail instead of letting compressed far-side lanes alias.
-    float plasmaPhase = diskDist * uDiskPlasma.x + swirl * uDiskPlasma.y;
-    float filament = pow(saturate(0.5 + 0.5 * sin(plasmaPhase)), uDiskPlasma.z);
-    filament *= 1.0 - smoothstep(1.0, 3.0, fwidth(plasmaPhase));
-    float plasmaGain = 1.0 + filament * uDiskPlasma.w;
-    // Back bands disappear behind the void; the tilted near side crosses in front.
-    float frontMask = saturate((disk.y + 0.015) * 22.0);
-    float diskVisibility = lerp(outsideCore, 1.0, frontMask * uDiskShape.w);
-    float accretionArc = (exp(-abs(diskDist - radius * 1.42) * 19.0) * (0.54 + 0.66 * swirl)
-                        + exp(-abs(diskDist - radius * 1.88) * 13.5) * (0.28 + 0.42 * noise) * 0.62) * diskVisibility;
-    float glareX = abs(disk.x) / max(radius * 2.95, 0.001);
-    float glare = exp(-abs(disk.y) * 64.8) * saturate((1.02 - glareX) * 2.15) * diskVisibility;
-    // Add detail without narrowing, dimming, or replacing either existing band
-    // or the equatorial glare. Their tilt, visibility and occlusion stay intact.
-    accretionArc *= plasmaGain;
-    glare *= plasmaGain;
-    float diskLight = accretionArc + glare;
-    // Interweave crimson material with white-hot ridges using the SAME advected
-    // density field. At half share, distinguish red/white streams rather than
-    // tinting every pixel pink. The share endpoints remain all-white/all-crimson.
-    float redFlow = smoothstep(0.5 - uDiskMaterial.x, 0.5 + uDiskMaterial.x, swirl);
-    redFlow *= 1.0 - filament * uDiskMaterial.y;
-    float redMix = saturate(uDiskRedShare) * 2.0;
-    float redDisk = diskLight * lerp(redFlow * saturate(redMix), 1.0, saturate(redMix - 1.0));
-    float diskCoverage = smoothstep(uDiskOcclusion.x, uDiskOcclusion.y, diskLight);
-    float blackHoleGlow = (innerRim + wideBloom + outerRing) * outsideCore;
-
-    // Background Spiral Galaxy dust wisps
-    float2 gDelta = uv - float2(0.28, 0.28);
-    gDelta.x *= aspect;
-    float gDist = length(gDelta);
-    float galaxy = exp(-gDist * 3.2) * 0.14 * outsideCore;
-
-    // Secondary distant dwarf nebula
-    float2 nDelta = uv - float2(0.85, 0.20);
-    nDelta.x *= aspect;
-    float nDist = length(nDelta);
-    float nebula = exp(-nDist * 4.5) * 0.08 * outsideCore;
-
-    // Composite total background lighting (stars are rendered persistently via DomainStarSystem to eliminate grid popping)
-    float totalLight = blackHoleGlow + galaxy + nebula;
-    float horizonSeam = isReflection ? exp(-abs(coords.y - horizonY) * 70.0) * 0.40 : 0.0;
-
-    // Dark reflective water floor adjustments
-    if (isReflection)
-    {
-        totalLight *= 0.60;
-        totalLight += horizonSeam;
-    }
-
-    float3 baseVoid = uFallbackGrade > 0.5 ? float3(0.040, 0.028, 0.037) : float3(0.012, 0.012, 0.016);
-    // Resolve the distant sky and photon-ring layers before the foreground disk.
-    float reflectionDim = isReflection ? 0.60 : 1.0;
-    float accentLight = nebula * uAccentShare * reflectionDim;
-    float whiteLight = max(totalLight - accentLight, 0.0);
-    float3 finalColor = baseVoid * outsideCore
-                      + float3(whiteLight, whiteLight, whiteLight)
-                      + uCrimson * accentLight;
-    finalColor = saturate(finalColor);
+    // Pure black event horizon shadow.
+    float edgeDist = dist - R;
+    float outsideCore = smoothstep(-0.001, 0.0035, edgeDist);
 
     // Temporary Purple Domain Resonance (Cross-Rift active inside Domain)
     float resMask = isReflection ? uPurpleResonance : 0.0;
@@ -218,64 +107,152 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         resMask = saturate(resMask * resEdge * resZeroFade);
     }
 
-    // Pure recolor of existing Domain features into Octobolt violet-lavender (no added smoke/clouds)
-    float3 colDeep   = float3(0.36, 0.06, 0.88);
-    float3 colBright = float3(0.90, 0.28, 1.72);
-    float3 colHot    = float3(1.22, 1.04, 1.42);
-    float3 purpleBase = uFallbackGrade > 0.5 ? float3(0.032, 0.014, 0.056) : float3(0.012, 0.005, 0.024);
+    // Linear HDR palette: bold stark-white cores framed by rich crimson optical bloom
+    // (or Octobolt electric-violet when resonance is active).
+    float3 colCore = float3(1.00, 0.995, 0.99);
+    float3 colSilver = lerp(float3(0.95, 0.94, 0.95), float3(0.88, 0.82, 1.00), resMask);
+    float3 colGlow = lerp(uCrimson * 1.30, float3(0.58, 0.16, 1.38), resMask);
+    float3 colDeep = lerp(uCrimson * 0.44, float3(0.19, 0.03, 0.56), resMask);
+    float3 baseVoidCrimson = uFallbackGrade > 0.5 ? float3(0.022, 0.012, 0.016) : float3(0.006, 0.004, 0.005);
+    float3 baseVoidPurple = uFallbackGrade > 0.5 ? float3(0.020, 0.009, 0.036) : float3(0.005, 0.003, 0.010);
+    float3 baseVoid = lerp(baseVoidCrimson, baseVoidPurple, resMask);
 
-    float3 purpleSky = purpleBase
-                     + colDeep * (wideBloom * 0.72 + (galaxy + nebula) * 1.15)
-                     + colBright * (wideBloom * 0.42 + outerRing * 0.92)
-                     + colHot * (innerRim * 1.00 + outerRing * 0.28);
+    float3 hdr = baseVoid * outsideCore;
 
+    // 1) Razor-thin 1px inner photon ring hugging the exact shadow perimeter.
+    float photonDist = abs(edgeDist - R * 0.006);
+    float photonCore = exp(-photonDist / (R * 0.0065)) * 1.45;
+    float photonHalo = exp(-photonDist / (R * 0.030)) * 0.22;
+    float photonWeight = lerp(0.45, 1.0, smoothstep(0.15, -0.35, d.y / R));
+    hdr += (colCore * photonCore + colSilver * photonHalo) * photonWeight * outsideCore;
+
+    // 2) Continuous Omega-curve upper lensed arch (smin of semicircle + horizontal disk).
+    //    Back half of disk bent over the top: flows RIGHT -> LEFT (opposite front disk).
+    float archR = R * 1.38;
+    float omegaSdf = SMin(dist - archR, -d.y - R * 0.02, R * 0.42);
+    float omegaDist = abs(omegaSdf);
+    float upperVis = smoothstep(R * 0.16, -R * 0.02, d.y) * smoothstep(R * 3.6, R * 1.5, abs(d.x));
+
+    // Seam-free arc coordinate: 0 on left, PI/2 at top, PI on right.
+    float archAngle = atan2(max(-d.y, 0.0), -d.x);
+    float arcCoord = archAngle * 1.45 + (d.x / R) * 0.60;
+
+    // Two-speed silky tangential light surges racing smoothly RIGHT -> LEFT along the arch.
+    float flowSlow = tex2D(uImage0, float2(arcCoord * 0.24 + t * 0.18, omegaSdf / R * 0.22)).r;
+    float flowFast = tex2D(uImage0, float2(arcCoord * 0.42 + t * 0.34, omegaSdf / R * 0.30 + 0.37)).r;
+    float surgeWave = pow(saturate(0.5 + 0.5 * sin(arcCoord * 2.6 + t * 2.20 + flowSlow * 1.6)), 3.0);
+    float microStreak = pow(saturate(0.5 + 0.5 * sin(arcCoord * 5.8 + t * 3.80 + flowFast * 1.8)), 4.0);
+
+    // Sleek razor-thin companion hairline hugging closely outside the main arch (zero radial wobble).
+    float companionDist = abs(omegaSdf - R * 0.038);
+    float companionCore = exp(-companionDist / (R * 0.0075)) * (0.22 + 0.85 * flowFast + 0.75 * microStreak);
+
+    // 3-lobe optical exponential bloom: sleek stark-white core framed by rich colored optical halo.
+    float coreMod = 0.74 + 0.42 * flowSlow + 0.68 * surgeWave;
+    float haloMod = 0.58 + 0.52 * flowFast + 0.62 * surgeWave;
+    float archCore = (exp(-omegaDist / (R * 0.013)) * 2.45 * coreMod + companionCore) * upperVis;
+    float archWhite = exp(-omegaDist / (R * 0.030)) * (0.30 + 0.48 * surgeWave + 0.30 * microStreak) * upperVis;
+    float archTight = exp(-omegaDist / (R * 0.072)) * 0.65 * haloMod * upperVis;
+    float archWide = exp(-omegaDist / (R * 0.25)) * (0.18 + 0.14 * flowSlow) * upperVis;
+
+    // Keep event horizon pitch-black; let soft bloom gently kiss the wide dark gap.
+    float gapAtten = lerp(0.28, 1.0, smoothstep(R * 1.02, R * 1.24, dist));
+    hdr += (colCore * archCore + colSilver * archWhite + colGlow * archTight + colDeep * archWide)
+         * outsideCore * gapAtten;
+
+    // 3) Lower lensed crescent arc + faint concentric inner hairline.
+    //    Underside of far disk bent beneath shadow: also flows RIGHT -> LEFT (clockwise along bottom).
+    float lowerR = R * 1.30;
+    float lowerDist = abs(dist - lowerR);
+    float bottomFocus = pow(saturate(d.y / max(dist, 0.0001)), 4.2);
+    float lowerAngle = atan2(max(d.y, 0.0), -d.x);
+    float lowerFlow = tex2D(uImage0, float2(lowerAngle * 0.36 + t * 0.24, lowerDist / R * 0.30 + 0.71)).r;
+    float lowerSurge = pow(saturate(0.5 + 0.5 * sin(lowerAngle * 4.2 + t * 2.85 + lowerFlow * 2.0)), 3.0);
+    float lowerMod = 0.55 + 0.55 * lowerFlow + 0.85 * lowerSurge;
+    float lowerCore = exp(-lowerDist / (R * 0.012)) * 1.35 * lowerMod * bottomFocus;
+    float lowerGlow = exp(-lowerDist / (R * 0.055)) * 0.62 * (0.62 + 0.58 * lowerSurge) * bottomFocus;
+    float lowerHair = exp(-abs(dist - (lowerR - R * 0.055)) / (R * 0.006)) * 0.42 * lowerMod * bottomFocus;
+    hdr += (colCore * (lowerCore + lowerHair) + colGlow * lowerGlow) * outsideCore;
+
+    // 4) Silky velocity-sheared accretion disk: flows LEFT -> RIGHT across the front of the shadow.
+    float frontMask = smoothstep(-R * 0.05, R * 0.14, d.y);
+    float diskVis = lerp(outsideCore, 1.0, frontMask);
+
+    float shearX = d.x / R * 0.17 - t * 0.068;
+    float shearY = d.y / R * 2.25;
+    float streakA = tex2D(uImage0, float2(shearX * 1.25, shearY + sin(d.x / R * 1.8) * 0.12)).r;
+    float streakB = tex2D(uImage0, float2(shearX * 2.35 - t * 0.085, shearY * 1.65 + 0.41)).r;
+    float darkLanes = lerp(0.18, 1.0, smoothstep(0.28, 0.66, streakB));
+
+    float diskYEnv = exp(-abs(d.y - R * 0.07) / (R * 0.24));
+    float diskXEnv = smoothstep(R * 4.2, R * 0.9, abs(d.x));
+    // Open up slightly beneath the center so the lower shadow & bottom crescent remain crisp.
+    float beneathFade = 1.0 - 0.58 * smoothstep(R * 0.18, R * 0.65, d.y) * smoothstep(R * 1.4, 0.0, abs(d.x));
+    float wispySheet = diskYEnv * diskXEnv * beneathFade * (0.28 + 0.95 * streakA * streakA) * darkLanes * diskVis;
+
+    // Incandescent front-crossing band + fast foreground luminous streaks sweeping LEFT -> RIGHT.
+    float frontBandY = exp(-abs(d.y - R * 0.01) / (R * 0.036));
+    float frontBandX = smoothstep(R * 3.4, R * 0.6, abs(d.x));
+    float fastStreak = pow(saturate(0.5 + 0.5 * sin(d.x / R * 6.5 - t * 3.2 + streakA * 3.0)), 4.0)
+                     * exp(-abs(d.y - R * 0.02) / (R * 0.025))
+                     * smoothstep(R * 2.3, R * 0.2, abs(d.x)) * frontMask;
+    float frontCore = (frontBandY * frontBandX * (0.90 + 0.45 * streakA) + fastStreak * 0.85) * diskVis;
+
+    // Luminous shoulder hotspots where the Omega fillets merge into the horizontal disk.
+    float2 shL = d - float2(-R * 1.65, R * 0.01);
+    float2 shR = d - float2( R * 1.65, R * 0.01);
+    float shSpot = (exp(-length(shL * float2(0.55, 2.2)) / (R * 0.28))
+                  + exp(-length(shR * float2(0.55, 2.2)) / (R * 0.28))) * 1.15;
+
+    // Balanced interwoven stark-white streaks + rich crimson/violet plasma lanes.
+    float whiteStream = smoothstep(0.54, 0.78, streakA);
+    float3 wispyCol = lerp(colDeep * 1.15 + colGlow * 0.55, colSilver * 0.95, whiteStream * 0.62);
+    float3 diskHdr = wispyCol * (wispySheet * 0.95)
+                   + lerp(colGlow, colSilver, 0.38) * (frontCore * 0.72 + shSpot * 0.60)
+                   + colCore * (frontCore * 1.45 + shSpot * 1.10 + fastStreak * 0.95);
+
+    float diskOcclude = smoothstep(uDiskOcclusion.x * 2.4, uDiskOcclusion.y * 1.8, wispySheet + frontCore * 0.7) * frontMask;
+    hdr = hdr * (1.0 - diskOcclude * 0.85) + diskHdr;
+
+    // Soft ambient atmospheric haze radiating from disk & shoulders (pitch-black inside shadow).
+    float atmoHaze = exp(-length(float2(d.x * 0.42, d.y * 1.05)) / (R * 1.45)) * 0.22 * outsideCore;
+    hdr += colDeep * atmoHaze;
+
+    // Distant background spiral galaxy & dwarf nebula wisps (stars rendered via DomainStarSystem).
+    float2 gDelta = uv - float2(0.22, 0.22);
+    gDelta.x *= aspect;
+    float galaxy = exp(-length(gDelta) * 3.4) * 0.07 * outsideCore;
+    float2 nDelta = uv - float2(0.88, 0.16);
+    nDelta.x *= aspect;
+    float nebula = exp(-length(nDelta) * 4.8) * 0.05 * outsideCore;
+    hdr += colSilver * galaxy + lerp(colSilver, colGlow, uAccentShare) * nebula;
+
+    // Obsidian water reflection attenuation, crisp horizon seam & highlight-scaled ripples.
     if (isReflection)
     {
-        purpleSky *= 0.60;
-        purpleSky += (colBright * 0.65 + colHot * 0.35) * horizonSeam;
+        hdr *= 0.58;
+        float horizonSeam = exp(-abs(coords.y - horizonY) * 85.0) * 0.42;
+        hdr += colCore * horizonSeam;
+        float reflectedHighlight = max(hdr.r, max(hdr.g, hdr.b));
+        hdr *= 1.0 + waterRidge * uWaterSurface.z * saturate(reflectedHighlight * 1.25);
     }
 
-    purpleSky *= outsideCore;
-    finalColor = lerp(finalColor, saturate(purpleSky), resMask);
-    finalColor += float3(0.86, 0.52, 1.28) * resShock;
-
-    // Soft disk edges transmit the background, but dense bands occlude even the
-    // white-hot ring. Clamp the background first so HDR bloom cannot burn through.
-    float whiteDisk = max(diskLight - redDisk, 0.0);
-    float3 diskColor = (float3(whiteDisk, whiteDisk, whiteDisk) + uCrimson * redDisk) * reflectionDim;
-    float3 purpleDisk = (colBright * accretionArc * 0.98 + colHot * glare) * reflectionDim;
-    diskColor = lerp(diskColor, purpleDisk, resMask);
-    finalColor = saturate(saturate(finalColor) * (1.0 - diskCoverage) + diskColor);
-
-    // Fine horizontal ridges redistribute the visible highlight emphasis without
-    // cutting holes in the reflection or lowering its existing 0.60 radiance.
-    // Dark water stays dark: the extra light is proportional to reflected light
-    // squared, so no independent white lines appear inside the black silhouette.
-    if (isReflection)
-    {
-        float reflectedHighlight = max(finalColor.r, max(finalColor.g, finalColor.b));
-        finalColor = saturate(finalColor * (1.0 + waterRidge * uWaterSurface.z * reflectedHighlight));
-    }
-
+    hdr += float3(0.86, 0.52, 1.28) * resShock;
+    float3 finalColor = HdrToDisplay(hdr);
     float finalAlpha = uOpacity;
 
-    // Expanding Reflection Wave Masking:
-    // When the blade is drawn, the wave expands outward from the player's position.
-    // Inside the wave: mundane tiles/walls are darkened and replaced by the domain background!
-    // Ahead of the wave: transparent, showing normal world.
-    // At the wave boundary: brilliant glowing water reflection shockwave!
+    // Expanding Reflection Wave Masking (when the blade is drawn / Domain opens or closes).
     if (uRippleActive > 0.5)
     {
         float2 rDelta = coords - uRippleCenter;
         rDelta.x *= aspect;
         float rDist = length(rDelta);
 
-        // Wave edge: 1.0 inside the wave, 0.0 ahead of the wave
         float waveEdge = 1.0 - smoothstep(uRippleRadius - 0.02, uRippleRadius + 0.04, rDist);
         float shockwave = exp(-abs(rDist - uRippleRadius) * 50.0) * 1.8;
 
         finalAlpha = saturate(finalAlpha * waveEdge + shockwave * 0.9);
-        finalColor = (finalColor * waveEdge + float3(1.0, 0.94, 0.98) * shockwave);
+        finalColor = saturate(finalColor * waveEdge + float3(1.0, 0.94, 0.98) * shockwave);
     }
 
     if (uAudienceActive > 0.5)
@@ -284,6 +261,7 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         audienceDelta.x *= aspect;
         finalAlpha *= 1.0 - smoothstep(uAudienceRadius - 2.0 / uResolution.y, uAudienceRadius, length(audienceDelta));
     }
+
     return float4(finalColor * finalAlpha, finalAlpha);
 }
 

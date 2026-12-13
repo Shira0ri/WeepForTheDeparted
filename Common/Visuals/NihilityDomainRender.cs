@@ -167,21 +167,14 @@ public static class NihilityDomainRender
         shader.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
         shader.Parameters["uResolution"]?.SetValue(screenSize);
         shader.Parameters["uCenter"]?.SetValue(NihilityDomainVisualTuning.BlackHoleCenter);
+        shader.Parameters["uHorizonY"]?.SetValue(NihilityDomainVisualTuning.HorizonY);
         shader.Parameters["uHorizonShape"]?.SetValue(NihilityDomainVisualTuning.HorizonShape);
-        shader.Parameters["uRingGlow"]?.SetValue(NihilityDomainVisualTuning.RingGlow);
-        shader.Parameters["uOuterRing"]?.SetValue(NihilityDomainVisualTuning.OuterRing);
-        shader.Parameters["uRingDetail"]?.SetValue(NihilityDomainVisualTuning.RingDetail);
-        shader.Parameters["uRingMotion"]?.SetValue(NihilityDomainVisualTuning.RingMotion);
         shader.Parameters["uWaterSurface"]?.SetValue(NihilityDomainVisualTuning.WaterSurface);
         shader.Parameters["uWaterUndulation"]?.SetValue(NihilityDomainVisualTuning.WaterUndulation);
         shader.Parameters["uWaterRipple"]?.SetValue(NihilityDomainVisualTuning.WaterRipple);
         shader.Parameters["uDiskShape"]?.SetValue(NihilityDomainVisualTuning.DiskShape);
-        shader.Parameters["uDiskOrbit"]?.SetValue(NihilityDomainVisualTuning.DiskOrbit);
-        shader.Parameters["uDiskPlasma"]?.SetValue(NihilityDomainVisualTuning.DiskPlasma);
-        shader.Parameters["uDiskMaterial"]?.SetValue(NihilityDomainVisualTuning.DiskMaterial);
         shader.Parameters["uCrimson"]?.SetValue(NihilityDomainVisualTuning.Crimson);
         shader.Parameters["uAccentShare"]?.SetValue(NihilityDomainVisualTuning.AccentShare);
-        shader.Parameters["uDiskRedShare"]?.SetValue(NihilityDomainVisualTuning.DiskRedShare);
         shader.Parameters["uDiskOcclusion"]?.SetValue(NihilityDomainVisualTuning.DiskOcclusion);
         shader.Parameters["uOpacity"]?.SetValue(opacity);
         shader
