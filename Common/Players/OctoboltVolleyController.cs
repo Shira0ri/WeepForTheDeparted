@@ -18,20 +18,19 @@ internal sealed partial class OctoboltVolleyController
     {
         public List<Vector2>? CloneAnchors;
         public List<int>? CloneSlots;
+        public List<byte>? ClonePoses;
+        public List<sbyte>? CloneFacings;
         public List<CollectorLegPlan>? Legs;
         public int LegIndex;
         public int LaunchCloneSlot;
         public bool LaunchedFirstClone;
         public int PendingAbsorbSlot;
         public int PendingAbsorbTimer;
-        public Vector2 LastLegExitOffset;
         public byte Tier;
         public uint CycleId;
         public int StartDelay;
         public int BaseCutsRemaining;
         public int BonusCutsRemaining;
-        public int TotalCuts;
-        public int IssuedCuts;
         public int Cooldown;
         public int TargetWhoAmI;
         public Vector2 FallbackTargetCenter;
@@ -57,7 +56,13 @@ internal sealed partial class OctoboltVolleyController
     private CycleVolleyState cycleVolley;
     private uint lastScheduledCycleId;
     private uint lastConsumedCycleId;
-    private static readonly List<(uint Seq, Vector2 Pos, int Slot)> cloneGatherScratch = new(8);
+    private static readonly List<(
+        uint Seq,
+        Vector2 Pos,
+        int Slot,
+        byte Pose,
+        sbyte Facing
+    )> cloneGatherScratch = new(8);
 
     public OctoboltVolleyController(NaughtPlayer owner) => this.owner = owner;
 
@@ -72,20 +77,19 @@ internal sealed partial class OctoboltVolleyController
     {
         cycleVolley.CloneAnchors?.Clear();
         cycleVolley.CloneSlots?.Clear();
+        cycleVolley.ClonePoses?.Clear();
+        cycleVolley.CloneFacings?.Clear();
         cycleVolley.Legs?.Clear();
         cycleVolley.LegIndex = 0;
         cycleVolley.LaunchCloneSlot = -1;
         cycleVolley.LaunchedFirstClone = false;
         cycleVolley.PendingAbsorbSlot = -1;
         cycleVolley.PendingAbsorbTimer = 0;
-        cycleVolley.LastLegExitOffset = Vector2.Zero;
         cycleVolley.Tier = 0;
         cycleVolley.CycleId = 0;
         cycleVolley.StartDelay = 0;
         cycleVolley.BaseCutsRemaining = 0;
         cycleVolley.BonusCutsRemaining = 0;
-        cycleVolley.TotalCuts = 0;
-        cycleVolley.IssuedCuts = 0;
         cycleVolley.Cooldown = 0;
         cycleVolley.TargetWhoAmI = -1;
         cycleVolley.FallbackTargetCenter = Vector2.Zero;
@@ -175,14 +179,14 @@ internal sealed partial class OctoboltVolleyController
         Vector2 rewardOrigin = fuseClones[^1].Clone.Projectile.Center;
         NPC? slashTarget = owner.FindCycleSlashTarget(rewardOrigin);
 
-        cycleVolley.CloneAnchors ??= new List<Vector2>(8);
-        cycleVolley.CloneSlots ??= new List<int>(8);
-        cycleVolley.CloneAnchors.Clear();
-        cycleVolley.CloneSlots.Clear();
+        ResetCloneBuffers();
         for (int i = 0; i < count; i++)
         {
-            cycleVolley.CloneAnchors.Add(fuseClones[i].Clone.Projectile.Center);
-            cycleVolley.CloneSlots.Add(fuseClones[i].Slot);
+            NaughtClone cl = fuseClones[i].Clone;
+            cycleVolley.CloneAnchors!.Add(cl.Projectile.Center);
+            cycleVolley.CloneSlots!.Add(fuseClones[i].Slot);
+            cycleVolley.ClonePoses!.Add(cl.PoseVariant);
+            cycleVolley.CloneFacings!.Add((sbyte)(cl.SnapshotDirection >= 0 ? 1 : -1));
         }
 
         uint cycleId = fuseClones[0].Clone.CycleId;
@@ -245,33 +249,47 @@ internal sealed partial class OctoboltVolleyController
         );
 
         NPC? slashTarget = owner.FindCycleSlashTarget(clonePosition);
-        if (slashTarget != null)
-        {
-            cycleVolley.CloneAnchors ??= new List<Vector2>(8);
-            cycleVolley.CloneSlots ??= new List<int>(8);
-            cycleVolley.CloneAnchors.Clear();
-            cycleVolley.CloneSlots.Clear();
-            CollectCloneAnchors(clonePosition, cycleVolley.CloneAnchors, cycleVolley.CloneSlots);
+        if (slashTarget == null)
+            return;
 
-            PopulateVolleyParameters(
-                tier,
-                cycleId,
-                startDelay: 0,
-                baseCuts,
-                bonusCuts,
-                baseCutMult,
-                bonusCutMult,
-                finaleMult,
-                profile,
-                slashTarget,
-                clonePosition,
-                deferRewards: false
-            );
-            BuildCollectorLegPlan(baseCuts, bonusCuts);
+        ResetCloneBuffers();
+        CollectCloneAnchors(
+            clonePosition,
+            cycleVolley.CloneAnchors!,
+            cycleVolley.CloneSlots!,
+            cycleVolley.ClonePoses!,
+            cycleVolley.CloneFacings!
+        );
+        PopulateVolleyParameters(
+            tier,
+            cycleId,
+            startDelay: 0,
+            baseCuts,
+            bonusCuts,
+            baseCutMult,
+            bonusCutMult,
+            finaleMult,
+            profile,
+            slashTarget,
+            clonePosition,
+            deferRewards: false
+        );
+        BuildCollectorLegPlan(baseCuts, bonusCuts);
 
-            if (!NihilityTimeStopSystem.IsFrozen && WeepNet.Authority)
-                TryDispatchNextCycleStep();
-        }
+        if (!NihilityTimeStopSystem.IsFrozen && WeepNet.Authority)
+            TryDispatchNextCycleStep();
+    }
+
+    private void ResetCloneBuffers()
+    {
+        cycleVolley.CloneAnchors ??= new List<Vector2>(8);
+        cycleVolley.CloneSlots ??= new List<int>(8);
+        cycleVolley.ClonePoses ??= new List<byte>(8);
+        cycleVolley.CloneFacings ??= new List<sbyte>(8);
+        cycleVolley.CloneAnchors.Clear();
+        cycleVolley.CloneSlots.Clear();
+        cycleVolley.ClonePoses.Clear();
+        cycleVolley.CloneFacings.Clear();
     }
 
     public void Flush()

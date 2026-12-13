@@ -36,7 +36,8 @@ public partial class NaughtClone
         );
         RenderClonePose(cloneWorldCenter, in pose, visibility, pulseT);
 
-        DrawOctoboltCollectionGlint(cloneWorldCenter, in pose);
+        if (IsMarionetteIndefinite)
+            DrawOctoboltCollectionGlint(cloneWorldCenter, in pose);
     }
 
     private void RenderClonePose(
@@ -63,6 +64,17 @@ public partial class NaughtClone
         );
         var frontArm = new Player.CompositeArmData(true, pose.FrontArmStretch, pose.FrontArmRot);
         var backArm = new Player.CompositeArmData(true, pose.BackArmStretch, pose.BackArmRot);
+
+        if (Age < WeepOctoboltTuning.CloneSpawnChromaticTicks && !IsBeingCollected)
+            RenderChromaticSpawnSplit(
+                cloneWorldCenter,
+                in pose,
+                bodyFrame,
+                legFrame,
+                frontArm,
+                backArm,
+                visibility
+            );
 
         float bodyAlpha = Math.Min(
             0.95f,
@@ -93,6 +105,71 @@ public partial class NaughtClone
             bodyAlpha,
             rimAlpha,
             rimOffset
+        );
+    }
+
+    private void RenderChromaticSpawnSplit(
+        Vector2 cloneWorldCenter,
+        in OctoboltClonePosePreset pose,
+        Rectangle bodyFrame,
+        Rectangle legFrame,
+        Player.CompositeArmData frontArm,
+        Player.CompositeArmData backArm,
+        float visibility
+    )
+    {
+        if (Owner == null)
+            return;
+
+        float spawnProg = MathHelper.Clamp(
+            Age / (float)WeepOctoboltTuning.CloneSpawnChromaticTicks,
+            0f,
+            1f
+        );
+        float splitRem = 1f - spawnProg;
+        float offsetPx = splitRem * WeepOctoboltTuning.CloneSpawnChromaticOffsetPx;
+        if (offsetPx <= 0.5f)
+            return;
+
+        float splitAlpha = 0.52f * splitRem * visibility;
+        var shift = new Vector2(offsetPx, 0f);
+        NihilityAfterimageRenderer.RenderOctoboltClone(
+            Owner,
+            cloneWorldCenter - shift,
+            snapshotDirection,
+            snapshotGravDir,
+            bodyFrame,
+            legFrame,
+            frontArm,
+            backArm,
+            pose.LeanShear,
+            pose.BodyTilt,
+            pose.ScaleX,
+            pose.ScaleY,
+            WeepOctoboltTuning.ChromaticMagenta,
+            WeepOctoboltTuning.ChromaticMagenta,
+            splitAlpha * 0.35f,
+            splitAlpha,
+            WeepOctoboltTuning.CloneRimOffsetPx
+        );
+        NihilityAfterimageRenderer.RenderOctoboltClone(
+            Owner,
+            cloneWorldCenter + shift,
+            snapshotDirection,
+            snapshotGravDir,
+            bodyFrame,
+            legFrame,
+            frontArm,
+            backArm,
+            pose.LeanShear,
+            pose.BodyTilt,
+            pose.ScaleX,
+            pose.ScaleY,
+            WeepOctoboltTuning.ChromaticCyan,
+            WeepOctoboltTuning.ChromaticCyan,
+            splitAlpha * 0.35f,
+            splitAlpha,
+            WeepOctoboltTuning.CloneRimOffsetPx
         );
     }
 

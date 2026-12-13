@@ -21,43 +21,43 @@ internal static class WeepOctoboltTuning
     public static readonly Color DeepIndigo = new(42, 16, 112);
     public static readonly Color CloneRimColor = new(246, 224, 255);
     public static readonly Color CloneBodyInk = new(42, 16, 112);
+    public static readonly Color ChromaticMagenta = new(217, 70, 239);
+    public static readonly Color ChromaticCyan = new(96, 165, 250);
 
     // Phase A: Dash & Tsuba Glint (F31-F38)
-    public const int DashTrailLifetime = 22;
+    public const int DashTrailLifetime = 20;
     public const int StarGlintDuration = 10;
     public const float StarGlintHalfSize = 62f;
-    public const float DashBeamHalfWidth = 13f;
-    public const float DashEchoHalfWidth = 6.5f;
+    public const float DashBeamHalfWidth = 17f;
 
     // Phase B: Suspended Clones (F38-F55)
+    public const int ClonePoseCount = 6;
+    public const int CloneSpawnChromaticTicks = 14;
+    public const float CloneSpawnChromaticOffsetPx = 14f;
     public const float CloneBodyAlpha = 0.78f;
     public const float CloneRimAlpha = 0.88f;
     public const float CloneRimOffsetPx = 1.35f;
     public const float CloneTintStrength = 0.80f;
     public const int CloneCollectionPulseTicks = 12;
-    public const int CloneCollectionPopTicks = 10;
+    public const int CloneCollectionPopTicks = 8;
+    public const int CloneShatterSparkCount = 10;
     public const float CloneCollectionStarHalfSize = 54f;
 
-    // Phase C: Chained Collector & Sequential Consumption (F53-F67)
-    public const int CollectorInitialHoldTicks = 18;
-    public const int CollectorGatherTravelTicks = 12;
-    public const int CollectorGatherPauseTicks = 4;
-    public const int CollectorSlashGatherTravelTicks = 14;
-    public const int CollectorSlashGatherPauseTicks = 5;
-    public const int CollectorSpinLegTravelTicks = 14;
-    public const int CollectorSpinLegPauseTicks = 6;
-    public const int CollectorBonusTravelTicks = 11;
-    public const int CollectorBonusPauseTicks = 3;
-    public const int CollectorFinalLungeTravelTicks = 14;
-    public const int CollectorIntervalTicks = 16;
-    public const int FinaleTensionTicks = 14;
+    // Phase C: Continuous-Flow First-Clone Collection
+    public const int CollectorInitialHoldTicks = 60;
+    public const int CollectorFlowTravelTicks = 15;
+    public const int CollectorOpenSlashTicks = 12;
+    public const int CollectorSlashVisualTicks = 15;
+    public const int FinaleTensionTicks = 8;
     public const int CollectorCloneBufferTicks = 36;
     public const int CollectorAfterimageCount = 3;
-    public const float CollectorBeamHalfWidth = 8.0f;
-    public const float CollectorSpinRingRadius = 78f;
-    public const float CollectorSpinRingEllipseY = 0.42f;
-    public const int CollectorSpinRingDuration = 20;
-    public const float CollectorWaypointOvershootPx = 42f;
+    public const float CollectorRibbonHalfWidth = 2.6f;
+    public const float CollectorTargetCutHalfLen = 68f;
+    public const float CollectorTargetCutHalfWidth = 6.5f;
+    public const float CollectorFlowEasePower = 2.8f;
+    public const float CollectorChromaticMergeStartU = 0.58f;
+    public const float CollectorChromaticMergeOffsetPx = 11f;
+    public const float CollectorFollowThroughDriftPx = 18f;
 
     // Phase D: Boss-Scale Shattered Cross-Rift Finale & Floating Portal Shards
     public const int RiftImpactTicks = 6;
@@ -95,55 +95,107 @@ internal static class WeepOctoboltTuning
     {
         float d = direction >= 0 ? 1f : -1f;
         float g = gravDir >= 0f ? 1f : -1f;
-        return (variant % 3) switch
+        int idx = variant % ClonePoseCount;
+        return idx < 3 ? GetPrimaryClonePose(idx, d, g) : GetSecondaryClonePose(idx, d, g);
+    }
+
+    private static OctoboltClonePosePreset GetPrimaryClonePose(int idx, float d, float g) =>
+        idx switch
         {
-            // 0: Low crouch-draw stance (F38-F43 lead-in)
-            0 => new OctoboltClonePosePreset(
-                BodyFrameIndex: 4,
-                LegFrameIndex: 9,
-                FrontArmRot: -d * 0.92f * g,
-                FrontArmStretch: Player.CompositeArmStretchAmount.Full,
-                BackArmRot: d * 0.58f * g,
-                BackArmStretch: Player.CompositeArmStretchAmount.ThreeQuarters,
-                LeanShear: d * 0.22f,
-                BodyTilt: d * 0.14f,
-                ScaleX: 1.05f,
-                ScaleY: 0.92f,
-                CrescentAngleOffset: -0.62f * d,
-                CrescentRadius: 58f
+            // 0: Low crouch-draw stance
+            0 => new(
+                4,
+                9,
+                -d * 0.92f * g,
+                Player.CompositeArmStretchAmount.Full,
+                d * 0.58f * g,
+                Player.CompositeArmStretchAmount.ThreeQuarters,
+                d * 0.22f,
+                d * 0.14f,
+                1.05f,
+                0.92f,
+                -0.62f * d,
+                58f
             ),
-
             // 1: Mid-air reverse cross-slash stance
-            1 => new OctoboltClonePosePreset(
-                BodyFrameIndex: 2,
-                LegFrameIndex: 5,
-                FrontArmRot: -d * 2.15f * g,
-                FrontArmStretch: Player.CompositeArmStretchAmount.Full,
-                BackArmRot: -d * 0.32f * g,
-                BackArmStretch: Player.CompositeArmStretchAmount.Quarter,
-                LeanShear: -d * 0.14f,
-                BodyTilt: -d * 0.16f,
-                ScaleX: 1.02f,
-                ScaleY: 1.00f,
-                CrescentAngleOffset: 0.42f * d,
-                CrescentRadius: 64f
+            1 => new(
+                2,
+                5,
+                -d * 2.15f * g,
+                Player.CompositeArmStretchAmount.Full,
+                -d * 0.32f * g,
+                Player.CompositeArmStretchAmount.Quarter,
+                -d * 0.14f,
+                -d * 0.16f,
+                1.02f,
+                1.00f,
+                0.42f * d,
+                64f
             ),
-
             // 2: High forward blitz lunge stance
-            _ => new OctoboltClonePosePreset(
-                BodyFrameIndex: 5,
-                LegFrameIndex: 14,
-                FrontArmRot: -d * 1.48f * g,
-                FrontArmStretch: Player.CompositeArmStretchAmount.Full,
-                BackArmRot: d * 0.95f * g,
-                BackArmStretch: Player.CompositeArmStretchAmount.Full,
-                LeanShear: d * 0.28f,
-                BodyTilt: d * 0.18f,
-                ScaleX: 1.08f,
-                ScaleY: 0.95f,
-                CrescentAngleOffset: -0.08f * d,
-                CrescentRadius: 68f
+            _ => new(
+                5,
+                14,
+                -d * 1.48f * g,
+                Player.CompositeArmStretchAmount.Full,
+                d * 0.95f * g,
+                Player.CompositeArmStretchAmount.Full,
+                d * 0.28f,
+                d * 0.18f,
+                1.08f,
+                0.95f,
+                -0.08f * d,
+                68f
             ),
         };
-    }
+
+    private static OctoboltClonePosePreset GetSecondaryClonePose(int idx, float d, float g) =>
+        idx switch
+        {
+            // 3: Low sweeping backhand stance
+            3 => new(
+                3,
+                12,
+                d * 0.65f * g,
+                Player.CompositeArmStretchAmount.Full,
+                -d * 1.25f * g,
+                Player.CompositeArmStretchAmount.ThreeQuarters,
+                -d * 0.26f,
+                -d * 0.12f,
+                1.06f,
+                0.90f,
+                0.92f * d,
+                62f
+            ),
+            // 4: Overhead descending cleave stance
+            4 => new(
+                1,
+                7,
+                -d * 2.75f * g,
+                Player.CompositeArmStretchAmount.Full,
+                -d * 2.10f * g,
+                Player.CompositeArmStretchAmount.ThreeQuarters,
+                d * 0.12f,
+                -d * 0.10f,
+                0.98f,
+                1.06f,
+                -1.18f * d,
+                70f
+            ),
+            // 5: Airborne drop-slash stance
+            _ => new(
+                5,
+                5,
+                d * 1.35f * g,
+                Player.CompositeArmStretchAmount.Full,
+                -d * 0.85f * g,
+                Player.CompositeArmStretchAmount.Full,
+                d * 0.32f,
+                d * 0.22f,
+                1.04f,
+                0.96f,
+                1.42f * d,
+                66f
+            ),
+        };
 }

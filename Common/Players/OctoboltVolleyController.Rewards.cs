@@ -59,15 +59,12 @@ internal sealed partial class OctoboltVolleyController
         cycleVolley.StartDelay = Math.Max(0, startDelay);
         cycleVolley.BaseCutsRemaining = baseCuts;
         cycleVolley.BonusCutsRemaining = bonusCuts;
-        cycleVolley.TotalCuts = baseCuts + bonusCuts;
-        cycleVolley.IssuedCuts = 0;
         cycleVolley.Cooldown = 0;
         cycleVolley.LegIndex = 0;
         cycleVolley.LaunchCloneSlot = -1;
         cycleVolley.LaunchedFirstClone = false;
         cycleVolley.PendingAbsorbSlot = -1;
         cycleVolley.PendingAbsorbTimer = 0;
-        cycleVolley.LastLegExitOffset = Vector2.Zero;
         cycleVolley.TargetWhoAmI = target?.whoAmI ?? -1;
         cycleVolley.FallbackTargetCenter = target?.Center ?? rewardOrigin;
         cycleVolley.RewardOrigin = rewardOrigin;

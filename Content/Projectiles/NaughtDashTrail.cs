@@ -101,7 +101,6 @@ public class NaughtDashTrail : WeepProjectile
 
         float len = MathF.Sqrt(lenSq);
         Vector2 dir = diff / len;
-        Vector2 perp = new(-dir.Y, dir.X);
         float angle = dir.ToRotation();
         float echoSign = chargeIndex == 1 ? -1f : 1f;
 
@@ -112,19 +111,7 @@ public class NaughtDashTrail : WeepProjectile
 
         try
         {
-            DrawDash(
-                ref scope,
-                age,
-                progress,
-                opacity,
-                flash,
-                seed,
-                len,
-                dir,
-                perp,
-                angle,
-                echoSign
-            );
+            DrawDash(ref scope, age, progress, opacity, flash, seed, dir, angle, echoSign);
         }
         finally
         {
@@ -141,14 +128,12 @@ public class NaughtDashTrail : WeepProjectile
         float opacity,
         float flash,
         float seed,
-        float len,
         Vector2 dir,
-        Vector2 perp,
         float angle,
         float echoSign
     )
     {
-        // 1. Tilted 4-point tsuba cross-star glint at dash origin (F31-F33, no circular ring)
+        // 1. Sharp 4-point tsuba cross-star glint at dash origin
         if (age <= WeepOctoboltTuning.StarGlintDuration)
         {
             float starProg = MathHelper.Clamp(
@@ -159,49 +144,24 @@ public class NaughtDashTrail : WeepProjectile
             scope.DrawStarGlint(
                 startPos,
                 WeepOctoboltTuning.StarGlintHalfSize,
-                angle + 0.18f * echoSign,
+                angle + 0.12f * echoSign,
                 starProg,
                 1f,
                 seed
             );
         }
 
-        // 2. Primary cel-shaded razor dash needle + 1-2 angular speed-cut echoes (F34-F37)
+        // 2. Single slightly thicker linear flash-blink streak (white-hot core -> violet-magenta edge)
+        float unroll = MathHelper.Clamp((age + 1f) / (float)NaughtDash.DashDuration, 0.14f, 1f);
+        var head = Vector2.Lerp(startPos, endPos, unroll);
         scope.DrawRazorBeam(
-            startPos - dir * 16f,
-            endPos + dir * 22f,
-            WeepOctoboltTuning.DashBeamHalfWidth,
+            startPos - dir * 14f,
+            head + dir * 18f,
+            WeepOctoboltTuning.DashBeamHalfWidth * (0.65f + 0.35f * opacity),
             progress,
             flash,
             opacity,
             seed
         );
-
-        Vector2 mid = Vector2.Lerp(startPos, endPos, 0.42f) + perp * (echoSign * 14f);
-        Vector2 echoEndA = mid + dir.RotatedBy(echoSign * 0.30f) * (len * 0.58f);
-        scope.DrawRazorBeam(
-            mid - dir * 18f,
-            echoEndA,
-            WeepOctoboltTuning.DashEchoHalfWidth,
-            progress * 1.15f,
-            flash * 0.85f,
-            opacity * 0.86f,
-            seed + 0.23f
-        );
-
-        if (chargeIndex != 0)
-        {
-            Vector2 echoStartB = Vector2.Lerp(startPos, endPos, 0.24f) - perp * (echoSign * 12f);
-            Vector2 echoEndB = echoStartB + dir.RotatedBy(-echoSign * 0.24f) * (len * 0.50f);
-            scope.DrawRazorBeam(
-                echoStartB,
-                echoEndB,
-                WeepOctoboltTuning.DashEchoHalfWidth * 0.85f,
-                progress * 1.25f,
-                flash * 0.65f,
-                opacity * 0.70f,
-                seed + 0.51f
-            );
-        }
     }
 }

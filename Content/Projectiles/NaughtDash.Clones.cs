@@ -74,9 +74,38 @@ public partial class NaughtDash
                 existingRemaining > 0 && activeClones.Count > 0
                     ? activeClones[^1].CycleId
                     : clone.SpawnSequence;
-            clone.PoseVariant = (byte)(dashChargeIndex % 3);
+            clone.PoseVariant = PickDistinctClonePose(activeClones);
             clone.CapturePose(naughtPlayer.Player, domainRed);
         }
+    }
+
+    private static byte PickDistinctClonePose(List<NaughtClone> activeClones)
+    {
+        int usedMask = 0;
+        for (int i = 0; i < activeClones.Count; i++)
+        {
+            NaughtClone existing = activeClones[i];
+            if (
+                !existing.Projectile.active
+                || existing.IsBeingCollected
+                || existing.SyncDissipating
+            )
+                continue;
+            usedMask |= 1 << (existing.PoseVariant % WeepOctoboltTuning.ClonePoseCount);
+        }
+
+        Span<byte> available = stackalloc byte[WeepOctoboltTuning.ClonePoseCount];
+        int count = 0;
+        for (byte p = 0; p < WeepOctoboltTuning.ClonePoseCount; p++)
+        {
+            if ((usedMask & (1 << p)) == 0)
+                available[count++] = p;
+        }
+
+        if (count > 0)
+            return available[Main.rand.Next(count)];
+
+        return (byte)Main.rand.Next(WeepOctoboltTuning.ClonePoseCount);
     }
 
     private int CollectActiveDashClones(

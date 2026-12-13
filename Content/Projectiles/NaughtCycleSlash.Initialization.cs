@@ -27,9 +27,9 @@ public partial class NaughtCycleSlash
         anchorWorld = target.Center;
         legFlags = (byte)(flags & 63);
         travelTicks = (byte)Math.Clamp((int)travel, 1, 60);
-        pauseTicks = (byte)Math.Clamp((int)pause, 0, 30);
+        dstPosePacked = IsValidPackedPose(pause) ? pause : PackPose(0, 1);
         strikeTick = (byte)Math.Clamp((int)strike, 1, travelTicks);
-        poseVariant = (byte)(pose % 3);
+        srcPosePacked = IsValidPackedPose(pose) ? pose : PackPose(0, 1);
         startOffset = StartWorldFixed ? startWorld : startWorld - anchorWorld;
         midOffset = HasWaypoint ? waypointOffset : Vector2.Zero;
         endOffset = EndWorldFixed ? endWorld : endWorld - anchorWorld;

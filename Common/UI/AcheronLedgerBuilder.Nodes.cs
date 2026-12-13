@@ -59,6 +59,9 @@ internal static partial class AcheronLedgerBuilder
                 int d1 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[0]);
                 int d2 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[1]);
                 int d3 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[2]);
+                int d4 = AcheronCharmsCatalog.ToPercent(
+                    b.DashSlashDamageMults[b.DashSlashDamageMults.Length - 1]
+                );
                 string recastWin = AcheronCharmsCatalog.FormatSeconds(b.DashRecastWindowTicks);
                 string fuseSec = AcheronCharmsCatalog.FormatSeconds(b.CloneExpiryDelayTicks);
                 string cdSec = AcheronCharmsCatalog.FormatSeconds(b.DashCooldownTicks);
@@ -66,8 +69,8 @@ internal static partial class AcheronLedgerBuilder
                 int fullTotalPct = AcheronCharmsCatalog.ToPercent(4f * b.CycleSlashDamageMult);
                 int e5TotalPct = AcheronCharmsCatalog.ToPercent(4f * b.E5CycleSlashDamageMult);
                 return $"Blink forward ({RT.Num($"{b.DashMinDistPx / 16f:0.0}-{b.DashMaxDistPx / 16f:0.0} tiles")}) up to {RT.Num(b.DashMaxCharges.ToString(CultureInfo.InvariantCulture))} times ({RT.Num("0.25s")} recast CD, {RT.Num($"{recastWin}s")} window, {RT.Num($"{cdSec}s")} CD from last charge).\n\n"
-                    + $"Each dash slices enemies along your path ({RT.Num($"{d1}%/{d2}%/{d3}%")} True Melee DMG) and leaves a {RT.Keyword("Shadow Clone")}. "
-                    + $"{RT.Num($"{fuseSec}s")} after the 3rd charge or recast expiry, clones chain {RT.Num("1/2/3")} converging cuts ({RT.Num("30%")}) into an {RT.Keyword("Octobolt Cross-Rift")} ({RT.Num("70%")} primary, {RT.Num($"{splashPct}%")} Blast AoE; {RT.Num($"{fullTotalPct}%")} total at 3 clones, {RT.Num($"{e5TotalPct}%")} at E5) and grant {RT.Num("+1 Slashed Dream")} & {RT.Num("+1 Crimson Knot")}.";
+                    + $"Each dash slices enemies along your path ({RT.Num($"{d1}%/{d2}%/{d3}%/{d4}%")} True Melee DMG) and leaves a {RT.Keyword("Shadow Clone")}. "
+                    + $"{RT.Num($"{fuseSec}s")} after the final charge or recast expiry, the first clone chains through each clone ({RT.Num("30%")}) into an {RT.Keyword("Octobolt Cross-Rift")} ({RT.Num("70%")} primary, {RT.Num($"{splashPct}%")} Blast AoE; {RT.Num($"{fullTotalPct}%")} total at 3+ clones, {RT.Num($"{e5TotalPct}%")} at E5) and grants {RT.Num("+1 Slashed Dream")} & {RT.Num("+1 Crimson Knot")}.";
             },
             GetLiveStatus = static p =>
             {

@@ -13,9 +13,9 @@ using WeepForTheDeparted.Common.Visuals;
 namespace WeepForTheDeparted.Content.Projectiles;
 
 /// <summary>
-/// Chained clone-collector leg projectile: animates the moving Collector Clone
-/// from clone to clone and across the target, unrolls taut razor cut lines,
-/// triggers target strikes on crossing, and holds until the Cross-Rift finale pops.
+/// Continuous-flow clone-collector leg projectile: executes each clone's local
+/// crescent slash + projected diagonal target cut, then glides the first clone
+/// chromatically into the next clone's exact pose and facing.
 /// </summary>
 public partial class NaughtCycleSlash : WeepProjectile
 {
@@ -26,6 +26,21 @@ public partial class NaughtCycleSlash : WeepProjectile
     public const byte FlagHasSpinRing = 8;
     public const byte FlagIsFinalLunge = 16;
     public const byte FlagDealsDamage = 32;
+
+    public static byte PackPose(byte poseVariant, int facing)
+    {
+        byte p = (byte)(poseVariant % WeepOctoboltTuning.ClonePoseCount);
+        return (byte)(p | (facing >= 0 ? 8 : 0));
+    }
+
+    public static void UnpackPose(byte packed, out byte poseVariant, out int facing)
+    {
+        poseVariant = (byte)((packed & 7) % WeepOctoboltTuning.ClonePoseCount);
+        facing = (packed & 8) != 0 ? 1 : -1;
+    }
+
+    internal static bool IsValidPackedPose(byte packed) =>
+        (packed & 7) < WeepOctoboltTuning.ClonePoseCount && (packed & ~15) == 0;
 
     public override string Texture => "ChrysosLib/Assets/Textures/SlashBrush01";
 
@@ -42,7 +57,6 @@ public partial class NaughtCycleSlash : WeepProjectile
     private bool StartWorldFixed => (legFlags & FlagStartWorldFixed) != 0;
     private bool EndWorldFixed => (legFlags & FlagEndWorldFixed) != 0;
     private bool HasWaypoint => (legFlags & FlagHasWaypoint) != 0;
-    private bool HasSpinRing => (legFlags & FlagHasSpinRing) != 0;
     private bool IsFinalLunge => (legFlags & FlagIsFinalLunge) != 0;
     private bool DealsDamage => (legFlags & FlagDealsDamage) != 0;
 
@@ -53,10 +67,10 @@ public partial class NaughtCycleSlash : WeepProjectile
     private Vector2 endOffset;
     private int lingerDuration = DefaultLinger;
     private byte legFlags;
-    private byte travelTicks = 14;
-    private byte pauseTicks = 4;
-    private byte strikeTick = 7;
-    private byte poseVariant = 2;
+    private byte travelTicks = 15;
+    private byte dstPosePacked = 8;
+    private byte strikeTick = 1;
+    private byte srcPosePacked = 8;
     private bool initialized;
     private bool domainRed;
     private int timer;
@@ -202,7 +216,7 @@ public partial class NaughtCycleSlash : WeepProjectile
         if (DealsDamage && timer == strikeTick)
             ExecuteStrikeAndAudio(ref target);
 
-        if (!Main.dedServ && timer <= travelTicks)
+        if (!Main.dedServ && !IsFinalLunge && timer <= travelTicks)
             SpawnRunnerSparks();
 
         if (!Main.dedServ)

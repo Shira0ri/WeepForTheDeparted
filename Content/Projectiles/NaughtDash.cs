@@ -140,15 +140,16 @@ public partial class NaughtDash : WeepProjectile
         Owner.immuneTime = Math.Max(Owner.immuneTime, WeepBalance.Active.DashLingerIFrames);
         Owner.immuneNoBlink = true;
 
-        // Smooth interpolation from start to destination using ChrysosEasing
-        float progress = 1f - (Projectile.timeLeft / (float)DashDuration);
-        float ease = ChrysosEasing.QuadInOut(progress);
+        // Pure linear flash-blink interpolation; player vanishes mid-dash
+        float progress = MathHelper.Clamp(1f - (Projectile.timeLeft / (float)DashDuration), 0f, 1f);
         Owner.direction = dashDir.X < 0f ? -1 : 1;
-        Owner.position = Vector2.Lerp(startPos, targetPos, ease);
+        Owner.position = Vector2.Lerp(startPos, targetPos, progress);
         Owner.velocity = dashDir * 3f;
 
         // Catch moving bosses or worm segments that enter the player's path mid-dash
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
+        if (!Main.dedServ && progress > 0.12f && progress < 0.88f)
+            naughtPlayer.DashBlinkHideTicks = 2;
         PerformDashThroughSlashes(naughtPlayer, checkSweptPath: false);
         if (!fleetingStepTriggeredThisDash)
         {

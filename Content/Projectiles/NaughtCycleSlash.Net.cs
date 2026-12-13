@@ -18,9 +18,9 @@ public partial class NaughtCycleSlash
         writer.Write((ushort)lingerDuration);
         writer.Write(legFlags);
         writer.Write(travelTicks);
-        writer.Write(pauseTicks);
+        writer.Write(dstPosePacked);
         writer.Write(strikeTick);
-        writer.Write(poseVariant);
+        writer.Write(srcPosePacked);
         writer.Write(seed);
         writer.Write((byte)(domainRed ? 1 : 0));
     }
@@ -36,9 +36,9 @@ public partial class NaughtCycleSlash
         ushort linger = reader.ReadUInt16();
         byte flags = reader.ReadByte();
         byte travel = reader.ReadByte();
-        byte pause = reader.ReadByte();
+        byte dstPose = reader.ReadByte();
         byte strike = reader.ReadByte();
-        byte pose = reader.ReadByte();
+        byte srcPose = reader.ReadByte();
         float suppliedSeed = reader.ReadSingle();
         byte red = reader.ReadByte();
 
@@ -48,10 +48,10 @@ public partial class NaughtCycleSlash
             || elapsed > linger
             || flags > 63
             || travel is < 1 or > 60
-            || pause > 30
+            || !IsValidPackedPose(dstPose)
             || strike < 1
             || strike > travel
-            || pose > 2
+            || !IsValidPackedPose(srcPose)
             || red > 1
             || !float.IsFinite(suppliedSeed)
         )
@@ -66,9 +66,9 @@ public partial class NaughtCycleSlash
         lingerDuration = linger;
         legFlags = flags;
         travelTicks = travel;
-        pauseTicks = pause;
+        dstPosePacked = dstPose;
         strikeTick = strike;
-        poseVariant = pose;
+        srcPosePacked = srcPose;
         seed = suppliedSeed;
         domainRed = red != 0;
         initialized = true;

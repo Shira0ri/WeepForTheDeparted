@@ -190,7 +190,9 @@ public class AcheronChrysosRegistration : ModSystem
             return default;
 
         NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
-        int maxClones = mp.HasShadowMarionette ? 4 : WeepBalance.Active.BasekitMaxClones;
+        int maxClones = mp.HasShadowMarionette
+            ? NaughtClone.MaxMarionetteClones
+            : WeepBalance.Active.BasekitMaxClones;
         return ("Clones", Math.Min(clones, maxClones), maxClones);
     }
 
@@ -220,7 +222,9 @@ public class AcheronChrysosRegistration : ModSystem
         int clones = CountActiveClones(player);
         if (clones > 0)
         {
-            int maxClones = mp.HasShadowMarionette ? 4 : WeepBalance.Active.BasekitMaxClones;
+            int maxClones = mp.HasShadowMarionette
+                ? NaughtClone.MaxMarionetteClones
+                : WeepBalance.Active.BasekitMaxClones;
             sb.Append(CultureInfo.InvariantCulture, $"\nShadow Clones: {clones}/{maxClones}");
         }
 

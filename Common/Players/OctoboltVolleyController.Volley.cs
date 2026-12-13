@@ -8,7 +8,13 @@ namespace WeepForTheDeparted.Common.Players;
 
 internal sealed partial class OctoboltVolleyController
 {
-    private void CollectCloneAnchors(Vector2 triggerPos, List<Vector2> anchors, List<int> slots)
+    private void CollectCloneAnchors(
+        Vector2 triggerPos,
+        List<Vector2> anchors,
+        List<int> slots,
+        List<byte> poses,
+        List<sbyte> facings
+    )
     {
         cloneGatherScratch.Clear();
         bool hasTriggerNear = false;
@@ -30,18 +36,28 @@ internal sealed partial class OctoboltVolleyController
                 hasTriggerNear = true;
 
             cloneGatherScratch.Add(
-                (clone.SpawnSequence, clone.Projectile.Center, clone.Projectile.whoAmI)
+                (
+                    clone.SpawnSequence,
+                    clone.Projectile.Center,
+                    clone.Projectile.whoAmI,
+                    clone.PoseVariant,
+                    (sbyte)(clone.SnapshotDirection >= 0 ? 1 : -1)
+                )
             );
         });
 
         if (!hasTriggerNear)
-            cloneGatherScratch.Add((0u, triggerPos, -1));
+            cloneGatherScratch.Add(
+                (0u, triggerPos, -1, 0, (sbyte)(Player.direction >= 0 ? 1 : -1))
+            );
 
         cloneGatherScratch.Sort(static (a, b) => a.Seq.CompareTo(b.Seq));
         for (int i = 0; i < cloneGatherScratch.Count; i++)
         {
             anchors.Add(cloneGatherScratch[i].Pos);
             slots.Add(cloneGatherScratch[i].Slot);
+            poses.Add(cloneGatherScratch[i].Pose);
+            facings.Add(cloneGatherScratch[i].Facing);
         }
     }
 
@@ -78,8 +94,8 @@ internal sealed partial class OctoboltVolleyController
 
         bool hasMoreLegs = cycleVolley.LegIndex < cycleVolley.Legs.Count;
         cycleVolley.Cooldown = hasMoreLegs
-            ? leg.TravelTicks + leg.PauseTicks
-            : leg.TravelTicks + WeepOctoboltTuning.FinaleTensionTicks;
+            ? leg.TravelTicks
+            : WeepOctoboltTuning.FinaleTensionTicks;
     }
 
     private void CompleteLegSequence()
@@ -97,28 +113,20 @@ internal sealed partial class OctoboltVolleyController
 
     private void SpawnCollectorLegSlash(NPC target, CollectorLegPlan leg, int legIdx)
     {
-        if (leg.DealsDamage)
+        if (leg.IsFinalClone)
         {
-            if (!leg.IsBonusCut && cycleVolley.BaseCutsRemaining > 0)
+            cycleVolley.BaseCutsRemaining = 0;
+            cycleVolley.BonusCutsRemaining = 0;
+        }
+        else if (leg.DealsDamage)
+        {
+            if (cycleVolley.BaseCutsRemaining > 0)
                 cycleVolley.BaseCutsRemaining--;
             else if (cycleVolley.BonusCutsRemaining > 0)
                 cycleVolley.BonusCutsRemaining--;
-            else if (cycleVolley.BaseCutsRemaining > 0)
-                cycleVolley.BaseCutsRemaining--;
         }
 
-        int cutIdx = leg.DealsDamage ? cycleVolley.IssuedCuts++ : cycleVolley.IssuedCuts;
-        int cutDmg = leg.IsBonusCut ? cycleVolley.BonusCutDamage : cycleVolley.BaseCutDamage;
-
-        ResolveLegGeometry(
-            leg,
-            cutIdx,
-            target.Center,
-            out Vector2 segStart,
-            out Vector2 midOffset,
-            out Vector2 segEnd,
-            out bool useWaypoint
-        );
+        int legCount = cycleVolley.Legs?.Count ?? 1;
 
         if (leg.AbsorbCloneSlot >= 0)
         {
@@ -126,63 +134,42 @@ internal sealed partial class OctoboltVolleyController
             cycleVolley.PendingAbsorbTimer = leg.TravelTicks;
         }
 
-        int linger = ComputeRemainingTicksToFinale(legIdx) + 5;
+        int linger = leg.IsFinalClone
+            ? WeepOctoboltTuning.CollectorSlashVisualTicks + WeepOctoboltTuning.FinaleTensionTicks
+            : Math.Max((int)leg.TravelTicks, WeepOctoboltTuning.CollectorSlashVisualTicks) + 2;
         float escalate =
-            cycleVolley.TotalCuts > 1
-                ? MathHelper.Clamp(cutIdx / (float)Math.Max(1, cycleVolley.TotalCuts - 1), 0f, 1f)
-                : 1f;
+            legCount > 1 ? MathHelper.Clamp(legIdx / (float)Math.Max(1, legCount - 1), 0f, 1f) : 1f;
+        byte srcPosePacked = NaughtCycleSlash.PackPose(leg.SrcPoseVariant, leg.SrcFacing);
+        byte dstPosePacked = NaughtCycleSlash.PackPose(leg.DstPoseVariant, leg.DstFacing);
+
         NaughtCycleSlash.Spawn(
             Player.GetSource_FromThis(),
             target,
-            segStart,
-            midOffset,
-            segEnd,
-            BuildLegFlags(leg, useWaypoint),
+            leg.StartWorld,
+            Vector2.Zero,
+            leg.EndWorld,
+            BuildLegFlags(leg),
             leg.TravelTicks,
-            leg.PauseTicks,
+            dstPosePacked,
             leg.StrikeTick,
-            leg.PoseVariant,
+            srcPosePacked,
             escalate,
             linger,
-            leg.DealsDamage ? cutDmg : 1,
+            leg.DealsDamage ? leg.Damage : 1,
             knockBack: 3.5f,
             Player.whoAmI,
             owner.GetNaughtCritChance()
         );
     }
 
-    private static byte BuildLegFlags(CollectorLegPlan leg, bool useWaypoint)
+    private static byte BuildLegFlags(CollectorLegPlan leg)
     {
-        byte flags = 0;
-        if (leg.StartWorldFixed)
-            flags |= NaughtCycleSlash.FlagStartWorldFixed;
-        if (leg.EndWorldFixed)
-            flags |= NaughtCycleSlash.FlagEndWorldFixed;
-        if (useWaypoint)
-            flags |= NaughtCycleSlash.FlagHasWaypoint;
-        if (leg.HasSpinRing)
-            flags |= NaughtCycleSlash.FlagHasSpinRing;
-        if (leg.IsFinalLunge)
+        byte flags = NaughtCycleSlash.FlagStartWorldFixed | NaughtCycleSlash.FlagEndWorldFixed;
+        if (leg.IsFinalClone)
             flags |= NaughtCycleSlash.FlagIsFinalLunge;
         if (leg.DealsDamage)
             flags |= NaughtCycleSlash.FlagDealsDamage;
         return flags;
-    }
-
-    private int ComputeRemainingTicksToFinale(int fromLegIdx)
-    {
-        if (cycleVolley.Legs == null)
-            return WeepOctoboltTuning.FinaleTensionTicks;
-
-        int ticks = WeepOctoboltTuning.FinaleTensionTicks;
-        int lastIdx = cycleVolley.Legs.Count - 1;
-        for (int i = fromLegIdx; i <= lastIdx; i++)
-        {
-            ticks += cycleVolley.Legs[i].TravelTicks;
-            if (i < lastIdx)
-                ticks += cycleVolley.Legs[i].PauseTicks;
-        }
-        return ticks;
     }
 
     private void LaunchCloneSlotNow(int slot)

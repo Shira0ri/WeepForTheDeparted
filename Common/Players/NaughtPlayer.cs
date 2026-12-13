@@ -15,9 +15,10 @@ namespace WeepForTheDeparted.Common.Players;
 public partial class NaughtPlayer : ModPlayer
 {
     internal int DashCooldown;
-    internal int DashCharges = 3;
+    internal int DashCharges = 4;
     internal int DashRecastCooldown;
     internal int DashRecastWindow;
+    internal int DashBlinkHideTicks;
     internal int DomainCooldown;
     internal int DomainHoldTimer;
 
@@ -201,7 +202,7 @@ public partial class NaughtPlayer : ModPlayer
     public const int WitheredRiverDebuffDuration = 360;
 
     public const int BaseCycleSlashCount = 4;
-    public const int CycleSlashIntervalTicks = WeepOctoboltTuning.CollectorIntervalTicks;
+    public const int CycleSlashIntervalTicks = WeepOctoboltTuning.CollectorFlowTravelTicks;
 
     internal int LastCloneCycleFrame = -1;
     private float lastCycleSlashAngle = -999f;

@@ -81,7 +81,7 @@ public partial class NaughtClone
             || !float.IsFinite(rotation)
             || dissipate > SyncDissipateDuration
             || cross > SyncCrossSlashDuration
-            || poseVar > 2
+            || poseVar >= WeepOctoboltTuning.ClonePoseCount
         )
             return;
 

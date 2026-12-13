@@ -62,6 +62,9 @@ public partial class NaughtPlayer
         if (Main.dedServ)
             return;
 
+        if (DashBlinkHideTicks > 0)
+            DashBlinkHideTicks--;
+
         SyncLocalBuffMirrors();
         if (Player.whoAmI == Main.myPlayer && !Main.gamePaused)
             UpdateLocalCameraPresentation();
@@ -138,6 +141,17 @@ public partial class NaughtPlayer
 
     public override void TransformDrawData(ref PlayerDrawSet drawInfo)
     {
+        if (
+            DashBlinkHideTicks > 0
+            && !drawInfo.headOnlyRender
+            && drawInfo.drawPlayer.whoAmI == Player.whoAmI
+            && !NihilityAfterimageRenderer.IsGhostPassActive(drawInfo.drawPlayer)
+        )
+        {
+            drawInfo.DrawDataCache.Clear();
+            return;
+        }
+
         if (
             !drawInfo.headOnlyRender
             && IsUltVisualActive

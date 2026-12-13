@@ -14,7 +14,7 @@ namespace WeepForTheDeparted.Content.Projectiles;
 public partial class NaughtClone : WeepProjectile
 {
     public const int DefaultLifetime = 540; // 9 seconds @ 60 ticks/sec
-    public const int MaxMarionetteClones = 4;
+    public const int MaxMarionetteClones = 5;
     public const float MarionetteTetherRange = 350f;
     public const float MarionetteSlackRadius = 175f;
     public const int MaxMarionetteTethersPerClone = 3;
@@ -64,6 +64,7 @@ public partial class NaughtClone : WeepProjectile
     internal bool IsBeingCollected;
     internal byte PoseVariant;
     internal bool DomainRed;
+    internal int SnapshotDirection => snapshotDirection;
 
     private int collectionPulseTimer;
     private int collectPopTimer;
@@ -198,9 +199,12 @@ public partial class NaughtClone : WeepProjectile
             return;
 
         collectionPulseTimer = WeepOctoboltTuning.CloneCollectionPulseTicks;
-        for (int i = 0; i < 6; i++)
+        int sparkCount = WeepOctoboltTuning.CloneShatterSparkCount;
+        for (int i = 0; i < sparkCount; i++)
         {
-            Vector2 vel = Main.rand.NextVector2Circular(4.2f, 4.2f);
+            float ang =
+                (i / (float)sparkCount) * MathHelper.TwoPi + Main.rand.NextFloat(-0.22f, 0.22f);
+            Vector2 vel = ang.ToRotationVector2() * Main.rand.NextFloat(3.4f, 6.2f);
             Color col =
                 i % 2 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
             WeepParticles.SpawnNaught<VoidSparkPrt>(
@@ -208,7 +212,7 @@ public partial class NaughtClone : WeepProjectile
                 Projectile.Center,
                 vel,
                 NaughtDomainAttackVisuals.Tint(col, DomainRed),
-                0.85f
+                0.90f
             );
         }
     }
