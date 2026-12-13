@@ -4,10 +4,10 @@
 | Subsystem | File(s) | Responsibility |
 |---|---|---|
 | Mod entry | `WeepForTheDepartedMod.cs` | `WeepForTheDepartedMod`; compatibility lifecycle and packet dispatch |
-| Balance & config | `Common/{WeepBalance,NaughtBalanceProfile,WeepOctoboltTuning,WeepAudioTuning,WeepCompatibility}.cs`, `Common/Configs/{WeepConfig,WeepBalanceMode}.cs` | Gameplay/visual tuning owners, compatibility and server configuration |
+| Balance & config | `Common/{WeepBalance,NaughtBalanceProfile,WeepLightConeTuning,WeepOctoboltTuning,WeepAudioTuning,WeepCompatibility}.cs`, `Common/Configs/*.cs` | Balance, Light Cone, audio and server config |
 | Progression | `Common/Systems/NihilityProgression.cs` | Unlocks, scaled damage and bonus crit |
-| Items | `Content/Items/{Weapons/Naught,Debug/NihilityDebugItem}.cs` | Weapon input dispatch and debug controls |
-| Player state | `Common/Players/{NaughtPlayer*,NihilityDebugPlayer,UltCameraSystem}.cs` | State, combat, domain, input and lifecycle |
+| Items | `Content/Items/{Weapons/Naught,Accessories/AlongThePassingShore,Debug/NihilityDebugItem}.cs` | Weapon input dispatch, Signature Light Cone accessory and debug controls |
+| Player state | `Common/Players/{NaughtPlayer*,AcheronLightConePlayer,NihilityDebugPlayer,UltCameraSystem}.cs` | State, combat, Light Cone runtime, domain, input and lifecycle |
 | Player splits | `Common/Players/NaughtPlayer.{Mechanics.Ultimate,Net.State,Update.Passives,Visuals.Presentation}.cs` | Ultimate activation, state replication, passive updates and presentation |
 | Octobolt controller | `Common/Players/OctoboltVolleyController{,.Plan,.Rewards,.Volley}.cs` | Player-owned volley state, planning, rewards and execution; replaces player Octobolt mechanics partials |
 | Knot/debuff state | `Common/GlobalNPCs/CrimsonKnotGlobalNPC*.cs` | `CrimsonKnotGlobalNpc`; debuff attribution, targeting and knot presentation |

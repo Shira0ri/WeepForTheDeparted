@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using ChrysosLib;
 using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -8,7 +10,9 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.UI.NihilityLedger;
+using WeepForTheDeparted.Content.Items.Accessories;
 using WeepForTheDeparted.Content.Items.Weapons;
+using RT = ChrysosLib.UI.ChrysosLedgerRichText;
 
 namespace WeepForTheDeparted.Common.UI;
 
@@ -35,7 +39,7 @@ internal static partial class AcheronLedgerBuilder
             WeaponAcquisitionText = "10 Iron/Lead Bar + 5 Fallen Star + 15 Wood @ Anvil",
             GetEmblemTexture = getEmblemTexture,
             CustomStats = BuildCustomStats(),
-            LightCone = null,
+            LightCone = BuildLightConeInfo(),
             Traces = BuildTraces(),
             Eidolons = BuildEidolons(),
             CustomTab = AcheronCharmsTab.CreateTab(),
@@ -65,6 +69,60 @@ internal static partial class AcheronLedgerBuilder
         }
 
         return _previewWeapon;
+    }
+
+    private static ChrysosLedgerLightConeInfo BuildLightConeInfo()
+    {
+        var cardArt = Main.dedServ
+            ? null
+            : ModContent.Request<Texture2D>(AlongThePassingShore.CardArtPath);
+        return new ChrysosLedgerLightConeInfo
+        {
+            AccessoryItemType = ModContent.ItemType<AlongThePassingShore>(),
+            Name = "Along the Passing Shore",
+            Subtitle = "Signature Light Cone · Accessory (Pre-HM / Hardmode / Post-ML)",
+            AcquisitionText = "10 Silk + 5 Fallen Star + 8 Iron/Lead Bar + 1 Ruby @ Anvil",
+            GetCardArt = () => cardArt?.Value,
+            IsEquipped = static p => p.GetModPlayer<AcheronLightConePlayer>().Equipped,
+            GetPassiveDescription = static _ =>
+            {
+                int tier = WeepLightConeTuning.CurrentTierIndex;
+                string critDmg = RT.Num(
+                    $"+{MathF.Round(WeepLightConeTuning.PassiveCritDamageBonus[tier] * 100f).ToString("0", CultureInfo.InvariantCulture)}%"
+                );
+                string critChance = RT.Num(
+                    $"+{WeepLightConeTuning.PassiveCritChanceBonus[tier].ToString("0", CultureInfo.InvariantCulture)}%"
+                );
+                string maxDmg = RT.Num(
+                    $"+{MathF.Round(WeepLightConeTuning.MaxFizzleFinalDamageBonus[tier] * 100f).ToString("0", CultureInfo.InvariantCulture)}%"
+                );
+                string dur = RT.Num(
+                    $"{(WeepLightConeTuning.FizzleDurationTicks / 60f).ToString("0", CultureInfo.InvariantCulture)}s"
+                );
+                string cap = RT.Num(
+                    WeepLightConeTuning.FizzleDebuffCap.ToString(CultureInfo.InvariantCulture)
+                );
+
+                return $"{RT.Keyword("Passive Stats:")} Grants {critDmg} Melee Crit DMG and {critChance} Melee Crit Chance.\n\n"
+                    + $"{RT.Keyword("Mirage Fizzle:")} Close-range Melee Critical Hits inside your weapon-size sweet spot inflict {RT.Keyword("Mirage Fizzle")} for {dur}.\n\n"
+                    + $"{RT.Keyword("Steerer:")} Deal up to {maxDmg} Final Melee DMG to targets afflicted with {RT.Keyword("Mirage Fizzle")}, scaling multiplicatively with distinct debuffs on the target (up to {cap}) and edge-to-edge proximity (100% inside sweet spot, decaying linearly to 0% at 2x sweet spot).";
+            },
+            GetLiveCondition = static p =>
+            {
+                AcheronLightConePlayer lc = p.GetModPlayer<AcheronLightConePlayer>();
+                float scale = AcheronLightConePlayer.ComputeWeaponScale(p);
+                float sweetSpot = AcheronLightConePlayer.ComputeSweetSpotRadiusPx(
+                    WeepLightConeTuning.GetBaseSweetSpotRadiusPx(),
+                    scale
+                );
+                float outer = sweetSpot * WeepLightConeTuning.OuterFalloffMultiplier;
+                string status = lc.Equipped ? "Steerer Active" : "Not Equipped";
+                return (
+                    $"{status} · Sweet Spot {MathF.Round(sweetSpot).ToString("0", CultureInfo.InvariantCulture)}px ({scale.ToString("0.00", CultureInfo.InvariantCulture)}x size, falloff {MathF.Round(outer).ToString("0", CultureInfo.InvariantCulture)}px)",
+                    lc.Equipped
+                );
+            },
+        };
     }
 
     private static ChrysosLedgerStatLine[] BuildCustomStats()

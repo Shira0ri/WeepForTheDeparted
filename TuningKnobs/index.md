@@ -2,7 +2,7 @@
 *(Repo-relative pointers; braces expand alternatives and wildcards include partials. Consumers below locate behavior, not duplicate tuning values.)*
 
 ## Tuning owners
-- **Balance/progression:** `Common/{WeepBalance,NaughtBalanceProfile,WeepOctoboltTuning}.cs` own damage, crit, timings, distances, domain shred duration/fractions, charm/Eidolon coefficients and Octobolt visual tuning.
+- **Balance/progression:** `Common/{WeepBalance,NaughtBalanceProfile,WeepLightConeTuning,WeepOctoboltTuning}.cs` own damage, crit, timings, distances, Light Cone scaling, domain shred duration/fractions, charm/Eidolon coefficients and Octobolt visual tuning.
 - **Domain presentation:** [NihilityDomainVisualTuning.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/NihilityDomainVisualTuning.cs) owns scenery palette, ring shape, stellar lensing and reflected-water surface, material and illumination parameters.
 - **Audio:** `Common/WeepAudioTuning.cs` owns authored local cue pitch, volume and escalation; `Common/Networking/WeepCueRouter*.cs` consumes them.
 - **Configuration/compatibility:** `Common/Configs/WeepConfig.cs`, `Common/WeepCompatibility.cs`, `Common/Systems/NihilityProgression.cs` select profiles, unlocks and compatibility behavior.
@@ -11,7 +11,7 @@
 
 ## Structural consumer map
 - **Entry/tooling:** `WeepForTheDepartedMod.cs` declares `WeepForTheDepartedMod`; `.editorconfig`, `Directory.Build.{props,targets}`, `dotnet-tools.json`, `WeepForTheDeparted.csproj`, `build.txt` own analyzer/formatter/build integration.
-- **Items/player:** `Content/Items/{Weapons/Naught,Debug/NihilityDebugItem}.cs`, `Common/Players/{NaughtPlayer*,NihilityDebugPlayer}.cs` consume weapon, passive and domain tuning.
+- **Items/player:** `Content/Items/{Weapons/Naught,Accessories/AlongThePassingShore,Debug/NihilityDebugItem}.cs`, `Common/Players/{NaughtPlayer*,AcheronLightConePlayer,NihilityDebugPlayer}.cs` consume weapon, Light Cone, passive and domain tuning.
 - **Player splits:** `Common/Players/NaughtPlayer.{Mechanics.Ultimate,Net.State,Update.Passives,Visuals.Presentation}.cs` isolate ultimate activation, replicated state, passive ticks and presentation.
 - **Volley controller:** `Common/Players/OctoboltVolleyController{,.Plan,.Rewards,.Volley}.cs` is owned by `NaughtPlayer` and consumes volley timing, targeting and reward tuning.
 - **Knot state:** `Common/GlobalNPCs/CrimsonKnotGlobalNPC*.cs` declares `CrimsonKnotGlobalNpc`; `Common/Systems/CrimsonKnotSystem*.cs` runs knot passes.

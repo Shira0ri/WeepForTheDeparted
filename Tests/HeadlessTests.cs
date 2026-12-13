@@ -51,6 +51,7 @@ public static partial class HeadlessTests
             CasterProjectile.RunCasterContractTests
         );
         Run(nameof(DomainAttackPayloadTests.Run), DomainAttackPayloadTests.Run);
+        Run(nameof(AcheronLightConeTests.Run), AcheronLightConeTests.Run);
         Run(
             nameof(SlashedDreamUltimate.RunMissingOwnerRetirementTests),
             SlashedDreamUltimate.RunMissingOwnerRetirementTests
