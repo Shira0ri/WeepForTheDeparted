@@ -11,7 +11,7 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 public sealed partial class NaughtWaterReflectionSystem
 {
-    private static void CompositeAfterTerrain()
+    internal static void CompositeAfterTerrain()
     {
         if (!CanReflect || !_captured || _source == null || _source.IsDisposed)
             return;
@@ -55,25 +55,23 @@ public sealed partial class NaughtWaterReflectionSystem
     {
         Vector2 size = new(Main.screenWidth, Main.screenHeight);
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
-        Vector2 surfacePosition =
-            Vector2.Transform(
-                new Vector2(Main.LocalPlayer.Bottom.X, Surface.Height) - Main.screenPosition,
-                matrix
-            ) / size;
+        float surfaceY = NihilityDomainSystem.ProjectWaterlineUV(Main.screenPosition, size, matrix);
+        float playerScreenX =
+            Vector2.Transform(Main.LocalPlayer.Bottom - Main.screenPosition, matrix).X / size.X;
         shader.Parameters["uResolution"]?.SetValue(size);
-        shader.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-        shader.Parameters["uSurfaceY"]?.SetValue(surfacePosition.Y);
+        shader.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
+        shader.Parameters["uSurfaceY"]?.SetValue(surfaceY);
         shader
             .Parameters["uOpacity"]
             ?.SetValue(
                 NihilityDomainSystem.DomainIntensity * NihilityDomainVisualTuning.ReflectionOpacity
             );
         shader.Parameters["uFade"]?.SetValue(NihilityDomainVisualTuning.ReflectionFade);
-        shader.Parameters["uRipple"]?.SetValue(NihilityDomainVisualTuning.ReflectionRipple);
-        shader.Parameters["uFrequency"]?.SetValue(NihilityDomainVisualTuning.ReflectionFrequency);
-        shader.Parameters["uSpeed"]?.SetValue(NihilityDomainVisualTuning.ReflectionSpeed);
+        shader.Parameters["uWaterSurface"]?.SetValue(NihilityDomainVisualTuning.WaterSurface);
+        shader.Parameters["uWaterUndulation"]?.SetValue(NihilityDomainVisualTuning.WaterUndulation);
+        shader.Parameters["uWaterRipple"]?.SetValue(NihilityDomainVisualTuning.WaterRipple);
         shader.Parameters["uEdgeFade"]?.SetValue(NihilityDomainVisualTuning.EdgeFade);
-        shader.Parameters["uLightCenter"]?.SetValue(surfacePosition);
+        shader.Parameters["uLightCenter"]?.SetValue(new Vector2(playerScreenX, surfaceY));
         float light =
             Math.Abs(NihilityDomainSystem.NegativeFlash)
             + Math.Abs(NihilityDomainSystem.AnomalyPulse);

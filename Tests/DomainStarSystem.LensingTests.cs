@@ -90,43 +90,47 @@ public static partial class DomainStarSystem
             TwinklePhase = MathHelper.PiOver2,
         };
         var lens = GetStarLensing(source, 1f);
-        AssertStarLens(
-            TryGetVisibleStarAlpha(star, source, 1f, null, false, source, 0f, 1f, out _),
-            "An unmasked source star should remain visible."
-        );
-        AssertStarLens(
-            !TryGetVisibleStarAlpha(
+        bool Visible(
+            Vector2 src,
+            Vector2 rendered,
+            (Vector2, float)? audience = null,
+            bool ripple = false,
+            Vector2? center = null,
+            float radius = 0f
+        ) =>
+            TryGetVisibleStarAlpha(
                 star,
-                lens.Position,
+                src,
+                rendered,
                 1f,
-                (source, 0.009f),
-                false,
-                source,
-                0f,
+                audience,
+                ripple,
+                center ?? source,
+                radius,
                 1f,
                 out _
-            ),
+            );
+
+        AssertStarLens(Visible(source, source), "An unmasked source star should remain visible.");
+        AssertStarLens(
+            !Visible(source, lens.Position, (source, 0.009f)),
             "Lensing must not move a star outside its audience mask."
         );
         Vector2 revealCenter = source + new Vector2(0f, 0.11f);
         AssertStarLens(
-            TryGetVisibleStarAlpha(star, source, 1f, null, true, revealCenter, 0.09f, 1f, out _)
-                && !TryGetVisibleStarAlpha(
-                    star,
+            Visible(source, source, ripple: true, center: revealCenter, radius: 0.09f)
+                && !Visible(
+                    source,
                     lens.Position,
-                    1f,
-                    null,
-                    true,
-                    revealCenter,
-                    0.09f,
-                    1f,
-                    out _
+                    ripple: true,
+                    center: revealCenter,
+                    radius: 0.09f
                 ),
             "Lensing must not reveal displayed starlight ahead of the reveal wave."
         );
         star.Position = BlackHoleCenter;
         AssertStarLens(
-            !TryGetVisibleStarAlpha(star, lens.Position, 1f, null, false, source, 0f, 1f, out _),
+            !Visible(BlackHoleCenter, lens.Position),
             "Displaced coordinates cannot bypass the source event-horizon cull."
         );
     }

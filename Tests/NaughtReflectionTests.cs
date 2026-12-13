@@ -13,45 +13,63 @@ internal static class NaughtReflectionTests
 {
     internal static void Run()
     {
-        VerifySurface();
+        VerifyWaterlineProjection();
         VerifyParticleReuse();
         VerifyDustReuse();
     }
 
-    private static void VerifySurface()
+    private static void VerifyWaterlineProjection()
     {
-        var surface = new NaughtReflectionSurface();
-        surface.Observe(new Vector2(10f, 20f), grounded: true, enabled: false);
-        Assert(!surface.IsActive, "Disabled reflection became active.");
-        surface.Observe(new Vector2(10f, 30f), grounded: false, enabled: true);
-        Assert(
-            surface.IsActive && Math.Abs(surface.Height - 20f) < 0.001f,
-            "Activation lost cached footing."
+        var size = new Vector2(1920f, 1080f);
+        float fallback = NihilityDomainSystem.ProjectWaterlineUV(
+            Vector2.Zero,
+            size,
+            Matrix.Identity
         );
-        surface.Observe(new Vector2(10f, 50f), grounded: false, enabled: true);
         Assert(
-            Math.Abs(surface.Height - 20f) < 0.001f,
-            "Airborne reflection followed jumping feet."
+            Math.Abs(fallback - NihilityDomainVisualTuning.HorizonY) < 0.001f,
+            "Inactive domain did not fall back to canonical HorizonY."
         );
-        surface.Observe(new Vector2(10f, 120f), grounded: true, enabled: true);
-        float expected = MathHelper.Lerp(20f, 120f, NihilityDomainVisualTuning.SurfaceSettle);
-        Assert(Math.Abs(surface.Height - expected) < 0.001f, "Landing did not settle smoothly.");
 
-        surface.Reset();
-        surface.Observe(new Vector2(5f, 42f), grounded: false, enabled: true);
+        float atCenter = NihilityDomainSystem.ProjectWaterlineUV(
+            540f,
+            Vector2.Zero,
+            size,
+            Matrix.Identity
+        );
         Assert(
-            Math.Abs(surface.Height - 42f) < 0.001f,
-            "Airborne activation without footing lost current feet."
+            Math.Abs(atCenter - 0.5f) < 0.001f,
+            "Mid-screen waterline did not project to 0.5 UV."
         );
-        surface.Observe(new Vector2(5f, 42f), grounded: true, enabled: false);
-        surface.Observe(
-            new Vector2(5f + NihilityDomainVisualTuning.TeleportDistance + 1f, 500f),
-            false,
-            true
+
+        float offBottom = NihilityDomainSystem.ProjectWaterlineUV(
+            540f,
+            new Vector2(0f, -800f),
+            size,
+            Matrix.Identity
         );
-        Assert(Math.Abs(surface.Height - 500f) < 0.001f, "Teleport retained stale footing.");
-        surface.Reset();
-        Assert(!surface.IsActive && surface.Height == 0f, "World/death reset retained a surface.");
+        Assert(
+            offBottom > 1.0f,
+            "Flying above world waterline did not scroll waterline off bottom."
+        );
+
+        float offTop = NihilityDomainSystem.ProjectWaterlineUV(
+            540f,
+            new Vector2(0f, 900f),
+            size,
+            Matrix.Identity
+        );
+        Assert(offTop < 0.0f, "Dropping below world waterline did not scroll waterline off top.");
+
+        Matrix zoom =
+            Matrix.CreateTranslation(-size.X * 0.5f, -size.Y * 0.5f, 0f)
+            * Matrix.CreateScale(1.5f, 1.5f, 1f)
+            * Matrix.CreateTranslation(size.X * 0.5f, size.Y * 0.5f, 0f);
+        float zoomed = NihilityDomainSystem.ProjectWaterlineUV(540f, Vector2.Zero, size, zoom);
+        Assert(
+            Math.Abs(zoomed - 0.5f) < 0.001f,
+            "Zoom transform shifted center-projected waterline."
+        );
     }
 
     private static void VerifyParticleReuse()

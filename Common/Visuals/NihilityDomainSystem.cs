@@ -55,6 +55,33 @@ public partial class NihilityDomainSystem : ModSystem
                 : DomainIntensity * MathHelper.Clamp(DomainRevealRadius / 1200f, 0f, 1f)
         );
     public static float WorldDarkenAmount { get; set; }
+    public static float WaterlineWorldY { get; private set; }
+    public static bool HasWaterline { get; private set; }
+
+    internal static float ProjectWaterlineUV(
+        float waterlineWorldY,
+        Vector2 screenPosition,
+        Vector2 screenSize,
+        Matrix matrix
+    )
+    {
+        if (screenSize.Y <= 0f)
+            return NihilityDomainVisualTuning.HorizonY;
+        var projected = Vector2.Transform(
+            new Vector2(screenSize.X * 0.5f, waterlineWorldY - screenPosition.Y),
+            matrix
+        );
+        return projected.Y / screenSize.Y;
+    }
+
+    internal static float ProjectWaterlineUV(
+        Vector2 screenPosition,
+        Vector2 screenSize,
+        Matrix matrix
+    ) =>
+        HasWaterline
+            ? ProjectWaterlineUV(WaterlineWorldY, screenPosition, screenSize, matrix)
+            : NihilityDomainVisualTuning.HorizonY;
 
     internal static (Vector2 Center, float Radius) ProjectMask(
         Vector2 worldCenter,
@@ -108,6 +135,8 @@ public partial class NihilityDomainSystem : ModSystem
         UltWaveRadius = field.WaveRadius;
         UltWaveProgress = field.WaveProgress;
         WorldDarkenAmount = field.Wave > 0 ? 1f : 0f;
+        WaterlineWorldY = field.WaterlineWorldY;
+        HasWaterline = true;
         TargetMusicSilence = CasterProjectile.Find<SlashedDreamUltimate>(visibleCaster)
             is { Timer: >= 60 }
             ? 1f
@@ -153,6 +182,8 @@ public partial class NihilityDomainSystem : ModSystem
         DomainRevealProgress = 0f;
         DomainRevealRadius = 0f;
         DomainIntensity = 0f;
+        WaterlineWorldY = 0f;
+        HasWaterline = false;
         TimeStopFactor = 1f;
         TargetMusicSilence = 0f;
         ResetReflectionRipple();

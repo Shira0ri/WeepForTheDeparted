@@ -28,7 +28,8 @@ internal static partial class DomainNet
             CloseCenter,
             WaveOrigin;
         internal float StartRadius,
-            WaveStartRadius;
+            WaveStartRadius,
+            WaterlineWorldY;
 
         internal float ActiveMaxRadius =>
             IsPartial ? WeepBalance.Active.PartialDomainRadiusPx : MaxRadius;
@@ -170,6 +171,7 @@ internal static partial class DomainNet
             field.StartRadius = 0f;
             field.Origin = caster.Player.Center;
             field.CloseCenter = field.Origin;
+            field.WaterlineWorldY = caster.Player.Bottom.Y;
             WeepCueRouter.Emit(caster, WeepCueId.DomainOpen, field.Origin);
         }
 
@@ -201,6 +203,7 @@ internal static partial class DomainNet
         field.Origin = caster.Player.MountedCenter;
         field.CloseCenter = field.Origin;
         field.WaveOrigin = field.Origin;
+        field.WaterlineWorldY = caster.Player.Bottom.Y;
         field.Start = WeepNet.Tick;
         Send(slot);
         return true;

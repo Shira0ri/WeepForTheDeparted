@@ -14,12 +14,39 @@ namespace WeepForTheDeparted.Common.Visuals;
 /// </summary>
 public static class NihilityDomainRender
 {
-    internal static void DrawBeforeTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)
+    internal static void DrawBeforeTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice) =>
+        DrawDomainRevealLayer(
+            spriteBatch,
+            foregroundWaterAlpha: 0f,
+            drawSkyStars: true,
+            drawReflectedStars: false
+        );
+
+    internal static void DrawForegroundWater(SpriteBatch spriteBatch)
+    {
+        if (NihilityDomainSystem.WorldDarkenAmount >= 0.995f)
+            return;
+
+        DrawDomainRevealLayer(
+            spriteBatch,
+            foregroundWaterAlpha: NihilityDomainVisualTuning.ForegroundWaterOpacity,
+            drawSkyStars: false,
+            drawReflectedStars: true
+        );
+    }
+
+    private static void DrawDomainRevealLayer(
+        SpriteBatch spriteBatch,
+        float foregroundWaterAlpha,
+        bool drawSkyStars,
+        bool drawReflectedStars
+    )
     {
         if (
             Main.dedServ
             || !NihilityDomainSystem.IsDomainActive
-            || NihilityDomainSystem.DomainIntensity <= 0.005f
+            || NihilityDomainSystem.DomainIntensity
+                <= NihilityDomainVisualTuning.VisibilityThreshold
         )
             return;
 
@@ -45,7 +72,10 @@ public static class NihilityDomainRender
             NihilityDomainSystem.DomainIntensity,
             revealUV,
             revealRadiusNorm,
-            revealActive
+            revealActive,
+            foregroundWaterAlpha,
+            drawSkyStars,
+            drawReflectedStars
         );
     }
 
@@ -76,8 +106,12 @@ public static class NihilityDomainRender
             NihilityDomainSystem.WorldDarkenAmount,
             ultUV,
             ultRadiusNorm,
-            ultWaveActive
+            ultWaveActive,
+            foregroundWaterAlpha: 0f,
+            drawSkyStars: true,
+            drawReflectedStars: true
         );
+        NaughtWaterReflectionSystem.CompositeAfterTerrain();
     }
 
     private static void DrawDomainVoidLayer(
@@ -87,10 +121,18 @@ public static class NihilityDomainRender
         float opacity,
         Vector2 rippleCenter,
         float rippleRadius,
-        bool rippleActive
+        bool rippleActive,
+        float foregroundWaterAlpha,
+        bool drawSkyStars,
+        bool drawReflectedStars
     )
     {
         var audience = AudienceMask(Main.screenPosition, screenSize, matrix);
+        float horizonY = NihilityDomainSystem.ProjectWaterlineUV(
+            Main.screenPosition,
+            screenSize,
+            matrix
+        );
 
         spriteBatch.Begin(
             SpriteSortMode.Immediate,
@@ -105,12 +147,17 @@ public static class NihilityDomainRender
             spriteBatch,
             screenSize,
             opacity,
+            horizonY,
+            foregroundWaterAlpha,
             rippleCenter,
             rippleRadius,
             rippleActive,
             audience
         );
         spriteBatch.End();
+
+        if (!drawSkyStars && !drawReflectedStars)
+            return;
 
         spriteBatch.Begin(
             SpriteSortMode.Deferred,
@@ -128,7 +175,10 @@ public static class NihilityDomainRender
             rippleCenter,
             rippleRadius,
             rippleActive,
-            audience
+            audience,
+            horizonY,
+            drawSkyStars,
+            drawReflectedStars
         );
         spriteBatch.End();
     }
@@ -152,6 +202,8 @@ public static class NihilityDomainRender
         SpriteBatch sb,
         Vector2 screenSize,
         float opacity,
+        float horizonY,
+        float foregroundWaterAlpha,
         Vector2 rippleCenter,
         float rippleRadius,
         bool rippleActive,
@@ -166,12 +218,15 @@ public static class NihilityDomainRender
 
         shader.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
         shader.Parameters["uResolution"]?.SetValue(screenSize);
-        shader.Parameters["uCenter"]?.SetValue(NihilityDomainVisualTuning.BlackHoleCenter);
-        shader.Parameters["uHorizonY"]?.SetValue(NihilityDomainVisualTuning.HorizonY);
+        shader
+            .Parameters["uCenter"]
+            ?.SetValue(new Vector2(NihilityDomainVisualTuning.BlackHoleCenter.X, horizonY));
+        shader.Parameters["uHorizonY"]?.SetValue(horizonY);
         shader.Parameters["uHorizonShape"]?.SetValue(NihilityDomainVisualTuning.HorizonShape);
         shader.Parameters["uWaterSurface"]?.SetValue(NihilityDomainVisualTuning.WaterSurface);
         shader.Parameters["uWaterUndulation"]?.SetValue(NihilityDomainVisualTuning.WaterUndulation);
         shader.Parameters["uWaterRipple"]?.SetValue(NihilityDomainVisualTuning.WaterRipple);
+        shader.Parameters["uForegroundWaterAlpha"]?.SetValue(foregroundWaterAlpha);
         shader.Parameters["uDiskShape"]?.SetValue(NihilityDomainVisualTuning.DiskShape);
         shader.Parameters["uCrimson"]?.SetValue(NihilityDomainVisualTuning.Crimson);
         shader.Parameters["uAccentShare"]?.SetValue(NihilityDomainVisualTuning.AccentShare);

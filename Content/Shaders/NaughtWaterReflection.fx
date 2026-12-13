@@ -5,9 +5,12 @@ float uTime;
 float uSurfaceY;
 float uOpacity;
 float uFade;
-float uRipple;
-float uFrequency;
-float uSpeed;
+// Shared with BlackHoleSky.fx: mirror compression, depth fade, highlight radiance, ridge exponent.
+float4 uWaterSurface;
+// Shared with BlackHoleSky.fx: broad horizontal-wave frequency, angular speed, UV amplitude/depth.
+float3 uWaterUndulation;
+// Shared with BlackHoleSky.fx: fine-wave frequency, angular speed, UV amplitude/depth, lateral scale.
+float4 uWaterRipple;
 float uEdgeFade;
 float uPurpleResonance;
 float2 uResWaveCenter;
@@ -31,19 +34,28 @@ float DistanceInScreenHeights(float2 a, float2 b)
 
 float4 WaterReflection(float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR0
 {
-    float depth = uv.y - uSurfaceY;
-    if (depth < 0.0)
+    float depth = max(uv.y - uSurfaceY, 0.0);
+    float waterFade = saturate(depth * uWaterSurface.y);
+    float broadPhase = depth * uWaterUndulation.x - uTime * uWaterUndulation.y;
+    float finePhase = depth * uWaterRipple.x - uTime * uWaterRipple.y
+                    + sin(uv.x * uWaterRipple.w + uTime * uWaterUndulation.y);
+    // Evaluate derivatives outside the reflection branch for ps_3_0 / MojoShader safety.
+    float fineResolved = 1.0 - smoothstep(1.0, 3.0, fwidth(finePhase));
+    float fineWave = sin(finePhase) * fineResolved;
+
+    if (uv.y <= uSurfaceY)
         return 0;
 
-    // Mirror only the isolated visible source, not the terrain or this water pass.
-    // Ripple displacement grows with depth so the contact silhouette stays readable.
-    float phase = depth * uFrequency - uTime * uSpeed;
-    float ripple = sin(phase) + sin(phase * 1.73 + uv.x * 31.0) * 0.35;
-    float2 sourceUV = float2(uv.x + ripple * uRipple * depth, uSurfaceY - depth);
+    // Mirror only the isolated visible source with the same compression and dual-scale waves as BlackHoleSky.
+    float2 sourceUV = float2(
+        uv.x + depth * (sin(broadPhase) * uWaterUndulation.z
+                      + fineWave * uWaterRipple.z * waterFade),
+        uSurfaceY - depth * uWaterSurface.x
+    );
     float2 edge = min(sourceUV, 1.0 - sourceUV);
     float coverage = saturate(min(edge.x, edge.y) / uEdgeFade);
     float attenuation = exp(-depth / uFade) * (1.0 - saturate(depth));
-    float breakup = lerp(1.0, 0.55 + 0.45 * sin(phase * 2.3), saturate(depth * 2.0));
+    float breakup = lerp(1.0, 0.55 + 0.45 * sin(broadPhase * 2.3), saturate(depth * 2.0));
     float4 reflected = tex2D(Source, saturate(sourceUV));
     reflected *= coverage * attenuation * breakup;
 

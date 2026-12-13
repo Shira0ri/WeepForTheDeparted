@@ -19,15 +19,10 @@ internal static class NihilityDomainVisualTuning
     internal static readonly Vector4 WaterSurface = new(0.90f, 8f, 0.18f, 3f);
     internal static readonly Vector3 WaterUndulation = new(24f, 0.32f, 0.018f);
     internal static readonly Vector4 WaterRipple = new(460f, 0.60f, 0.0027f, 18f);
+    internal const float ForegroundWaterOpacity = 0.62f;
     internal const int ReflectionDownsample = 2;
     internal const float ReflectionOpacity = 0.42f;
     internal const float ReflectionFade = 0.65f;
-    internal const float ReflectionRipple = 0.009f;
-    internal const float ReflectionFrequency = 95f;
-    internal const float ReflectionSpeed = 2.4f;
-    internal const float SurfaceSettle = 0.18f;
-    internal const float GroundProbe = 2f;
-    internal const float TeleportDistance = 960f;
     internal const float CameraCutDistance = 640f;
     internal const float VisibilityThreshold = 0.005f;
     internal const float EdgeFade = 0.035f;

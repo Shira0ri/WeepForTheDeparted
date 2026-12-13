@@ -31,6 +31,8 @@ float4 uWaterSurface;
 float3 uWaterUndulation;
 // Fine-wave frequency, angular speed, UV amplitude per depth, lateral phase scale.
 float4 uWaterRipple;
+// 0 = full background/over-tiles pass; >0 = foreground water pass over tiles below horizonY.
+float uForegroundWaterAlpha;
 
 // Polynomial smooth-min for seamless concave shoulder fillets on the Omega-arch.
 float SMin(float a, float b, float k)
@@ -263,6 +265,22 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         float2 audienceDelta = coords - uAudienceCenter;
         audienceDelta.x *= aspect;
         finalAlpha *= 1.0 - smoothstep(uAudienceRadius - 2.0 / uResolution.y, uAudienceRadius, length(audienceDelta));
+    }
+
+    if (uForegroundWaterAlpha > 0.0)
+    {
+        // Foreground water plane over tiles: translucent obsidian mirror below horizonY,
+        // crisp glowing waterline seam at horizonY, and transparent above it.
+        float seamGlow = exp(-abs(coords.y - horizonY) * 85.0) * 0.42;
+        if (isReflection)
+        {
+            finalAlpha *= saturate(uForegroundWaterAlpha + seamGlow);
+        }
+        else
+        {
+            finalColor = HdrToDisplay(colCore * seamGlow);
+            finalAlpha *= seamGlow;
+        }
     }
 
     return float4(finalColor * finalAlpha, finalAlpha);

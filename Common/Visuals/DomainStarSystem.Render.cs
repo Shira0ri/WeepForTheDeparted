@@ -15,10 +15,13 @@ public static partial class DomainStarSystem
         Vector2? rippleCenter = null,
         float rippleRadius = 0f,
         bool rippleActive = false,
-        (Vector2 Center, float Radius)? audience = null
+        (Vector2 Center, float Radius)? audience = null,
+        float horizonY = HorizonY,
+        bool drawSky = true,
+        bool drawReflections = true
     )
     {
-        if (Main.dedServ || domainOpacity <= 0.01f)
+        if (Main.dedServ || domainOpacity <= 0.01f || (!drawSky && !drawReflections))
             return;
 
         if (!initialized)
@@ -36,7 +39,10 @@ public static partial class DomainStarSystem
             rippleCenter,
             rippleRadius,
             rippleActive,
-            audience
+            audience,
+            horizonY,
+            drawSky,
+            drawReflections
         );
     }
 
@@ -48,22 +54,29 @@ public static partial class DomainStarSystem
         Vector2? rippleCenter,
         float rippleRadius,
         bool rippleActive,
-        (Vector2 Center, float Radius)? audience
+        (Vector2 Center, float Radius)? audience,
+        float horizonY,
+        bool drawSky,
+        bool drawReflections
     )
     {
-        float horizonScreenY = HorizonY * screenSize.Y;
+        float horizonOffset = horizonY - HorizonY;
+        float horizonScreenY = horizonY * screenSize.Y;
         float aspect = screenSize.X / screenSize.Y;
         Vector2 rCenter = rippleCenter ?? new Vector2(0.5f, 0.5f);
 
         foreach (DomainStar star in stars)
         {
             var lensing = GetStarLensing(star.Position, aspect);
-            float screenX = lensing.Position.X * screenSize.X;
-            float screenY = lensing.Position.Y * screenSize.Y;
+            Vector2 shiftedSource = new(star.Position.X, star.Position.Y + horizonOffset);
+            Vector2 shiftedRendered = new(lensing.Position.X, lensing.Position.Y + horizonOffset);
+            float screenX = shiftedRendered.X * screenSize.X;
+            float screenY = shiftedRendered.Y * screenSize.Y;
             if (
                 !TryGetVisibleStarAlpha(
                     star,
-                    lensing.Position,
+                    shiftedSource,
+                    shiftedRendered,
                     aspect,
                     audience,
                     rippleActive,
@@ -79,28 +92,38 @@ public static partial class DomainStarSystem
             float size = star.BaseSize;
 
             // 1. Draw Star Core & Glow in the Sky
-            DrawLensedStar(sb, pixel, screenSize, size, col, lensing);
+            if (drawSky && shiftedRendered.Y < horizonY)
+                DrawLensedStar(
+                    sb,
+                    pixel,
+                    screenSize,
+                    size,
+                    col,
+                    (shiftedRendered, lensing.Strength, lensing.Rotation)
+                );
 
             // 2. Draw Reflection on the Water Surface below horizon line
-            DrawReflection(
-                sb,
-                pixel,
-                screenSize,
-                horizonScreenY,
-                aspect,
-                audience,
-                screenX,
-                screenY,
-                size,
-                col,
-                lensing.Strength,
-                -lensing.Rotation
-            );
+            if (drawReflections)
+                DrawReflection(
+                    sb,
+                    pixel,
+                    screenSize,
+                    horizonScreenY,
+                    aspect,
+                    audience,
+                    screenX,
+                    screenY,
+                    size,
+                    col,
+                    lensing.Strength,
+                    -lensing.Rotation
+                );
         }
     }
 
     private static bool TryGetVisibleStarAlpha(
         DomainStar star,
+        Vector2 sourcePosition,
         Vector2 renderedPosition,
         float aspect,
         (Vector2 Center, float Radius)? audience,
@@ -113,7 +136,7 @@ public static partial class DomainStarSystem
     {
         alpha = 0f;
         if (
-            !WithinAudience(star.Position, aspect, audience)
+            !WithinAudience(sourcePosition, aspect, audience)
             || !WithinAudience(renderedPosition, aspect, audience)
         )
             return false;
@@ -127,7 +150,7 @@ public static partial class DomainStarSystem
         float starRippleMul = 1f;
         if (rippleActive)
         {
-            Vector2 rDelta = star.Position - rCenter;
+            Vector2 rDelta = sourcePosition - rCenter;
             rDelta.X *= aspect;
             Vector2 renderedDelta = renderedPosition - rCenter;
             renderedDelta.X *= aspect;

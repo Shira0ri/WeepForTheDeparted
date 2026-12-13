@@ -179,6 +179,7 @@ internal static partial class DomainNet
         packet.Write(field.WaveStart);
         packet.WriteVector(field.WaveOrigin);
         packet.Write(field.WaveStartRadius);
+        packet.Write(field.WaterlineWorldY);
         packet.Send(toWho);
     }
 
@@ -203,6 +204,7 @@ internal static partial class DomainNet
             WaveStart = LocalStart(reader.ReadUInt32(), tick),
             WaveOrigin = reader.ReadFiniteVector(),
             WaveStartRadius = reader.ReadSingle(),
+            WaterlineWorldY = reader.ReadSingle(),
         };
 
         if (
@@ -213,6 +215,7 @@ internal static partial class DomainNet
             || field.Wave > 3
             || !ValidRadius(field.StartRadius)
             || !ValidRadius(field.WaveStartRadius)
+            || !float.IsFinite(field.WaterlineWorldY)
         )
             return;
 
