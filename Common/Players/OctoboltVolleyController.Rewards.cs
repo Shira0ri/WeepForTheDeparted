@@ -65,7 +65,8 @@ internal sealed partial class OctoboltVolleyController
         cycleVolley.LaunchedFirstClone = false;
         cycleVolley.PendingAbsorbSlot = -1;
         cycleVolley.PendingAbsorbTimer = 0;
-        cycleVolley.TargetWhoAmI = target?.whoAmI ?? -1;
+        // Defer target lock until startDelay expires so final-dash hits are included.
+        cycleVolley.TargetWhoAmI = startDelay > 0 ? -1 : (target?.whoAmI ?? -1);
         cycleVolley.FallbackTargetCenter = target?.Center ?? rewardOrigin;
         cycleVolley.RewardOrigin = rewardOrigin;
         cycleVolley.BaseCutDamage = Math.Max(1, owner.GetNaughtAbilityDamage(baseCutMult));

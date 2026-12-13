@@ -274,8 +274,8 @@ internal sealed partial class OctoboltVolleyController
             cycleVolley.RewardOrigin != Vector2.Zero
                 ? cycleVolley.RewardOrigin
                 : Player.MountedCenter;
-        NPC? found = owner.FindCycleSlashTarget(searchOrigin)
-            ?? owner.FindCycleSlashTarget(Player.MountedCenter);
+        NPC? found = owner.FindCycleSlashTarget(searchOrigin, cycleVolley.DashHitCounts)
+            ?? owner.FindCycleSlashTarget(Player.MountedCenter, cycleVolley.DashHitCounts);
         cycleVolley.TargetWhoAmI = found?.whoAmI ?? -1;
         return found;
     }

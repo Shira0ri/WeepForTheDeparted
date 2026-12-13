@@ -74,6 +74,7 @@ public partial class NaughtDash
                 existingRemaining > 0 && activeClones.Count > 0
                     ? activeClones[^1].CycleId
                     : clone.SpawnSequence;
+            dashCycleId = clone.CycleId;
             clone.PoseVariant = PickDistinctClonePose(activeClones);
             clone.CapturePose(naughtPlayer.Player, domainRed);
         }

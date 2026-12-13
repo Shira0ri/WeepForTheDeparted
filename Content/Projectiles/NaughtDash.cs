@@ -31,7 +31,9 @@ public partial class NaughtDash : WeepProjectile
     private bool domainRed;
     private bool fleetingStepTriggeredThisDash;
     private int dashChargeIndex;
+    private uint dashCycleId;
     private readonly HashSet<int> hitNPCs = new();
+    private readonly HashSet<int> recordedDashAnchors = new();
 
     public override void SetDefaults()
     {

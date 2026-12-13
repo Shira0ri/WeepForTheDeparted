@@ -180,6 +180,10 @@ public partial class NaughtDash : WeepProjectile
                 continue;
 
             hitNPCs.Add(npc.whoAmI);
+            NPC? anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(npc);
+            if (anchor != null && recordedDashAnchors.Add(anchor.whoAmI))
+                naughtPlayer.RecordOctoboltDashHit(anchor, dashCycleId);
+
             naughtPlayer.StrikeNPC(
                 npc,
                 damage,

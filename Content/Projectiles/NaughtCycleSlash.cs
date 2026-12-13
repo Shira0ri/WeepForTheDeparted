@@ -264,14 +264,13 @@ public partial class NaughtCycleSlash : WeepProjectile
         if (!WeepNet.Authority)
             return;
 
+        var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
+        if (naughtPlayer == null)
+            return;
+
         if (target == null)
         {
-            target = NaughtPlayer.FindHighestHpEnemy(
-                Owner.MountedCenter,
-                1800f,
-                ignoreMaxedKnots: false,
-                ignoreInvulnerable: true
-            );
+            target = naughtPlayer.FindOctoboltVolleyTarget(Owner.MountedCenter);
             if (target != null)
             {
                 TargetWhoAmI = target.whoAmI;
@@ -283,10 +282,6 @@ public partial class NaughtCycleSlash : WeepProjectile
         }
 
         if (target == null)
-            return;
-
-        var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-        if (naughtPlayer == null)
             return;
 
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();

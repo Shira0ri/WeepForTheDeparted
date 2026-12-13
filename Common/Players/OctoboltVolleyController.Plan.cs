@@ -99,7 +99,10 @@ internal sealed partial class OctoboltVolleyController
         if (n <= 0)
             return;
 
-        Vector2 targetCenter = ResolveVolleyTarget()?.Center ?? cycleVolley.FallbackTargetCenter;
+        Vector2 targetCenter =
+            cycleVolley.FallbackTargetCenter != Vector2.Zero
+                ? cycleVolley.FallbackTargetCenter
+                : Player.MountedCenter;
         float sectorStep = MathHelper.Pi / n;
         float jitterMax = sectorStep * 0.20f;
         float baseRot = Main.rand.NextFloat(MathHelper.Pi);

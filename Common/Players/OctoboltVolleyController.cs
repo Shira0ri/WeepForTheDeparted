@@ -21,6 +21,7 @@ internal sealed partial class OctoboltVolleyController
         public List<byte>? ClonePoses;
         public List<sbyte>? CloneFacings;
         public List<CollectorLegPlan>? Legs;
+        public Dictionary<WeepNpcRef, int>? DashHitCounts;
         public int LegIndex;
         public int LaunchCloneSlot;
         public bool LaunchedFirstClone;
@@ -56,6 +57,8 @@ internal sealed partial class OctoboltVolleyController
     private CycleVolleyState cycleVolley;
     private uint lastScheduledCycleId;
     private uint lastConsumedCycleId;
+    private readonly Dictionary<WeepNpcRef, int> pendingDashHits = new(8);
+    private uint pendingDashCycleId;
     private static readonly List<(
         uint Seq,
         Vector2 Pos,
@@ -69,8 +72,81 @@ internal sealed partial class OctoboltVolleyController
     public void Clear()
     {
         ClearVolleyState();
+        pendingDashHits.Clear();
+        pendingDashCycleId = 0;
         lastScheduledCycleId = 0;
         lastConsumedCycleId = 0;
+    }
+
+    public void RecordDashHit(NPC anchor, uint cycleId)
+    {
+        if (!anchor.active)
+            return;
+
+        var npcRef = WeepNpcRef.Of(anchor.whoAmI);
+        if (npcRef.Slot == ushort.MaxValue)
+            return;
+
+        if (
+            cycleVolley.HasWork
+            && (owner.HasShadowMarionette || (cycleId != 0 && cycleVolley.CycleId == cycleId))
+        )
+        {
+            cycleVolley.DashHitCounts ??= new Dictionary<WeepNpcRef, int>(8);
+            cycleVolley.DashHitCounts.TryGetValue(npcRef, out int activeCount);
+            cycleVolley.DashHitCounts[npcRef] = activeCount + 1;
+            return;
+        }
+
+        if (!owner.HasShadowMarionette && cycleId != 0 && pendingDashCycleId != cycleId)
+        {
+            pendingDashHits.Clear();
+            pendingDashCycleId = cycleId;
+        }
+        else if (cycleId != 0 && pendingDashCycleId == 0)
+        {
+            pendingDashCycleId = cycleId;
+        }
+
+        pendingDashHits.TryGetValue(npcRef, out int count);
+        pendingDashHits[npcRef] = count + 1;
+    }
+
+    public NPC? FindActiveVolleyTarget(Vector2 preferredOrigin) =>
+        owner.FindCycleSlashTarget(preferredOrigin, cycleVolley.DashHitCounts);
+
+    private Dictionary<WeepNpcRef, int>? GetPendingDashHitsForCycle(uint cycleId)
+    {
+        if (pendingDashHits.Count == 0)
+            return null;
+
+        if (owner.HasShadowMarionette || cycleId == 0 || pendingDashCycleId == cycleId)
+            return pendingDashHits;
+
+        return null;
+    }
+
+    private void ClearPendingDashHitsForCycle(uint cycleId)
+    {
+        if (GetPendingDashHitsForCycle(cycleId) is not null)
+        {
+            pendingDashHits.Clear();
+            pendingDashCycleId = 0;
+        }
+    }
+
+    private void TransferPendingDashHits(uint cycleId)
+    {
+        cycleVolley.DashHitCounts ??= new Dictionary<WeepNpcRef, int>(8);
+        cycleVolley.DashHitCounts.Clear();
+
+        if (GetPendingDashHitsForCycle(cycleId) is not null)
+        {
+            foreach (KeyValuePair<WeepNpcRef, int> entry in pendingDashHits)
+                cycleVolley.DashHitCounts[entry.Key] = entry.Value;
+            pendingDashHits.Clear();
+            pendingDashCycleId = 0;
+        }
     }
 
     private void ClearVolleyState()
@@ -80,6 +156,7 @@ internal sealed partial class OctoboltVolleyController
         cycleVolley.ClonePoses?.Clear();
         cycleVolley.CloneFacings?.Clear();
         cycleVolley.Legs?.Clear();
+        cycleVolley.DashHitCounts?.Clear();
         cycleVolley.LegIndex = 0;
         cycleVolley.LaunchCloneSlot = -1;
         cycleVolley.LaunchedFirstClone = false;
@@ -177,7 +254,9 @@ internal sealed partial class OctoboltVolleyController
         );
 
         Vector2 rewardOrigin = fuseClones[^1].Clone.Projectile.Center;
-        NPC? slashTarget = owner.FindCycleSlashTarget(rewardOrigin);
+        uint cycleId = fuseClones[0].Clone.CycleId;
+        TransferPendingDashHits(cycleId);
+        NPC? slashTarget = owner.FindCycleSlashTarget(rewardOrigin, cycleVolley.DashHitCounts);
 
         ResetCloneBuffers();
         for (int i = 0; i < count; i++)
@@ -189,7 +268,6 @@ internal sealed partial class OctoboltVolleyController
             cycleVolley.CloneFacings!.Add((sbyte)(cl.SnapshotDirection >= 0 ? 1 : -1));
         }
 
-        uint cycleId = fuseClones[0].Clone.CycleId;
         if (cycleId != 0)
             lastScheduledCycleId = cycleId;
 
@@ -248,10 +326,44 @@ internal sealed partial class OctoboltVolleyController
             out NaughtBalanceProfile profile
         );
 
-        NPC? slashTarget = owner.FindCycleSlashTarget(clonePosition);
+        NPC? slashTarget = owner.FindCycleSlashTarget(
+            clonePosition,
+            GetPendingDashHitsForCycle(cycleId)
+        );
         if (slashTarget == null)
+        {
+            ClearPendingDashHitsForCycle(cycleId);
             return;
+        }
 
+        StartImmediateCycleVolley(
+            tier,
+            cycleId,
+            baseCuts,
+            bonusCuts,
+            baseCutMult,
+            bonusCutMult,
+            finaleMult,
+            profile,
+            slashTarget,
+            clonePosition
+        );
+    }
+
+    private void StartImmediateCycleVolley(
+        int tier,
+        uint cycleId,
+        int baseCuts,
+        int bonusCuts,
+        float baseCutMult,
+        float bonusCutMult,
+        float finaleMult,
+        NaughtBalanceProfile profile,
+        NPC slashTarget,
+        Vector2 clonePosition
+    )
+    {
+        TransferPendingDashHits(cycleId);
         ResetCloneBuffers();
         CollectCloneAnchors(
             clonePosition,

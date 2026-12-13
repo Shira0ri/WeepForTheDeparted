@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -110,6 +111,14 @@ public partial class NaughtPlayer : ModPlayer
     internal void StartCloneChainFuse(int triggerProjWhoAmI = -1) =>
         OctoboltVolley.StartCloneChainFuse(triggerProjWhoAmI);
 
+    internal void RecordOctoboltDashHit(NPC anchor, uint cycleId) =>
+        OctoboltVolley.RecordDashHit(anchor, cycleId);
+
+    internal NPC? FindOctoboltVolleyTarget(Vector2 preferredOrigin) =>
+        octoboltVolley != null
+            ? octoboltVolley.FindActiveVolleyTarget(preferredOrigin)
+            : FindCycleSlashTarget(preferredOrigin);
+
     public void OnCloneCycleComplete(
         Vector2 clonePosition,
         int expiringCloneCount = 1,
@@ -150,24 +159,29 @@ public partial class NaughtPlayer : ModPlayer
         return isBoss || npc.CanBeChasedBy();
     }
 
-    internal NPC? FindCycleSlashTarget(Vector2 preferredOrigin)
+    internal NPC? FindCycleSlashTarget(
+        Vector2 preferredOrigin,
+        Dictionary<WeepNpcRef, int>? dashHitCounts = null
+    )
     {
-        NPC? target = FindHighestHpEnemy(
+        NPC? target = FindPrioritizedEnemy(
             preferredOrigin,
             1800f,
             ignoreMaxedKnots: false,
-            ignoreInvulnerable: true
+            ignoreInvulnerable: true,
+            dashHitCounts
         );
         if (IsValidCycleSlashTarget(target))
             return target;
 
         if (preferredOrigin != Player.MountedCenter)
         {
-            target = FindHighestHpEnemy(
+            target = FindPrioritizedEnemy(
                 Player.MountedCenter,
                 1800f,
                 ignoreMaxedKnots: false,
-                ignoreInvulnerable: true
+                ignoreInvulnerable: true,
+                dashHitCounts
             );
             if (IsValidCycleSlashTarget(target))
                 return target;
@@ -181,64 +195,131 @@ public partial class NaughtPlayer : ModPlayer
         float maxDistance = 1800f,
         bool ignoreMaxedKnots = false,
         bool ignoreInvulnerable = false
+    ) =>
+        FindPrioritizedEnemy(
+            searchOrigin,
+            maxDistance,
+            ignoreMaxedKnots,
+            ignoreInvulnerable,
+            dashHitCounts: null
+        );
+
+    internal static NPC? FindPrioritizedEnemy(
+        Vector2 searchOrigin,
+        float maxDistance = 1800f,
+        bool ignoreMaxedKnots = false,
+        bool ignoreInvulnerable = false,
+        Dictionary<WeepNpcRef, int>? dashHitCounts = null
     )
     {
         NPC? target = null;
         int highestPriority = -1;
+        int highestDashHits = -1;
         int highestHp = 0;
 
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC other = Main.npc[i];
-            if (other.active && !other.friendly && !other.isLikeATownNPC && other.lifeMax > 5)
-            {
-                bool isDummy = other.type == NPCID.TargetDummy;
-                bool isBoss = CrimsonKnotGlobalNpc.IsBossTarget(other);
-
-                if (!other.CanBeChasedBy() && !isDummy && !isBoss)
-                    continue;
-
-                if (ignoreInvulnerable && other.dontTakeDamage && !isDummy)
-                    continue;
-
-                NPC? knotAnchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(other);
-                if (
-                    ignoreInvulnerable
-                    && knotAnchor != null
-                    && knotAnchor.dontTakeDamage
-                    && knotAnchor.type != NPCID.TargetDummy
+            if (
+                !TryGetEnemyPriority(
+                    other,
+                    ignoreMaxedKnots,
+                    ignoreInvulnerable,
+                    out NPC? knotAnchor,
+                    out int priority
                 )
-                    continue;
+            )
+                continue;
 
-                if (ignoreMaxedKnots && knotAnchor != null)
-                {
-                    var knotNPC = knotAnchor.GetGlobalNPC<CrimsonKnotGlobalNpc>();
-                    if (
-                        knotNPC != null
-                        && knotNPC.CrimsonKnotStacks >= CrimsonKnotGlobalNpc.MaxKnotStacks
-                    )
-                        continue;
-                }
+            if (Vector2.Distance(searchOrigin, other.Center) >= maxDistance)
+                continue;
 
-                float dist = Vector2.Distance(searchOrigin, other.Center);
-                if (dist < maxDistance)
-                {
-                    int priority = isBoss ? 2 : 0;
-                    if (!isBoss && !isDummy)
-                        priority = 1;
-                    if (
-                        priority > highestPriority
-                        || (priority == highestPriority && other.life > highestHp)
-                    )
-                    {
-                        highestPriority = priority;
-                        highestHp = other.life;
-                        target = other;
-                    }
-                }
+            int dashHits = 0;
+            if (dashHitCounts is { Count: > 0 })
+            {
+                NPC anchorForHits = knotAnchor ?? other;
+                dashHitCounts.TryGetValue(WeepNpcRef.Of(anchorForHits.whoAmI), out dashHits);
+            }
+
+            if (
+                IsBetterEnemyTarget(
+                    priority,
+                    dashHits,
+                    other.life,
+                    highestPriority,
+                    highestDashHits,
+                    highestHp
+                )
+            )
+            {
+                highestPriority = priority;
+                highestDashHits = dashHits;
+                highestHp = other.life;
+                target = other;
             }
         }
 
         return target != null ? CrimsonKnotGlobalNpc.ResolveKnotAnchor(target) : null;
     }
+
+    private static bool TryGetEnemyPriority(
+        NPC other,
+        bool ignoreMaxedKnots,
+        bool ignoreInvulnerable,
+        out NPC? knotAnchor,
+        out int priority
+    )
+    {
+        knotAnchor = null;
+        priority = -1;
+        if (!other.active || other.friendly || other.isLikeATownNPC || other.lifeMax <= 5)
+            return false;
+
+        bool isDummy = other.type == NPCID.TargetDummy;
+        bool isBoss = CrimsonKnotGlobalNpc.IsBossTarget(other);
+        if (!other.CanBeChasedBy() && !isDummy && !isBoss)
+            return false;
+
+        if (ignoreInvulnerable && other.dontTakeDamage && !isDummy)
+            return false;
+
+        knotAnchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(other);
+        if (
+            ignoreInvulnerable
+            && knotAnchor != null
+            && knotAnchor.dontTakeDamage
+            && knotAnchor.type != NPCID.TargetDummy
+        )
+            return false;
+
+        if (
+            ignoreMaxedKnots
+            && knotAnchor != null
+            && knotAnchor.GetGlobalNPC<CrimsonKnotGlobalNpc>()
+                is { CrimsonKnotStacks: >= CrimsonKnotGlobalNpc.MaxKnotStacks }
+        )
+            return false;
+
+        if (isBoss)
+            priority = 2;
+        else if (!isDummy)
+            priority = 1;
+        else
+            priority = 0;
+        return true;
+    }
+
+    private static bool IsBetterEnemyTarget(
+        int priority,
+        int dashHits,
+        int hp,
+        int bestPriority,
+        int bestDashHits,
+        int bestHp
+    ) =>
+        priority > bestPriority
+        || (
+            priority == bestPriority
+            && (dashHits > bestDashHits || (dashHits == bestDashHits && hp > bestHp))
+        );
 }
