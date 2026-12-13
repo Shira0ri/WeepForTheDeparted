@@ -134,9 +134,17 @@ internal sealed partial class OctoboltVolleyController
             cycleVolley.PendingAbsorbTimer = leg.TravelTicks;
         }
 
-        int linger = leg.IsFinalClone
-            ? WeepOctoboltTuning.CollectorSlashVisualTicks + WeepOctoboltTuning.FinaleTensionTicks
-            : Math.Max((int)leg.TravelTicks, WeepOctoboltTuning.CollectorSlashVisualTicks) + 2;
+        int ticksUntilFinale = WeepOctoboltTuning.FinaleTensionTicks;
+        if (cycleVolley.Legs != null)
+        {
+            for (int j = legIdx; j < legCount - 1; j++)
+                ticksUntilFinale += cycleVolley.Legs[j].TravelTicks;
+        }
+
+        int linger = Math.Max(
+            (int)leg.TravelTicks,
+            ticksUntilFinale + WeepOctoboltTuning.CollectorSeamSnapTicks
+        );
         float escalate =
             legCount > 1 ? MathHelper.Clamp(legIdx / (float)Math.Max(1, legCount - 1), 0f, 1f) : 1f;
         byte srcPosePacked = NaughtCycleSlash.PackPose(leg.SrcPoseVariant, leg.SrcFacing);
@@ -158,7 +166,8 @@ internal sealed partial class OctoboltVolleyController
             leg.DealsDamage ? leg.Damage : 1,
             knockBack: 3.5f,
             Player.whoAmI,
-            owner.GetNaughtCritChance()
+            owner.GetNaughtCritChance(),
+            leg.SeamAngle
         );
     }
 

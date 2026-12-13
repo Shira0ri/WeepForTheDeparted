@@ -47,13 +47,13 @@ internal static class WeepOctoboltTuning
     public const int CollectorInitialHoldTicks = 60;
     public const int CollectorFlowTravelTicks = 15;
     public const int CollectorOpenSlashTicks = 12;
-    public const int CollectorSlashVisualTicks = 15;
     public const int FinaleTensionTicks = 8;
     public const int CollectorCloneBufferTicks = 36;
     public const int CollectorAfterimageCount = 3;
     public const float CollectorRibbonHalfWidth = 2.6f;
-    public const float CollectorTargetCutHalfLen = 68f;
-    public const float CollectorTargetCutHalfWidth = 6.5f;
+    public const float CollectorTargetCutHalfLen = 155f;
+    public const float CollectorTargetCutHalfWidth = 13.5f;
+    public const int CollectorSeamSnapTicks = 8;
     public const float CollectorFlowEasePower = 2.8f;
     public const float CollectorChromaticMergeStartU = 0.58f;
     public const float CollectorChromaticMergeOffsetPx = 11f;

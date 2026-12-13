@@ -71,37 +71,9 @@ public partial class NaughtCycleSlash
 
         GetSegmentWorldPoints(out Vector2 wStart, out _, out Vector2 wEnd);
         scope.DomainRed = domainRed;
-        UnpackPose(srcPosePacked, out byte srcPose, out int srcDir);
-        float g = Owner != null && Owner.gravDir < 0f ? -1f : 1f;
-        OctoboltClonePosePreset pose = WeepOctoboltTuning.GetClonePose(srcPose, srcDir, g);
 
-        // 1. Local curved odachi crescent swing at the clone's spot + projected diagonal cut on target
-        if (timer <= WeepOctoboltTuning.CollectorSlashVisualTicks)
-        {
-            float slashProg = MathHelper.Clamp(
-                (timer - 1f) / Math.Max(1f, WeepOctoboltTuning.CollectorSlashVisualTicks - 1f),
-                0f,
-                1f
-            );
-            float fade = 1f - slashProg;
-            float flash = MathF.Max(0f, 1f - slashProg * 2.6f);
-
-            float swingAngle = pose.CrescentAngleOffset + (srcDir < 0 ? MathHelper.Pi : 0f);
-            scope.DrawCrescentArc(
-                wStart,
-                pose.CrescentRadius * (0.94f + 0.24f * slashProg),
-                swingAngle + srcDir * slashProg * 0.28f,
-                2.65f,
-                0.26f,
-                srcDir,
-                slashProg,
-                flash,
-                fade,
-                seed
-            );
-
-            DrawProjectedTargetCut(ref scope, wStart, srcPose, srcDir, slashProg, flash, fade);
-        }
+        // 1. Ult-style straight cleave seam held as a razor lattice until Cross-Rift snaps it
+        DrawCollectorCleaveSeam(ref scope, wStart);
 
         if (!IsFinalLunge && timer <= travelTicks && (wEnd - wStart).LengthSquared() >= 16f)
             DrawCollectorSpeedRibbon(ref scope, wStart, wEnd);
@@ -133,39 +105,34 @@ public partial class NaughtCycleSlash
         );
     }
 
-    private void DrawProjectedTargetCut(
-        ref OctoboltVfxRenderer.PassScope scope,
-        Vector2 wStart,
-        byte srcPose,
-        int srcDir,
-        float slashProg,
-        float flash,
-        float fade
-    )
+    private void DrawCollectorCleaveSeam(ref OctoboltVfxRenderer.PassScope scope, Vector2 wStart)
     {
-        float baseAng = (anchorWorld - wStart).SafeNormalize(Vector2.UnitX * srcDir).ToRotation();
-        float poseTilt = ((srcPose % 2 == 0 ? 1f : -1f) * (0.45f + (srcPose % 3) * 0.24f));
-        Vector2 cutDir = (baseAng + poseTilt).ToRotationVector2();
-        float halfLen = WeepOctoboltTuning.CollectorTargetCutHalfLen * (0.88f + 0.36f * slashProg);
+        float ageTicks = MathF.Max(0f, timer - 1f);
+        int remaining = lingerDuration - timer;
+        float snapFade =
+            remaining <= WeepOctoboltTuning.CollectorSeamSnapTicks
+                ? MathHelper.Clamp(
+                    remaining / (float)Math.Max(1, WeepOctoboltTuning.CollectorSeamSnapTicks),
+                    0f,
+                    1f
+                )
+                : 1f;
+        var cutCenter = Vector2.Lerp(anchorWorld, wStart, 0.22f);
 
-        scope.DrawRazorBeam(
-            anchorWorld - cutDir * halfLen,
-            anchorWorld + cutDir * halfLen,
-            WeepOctoboltTuning.CollectorTargetCutHalfWidth * (0.65f + 0.35f * fade),
-            slashProg,
-            flash,
-            fade * 0.96f,
+        scope.DrawCleaveSeam(
+            cutCenter,
+            SeamAngle,
+            WeepOctoboltTuning.CollectorTargetCutHalfLen,
+            WeepOctoboltTuning.CollectorTargetCutHalfWidth,
+            ageTicks,
+            snapFade,
             seed + 0.41f
         );
     }
 
     private void SpawnStrikeSparks()
     {
-        GetSegmentWorldPoints(out Vector2 wStart, out _, out _);
-        UnpackPose(srcPosePacked, out byte srcPose, out int srcDir);
-        float baseAng = (anchorWorld - wStart).SafeNormalize(Vector2.UnitX * srcDir).ToRotation();
-        float poseTilt = ((srcPose % 2 == 0 ? 1f : -1f) * (0.45f + (srcPose % 3) * 0.24f));
-        Vector2 cutDir = (baseAng + poseTilt).ToRotationVector2();
+        Vector2 cutDir = SeamAngle.ToRotationVector2();
 
         for (int i = 0; i < 6; i++)
         {

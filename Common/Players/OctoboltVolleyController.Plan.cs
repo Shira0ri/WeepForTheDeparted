@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
+using Terraria;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -20,6 +21,7 @@ internal sealed partial class OctoboltVolleyController
         public bool IsFinalClone;
         public bool DealsDamage;
         public int Damage;
+        public float SeamAngle;
     }
 
     private int BuildCollectorLegPlan(int baseCuts, int bonusCuts)
@@ -79,10 +81,81 @@ internal sealed partial class OctoboltVolleyController
             );
         }
 
+        AssignSeparatedSeamAngles(cycleVolley.Legs);
+        return ComputeVolleyDurationTicks(cycleVolley.Legs);
+    }
+
+    private static int ComputeVolleyDurationTicks(List<CollectorLegPlan> legs)
+    {
         int totalTicks = WeepOctoboltTuning.FinaleTensionTicks;
-        for (int i = 0; i < cycleVolley.Legs.Count - 1; i++)
-            totalTicks += cycleVolley.Legs[i].TravelTicks;
+        for (int i = 0; i < legs.Count - 1; i++)
+            totalTicks += legs[i].TravelTicks;
         return totalTicks;
+    }
+
+    private void AssignSeparatedSeamAngles(List<CollectorLegPlan> legs)
+    {
+        int n = legs.Count;
+        if (n <= 0)
+            return;
+
+        Vector2 targetCenter = ResolveVolleyTarget()?.Center ?? cycleVolley.FallbackTargetCenter;
+        float sectorStep = MathHelper.Pi / n;
+        float jitterMax = sectorStep * 0.20f;
+        float baseRot = Main.rand.NextFloat(MathHelper.Pi);
+
+        Span<float> candidates = n <= 16 ? stackalloc float[n] : new float[n];
+        Span<bool> used = n <= 16 ? stackalloc bool[n] : new bool[n];
+        for (int k = 0; k < n; k++)
+        {
+            float jitter = Main.rand.NextFloat(-jitterMax, jitterMax);
+            candidates[k] = NormalizeHalfCircle(baseRot + k * sectorStep + jitter);
+        }
+
+        for (int i = 0; i < n; i++)
+        {
+            CollectorLegPlan leg = legs[i];
+            float baseAng = (targetCenter - leg.StartWorld)
+                .SafeNormalize(Vector2.UnitX * leg.SrcFacing)
+                .ToRotation();
+            float poseTilt =
+                (leg.SrcPoseVariant % 2 == 0 ? 1f : -1f)
+                * (0.45f + (leg.SrcPoseVariant % 3) * 0.24f);
+            float desired = NormalizeHalfCircle(baseAng + poseTilt);
+
+            int bestIdx = -1;
+            float bestDiff = float.MaxValue;
+            for (int k = 0; k < n; k++)
+            {
+                if (used[k])
+                    continue;
+                float diff = UndirectedAngleDiff(desired, candidates[k]);
+                if (diff < bestDiff)
+                {
+                    bestDiff = diff;
+                    bestIdx = k;
+                }
+            }
+
+            if (bestIdx >= 0)
+            {
+                used[bestIdx] = true;
+                leg.SeamAngle = candidates[bestIdx];
+                legs[i] = leg;
+            }
+        }
+    }
+
+    private static float NormalizeHalfCircle(float rad)
+    {
+        float r = rad % MathHelper.Pi;
+        return r < 0f ? r + MathHelper.Pi : r;
+    }
+
+    private static float UndirectedAngleDiff(float a, float b)
+    {
+        float d = MathF.Abs(a - b) % MathHelper.Pi;
+        return MathF.Min(d, MathHelper.Pi - d);
     }
 
     private int AddFallbackCloneLeg(int totalDamageBudget)
@@ -107,6 +180,7 @@ internal sealed partial class OctoboltVolleyController
                 IsFinalClone = true,
                 DealsDamage = totalDamageBudget > 0,
                 Damage = Math.Max(1, totalDamageBudget),
+                SeamAngle = Main.rand.NextFloat(MathHelper.Pi),
             }
         );
         return WeepOctoboltTuning.CollectorOpenSlashTicks + WeepOctoboltTuning.FinaleTensionTicks;

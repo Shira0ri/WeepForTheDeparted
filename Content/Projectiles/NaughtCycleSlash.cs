@@ -13,8 +13,8 @@ using WeepForTheDeparted.Common.Visuals;
 namespace WeepForTheDeparted.Content.Projectiles;
 
 /// <summary>
-/// Continuous-flow clone-collector leg projectile: executes each clone's local
-/// crescent slash + projected diagonal target cut, then glides the first clone
+/// Continuous-flow clone-collector leg projectile: carves an Ult-style straight cleave seam
+/// held as a razor lattice until Cross-Rift snaps it, then glides the first clone
 /// chromatically into the next clone's exact pose and facing.
 /// </summary>
 public partial class NaughtCycleSlash : WeepProjectile
@@ -53,6 +53,7 @@ public partial class NaughtCycleSlash : WeepProjectile
     }
 
     public float Escalate => MathHelper.Clamp(MathF.Abs(Projectile.ai[2]) - 0.01f, 0f, 1f);
+    private float SeamAngle => Projectile.ai[1];
 
     private bool StartWorldFixed => (legFlags & FlagStartWorldFixed) != 0;
     private bool EndWorldFixed => (legFlags & FlagEndWorldFixed) != 0;
@@ -92,13 +93,14 @@ public partial class NaughtCycleSlash : WeepProjectile
         int damage,
         float knockBack,
         int owner,
-        int critChance = 0
+        int critChance = 0,
+        float? seamAngle = null
     )
     {
         if (target == null || !target.active)
             return null;
 
-        float angle = (endWorld - startWorld).ToRotation();
+        float angle = seamAngle ?? (endWorld - startWorld).ToRotation();
         float packedAi2 = 0.01f + MathHelper.Clamp(escalate, 0f, 1f);
         int clampedLinger = Math.Clamp(lingerDuration, 12, 220);
 

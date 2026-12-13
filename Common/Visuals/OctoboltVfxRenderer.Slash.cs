@@ -126,6 +126,158 @@ internal static partial class OctoboltVfxRenderer
             DrawCenteredQuad(device, fx, worldCenter, radius);
         }
 
+        public void DrawCleaveSeam(
+            Vector2 worldCenter,
+            float angle,
+            float halfLength,
+            float halfWidth,
+            float ageTicks,
+            float snapFade,
+            float seed
+        )
+        {
+            Effect? fx = ChrysosShaderLoader.SlashShader?.Value;
+            Texture2D? brushTex = ChrysosShaderLoader.SlashBrush01?.Value;
+            Texture2D? noiseTex = ChrysosShaderLoader.RiftNoise?.Value;
+            if (
+                !IsValid
+                || device == null
+                || fx == null
+                || brushTex == null
+                || noiseTex == null
+                || snapFade <= 0.01f
+                || halfLength <= 2f
+            )
+                return;
+
+            float holdOpacity = MathHelper.Lerp(
+                1.0f,
+                0.64f,
+                MathHelper.Clamp(ageTicks / 24f, 0f, 1f)
+            );
+            float seamOpacity = holdOpacity * MathHelper.Clamp(snapFade, 0f, 1f);
+            if (seamOpacity <= 0.01f)
+                return;
+
+            device.Textures[0] = brushTex;
+            device.SamplerStates[0] = ChrysosRenderState.LinearWrapUClampV;
+            device.Textures[1] = noiseTex;
+            device.SamplerStates[1] = SamplerState.LinearWrap;
+
+            SetCleaveSeamParams(fx, ageTicks, seamOpacity, snapFade, seed);
+
+            float thinT = MathHelper.Clamp(ageTicks / 20f, 0f, 1f);
+            float thinInv = 1f - thinT;
+            float widthScale = MathHelper.Lerp(1.05f, 0.37f, 1f - thinInv * thinInv * thinInv);
+
+            DrawCleaveSeamQuad(device, fx, worldCenter, angle, halfLength, halfWidth * widthScale);
+
+            device.Textures[0] = noiseTex;
+            device.SamplerStates[0] = SamplerState.LinearWrap;
+            device.Textures[1] = null;
+            device.SamplerStates[1] = SamplerState.LinearClamp;
+        }
+
+        private static void DrawCleaveSeamQuad(
+            GraphicsDevice dev,
+            Effect fx,
+            Vector2 worldCenter,
+            float angle,
+            float halfLength,
+            float scaledHalfWidth
+        )
+        {
+            Vector2 dir = angle.ToRotationVector2();
+            Vector2 perp = new(-dir.Y, dir.X);
+            Vector2 start = worldCenter - dir * halfLength;
+            Vector2 end = worldCenter + dir * halfLength;
+            Vector2 halfPerp = perp * scaledHalfWidth;
+
+            seamQuadScratch[0] = new ChrysosVertex2D(
+                start - halfPerp,
+                Color.White,
+                new Vector3(0f, 0f, 1f)
+            );
+            seamQuadScratch[1] = new ChrysosVertex2D(
+                end - halfPerp,
+                Color.White,
+                new Vector3(1f, 0f, 1f)
+            );
+            seamQuadScratch[2] = new ChrysosVertex2D(
+                start + halfPerp,
+                Color.White,
+                new Vector3(0f, 1f, 1f)
+            );
+            seamQuadScratch[3] = new ChrysosVertex2D(
+                end + halfPerp,
+                Color.White,
+                new Vector3(1f, 1f, 1f)
+            );
+
+            foreach (EffectPass pass in fx.CurrentTechnique.Passes)
+            {
+                pass.Apply();
+                dev.DrawUserPrimitives(PrimitiveType.TriangleStrip, seamQuadScratch, 0, 2);
+            }
+        }
+
+        private void SetCleaveSeamParams(
+            Effect fx,
+            float ageTicks,
+            float opacity,
+            float snapFade,
+            float seed
+        )
+        {
+            float sweepT = MathHelper.Clamp(ageTicks / 3f, 0f, 1f);
+            float inv = 1f - sweepT;
+            float sweep = 1f - inv * inv * inv;
+            float flash = MathHelper.Clamp(1f - ageTicks / 5f, 0f, 1f);
+            float holdErode = MathHelper.Clamp((ageTicks / 24f - 0.55f) * 0.45f, 0f, 0.25f);
+            float erode = MathHelper.Lerp(0.82f, holdErode, MathHelper.Clamp(snapFade, 0f, 1f));
+
+            fx.Parameters["uWorldViewProjection"]?.SetValue(ViewProjection);
+            fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
+            fx.Parameters["uFarSel"]?.SetValue(0f);
+            fx.Parameters["uFarDim"]?.SetValue(0f);
+            fx.Parameters["uFarDirLocal"]?.SetValue(new Vector2(0f, -1f));
+            fx.Parameters["uFlip"]?.SetValue(1f);
+            fx.Parameters["uGlint"]?.SetValue(0f);
+            fx.Parameters["uMode"]?.SetValue(1f);
+            fx.Parameters["uSweep"]?.SetValue(sweep);
+            fx.Parameters["uErode"]?.SetValue(erode);
+            fx.Parameters["uTailErode"]?.SetValue(0f);
+            fx.Parameters["uFlash"]?.SetValue(flash);
+            fx.Parameters["uFlowPhase"]?.SetValue(0f);
+            fx.Parameters["uColorShift"]?.SetValue(0.12f);
+            fx.Parameters["uOpacity"]?.SetValue(opacity);
+            fx.Parameters["uSeed"]?.SetValue(seed);
+            fx.Parameters["uThick"]?.SetValue(0.56f);
+            fx.Parameters["uFrontGlow"]?.SetValue(1.1f);
+            fx.Parameters["uRazorTailWiden"]?.SetValue(0.35f);
+
+            Vector3 hot = DomainRed ? NaughtDomainAttackTuning.Hot : WeepOctoboltTuning.ColHotVec;
+            Vector3 bright = DomainRed
+                ? NaughtDomainAttackTuning.Bright
+                : WeepOctoboltTuning.ColBrightVec;
+            Vector3 deep = DomainRed
+                ? NaughtDomainAttackTuning.Deep
+                : WeepOctoboltTuning.ColDeepVec;
+            Vector3 dark = DomainRed
+                ? NaughtDomainAttackTuning.Dark
+                : WeepOctoboltTuning.ColAbyssVec;
+            Vector3 burn = DomainRed
+                ? new Vector3(1.15f, 0.24f, 0.36f)
+                : WeepOctoboltTuning.ColBrightVec;
+
+            fx.Parameters["uColHot"]?.SetValue(hot);
+            fx.Parameters["uColBright"]?.SetValue(bright);
+            fx.Parameters["uColDeep"]?.SetValue(deep);
+            fx.Parameters["uColDark"]?.SetValue(dark);
+            fx.Parameters["uColBurn"]?.SetValue(burn);
+            fx.Parameters["uColGlint"]?.SetValue(hot);
+        }
+
         public void DrawAnimeLightningBolt(
             Vector2 start,
             Vector2 end,

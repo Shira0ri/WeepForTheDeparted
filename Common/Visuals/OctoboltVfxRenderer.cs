@@ -13,6 +13,7 @@ internal static partial class OctoboltVfxRenderer
 {
     private static readonly VertexPositionColorTexture[] quadScratch =
         new VertexPositionColorTexture[4];
+    private static readonly ChrysosVertex2D[] seamQuadScratch = new ChrysosVertex2D[4];
 
     internal partial struct PassScope
     {
