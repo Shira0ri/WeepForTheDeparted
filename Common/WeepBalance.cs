@@ -10,20 +10,20 @@ public static class WeepBalance
     // Stage-indexed base damage tables matching ChrysosVanillaStage (0..13) & ChrysosCalamityStage (0..21)
     public static readonly int[] VanillaBaseDamageTable =
     {
-        8,
-        8,
-        8,
-        8,
-        12,
+        7,
+        7,
+        7,
+        7,
+        10,
+        32,
         32,
         32,
         33,
-        35,
-        36,
+        33,
         72,
         72,
-        119,
-        119,
+        108,
+        108,
     };
 
     public static readonly int[] VanillaBonusCritTable =
@@ -46,28 +46,28 @@ public static class WeepBalance
 
     public static readonly int[] CalamityBaseDamageTable =
     {
+        11,
+        11,
+        12,
+        12,
+        12,
         13,
-        13,
-        13,
-        13,
-        13,
-        16,
-        54,
-        54,
-        54,
-        54,
-        110,
-        110,
-        110,
-        110,
-        227,
-        426,
-        426,
-        580,
-        580,
-        580,
-        721,
-        845,
+        47,
+        47,
+        47,
+        47,
+        92,
+        92,
+        92,
+        92,
+        201,
+        377,
+        377,
+        565,
+        565,
+        565,
+        653,
+        766,
     };
 
     public static readonly int[] CalamityBonusCritTable =
@@ -98,7 +98,7 @@ public static class WeepBalance
 
     public static readonly NaughtBalanceProfile Vanilla = new()
     {
-        BaseSwordDamage = 8,
+        BaseSwordDamage = 7,
 
         // Basekit Combat & Ability Scaling
         ComboBaseReachPx = ImmutableArray.Create(102f, 109f, 113f, 129f),
@@ -107,7 +107,7 @@ public static class WeepBalance
         DashRecastCooldownTicks = 15,
         DashRecastWindowTicks = 315,
         CloneExpiryDelayTicks = 60,
-        DashSlashDamageMults = ImmutableArray.Create(0.75f, 1.00f, 1.20f, 1.40f),
+        DashSlashDamageMults = ImmutableArray.Create(1.20f, 1.60f, 1.90f, 2.25f),
         DashLingerIFrames = 32,
         DashMinDistPx = 96f,
         DashMaxDistPx = 208f,
@@ -125,16 +125,16 @@ public static class WeepBalance
         BladeE6UltScale = 0.35f,
         SelfDebuffCooldownTicks = 540,
         AlliedDebuffCooldownTicks = 1080,
-        CycleSlashDamageMult = 0.85f,
-        E5CycleSlashDamageMult = 0.95f,
+        CycleSlashDamageMult = 1.35f,
+        E5CycleSlashDamageMult = 1.50f,
         OctoboltRiftSplashRatio = 0.50f,
         OctoboltRiftLingerDamageRatio = 0.08f,
         OctoboltRiftLingerIntervalTicks = 15,
         OctoboltRiftRadiiPx = ImmutableArray.Create(135f, 175f, 225f),
-        RainbladeBaseMult = 1.80f,
-        RainbladeKnotMult = 0.55f,
-        ResurgeBaseMult = 5.60f,
-        ResurgeKnotMult = 0.45f,
+        RainbladeBaseMult = 3.50f,
+        RainbladeKnotMult = 1.05f,
+        ResurgeBaseMult = 11.00f,
+        ResurgeKnotMult = 0.90f,
 
         // Soul Charms
         RedOniOpenerFloor = 3,
@@ -199,16 +199,16 @@ public static class WeepBalance
         // Eidolons
         E1CritBonus = 4f,
         E2PassiveDreamIntervalTicks = 1200,
-        E3RainbladeBaseMult = 1.95f,
-        E3RainbladeKnotMult = 0.60f,
-        E5ResurgeBaseMult = 6.00f,
-        E5ResurgeKnotMult = 0.50f,
+        E3RainbladeBaseMult = 3.80f,
+        E3RainbladeKnotMult = 1.15f,
+        E5ResurgeBaseMult = 11.75f,
+        E5ResurgeKnotMult = 1.00f,
         ExWaveDamageMult = 0.40f,
     };
 
     public static readonly NaughtBalanceProfile Calamity = new()
     {
-        BaseSwordDamage = 13,
+        BaseSwordDamage = 11,
 
         // Basekit Combat & Ability Scaling
         ComboBaseReachPx = ImmutableArray.Create(113f, 120f, 124f, 142f),
@@ -217,7 +217,7 @@ public static class WeepBalance
         DashRecastCooldownTicks = 15,
         DashRecastWindowTicks = 315,
         CloneExpiryDelayTicks = 60,
-        DashSlashDamageMults = ImmutableArray.Create(0.75f, 1.00f, 1.20f, 1.40f),
+        DashSlashDamageMults = ImmutableArray.Create(1.20f, 1.60f, 1.90f, 2.25f),
         DashLingerIFrames = 35,
         DashMinDistPx = 120f,
         DashMaxDistPx = 256f,
@@ -235,16 +235,16 @@ public static class WeepBalance
         BladeE6UltScale = 0.35f,
         SelfDebuffCooldownTicks = 540,
         AlliedDebuffCooldownTicks = 1080,
-        CycleSlashDamageMult = 0.85f,
-        E5CycleSlashDamageMult = 0.95f,
+        CycleSlashDamageMult = 1.35f,
+        E5CycleSlashDamageMult = 1.50f,
         OctoboltRiftSplashRatio = 0.50f,
         OctoboltRiftLingerDamageRatio = 0.08f,
         OctoboltRiftLingerIntervalTicks = 15,
         OctoboltRiftRadiiPx = ImmutableArray.Create(150f, 195f, 250f),
-        RainbladeBaseMult = 1.80f,
-        RainbladeKnotMult = 0.55f,
-        ResurgeBaseMult = 5.60f,
-        ResurgeKnotMult = 0.45f,
+        RainbladeBaseMult = 3.50f,
+        RainbladeKnotMult = 1.05f,
+        ResurgeBaseMult = 11.00f,
+        ResurgeKnotMult = 0.90f,
 
         // Soul Charms
         RedOniOpenerFloor = 4,
@@ -309,10 +309,10 @@ public static class WeepBalance
         // Eidolons
         E1CritBonus = 5f,
         E2PassiveDreamIntervalTicks = 1080,
-        E3RainbladeBaseMult = 1.95f,
-        E3RainbladeKnotMult = 0.60f,
-        E5ResurgeBaseMult = 6.00f,
-        E5ResurgeKnotMult = 0.50f,
+        E3RainbladeBaseMult = 3.80f,
+        E3RainbladeKnotMult = 1.15f,
+        E5ResurgeBaseMult = 11.75f,
+        E5ResurgeKnotMult = 1.00f,
         ExWaveDamageMult = 0.50f,
     };
 
