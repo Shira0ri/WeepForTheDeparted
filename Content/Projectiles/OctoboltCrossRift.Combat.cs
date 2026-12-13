@@ -47,6 +47,39 @@ public partial class OctoboltCrossRift
         if (splashDamage <= 0)
             return;
 
+        StrikeRiftArea(naughtPlayer, splashDamage, Projectile.knockBack * 0.6f);
+    }
+
+    private bool ShouldTickLingeringDamage()
+    {
+        int interval = WeepBalance.Active.OctoboltRiftLingerIntervalTicks;
+        if (
+            interval <= 0
+            || timer < WeepOctoboltTuning.RiftRipOpenEndTick
+            || timer >= VisualLifetime
+        )
+            return false;
+
+        return (timer - WeepOctoboltTuning.RiftRipOpenEndTick) % interval == 0;
+    }
+
+    private void TickLingeringDamage()
+    {
+        if (Owner == null || Owner.GetModPlayer<NaughtPlayer>() is not { } naughtPlayer)
+            return;
+
+        float ratio = WeepBalance.Active.OctoboltRiftLingerDamageRatio;
+        if (ratio <= 0f)
+            return;
+
+        int tickDamage = Math.Max(1, (int)MathF.Round(Projectile.damage * ratio));
+        Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
+        splashAnchorsScratch.Clear();
+        StrikeRiftArea(naughtPlayer, tickDamage, knockBack: 0f);
+    }
+
+    private void StrikeRiftArea(NaughtPlayer naughtPlayer, int damage, float knockBack)
+    {
         float radiusSq = riftRadius * riftRadius;
         for (int i = 0; i < Main.maxNPCs; i++)
         {
@@ -67,13 +100,13 @@ public partial class OctoboltCrossRift
             if (!splashAnchorsScratch.Add(anchorId))
                 continue;
 
-            int splashDir = npc.Center.X >= Projectile.Center.X ? 1 : -1;
+            int hitDir = npc.Center.X >= Projectile.Center.X ? 1 : -1;
             naughtPlayer.StrikeNPC(
                 npc,
-                splashDamage,
-                splashDir,
+                damage,
+                hitDir,
                 crit: null,
-                knockBack: Projectile.knockBack * 0.6f,
+                knockBack: knockBack,
                 sourceProj: Projectile,
                 isUltimate: false
             );

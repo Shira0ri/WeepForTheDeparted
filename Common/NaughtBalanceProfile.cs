@@ -39,6 +39,8 @@ public sealed class NaughtBalanceProfile
     public float CycleSlashDamageMult { get; init; }
     public float E5CycleSlashDamageMult { get; init; }
     public float OctoboltRiftSplashRatio { get; init; }
+    public float OctoboltRiftLingerDamageRatio { get; init; }
+    public int OctoboltRiftLingerIntervalTicks { get; init; }
     public ImmutableArray<float> OctoboltRiftRadiiPx { get; init; }
     public float RainbladeBaseMult { get; init; }
     public float RainbladeKnotMult { get; init; }

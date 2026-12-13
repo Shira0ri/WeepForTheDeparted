@@ -220,6 +220,9 @@ public partial class OctoboltCrossRift : WeepProjectile
         else if (!Main.dedServ && !clientDetonated && timer <= WeepOctoboltTuning.RiftImpactTicks)
             TriggerClientDetonationFx();
 
+        if (WeepNet.Authority && ShouldTickLingeringDamage())
+            TickLingeringDamage();
+
         if (!Main.dedServ)
         {
             if (domainRed)
