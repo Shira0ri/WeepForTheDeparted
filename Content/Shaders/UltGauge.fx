@@ -1,15 +1,19 @@
 // =============================================================================
 // UltGauge.fx — Acheron 9-Petal Radial Ultimate Gauge Shader (ps_3_0 / FNA)
 // =============================================================================
-// Three techniques:
+// Four techniques:
 //   1. PetalFlash  : Additive stack-gain flash sweep across a single petal.
 //                    s0 = Petal_Mask.png (R=outer aura, G=radial 0..1, B=inner rim).
 //   2. ReadyEnergy : Animated scrolling noise energy clipped strictly inside
-//                    all 9 petals (violet-white at 9/9 Ready; crimson in Ult).
+//                    all 9 petals (violet at 9/9 Ready; crimson in Ult).
 //                    s0 = Ring_FullMask.png, s1 = Core_Noise.png (LinearWrap).
 //   3. VortexCore  : Polar inward-swirling Nihility singularity with glowing rim
 //                    (violet normally; accelerated crimson when Domain/Ult open).
 //                    s0 = Core_Noise.png (LinearWrap).
+//   4. DomainArc   : High-contrast inner vortex rim duration arc drawn above
+//                    petals and below the center emblem (dark obsidian groove +
+//                    clockwise-depleting crimson-rose arc + hot leading bead).
+//                    s0 = MagicPixel (procedural radial SDF).
 // =============================================================================
 
 sampler2D uImage0 : register(s0);
@@ -141,6 +145,78 @@ float4 PS_VortexCore(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
     return float4(finalRgb * alpha, alpha);
 }
 
+// -----------------------------------------------------------------------------
+// Technique 4: DomainArc
+// High-contrast clockwise-depleting Nihility Domain timer ring centered on the
+// inner vortex rim (r = 0.40 in quad UV space, leaving 0.10 pad for outer glow).
+// Drawn with BlendState.AlphaBlend (premultiplied): dark obsidian backing track
+// occludes bright petal roots behind it, while the crimson halo blooms on top.
+//   uProgress  : 0..1 remaining domain duration fraction
+//   uIntensity : 0..1 low-time pulse weight (0 normally & when paused in Ult)
+//   uTintColor : primary crimson-rose arc color
+//   uHotColor  : inner bright core, leading tip bead, & low-time highlight
+// -----------------------------------------------------------------------------
+float4 PS_DomainArc(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
+{
+    if (uProgress <= 0.001)
+        return float4(0, 0, 0, 0);
+
+    float2 delta = coords - 0.5;
+    float dist = length(delta);
+    float aa = max(fwidth(dist), 0.010);
+
+    // Centerline at r = 0.40 (~0.336 * OrbRadius at 0.84x draw diameter)
+    float rCenter = 0.40;
+    float dRing = abs(dist - rCenter);
+
+    // Early out outside dark track + crimson outer halo envelope
+    if (dRing > 0.115)
+        return float4(0, 0, 0, 0);
+
+    // Dark obsidian backing groove + subtle depleted-track hairline for contrast
+    float trackMask = 1.0 - smoothstep(0.044, 0.044 + aa * 1.4, dRing);
+    float hairlineMask = 1.0 - smoothstep(0.012, 0.012 + aa, dRing);
+    float3 obsidian = float3(0.032, 0.012, 0.046);
+    float3 depletedLine = float3(0.38, 0.09, 0.18);
+    float3 trackRgb = lerp(obsidian, depletedLine, hairlineMask * 0.42);
+    float trackA = trackMask * 0.88;
+
+    // Clockwise angle [0..1) starting at 12 o'clock (delta = (0, -r))
+    float cw = frac((atan2(delta.x, -delta.y + 1e-6) / TWO_PI) + 1.0);
+    float angAA = aa / max(TWO_PI * rCenter, 0.01);
+    float fullArc = step(0.998, uProgress);
+    float arcMask = lerp(1.0 - smoothstep(uProgress - angAA, uProgress + angAA, cw), 1.0, fullArc);
+    arcMask *= smoothstep(0.0, angAA * 1.5, uProgress);
+
+    // Low-time urgency pulse in the final 2.5s (0 when paused during Ult)
+    float pulse = 0.5 + 0.5 * sin(uTime * 12.0);
+    float lowBoost = uIntensity * pulse;
+
+    // Crisp arc body + bright inner core + soft radial bloom
+    float arcBody = (1.0 - smoothstep(0.023, 0.023 + aa, dRing)) * arcMask;
+    float arcCore = (1.0 - smoothstep(0.0085, 0.0085 + aa, dRing)) * arcMask;
+    float arcGlow = exp(-pow(dRing / 0.046, 2.0)) * arcMask;
+
+    // White-hot leading tip bead at the active depletion frontier
+    float tipAngle = uProgress * TWO_PI;
+    float2 tipPos = float2(sin(tipAngle), -cos(tipAngle)) * rCenter;
+    float tipDist = length(delta - tipPos);
+    float showTip = step(0.008, uProgress) * (1.0 - fullArc);
+    float tipBead = (1.0 - smoothstep(0.021, 0.021 + aa, tipDist)) * showTip;
+    float tipGlow = exp(-pow(tipDist / 0.045, 2.0)) * showTip;
+
+    float3 arcCol = lerp(uTintColor, uHotColor, saturate(arcCore * 0.65 + lowBoost * 0.55));
+    float fgA = saturate(max(arcBody, tipBead));
+    float outA = saturate(fgA + trackA * (1.0 - fgA)) * sampleColor.a;
+
+    // Premultiplied composite: opaque dark groove under arc + additive crimson/hot bloom
+    float3 baseRgb = lerp(trackRgb * trackA, arcCol, fgA);
+    float3 bloomRgb = uTintColor * (0.38 + 0.36 * lowBoost) * arcGlow
+                    + uHotColor * (0.65 + 0.35 * lowBoost) * (tipBead * 0.65 + tipGlow * 0.50);
+    float3 finalRgb = (baseRgb + bloomRgb) * sampleColor.rgb * sampleColor.a;
+    return float4(finalRgb, outA);
+}
+
 technique PetalFlash
 {
     pass P0
@@ -162,5 +238,13 @@ technique VortexCore
     pass P0
     {
         PixelShader = compile ps_3_0 PS_VortexCore();
+    }
+}
+
+technique DomainArc
+{
+    pass P0
+    {
+        PixelShader = compile ps_3_0 PS_DomainArc();
     }
 }

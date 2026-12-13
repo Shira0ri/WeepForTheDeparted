@@ -9,6 +9,7 @@ internal static class AcheronUltOrbTuning
     // Geometry relative to ChrysosUltOrbHud's nominal OrbRadius
     internal const float RingDiameterToOrbRadius = 2.48f;
     internal const float VortexDiameterToOrbRadius = 0.78f;
+    internal const float DomainArcDiameterToOrbRadius = 0.84f;
     internal const float EmblemDiameterToOrbRadius = 0.56f;
     internal const float ConsumeCollapseScaleDip = 0.14f;
 
@@ -28,24 +29,38 @@ internal static class AcheronUltOrbTuning
 
     // Ready / Ult breathing & energy intensities
     internal const float GlowBreathSpeed = 4.2f;
-    internal const float GlowBreathBase = 0.68f;
-    internal const float GlowBreathAmp = 0.32f;
-    internal const float ReadyEnergyBaseIntensity = 0.85f;
+    internal const float ReadyGlowBreathBase = 0.30f;
+    internal const float ReadyGlowBreathAmp = 0.16f;
+    internal const float ReadyGlowMaxAlpha = 0.56f;
+    internal const float UltGlowBreathBase = 0.68f;
+    internal const float UltGlowBreathAmp = 0.32f;
+    internal const float UltGlowMaxAlpha = 1.25f;
+    internal const float ReadyEnergyBaseIntensity = 0.48f;
     internal const float UltEnergyBaseIntensity = 1.15f;
-    internal const float OverflowGlowBoostPerStack = 0.09f;
+    internal const float OverflowGlowBoostPerStack = 0.05f;
 
-    // Palette — Charging & 9/9 Ready (violet-white) vs. Domain/Ult (crimson)
+    // Inner vortex rim Domain duration arc
+    internal const float DomainArcLowTimeSec = 2.5f;
+    internal const float DomainArcFallbackRadiusRatio = 0.40f;
+    internal const int DomainArcFallbackSegments = 32;
+    internal const float DomainArcFallbackDotSize = 2.6f;
+
+    // Palette — Charging & 9/9 Ready (deep saturated violet) vs. Domain/Ult (crimson)
     internal static readonly Color RecastLockedPetalTint = new(165, 130, 178, 255);
     internal static readonly Color FlashVioletTint = new(196, 139, 255, 255);
     internal static readonly Color FlashWhiteHot = new(255, 244, 255, 255);
 
-    internal static readonly Color ReadyVioletEnergy = new(176, 108, 255, 255);
-    internal static readonly Color ReadyVioletHot = new(245, 226, 255, 255);
-    internal static readonly Color ReadyVioletGlowTint = new(218, 175, 255, 255);
+    internal static readonly Color ReadyVioletEnergy = new(126, 28, 245, 255);
+    internal static readonly Color ReadyVioletHot = new(184, 78, 255, 255);
+    internal static readonly Color ReadyVioletGlowTint = new(146, 38, 255, 255);
 
     internal static readonly Color UltCrimsonEnergy = new(235, 34, 76, 255);
     internal static readonly Color UltCrimsonHot = new(255, 196, 214, 255);
     internal static readonly Color UltCrimsonGlowTint = new(255, 76, 114, 255);
+
+    internal static readonly Color DomainArcCrimson = new(255, 64, 108, 255);
+    internal static readonly Color DomainArcHot = new(255, 224, 236, 255);
+    internal static readonly Color DomainArcTrackDark = new(12, 5, 16, 225);
 
     internal static readonly Color VortexVioletMid = new(148, 86, 238, 255);
     internal static readonly Color VortexVioletRim = new(198, 152, 255, 255);

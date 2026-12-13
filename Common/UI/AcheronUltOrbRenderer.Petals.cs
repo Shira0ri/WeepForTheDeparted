@@ -339,13 +339,25 @@ internal static partial class AcheronUltOrbRenderer
             AcheronUltOrbTuning.UltCrimsonGlowTint,
             _ultBlend
         );
+        float breathBase = MathHelper.Lerp(
+            AcheronUltOrbTuning.ReadyGlowBreathBase,
+            AcheronUltOrbTuning.UltGlowBreathBase,
+            _ultBlend
+        );
+        float breathAmp = MathHelper.Lerp(
+            AcheronUltOrbTuning.ReadyGlowBreathAmp,
+            AcheronUltOrbTuning.UltGlowBreathAmp,
+            _ultBlend
+        );
+        float maxGlowAlpha = MathHelper.Lerp(
+            AcheronUltOrbTuning.ReadyGlowMaxAlpha,
+            AcheronUltOrbTuning.UltGlowMaxAlpha,
+            _ultBlend
+        );
         float breath =
-            AcheronUltOrbTuning.GlowBreathBase
-            + (
-                AcheronUltOrbTuning.GlowBreathAmp
-                * (0.5f + (0.5f * MathF.Sin(time * AcheronUltOrbTuning.GlowBreathSpeed)))
-            );
-        float glowAlpha = MathF.Min(1.25f, ringEnergyWeight * breath * overflowBoost);
+            breathBase
+            + (breathAmp * (0.5f + (0.5f * MathF.Sin(time * AcheronUltOrbTuning.GlowBreathSpeed))));
+        float glowAlpha = MathF.Min(maxGlowAlpha, ringEnergyWeight * breath * overflowBoost);
         float glowScale = ringDrawDim / MathF.Max(1f, ringGlow.Width);
 
         sb.End();

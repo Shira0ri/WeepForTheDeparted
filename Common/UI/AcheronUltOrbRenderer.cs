@@ -86,18 +86,23 @@ internal static partial class AcheronUltOrbRenderer
         int stacks = Math.Clamp(mp.SlashedDream, 0, AcheronUltOrbTuning.PetalCount);
         int overflow = Math.Max(0, mp.OverflowDream);
         bool ultActive = mp.FindActiveUltimate() is not null;
-        bool domainCoreOpen = ultActive || AcheronChrysosRegistration.IsDomainActiveFor(player);
+        bool domainActive = AcheronChrysosRegistration.IsDomainActiveFor(player);
         bool recastLocked = mp.UltimateRecastCooldown > 0;
         bool isReady = stacks >= AcheronUltOrbTuning.PetalCount && !recastLocked;
+        (float domainFrac, float domainLowTimeWeight) = ComputeDomainArcState(
+            mp,
+            domainActive,
+            ultActive
+        );
 
-        StepAnimation(player.whoAmI, stacks, isReady, ultActive, domainCoreOpen);
+        StepAnimation(player.whoAmI, stacks, isReady, ultActive, ultActive || domainActive);
 
         float time = Main.GlobalTimeWrappedHourly;
-        float collapseScale = 1f - (_consumeBurst * AcheronUltOrbTuning.ConsumeCollapseScaleDip);
-        float ringDrawDim =
-            ctx.OrbRadius * AcheronUltOrbTuning.RingDiameterToOrbRadius * collapseScale;
-        float vortexDrawDim =
-            ctx.OrbRadius * AcheronUltOrbTuning.VortexDiameterToOrbRadius * collapseScale;
+        float scaledRadius =
+            ctx.OrbRadius * (1f - (_consumeBurst * AcheronUltOrbTuning.ConsumeCollapseScaleDip));
+        float ringDrawDim = scaledRadius * AcheronUltOrbTuning.RingDiameterToOrbRadius;
+        float vortexDrawDim = scaledRadius * AcheronUltOrbTuning.VortexDiameterToOrbRadius;
+        float arcDrawDim = scaledRadius * AcheronUltOrbTuning.DomainArcDiameterToOrbRadius;
 
         try
         {
@@ -113,13 +118,45 @@ internal static partial class AcheronUltOrbRenderer
                 recastLocked,
                 time
             );
+            DrawDomainDurationArc(
+                sb,
+                shader,
+                ctx.Center,
+                arcDrawDim,
+                domainFrac,
+                domainLowTimeWeight,
+                time
+            );
         }
         finally
         {
             RestoreUiSpriteBatch(sb);
         }
 
-        DrawCenterEmblem(sb, emblemTexture, ctx.Center, ctx.OrbRadius * collapseScale, time);
+        DrawCenterEmblem(sb, emblemTexture, ctx.Center, scaledRadius, time);
+    }
+
+    private static (float Fraction, float LowTimeWeight) ComputeDomainArcState(
+        NaughtPlayer mp,
+        bool domainActive,
+        bool ultActive
+    )
+    {
+        int totalHold = WeepBalance.Active.DomainHoldDurationTicks;
+        if (!domainActive || totalHold <= 0 || mp.DomainHoldTimer <= 0)
+            return (0f, 0f);
+
+        int remainingHold = Math.Clamp(mp.DomainHoldTimer, 0, totalHold);
+        float frac = remainingHold / (float)totalHold;
+        float lowTimeWeight = ultActive
+            ? 0f
+            : Math.Clamp(
+                (AcheronUltOrbTuning.DomainArcLowTimeSec - (remainingHold / 60f))
+                    / AcheronUltOrbTuning.DomainArcLowTimeSec,
+                0f,
+                1f
+            );
+        return (frac, lowTimeWeight);
     }
 
     private static void StepAnimation(
@@ -283,6 +320,87 @@ internal static partial class AcheronUltOrbRenderer
             (int)(vortexDrawDim * 0.9f)
         );
         sb.Draw(TextureAssets.MagicPixel.Value, fallbackRect, fallbackBg * 0.92f);
+    }
+
+    private static void DrawDomainDurationArc(
+        SpriteBatch sb,
+        Effect? shader,
+        Vector2 center,
+        float arcDrawDim,
+        float domainFrac,
+        float lowTimeWeight,
+        float time
+    )
+    {
+        if (domainFrac <= 0f)
+            return;
+
+        if (shader?.Techniques["DomainArc"] is not { } arcTech)
+        {
+            DrawDomainArcFallback(sb, center, arcDrawDim, domainFrac);
+            return;
+        }
+
+        shader.CurrentTechnique = arcTech;
+        shader.Parameters["uTime"]?.SetValue(time);
+        shader.Parameters["uProgress"]?.SetValue(domainFrac);
+        shader.Parameters["uIntensity"]?.SetValue(lowTimeWeight);
+        shader.Parameters["uTintColor"]?.SetValue(AcheronUltOrbTuning.DomainArcCrimson.ToVector3());
+        shader.Parameters["uHotColor"]?.SetValue(AcheronUltOrbTuning.DomainArcHot.ToVector3());
+
+        sb.End();
+        sb.Begin(
+            SpriteSortMode.Immediate,
+            BlendState.AlphaBlend,
+            SamplerState.LinearClamp,
+            DepthStencilState.None,
+            RasterizerState.CullNone,
+            shader,
+            Main.UIScaleMatrix
+        );
+
+        Rectangle arcRect = new(
+            (int)MathF.Round(center.X - (arcDrawDim * 0.5f)),
+            (int)MathF.Round(center.Y - (arcDrawDim * 0.5f)),
+            (int)MathF.Round(arcDrawDim),
+            (int)MathF.Round(arcDrawDim)
+        );
+        sb.Draw(TextureAssets.MagicPixel.Value, arcRect, Color.White);
+    }
+
+    private static void DrawDomainArcFallback(
+        SpriteBatch sb,
+        Vector2 center,
+        float arcDrawDim,
+        float domainFrac
+    )
+    {
+        sb.End();
+        sb.Begin(
+            SpriteSortMode.Deferred,
+            BlendState.AlphaBlend,
+            SamplerState.LinearClamp,
+            DepthStencilState.None,
+            RasterizerState.CullNone,
+            null,
+            Main.UIScaleMatrix
+        );
+
+        Texture2D pixel = TextureAssets.MagicPixel.Value;
+        float radius = arcDrawDim * AcheronUltOrbTuning.DomainArcFallbackRadiusRatio;
+        float dotSize = AcheronUltOrbTuning.DomainArcFallbackDotSize;
+        int segments = AcheronUltOrbTuning.DomainArcFallbackSegments;
+        for (int i = 0; i < segments; i++)
+        {
+            float segFrac = i / (float)segments;
+            float angle = (segFrac * MathHelper.TwoPi) - MathHelper.PiOver2;
+            Vector2 pos = center + (new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius);
+            Color col =
+                segFrac <= domainFrac
+                    ? AcheronUltOrbTuning.DomainArcCrimson
+                    : AcheronUltOrbTuning.DomainArcTrackDark;
+            sb.Draw(pixel, pos, null, col, 0f, new Vector2(0.5f), dotSize, SpriteEffects.None, 0f);
+        }
     }
 
     private static void DrawCenterEmblem(
