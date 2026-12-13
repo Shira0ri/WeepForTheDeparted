@@ -51,66 +51,60 @@ public partial class NaughtCycleSlash
         );
     }
 
+    internal bool IsSlashVfxVisible =>
+        initialized && timer > 0 && timer < lingerDuration && Owner != null && Owner.active;
+
     public override bool PreDraw(ref Color lightColor)
     {
-        if (!initialized || timer <= 0 || timer >= lingerDuration || Owner == null || !Owner.active)
+        if (!IsSlashVfxVisible)
             return false;
 
         GetSegmentWorldPoints(out Vector2 wStart, out _, out Vector2 wEnd);
-
-        DrawCloneSlashAndRibbonVfx(wStart, wEnd);
         DrawMovingCollectorClone(wStart, wEnd);
         return false;
     }
 
-    private void DrawCloneSlashAndRibbonVfx(Vector2 wStart, Vector2 wEnd)
+    internal void DrawSlashVfxDirect(ref OctoboltVfxRenderer.PassScope scope)
     {
-        var scope = OctoboltVfxRenderer.PassScope.Begin();
-        scope.DomainRed = domainRed;
-        if (!scope.IsValid)
+        if (!IsSlashVfxVisible)
             return;
 
-        try
+        GetSegmentWorldPoints(out Vector2 wStart, out _, out Vector2 wEnd);
+        scope.DomainRed = domainRed;
+        UnpackPose(srcPosePacked, out byte srcPose, out int srcDir);
+        float g = Owner != null && Owner.gravDir < 0f ? -1f : 1f;
+        OctoboltClonePosePreset pose = WeepOctoboltTuning.GetClonePose(srcPose, srcDir, g);
+
+        // 1. Local curved odachi crescent swing at the clone's spot + projected diagonal cut on target
+        if (timer <= WeepOctoboltTuning.CollectorSlashVisualTicks)
         {
-            UnpackPose(srcPosePacked, out byte srcPose, out int srcDir);
-            float g = Owner != null && Owner.gravDir < 0f ? -1f : 1f;
-            OctoboltClonePosePreset pose = WeepOctoboltTuning.GetClonePose(srcPose, srcDir, g);
+            float slashProg = MathHelper.Clamp(
+                (timer - 1f) / Math.Max(1f, WeepOctoboltTuning.CollectorSlashVisualTicks - 1f),
+                0f,
+                1f
+            );
+            float fade = 1f - slashProg;
+            float flash = MathF.Max(0f, 1f - slashProg * 2.6f);
 
-            // 1. Local curved odachi crescent swing at the clone's spot + projected diagonal cut on target
-            if (timer <= WeepOctoboltTuning.CollectorSlashVisualTicks)
-            {
-                float slashProg = MathHelper.Clamp(
-                    (timer - 1f) / Math.Max(1f, WeepOctoboltTuning.CollectorSlashVisualTicks - 1f),
-                    0f,
-                    1f
-                );
-                float fade = 1f - slashProg;
-                float flash = MathF.Max(0f, 1f - slashProg * 2.6f);
+            float swingAngle = pose.CrescentAngleOffset + (srcDir < 0 ? MathHelper.Pi : 0f);
+            scope.DrawCrescentArc(
+                wStart,
+                pose.CrescentRadius * (0.94f + 0.24f * slashProg),
+                swingAngle + srcDir * slashProg * 0.28f,
+                2.65f,
+                0.26f,
+                srcDir,
+                slashProg,
+                flash,
+                fade,
+                seed
+            );
 
-                float swingAngle = pose.CrescentAngleOffset + (srcDir < 0 ? MathHelper.Pi : 0f);
-                scope.DrawCrescentArc(
-                    wStart,
-                    pose.CrescentRadius * (0.94f + 0.24f * slashProg),
-                    swingAngle + srcDir * slashProg * 0.28f,
-                    2.65f,
-                    0.26f,
-                    srcDir,
-                    slashProg,
-                    flash,
-                    fade,
-                    seed
-                );
-
-                DrawProjectedTargetCut(ref scope, wStart, srcPose, srcDir, slashProg, flash, fade);
-            }
-
-            if (!IsFinalLunge && timer <= travelTicks && (wEnd - wStart).LengthSquared() >= 16f)
-                DrawCollectorSpeedRibbon(ref scope, wStart, wEnd);
+            DrawProjectedTargetCut(ref scope, wStart, srcPose, srcDir, slashProg, flash, fade);
         }
-        finally
-        {
-            scope.End();
-        }
+
+        if (!IsFinalLunge && timer <= travelTicks && (wEnd - wStart).LengthSquared() >= 16f)
+            DrawCollectorSpeedRibbon(ref scope, wStart, wEnd);
     }
 
     private void DrawCollectorSpeedRibbon(

@@ -64,6 +64,20 @@ public static class OctoboltPortalRenderSystem
             }
         }
 
+        IReadOnlyList<NaughtCycleSlash> slashes = WeepWorldRenderHub.ActiveCycleSlashes;
+        for (int i = 0; i < slashes.Count; i++)
+        {
+            NaughtCycleSlash slash = slashes[i];
+            if (
+                slash.Projectile.active
+                && WeepRenderScope.AllowsOwner(slash.Projectile.owner)
+                && slash.IsSlashVfxVisible
+            )
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -117,6 +131,20 @@ public static class OctoboltPortalRenderSystem
 
         try
         {
+            IReadOnlyList<NaughtCycleSlash> slashes = WeepWorldRenderHub.ActiveCycleSlashes;
+            for (int i = 0; i < slashes.Count; i++)
+            {
+                NaughtCycleSlash slash = slashes[i];
+                if (
+                    slash.Projectile.active
+                    && WeepRenderScope.AllowsOwner(slash.Projectile.owner)
+                    && slash.IsSlashVfxVisible
+                )
+                {
+                    slash.DrawSlashVfxDirect(ref scope);
+                }
+            }
+
             IReadOnlyList<OctoboltCrossRift> rifts = WeepWorldRenderHub.ActiveRifts;
             for (int i = 0; i < rifts.Count; i++)
             {

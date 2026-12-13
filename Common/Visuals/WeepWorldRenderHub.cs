@@ -18,11 +18,13 @@ namespace WeepForTheDeparted.Common.Visuals;
 public sealed class WeepWorldRenderHub : ModSystem
 {
     private static readonly List<OctoboltCrossRift> ActiveRiftsScratch = new(8);
+    private static readonly List<NaughtCycleSlash> ActiveCycleSlashesScratch = new(8);
     private static readonly List<NaughtHeldSwing> ActiveSwingsScratch = new(8);
     private static readonly List<NaughtSlashVisual> ActiveMirrorsScratch = new(16);
     private static readonly List<SlashedDreamUltimate> ActiveUltsScratch = new(4);
 
     internal static IReadOnlyList<OctoboltCrossRift> ActiveRifts => ActiveRiftsScratch;
+    internal static IReadOnlyList<NaughtCycleSlash> ActiveCycleSlashes => ActiveCycleSlashesScratch;
     internal static IReadOnlyList<NaughtHeldSwing> ActiveSwings => ActiveSwingsScratch;
     internal static IReadOnlyList<NaughtSlashVisual> ActiveMirrors => ActiveMirrorsScratch;
     internal static IReadOnlyList<SlashedDreamUltimate> ActiveUlts => ActiveUltsScratch;
@@ -232,6 +234,7 @@ public sealed class WeepWorldRenderHub : ModSystem
     private static void ClearBuckets()
     {
         ActiveRiftsScratch.Clear();
+        ActiveCycleSlashesScratch.Clear();
         ActiveSwingsScratch.Clear();
         ActiveMirrorsScratch.Clear();
         ActiveUltsScratch.Clear();
@@ -244,6 +247,7 @@ public sealed class WeepWorldRenderHub : ModSystem
             return;
 
         int riftType = ModContent.ProjectileType<OctoboltCrossRift>();
+        int cycleSlashType = ModContent.ProjectileType<NaughtCycleSlash>();
         int swingType = ModContent.ProjectileType<NaughtHeldSwing>();
         int visualType = ModContent.ProjectileType<NaughtSlashVisual>();
         int ultType = ModContent.ProjectileType<SlashedDreamUltimate>();
@@ -258,6 +262,10 @@ public sealed class WeepWorldRenderHub : ModSystem
             if (type == riftType && p.ModProjectile is OctoboltCrossRift rift)
             {
                 ActiveRiftsScratch.Add(rift);
+            }
+            else if (type == cycleSlashType && p.ModProjectile is NaughtCycleSlash cycleSlash)
+            {
+                ActiveCycleSlashesScratch.Add(cycleSlash);
             }
             else if (
                 type == swingType
