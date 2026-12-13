@@ -281,7 +281,7 @@ internal static partial class DomainNet
             var naught = caster.GetModPlayer<NaughtPlayer>();
             float distance = Vector2.DistanceSquared(listener.Center, field.AudienceOrigin(i));
             if (
-                distance > RangeSquared
+                (Main.netMode != NetmodeID.SinglePlayer && distance > RangeSquared)
                 || (naught.NetworkSession != 0 && !naught.MatchesSession(field.Session))
             )
                 continue;
