@@ -11,22 +11,30 @@ public partial class NaughtPlayer
         var ally = new NaughtPlayer();
         var anotherAlly = new NaughtPlayer();
         const ulong start = 100;
+        ulong selfCd = (ulong)SelfDebuffCooldownTicks;
+        ulong alliedCd = (ulong)AlliedDebuffCooldownTicks;
         CheckDomainReward(receiver.TryAwardDebuffDream(receiver, BuffID.OnFire, start), true);
         CheckDomainReward(
-            receiver.TryAwardDebuffDream(receiver, BuffID.OnFire, start + 539),
+            receiver.TryAwardDebuffDream(receiver, BuffID.OnFire, start + selfCd - 1),
             false
         );
-        CheckDomainReward(receiver.TryAwardDebuffDream(receiver, BuffID.OnFire, start + 540), true);
         CheckDomainReward(
-            receiver.TryAwardDebuffDream(receiver, BuffID.ShadowFlame, start + 540),
+            receiver.TryAwardDebuffDream(receiver, BuffID.OnFire, start + selfCd),
+            true
+        );
+        CheckDomainReward(
+            receiver.TryAwardDebuffDream(receiver, BuffID.ShadowFlame, start + selfCd),
             true
         );
         CheckDomainReward(receiver.TryAwardDebuffDream(ally, BuffID.OnFire, start), true);
         CheckDomainReward(
-            receiver.TryAwardDebuffDream(anotherAlly, BuffID.OnFire, start + 1079),
+            receiver.TryAwardDebuffDream(anotherAlly, BuffID.OnFire, start + alliedCd - 1),
             false
         );
-        CheckDomainReward(receiver.TryAwardDebuffDream(ally, BuffID.OnFire, start + 1080), true);
+        CheckDomainReward(
+            receiver.TryAwardDebuffDream(ally, BuffID.OnFire, start + alliedCd),
+            true
+        );
         if (receiver.SlashedDream != 5)
             throw new InvalidOperationException(
                 "Debuff refresh rewards did not use the existing cooldown pools."
