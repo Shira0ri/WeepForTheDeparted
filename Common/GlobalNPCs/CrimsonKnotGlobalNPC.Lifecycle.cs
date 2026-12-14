@@ -247,7 +247,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 npc.Center,
                 Vector2.Zero,
                 ModContent.ProjectileType<BloodLotusShockwave>(),
-                naughtPlayer.GetNaughtDamage(dmgMult),
+                naughtPlayer.GetNaughtAbilityDamage(dmgMult),
                 5f,
                 naughtPlayer.Player.whoAmI,
                 ai0: CrimsonKnotStacks

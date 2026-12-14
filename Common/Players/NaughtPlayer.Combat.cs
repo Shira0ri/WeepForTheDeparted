@@ -185,19 +185,63 @@ public partial class NaughtPlayer : ModPlayer
         return Math.Max(1, (int)MathF.Round(baseScaled * mult));
     }
 
+    public float GetMeleeAttackSpeed() => Player.GetTotalAttackSpeed(DamageClass.Melee);
+
+    public (float AnimSpeed, float OvercapDamageMult) GetLmbSwingScaling() =>
+        NaughtAttackSpeed.ComputeLmbSwing(GetMeleeAttackSpeed(), WeepBalance.Active);
+
+    public (float ScaledReachPx, float SizeScale, float OvercapDamageMult) GetSizeScaling(
+        float baseReachPx
+    ) =>
+        NaughtAttackSpeed.ComputeSizeScaling(
+            GetMeleeAttackSpeed(),
+            baseReachPx,
+            WeepBalance.Active
+        );
+
     /// <summary>
-    /// Scales fixed-cadence abilities (Clone Cycle, Ultimate, and Charm projectiles)
-    /// with melee attack speed bonuses so Naught's mechanics ratio stays build-invariant.
+    /// Uncapped external size multiplier (Eidolon reach + item reforge / melee size modifiers).
+    /// Kept separate from attack-speed size scaling so reforges and accessories are never capped.
     /// </summary>
-    public float GetAbilityAttackSpeedScale()
+    public float GetExternalSizeScale()
     {
-        float meleeSpeed = Player.GetTotalAttackSpeed(DamageClass.Melee);
-        return 1f + Math.Max(0f, meleeSpeed - 1f) * WeepBalance.Active.AbilityAttackSpeedFactor;
+        Item naughtItem = ResolveNaughtItem();
+        float itemScale = Player.GetAdjustedItemScale(naughtItem);
+        if (!float.IsFinite(itemScale) || itemScale <= 0f)
+            itemScale = 1f;
+        return OdachiReachMultiplier * itemScale;
     }
+
+    public float GetAbilityAnimSpeed() =>
+        NaughtAttackSpeed.ComputeAbilityAnim(GetMeleeAttackSpeed(), WeepBalance.Active).AnimSpeed;
+
+    public int ScaleAbilityTicks(int baseTicks, int minTicks = 1) =>
+        NaughtAttackSpeed.ScaleDurationTicks(baseTicks, GetAbilityAnimSpeed(), minTicks);
+
+    /// <summary>
+    /// Scales fixed/hybrid abilities (Ultimate, Clones, and Charm procs) with melee attack speed
+    /// plus 1:1 overcap-to-damage conversion above AbilityAnimSpeedCap.
+    /// </summary>
+    public float GetAbilityAttackSpeedScale() =>
+        NaughtAttackSpeed.ComputeAbilityDamageScale(GetMeleeAttackSpeed(), WeepBalance.Active);
 
     public int GetNaughtAbilityDamage(float mult = 1f)
     {
         return GetNaughtDamage(mult * GetAbilityAttackSpeedScale());
+    }
+
+    /// <summary>
+    /// Scales Flash Step & Octobolt Volley damage with Flash Step overcap (above 2.0x recharge speed)
+    /// and any optional size overcap, without double-dipping on recharge speedup below the cap.
+    /// </summary>
+    public int GetNaughtDashDamage(float mult = 1f, float sizeOvercap = 1f)
+    {
+        var dashScaling = NaughtAttackSpeed.ComputeFlashStep(
+            GetMeleeAttackSpeed(),
+            1f,
+            WeepBalance.Active
+        );
+        return GetNaughtDamage(mult * dashScaling.OvercapDamageMult * MathF.Max(1f, sizeOvercap));
     }
 
     public int GetNaughtCritChance()

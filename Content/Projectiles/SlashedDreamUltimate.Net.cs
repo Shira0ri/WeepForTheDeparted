@@ -172,7 +172,7 @@ public partial class SlashedDreamUltimate
             if (swingType == 2)
                 coilEndTick = Math.Max(3, (int)MathF.Round(swingDuration * 0.24f));
             else
-                coilEndTick = swingDuration == 28 ? 11 : 19;
+                coilEndTick = Math.Max(4, (int)MathF.Round(swingDuration * 0.40f));
             blurEndTick =
                 swingType == 2
                     ? Math.Max(

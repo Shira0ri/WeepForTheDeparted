@@ -114,7 +114,10 @@ public partial class MirageWeftThread : WeepProjectile
         Projectile.damage = naughtPlayer.GetNaughtAbilityDamage(profile.MirageWeftDamageMult);
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
         Projectile.knockBack = 0f;
-        Projectile.localNPCHitCooldown = profile.MirageWeftHitCooldownTicks;
+        Projectile.localNPCHitCooldown = naughtPlayer.ScaleAbilityTicks(
+            profile.MirageWeftHitCooldownTicks,
+            minTicks: 6
+        );
 
         UpdateSegmentBoundingBox();
     }

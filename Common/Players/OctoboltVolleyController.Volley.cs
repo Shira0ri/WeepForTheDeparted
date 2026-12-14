@@ -95,7 +95,7 @@ internal sealed partial class OctoboltVolleyController
         bool hasMoreLegs = cycleVolley.LegIndex < cycleVolley.Legs.Count;
         cycleVolley.Cooldown = hasMoreLegs
             ? leg.TravelTicks
-            : WeepOctoboltTuning.FinaleTensionTicks;
+            : owner.ScaleAbilityTicks(WeepOctoboltTuning.FinaleTensionTicks, minTicks: 2);
     }
 
     private void CompleteLegSequence()
@@ -134,7 +134,10 @@ internal sealed partial class OctoboltVolleyController
             cycleVolley.PendingAbsorbTimer = leg.TravelTicks;
         }
 
-        int ticksUntilFinale = WeepOctoboltTuning.FinaleTensionTicks;
+        int ticksUntilFinale = owner.ScaleAbilityTicks(
+            WeepOctoboltTuning.FinaleTensionTicks,
+            minTicks: 2
+        );
         if (cycleVolley.Legs != null)
         {
             for (int j = legIdx; j < legCount - 1; j++)

@@ -49,15 +49,22 @@ public class NaughtExWave : WeepProjectile
     /// </summary>
     internal HashSet<int>? SharedBeatHits;
     internal bool DomainRed { get; set; }
+    internal float WaveSizeScale { get; set; } = 1f;
 
-    internal override void WriteState(BinaryWriter writer) =>
+    internal override void WriteState(BinaryWriter writer)
+    {
+        writer.Write(WaveSizeScale);
         writer.Write((byte)(DomainRed ? 1 : 0));
+    }
 
     internal override void ReadState(BinaryReader reader, bool accepted)
     {
+        float scale = reader.ReadSingle();
         byte red = reader.ReadByte();
         if (accepted && red <= 1)
             DomainRed = red != 0;
+        if (accepted && float.IsFinite(scale) && scale > 0.1f && scale <= 20f)
+            WaveSizeScale = scale;
     }
 
     public override void SetStaticDefaults()
@@ -93,9 +100,10 @@ public class NaughtExWave : WeepProjectile
         {
             Vector2 dir = Projectile.rotation.ToRotationVector2();
             var perp = new Vector2(-dir.Y, dir.X);
+            float scaledHalfWidth = WaveHalfWidth * WaveSizeScale;
             Vector2 pos =
                 Projectile.Center
-                + perp * Main.rand.NextFloat(-WaveHalfWidth * 0.75f, WaveHalfWidth * 0.75f);
+                + perp * Main.rand.NextFloat(-scaledHalfWidth * 0.75f, scaledHalfWidth * 0.75f);
             Vector2 vel =
                 dir * Main.rand.NextFloat(1.5f, 4.0f) + Main.rand.NextVector2Circular(1f, 1f);
             if (Main.rand.NextBool(3))
@@ -154,8 +162,10 @@ public class NaughtExWave : WeepProjectile
     {
         Vector2 dir = Projectile.velocity.SafeNormalize(Projectile.rotation.ToRotationVector2());
         Vector2 perp = dir.RotatedBy(MathHelper.PiOver2 + GetTiltAngle());
-        Vector2 start = Projectile.Center - perp * WaveHalfWidth;
-        Vector2 end = Projectile.Center + perp * WaveHalfWidth;
+        float scaledHalfWidth = WaveHalfWidth * WaveSizeScale;
+        float scaledThickness = WaveThickness * WaveSizeScale;
+        Vector2 start = Projectile.Center - perp * scaledHalfWidth;
+        Vector2 end = Projectile.Center + perp * scaledHalfWidth;
         float collisionPoint = 0f;
 
         return Collision.CheckAABBvLineCollision(
@@ -163,7 +173,7 @@ public class NaughtExWave : WeepProjectile
             targetHitbox.Size(),
             start,
             end,
-            WaveThickness,
+            scaledThickness,
             ref collisionPoint
         );
     }
@@ -293,9 +303,9 @@ public class NaughtExWave : WeepProjectile
         Vector2 dir = rot.ToRotationVector2();
         var normal = new Vector2(-dir.Y, dir.X);
 
-        float hx = 56f;
-        float hy = 72f;
-        Vector2 drawCenter = Projectile.Center - dir * 18f;
+        float hx = 56f * WaveSizeScale;
+        float hy = 72f * WaveSizeScale;
+        Vector2 drawCenter = Projectile.Center - dir * (18f * WaveSizeScale);
 
         waveQuadScratch[0] = new ChrysosVertex2D(
             drawCenter - dir * hx - normal * hy,

@@ -47,6 +47,9 @@ internal sealed partial class OctoboltVolleyController
         int perSlashDmg = totalDamageBudget > 0 ? Math.Max(1, totalDamageBudget / n) : 0;
         int remDmg = totalDamageBudget > 0 ? Math.Max(0, totalDamageBudget - perSlashDmg * n) : 0;
 
+        byte flowTravelTicks = ScaleVolleyByteTicks(WeepOctoboltTuning.CollectorFlowTravelTicks);
+        byte openSlashTicks = ScaleVolleyByteTicks(WeepOctoboltTuning.CollectorOpenSlashTicks);
+
         for (int i = 0; i < n; i++)
         {
             bool isLast = i == n - 1;
@@ -66,9 +69,7 @@ internal sealed partial class OctoboltVolleyController
                     StartWorld = anchors[i],
                     EndWorld = isLast ? anchors[i] : anchors[i + 1],
                     AbsorbCloneSlot = isLast ? -1 : slots[i + 1],
-                    TravelTicks = isLast
-                        ? (byte)WeepOctoboltTuning.CollectorOpenSlashTicks
-                        : (byte)WeepOctoboltTuning.CollectorFlowTravelTicks,
+                    TravelTicks = isLast ? openSlashTicks : flowTravelTicks,
                     StrikeTick = 1,
                     SrcPoseVariant = srcPose,
                     SrcFacing = srcFacing,
@@ -85,9 +86,12 @@ internal sealed partial class OctoboltVolleyController
         return ComputeVolleyDurationTicks(cycleVolley.Legs);
     }
 
-    private static int ComputeVolleyDurationTicks(List<CollectorLegPlan> legs)
+    private int ComputeVolleyDurationTicks(List<CollectorLegPlan> legs)
     {
-        int totalTicks = WeepOctoboltTuning.FinaleTensionTicks;
+        int totalTicks = owner.ScaleAbilityTicks(
+            WeepOctoboltTuning.FinaleTensionTicks,
+            minTicks: 2
+        );
         for (int i = 0; i < legs.Count - 1; i++)
             totalTicks += legs[i].TravelTicks;
         return totalTicks;
@@ -168,13 +172,18 @@ internal sealed partial class OctoboltVolleyController
                 ? cycleVolley.RewardOrigin
                 : Player.MountedCenter;
         sbyte fallbackDir = (sbyte)(Player.direction >= 0 ? 1 : -1);
+        byte openSlashTicks = ScaleVolleyByteTicks(WeepOctoboltTuning.CollectorOpenSlashTicks);
+        int tensionTicks = owner.ScaleAbilityTicks(
+            WeepOctoboltTuning.FinaleTensionTicks,
+            minTicks: 2
+        );
         cycleVolley.Legs!.Add(
             new CollectorLegPlan
             {
                 StartWorld = fallbackPos,
                 EndWorld = fallbackPos,
                 AbsorbCloneSlot = -1,
-                TravelTicks = WeepOctoboltTuning.CollectorOpenSlashTicks,
+                TravelTicks = openSlashTicks,
                 StrikeTick = 1,
                 SrcPoseVariant = 0,
                 SrcFacing = fallbackDir,
@@ -186,6 +195,9 @@ internal sealed partial class OctoboltVolleyController
                 SeamAngle = Main.rand.NextFloat(MathHelper.Pi),
             }
         );
-        return WeepOctoboltTuning.CollectorOpenSlashTicks + WeepOctoboltTuning.FinaleTensionTicks;
+        return openSlashTicks + tensionTicks;
     }
+
+    private byte ScaleVolleyByteTicks(int baseTicks) =>
+        (byte)Math.Clamp(owner.ScaleAbilityTicks(baseTicks, minTicks: 2), 2, byte.MaxValue);
 }

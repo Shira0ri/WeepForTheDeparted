@@ -69,9 +69,9 @@ internal sealed partial class OctoboltVolleyController
         cycleVolley.TargetWhoAmI = startDelay > 0 ? -1 : (target?.whoAmI ?? -1);
         cycleVolley.FallbackTargetCenter = target?.Center ?? rewardOrigin;
         cycleVolley.RewardOrigin = rewardOrigin;
-        cycleVolley.BaseCutDamage = Math.Max(1, owner.GetNaughtAbilityDamage(baseCutMult));
-        cycleVolley.BonusCutDamage = Math.Max(1, owner.GetNaughtAbilityDamage(bonusCutMult));
-        cycleVolley.FinalePrimaryDamage = Math.Max(1, owner.GetNaughtAbilityDamage(finaleMult));
+        cycleVolley.BaseCutDamage = Math.Max(1, owner.GetNaughtDashDamage(baseCutMult));
+        cycleVolley.BonusCutDamage = Math.Max(1, owner.GetNaughtDashDamage(bonusCutMult));
+        cycleVolley.FinalePrimaryDamage = Math.Max(1, owner.GetNaughtDashDamage(finaleMult));
         cycleVolley.FinaleSplashDamage = Math.Max(
             1,
             (int)MathF.Round(cycleVolley.FinalePrimaryDamage * profile.OctoboltRiftSplashRatio)

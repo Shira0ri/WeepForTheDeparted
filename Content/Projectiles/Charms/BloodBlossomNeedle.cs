@@ -302,6 +302,10 @@ public partial class BloodBlossomNeedle : WeepProjectile
                     WeepBalance.Active.BladesongNeedleMult
                 );
                 Projectile.CritChance = np.GetNaughtCritChance();
+                Projectile.localNPCHitCooldown = np.ScaleAbilityTicks(
+                    WeepBalance.Active.BladesongHitCooldownUpdates,
+                    minTicks: 6
+                );
             }
         }
     }

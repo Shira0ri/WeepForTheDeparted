@@ -21,8 +21,11 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         int ownerWhoAmI = naughtPlayer.Player.whoAmI;
         var profile = WeepBalance.Active;
         int crucibleDebuffType = ModContent.BuffType<ShadowCrucibleDebuff>();
-        int maxCap = Math.Max(1, naughtPlayer.GetNaughtDamage(profile.CrucibleWeaponCapMult));
-        int floorPerDebuff = naughtPlayer.GetNaughtDamage(profile.CrucibleFloorPerDebuff);
+        int maxCap = Math.Max(
+            1,
+            naughtPlayer.GetNaughtAbilityDamage(profile.CrucibleWeaponCapMult)
+        );
+        int floorPerDebuff = naughtPlayer.GetNaughtAbilityDamage(profile.CrucibleFloorPerDebuff);
         bool playedAudio = false;
 
         for (int i = 0; i < Main.maxNPCs; i++)

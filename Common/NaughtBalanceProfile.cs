@@ -31,6 +31,12 @@ public sealed class NaughtBalanceProfile
     public float PartialDomainRadiusPx { get; init; }
     public int UltimateRecastCooldownTicks { get; init; }
     public float AbilityAttackSpeedFactor { get; init; }
+    public float LmbSwingSpeedFloor { get; init; }
+    public float LmbSwingSpeedCap { get; init; }
+    public float AbilityAnimSpeedCap { get; init; }
+    public float FlashStepSpeedCap { get; init; }
+    public float AttackSpeedSizeFactor { get; init; }
+    public float MaxScaledReachPx { get; init; }
     public float MultiplayerLiveUltMult { get; init; }
     public float MultiplayerBladeUltWeight { get; init; }
     public float BladeE6UltScale { get; init; }

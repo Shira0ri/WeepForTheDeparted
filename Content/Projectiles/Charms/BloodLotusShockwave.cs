@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms;
@@ -71,6 +72,9 @@ public partial class BloodLotusShockwave : WeepProjectile
         uint tickStamp = Main.GameUpdateCount + 1u;
         uint lastTick = lastGlobalHitTick[ownerIdx * Main.maxNPCs + target.whoAmI];
         int cooldown = WeepBalance.Active.BloodLotusGlobalHitCooldownTicks;
+        Player owner = Main.player[ownerIdx];
+        if (owner != null && owner.active && owner.TryGetModPlayer<NaughtPlayer>(out var np))
+            cooldown = np.ScaleAbilityTicks(cooldown, minTicks: 4);
         if (lastTick != 0 && tickStamp - lastTick < (uint)cooldown)
             return false;
 
@@ -116,6 +120,16 @@ public partial class BloodLotusShockwave : WeepProjectile
             baseRotation = Main.rand.NextFloat(MathHelper.TwoPi);
             maxRadius = WeepBalance.Active.BloodLotusMaxRadiusPx;
             quadHalfRadius = maxRadius * 1.15f;
+            if (
+                CasterProjectile.GetCaster(Projectile) is { active: true } owner
+                && owner.TryGetModPlayer<NaughtPlayer>(out var np)
+            )
+            {
+                Projectile.localNPCHitCooldown = np.ScaleAbilityTicks(
+                    WeepBalance.Active.BloodLotusGlobalHitCooldownTicks,
+                    minTicks: 4
+                );
+            }
 
             if (!Main.dedServ)
             {

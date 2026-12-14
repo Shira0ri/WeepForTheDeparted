@@ -24,6 +24,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         bool isHolding = np.UltimateHeld;
         bool hasBladesong = np != null && np.HasBladesongRain;
         bool hasSync = np != null && np.HasSynchronizedExecution;
+        float animSpeed = np != null ? np.GetAbilityAnimSpeed() : 1f;
 
         // Synchronized Execution: clones mirror Rainblade strikes 1-3
         if (hasSync && SlashStage < 3)
@@ -42,19 +43,19 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         if (SlashStage == 0)
         {
-            BeginFirstRainblade(isHolding, hasBladesong);
+            BeginFirstRainblade(isHolding, hasBladesong, animSpeed);
         }
         else if (SlashStage == 1)
         {
-            BeginSecondRainblade(isHolding, hasBladesong);
+            BeginSecondRainblade(isHolding, hasBladesong, animSpeed);
         }
         else if (SlashStage == 2)
         {
-            BeginThirdRainblade(isHolding, hasBladesong);
+            BeginThirdRainblade(isHolding, hasBladesong, animSpeed);
         }
         else if (SlashStage == 3)
         {
-            BeginResurgeSwing(isHolding);
+            BeginResurgeSwing(isHolding, animSpeed);
         }
     }
 
@@ -133,12 +134,13 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
     }
 
-    private void BeginFirstRainblade(bool isHolding, bool hasBladesong)
+    private void BeginFirstRainblade(bool isHolding, bool hasBladesong, float animSpeed)
     {
         // Rainblade 1: Committed Forward-into-Background (+F, -Z) preemptive cut -> Explosive Forward-to-Screen (+F, +Z) cleave
         int duration = isHolding ? 22 : 34;
         if (hasBladesong)
             duration = Math.Max(12, (int)(duration * 0.65f));
+        duration = NaughtAttackSpeed.ScaleDurationTicks(duration, animSpeed, minTicks: 12);
 
         PartitionPreemptiveStageTiming(
             duration,
@@ -159,12 +161,13 @@ public partial class SlashedDreamUltimate : WeepProjectile
         slashCooldown = Math.Max(impactDelay + 2, duration - 4);
     }
 
-    private void BeginSecondRainblade(bool isHolding, bool hasBladesong)
+    private void BeginSecondRainblade(bool isHolding, bool hasBladesong, float animSpeed)
     {
         // Rainblade 2: Forward-Low-to-Screen (+F, -U, +Z) preemptive draw-slash -> Rising Diagonal Bottom-Right (-U, +Z) to Upper-Left (+U, -Z)
         int duration = isHolding ? 22 : 34;
         if (hasBladesong)
             duration = Math.Max(12, (int)(duration * 0.65f));
+        duration = NaughtAttackSpeed.ScaleDurationTicks(duration, animSpeed, minTicks: 12);
 
         PartitionPreemptiveStageTiming(
             duration,
@@ -185,7 +188,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         slashCooldown = Math.Max(impactDelay + 2, duration - 4);
     }
 
-    private void BeginThirdRainblade(bool isHolding, bool hasBladesong)
+    private void BeginThirdRainblade(bool isHolding, bool hasBladesong, float animSpeed)
     {
         if (Owner == null)
             return;
@@ -194,6 +197,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         int duration = isHolding ? 24 : 38;
         if (hasBladesong)
             duration = Math.Max(13, (int)(duration * 0.65f));
+        duration = NaughtAttackSpeed.ScaleDurationTicks(duration, animSpeed, minTicks: 11);
 
         prePhaseEndTick = 0;
         coilEndTick = Math.Max(3, (int)MathF.Round(duration * 0.24f));
@@ -220,12 +224,16 @@ public partial class SlashedDreamUltimate : WeepProjectile
             );
     }
 
-    private void BeginResurgeSwing(bool isHolding)
+    private void BeginResurgeSwing(bool isHolding, float animSpeed)
     {
-        // Stygian Resurge (Unscaled): Calm Lethal Windup in Foreground Right (+Z) -> Instant Flash-Step Cleave Right (+Z) to Left (-Z)
-        int duration = isHolding ? 28 : 46;
+        // Stygian Resurge: Calm Lethal Windup in Foreground Right (+Z) -> Instant Flash-Step Cleave Right (+Z) to Left (-Z)
+        int duration = NaughtAttackSpeed.ScaleDurationTicks(
+            isHolding ? 28 : 46,
+            animSpeed,
+            minTicks: 14
+        );
         prePhaseEndTick = 0;
-        coilEndTick = isHolding ? 11 : 19;
+        coilEndTick = Math.Max(4, (int)MathF.Round(duration * 0.40f));
         blurEndTick = coilEndTick + 2;
         int impactDelay = blurEndTick - 1;
         float angle = MathHelper.Pi;

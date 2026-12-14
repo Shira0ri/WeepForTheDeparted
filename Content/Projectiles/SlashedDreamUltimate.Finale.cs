@@ -143,7 +143,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void SpawnVoidHorizonFissures(NaughtPlayer np, NPC? primaryTarget)
     {
-        int fissureDmg = np.GetNaughtDamage(WeepBalance.Active.VoidHorizonDamageMult);
+        int fissureDmg = np.GetNaughtAbilityDamage(WeepBalance.Active.VoidHorizonDamageMult);
         int portalCount = 0;
         int cloneType = ModContent.ProjectileType<NaughtClone>();
         for (int i = 0; i < Main.maxProjectiles; i++)

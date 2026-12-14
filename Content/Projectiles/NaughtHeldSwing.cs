@@ -162,7 +162,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         beatDomainRed = red != 0;
 
         if (Owner != null)
-            Projectile.scale = (IsFinisher ? 1.30f : 1.10f) * NaughtPlayer.OdachiReachMultiplier;
+            Projectile.scale = reachPx / MathF.Max(1f, BladeReach);
 
         if (!receivedBeat || serial != lastReceivedBeatSerial)
         {

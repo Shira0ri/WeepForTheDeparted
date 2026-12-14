@@ -52,7 +52,7 @@ public partial class NaughtDash : WeepProjectile
             // Mirage Weft: Maintain a single active thread controller while clones persist
             if (naughtPlayer.HasMirageWeft && !HasActiveMirageWeftThread(Owner.whoAmI))
             {
-                int threadDmg = naughtPlayer.GetNaughtDamage(profile.MirageWeftDamageMult);
+                int threadDmg = naughtPlayer.GetNaughtAbilityDamage(profile.MirageWeftDamageMult);
                 int threadIdx = CasterProjectile.Spawn(
                     Projectile.GetSource_FromThis(),
                     Owner.Center,
@@ -158,7 +158,12 @@ public partial class NaughtDash : WeepProjectile
         float mult = profile.DashSlashDamageMults[
             Math.Clamp(dashChargeIndex, 0, profile.DashSlashDamageMults.Length - 1)
         ];
-        int damage = naughtPlayer.GetNaughtDamage(mult);
+        float ownerSpan = Owner != null ? MathF.Max(Owner.width, Owner.height) : 42f;
+        float baseSweepWidth = ownerSpan + 32f;
+        var sizeScaling = naughtPlayer.GetSizeScaling(baseSweepWidth);
+        float scaledSweepWidth = sizeScaling.ScaledReachPx * naughtPlayer.GetExternalSizeScale();
+        int slashInflatePx = Math.Max(16, (int)MathF.Round((scaledSweepWidth - ownerSpan) * 0.5f));
+        int damage = naughtPlayer.GetNaughtDashDamage(mult, sizeScaling.OvercapDamageMult);
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
         int hitDir = dashDir.X < 0f ? -1 : 1;
 
@@ -176,7 +181,7 @@ public partial class NaughtDash : WeepProjectile
             )
                 continue;
 
-            if (!DoesDashPathHit(npc, checkSweptPath, inflatePx: 16))
+            if (!DoesDashPathHit(npc, checkSweptPath, inflatePx: slashInflatePx))
                 continue;
 
             hitNPCs.Add(npc.whoAmI);

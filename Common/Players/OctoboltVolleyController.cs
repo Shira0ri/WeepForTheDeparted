@@ -271,7 +271,10 @@ internal sealed partial class OctoboltVolleyController
         if (cycleId != 0)
             lastScheduledCycleId = cycleId;
 
-        int holdTicks = WeepOctoboltTuning.CollectorInitialHoldTicks;
+        int holdTicks = owner.ScaleAbilityTicks(
+            WeepOctoboltTuning.CollectorInitialHoldTicks,
+            minTicks: 6
+        );
         PopulateVolleyParameters(
             tier,
             cycleId,

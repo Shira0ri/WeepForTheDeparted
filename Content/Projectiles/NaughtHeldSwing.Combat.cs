@@ -61,15 +61,20 @@ public partial class NaughtHeldSwing : WeepProjectile
         Owner.direction = lockedDirection;
         beatAimAngle = aim.ToRotation();
 
-        speedMult = Math.Max(0.7f, Owner.GetTotalAttackSpeed(DamageClass.Melee));
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-        float reachMult = NaughtPlayer.OdachiReachMultiplier;
-        float reach = BladeReach * reachMult;
-        OnBeatStart(ComboStep, ref speedMult, ref reach);
+        var swingScaling = naughtPlayer.GetLmbSwingScaling();
+        speedMult = swingScaling.AnimSpeed;
 
-        float beatScale = (IsFinisher ? 1.30f : 1.10f) * reachMult;
-        Projectile.scale = beatScale;
-        currentReachPx = reach * (IsFinisher ? 1.30f : 1.10f);
+        float beatMult = IsFinisher ? 1.30f : 1.10f;
+        float baseReach = BladeReach;
+        OnBeatStart(ComboStep, ref speedMult, ref baseReach);
+
+        float baseBeatReach = baseReach * beatMult;
+        var sizeScaling = naughtPlayer.GetSizeScaling(baseBeatReach);
+        float externalSize = naughtPlayer.GetExternalSizeScale();
+
+        Projectile.scale = beatMult * sizeScaling.SizeScale * externalSize;
+        currentReachPx = sizeScaling.ScaledReachPx * externalSize;
 
         beatDomainRed = NaughtDomainAttackVisuals.Capture(Projectile.owner, Owner.MountedCenter);
         beatSerial++;
@@ -81,13 +86,12 @@ public partial class NaughtHeldSwing : WeepProjectile
         for (int i = 0; i < Projectile.localNPCImmunity.Length; i++)
             Projectile.localNPCImmunity[i] = 0;
 
-        float dmgMult = IsFinisher ? 1.40f : 1.0f;
-        Projectile.damage =
-            naughtPlayer != null
-                ? naughtPlayer.GetNaughtDamage(dmgMult)
-                : (int)(Owner.GetWeaponDamage(Owner.HeldItem) * dmgMult);
-        if (naughtPlayer != null)
-            Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
+        float dmgMult =
+            (IsFinisher ? 1.40f : 1.0f)
+            * swingScaling.OvercapDamageMult
+            * sizeScaling.OvercapDamageMult;
+        Projectile.damage = naughtPlayer.GetNaughtDamage(dmgMult);
+        Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
 
         if (Main.netMode == NetmodeID.Server)
             Projectile.netUpdate = true;
@@ -108,7 +112,12 @@ public partial class NaughtHeldSwing : WeepProjectile
         Vector2 aimDir = slash.Aim.ToRotationVector2();
         Vector2 spawnPos = Owner.MountedCenter + aimDir * 32f;
         Vector2 waveVel = aimDir * NaughtExWave.InitialSpeed;
-        int waveDamage = naughtPlayer.GetNaughtDamage(NaughtExWave.DamageMult);
+        var swingScaling = naughtPlayer.GetLmbSwingScaling();
+        var waveSize = naughtPlayer.GetSizeScaling(NaughtExWave.WaveHalfWidth * 2f);
+        float waveScale = waveSize.SizeScale * naughtPlayer.GetExternalSizeScale();
+        int waveDamage = naughtPlayer.GetNaughtDamage(
+            NaughtExWave.DamageMult * swingScaling.OvercapDamageMult * waveSize.OvercapDamageMult
+        );
         int dirSign = slash.Beat == 2 ? -1 : 1;
 
         Projectile? waveProj = CasterProjectile.SpawnDirect(
@@ -130,6 +139,7 @@ public partial class NaughtHeldSwing : WeepProjectile
             {
                 exWave.SharedBeatHits = slash.HitTargets;
                 exWave.DomainRed = slash.DomainRed;
+                exWave.WaveSizeScale = waveScale;
                 waveProj.netUpdate = true;
             }
         }

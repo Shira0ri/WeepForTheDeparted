@@ -17,7 +17,14 @@ internal static class DomainAttackPayloadTests
         Check<NaughtDashTrail>(WriteTrail, 1);
         Check<NaughtCycleSlash>(WriteCollector, 1);
         Check<NaughtClone>(WriteClone, 1);
-        Check<NaughtExWave>(static (writer, red) => writer.Write((byte)(red ? 1 : 0)), 1);
+        Check<NaughtExWave>(
+            static (writer, red) =>
+            {
+                writer.Write(1f);
+                writer.Write((byte)(red ? 1 : 0));
+            },
+            1
+        );
         Check<NaughtSlashVisual>(WriteCloneSlash, 4, 13);
         Check<OctoboltCrossRift>(WriteFinale, 2);
         CheckFinaleVisibility();

@@ -154,12 +154,25 @@ public partial class SlashedDreamUltimate : WeepProjectile
             holdTimer = 0;
         }
 
-        // BladesongRain scales Stages 0-2 by 0.65f, leaving Stage 3 unscaled
+        // BladesongRain scales Stages 0-2 by 0.65f; melee attack speed scales all 4 slash holds up to AbilityAnimSpeedCap
         bool bladesongFast = naughtPlayer != null && naughtPlayer.HasBladesongRain;
-        int stage1Hold = bladesongFast ? (int)(22 * 0.65f) : 22;
-        int stage2Hold = bladesongFast ? (int)(22 * 0.65f) : 22;
-        int stage3Hold = bladesongFast ? (int)(24 * 0.65f) : 24;
-        const int resurgeHold = 30;
+        float animSpeed = naughtPlayer != null ? naughtPlayer.GetAbilityAnimSpeed() : 1f;
+        int stage1Hold = NaughtAttackSpeed.ScaleDurationTicks(
+            bladesongFast ? (int)(22 * 0.65f) : 22,
+            animSpeed,
+            minTicks: 8
+        );
+        int stage2Hold = NaughtAttackSpeed.ScaleDurationTicks(
+            bladesongFast ? (int)(22 * 0.65f) : 22,
+            animSpeed,
+            minTicks: 8
+        );
+        int stage3Hold = NaughtAttackSpeed.ScaleDurationTicks(
+            bladesongFast ? (int)(24 * 0.65f) : 24,
+            animSpeed,
+            minTicks: 8
+        );
+        int resurgeHold = NaughtAttackSpeed.ScaleDurationTicks(30, animSpeed, minTicks: 10);
 
         bool autoAdvance =
             (SlashStage == 0 && holdTimer >= stage1Hold)

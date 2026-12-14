@@ -28,13 +28,20 @@ public partial class NaughtPlayer : ModPlayer
     public int GetEffectiveDashCooldownTicks()
     {
         NaughtBalanceProfile profile = WeepBalance.Active;
-        float mult = 1f;
+        float charmMult = 1f;
         if (HasFleetingStep)
-            mult = MathF.Min(mult, profile.FleetingStepDashCdMult);
+            charmMult = MathF.Min(charmMult, profile.FleetingStepDashCdMult);
         if (HasMirageWeft)
-            mult = MathF.Min(mult, profile.MirageWeftDashCdMult);
-        return Math.Max(1, (int)MathF.Round(profile.DashCooldownTicks * mult));
+            charmMult = MathF.Min(charmMult, profile.MirageWeftDashCdMult);
+        return NaughtAttackSpeed
+            .ComputeFlashStep(GetMeleeAttackSpeed(), charmMult, profile)
+            .CooldownTicks;
     }
+
+    public int GetEffectiveDashRecastCooldownTicks() =>
+        NaughtAttackSpeed
+            .ComputeFlashStep(GetMeleeAttackSpeed(), 1f, WeepBalance.Active)
+            .RecastCooldownTicks;
 
     public bool CanCastFlashStep()
     {
@@ -67,7 +74,7 @@ public partial class NaughtPlayer : ModPlayer
 
         if (DashCharges > 0)
         {
-            DashRecastCooldown = ChrysosDebug.RecastDebounce(profile.DashRecastCooldownTicks);
+            DashRecastCooldown = ChrysosDebug.RecastDebounce(GetEffectiveDashRecastCooldownTicks());
             DashRecastWindow = profile.DashRecastWindowTicks;
         }
         else

@@ -175,11 +175,14 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (hasDebuff && naughtPlayer != null && naughtPlayer.HasShadowCrucible)
         {
             var profile = WeepBalance.Active;
-            int maxCap = Math.Max(1, naughtPlayer.GetNaughtDamage(profile.CrucibleWeaponCapMult));
+            int maxCap = Math.Max(
+                1,
+                naughtPlayer.GetNaughtAbilityDamage(profile.CrucibleWeaponCapMult)
+            );
             int otherDebuffs = NaughtPlayer.CountUniqueDebuffsAcrossTarget(npc, crucibleDebuffType);
             int floorBurst =
                 Math.Min(otherDebuffs, 4)
-                * naughtPlayer.GetNaughtDamage(profile.CrucibleFloorPerDebuff);
+                * naughtPlayer.GetNaughtAbilityDamage(profile.CrucibleFloorPerDebuff);
             float projected = Math.Max(
                 CrucibleAccumulatedDot * profile.CruciblePopRatio,
                 floorBurst
