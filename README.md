@@ -9,7 +9,6 @@ A tModLoader mod that adds **Naught** — Acheron's sword from *Honkai: Star Rai
 The following mods were used as references for some of the VFXs:
 
 - **Calamity Overhaul** (and **InnoVault**)
-- **Calamity Mod**
 - **Luminance**
 - **WeaponOut Lite**
 
