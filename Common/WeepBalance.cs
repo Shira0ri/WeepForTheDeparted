@@ -337,7 +337,6 @@ public static class WeepBalance
 
     public const float SureHitScreenHalfWidthPx = 960f;
     public const float SureHitScreenHalfHeightPx = 540f;
-    public const float SureHitConeHalfAngleCos = 0.9063078f;
     public const int SureHitMiniCutMinTicks = 14;
     public const int SureHitMiniCutMaxTicks = 48;
     public const int SureHitMiniCutHoldTicks = 2;

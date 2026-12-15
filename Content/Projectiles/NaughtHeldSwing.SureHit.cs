@@ -8,6 +8,7 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -35,18 +36,12 @@ public partial class NaughtHeldSwing
 
         Vector2 aimDir = slash.Aim.ToRotationVector2();
         if (isLocalOwner && !inDomain)
-        {
-            ChrysosJuice.Trigger(
-                ChrysosJuiceTier.Small,
-                owner.Center,
-                aimDir,
-                traumaCap: 0.25f,
-                allowZoom: false
-            );
-        }
+            TriggerSureHitSwingJuice(owner.Center, aimDir);
 
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         int beatDamage = WeepNet.Authority ? ResolveBeatDamage(naughtPlayer, slash) : 0;
+        Vector2 arcDir = slash.Def.Rot.ToRotationVector2();
+        float arcHalfAngleCos = ResolveArcHalfAngleCos(in slash.Def);
         int hitCount = 0;
         bool hasPrimary = false;
         bool primaryIsBoss = false;
@@ -55,7 +50,17 @@ public partial class NaughtHeldSwing
 
         foreach (NPC npc in Main.ActiveNPCs)
         {
-            if (!IsSureHitTarget(owner, npc, slash, aimDir, inDomain, out float distSq))
+            if (
+                !IsSureHitTarget(
+                    owner,
+                    npc,
+                    slash,
+                    arcDir,
+                    arcHalfAngleCos,
+                    inDomain,
+                    out float distSq
+                )
+            )
                 continue;
 
             if (WeepNet.Authority)
@@ -80,11 +85,24 @@ public partial class NaughtHeldSwing
             TriggerSureHitJuice(primaryHitPos, aimDir);
     }
 
+    private static float ResolveArcHalfAngleCos(in NaughtSlashArcDef def)
+    {
+        float halfSpan = def.Span * 0.5f;
+        if (halfSpan >= MathF.PI)
+            return -1f;
+
+        float endX = MathF.Cos(halfSpan) * def.HalfX;
+        float endY = MathF.Sin(halfSpan) * def.HalfY;
+        float len = MathF.Sqrt(endX * endX + endY * endY);
+        return len > 0.0001f ? endX / len : 1f;
+    }
+
     private static bool IsSureHitTarget(
         Player owner,
         NPC npc,
         ActiveSlash slash,
-        Vector2 aimDir,
+        Vector2 arcDir,
+        float arcHalfAngleCos,
         bool inDomain,
         out float distSq
     )
@@ -121,7 +139,7 @@ public partial class NaughtHeldSwing
             return true;
 
         Vector2 dirToNpc = delta / MathF.Sqrt(distSq);
-        return Vector2.Dot(dirToNpc, aimDir) >= WeepBalance.SureHitConeHalfAngleCos;
+        return Vector2.Dot(dirToNpc, arcDir) >= arcHalfAngleCos;
     }
 
     private void ApplySureHitStrike(
@@ -192,6 +210,15 @@ public partial class NaughtHeldSwing
             * sizeScaling.OvercapDamageMult;
         return naughtPlayer.GetNaughtDamage(dmgMult);
     }
+
+    private static void TriggerSureHitSwingJuice(Vector2 origin, Vector2 aimDir) =>
+        ChrysosJuice.Trigger(
+            ChrysosJuiceTier.Small,
+            origin,
+            aimDir,
+            traumaCap: 0.25f,
+            allowZoom: false
+        );
 
     private static void TriggerSureHitJuice(Vector2 primaryHitPos, Vector2 aimDir)
     {

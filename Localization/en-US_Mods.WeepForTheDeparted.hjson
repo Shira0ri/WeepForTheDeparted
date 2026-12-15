@@ -9,13 +9,13 @@ Items: {
 			'''
 		CompactMechanics:
 			'''
-			[c/F5D078:Left-Click:] 4-hit True Melee combo; the 4th strike delivers a screenwide True Melee Sure-Hit cone.
+			[c/F5D078:Left-Click:] 4-hit True Melee combo; the 4th strike delivers a screenwide True Melee Sure-Hit across its arc.
 			[c/F5D078:Right-Click:] [c/C896FF:Flash Step] ([c/F5D078:{0}] charges) leaves [c/C896FF:Shadow Clones] that detonate in an [c/C896FF:Octobolt Cross-Rift].
 			'''
 		ExpandedMechanics:
 			'''
 			[c/F5D078:Left-Click:] 4-hit True Melee combo.
-			  The 4th strike triggers a screenwide True Melee Sure-Hit along a narrow aim cone (line of sight, triggers True Melee on-hit effects). Inside [c/FF5672:Nihility Domain], every strike becomes a full-screen Sure-Hit ignoring walls and aim.
+			  The 4th strike triggers a screenwide True Melee Sure-Hit across its slash arc (line of sight, triggers True Melee on-hit effects). Inside [c/FF5672:Nihility Domain], every strike becomes a full-screen Sure-Hit ignoring walls and aim.
 			[c/F5D078:Right-Click —] [c/C896FF:Flash Step] ([c/F5D078:{0}] Charges):
 			  Slices enemies along your path ([c/F5D078:{1}% / {2}% / {3}% / {4}%] damage) and leaves a [c/C896FF:Shadow Clone] at each step.
 			  [c/F5D078:{5}s] after spending all charges or when the [c/F5D078:{6}s] recast window ends, clones chain converging cuts ([c/F5D078:{7}%]) into an [c/C896FF:Octobolt Cross-Rift] ([c/F5D078:{8}%] primary, [c/F5D078:{9}%] Blast AoE).
@@ -229,7 +229,7 @@ NihilityLedger: {
 			Cost: LMB · True Melee Combo
 			Description:
 				'''
-				Perform a 4-hit True Melee combo. The 4th strike triggers a screenwide Sure-Hit along a narrow aim cone (line of sight, True Melee damage and on-hit effects, never double-hits the same target). Inside [c/FF5672:Nihility Domain], every combo strike becomes a full-screen Sure-Hit ignoring walls and aim direction.
+				Perform a 4-hit True Melee combo. The 4th strike triggers a screenwide Sure-Hit across its slash arc (line of sight, True Melee damage and on-hit effects, never double-hits the same target). Inside [c/FF5672:Nihility Domain], every combo strike becomes a full-screen Sure-Hit ignoring walls and aim direction.
 
 				Base strike damage: [c/F5D078:{0}]. Current blade reach spans [c/F5D078:{1:0.0}-{2:0.0} tiles]. Any strike can cancel into [c/C896FF:Flash Step].
 				'''
@@ -359,7 +359,7 @@ NihilityLedger: {
 			Title: Horizon's Severance
 			Description:
 				'''
-				Blade combo reach increases by an additional [c/F5D078:+{0}%]. The 4th-strike Sure-Hit expands from a narrow cone to the entire screen (still requiring line of sight outside [c/FF5672:Nihility Domain]).
+				Blade combo reach increases by an additional [c/F5D078:+{0}%]. The 4th-strike Sure-Hit expands from its slash arc to the entire screen (still requiring line of sight outside [c/FF5672:Nihility Domain]).
 
 				[c/B8A8C8:"Beyond the horizon's scar, every swing parts reality itself."]
 				'''
