@@ -15,7 +15,7 @@ public sealed class NihilityTimeStopNpc : GlobalNPC
 
     internal bool IsSuspended => snapshot.Active;
 
-    internal void Hold(NPC npc)
+    internal void Hold(NPC npc, bool compensateUpdateTick = true)
     {
         if (!snapshot.Active)
         {
@@ -32,6 +32,9 @@ public sealed class NihilityTimeStopNpc : GlobalNPC
         }
 
         LockTransform(npc);
+
+        if (!compensateUpdateTick)
+            return;
 
         if (npc.timeLeft < int.MaxValue)
             npc.timeLeft++;

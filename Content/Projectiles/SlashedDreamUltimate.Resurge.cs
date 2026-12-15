@@ -37,7 +37,7 @@ public partial class SlashedDreamUltimate
 
         NihilityDomainSystem.NegativeFlash = 1.0f;
         NihilityDomainSystem.AnomalyPulse = 1.0f;
-        hitstopFrames = 5;
+        hitstopFrames = ScaleUltTicks(5, minTicks: 0);
 
         NPC? primaryTarget = FindPrimaryTarget();
         Vector2 lockedCenter;

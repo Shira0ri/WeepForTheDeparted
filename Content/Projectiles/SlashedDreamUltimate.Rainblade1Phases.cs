@@ -158,7 +158,7 @@ public partial class SlashedDreamUltimate
         PlayerPos3D = UltCoord3D.Lerp(
             stageStartPos3D,
             stageStartPos3D + new UltCoord3D(-8f, -5f, 18f),
-            swingTimer / (float)preDashStart
+            swingTimer / (float)Math.Max(1, preDashStart)
         );
         VisualDrawDirection = LockedFacingDir;
         PlayerLeanShear = -0.14f * LockedFacingDir;

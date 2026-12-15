@@ -42,7 +42,7 @@ public partial class SlashedDreamUltimate
         if (Owner == null)
             return;
 
-        if (c >= 0.70f)
+        if (c >= 0.70f || (IsFastUltimateEnabled && swingTimer >= coilEndTick - 1))
         {
             Vector2 hiltWorld = Ult3DProjection.Project(
                 Hilt3D,
@@ -56,7 +56,7 @@ public partial class SlashedDreamUltimate
                 LockedFacingDir,
                 out _
             );
-            float gProg = (c - 0.70f) / 0.30f;
+            float gProg = c >= 0.70f ? (c - 0.70f) / 0.30f : 0.5f;
             float gAlpha = MathF.Sin(gProg * MathHelper.Pi);
             ActiveGleams.Add(
                 new UltGleamFlash3D
@@ -110,7 +110,7 @@ public partial class SlashedDreamUltimate
         );
         BladeGlowIntensity = 0.55f + 0.85f * c;
 
-        if (swingTimer == 2)
+        if (swingTimer == Math.Min(2, Math.Max(1, coilEndTick - 1)))
         {
             SpawnWaterRipple(
                 new UltCoord3D(windupPoisedPos.F, WaterPlaneU, windupPoisedPos.Z),
@@ -149,7 +149,7 @@ public partial class SlashedDreamUltimate
                     Seed = 0.95f,
                     Age = 0,
                     MaxAge = 36,
-                    SweepFrames = 2,
+                    SweepFrames = Math.Max(1, blurEndTick - coilEndTick),
                     Opacity = 1.0f,
                     RazorWiden = 0.60f,
                     IsPreemptive = false,

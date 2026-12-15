@@ -45,14 +45,14 @@ public partial class SlashedDreamUltimate : WeepProjectile
             BeginUnsheathMilestone(naughtPlayer);
         }
 
-        // Unsheath sound cue on frame 35
-        if (Timer == 35)
+        // Unsheath sound cue
+        if (Timer == UnsheathCueTick)
         {
             Cue(5);
         }
 
-        // Unsheath blade draw begins on frame 60
-        if (Timer == 60)
+        // Unsheath blade draw begins
+        if (Timer == UnsheathWaveTick)
         {
             if (WeepNet.Authority && naughtPlayer != null)
                 DomainNet.SetWave(
@@ -154,25 +154,34 @@ public partial class SlashedDreamUltimate : WeepProjectile
             holdTimer = 0;
         }
 
-        // BladesongRain scales Stages 0-2 by 0.65f; melee attack speed scales all 4 slash holds up to AbilityAnimSpeedCap
+        // BladesongRain scales Stages 0-2 by 0.65f; melee attack speed and ult speedup scale all 4 slash holds
         bool bladesongFast = naughtPlayer != null && naughtPlayer.HasBladesongRain;
-        float animSpeed = naughtPlayer != null ? naughtPlayer.GetAbilityAnimSpeed() : 1f;
+        bool fastUlt = IsFastUltimateEnabled;
+        float animSpeed =
+            (naughtPlayer != null ? naughtPlayer.GetAbilityAnimSpeed() : 1f)
+            * GetUltAnimSpeedMultiplier();
+        int rainbladeHoldMin = fastUlt ? 2 : 8;
+        int resurgeHoldMin = fastUlt ? 2 : 10;
         int stage1Hold = NaughtAttackSpeed.ScaleDurationTicks(
             bladesongFast ? (int)(22 * 0.65f) : 22,
             animSpeed,
-            minTicks: 8
+            minTicks: rainbladeHoldMin
         );
         int stage2Hold = NaughtAttackSpeed.ScaleDurationTicks(
             bladesongFast ? (int)(22 * 0.65f) : 22,
             animSpeed,
-            minTicks: 8
+            minTicks: rainbladeHoldMin
         );
         int stage3Hold = NaughtAttackSpeed.ScaleDurationTicks(
             bladesongFast ? (int)(24 * 0.65f) : 24,
             animSpeed,
-            minTicks: 8
+            minTicks: rainbladeHoldMin
         );
-        int resurgeHold = NaughtAttackSpeed.ScaleDurationTicks(30, animSpeed, minTicks: 10);
+        int resurgeHold = NaughtAttackSpeed.ScaleDurationTicks(
+            30,
+            animSpeed,
+            minTicks: resurgeHoldMin
+        );
 
         bool autoAdvance =
             (SlashStage == 0 && holdTimer >= stage1Hold)

@@ -216,7 +216,17 @@ public partial class SlashedDreamUltimate
 
     private void UpdateUnsheathingPose(UltCoord3D prevPos)
     {
-        float progress = MathHelper.Clamp((Timer - 60f) / 180f, 0f, 1f);
+        int unsheathDuration = UnsheathDuration;
+        int waveTick = UnsheathWaveTick;
+        int cueTick = UnsheathCueTick;
+        int gleamEndTick = UnsheathGleamEndTick;
+        int endGleamStartTick = UnsheathEndGleamStartTick;
+
+        float progress = MathHelper.Clamp(
+            (Timer - waveTick) / (float)Math.Max(1, unsheathDuration - waveTick),
+            0f,
+            1f
+        );
         float slideProgress = ChrysosEasing.QuadOut(progress);
         CurrentSheathSlideDist = MathHelper.Lerp(0f, 22f, slideProgress);
 
@@ -230,16 +240,18 @@ public partial class SlashedDreamUltimate
         PlayerStretchAmount = 0f;
         BladeGlowIntensity = 0.25f;
 
-        if (Timer >= 35 && Timer <= 85)
+        if (Timer >= cueTick && Timer <= gleamEndTick)
         {
-            float t = (Timer - 35f) / 50f;
+            float t = (Timer - cueTick) / (float)Math.Max(1, gleamEndTick - cueTick);
             float flashAlpha = t < 0.45f ? (t / 0.45f) : (1f - (t - 0.45f) / 0.55f);
             EmitSheathMouthGleam(slideAdvance: 0f, flashAlpha);
         }
 
-        if (Timer >= 220 && Timer <= 240)
+        if (Timer >= endGleamStartTick && Timer <= unsheathDuration)
         {
-            float t = (Timer - 220f) / 20f;
+            float t =
+                (Timer - endGleamStartTick)
+                / (float)Math.Max(1, unsheathDuration - endGleamStartTick);
             float flashAlpha = 1f - t;
             EmitSheathMouthGleam(slideAdvance: CurrentSheathSlideDist * 0.4f, flashAlpha * 0.85f);
         }
@@ -249,7 +261,9 @@ public partial class SlashedDreamUltimate
 
     private void UpdateReverseSheathingPose(UltCoord3D prevPos)
     {
-        float settleT = Ult3DProjection.EaseOutCubic(MathHelper.Clamp(sheathTimer / 42f, 0f, 1f));
+        float settleT = Ult3DProjection.EaseOutCubic(
+            MathHelper.Clamp(sheathTimer / (float)Math.Max(1, SheathSettleDuration), 0f, 1f)
+        );
         PlayerPos3D = UltCoord3D.Lerp(sheathStartPos3D, UltCoord3D.Zero, settleT);
         PlayerVel3D = PlayerPos3D - prevPos;
         VisualDrawDirection = LockedFacingDir;

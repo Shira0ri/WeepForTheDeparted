@@ -168,7 +168,11 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         if (isSheathing)
         {
-            ultMusicFade = Math.Max(0f, ultMusicFade - (1f / UltMusicFadeOutTicks));
+            int fadeTicks = Math.Max(
+                1,
+                Math.Min(ScaleUltTicks(UltMusicFadeOutTicks, minTicks: 1), SheathSlideDuration)
+            );
+            ultMusicFade = Math.Max(0f, ultMusicFade - (1f / fadeTicks));
             if (ultMusicFade <= 0f)
             {
                 activeSound.Stop();

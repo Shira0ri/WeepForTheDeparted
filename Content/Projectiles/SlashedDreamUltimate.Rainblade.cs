@@ -33,7 +33,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
 
         NihilityDomainSystem.AnomalyPulse = Math.Max(NihilityDomainSystem.AnomalyPulse, 0.36f);
-        hitstopFrames = 1;
+        hitstopFrames = ScaleUltTicks(1, minTicks: 0);
 
         NPC? primaryTarget = FindPrimaryTarget();
         Vector2 forwardAnchor =
@@ -80,7 +80,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         NihilityDomainSystem.NegativeFlash = index == 3 ? 0.50f : 0.38f;
 
         // Hardest hitstop of the 3 Rainblades on Rainblade 3
-        hitstopFrames = index == 3 ? 5 : 3;
+        hitstopFrames = ScaleUltTicks(index == 3 ? 5 : 3, minTicks: 0);
 
         NPC? primaryTarget = FindPrimaryTarget();
         Vector2 lockedCenter;

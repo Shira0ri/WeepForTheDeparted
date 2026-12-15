@@ -1,9 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using ReLogic.Utilities;
 using Terraria;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
@@ -34,8 +36,54 @@ public partial class SlashedDreamUltimate : WeepProjectile
         set => Projectile.ai[1] = value;
     }
 
-    // Unsheath animation duration: 240 frames (4.0 seconds total)
-    public const int UnsheathDuration = 240;
+    // Unsheath animation duration: 240 frames (4.0 seconds total) at 1x speed
+    private const int BaseUnsheathDuration = 240;
+    private const int BaseUnsheathCueTick = 35;
+    private const int BaseUnsheathWaveTick = 60;
+    private const int BaseUnsheathGleamEndTick = 85;
+    private const int BaseUnsheathEndGleamStartTick = 220;
+
+    internal static float GetUltAnimSpeedMultiplier()
+    {
+        WeepConfig? config = WeepConfig.Instance;
+        if (config == null || !config.FastUltimateAnimation)
+            return 1f;
+
+        return MathHelper.Clamp(config.UltimateAnimationSpeed, 1f, 10f);
+    }
+
+    internal static bool IsFastUltimateEnabled => GetUltAnimSpeedMultiplier() > 1f;
+
+    internal static int ScaleUltTicks(int baseTicks, int minTicks = 1)
+    {
+        float speed = GetUltAnimSpeedMultiplier();
+        if (speed <= 1f)
+            return baseTicks;
+
+        return Math.Max(minTicks, (int)MathF.Round(baseTicks / speed));
+    }
+
+    public static int UnsheathDuration => ScaleUltTicks(BaseUnsheathDuration, minTicks: 12);
+    private static int UnsheathCueTick =>
+        Math.Clamp(ScaleUltTicks(BaseUnsheathCueTick, minTicks: 2), 2, UnsheathDuration - 3);
+    private static int UnsheathWaveTick =>
+        Math.Clamp(
+            ScaleUltTicks(BaseUnsheathWaveTick, minTicks: 4),
+            UnsheathCueTick + 1,
+            UnsheathDuration - 2
+        );
+    private static int UnsheathGleamEndTick =>
+        Math.Clamp(
+            ScaleUltTicks(BaseUnsheathGleamEndTick, minTicks: 6),
+            UnsheathWaveTick + 1,
+            UnsheathDuration
+        );
+    private static int UnsheathEndGleamStartTick =>
+        Math.Clamp(
+            ScaleUltTicks(BaseUnsheathEndGleamStartTick, minTicks: 10),
+            UnsheathWaveTick + 1,
+            UnsheathDuration - 1
+        );
 
     // 9 seconds to slash at leisure (540 ticks) starting AFTER unsheathing finishes
     public const int MaxSlashingTime = 540;
@@ -74,10 +122,16 @@ public partial class SlashedDreamUltimate : WeepProjectile
     // Reverse sheathing animation state after final slash (synced to AcheronSheath.ogg: 3.74s total, middle silence 2.57s..3.10s, climax peak @ 3.57s = 214t)
     private bool isSheathing;
     private int sheathTimer;
-    public const int SheathSlideDuration = 154;
-    public const int SheathGleamDuration = 20;
-    public const int SheathPostDelay = 60;
-    public const int SheathFinishDelay = 25;
+    private const int BaseSheathSlideDuration = 154;
+    private const int BaseSheathGleamDuration = 20;
+    private const int BaseSheathPostDelay = 60;
+    private const int BaseSheathFinishDelay = 25;
+    private const int BaseSheathSettleDuration = 42;
+    public static int SheathSlideDuration => ScaleUltTicks(BaseSheathSlideDuration, minTicks: 6);
+    public static int SheathGleamDuration => ScaleUltTicks(BaseSheathGleamDuration, minTicks: 2);
+    public static int SheathPostDelay => ScaleUltTicks(BaseSheathPostDelay, minTicks: 2);
+    public static int SheathFinishDelay => ScaleUltTicks(BaseSheathFinishDelay, minTicks: 2);
+    private static int SheathSettleDuration => ScaleUltTicks(BaseSheathSettleDuration, minTicks: 3);
     public const int MaxSiphonKnotsPerUlt = 9;
     private bool sheathClickDone;
     private bool sheathDamageDone;
@@ -156,7 +210,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         Projectile.penetrate = -1;
         Projectile.DamageType = WeepCompatibility.TrueMelee;
         Projectile.scale = 1f;
-        Projectile.timeLeft = UnsheathDuration + MaxSlashingTime + 400;
+        Projectile.timeLeft = BaseUnsheathDuration + MaxSlashingTime + 400;
     }
 
     public override bool? CanDamage() => false;

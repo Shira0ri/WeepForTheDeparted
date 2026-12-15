@@ -97,6 +97,7 @@ public sealed class NihilityTimeStopSystem : ModSystem
 
         On_Liquid.UpdateLiquid += HandleLiquidUpdate;
         On_Player.ScrollHotbar += HandleScrollHotbar;
+        On_NPC.UpdateNPC += HandleNpcUpdate;
         On_NPC.AI += HandleNpcAi;
     }
 
@@ -106,6 +107,7 @@ public sealed class NihilityTimeStopSystem : ModSystem
         {
             On_Liquid.UpdateLiquid -= HandleLiquidUpdate;
             On_Player.ScrollHotbar -= HandleScrollHotbar;
+            On_NPC.UpdateNPC -= HandleNpcUpdate;
             On_NPC.AI -= HandleNpcAi;
         }
         exemptProjectileTypes = null;
@@ -136,6 +138,31 @@ public sealed class NihilityTimeStopSystem : ModSystem
             return;
         }
         orig(self, offset);
+    }
+
+    private static void HandleNpcUpdate(On_NPC.orig_UpdateNPC orig, NPC self, int i)
+    {
+        // Intercept UpdateNPC directly so mods detouring NPCLoader.NPCAI (e.g. InnoVault/CWR)
+        // and vanilla gravity/velocity integration cannot bypass single-player time-stop.
+        if (self.active)
+        {
+            if (IsFrozen)
+            {
+                if (self.TryGetGlobalNPC<NihilityTimeStopNpc>(out var stasis))
+                    stasis.Hold(self, compensateUpdateTick: false);
+                else
+                    self.velocity = Vector2.Zero;
+                return;
+            }
+
+            if (
+                self.TryGetGlobalNPC<NihilityTimeStopNpc>(out var suspended)
+                && suspended.IsSuspended
+            )
+                suspended.Restore(self);
+        }
+
+        orig(self, i);
     }
 
     private static void HandleNpcAi(On_NPC.orig_AI orig, NPC self)
