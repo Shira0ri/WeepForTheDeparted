@@ -81,7 +81,10 @@ public partial class NihilityDismember
         SeveredActor actor,
         Vector2 cutWorld,
         float angle,
-        int holdFrames
+        int holdFrames,
+        int durationTicks = 0,
+        float scale = 1f,
+        bool isMiniCut = false
     )
     {
         if (actor.SnapshotWidth <= 0 || actor.Planes.Count >= MaxPlanesPerActor)
@@ -106,9 +109,13 @@ public partial class NihilityDismember
             UnitNormal = new Vector2(-tangent.Y, tangent.X),
             SpawnTick = actor.Age,
             HoldTicks = holdFrames,
+            Duration = durationTicks,
+            Scale = scale,
+            IsMiniCut = isMiniCut,
         };
 
-        PartitionShards(actor, plane);
+        if (!isMiniCut)
+            PartitionShards(actor, plane);
         actor.Planes.Add(plane);
     }
 

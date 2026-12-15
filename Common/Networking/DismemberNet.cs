@@ -14,6 +14,9 @@ namespace WeepForTheDeparted.Common.Networking;
 
 internal static class DismemberNet
 {
+    private const int MaxMiniCutsPerTarget = 4;
+    private const float DefaultMiniCutScale = 0.55f;
+
     [StructLayout(LayoutKind.Auto)]
     private readonly record struct Cut(
         byte Caster,
@@ -26,7 +29,8 @@ internal static class DismemberNet
         Vector2 Point,
         float Angle,
         ushort Duration,
-        ushort Hold
+        ushort Hold,
+        float Scale
     )
     {
         internal uint Age => unchecked(WeepNet.Tick - Birth);
@@ -45,6 +49,7 @@ internal static class DismemberNet
             packet.Write(Angle);
             packet.Write(Duration);
             packet.Write(Hold);
+            packet.Write(Scale);
             packet.Send(toWho);
         }
     }
@@ -62,6 +67,9 @@ internal static class DismemberNet
 
     internal static void EndCast(uint cast)
     {
+        if (cast == 0)
+            return;
+
         for (int i = cuts.Count - 1; i >= 0; i--)
         {
             if (cuts[i].Cast != cast)
@@ -108,10 +116,79 @@ internal static class DismemberNet
                 member.Center,
                 angle,
                 (ushort)duration,
-                (ushort)hold
+                (ushort)hold,
+                1f
             );
             cuts.Add(cut);
             cut.Send(-1);
+        }
+    }
+
+    internal static void TriggerMiniCut(
+        Player owner,
+        NPC target,
+        float angle,
+        int durationTicks,
+        int holdTicks = 2,
+        float scale = DefaultMiniCutScale
+    )
+    {
+        if (owner is not { active: true } || target is not { active: true } || durationTicks <= 0)
+            return;
+
+        if (!float.IsFinite(angle))
+            return;
+
+        float safeScale = float.IsFinite(scale) && scale > 0f ? scale : DefaultMiniCutScale;
+        if (Main.netMode == NetmodeID.SinglePlayer)
+        {
+            NihilityDismember.TriggerMiniCut(target, angle, durationTicks, holdTicks, safeScale);
+            return;
+        }
+
+        if (!WeepNet.Authority)
+            return;
+
+        NaughtPlayer caster = owner.GetModPlayer<NaughtPlayer>();
+        caster.EnsureSession();
+
+        ushort clampedDuration = (ushort)Math.Clamp(durationTicks, 1, 600);
+        ushort clampedHold = (ushort)Math.Clamp(holdTicks, 0, clampedDuration);
+        uint generation = target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration;
+
+        Cut cut = new(
+            (byte)owner.whoAmI,
+            caster.NetworkSession,
+            0,
+            ++nextEvent,
+            WeepNet.Tick,
+            (ushort)target.whoAmI,
+            generation,
+            target.Center,
+            angle,
+            clampedDuration,
+            clampedHold,
+            safeScale
+        );
+        cuts.Add(cut);
+        TrimMiniCutsForTarget(cut.Target);
+        cut.Send(-1);
+    }
+
+    private static void TrimMiniCutsForTarget(ushort target)
+    {
+        int activeForTarget = 0;
+        for (int i = cuts.Count - 1; i >= 0; i--)
+        {
+            if (cuts[i].Cast != 0 || cuts[i].Target != target)
+                continue;
+
+            activeForTarget++;
+            if (activeForTarget > MaxMiniCutsPerTarget)
+            {
+                displayed.Remove(cuts[i].EventId);
+                cuts.RemoveAt(i);
+            }
         }
     }
 
@@ -144,7 +221,7 @@ internal static class DismemberNet
 
         foreach (Cut cut in cuts)
         {
-            if (DomainNet.SelectedCaster != cut.Caster)
+            if (cut.Cast != 0 && DomainNet.SelectedCaster != cut.Caster)
             {
                 if (displayed.Remove(cut.EventId))
                     NihilityDismember.RemoveCast(cut.Cast);
@@ -154,25 +231,44 @@ internal static class DismemberNet
             if (displayed.Contains(cut.EventId))
                 continue;
 
-            NPC npc = Main.npc[cut.Target];
-            if (
-                npc.active
-                && npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration == cut.Generation
-                && Main.player[cut.Caster].GetModPlayer<NaughtPlayer>().MatchesSession(cut.Session)
-                && NihilityDismember.Trigger(
-                    npc,
-                    npc.Center,
-                    cut.Angle,
-                    cut.Duration,
-                    cut.Hold,
-                    cut.Cast,
-                    cut.Caster,
-                    cut.Generation,
-                    (int)cut.Age
-                )
-            )
+            if (TryTriggerCutOnClient(cut))
                 displayed.Add(cut.EventId);
         }
+    }
+
+    private static bool TryTriggerCutOnClient(Cut cut)
+    {
+        NPC npc = Main.npc[cut.Target];
+        if (
+            !npc.active
+            || npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration != cut.Generation
+            || !Main.player[cut.Caster].GetModPlayer<NaughtPlayer>().MatchesSession(cut.Session)
+        )
+            return false;
+
+        int age = (int)cut.Age;
+        if (cut.Cast == 0)
+        {
+            if (
+                !NihilityDismember.TriggerMiniCut(npc, cut.Angle, cut.Duration, cut.Hold, cut.Scale)
+            )
+                return false;
+
+            NihilityDismember.BackdateLatestMiniCut(npc.whoAmI, cut.Generation, age);
+            return true;
+        }
+
+        return NihilityDismember.Trigger(
+            npc,
+            npc.Center,
+            cut.Angle,
+            cut.Duration,
+            cut.Hold,
+            cut.Cast,
+            cut.Caster,
+            cut.Generation,
+            age
+        );
     }
 
     internal static void Receive(BinaryReader reader)
@@ -188,15 +284,17 @@ internal static class DismemberNet
         float angle = reader.ReadSingle();
         ushort duration = reader.ReadUInt16(),
             hold = reader.ReadUInt16();
+        float scale = reader.ReadSingle();
         if (
             !WeepNet.Complete(reader)
             || caster >= Main.maxPlayers
             || slot >= Main.maxNPCs
             || generation == 0
             || session == 0
-            || cast == 0
             || id == 0
             || !float.IsFinite(angle)
+            || !float.IsFinite(scale)
+            || scale is <= 0f or > 4f
             || duration is < 1 or > 600
             || hold > duration
             || cuts.Count >= Main.maxNPCs * 16
@@ -218,7 +316,8 @@ internal static class DismemberNet
                     point,
                     angle,
                     duration,
-                    hold
+                    hold,
+                    scale
                 )
             );
     }

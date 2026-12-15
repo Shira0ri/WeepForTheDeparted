@@ -159,10 +159,13 @@ public sealed class NihilityDismemberNpc : GlobalNPC
                 1f
             );
 
-        float chillProgress = NihilityDismember.SlideEase(
-            actor.Age - actor.Planes[0].SpawnTick,
-            actor.Planes[0].HoldTicks
-        );
+        bool pureMiniCut = actor.IsPureMiniCut;
+        float chillProgress = pureMiniCut
+            ? 0f
+            : NihilityDismember.SlideEase(
+                actor.Age - actor.Planes[0].SpawnTick,
+                actor.Planes[0].HoldTicks
+            );
 
         fx.Parameters["uMatrix"]?.SetValue(wvp);
         fx.Parameters["uSnapDims"]
@@ -200,6 +203,22 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         fx.Parameters["uBasePass"]?.SetValue(start == 0 ? 1f : 0f);
     }
 
+    private static float ComputePlaneOpacity(SeveredActor actor, SeverPlane plane)
+    {
+        if (plane.Duration <= 0)
+            return actor.Opacity;
+
+        int planeAge = Math.Max(actor.Age - plane.SpawnTick, 0);
+        float lifeFrac = Math.Clamp(planeAge / (float)plane.Duration, 0f, 1f);
+        const float fadeStart = 0.55f;
+        if (lifeFrac <= fadeStart)
+            return actor.IsPureMiniCut ? 1f : actor.Opacity;
+
+        float fadeT = (lifeFrac - fadeStart) / (1f - fadeStart);
+        float planeAlpha = 1f - fadeT * fadeT * (3f - 2f * fadeT);
+        return actor.IsPureMiniCut ? planeAlpha : planeAlpha * actor.Opacity;
+    }
+
     private static float ComputeGlowEnergy(SeveredActor actor, SeverPlane plane)
     {
         int elapsed = actor.Age - plane.SpawnTick;
@@ -223,20 +242,28 @@ public sealed class NihilityDismemberNpc : GlobalNPC
                 MathHelper.Lerp(1.15f, 0.72f, slide)
                 + 0.06f * MathF.Sin(Main.GlobalTimeWrappedHourly * 5.1f + plane.SpawnTick);
         }
-        return energy * actor.Opacity;
+
+        float scale = plane.EffectiveScale;
+        float intensityScale = MathHelper.Lerp(0.55f, 1f, Math.Clamp(scale, 0f, 1f));
+        return energy * intensityScale * ComputePlaneOpacity(actor, plane);
     }
 
     private static float ComputeGlowRadius(SeveredActor actor, SeverPlane plane)
     {
         int elapsed = Math.Max(actor.Age - plane.SpawnTick, 0);
-        float sizeScale = Math.Max(
+        float rawSizeScale = Math.Max(
             Math.Min(actor.SnapshotWidth, actor.SnapshotHeight) / 160f,
             0.6f
         );
-        if (elapsed < plane.HoldTicks)
-            return (7f - 3f * elapsed / (float)plane.HoldTicks) * sizeScale;
+        float sizeScale = plane.IsMiniCut ? Math.Min(rawSizeScale, 1.15f) : rawSizeScale;
+        float baseRadius =
+            elapsed < plane.HoldTicks && plane.HoldTicks > 0
+                ? 7f - 3f * elapsed / (float)plane.HoldTicks
+                : 4f - 1.6f * NihilityDismember.SlideEase(elapsed, plane.HoldTicks);
 
-        return (4f - 1.6f * NihilityDismember.SlideEase(elapsed, plane.HoldTicks)) * sizeScale;
+        float fadePinch =
+            plane.Duration > 0 ? MathHelper.Lerp(0.35f, 1f, ComputePlaneOpacity(actor, plane)) : 1f;
+        return baseRadius * sizeScale * plane.EffectiveScale * fadePinch;
     }
 
     private static void BuildShardTriangles(SeveredActor actor)
@@ -245,7 +272,8 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         float invW = 1f / actor.SnapshotWidth;
         float invH = 1f / actor.SnapshotHeight;
         Vector2 halfDims = new(actor.SnapshotWidth * 0.5f, actor.SnapshotHeight * 0.5f);
-        Color tint = Color.White * actor.Opacity;
+        bool pureMiniCut = actor.IsPureMiniCut;
+        Color tint = pureMiniCut ? Color.White : Color.White * actor.Opacity;
 
         for (int s = 0; s < actor.Shards.Count; s++)
         {
@@ -254,7 +282,10 @@ public sealed class NihilityDismemberNpc : GlobalNPC
             if (count < 3)
                 continue;
 
-            NihilityDismember.EvaluateShardMotion(actor, shard, out Vector2 shift, out float angle);
+            Vector2 shift = Vector2.Zero;
+            float angle = 0f;
+            if (!pureMiniCut)
+                NihilityDismember.EvaluateShardMotion(actor, shard, out shift, out angle);
             float sinA = MathF.Sin(angle);
             float cosA = MathF.Cos(angle);
             Vector2 pivot = actor.WorldPivot + shard.CenterOfMass + shift;

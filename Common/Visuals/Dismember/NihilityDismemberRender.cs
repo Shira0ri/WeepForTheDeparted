@@ -160,7 +160,11 @@ public static partial class NihilityDismemberRender
         for (int i = 0; i < NihilityDismember.Actors.Count; i++)
         {
             SeveredActor actor = NihilityDismember.Actors[i];
-            if (actor.HasSnapshot || actor.SnapshotWidth <= 0 || (uint)actor.Slot >= Main.maxNPCs)
+            if (
+                (actor.HasSnapshot && !actor.IsPureMiniCut)
+                || actor.SnapshotWidth <= 0
+                || (uint)actor.Slot >= Main.maxNPCs
+            )
                 continue;
 
             NPC npc = Main.npc[actor.Slot];
@@ -188,6 +192,7 @@ public static partial class NihilityDismemberRender
             return;
         }
 
+        actor.HasSnapshot = false;
         Vector2 pivot = actor.FollowActor ? npc.Center : actor.WorldPivot;
         Vector2 camOrigin = pivot - new Vector2(rt.Width, rt.Height) * 0.5f;
         if (TryRenderNpcToTarget(sb, gd, actor, npc, rt, camOrigin))
@@ -210,7 +215,7 @@ public static partial class NihilityDismemberRender
         for (int i = 0; i < NihilityDismember.Actors.Count; i++)
         {
             SeveredActor actor = NihilityDismember.Actors[i];
-            if (!actor.HasSnapshot && actor.SnapshotWidth > 0)
+            if ((!actor.HasSnapshot || actor.IsPureMiniCut) && actor.SnapshotWidth > 0)
                 return true;
         }
         return false;

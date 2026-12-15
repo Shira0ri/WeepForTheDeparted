@@ -34,4 +34,33 @@ internal sealed class SeveredActor
 
     public float Opacity =>
         1f - MathHelper.Clamp((Age - (MaxAge - FadeTicks)) / (float)FadeTicks, 0f, 1f);
+
+    public bool IsPureMiniCut
+    {
+        get
+        {
+            if (Planes.Count == 0)
+                return false;
+
+            for (int i = 0; i < Planes.Count; i++)
+            {
+                if (!Planes[i].IsMiniCut)
+                    return false;
+            }
+            return true;
+        }
+    }
+
+    public bool HasAnyTimedPlane
+    {
+        get
+        {
+            for (int i = 0; i < Planes.Count; i++)
+            {
+                if (Planes[i].Duration > 0)
+                    return true;
+            }
+            return false;
+        }
+    }
 }

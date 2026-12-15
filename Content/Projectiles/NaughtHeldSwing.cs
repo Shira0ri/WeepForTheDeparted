@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using ChrysosLib;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -216,9 +217,15 @@ public partial class NaughtHeldSwing : WeepProjectile
                 WeepNet.Authority ? float.MaxValue : BeatDuration
             );
 
+        bool localHitStopped =
+            !Main.dedServ && Owner.whoAmI == Main.myPlayer && ChrysosJuice.IsHitStopped;
+
         UpdateActiveSlashEvents();
-        UpdateBladePose();
-        UpdatePlayerPose();
+        if (!localHitStopped)
+        {
+            UpdateBladePose();
+            UpdatePlayerPose();
+        }
 
         if (WeepNet.Authority && beatElapsed >= BeatDuration)
         {

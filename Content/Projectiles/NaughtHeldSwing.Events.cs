@@ -58,10 +58,10 @@ public partial class NaughtHeldSwing
                 );
                 OnBeatSlash(a.Beat, sweepP, tip);
 
-                if (WeepNet.Authority && !a.ExWaveSpawned && sweepP >= 0.45f)
+                if (!a.ExWaveSpawned && sweepP >= 0.45f)
                 {
                     a.ExWaveSpawned = true;
-                    SpawnExWave(a);
+                    ExecuteSureHit(a);
                 }
 
                 SpawnActiveSlashParticles(Projectile.owner, a, lt, center, sweepP);

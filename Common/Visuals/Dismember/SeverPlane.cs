@@ -16,4 +16,9 @@ internal struct SeverPlane
     public Vector2 UnitNormal;
     public int SpawnTick;
     public int HoldTicks;
+    public int Duration;
+    public float Scale;
+    public bool IsMiniCut;
+
+    public readonly float EffectiveScale => Scale > 0f ? Scale : 1f;
 }

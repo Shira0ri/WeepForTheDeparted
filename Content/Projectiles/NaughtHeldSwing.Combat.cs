@@ -97,54 +97,6 @@ public partial class NaughtHeldSwing : WeepProjectile
             Projectile.netUpdate = true;
     }
 
-    private void SpawnExWave(ActiveSlash slash)
-    {
-        if (Owner == null)
-            return;
-
-        if (!WeepNet.Authority)
-            return;
-
-        var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-        if (naughtPlayer == null || !NaughtPlayer.HasEidolonHorizon)
-            return;
-
-        Vector2 aimDir = slash.Aim.ToRotationVector2();
-        Vector2 spawnPos = Owner.MountedCenter + aimDir * 32f;
-        Vector2 waveVel = aimDir * NaughtExWave.InitialSpeed;
-        var swingScaling = naughtPlayer.GetLmbSwingScaling();
-        var waveSize = naughtPlayer.GetSizeScaling(NaughtExWave.WaveHalfWidth * 2f);
-        float waveScale = waveSize.SizeScale * naughtPlayer.GetExternalSizeScale();
-        int waveDamage = naughtPlayer.GetNaughtDamage(
-            NaughtExWave.DamageMult * swingScaling.OvercapDamageMult * waveSize.OvercapDamageMult
-        );
-        int dirSign = slash.Beat == 2 ? -1 : 1;
-
-        Projectile? waveProj = CasterProjectile.SpawnDirect(
-            Projectile.GetSource_FromThis(),
-            spawnPos,
-            waveVel,
-            ModContent.ProjectileType<NaughtExWave>(),
-            waveDamage,
-            Projectile.knockBack * 0.65f,
-            Owner.whoAmI,
-            ai0: slash.Beat,
-            ai1: dirSign * slash.Facing
-        );
-
-        if (waveProj != null && waveProj.active)
-        {
-            waveProj.CritChance = naughtPlayer.GetNaughtCritChance();
-            if (waveProj.ModProjectile is NaughtExWave exWave)
-            {
-                exWave.SharedBeatHits = slash.HitTargets;
-                exWave.DomainRed = slash.DomainRed;
-                exWave.WaveSizeScale = waveScale;
-                waveProj.netUpdate = true;
-            }
-        }
-    }
-
     public bool HasHitNPC(int npcWhoAmI)
     {
         if (ActiveSlashes.Count == 0)
@@ -286,7 +238,13 @@ public partial class NaughtHeldSwing : WeepProjectile
                 a = latest;
         }
 
-        if (a == null || !a.HitTargets.Add(target.whoAmI))
+        if (a != null)
+            HandleBeatStrikeOnHit(a, target, hit, damageDone);
+    }
+
+    internal void HandleBeatStrikeOnHit(ActiveSlash a, NPC target, NPC.HitInfo hit, int damageDone)
+    {
+        if (Owner == null || !a.HitTargets.Add(target.whoAmI))
             return;
 
         OnBeatHit(a.Beat, target, hit, damageDone);

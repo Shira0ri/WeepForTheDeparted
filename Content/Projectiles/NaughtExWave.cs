@@ -47,7 +47,7 @@ public class NaughtExWave : WeepProjectile
     /// <summary>
     /// Shared per-beat hit set from the spawning NaughtHeldSwing (local owner only).
     /// </summary>
-    internal HashSet<int>? SharedBeatHits;
+    internal HashSet<int>? SharedBeatHits { get; set; }
     internal bool DomainRed { get; set; }
     internal float WaveSizeScale { get; set; } = 1f;
 
