@@ -1,3 +1,4 @@
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -157,9 +158,10 @@ public partial class SlashedDreamUltimate : WeepProjectile
         // BladesongRain scales Stages 0-2 by 0.65f; melee attack speed and ult speedup scale all 4 slash holds
         bool bladesongFast = naughtPlayer != null && naughtPlayer.HasBladesongRain;
         bool fastUlt = IsFastUltimateEnabled;
-        float animSpeed =
-            (naughtPlayer != null ? naughtPlayer.GetAbilityAnimSpeed() : 1f)
-            * GetUltAnimSpeedMultiplier();
+        float animSpeed = ChrysosAnimSpeed.CombineWithCinematicSpeed(
+            naughtPlayer != null ? naughtPlayer.GetAbilityAnimSpeed() : 1f,
+            cinematicSpeed
+        );
         int rainbladeHoldMin = fastUlt ? 2 : 8;
         int resurgeHoldMin = fastUlt ? 2 : 10;
         int stage1Hold = NaughtAttackSpeed.ScaleDurationTicks(

@@ -20,13 +20,4 @@ public class WeepConfig : ModConfig
 
     [DefaultValue(false)]
     public bool UnlockAllInscriptions { get; set; } = false;
-
-    [Header("QualityOfLife")]
-    [DefaultValue(false)]
-    public bool FastUltimateAnimation { get; set; } = false;
-
-    [DefaultValue(4f)]
-    [Range(1f, 10f)]
-    [Increment(0.5f)]
-    public float UltimateAnimationSpeed { get; set; } = 4f;
 }

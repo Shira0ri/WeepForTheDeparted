@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Runtime.InteropServices;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -40,7 +41,8 @@ internal static class UltimateNet
         float StageLean,
         Vector2 SheathXY,
         float SheathZ,
-        float SheathLean
+        float SheathLean,
+        float CinematicSpeed
     );
 
     private static readonly State[] states = new State[Main.maxPlayers];
@@ -113,6 +115,7 @@ internal static class UltimateNet
             r.ReadSingle(),
             r.ReadFiniteVector(),
             r.ReadSingle(),
+            r.ReadSingle(),
             r.ReadSingle()
         );
 
@@ -134,6 +137,9 @@ internal static class UltimateNet
         && float.IsFinite(state.StageLean)
         && float.IsFinite(state.SheathZ)
         && float.IsFinite(state.SheathLean)
+        && float.IsFinite(state.CinematicSpeed)
+        && state.CinematicSpeed >= ChrysosAnimSpeed.MinCinematicSpeed
+        && state.CinematicSpeed <= ChrysosAnimSpeed.MaxCinematicSpeed
         && (
             state.Phase == 0
                 ? state.Identity == -1

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
@@ -24,8 +25,10 @@ public partial class SlashedDreamUltimate : WeepProjectile
         bool isHolding = np.UltimateHeld;
         bool hasBladesong = np != null && np.HasBladesongRain;
         bool hasSync = np != null && np.HasSynchronizedExecution;
-        float animSpeed =
-            (np != null ? np.GetAbilityAnimSpeed() : 1f) * GetUltAnimSpeedMultiplier();
+        float animSpeed = ChrysosAnimSpeed.CombineWithCinematicSpeed(
+            np != null ? np.GetAbilityAnimSpeed() : 1f,
+            cinematicSpeed
+        );
 
         // Synchronized Execution: clones mirror Rainblade strikes 1-3
         if (hasSync && SlashStage < 3)
@@ -60,7 +63,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
     }
 
-    private static void PartitionPreemptiveStageTiming(
+    private void PartitionPreemptiveStageTiming(
         int duration,
         out int preEnd,
         out int coilEnd,
@@ -83,7 +86,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         blurEnd = Math.Clamp((int)MathF.Round(duration * 0.65f), coilEnd + 1, duration - 1);
     }
 
-    private static int ComputePreemptiveImpactDelay(int preEnd) =>
+    private int ComputePreemptiveImpactDelay(int preEnd) =>
         Math.Clamp(
             (int)MathF.Round(preEnd * 0.60f),
             IsFastUltimateEnabled ? 1 : 2,

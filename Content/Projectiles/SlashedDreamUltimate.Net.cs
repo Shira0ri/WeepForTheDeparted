@@ -97,6 +97,7 @@ public partial class SlashedDreamUltimate
         packet.WriteVector(new(sheathStartPos3D.F, sheathStartPos3D.U));
         packet.Write(sheathStartPos3D.Z);
         packet.Write(sheathStartLean);
+        packet.Write(cinematicSpeed);
         packet.Send(toWho);
         if (toWho < 0)
         {
@@ -192,6 +193,7 @@ public partial class SlashedDreamUltimate
     )
     {
         replicaReady = hasSetFreezePos = true;
+        cinematicSpeed = state.CinematicSpeed;
         UltOrigin = state.Origin;
         freezePosition = state.FreezePosition;
         LockedFacingDir = state.Facing;

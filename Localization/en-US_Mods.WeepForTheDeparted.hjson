@@ -52,7 +52,6 @@ Configs: {
 	WeepConfig: {
 		DisplayName: Weep for the Departed Config
 		Headers.GameplayBalance: Gameplay Balance Settings
-		Headers.QualityOfLife: Quality of Life Settings
 
 		BalanceMode: {
 			Label: Balance Mode
@@ -62,16 +61,6 @@ Configs: {
 		UnlockAllInscriptions: {
 			Label: Unlock All Inscriptions (Sandbox)
 			Tooltip: Bypasses boss progression locks for all 18 Nihility Inscriptions. Eidolon progression overrides are in ChrysosLib Config.
-		}
-
-		FastUltimateAnimation: {
-			Label: Fast Ultimate Animation
-			Tooltip: Enables the Ultimate Animation Speed multiplier to massively speed up Slashed Dream's unsheath, slashes, and sheathing sequence.
-		}
-
-		UltimateAnimationSpeed: {
-			Label: Ultimate Animation Speed
-			Tooltip: Speed multiplier for Slashed Dream's animation phases when Fast Ultimate Animation is enabled (1x = normal, 10x = fastest).
 		}
 	}
 

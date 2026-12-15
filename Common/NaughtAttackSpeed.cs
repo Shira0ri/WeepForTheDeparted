@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 
 namespace WeepForTheDeparted.Common;
 
@@ -14,12 +15,11 @@ public static class NaughtAttackSpeed
     )
     {
         ArgumentNullException.ThrowIfNull(profile);
-        float safeSpeed = SanitizeSpeed(meleeSpeed);
-        float floor = MathF.Max(0.1f, profile.LmbSwingSpeedFloor);
-        float cap = MathF.Max(floor, profile.LmbSwingSpeedCap);
-        float animSpeed = Math.Clamp(safeSpeed, floor, cap);
-        float overcap = safeSpeed > cap ? safeSpeed / cap : 1f;
-        return (animSpeed, overcap);
+        return ChrysosAnimSpeed.ComputeCappedSpeed(
+            meleeSpeed,
+            profile.LmbSwingSpeedFloor,
+            profile.LmbSwingSpeedCap
+        );
     }
 
     public static (
@@ -29,7 +29,7 @@ public static class NaughtAttackSpeed
     ) ComputeSizeScaling(float meleeSpeed, float baseReachPx, NaughtBalanceProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        float safeSpeed = SanitizeSpeed(meleeSpeed);
+        float safeSpeed = ChrysosAnimSpeed.SanitizeSpeed(meleeSpeed);
         float safeBase = MathF.Max(1f, baseReachPx);
         float rawScale = 1f + MathF.Max(0f, safeSpeed - 1f) * profile.AttackSpeedSizeFactor;
         float desiredReach = safeBase * rawScale;
@@ -48,9 +48,11 @@ public static class NaughtAttackSpeed
     ) ComputeFlashStep(float meleeSpeed, float charmCooldownMult, NaughtBalanceProfile profile)
     {
         ArgumentNullException.ThrowIfNull(profile);
-        float safeSpeed = SanitizeSpeed(meleeSpeed);
-        float cap = MathF.Max(1f, profile.FlashStepSpeedCap);
-        float rechargeSpeed = Math.Clamp(safeSpeed, 1f, cap);
+        var (rechargeSpeed, overcap) = ChrysosAnimSpeed.ComputeCappedSpeed(
+            meleeSpeed,
+            1f,
+            profile.FlashStepSpeedCap
+        );
         float safeCharmMult =
             float.IsFinite(charmCooldownMult) && charmCooldownMult > 0f ? charmCooldownMult : 1f;
         // Attack speed caps at FlashStepSpeedCap (2.0x -> 9s from 18s base); charm multipliers stack separately below 9s.
@@ -58,11 +60,11 @@ public static class NaughtAttackSpeed
             1,
             (int)MathF.Round((profile.DashCooldownTicks / rechargeSpeed) * safeCharmMult)
         );
-        int recastTicks = Math.Max(
-            1,
-            (int)MathF.Round(profile.DashRecastCooldownTicks / rechargeSpeed)
+        int recastTicks = ChrysosAnimSpeed.ScaleDurationTicks(
+            profile.DashRecastCooldownTicks,
+            rechargeSpeed,
+            minTicks: 1
         );
-        float overcap = safeSpeed > cap ? safeSpeed / cap : 1f;
         return (rechargeSpeed, cooldownTicks, recastTicks, overcap);
     }
 
@@ -72,11 +74,7 @@ public static class NaughtAttackSpeed
     )
     {
         ArgumentNullException.ThrowIfNull(profile);
-        float safeSpeed = SanitizeSpeed(meleeSpeed);
-        float cap = MathF.Max(1f, profile.AbilityAnimSpeedCap);
-        float animSpeed = Math.Clamp(safeSpeed, 1f, cap);
-        float overcap = safeSpeed > cap ? safeSpeed / cap : 1f;
-        return (animSpeed, overcap);
+        return ChrysosAnimSpeed.ComputeCappedSpeed(meleeSpeed, 1f, profile.AbilityAnimSpeedCap);
     }
 
     public static float ComputeAbilityDamageScale(float meleeSpeed, NaughtBalanceProfile profile)
@@ -88,14 +86,6 @@ public static class NaughtAttackSpeed
         return baseScale * anim.OvercapDamageMult;
     }
 
-    public static int ScaleDurationTicks(int baseTicks, float speed, int minTicks = 1)
-    {
-        if (baseTicks <= 0)
-            return 0;
-        float safeSpeed = float.IsFinite(speed) && speed > 1f ? speed : 1f;
-        return Math.Max(minTicks, (int)MathF.Round(baseTicks / safeSpeed));
-    }
-
-    private static float SanitizeSpeed(float meleeSpeed) =>
-        float.IsFinite(meleeSpeed) && meleeSpeed > 0f ? meleeSpeed : 1f;
+    public static int ScaleDurationTicks(int baseTicks, float speed, int minTicks = 1) =>
+        ChrysosAnimSpeed.ScaleDurationTicks(baseTicks, speed, minTicks);
 }

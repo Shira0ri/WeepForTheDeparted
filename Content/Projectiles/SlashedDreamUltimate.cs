@@ -1,11 +1,11 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using ReLogic.Utilities;
 using Terraria;
 using WeepForTheDeparted.Common;
-using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
@@ -43,44 +43,40 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private const int BaseUnsheathGleamEndTick = 85;
     private const int BaseUnsheathEndGleamStartTick = 220;
 
-    internal static float GetUltAnimSpeedMultiplier()
-    {
-        WeepConfig? config = WeepConfig.Instance;
-        if (config == null || !config.FastUltimateAnimation)
-            return 1f;
+    // Snapshotted on authority cast start and synced to replicas so mid-cast config tweaks cannot shift milestones
+    private float cinematicSpeed = ChrysosAnimSpeed.MinCinematicSpeed;
 
-        return MathHelper.Clamp(config.UltimateAnimationSpeed, 1f, 10f);
-    }
+    internal bool IsFastUltimateEnabled => cinematicSpeed > ChrysosAnimSpeed.MinCinematicSpeed;
 
-    internal static bool IsFastUltimateEnabled => GetUltAnimSpeedMultiplier() > 1f;
+    internal int ScaleUltTicks(int baseTicks, int minTicks = 1) =>
+        ChrysosAnimSpeed.ScaleCinematicTicks(baseTicks, cinematicSpeed, minTicks);
 
-    internal static int ScaleUltTicks(int baseTicks, int minTicks = 1)
-    {
-        float speed = GetUltAnimSpeedMultiplier();
-        if (speed <= 1f)
-            return baseTicks;
-
-        return Math.Max(minTicks, (int)MathF.Round(baseTicks / speed));
-    }
-
-    public static int UnsheathDuration => ScaleUltTicks(BaseUnsheathDuration, minTicks: 12);
-    private static int UnsheathCueTick =>
-        Math.Clamp(ScaleUltTicks(BaseUnsheathCueTick, minTicks: 2), 2, UnsheathDuration - 3);
-    private static int UnsheathWaveTick =>
-        Math.Clamp(
-            ScaleUltTicks(BaseUnsheathWaveTick, minTicks: 4),
+    public int UnsheathDuration => ScaleUltTicks(BaseUnsheathDuration, minTicks: 12);
+    private int UnsheathCueTick =>
+        ChrysosAnimSpeed.ScaleCinematicMilestoneTick(
+            BaseUnsheathCueTick,
+            cinematicSpeed,
+            2,
+            UnsheathDuration - 3
+        );
+    private int UnsheathWaveTick =>
+        ChrysosAnimSpeed.ScaleCinematicMilestoneTick(
+            BaseUnsheathWaveTick,
+            cinematicSpeed,
             UnsheathCueTick + 1,
             UnsheathDuration - 2
         );
-    private static int UnsheathGleamEndTick =>
-        Math.Clamp(
-            ScaleUltTicks(BaseUnsheathGleamEndTick, minTicks: 6),
+    private int UnsheathGleamEndTick =>
+        ChrysosAnimSpeed.ScaleCinematicMilestoneTick(
+            BaseUnsheathGleamEndTick,
+            cinematicSpeed,
             UnsheathWaveTick + 1,
             UnsheathDuration
         );
-    private static int UnsheathEndGleamStartTick =>
-        Math.Clamp(
-            ScaleUltTicks(BaseUnsheathEndGleamStartTick, minTicks: 10),
+    private int UnsheathEndGleamStartTick =>
+        ChrysosAnimSpeed.ScaleCinematicMilestoneTick(
+            BaseUnsheathEndGleamStartTick,
+            cinematicSpeed,
             UnsheathWaveTick + 1,
             UnsheathDuration - 1
         );
@@ -127,11 +123,11 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private const int BaseSheathPostDelay = 60;
     private const int BaseSheathFinishDelay = 25;
     private const int BaseSheathSettleDuration = 42;
-    public static int SheathSlideDuration => ScaleUltTicks(BaseSheathSlideDuration, minTicks: 6);
-    public static int SheathGleamDuration => ScaleUltTicks(BaseSheathGleamDuration, minTicks: 2);
-    public static int SheathPostDelay => ScaleUltTicks(BaseSheathPostDelay, minTicks: 2);
-    public static int SheathFinishDelay => ScaleUltTicks(BaseSheathFinishDelay, minTicks: 2);
-    private static int SheathSettleDuration => ScaleUltTicks(BaseSheathSettleDuration, minTicks: 3);
+    public int SheathSlideDuration => ScaleUltTicks(BaseSheathSlideDuration, minTicks: 6);
+    public int SheathGleamDuration => ScaleUltTicks(BaseSheathGleamDuration, minTicks: 2);
+    public int SheathPostDelay => ScaleUltTicks(BaseSheathPostDelay, minTicks: 2);
+    public int SheathFinishDelay => ScaleUltTicks(BaseSheathFinishDelay, minTicks: 2);
+    private int SheathSettleDuration => ScaleUltTicks(BaseSheathSettleDuration, minTicks: 3);
     public const int MaxSiphonKnotsPerUlt = 9;
     private bool sheathClickDone;
     private bool sheathDamageDone;
@@ -236,9 +232,10 @@ public partial class SlashedDreamUltimate : WeepProjectile
         CastId = CasterProjectile.Generation(Projectile);
         Timer++;
 
-        // Lock initial freeze position, 3D origin, facing axis, and camera anchor on activation
+        // Lock initial freeze position, 3D origin, facing axis, cinematic speed, and camera anchor on activation
         if (!hasSetFreezePos)
         {
+            cinematicSpeed = ChrysosAnimSpeed.CinematicMultiplier;
             InitializeFreezeAnchor(naughtPlayer);
         }
 
