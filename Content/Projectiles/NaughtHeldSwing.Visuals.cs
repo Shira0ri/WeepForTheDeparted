@@ -112,7 +112,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         }
 
         ActiveSlash active = ActiveSlashes[^1];
-        bladeDomainRed = active.DomainRed;
+        bladeDomainRed = active.DomainRed || active.Beat == 3;
         float localTick = MathF.Max(0f, ComboAge - active.BirthAge);
         bladeFacing = active.Facing;
         bladeOpacity = 1f;

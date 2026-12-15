@@ -44,9 +44,11 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     private Texture2D FetchBladeTexture()
     {
+        bool useRedBlade = ActiveSlashes.Count > 0 ? ActiveSlashes[^1].Beat == 3 : IsFinisher;
         string path = NaughtDomainAttackVisuals.BladeTexturePath(
             Projectile.owner,
-            Owner?.MountedCenter ?? Projectile.Center
+            Owner?.MountedCenter ?? Projectile.Center,
+            forceRed: useRedBlade
         );
         if (
             bladeSprite is null
