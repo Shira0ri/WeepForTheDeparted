@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using ChrysosLib;
 using ChrysosLib.UI;
+using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Players;
@@ -62,53 +64,125 @@ public class AlongThePassingShore : ModItem
 
     private List<TooltipLine> BuildLightConeTooltipLines(int tier)
     {
+        const string prefix = "Mods.WeepForTheDeparted.Items.AlongThePassingShore.";
+        bool shiftHeld =
+            Main.keyState.IsKeyDown(Keys.LeftShift) || Main.keyState.IsKeyDown(Keys.RightShift);
+        string durationSec = (WeepLightConeTuning.FizzleDurationTicks / 60f).ToString(
+            "0",
+            CultureInfo.InvariantCulture
+        );
+        string meleeDmg = FormatMeleeDamageTriple(tier);
+        string critChance = FormatCritChanceTriple(tier);
+        string maxDmg = FormatMaxFizzleTriple(tier);
+
+        List<TooltipLine> lines =
+        [
+            new(Mod, "LcFlavor", Language.GetTextValue(prefix + "Flavor")),
+            new(Mod, "LcTierHeader", Language.GetTextValue(prefix + "TierHeader")),
+        ];
+
+        if (!shiftHeld)
+        {
+            lines.Add(
+                new(
+                    Mod,
+                    "LcPassive",
+                    Language.GetTextValue(prefix + "PassiveCompact", meleeDmg, critChance)
+                )
+            );
+            lines.Add(
+                new(
+                    Mod,
+                    "LcMirageFizzle",
+                    Language.GetTextValue(prefix + "MirageCompact", durationSec, maxDmg)
+                )
+            );
+            lines.Add(new(Mod, "LcShiftHint", Language.GetTextValue(prefix + "ShiftHint")));
+            return lines;
+        }
+
+        AppendExpandedTooltipLines(lines, prefix, meleeDmg, critChance, maxDmg, durationSec);
+        return lines;
+    }
+
+    private void AppendExpandedTooltipLines(
+        List<TooltipLine> lines,
+        string prefix,
+        string meleeDmg,
+        string critChance,
+        string maxDmg,
+        string durationSec
+    )
+    {
         AcheronLightConePlayer lcPlayer = Main.LocalPlayer.GetModPlayer<AcheronLightConePlayer>();
         float sweetSpot = lcPlayer.LastSweetSpotRadiusPx;
         float weaponScale = lcPlayer.LastWeaponScale;
-        float durationSec = WeepLightConeTuning.FizzleDurationTicks / 60f;
 
-        return
-        [
-            new(Mod, "LcTierHeader", "[c/C8B6FF:Scales across Pre-HM / Hardmode / Post-ML:]"),
-            new(Mod, "LcPassive", FormatPassiveTooltip(tier)),
+        lines.Add(
+            new(
+                Mod,
+                "LcPassive",
+                Language.GetTextValue(prefix + "PassiveExpanded", meleeDmg, critChance)
+            )
+        );
+        lines.Add(
             new(
                 Mod,
                 "LcMirageFizzle",
-                $"Mirage Fizzle: Close-range Melee Crits inflict Mirage Fizzle ({durationSec.ToString("0", CultureInfo.InvariantCulture)}s)"
-            ),
-            new(Mod, "LcSteerer", FormatSteererTooltip(tier)),
+                Language.GetTextValue(prefix + "MirageExpanded", durationSec)
+            )
+        );
+        lines.Add(
             new(
                 Mod,
-                "LcSweetSpotReadout",
-                $"[c/7CE8FF:Current Sweet Spot: {MathF.Round(sweetSpot).ToString("0", CultureInfo.InvariantCulture)}px ({weaponScale.ToString("0.00", CultureInfo.InvariantCulture)}x weapon size, falls off to {MathF.Round(sweetSpot * WeepLightConeTuning.OuterFalloffMultiplier).ToString("0", CultureInfo.InvariantCulture)}px)]"
-            ),
-        ];
+                "LcSteerer",
+                Language.GetTextValue(
+                    prefix + "SteererExpanded",
+                    maxDmg,
+                    WeepLightConeTuning.FizzleDebuffCap,
+                    WeepLightConeTuning.OuterFalloffMultiplier.ToString(
+                        "0.##",
+                        CultureInfo.InvariantCulture
+                    )
+                )
+            )
+        );
+        lines.Add(
+            new(
+                Mod,
+                "LcRangeReadout",
+                Language.GetTextValue(
+                    prefix + "RangeReadout",
+                    MathF.Round(sweetSpot).ToString("0", CultureInfo.InvariantCulture),
+                    weaponScale.ToString("0.00", CultureInfo.InvariantCulture),
+                    MathF
+                        .Round(sweetSpot * WeepLightConeTuning.OuterFalloffMultiplier)
+                        .ToString("0", CultureInfo.InvariantCulture)
+                )
+            )
+        );
     }
 
-    private static string FormatPassiveTooltip(int tier)
-    {
-        string meleeDmg = ChrysosLedgerRichText.FormatTierTriple(
+    private static string FormatMeleeDamageTriple(int tier) =>
+        ChrysosLedgerRichText.FormatTierTriple(
             tier,
             WeepLightConeTuning.PassiveMeleeDamageBonus,
             static v => $"{MathF.Round(v * 100f).ToString("0", CultureInfo.InvariantCulture)}%"
         );
-        string critChance = ChrysosLedgerRichText.FormatTierTriple(
+
+    private static string FormatCritChanceTriple(int tier) =>
+        ChrysosLedgerRichText.FormatTierTriple(
             tier,
             WeepLightConeTuning.PassiveCritChanceBonus,
             static v => $"{v.ToString("0", CultureInfo.InvariantCulture)}%"
         );
-        return $"+{meleeDmg} Melee DMG, +{critChance} Melee Crit Chance";
-    }
 
-    private static string FormatSteererTooltip(int tier)
-    {
-        string maxDmg = ChrysosLedgerRichText.FormatTierTriple(
+    private static string FormatMaxFizzleTriple(int tier) =>
+        ChrysosLedgerRichText.FormatTierTriple(
             tier,
             WeepLightConeTuning.MaxFizzleFinalDamageBonus,
             static v => $"{MathF.Round(v * 100f).ToString("0", CultureInfo.InvariantCulture)}%"
         );
-        return $"Steerer: Up to +{maxDmg} Final Melee DMG vs Mirage Fizzle, scaling by distinct debuffs (up to {WeepLightConeTuning.FizzleDebuffCap}) x close-range proximity (scales with weapon size)";
-    }
 
     private static int FindTooltipInsertIndex(List<TooltipLine> tooltips)
     {

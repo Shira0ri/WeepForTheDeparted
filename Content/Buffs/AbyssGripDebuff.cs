@@ -1,3 +1,5 @@
+using System;
+using ChrysosLib;
 using Terraria;
 using Terraria.ModLoader;
 
@@ -15,5 +17,11 @@ public class AbyssGripDebuff : ModBuff
         Main.debuff[Type] = true;
         Main.pvpBuff[Type] = true;
         Main.buffNoSave[Type] = true;
+    }
+
+    public override void ModifyBuffText(ref string buffName, ref string tip, ref int rare)
+    {
+        int capPct = (int)MathF.Round(ChrysosLibTuning.MaxVulnerabilityFraction * 100f);
+        tip = Description.Format(capPct);
     }
 }

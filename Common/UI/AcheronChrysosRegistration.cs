@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Text;
 using ChrysosLib;
 using ChrysosLib.UI;
@@ -81,7 +80,7 @@ public class AcheronChrysosRegistration : ModSystem
             RimColor = NihilityLedgerTheme.LacquerGold,
             ReadyGoldColor = new Color(255, 86, 114),
             FluidProfile = ChrysosFluidProfile.Default,
-            UltChargeLabel = "Slashed Dream",
+            UltChargeLabel = Language.GetTextValue(HudLocalizationPrefix + "UltChargeLabel"),
             GetCustomUltCharge = static player =>
             {
                 if (player == null || !player.active)
@@ -144,9 +143,19 @@ public class AcheronChrysosRegistration : ModSystem
     internal static string FormatDomainStatus(Player player, NaughtPlayer mp)
     {
         if (IsDomainActiveFor(player))
-            return mp.DomainHoldTimer > 0 ? $"Active ({mp.DomainHoldTimer / 60f:0.0}s)" : "Closing";
+            return mp.DomainHoldTimer > 0
+                ? Language.GetTextValue(
+                    HudLocalizationPrefix + "DomainActive",
+                    mp.DomainHoldTimer / 60f
+                )
+                : Language.GetTextValue(HudLocalizationPrefix + "DomainClosing");
 
-        return mp.DomainCooldown > 0 ? $"Cooldown ({mp.DomainCooldown / 60f:0.0}s)" : "Ready";
+        return mp.DomainCooldown > 0
+            ? Language.GetTextValue(
+                HudLocalizationPrefix + "DomainCooldown",
+                mp.DomainCooldown / 60f
+            )
+            : Language.GetTextValue(HudLocalizationPrefix + "DomainReady");
     }
 
     internal static string FormatDashStatus(NaughtPlayer mp, bool verbose)
@@ -155,20 +164,46 @@ public class AcheronChrysosRegistration : ModSystem
         if (mp.DashRecastWindow > 0 && mp.DashCharges > 0)
         {
             return verbose
-                ? $"{mp.DashCharges}/{maxCharges} charges (recast {mp.DashRecastWindow / 60f:0.0}s · CD {mp.DashCooldown / 60f:0.0}s)"
-                : $"Recast {mp.DashRecastWindow / 60f:0.0}s ({mp.DashCharges}/{maxCharges})";
+                ? Language.GetTextValue(
+                    HudLocalizationPrefix + "DashRecastVerbose",
+                    mp.DashCharges,
+                    maxCharges,
+                    mp.DashRecastWindow / 60f,
+                    mp.DashCooldown / 60f
+                )
+                : Language.GetTextValue(
+                    HudLocalizationPrefix + "DashRecastCompact",
+                    mp.DashRecastWindow / 60f,
+                    mp.DashCharges,
+                    maxCharges
+                );
         }
 
         if (mp.DashCooldown > 0 && mp.DashCharges <= 0)
         {
             return verbose
-                ? $"0/{maxCharges} charges ({mp.DashCooldown / 60f:0.0}s cooldown)"
-                : $"CD {mp.DashCooldown / 60f:0.0}s";
+                ? Language.GetTextValue(
+                    HudLocalizationPrefix + "DashCooldownVerbose",
+                    maxCharges,
+                    mp.DashCooldown / 60f
+                )
+                : Language.GetTextValue(
+                    HudLocalizationPrefix + "DashCooldownCompact",
+                    mp.DashCooldown / 60f
+                );
         }
 
         return verbose
-            ? $"{mp.DashCharges}/{maxCharges} charges Ready"
-            : $"Ready ({mp.DashCharges}/{maxCharges})";
+            ? Language.GetTextValue(
+                HudLocalizationPrefix + "DashReadyVerbose",
+                mp.DashCharges,
+                maxCharges
+            )
+            : Language.GetTextValue(
+                HudLocalizationPrefix + "DashReadyCompact",
+                mp.DashCharges,
+                maxCharges
+            );
     }
 
     private static ChrysosHudStatus GetHudStatus(Player player)
@@ -202,7 +237,11 @@ public class AcheronChrysosRegistration : ModSystem
         int maxClones = mp.HasShadowMarionette
             ? NaughtClone.MaxMarionetteClones
             : WeepBalance.Active.BasekitMaxClones;
-        return ("Clones", Math.Min(clones, maxClones), maxClones);
+        return (
+            Language.GetTextValue(HudLocalizationPrefix + "SecondaryStackLabel"),
+            Math.Min(clones, maxClones),
+            maxClones
+        );
     }
 
     private static string GetCustomTooltip(Player player)
@@ -216,17 +255,10 @@ public class AcheronChrysosRegistration : ModSystem
 
         StringBuilder sb = new(256);
         sb.Append(
-            CultureInfo.InvariantCulture,
-            $"Overflow Dream: {mp.OverflowDream}/{NaughtPlayer.CurrentMaxOverflowDream}"
+            HudText("OverflowDreamLine", mp.OverflowDream, NaughtPlayer.CurrentMaxOverflowDream)
         );
-        sb.Append(
-            CultureInfo.InvariantCulture,
-            $"\nNihility Domain [{domainKey}]: {FormatDomainStatus(player, mp)}"
-        );
-        sb.Append(
-            CultureInfo.InvariantCulture,
-            $"\nFlash Step [RMB]: {FormatDashStatus(mp, verbose: true)}"
-        );
+        AppendHudLine(sb, "DomainLine", domainKey, FormatDomainStatus(player, mp));
+        AppendHudLine(sb, "DashLine", FormatDashStatus(mp, verbose: true));
 
         int clones = CountActiveClones(player);
         if (clones > 0)
@@ -234,34 +266,42 @@ public class AcheronChrysosRegistration : ModSystem
             int maxClones = mp.HasShadowMarionette
                 ? NaughtClone.MaxMarionetteClones
                 : WeepBalance.Active.BasekitMaxClones;
-            sb.Append(CultureInfo.InvariantCulture, $"\nShadow Clones: {clones}/{maxClones}");
+            AppendHudLine(sb, "ClonesLine", clones, maxClones);
         }
 
         AppendUltimateTooltip(sb, mp, ultKey);
 
         if (mp.IsEmancipatorCritActive)
         {
-            int critBonus = (int)MathF.Round(WeepBalance.Active.EmancipatorCritBonus);
-            sb.Append(
-                CultureInfo.InvariantCulture,
-                $"\nSevered Will: +{critBonus}% True Melee Crit ({mp.EmancipatorCritBuffTimer / 60f:0.0}s)"
+            AppendHudLine(
+                sb,
+                "SeveredWillLine",
+                (int)MathF.Round(WeepBalance.Active.EmancipatorCritBonus),
+                mp.EmancipatorCritBuffTimer / 60f
             );
         }
 
-        sb.Append(CultureInfo.InvariantCulture, $"\nInscriptions: {FormatEquippedSummary(mp)}");
-        sb.Append('\n');
-        sb.Append(
-            Language.GetTextValue(
-                HudLocalizationPrefix + "DebuffCharge",
-                NaughtPlayer.SelfDebuffGlobalCooldownTicks / 60f,
-                NaughtPlayer.SelfDebuffCooldownTicks / 60f,
-                NaughtPlayer.AlliedDebuffGlobalCooldownTicks / 60f,
-                NaughtPlayer.AlliedDebuffCooldownTicks / 60f,
-                NaughtPlayer.BalefireBindCooldownTicks / 60f
-            )
+        AppendHudLine(sb, "InscriptionsLine", FormatEquippedSummary(mp));
+        AppendHudLine(
+            sb,
+            "DebuffCharge",
+            NaughtPlayer.SelfDebuffGlobalCooldownTicks / 60f,
+            NaughtPlayer.SelfDebuffCooldownTicks / 60f,
+            NaughtPlayer.AlliedDebuffGlobalCooldownTicks / 60f,
+            NaughtPlayer.AlliedDebuffCooldownTicks / 60f,
+            NaughtPlayer.BalefireBindCooldownTicks / 60f
         );
 
         return sb.ToString();
+    }
+
+    private static string HudText(string key, params object[] args) =>
+        Language.GetTextValue(HudLocalizationPrefix + key, args);
+
+    private static void AppendHudLine(StringBuilder sb, string key, params object[] args)
+    {
+        sb.Append('\n');
+        sb.Append(HudText(key, args));
     }
 
     private static void AppendUltimateTooltip(StringBuilder sb, NaughtPlayer mp, string ultKey)
@@ -278,10 +318,8 @@ public class AcheronChrysosRegistration : ModSystem
         }
         else if (mp.SlashedDream >= NaughtPlayer.MaxSlashedDream)
         {
-            sb.Append(
-                CultureInfo.InvariantCulture,
-                $"\n[c/FF5672:Primed] — Press [{ultKey}] (Full Domain for Void Echo, or bare Partial Domain)."
-            );
+            sb.Append('\n');
+            sb.Append(Language.GetTextValue(HudLocalizationPrefix + "PrimedTooltip", ultKey));
         }
     }
 
@@ -294,7 +332,10 @@ public class AcheronChrysosRegistration : ModSystem
     internal static string FormatEquippedSummary(NaughtPlayer mp)
     {
         if (mp?.EquippedCharms == null)
-            return "None / None / None";
+        {
+            string none = Language.GetTextValue(HudLocalizationPrefix + "SlotNone");
+            return $"{none} / {none} / {none}";
+        }
 
         string soul = FormatSlotCharm(mp, 0);
         string tide = FormatSlotCharm(mp, 1);
@@ -305,13 +346,15 @@ public class AcheronChrysosRegistration : ModSystem
     private static string FormatSlotCharm(NaughtPlayer mp, int slot)
     {
         if (slot < 0 || slot >= mp.EquippedCharms.Length)
-            return "None";
+            return Language.GetTextValue(HudLocalizationPrefix + "SlotNone");
 
         string key = mp.EquippedCharms[slot];
         if (string.IsNullOrEmpty(key))
-            return "Empty";
+            return Language.GetTextValue(HudLocalizationPrefix + "SlotEmpty");
 
         string name = AcheronCharmsCatalog.GetShortTitle(key);
-        return NihilityProgression.IsCharmUnlocked(key) ? name : $"{name} (Locked)";
+        return NihilityProgression.IsCharmUnlocked(key)
+            ? name
+            : Language.GetTextValue(HudLocalizationPrefix + "SlotLocked", name);
     }
 }

@@ -2,6 +2,7 @@ using ChrysosLib;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.UI;
 
 namespace WeepForTheDeparted.Content.Buffs;
 
@@ -19,5 +20,14 @@ public class NihilityDomainDebuff : ModBuff
             static () => WeepBalance.Active.DomainDrShredFraction,
             static () => WeepBalance.Active.DomainDefenseShredFraction
         );
+    }
+
+    public override void ModifyBuffText(ref string buffName, ref string tip, ref int rare)
+    {
+        NaughtBalanceProfile profile = WeepBalance.Active;
+        string durSec = AcheronCharmsCatalog.FormatSeconds(profile.DomainShredDurationTicks);
+        int drPct = AcheronCharmsCatalog.ToPercent(profile.DomainDrShredFraction);
+        int defPct = AcheronCharmsCatalog.ToPercent(profile.DomainDefenseShredFraction);
+        tip = Description.Format(durSec, drPct, defPct);
     }
 }

@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Graphics;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.UI.Chat;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.UI.NihilityLedger;
@@ -59,7 +60,8 @@ internal static partial class AcheronCharmsTab
             charm.Key,
             StringComparison.Ordinal
         );
-        string tag = $"{AcheronCharmsCatalog.SlotNames[charm.Slot].ToUpperInvariant()} INSCRIPTION";
+        string tag =
+            $"{AcheronCharmsCatalog.GetSlotName(charm.Slot).ToUpperInvariant()} INSCRIPTION";
         Utils.DrawBorderStringFourWay(
             sb,
             font,
@@ -151,14 +153,22 @@ internal static partial class AcheronCharmsTab
         float lineH = font.LineSpacing * textScale;
         float loreH = font.LineSpacing * loreScale;
 
-        WrapText(
+        WrapRichText(
             font,
             AcheronCharmsCatalog.GetDescription(charm.Key),
             maxW - 8,
             textScale,
+            NihilityLedgerTheme.PaperWhite,
             _descWrapScratch
         );
-        WrapText(font, charm.Lore, maxW - 8, loreScale, _loreWrapScratch);
+        WrapRichText(
+            font,
+            charm.Lore,
+            maxW - 8,
+            loreScale,
+            NihilityLedgerTheme.TextDim,
+            _loreWrapScratch
+        );
         float totalH = _descWrapScratch.Count * lineH + 14f + _loreWrapScratch.Count * loreH + 8f;
 
         _inspectorMaxScroll = Math.Max(0f, totalH - layout.InspectorBody.Height);
@@ -167,58 +177,108 @@ internal static partial class AcheronCharmsTab
         using (BeginScissor(sb, layout.InspectorBody))
         {
             float y = layout.InspectorBody.Y - _inspectorScroll;
-            DrawWrappedLines(
-                sb,
-                font,
-                _descWrapScratch,
-                x,
-                ref y,
-                lineH,
-                textScale,
-                NihilityLedgerTheme.PaperWhite * alpha,
-                alpha
-            );
+            DrawWrappedRichLines(sb, font, _descWrapScratch, x, ref y, lineH, textScale, alpha);
             y += 12f;
-            DrawWrappedLines(
-                sb,
-                font,
-                _loreWrapScratch,
-                x,
-                ref y,
-                loreH,
-                loreScale,
-                NihilityLedgerTheme.TextDim * alpha,
-                alpha
-            );
+            DrawWrappedRichLines(sb, font, _loreWrapScratch, x, ref y, loreH, loreScale, alpha);
         }
     }
 
-    private static void DrawWrappedLines(
+    private static void DrawWrappedRichLines(
         SpriteBatch sb,
         DynamicSpriteFont font,
-        List<string> lines,
+        List<TextSnippet[]> lines,
         int x,
         ref float y,
         float lineHeight,
         float scale,
-        Color color,
         float alpha
     )
     {
+        Vector2 scaleVec = new(scale);
+        Color shadowCol = Color.Black * (0.85f * alpha);
+
         for (int i = 0; i < lines.Count; i++)
         {
-            Utils.DrawBorderStringFourWay(
+            TextSnippet[] line = lines[i];
+            if (line.Length > 0)
+            {
+                Vector2 pos = new(x, y);
+                if (alpha >= 0.99f)
+                {
+                    ChatManager.DrawColorCodedStringWithShadow(
+                        sb,
+                        font,
+                        line,
+                        pos,
+                        0f,
+                        Vector2.Zero,
+                        scaleVec,
+                        out _,
+                        -1f,
+                        1.5f
+                    );
+                }
+                else
+                {
+                    DrawFadedRichLine(sb, font, line, pos, shadowCol, scaleVec, alpha);
+                }
+            }
+
+            y += lineHeight;
+        }
+    }
+
+    private static void DrawFadedRichLine(
+        SpriteBatch sb,
+        DynamicSpriteFont font,
+        TextSnippet[] line,
+        Vector2 pos,
+        Color shadowCol,
+        Vector2 scaleVec,
+        float alpha
+    )
+    {
+        Span<Color> savedBuf = stackalloc Color[32];
+        Span<Color> saved =
+            line.Length <= savedBuf.Length ? savedBuf[..line.Length] : new Color[line.Length];
+        for (int s = 0; s < line.Length; s++)
+        {
+            saved[s] = line[s].Color;
+            line[s].Color = saved[s] * alpha;
+        }
+
+        try
+        {
+            ChatManager.DrawColorCodedStringShadow(
                 sb,
                 font,
-                lines[i],
-                x,
-                y,
-                color,
-                Color.Black * alpha,
+                line,
+                pos,
+                shadowCol,
+                0f,
                 Vector2.Zero,
-                scale
+                scaleVec,
+                -1f,
+                1.5f
             );
-            y += lineHeight;
+            ChatManager.DrawColorCodedString(
+                sb,
+                font,
+                line,
+                pos,
+                Color.White * alpha,
+                0f,
+                Vector2.Zero,
+                scaleVec,
+                out _,
+                -1f,
+                ignoreColors: false
+            );
+        }
+        finally
+        {
+            for (int s = 0; s < line.Length; s++)
+                line[s].Color = saved[s];
         }
     }
 
@@ -286,51 +346,46 @@ internal static partial class AcheronCharmsTab
         );
     }
 
-    private static void WrapText(
+    private static void WrapRichText(
         DynamicSpriteFont font,
         string text,
         float maxWidth,
         float scale,
-        List<string> dst
+        Color baseColor,
+        List<TextSnippet[]> dst
     )
     {
         dst.Clear();
         if (string.IsNullOrEmpty(text))
             return;
 
-        string[] paragraphs = text.Split('\n');
+        float invScale = scale > 0.01f ? 1f / scale : 1f;
+        int unscaledMaxWidth = Math.Max(40, (int)MathF.Floor(maxWidth * invScale));
+        string[] paragraphs = text.Replace("\r", string.Empty, StringComparison.Ordinal)
+            .Split('\n');
         for (int p = 0; p < paragraphs.Length; p++)
         {
             string para = paragraphs[p];
-            if (string.IsNullOrWhiteSpace(para))
+            if (string.IsNullOrEmpty(para))
             {
-                dst.Add(string.Empty);
+                dst.Add(Array.Empty<TextSnippet>());
                 continue;
             }
 
-            string[] words = para.Split(' ');
-            string current = string.Empty;
-            for (int w = 0; w < words.Length; w++)
+            List<List<TextSnippet>> wrapped = Utils.WordwrapStringSmart(
+                para,
+                baseColor,
+                font,
+                unscaledMaxWidth,
+                40
+            );
+            for (int l = 0; l < wrapped.Count; l++)
             {
-                string candidate = string.IsNullOrEmpty(current)
-                    ? words[w]
-                    : current + " " + words[w];
-                if (
-                    !string.IsNullOrEmpty(current)
-                    && font.MeasureString(candidate).X * scale > maxWidth
-                )
-                {
-                    dst.Add(current);
-                    current = words[w];
-                }
-                else
-                {
-                    current = candidate;
-                }
+                List<TextSnippet> snips = wrapped[l];
+                dst.Add(
+                    snips == null || snips.Count == 0 ? Array.Empty<TextSnippet>() : snips.ToArray()
+                );
             }
-
-            if (!string.IsNullOrEmpty(current))
-                dst.Add(current);
         }
     }
 }

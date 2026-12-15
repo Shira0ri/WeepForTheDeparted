@@ -82,7 +82,7 @@ internal static partial class AcheronCharmsTab
     )
     {
         string header =
-            $"{AcheronCharmsCatalog.SlotRoman[slot]} · {AcheronCharmsCatalog.SlotNames[slot].ToUpperInvariant()}";
+            $"{AcheronCharmsCatalog.GetSlotRoman(slot)} · {AcheronCharmsCatalog.GetSlotName(slot).ToUpperInvariant()}";
         Color headerCol =
             (selected ? NihilityLedgerTheme.LacquerGold : NihilityLedgerTheme.TextDim) * alpha;
         Utils.DrawBorderStringFourWay(

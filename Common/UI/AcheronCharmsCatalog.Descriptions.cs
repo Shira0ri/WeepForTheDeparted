@@ -1,5 +1,9 @@
 using System;
+using System.Globalization;
+using Terraria.Localization;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Content.Projectiles;
+using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Common.UI;
 
@@ -8,149 +12,210 @@ internal static partial class AcheronCharmsCatalog
     public static string GetDescription(string key)
     {
         NaughtBalanceProfile p = WeepBalance.Active;
-        bool calamityActive = WeepCompatibility.IsCalamityBalanceActive;
 
         return GetSoulDescription(key, p)
-            ?? GetTideDescription(key, p, calamityActive)
+            ?? GetTideDescription(key, p)
             ?? GetRuinDescription(key, p)
             ?? string.Empty;
     }
 
-    private static string? GetSoulDescription(string key, NaughtBalanceProfile p)
-    {
-        switch (key)
+    private static string Desc(string key, params object[] args) =>
+        Language.GetTextValue($"{InscriptionPrefix}{key}.Description", args);
+
+    private static string FormatFloat(float value, string format) =>
+        value.ToString(format, CultureInfo.InvariantCulture);
+
+    private static string? GetSoulDescription(string key, NaughtBalanceProfile p) =>
+        key switch
         {
-            case "RedOni":
-                return $"Begin each boss encounter with at least {p.RedOniOpenerFloor} Slashed Dream & {p.RedOniOpenerFloor} Crimson Knots on the strongest foe (once per encounter).\n"
-                    + $"Gain +{p.RedOniMilestoneDream} Slashed Dream each time a boss crosses 75%, 50%, and 25% HP.";
+            "RedOni" => Desc(key, p.RedOniOpenerFloor, p.RedOniMilestoneDream, 75, 50, 25),
+            "NamelessDecoy" => Desc(
+                key,
+                1,
+                p.NamelessDecoyBonusSlashCap,
+                ToPercent(
+                    NaughtPlayer.HasEidolon5 ? p.E5CycleSlashDamageMult : p.CycleSlashDamageMult
+                ),
+                1
+            ),
+            "FleetingStep" => Desc(
+                key,
+                ToPercent(1f - p.FleetingStepDashCdMult),
+                FormatFloat(p.DashCooldownTicks * p.FleetingStepDashCdMult / 60f, "0.##"),
+                1,
+                FormatSeconds(p.FleetingStepSlowTicks),
+                FormatSeconds(p.FleetingStepCooldownTicks)
+            ),
+            "MirageWeft" => Desc(
+                key,
+                ToPercent(1f - p.MirageWeftDashCdMult),
+                FormatFloat(p.DashCooldownTicks * p.MirageWeftDashCdMult / 60f, "0.##"),
+                ToPercent(p.MirageWeftDamageMult),
+                FormatSeconds(p.MirageWeftHitCooldownTicks),
+                1,
+                1,
+                FormatSeconds(NaughtPlayer.SelfDebuffGlobalCooldownTicks),
+                FormatSeconds(NaughtPlayer.SelfDebuffCooldownTicks)
+            ),
+            "Rainleaf" => FormatRainleafDescription(p),
+            "StillWater" => Desc(
+                key,
+                15,
+                (int)MathF.Round(p.StillWaterCritChance),
+                ToPercent(p.StillWaterCritDamage)
+            ),
+            _ => null,
+        };
 
-            case "NamelessDecoy":
-                return $"Each expiring shadow clone adds +1 extra converging cut before the Cross-Rift (up to +{p.NamelessDecoyBonusSlashCap} bonus, {ToPercent(p.CycleSlashDamageMult)}% True Melee DMG each) and grants +1 bonus Crimson Knot per cycle.";
-
-            case "FleetingStep":
-            {
-                int cdReducePct = ToPercent(1f - p.FleetingStepDashCdMult);
-                float cdSec = p.DashCooldownTicks * p.FleetingStepDashCdMult / 60f;
-                string freezeSec = FormatSeconds(p.FleetingStepSlowTicks);
-                string icdSec = FormatSeconds(p.FleetingStepCooldownTicks);
-                return $"Flash Step cooldown reduced by {cdReducePct}% ({cdSec:0.##}s). Dashing through enemies restores 1 Slashed Dream and freezes hostile projectiles for {freezeSec}s ({icdSec}s cd). Frozen projectiles drop harmlessly on expiry.";
-            }
-
-            case "MirageWeft":
-            {
-                int cdReducePct = ToPercent(1f - p.MirageWeftDashCdMult);
-                float cdSec = p.DashCooldownTicks * p.MirageWeftDashCdMult / 60f;
-                int threadDmgPct = ToPercent(p.MirageWeftDamageMult);
-                string hitCdSec = FormatSeconds(p.MirageWeftHitCooldownTicks);
-                return $"Flash Step cooldown reduced by {cdReducePct}% ({cdSec:0.##}s). Active clones link in a chain to you via cutting threads dealing {threadDmgPct}% True Melee damage every {hitCdSec}s. Thread debuffs can grant 1 Dream and 1 Knot every {FormatSeconds(NaughtPlayer.SelfDebuffCooldownTicks)}s.";
-            }
-
-            case "Rainleaf":
-            {
-                string lethalClause =
-                    p.RainleafLethalHpRatio > 0f
-                        ? $"surviving lethal hits at {ToPercent(p.RainleafLethalHpRatio)}% max HP"
-                        : "surviving lethal hits at 1 HP";
-                string invulnSec = FormatSeconds(p.RainleafInvulnTicks);
-                int speedPct = ToPercent(p.RainleafSpeedMult - 1f);
-                string cdSec = FormatSeconds(p.RainleafCooldownTicks);
-                return $"Dropping below 25% HP or {lethalClause} triggers {invulnSec}s Void Phasing (invulnerable, +{speedPct}% speed) and grants +{p.RainleafDreamGrant} Slashed Dream ({cdSec}s cooldown).";
-            }
-
-            case "StillWater":
-                return $"Keeping Naught active without taking damage for 15s grants [Still Water]:\n"
-                    + $"+{(int)MathF.Round(p.StillWaterCritChance)}% True Melee Crit Chance and +{ToPercent(p.StillWaterCritDamage)}% Crit Damage.";
-
-            default:
-                return null;
-        }
+    private static string FormatRainleafDescription(NaughtBalanceProfile p)
+    {
+        string lethalClause =
+            p.RainleafLethalHpRatio > 0f
+                ? Language.GetTextValue(
+                    InscriptionPrefix + "Rainleaf.LethalRatio",
+                    ToPercent(p.RainleafLethalHpRatio)
+                )
+                : Language.GetTextValue(InscriptionPrefix + "Rainleaf.LethalFlat", 1);
+        return Desc(
+            "Rainleaf",
+            25,
+            lethalClause,
+            FormatSeconds(p.RainleafInvulnTicks),
+            ToPercent(p.RainleafSpeedMult - 1f),
+            p.RainleafDreamGrant,
+            FormatSeconds(p.RainleafCooldownTicks)
+        );
     }
 
-    private static string? GetTideDescription(
-        string key,
-        NaughtBalanceProfile p,
-        bool calamityActive
-    )
-    {
-        switch (key)
+    private static string? GetTideDescription(string key, NaughtBalanceProfile p) =>
+        key switch
         {
-            case "AbyssGrip":
-            {
-                int perPct = ToPercent(p.AbyssGripPerDebuff);
-                int maxPct = perPct * p.AbyssGripMaxDebuffs;
-                string activeLabel = calamityActive ? "Calamity" : "Vanilla";
-                return $"Naught hits inflict [Grip of the Abyss]: each unique debuff increases damage received by +{perPct}% (up to +{maxPct}%, {p.AbyssGripMaxDebuffs} max, under the shared 35% Chrysos Vulnerability cap).\n"
-                    + $"[Active: {activeLabel} · Counts across all active boss segments]";
-            }
+            "AbyssGrip" => Desc(
+                key,
+                ToPercent(p.AbyssGripPerDebuff),
+                ToPercent(p.AbyssGripPerDebuff) * p.AbyssGripMaxDebuffs,
+                p.AbyssGripMaxDebuffs
+            ),
+            "BloodLotus" => Desc(
+                key,
+                2,
+                NaughtPlayer.MaxSlashedDream,
+                FormatTiles(p.BloodLotusMaxRadiusPx),
+                ToPercent(p.BloodLotusBaseMult),
+                ToPercent(p.BloodLotusKnotMult),
+                FormatSeconds(p.BloodLotusGlobalHitCooldownTicks)
+            ),
+            "ShadowMarionette" => Desc(
+                key,
+                NaughtClone.MaxMarionetteClones,
+                15,
+                3,
+                ToPercent(p.MarionetteSharePerClone),
+                ToPercent(p.MarionetteShareCap),
+                ToPercent(p.MarionetteUltShareScale),
+                35
+            ),
+            "WitheredRiver" => Desc(
+                key,
+                ToPercent(p.WitheredRiverBossDurationMult - 1f),
+                ToPercent(p.WitheredRiverDrPeel)
+            ),
+            "ShadowCrucible" => FormatCrucibleDescription(p),
+            "DepartedSiphon" => Desc(
+                key,
+                FormatFloat(p.SiphonHealPerKnot * 100f, "0.#"),
+                FormatFloat(p.SiphonHealPerKnot * 100f * NaughtPlayer.MaxSlashedDream, "0.#"),
+                15,
+                8
+            ),
+            _ => null,
+        };
 
-            case "BloodLotus":
-                return $"Upon target death, Crimson Knots transfer to 2 enemies (<9 stacks preferred) and erupt in a {FormatTiles(p.BloodLotusMaxRadiusPx)}-tile Blood Lotus Shockwave ({ToPercent(p.BloodLotusBaseMult)}% + {ToPercent(p.BloodLotusKnotMult)}%/knot True Melee DMG, {FormatSeconds(p.BloodLotusGlobalHitCooldownTicks)}s global hit CD).";
+    private static string FormatCrucibleDescription(NaughtBalanceProfile p) =>
+        Desc(
+            "ShadowCrucible",
+            18,
+            FormatFloat(p.CrucibleDotAmps[0], "0.##"),
+            FormatFloat(p.CrucibleDotAmps[1], "0.##"),
+            FormatFloat(p.CrucibleDotAmps[2], "0.##"),
+            1,
+            3,
+            ToPercent(p.CruciblePopRatio),
+            ToPercent(p.CrucibleFloorPerDebuff),
+            ToPercent(p.CrucibleWeaponCapMult),
+            ToPercent(p.CrucibleBossHpCapRatio),
+            4
+        );
 
-            case "ShadowMarionette":
-                return $"Clones last indefinitely (max 4, 15s pulse) and tether up to 3 enemies, slowing non-bosses and sharing debuffs & {ToPercent(p.MarionetteSharePerClone)}%/clone True Melee DMG (up to {ToPercent(p.MarionetteShareCap)}%; {ToPercent(p.MarionetteUltShareScale)}% on Ultimate strikes).";
-
-            case "WitheredRiver":
-            {
-                int durPct = ToPercent(p.WitheredRiverBossDurationMult - 1f);
-                int bypassPct = ToPercent(p.WitheredRiverDrPeel);
-                return $"Newly applied allied debuffs on bosses last {durPct}% longer.\n"
-                    + $"Naught hits inflict [Withered River], bypassing {bypassPct}% enemy Damage Reduction proportionally (or piercing {bypassPct}% enemy defense on 0% DR targets).";
-            }
-
-            case "ShadowCrucible":
-                return $"Clones project an 18-tile aura: DoTs deal {p.CrucibleDotAmps[0]:0.##}x/{p.CrucibleDotAmps[1]:0.##}x/{p.CrucibleDotAmps[2]:0.##}x DMG (1-3 overlaps) and brand foes with [Shadow Crucible], detonating {ToPercent(p.CruciblePopRatio)}% stored DoT on cycle expiry (min {ToPercent(p.CrucibleFloorPerDebuff)}%/debuff, cap {ToPercent(p.CrucibleWeaponCapMult)}% weapon / {ToPercent(p.CrucibleBossHpCapRatio)}% boss HP).";
-
-            case "DepartedSiphon":
-            {
-                float healPerKnotPct = p.SiphonHealPerKnot * 100f;
-                float maxHealPct = healPerKnotPct * 9f;
-                return $"Detonating Crimson Knots during Ultimate heals {healPerKnotPct:0.#}% max HP per knot (up to {maxHealPct:0.#}% per Ult) and grants +15% movement speed for 8s after Ult.";
-            }
-
-            default:
-                return null;
-        }
-    }
-
-    private static string? GetRuinDescription(string key, NaughtBalanceProfile p)
-    {
-        switch (key)
+    private static string? GetRuinDescription(string key, NaughtBalanceProfile p) =>
+        key switch
         {
-            case "ThunderCore":
-                return $"After Ultimate ends, gain +{ToPercent(p.ThunderCoreBuffDamage)}% True Melee damage for {FormatSeconds(p.ThunderCoreBuffTicks)}s and call down 9 staggered guaranteed-crit thunderbolts every 0.3s ({ToPercent(p.ThunderCoreBoltMult)}% DMG each, max +1 Dream/Knot).";
+            "ThunderCore" => Desc(
+                key,
+                ToPercent(p.ThunderCoreBuffDamage),
+                FormatSeconds(p.ThunderCoreBuffTicks),
+                9,
+                "0.3",
+                FormatTiles(ThunderCoreBolt.StrikeRadius),
+                ToPercent(p.ThunderCoreBoltMult),
+                3,
+                1
+            ),
+            "KarmaSever" => Desc(
+                key,
+                ToPercent(p.KarmaSeverUltDefPen),
+                ToPercent(p.KarmaSeverBossDrPeel),
+                ToPercent(p.KarmaSeverE6Scale),
+                FormatFloat(p.KarmaSeverBossDrPeel * p.KarmaSeverE6Scale * 100f, "0.#"),
+                ToPercent(p.KarmaSeverResurgeBonusMult - 1f)
+            ),
+            "VoidHorizon" => FormatVoidHorizonDescription(p),
+            "BladesongRain" => Desc(
+                key,
+                35,
+                1,
+                BloodBlossomNeedle.MaxActivePerPlayer,
+                ToPercent(p.BladesongNeedleMult),
+                FormatUpdatesSeconds(p.BladesongFlightUpdates),
+                p.BladesongMaxHitsPerNpc,
+                FormatUpdatesSeconds(p.BladesongHitCooldownUpdates)
+            ),
+            "SynchronizedExecution" => Desc(
+                key,
+                ToPercent(p.SyncMirrorRainbladeMult),
+                ToPercent(p.SyncCrossSlashMult),
+                3,
+                FormatFloat(p.SyncSoftCapClones, "0.#")
+            ),
+            "EmancipatorWill" => Desc(
+                key,
+                1,
+                3,
+                p.EmancipatorMaxDreamRefund,
+                (int)MathF.Round(p.EmancipatorCritBonus),
+                10
+            ),
+            _ => null,
+        };
 
-            case "KarmaSever":
-            {
-                int defPenPct = ToPercent(p.KarmaSeverUltDefPen);
-                int bypassPct = ToPercent(p.KarmaSeverBossDrPeel);
-                int resurgePct = ToPercent(p.KarmaSeverResurgeBonusMult - 1f);
-                int e6ScalePct = ToPercent(p.KarmaSeverE6Scale);
-                float e6BypassPct = p.KarmaSeverBossDrPeel * p.KarmaSeverE6Scale * 100f;
-                return $"All Ultimate strikes ignore {defPenPct}% enemy defense and bypass {bypassPct}% boss DR proportionally (or +{bypassPct}% defense pierce on 0% DR targets; E6 swings: {e6ScalePct}% scale / {e6BypassPct:0.#}%).\n"
-                    + $"Stygian Resurge gains +{resurgePct}% bonus DMG.";
-            }
-
-            case "VoidHorizon":
-            {
-                string driftNote =
-                    p.VoidHorizonFallbackDriftSpeed > 0f
-                        ? $" Fallback portal drifts toward bosses ({(p.VoidHorizonFallbackDriftSpeed * 60f / 16f):0.#} tiles/s)."
-                        : string.Empty;
-                return $"Stygian Resurge opens 9s Void Fissures ({FormatTiles(p.VoidHorizonRadiusPx)}-tile radius) on active clones (or target), pulling non-bosses and dealing {ToPercent(p.VoidHorizonDamageMult)}% True Melee DMG every 0.4s.{driftNote}";
-            }
-
-            case "BladesongRain":
-                return $"Rainblades execute 35% faster. Detonated knots fan out Blood Blossom Needles ({ToPercent(p.BladesongNeedleMult)}% True Melee DMG, {FormatUpdatesSeconds(p.BladesongFlightUpdates)}s flight, max {p.BladesongMaxHitsPerNpc} hits/enemy at {FormatUpdatesSeconds(p.BladesongHitCooldownUpdates)}s CD) piercing infinitely through crowds.";
-
-            case "SynchronizedExecution":
-                return $"Clones pause expiry during Ult, mirroring Rainblades ({ToPercent(p.SyncMirrorRainbladeMult)}% DMG) and converging in a {ToPercent(p.SyncCrossSlashMult)}% crit cross-slash before fading (full DMG up to 3 clones; soft-capped at {p.SyncSoftCapClones:0.#}).";
-
-            case "EmancipatorWill":
-                return $"Refunds 1 Slashed Dream per 3 Crimson Knots detonated in Ult (up to +{p.EmancipatorMaxDreamRefund} Dream, overflows into Overflow Dream).\n"
-                    + $"Grants +{(int)MathF.Round(p.EmancipatorCritBonus)}% True Melee Crit Chance for 10s after regaining control.";
-
-            default:
-                return null;
-        }
+    private static string FormatVoidHorizonDescription(NaughtBalanceProfile p)
+    {
+        string driftNote =
+            p.VoidHorizonFallbackDriftSpeed > 0f
+                ? Language.GetTextValue(
+                    InscriptionPrefix + "VoidHorizon.FallbackDrift",
+                    FormatFloat(p.VoidHorizonFallbackDriftSpeed * 60f / 16f, "0.#")
+                )
+                : string.Empty;
+        return Desc(
+            "VoidHorizon",
+            9,
+            FormatTiles(VoidFissure.PullRadius),
+            ToPercent(VoidFissure.SlowRatio),
+            FormatTiles(p.VoidHorizonRadiusPx),
+            ToPercent(p.VoidHorizonDamageMult),
+            FormatSeconds(VoidFissure.HitCooldownTicks),
+            driftNote
+        );
     }
 }

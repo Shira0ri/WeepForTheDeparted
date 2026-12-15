@@ -17,7 +17,6 @@ public class StillWaterFocusBuff : ModBuff
         NaughtBalanceProfile profile = WeepBalance.Active;
         int critChance = (int)MathF.Round(profile.StillWaterCritChance);
         int critDmg = (int)MathF.Round(profile.StillWaterCritDamage * 100f);
-        tip =
-            $"Unbroken poise sharpens Naught's edge (+{critChance}% True Melee Crit Chance and +{critDmg}% Crit Damage).";
+        tip = Description.Format(critChance, critDmg);
     }
 }

@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Graphics;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.UI.Chat;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.UI.NihilityLedger;
@@ -14,8 +15,8 @@ namespace WeepForTheDeparted.Common.UI;
 
 internal static partial class AcheronCharmsTab
 {
-    private static readonly List<string> _descWrapScratch = new(24);
-    private static readonly List<string> _loreWrapScratch = new(8);
+    private static readonly List<TextSnippet[]> _descWrapScratch = new(24);
+    private static readonly List<TextSnippet[]> _loreWrapScratch = new(8);
 
     private static void Draw(
         SpriteBatch sb,
@@ -64,7 +65,7 @@ internal static partial class AcheronCharmsTab
         );
 
         string slotHeader =
-            $"{AcheronCharmsCatalog.SlotNames[_selectedSlot]} Inscriptions — {AcheronCharmsCatalog.SlotSubtitles[_selectedSlot]}";
+            $"{AcheronCharmsCatalog.GetSlotName(_selectedSlot)} Inscriptions — {AcheronCharmsCatalog.GetSlotSubtitle(_selectedSlot)}";
         DrawClippedSingleLine(
             sb,
             font,

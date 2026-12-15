@@ -1,11 +1,31 @@
 Items: {
 	Naught: {
 		DisplayName: Naught
-		Tooltip:
+		Tooltip: ""
+		Flavor:
 			'''
-			Acheron's blade from the boundless depths of Nihility.
-			Its power grows with every great soul laid to rest.
+			[c/B8A8C8:"I weep for the departed, like rain to water, tears fall to earth..."]
+			[c/B8A8C8:A blade drawn from the edge of Nihility, growing sharper with every fallen foe.]
 			'''
+		CompactMechanics:
+			'''
+			[c/F5D078:Left-Click:] 4-hit True Melee odachi combo.
+			[c/F5D078:Right-Click:] [c/C896FF:Flash Step] ([c/F5D078:{0}] charges) leaves [c/C896FF:Shadow Clones] that detonate in an [c/C896FF:Octobolt Cross-Rift].
+			'''
+		ExpandedMechanics:
+			'''
+			[c/F5D078:Left-Click:] 4-hit True Melee odachi combo.
+			[c/F5D078:Right-Click —] [c/C896FF:Flash Step] ([c/F5D078:{0}] Charges):
+			  Slices enemies along your path ([c/F5D078:{1}% / {2}% / {3}% / {4}%] damage) and leaves a [c/C896FF:Shadow Clone] at each step.
+			  [c/F5D078:{5}s] after spending all charges or when the [c/F5D078:{6}s] recast window ends, clones chain converging cuts ([c/F5D078:{7}%]) into an [c/C896FF:Octobolt Cross-Rift] ([c/F5D078:{8}%] primary, [c/F5D078:{9}%] Blast AoE).
+			'''
+		Controls:
+			'''
+			[[c/F5D078:{0}]]: Open [c/FF5672:Nihility Domain] ([c/F5D078:{1}s] field · [c/FF5672:Crimson Nihility] [c/F5D078:{2}%] DR / [c/F5D078:{3}%] Def shred · [c/F5D078:{4}s] CD).
+			[[c/F5D078:{5}]]: Cast [c/FF5672:Slashed Dream Cries in Red] at [c/F5D078:{6}/{6}] [c/FF5672:Slashed Dream] (opens a Partial Domain outside [[c/F5D078:{0}]]).
+			'''
+		Scaling: "Profile: [c/F5D078:{0}] · Stage: [c/F5D078:{1}] · Base Damage: [c/F5D078:{2} (+{3})] · Bonus Crit: [c/F5D078:+{4}%]"
+		ShiftHint: "[c/B8A8C8:Hold Shift for full mechanics]"
 	}
 
 	NihilityDebugItem: {
@@ -16,6 +36,15 @@ Items: {
 	AlongThePassingShore: {
 		DisplayName: Along the Passing Shore
 		Tooltip: ""
+		Flavor: "[c/B8A8C8:\"Memory fades like rain on a quiet shore, leaving only the weight of the blade.\"]"
+		TierHeader: Scales across Pre-Hardmode / Hardmode / Post-Moon Lord.
+		PassiveCompact: "+{0} Melee Damage · +{1} Melee Crit Chance."
+		MirageCompact: "Close-range Melee Crits inflict [c/C896FF:Mirage Fizzle] ([c/F5D078:{0}s]), increasing Final Melee Damage up to +{1}."
+		PassiveExpanded: "Passive: +{0} Melee Damage · +{1} Melee Crit Chance."
+		MirageExpanded: "[c/C896FF:Mirage Fizzle:] Close-range Melee Crits inside your True Melee Range inflict [c/C896FF:Mirage Fizzle] for [c/F5D078:{0}s]."
+		SteererExpanded: "Steerer: Deal up to +{0} Final Melee Damage to targets with [c/C896FF:Mirage Fizzle]. Scales with distinct debuffs on the target (up to [c/F5D078:{1}]) and close-range proximity ([c/F5D078:100%] inside True Melee Range, decaying linearly to [c/F5D078:0%] at [c/F5D078:{2}x] distance)."
+		RangeReadout: "True Melee Range: [c/F5D078:{0}px] ([c/F5D078:{1}x] weapon size · falls off to [c/F5D078:{2}px])"
+		ShiftHint: "[c/B8A8C8:Hold Shift for full mechanics]"
 	}
 }
 
@@ -26,12 +55,12 @@ Configs: {
 
 		BalanceMode: {
 			Label: Balance Mode
-			Tooltip: Controls the unified Vanilla/Calamity Balance Profile (weapon scaling, basekit combat, all 18 Nihility Charms, and Eidolons E1-EX). Auto detects Calamity Mod.
+			Tooltip: Selects the unified Vanilla or Calamity balance profile for Naught, combat scaling, all 18 Nihility Inscriptions, and Eidolons E1-EX. Auto detects Calamity Mod.
 		}
 
 		UnlockAllInscriptions: {
 			Label: Unlock All Inscriptions (Sandbox)
-			Tooltip: When enabled, bypasses boss progression locks for all 18 Nihility Inscriptions (Charms). Eidolon progression overrides are controlled in ChrysosLib Config.
+			Tooltip: Bypasses boss progression locks for all 18 Nihility Inscriptions. Eidolon progression overrides are in ChrysosLib Config.
 		}
 	}
 
@@ -40,94 +69,490 @@ Configs: {
 
 		Auto: {
 			Label: Auto (Detect Calamity)
-			Tooltip: Automatically selects Calamity balance when Calamity Mod is loaded, and Vanilla balance otherwise.
+			Tooltip: Uses Calamity balance when Calamity Mod is loaded, and Vanilla balance otherwise.
 		}
 
 		Calamity: {
 			Label: Calamity
-			Tooltip: Forces the Calamity-tuned balance profile (including Pre-Boss through Endgame stage multipliers).
+			Tooltip: Uses the Calamity-tuned balance profile across all progression stages.
 		}
 
 		Vanilla: {
 			Label: Vanilla
-			Tooltip: Forces the Vanilla Terraria-tuned balance profile (including progression stage multipliers).
+			Tooltip: Uses the Vanilla Terraria balance profile across all progression stages.
 		}
 	}
 }
 
 Projectiles: {
-	NaughtHeldSwing.DisplayName: Naught Held Swing
-	NaughtSlashVisual.DisplayName: Naught Slash Visual
-	NaughtClone.DisplayName: Naught Clone
-	NaughtDash.DisplayName: Naught Dash
-	NaughtDashTrail.DisplayName: Naught Dash Trail
-	CrimsonKnotTransferBeam.DisplayName: Crimson Knot Transfer Beam
-	SlashedDreamUltimate.DisplayName: Slashed Dream Ultimate
+	NaughtHeldSwing.DisplayName: Naught Slash
+	NaughtSlashVisual.DisplayName: Naught Slash
+	NaughtClone.DisplayName: Shadow Clone
+	NaughtDash.DisplayName: Flash Step
+	NaughtDashTrail.DisplayName: Flash Step Trail
+	CrimsonKnotTransferBeam.DisplayName: Crimson Knot Tether
+	SlashedDreamUltimate.DisplayName: Slashed Dream Cries in Red
 	BloodBlossomNeedle.DisplayName: Blood Blossom Needle
 	BloodLotusShockwave.DisplayName: Blood Lotus Shockwave
 	MirageWeftThread.DisplayName: Mirage Weft Thread
 	ThunderCoreBolt.DisplayName: Thunder Core Bolt
 	VoidFissure.DisplayName: Void Fissure
-	NaughtCycleSlash.DisplayName: Naught Cycle Slash
-	NaughtExWave.DisplayName: Naught Ex Wave
-	OctoboltCrossRift.DisplayName: Octobolt Cross Rift
+	NaughtCycleSlash.DisplayName: Shadow Clone Slash
+	NaughtExWave.DisplayName: Horizon's Severance Wave
+	OctoboltCrossRift.DisplayName: Octobolt Cross-Rift
 }
 
 Buffs: {
 	RainleafCooldownBuff: {
 		DisplayName: Rainleaf Cooldown
-		Description: Void Phasing is recovering and cannot trigger again yet.
+		Description: "[c/C896FF:Void Phasing] is on cooldown and cannot trigger yet."
 	}
 
 	StillWaterFocusBuff: {
 		DisplayName: Still Water
-		Description: Unbroken poise sharpens Naught's edge (+4% True Melee Crit Chance and +6% Vanilla / +7% Calamity Crit Damage).
+		Description: "Steady poise sharpens Naught ([c/F5D078:+{0}%] True Melee Crit Chance and [c/F5D078:+{1}%] Crit Damage)."
 	}
 
 	AbyssGripDebuff: {
 		DisplayName: Grip of the Abyss
-		Description: Ensnared by the abyss; damage taken increases per unique debuff (shared 35% Chrysos Vulnerability cap).
+		Description: "Ensnared by the abyss. Damage taken increases per distinct debuff (up to the [c/F5D078:{0}%] vulnerability cap)."
 	}
 
 	WitheredRiverDebuff: {
 		DisplayName: Withered River
-		Description: Corrosion of the dried Lethe bypasses enemy Damage Reduction proportionally (10% DR bypass, or 10% enemy defense pierce on 0% DR targets).
+		Description: "Bypasses [c/F5D078:{0}%] of enemy Damage Reduction proportionally, or pierces [c/F5D078:{1}%] defense on targets with no Damage Reduction."
 	}
 
 	ShadowCrucibleDebuff: {
 		DisplayName: Shadow Crucible
-		Description: Trapped in Nihility's furnace; DoT damage is amplified inside clone zones and stored for cycle-expiry detonation.
+		Description: "Damage over time is amplified inside [c/C896FF:Shadow Clone] zones and stored for detonation when the clone cycle ends."
 	}
 
 	SiphonHasteBuff: {
 		DisplayName: Siphon of the Departed
-		Description: Crimson vitality surges through your steps (+15% movement speed and acceleration).
+		Description: "Grants [c/F5D078:+{0}%] movement speed and acceleration."
 	}
 
 	EmancipatorWillBuff: {
 		DisplayName: Severed Will
-		Description: Post-Ultimate surge grants bonus True Melee Crit Chance (+5% Vanilla / +6% Calamity) to Naught and its echoes.
+		Description: "Post-[c/FF5672:Ultimate] surge grants [c/F5D078:+{0}%] True Melee Crit Chance to Naught and its echoes."
 	}
 
 	NihilityDomainDebuff: {
 		DisplayName: Crimson Nihility
-		Description: Naught hits within the full Domain refresh this debuff for 3 seconds. All attackers benefit from 10% proportional breakable DR shred, or 20% defense shred on targets without DR; never both. Counts for normal debuff rewards and may linger after the Domain closes.
+		Description: "Naught hits inside the full [c/FF5672:Domain] refresh this debuff for [c/F5D078:{0}s]. All attackers gain [c/F5D078:{1}%] proportional breakable Damage Reduction shred, or [c/F5D078:{2}%] defense shred on targets with no Damage Reduction (never both). Counts for debuff effects and can linger after the [c/FF5672:Domain] closes."
 	}
 
 	MirageFizzleDebuff: {
 		DisplayName: Mirage Fizzle
-		Description: Marked by the passing shore; the wearer's Melee damage scales with distinct debuffs and close-range proximity.
+		Description: "Marked by the passing shore. The wearer's Melee damage scales with distinct debuffs and close-range proximity."
 	}
 }
 
 AcheronHud: {
+	UltChargeLabel: Slashed Dream
+	SecondaryStackLabel: Clones
+
+	OverflowDreamLine: "Overflow Dream: [c/F5D078:{0}/{1}]"
+	DomainLine: "[c/FF5672:Nihility Domain] [[c/F5D078:{0}]]: {1}"
+	DashLine: "[c/C896FF:Flash Step] [[c/F5D078:RMB]]: {0}"
+	ClonesLine: "[c/C896FF:Shadow Clones:] [c/F5D078:{0}/{1}]"
+	SeveredWillLine: "Severed Will: [c/F5D078:+{0}%] True Melee Crit ([c/F5D078:{1:0.0}s])"
+	InscriptionsLine: "Inscriptions: {0}"
+
+	DomainActive: "Active ({0:0.0}s)"
+	DomainClosing: Closing
+	DomainCooldown: "Cooldown ({0:0.0}s)"
+	DomainReady: Ready
+
+	DashRecastVerbose: "[c/F5D078:{0}/{1}] charges (recast [c/F5D078:{2:0.0}s] · CD [c/F5D078:{3:0.0}s])"
+	DashRecastCompact: "Recast {0:0.0}s ({1}/{2})"
+	DashCooldownVerbose: "[c/F5D078:0/{0}] charges ([c/F5D078:{1:0.0}s] cooldown)"
+	DashCooldownCompact: "CD {0:0.0}s"
+	DashReadyVerbose: "[c/F5D078:{0}/{1}] charges Ready"
+	DashReadyCompact: "Ready ({0}/{1})"
+
+	SlotEmpty: Empty
+	SlotNone: None
+	SlotLocked: "{0} (Locked)"
+
+	PrimedTooltip: "[c/FF5672:Primed] — Press [[c/F5D078:{0}]] (Full [c/FF5672:Domain] for [c/FF5672:Crimson Nihility] shred, or bare Partial Domain)."
+	PrimedHint: "Press [[c/F5D078:{0}]] to cast [c/FF5672:Slashed Dream Cries in Red] inside [[c/F5D078:{1}]] [c/FF5672:Nihility Domain]."
+	RecastStatus: "[RECAST COOLDOWN: {0:0.0}s]"
+	RecastHint: "[c/FF5672:Ultimate] on post-cast cooldown ([c/F5D078:{0:0.0}s] remaining)."
+	RecastCountdown: "[c/FF5672:Ultimate] Recast Cooldown: [c/F5D078:{0:0.0}s]"
+
 	DebuffCharge:
 		'''
 		Keep Naught active (held or stowed) to charge from debuffs or clone cycles.
-		Debuff ICD: {0:0.##}s global / {1:0.##}s per type self; {2:0.##}s global / {3:0.##}s per type allies ({4:0.##}s Balefire Bind).
+		Debuff ICD: [c/F5D078:{0:0.##}s] global / [c/F5D078:{1:0.##}s] per type (self); [c/F5D078:{2:0.##}s] global / [c/F5D078:{3:0.##}s] per type (allies); [c/F5D078:{4:0.##}s] Balefire Bind.
 		'''
-	PrimedHint: Press [V] to cast Slashed Dream Cries in Red inside [C] Nihility Domain.
-	RecastStatus: "[RECAST COOLDOWN: {0:0.0}s]"
-	RecastHint: Ultimate on post-cast cooldown ({0:0.0}s remaining).
-	RecastCountdown: Ultimate Recast Cooldown: {0:0.0}s
+}
+
+NihilityLedger: {
+	Header: {
+		DisplayName: Acheron
+		Epithet: Self-Annihilator · Emanator of Nihility
+		RoleTag: Nihility · True Melee
+		WeaponAcquisition: 10 Iron/Lead Bar + 5 Fallen Star + 15 Wood @ Anvil
+	}
+
+	LightCone: {
+		Name: Along the Passing Shore
+		Subtitle: Signature Light Cone · Accessory (Pre-Hardmode / Hardmode / Post-Moon Lord)
+		Acquisition: 10 Silk + 5 Fallen Star + 8 Iron/Lead Bar + 1 Ruby @ Anvil
+		Description:
+			'''
+			[c/B8A8C8:"Memory fades like rain on a quiet shore, leaving only the weight of the blade."]
+
+			Passive Stats: Grants [c/F5D078:+{0}%] Melee Damage and [c/F5D078:+{1}%] Melee Crit Chance.
+
+			[c/C896FF:Mirage Fizzle:] Close-range Melee Critical Hits inside your True Melee Range inflict [c/C896FF:Mirage Fizzle] for [c/F5D078:{2}s].
+
+			Steerer: Deal up to [c/F5D078:+{3}%] Final Melee Damage to targets with [c/C896FF:Mirage Fizzle]. Scales multiplicatively with distinct debuffs on the target (up to [c/F5D078:{4}]) and edge-to-edge proximity ([c/F5D078:100%] inside True Melee Range, decaying linearly to [c/F5D078:0%] at [c/F5D078:{5}x] range).
+			'''
+		StatusEquipped: Steerer Active
+		StatusUnequipped: Not Equipped
+		LiveCondition: "{0} · True Melee Range {1}px ({2}x size, falloff {3}px)"
+	}
+
+	Stats: {
+		ScaledBaseDamage: Scaled Base Damage
+		LiveNaughtDamage: Live Naught Damage
+		TrueMeleeCritChance: True Melee Crit Chance
+		TrueMeleeCritFormat: "{0}% (+{1}% Stage)"
+		SlashedDream: Slashed Dream
+		OverflowDreamCap: Overflow Dream Cap
+		BalanceProfile: Balance Profile
+		ActiveInscriptions: Active Inscriptions
+	}
+
+	Traces: {
+		Combo: {
+			Name: 4-Hit Odachi Combo
+			Badge: LMB
+			Cost: LMB · True Melee Combo
+			Description:
+				'''
+				Perform a 4-hit True Melee combo.
+
+				Base strike damage: [c/F5D078:{0}]. Current blade reach spans [c/F5D078:{1:0.0}-{2:0.0} tiles]. Any strike can cancel into [c/C896FF:Flash Step].
+				'''
+		}
+
+		FlashStep: {
+			Name: Flash Step & Shadow Clones
+			Badge: RMB
+			Cost: "RMB · {0} Charges · {1:0.0}s CD"
+			Description:
+				'''
+				Blink forward ([c/F5D078:{0:0.0}-{1:0.0} tiles]) up to [c/F5D078:{2}] times ([c/F5D078:{3}s] recast delay, [c/F5D078:{4}s] recast window, [c/F5D078:{5}s] CD from last charge).
+
+				Each dash slices enemies along your path ([c/F5D078:{6}%/{7}%/{8}%/{9}%] True Melee Damage) and leaves a [c/C896FF:Shadow Clone]. [c/F5D078:{10}s] after the final charge or recast expiry, the first clone chains through each clone ([c/F5D078:{11}%]) into an [c/C896FF:Octobolt Cross-Rift] ([c/F5D078:{12}%] primary, [c/F5D078:{13}%] Blast AoE; [c/F5D078:{14}%] total at 3+ clones, [c/F5D078:{15}%] at E5) and grants [c/F5D078:+1] [c/FF5672:Slashed Dream] and [c/F5D078:+1] [c/FF5672:Crimson Knot].
+				'''
+			LiveStatus: "Flash Step: {0} · Active Clones: {1}"
+		}
+
+		CrimsonKnot: {
+			Name: Crimson Knot & Debuff Harvest
+			Badge: PASSIVE
+			Cost: "Passive · Up to {0} Stacks"
+			Description:
+				'''
+				Inflicting debuffs while Naught is active (held or stowed) generates [c/FF5672:Slashed Dream] and marks enemies with [c/FF5672:Crimson Knot] (max [c/F5D078:{0}] stacks).
+
+				Debuff ICD: [c/F5D078:{1}s] global / [c/F5D078:{2}s] per debuff (self); [c/F5D078:{3}s] global / [c/F5D078:{4}s] per debuff (allies). Excess [c/FF5672:Slashed Dream] past [c/F5D078:{0}] stores into Overflow Dream (cap [c/F5D078:{5}], or [c/F5D078:{6}] at E5).
+				'''
+			LiveStatus: "Slashed Dream: {0}/{1} · Overflow: {2}/{3}"
+		}
+
+		Ultimate: {
+			Name: Slashed Dream Cries in Red
+			Badge: ULT
+			Cost: "[{0}] · {1} Slashed Dream"
+			Description:
+				'''
+				Requires [c/F5D078:{0}] [c/FF5672:Slashed Dream]. Press [[c/F5D078:{1}]] anywhere to freeze time and deliver [c/F5D078:3] [c/FF5672:Rainblade] strikes followed by [c/FF5672:Stygian Resurge].
+
+				Outside [[c/F5D078:{2}]] [c/FF5672:Nihility Domain], opens a circular half-screen Partial Domain (grants E4 inside the circle, without Domain CD or [c/FF5672:Crimson Nihility] shred). Cast inside or during Domain closing to extend the full [c/FF5672:Domain] for the [c/FF5672:Ultimate].
+
+				[c/FF5672:Rainblade:] [c/F5D078:{3:0.00}x] (+[c/F5D078:{4:0.00}x] per knot). [c/FF5672:Stygian Resurge:] [c/F5D078:{5:0.00}x] (+[c/F5D078:{6:0.00}x] per knot), detonating all [c/FF5672:Crimson Knots] and refunding Overflow Dream.
+				'''
+			StatusRecast: "Recast Cooldown: {0:0.0}s"
+			StatusReadyFull: Ready (Full Domain)
+			StatusReadyPartial: Ready (Partial Domain)
+			StatusCharging: "Charging: {0}/{1}"
+		}
+
+		Domain: {
+			Name: Nihility Domain
+			Badge: SKILL
+			Cost: "[{0}] · {1}s Field · {2}s CD"
+			Description:
+				'''
+				Press [[c/F5D078:{0}]] while Naught is active to open [c/FF5672:Nihility Domain] for [c/F5D078:{1}s] (extended for the duration of [c/FF5672:Ultimate]; [c/F5D078:{2}s] CD starts once closing finishes).
+
+				Naught hits inside the full [c/FF5672:Domain] apply [c/FF5672:Crimson Nihility] for [c/F5D078:{3}s], refreshed on hit and able to linger after closing. Reduces breakable enemy Damage Reduction proportionally by [c/F5D078:{4}%], or shreds [c/F5D078:{5}%] defense on targets with no Damage Reduction (never both). All attackers benefit, without stacking between casters.
+
+				Counts for [c/FF5672:Slashed Dream], [c/FF5672:Crimson Knots], and other debuff effects under their normal cooldowns. Withered River extends the initial boss application. Partial Domain uses the red blade but does not apply the shred.
+				'''
+		}
+	}
+
+	Eidolons: {
+		E1: {
+			Title: Silenced Sky
+			Description:
+				'''
+				True Melee hits against debuffed enemies gain [c/F5D078:+{0}%] Crit Chance.
+
+				[c/B8A8C8:"Beneath the quiet canopy, the blade sings at the beginning of truth."]
+				'''
+		}
+
+		E2: {
+			Title: Mute Thunder
+			Description:
+				'''
+				While wielding Naught in combat (held or stowed), passively generates [c/F5D078:+1] [c/FF5672:Slashed Dream] every [c/F5D078:{0}s].
+
+				[c/B8A8C8:"Silent thunder shakes the mountain; the sun sinks into stillness."]
+				'''
+		}
+
+		E3: {
+			Title: Frosty Strands
+			Description:
+				'''
+				[c/FF5672:Rainblade] base damage increases to [c/F5D078:{0:0.00}x] (+[c/F5D078:{1:0.00}x] per knot). Odachi combo reach increases by [c/F5D078:+{2}%].
+
+				[c/B8A8C8:"Fine rain like strands, frost sealing the edge; each slash unravels space."]
+				'''
+		}
+
+		E4: {
+			Title: Shrine in Flame
+			Description:
+				'''
+				Enemies within [c/FF5672:Nihility Domain] take [c/F5D078:+{0}%] increased [c/FF5672:Ultimate] damage.
+
+				[c/B8A8C8:"Flames spread through the mirror, revealing shadows destined to fade."]
+				'''
+		}
+
+		E5: {
+			Title: Strewn Petals
+			Description:
+				'''
+				[c/FF5672:Stygian Resurge] damage increases to [c/F5D078:{0:0.00}x] (+[c/F5D078:{1:0.00}x] per knot). Overflow Dream cap increases to [c/F5D078:{2}], and [c/C896FF:Shadow Clone] cycle scaling increases to [c/F5D078:{3}%] ([c/F5D078:{4}%] at 3+ clones).
+
+				[c/B8A8C8:"The spider lily withers, petals falling like rain, leaving quietude."]
+				'''
+		}
+
+		E6: {
+			Title: Apocalypse, the Emancipator
+			Description:
+				'''
+				Odachi combos, [c/C896FF:Shadow Clone] cycle slashes, [c/C896FF:Octobolt Cross-Rift], and EX waves count as [c/FF5672:Ultimate] damage (full E4 [c/F5D078:+{0}%], [c/F5D078:{1}%] Severance scaling for [c/F5D078:{2:0.#}%] Damage Reduction bypass or defense pierce). Clone cycle adds [c/F5D078:+1] converging cut before the [c/C896FF:Octobolt Cross-Rift].
+
+				[c/B8A8C8:"From the severance of thought, all is void. I sever all karma; my name is Acheron."]
+				'''
+		}
+
+		EX: {
+			Title: Horizon's Severance
+			Description:
+				'''
+				Odachi combo reach increases by an additional [c/F5D078:+{0}%]. Every combo slash launches a [c/F5D078:{1}%] crimson spatial wave that cannot double-hit enemies struck by the blade.
+
+				[c/B8A8C8:"Beyond the horizon's scar, every swing parts reality itself."]
+				'''
+		}
+	}
+}
+
+NihilityInscriptions: {
+	Slots: {
+		0: {
+			Numeral: I
+			Name: Soul
+			Subtitle: Mobility, Tempo & Survival
+		}
+
+		1: {
+			Numeral: II
+			Name: Tide
+			Subtitle: Debuffs, Control & Sustain
+		}
+
+		2: {
+			Numeral: III
+			Name: Ruin
+			Subtitle: Ultimate Burst & Execution
+		}
+	}
+
+	RedOni: {
+		Title: Mark of the Red Oni
+		ShortTitle: Red Oni
+		CategoryTag: Soul Inscription · Opening Surge & Boss Milestones
+		Flavor: "[c/B8A8C8:\"The guard remembers the grip long after the name is gone.\"]"
+		Description:
+			'''
+			Begin each boss encounter with at least [c/F5D078:{0}] [c/FF5672:Slashed Dream] and [c/F5D078:{0}] [c/FF5672:Crimson Knots] on the strongest enemy (once per encounter).
+			Gain [c/F5D078:+{1}] [c/FF5672:Slashed Dream] each time a boss crosses [c/F5D078:{2}%], [c/F5D078:{3}%], and [c/F5D078:{4}%] HP.
+			'''
+	}
+
+	NamelessDecoy: {
+		Title: Echo of the Nameless Decoy
+		ShortTitle: Nameless Decoy
+		CategoryTag: Soul Inscription · Clone Volley Echo
+		Flavor: "[c/B8A8C8:\"When the form fades, the cut still finishes its arc.\"]"
+		Description: "Each expiring [c/C896FF:Shadow Clone] adds [c/F5D078:+{0}] extra converging cut before the [c/C896FF:Cross-Rift] (up to [c/F5D078:+{1}] bonus cuts, dealing [c/F5D078:{2}%] True Melee damage each) and grants [c/F5D078:+{3}] bonus [c/FF5672:Crimson Knot] per cycle."
+	}
+
+	FleetingStep: {
+		Title: Fleeting Petal Step
+		ShortTitle: Fleeting Step
+		CategoryTag: Soul Inscription · Evasion & Projectile Stasis
+		Flavor: "[c/B8A8C8:\"A step through falling petals leaves the rain hanging in midair.\"]"
+		Description: "Reduces [c/C896FF:Flash Step] cooldown by [c/F5D078:{0}%] ([c/F5D078:{1}s]). Dashing through enemies restores [c/F5D078:{2}] [c/FF5672:Slashed Dream] and freezes hostile projectiles for [c/F5D078:{3}s] ([c/F5D078:{4}s] cooldown). Frozen projectiles drop harmlessly when the freeze expires."
+	}
+
+	MirageWeft: {
+		Title: Mirage Weft
+		ShortTitle: Mirage Weft
+		CategoryTag: Soul Inscription · Rapid Step & Cutting Threads
+		Flavor: "[c/B8A8C8:\"Every thread snaps eventually. Better to cut them cleanly.\"]"
+		Description: "Reduces [c/C896FF:Flash Step] cooldown by [c/F5D078:{0}%] ([c/F5D078:{1}s]). Active [c/C896FF:Shadow Clones] link to you in a chain of cutting threads that deal [c/F5D078:{2}%] True Melee damage every [c/F5D078:{3}s] (scales with attack speed). Debuffs applied by these threads can grant [c/F5D078:{4}] [c/FF5672:Slashed Dream] and [c/F5D078:{5}] [c/FF5672:Crimson Knot] (every [c/F5D078:{6}s] globally, [c/F5D078:{7}s] per debuff)."
+	}
+
+	Rainleaf: {
+		Title: Rainleaf Phasing
+		ShortTitle: Rainleaf
+		CategoryTag: Soul Inscription · Low-HP & Fatal Void Phasing
+		Flavor: "[c/B8A8C8:\"Rain settles on the leaf, and the edge between living and parting blurs.\"]"
+		Description: "Dropping below [c/F5D078:{0}%] HP or {1} triggers [c/C896FF:Void Phasing] for [c/F5D078:{2}s] (invulnerable, [c/F5D078:+{3}%] movement speed) and grants [c/F5D078:+{4}] [c/FF5672:Slashed Dream] ([c/F5D078:{5}s] cooldown)."
+		LethalRatio: "surviving a lethal hit at [c/F5D078:{0}%] max HP"
+		LethalFlat: "surviving a lethal hit at [c/F5D078:{0}] HP"
+	}
+
+	StillWater: {
+		Title: Still Water Basin
+		ShortTitle: Still Water
+		CategoryTag: Soul Inscription · Disciplined Duelist Focus
+		Flavor: "[c/B8A8C8:\"Unbroken water holds the reflection of the blade.\"]"
+		Description: "Accumulating [c/F5D078:{0}s] with Naught active without taking damage (pauses while inactive) grants Still Water: [c/F5D078:+{1}%] True Melee critical strike chance and [c/F5D078:+{2}%] critical strike damage."
+	}
+
+	AbyssGrip: {
+		Title: Grip of the Abyss
+		ShortTitle: Abyss Grip
+		CategoryTag: Tide Inscription · Debuff Vulnerability
+		Flavor: "[c/B8A8C8:\"Look long enough into the dark, and every old wound answers back.\"]"
+		Description: "Naught hits inflict Grip of the Abyss. Each unique debuff increases damage taken by [c/F5D078:+{0}%], up to [c/F5D078:+{1}%] at [c/F5D078:{2}] debuffs (subject to the vulnerability cap). Counts unique debuffs across all active boss segments."
+	}
+
+	BloodLotus: {
+		Title: Blood Lotus Transmission
+		ShortTitle: Blood Lotus
+		CategoryTag: Tide Inscription · Multi-Target Knot Bloom
+		Flavor: "[c/B8A8C8:\"What falls by the riverbank blooms again on the next shore.\"]"
+		Description: "When a marked enemy dies, its [c/FF5672:Crimson Knots] transfer to [c/F5D078:{0}] nearby enemies (preferring targets below [c/F5D078:{1}] stacks) and trigger a [c/F5D078:{2}]-tile Blood Lotus shockwave. The shockwave deals [c/F5D078:{3}%] plus [c/F5D078:{4}%] per [c/FF5672:Crimson Knot] as True Melee damage ([c/F5D078:{5}s] base global hit cooldown, scales with attack speed)."
+	}
+
+	ShadowMarionette: {
+		Title: Shadow Marionette Tethers
+		ShortTitle: Marionette
+		CategoryTag: Tide Inscription · Crowd Control & Tether Share
+		Flavor: "[c/B8A8C8:\"Red threads bind the shadows together; one cut reaches them all.\"]"
+		Description: "[c/C896FF:Shadow Clones] last indefinitely (up to [c/F5D078:{0}] active, pulsing every [c/F5D078:{1}s]) and tether up to [c/F5D078:{2}] enemies. Tethered targets share debuffs plus [c/F5D078:{3}%] True Melee damage per clone (up to [c/F5D078:{4}%], scaled by [c/F5D078:{5}%] on [c/FF5672:Ultimate] strikes), and shared hits slow non-boss targets horizontally by [c/F5D078:{6}%]."
+	}
+
+	WitheredRiver: {
+		Title: Scourge of the Withered River
+		ShortTitle: Withered River
+		CategoryTag: Tide Inscription · Debuff Attrition & Damage Reduction Bypass
+		Flavor: "[c/B8A8C8:\"The dry riverbed still carries the chill of what passed through it.\"]"
+		Description:
+			'''
+			Newly applied allied debuffs on bosses last [c/F5D078:{0}%] longer.
+			Naught hits inflict Withered River, proportionally bypassing [c/F5D078:{1}%] of enemy Damage Reduction (or piercing [c/F5D078:{1}%] of enemy defense on targets with no Damage Reduction).
+			'''
+	}
+
+	ShadowCrucible: {
+		Title: Shadow Crucible
+		ShortTitle: Shadow Crucible
+		CategoryTag: Tide Inscription · Damage-Over-Time Furnace & Cycle Detonation
+		Flavor: "[c/B8A8C8:\"Inside the dark furnace, lingering pain burns down to ash.\"]"
+		Description: "[c/C896FF:Shadow Clones] project a [c/F5D078:{0}]-tile aura that amplifies damage-over-time effects by [c/F5D078:{1}x] / [c/F5D078:{2}x] / [c/F5D078:{3}x] ([c/F5D078:{4}]–[c/F5D078:{5}] overlapping auras) and brands enemies with Shadow Crucible. When a clone cycle ends, the brand detonates for [c/F5D078:{6}%] of stored damage-over-time as True Melee damage ignoring 100% of defense (minimum [c/F5D078:{7}%] per other debuff up to [c/F5D078:{10}], capped at [c/F5D078:{8}%] Naught ability damage or [c/F5D078:{9}%] boss max HP)."
+	}
+
+	DepartedSiphon: {
+		Title: Siphon of the Departed
+		ShortTitle: Departed Siphon
+		CategoryTag: Tide Inscription · Knot Detonation Lifesteal
+		Flavor: "[c/B8A8C8:\"Even at the end of the road, a single drop of red can steady the hand.\"]"
+		Description: "Detonating [c/FF5672:Crimson Knots] during [c/FF5672:Ultimate] heals [c/F5D078:{0}%] max HP per knot (up to [c/F5D078:{1}%] per [c/FF5672:Ultimate]) and grants [c/F5D078:+{2}%] movement speed for [c/F5D078:{3}s] afterward."
+	}
+
+	ThunderCore: {
+		Title: Thunder Core
+		ShortTitle: Thunder Core
+		CategoryTag: Ruin Inscription · Post-Ultimate Surge & Thunderbolts
+		Flavor: "[c/B8A8C8:\"The storm arrives after the silence, splitting the dark along the blade.\"]"
+		Description: "After [c/FF5672:Ultimate] ends, gain [c/F5D078:+{0}%] True Melee damage for [c/F5D078:{1}s] and call down [c/F5D078:{2}] staggered guaranteed-crit thunderbolts every [c/F5D078:{3}s]. Each bolt strikes a [c/F5D078:{4}]-tile radius for [c/F5D078:{5}%] True Melee [c/FF5672:Ultimate] damage and inflicts [c/C896FF:Electrified] for [c/F5D078:{6}s] (granting up to [c/F5D078:+{7}] [c/FF5672:Slashed Dream] and [c/FF5672:Crimson Knot] total)."
+	}
+
+	KarmaSever: {
+		Title: Severance of Karma
+		ShortTitle: Karma Sever
+		CategoryTag: Ruin Inscription · Defense & Boss Damage Reduction Bypass
+		Flavor: "[c/B8A8C8:\"One draw cuts the debt loose. Nothing follows down that road.\"]"
+		Description:
+			'''
+			All [c/FF5672:Ultimate] strikes ignore [c/F5D078:{0}%] of enemy defense and proportionally bypass [c/F5D078:{1}%] of boss Damage Reduction (or pierce an extra [c/F5D078:+{1}%] defense on targets with no Damage Reduction; Eidolon VI swings apply [c/F5D078:{2}%] scaling for [c/F5D078:{3}%] bypass).
+			[c/FF5672:Stygian Resurge] deals [c/F5D078:+{4}%] bonus damage.
+			'''
+	}
+
+	VoidHorizon: {
+		Title: Rift of the Void Horizon
+		ShortTitle: Void Horizon
+		CategoryTag: Ruin Inscription · Dimensional Void Portals
+		Flavor: "[c/B8A8C8:\"The air tears like thin paper, and the hollow shore bleeds through.\"]"
+		Description: "[c/FF5672:Stygian Resurge] opens [c/F5D078:{0}s] [c/C896FF:Void Fissures] at active [c/C896FF:Shadow Clones] or at the target, pulling non-boss enemies within [c/F5D078:{1}] tiles, slowing them by [c/F5D078:{2}%] inside a [c/F5D078:{3}]-tile core, and dealing [c/F5D078:{4}%] True Melee damage every [c/F5D078:{5}s].{6}"
+		FallbackDrift: " The fallback [c/C896FF:Void] portal drifts toward bosses at [c/F5D078:{0}] tiles/s."
+	}
+
+	BladesongRain: {
+		Title: Bladesong of the Endless Rain
+		ShortTitle: Bladesong Rain
+		CategoryTag: Ruin Inscription · Rapid Cleave & Blossom Needles
+		Flavor: "[c/B8A8C8:\"The rain keeps falling in the dark; every drop finds where it belongs.\"]"
+		Description: "[c/FF5672:Rainblades] execute [c/F5D078:{0}%] faster. Each [c/FF5672:Crimson Knot] detonated by [c/FF5672:Rainblades] launches [c/F5D078:{1}] homing Blood Blossom Needle (up to [c/F5D078:{2}] active) that pierces infinitely, prioritizes other enemies, and deals [c/F5D078:{3}%] True Melee damage ([c/F5D078:{4}s] flight, up to [c/F5D078:{5}] hits per enemy with a [c/F5D078:{6}s] base hit cooldown, scaling with attack speed)."
+	}
+
+	SynchronizedExecution: {
+		Title: Synchronized Execution
+		ShortTitle: Sync Execution
+		CategoryTag: Ruin Inscription · Clones Awaken in Time-Freeze
+		Flavor: "[c/B8A8C8:\"Every shadow wakes at once, and the sky closes in a single flash.\"]"
+		Description: "[c/C896FF:Shadow Clones] pause their duration during [c/FF5672:Ultimate], mirror [c/FF5672:Rainblades] at [c/F5D078:{0}%] damage, and converge in a [c/F5D078:{1}%] guaranteed-crit cross-slash before fading (full damage for up to [c/F5D078:{2}] clones, with diminishing returns capped at [c/F5D078:{3}] effective clones)."
+	}
+
+	EmancipatorWill: {
+		Title: Emancipator's Severed Will
+		ShortTitle: Severed Will
+		CategoryTag: Ruin Inscription · Knot Refund & Post-Ultimate Crit
+		Flavor: "[c/B8A8C8:\"She walks on alone. Even in ruin, the blade stays raised.\"]"
+		Description:
+			'''
+			Refunds [c/F5D078:{0}] [c/FF5672:Slashed Dream] for every [c/F5D078:{1}] [c/FF5672:Crimson Knots] detonated during [c/FF5672:Ultimate] (up to [c/F5D078:+{2}] [c/FF5672:Slashed Dream], with excess stored as [c/FF5672:Overflow Dream]).
+			Grants [c/F5D078:+{3}%] True Melee critical strike chance for [c/F5D078:{4}s] after regaining control.
+			'''
+	}
 }

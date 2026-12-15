@@ -17,7 +17,6 @@ public class EmancipatorWillBuff : ModBuff
     public override void ModifyBuffText(ref string buffName, ref string tip, ref int rare)
     {
         int critBonus = (int)MathF.Round(WeepBalance.Active.EmancipatorCritBonus);
-        tip =
-            $"Post-Ultimate surge grants +{critBonus}% True Melee Crit Chance to Naught and its echoes.";
+        tip = Description.Format(critBonus);
     }
 }

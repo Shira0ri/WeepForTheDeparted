@@ -3,14 +3,17 @@ using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
+using WeepForTheDeparted.Common.UI;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Content.Items.Weapons;
@@ -186,65 +189,82 @@ public class Naught : ModItem
     public override void ModifyTooltips(List<TooltipLine> tooltips)
     {
         ArgumentNullException.ThrowIfNull(tooltips);
+        const string prefix = "Mods.WeepForTheDeparted.Items.Naught.";
+        NaughtBalanceProfile b = WeepBalance.Active;
+        bool shiftHeld =
+            Main.keyState.IsKeyDown(Keys.LeftShift) || Main.keyState.IsKeyDown(Keys.RightShift);
+
         int effectiveBase = NihilityProgression.GetScaledBaseDamage();
-        int startingBase = WeepBalance.Active.BaseSwordDamage;
-        int bonusDmg = Math.Max(0, effectiveBase - startingBase);
-        int bonusCrit = NihilityProgression.GetScaledBonusCrit();
-        string stage = NihilityProgression.ProgressionStageName;
-        string modeLabel = WeepCompatibility.IsCalamityBalanceActive ? "Calamity" : "Vanilla";
+        int bonusDmg = Math.Max(0, effectiveBase - b.BaseSwordDamage);
+        string domainKey = AcheronChrysosRegistration.ResolveKey(
+            ChrysosKeybindSystem.SkillKeybind,
+            "C"
+        );
+        string ultKey = AcheronChrysosRegistration.ResolveKey(ChrysosKeybindSystem.UltKeybind, "V");
 
-        var loreLine = new TooltipLine(
-            Mod,
-            "AcheronLore",
-            "\"I weep for the departed, like rain to water, tears fall to earth...\"\n"
-                + "Acheron's blade, cleaving through the boundary between reality and the boundless void."
-        )
-        {
-            OverrideColor = new Color(200, 180, 210),
-        };
-        tooltips.Add(loreLine);
+        tooltips.Add(new TooltipLine(Mod, "AcheronLore", Language.GetTextValue(prefix + "Flavor")));
+        tooltips.Add(
+            new TooltipLine(Mod, "ComboDescription", FormatMechanicsTooltip(prefix, b, shiftHeld))
+        );
+        tooltips.Add(
+            new TooltipLine(
+                Mod,
+                "NihilityLedgerHint",
+                Language.GetTextValue(
+                    prefix + "Controls",
+                    domainKey,
+                    AcheronCharmsCatalog.FormatSeconds(b.DomainHoldDurationTicks),
+                    AcheronCharmsCatalog.ToPercent(b.DomainDrShredFraction),
+                    AcheronCharmsCatalog.ToPercent(b.DomainDefenseShredFraction),
+                    AcheronCharmsCatalog.FormatSeconds(b.DomainCooldownTicks),
+                    ultKey,
+                    NaughtPlayer.MaxSlashedDream
+                )
+            )
+        );
+        tooltips.Add(
+            new TooltipLine(
+                Mod,
+                "ProgressionScaling",
+                Language.GetTextValue(
+                    prefix + "Scaling",
+                    WeepCompatibility.IsCalamityBalanceActive ? "Calamity" : "Vanilla",
+                    NihilityProgression.ProgressionStageName,
+                    effectiveBase,
+                    bonusDmg,
+                    NihilityProgression.GetScaledBonusCrit()
+                )
+            )
+        );
 
-        var comboLine = new TooltipLine(
-            Mod,
-            "ComboDescription",
-            "[Left-Click]: 4-Beat Flowing Odachi Sequence\n"
-                + "  1. Horizontal Draw Cut\n"
-                + "  2. Downward Cross-Slash\n"
-                + "  3. Rising Reverse Sweep\n"
-                + "  4. Overhead Helm Splitter (Finisher Cleave)\n"
-                + "[Right-Click]: Flash Step Dash (3 Charges)\n"
-                + "  Slices enemies along your path (0.75x/1.00x/1.35x) and leaves Shadow Clones.\n"
-                + "  2s after spending all 3 charges or the 5.25s recast window, clones chain 1/2/3 converging cuts (30%)\n"
-                + "  into an Octobolt Cross-Rift detonation (70% primary, 50% Blast AoE)."
-        )
-        {
-            OverrideColor = new Color(185, 125, 255),
-        };
-        tooltips.Add(comboLine);
-
-        var scalingLine = new TooltipLine(
-            Mod,
-            "ProgressionScaling",
-            $"[Balance Profile: {modeLabel} | Stage: {stage}]\n"
-                + $"[Effective Base Damage: {effectiveBase} (+{bonusDmg}) | Bonus Crit: +{bonusCrit}%]"
-        )
-        {
-            OverrideColor = new Color(245, 75, 145),
-        };
-        tooltips.Add(scalingLine);
-
-        var ledgerLine = new TooltipLine(
-            Mod,
-            "NihilityLedgerHint",
-            "[Special Controls]:\n"
-                + "  [C]: Unleash Nihility Domain (9s field · 12% Void Echo on close · 18s CD)\n"
-                + "  [V]: Unleash Slashed Dream Cries in Red (When 9/9; Partial Domain outside [C])"
-        )
-        {
-            OverrideColor = new Color(255, 140, 160),
-        };
-        tooltips.Add(ledgerLine);
+        if (!shiftHeld)
+            tooltips.Add(
+                new TooltipLine(Mod, "ShiftHint", Language.GetTextValue(prefix + "ShiftHint"))
+            );
     }
+
+    private static string FormatMechanicsTooltip(
+        string prefix,
+        NaughtBalanceProfile b,
+        bool shiftHeld
+    ) =>
+        shiftHeld
+            ? Language.GetTextValue(
+                prefix + "ExpandedMechanics",
+                b.DashMaxCharges,
+                AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[0]),
+                AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[1]),
+                AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[2]),
+                AcheronCharmsCatalog.ToPercent(
+                    b.DashSlashDamageMults[b.DashSlashDamageMults.Length - 1]
+                ),
+                AcheronCharmsCatalog.FormatSeconds(b.CloneExpiryDelayTicks),
+                AcheronCharmsCatalog.FormatSeconds(b.DashRecastWindowTicks),
+                30,
+                70,
+                AcheronCharmsCatalog.ToPercent(b.OctoboltRiftSplashRatio)
+            )
+            : Language.GetTextValue(prefix + "CompactMechanics", b.DashMaxCharges);
 
     public override void AddRecipes()
     {

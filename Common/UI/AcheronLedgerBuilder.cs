@@ -6,18 +6,19 @@ using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.UI.NihilityLedger;
 using WeepForTheDeparted.Content.Items.Accessories;
 using WeepForTheDeparted.Content.Items.Weapons;
-using RT = ChrysosLib.UI.ChrysosLedgerRichText;
 
 namespace WeepForTheDeparted.Common.UI;
 
 internal static partial class AcheronLedgerBuilder
 {
+    private const string LedgerPrefix = "Mods.WeepForTheDeparted.NihilityLedger.";
     private static Item? _previewWeapon;
 
     public static void Unload() => _previewWeapon = null;
@@ -27,16 +28,18 @@ internal static partial class AcheronLedgerBuilder
         return new ChrysosLedgerDescriptor
         {
             HeirKey = NihilityProgression.AcheronHeirKey,
-            DisplayName = "Acheron",
-            Epithet = "Self-Annihilator · Emanator of Nihility",
-            RoleTag = "Nihility · True Melee",
+            DisplayName = Language.GetTextValue(LedgerPrefix + "Header.DisplayName"),
+            Epithet = Language.GetTextValue(LedgerPrefix + "Header.Epithet"),
+            RoleTag = Language.GetTextValue(LedgerPrefix + "Header.RoleTag"),
             WeaponItemType = ModContent.ItemType<Naught>(),
             Palette = new ChrysosLedgerPalette(
                 NihilityLedgerTheme.AcheronScarlet,
                 NihilityLedgerTheme.NihilityViolet,
                 NihilityLedgerTheme.DarkShadow
             ),
-            WeaponAcquisitionText = "10 Iron/Lead Bar + 5 Fallen Star + 15 Wood @ Anvil",
+            WeaponAcquisitionText = Language.GetTextValue(
+                LedgerPrefix + "Header.WeaponAcquisition"
+            ),
             GetEmblemTexture = getEmblemTexture,
             CustomStats = BuildCustomStats(),
             LightCone = BuildLightConeInfo(),
@@ -79,111 +82,130 @@ internal static partial class AcheronLedgerBuilder
         return new ChrysosLedgerLightConeInfo
         {
             AccessoryItemType = ModContent.ItemType<AlongThePassingShore>(),
-            Name = "Along the Passing Shore",
-            Subtitle = "Signature Light Cone · Accessory (Pre-HM / Hardmode / Post-ML)",
-            AcquisitionText = "10 Silk + 5 Fallen Star + 8 Iron/Lead Bar + 1 Ruby @ Anvil",
+            Name = Language.GetTextValue(LedgerPrefix + "LightCone.Name"),
+            Subtitle = Language.GetTextValue(LedgerPrefix + "LightCone.Subtitle"),
+            AcquisitionText = Language.GetTextValue(LedgerPrefix + "LightCone.Acquisition"),
             GetCardArt = () => cardArt?.Value,
             IsEquipped = static p => p.GetModPlayer<AcheronLightConePlayer>().Equipped,
-            GetPassiveDescription = static _ =>
-            {
-                int tier = WeepLightConeTuning.CurrentTierIndex;
-                string meleeDmg = RT.Num(
-                    $"+{MathF.Round(WeepLightConeTuning.PassiveMeleeDamageBonus[tier] * 100f).ToString("0", CultureInfo.InvariantCulture)}%"
-                );
-                string critChance = RT.Num(
-                    $"+{WeepLightConeTuning.PassiveCritChanceBonus[tier].ToString("0", CultureInfo.InvariantCulture)}%"
-                );
-                string maxDmg = RT.Num(
-                    $"+{MathF.Round(WeepLightConeTuning.MaxFizzleFinalDamageBonus[tier] * 100f).ToString("0", CultureInfo.InvariantCulture)}%"
-                );
-                string dur = RT.Num(
-                    $"{(WeepLightConeTuning.FizzleDurationTicks / 60f).ToString("0", CultureInfo.InvariantCulture)}s"
-                );
-                string cap = RT.Num(
-                    WeepLightConeTuning.FizzleDebuffCap.ToString(CultureInfo.InvariantCulture)
-                );
-
-                return $"{RT.Keyword("Passive Stats:")} Grants {meleeDmg} Melee DMG and {critChance} Melee Crit Chance.\n\n"
-                    + $"{RT.Keyword("Mirage Fizzle:")} Close-range Melee Critical Hits inside your weapon-size sweet spot inflict {RT.Keyword("Mirage Fizzle")} for {dur}.\n\n"
-                    + $"{RT.Keyword("Steerer:")} Deal up to {maxDmg} Final Melee DMG to targets afflicted with {RT.Keyword("Mirage Fizzle")}, scaling multiplicatively with distinct debuffs on the target (up to {cap}) and edge-to-edge proximity (100% inside sweet spot, decaying linearly to 0% at 2x sweet spot).";
-            },
-            GetLiveCondition = static p =>
-            {
-                AcheronLightConePlayer lc = p.GetModPlayer<AcheronLightConePlayer>();
-                float scale = AcheronLightConePlayer.ComputeWeaponScale(p);
-                float sweetSpot = AcheronLightConePlayer.ComputeSweetSpotRadiusPx(
-                    WeepLightConeTuning.GetBaseSweetSpotRadiusPx(),
-                    scale
-                );
-                float outer = sweetSpot * WeepLightConeTuning.OuterFalloffMultiplier;
-                string status = lc.Equipped ? "Steerer Active" : "Not Equipped";
-                return (
-                    $"{status} · Sweet Spot {MathF.Round(sweetSpot).ToString("0", CultureInfo.InvariantCulture)}px ({scale.ToString("0.00", CultureInfo.InvariantCulture)}x size, falloff {MathF.Round(outer).ToString("0", CultureInfo.InvariantCulture)}px)",
-                    lc.Equipped
-                );
-            },
+            GetPassiveDescription = FormatLightConeDescription,
+            GetLiveCondition = FormatLightConeLiveCondition,
         };
     }
 
-    private static ChrysosLedgerStatLine[] BuildCustomStats()
+    private static string FormatLightConeDescription(Player _)
     {
-        return new ChrysosLedgerStatLine[]
-        {
-            new()
-            {
-                Label = "Scaled Base Damage",
-                GetValue = static _ => $"{NihilityProgression.GetScaledBaseDamage()}",
-                AccentColor = NihilityLedgerTheme.LacquerGold,
-            },
-            new()
-            {
-                Label = "Live Naught Damage",
-                GetValue = static p => $"{p.GetWeaponDamage(GetDisplayNaughtItem(p))}",
-                AccentColor = Color.White,
-            },
-            new()
-            {
-                Label = "True Melee Crit Chance",
-                GetValue = static p =>
-                    $"{p.GetWeaponCrit(GetDisplayNaughtItem(p))}% (+{NihilityProgression.GetScaledBonusCrit()}% Stage)",
-                AccentColor = new Color(124, 232, 255),
-            },
-            new()
-            {
-                Label = "Slashed Dream",
-                GetValue = static p =>
-                {
-                    NaughtPlayer mp = p.GetModPlayer<NaughtPlayer>();
-                    return $"{mp.SlashedDream} / {NaughtPlayer.MaxSlashedDream}";
-                },
-                AccentColor = NihilityLedgerTheme.AcheronScarlet,
-            },
-            new()
-            {
-                Label = "Overflow Dream Cap",
-                GetValue = static p =>
-                {
-                    NaughtPlayer mp = p.GetModPlayer<NaughtPlayer>();
-                    return $"{mp.OverflowDream} / {NaughtPlayer.CurrentMaxOverflowDream}";
-                },
-                AccentColor = NihilityLedgerTheme.VioletGlow,
-            },
-            new()
-            {
-                Label = "Balance Profile",
-                GetValue = static _ =>
-                    WeepCompatibility.IsCalamityBalanceActive ? "Calamity" : "Vanilla",
-                AccentColor = new Color(180, 210, 255),
-            },
-            new()
-            {
-                Label = "Active Inscriptions",
-                GetValue = static p =>
+        int tier = WeepLightConeTuning.CurrentTierIndex;
+        string meleeDmg = MathF
+            .Round(WeepLightConeTuning.PassiveMeleeDamageBonus[tier] * 100f)
+            .ToString("0", CultureInfo.InvariantCulture);
+        string critChance = WeepLightConeTuning
+            .PassiveCritChanceBonus[tier]
+            .ToString("0", CultureInfo.InvariantCulture);
+        string dur = (WeepLightConeTuning.FizzleDurationTicks / 60f).ToString(
+            "0",
+            CultureInfo.InvariantCulture
+        );
+        string maxDmg = MathF
+            .Round(WeepLightConeTuning.MaxFizzleFinalDamageBonus[tier] * 100f)
+            .ToString("0", CultureInfo.InvariantCulture);
+        string falloffMult = WeepLightConeTuning.OuterFalloffMultiplier.ToString(
+            "0.##",
+            CultureInfo.InvariantCulture
+        );
+
+        return Language.GetTextValue(
+            LedgerPrefix + "LightCone.Description",
+            meleeDmg,
+            critChance,
+            dur,
+            maxDmg,
+            WeepLightConeTuning.FizzleDebuffCap,
+            falloffMult
+        );
+    }
+
+    private static (string Text, bool ConditionMet)? FormatLightConeLiveCondition(Player p)
+    {
+        AcheronLightConePlayer lc = p.GetModPlayer<AcheronLightConePlayer>();
+        float scale = AcheronLightConePlayer.ComputeWeaponScale(p);
+        float sweetSpot = AcheronLightConePlayer.ComputeSweetSpotRadiusPx(
+            WeepLightConeTuning.GetBaseSweetSpotRadiusPx(),
+            scale
+        );
+        float outer = sweetSpot * WeepLightConeTuning.OuterFalloffMultiplier;
+        string status = Language.GetTextValue(
+            LedgerPrefix + (lc.Equipped ? "LightCone.StatusEquipped" : "LightCone.StatusUnequipped")
+        );
+        return (
+            Language.GetTextValue(
+                LedgerPrefix + "LightCone.LiveCondition",
+                status,
+                MathF.Round(sweetSpot).ToString("0", CultureInfo.InvariantCulture),
+                scale.ToString("0.00", CultureInfo.InvariantCulture),
+                MathF.Round(outer).ToString("0", CultureInfo.InvariantCulture)
+            ),
+            lc.Equipped
+        );
+    }
+
+    private static ChrysosLedgerStatLine[] BuildCustomStats() =>
+        [
+            Stat(
+                "Stats.ScaledBaseDamage",
+                static _ => $"{NihilityProgression.GetScaledBaseDamage()}",
+                NihilityLedgerTheme.LacquerGold
+            ),
+            Stat(
+                "Stats.LiveNaughtDamage",
+                static p => $"{p.GetWeaponDamage(GetDisplayNaughtItem(p))}",
+                Color.White
+            ),
+            Stat(
+                "Stats.TrueMeleeCritChance",
+                static p =>
+                    Language.GetTextValue(
+                        LedgerPrefix + "Stats.TrueMeleeCritFormat",
+                        p.GetWeaponCrit(GetDisplayNaughtItem(p)),
+                        NihilityProgression.GetScaledBonusCrit()
+                    ),
+                new Color(124, 232, 255)
+            ),
+            Stat(
+                "Stats.SlashedDream",
+                static p =>
+                    $"{p.GetModPlayer<NaughtPlayer>().SlashedDream} / {NaughtPlayer.MaxSlashedDream}",
+                NihilityLedgerTheme.AcheronScarlet
+            ),
+            Stat(
+                "Stats.OverflowDreamCap",
+                static p =>
+                    $"{p.GetModPlayer<NaughtPlayer>().OverflowDream} / {NaughtPlayer.CurrentMaxOverflowDream}",
+                NihilityLedgerTheme.VioletGlow
+            ),
+            Stat(
+                "Stats.BalanceProfile",
+                static _ => WeepCompatibility.IsCalamityBalanceActive ? "Calamity" : "Vanilla",
+                new Color(180, 210, 255)
+            ),
+            Stat(
+                "Stats.ActiveInscriptions",
+                static p =>
                     AcheronChrysosRegistration.FormatEquippedSummary(
                         p.GetModPlayer<NaughtPlayer>()
                     ),
-                AccentColor = new Color(255, 196, 150),
-            },
+                new Color(255, 196, 150)
+            ),
+        ];
+
+    private static ChrysosLedgerStatLine Stat(
+        string key,
+        Func<Player, string> getValue,
+        Color accentColor
+    ) =>
+        new()
+        {
+            Label = Language.GetTextValue(LedgerPrefix + key),
+            GetValue = getValue,
+            AccentColor = accentColor,
         };
-    }
 }
