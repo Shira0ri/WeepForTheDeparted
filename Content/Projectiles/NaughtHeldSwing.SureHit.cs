@@ -117,10 +117,6 @@ public partial class NaughtHeldSwing
         if (NaughtPlayer.HasEidolonHorizon)
             return true;
 
-        float maxReach = WeepBalance.SureHitConeReachPx;
-        if (distSq > maxReach * maxReach)
-            return false;
-
         if (distSq <= 0.0001f)
             return true;
 
