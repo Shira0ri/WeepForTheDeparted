@@ -288,11 +288,7 @@ internal static partial class AcheronLedgerBuilder
                 UnlockBossName = "Moon Lord",
                 IsUnlocked = static () => NihilityProgression.IsEidolonUnlocked(6),
                 GetDescription = static _ =>
-                    Language.GetTextValue(
-                        LedgerPrefix + "Eidolons.EX.Description",
-                        15,
-                        AcheronCharmsCatalog.ToPercent(WeepBalance.Active.ExWaveDamageMult)
-                    ),
+                    Language.GetTextValue(LedgerPrefix + "Eidolons.EX.Description", 15),
             },
         ];
 
