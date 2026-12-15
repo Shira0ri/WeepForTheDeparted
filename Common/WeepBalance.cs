@@ -139,10 +139,10 @@ public static class WeepBalance
         OctoboltRiftLingerDamageRatio = 0.08f,
         OctoboltRiftLingerIntervalTicks = 15,
         OctoboltRiftRadiiPx = ImmutableArray.Create(135f, 175f, 225f),
-        RainbladeBaseMult = 5.10f,
-        RainbladeKnotMult = 1.50f,
-        ResurgeBaseMult = 16.00f,
-        ResurgeKnotMult = 1.30f,
+        RainbladeBaseMult = 7.65f,
+        RainbladeKnotMult = 2.25f,
+        ResurgeBaseMult = 24.00f,
+        ResurgeKnotMult = 1.95f,
 
         // Soul Charms
         RedOniOpenerFloor = 3,
@@ -207,10 +207,10 @@ public static class WeepBalance
         // Eidolons
         E1CritBonus = 4f,
         E2PassiveDreamIntervalTicks = 1200,
-        E3RainbladeBaseMult = 5.50f,
-        E3RainbladeKnotMult = 1.65f,
-        E5ResurgeBaseMult = 17.00f,
-        E5ResurgeKnotMult = 1.45f,
+        E3RainbladeBaseMult = 8.25f,
+        E3RainbladeKnotMult = 2.48f,
+        E5ResurgeBaseMult = 25.50f,
+        E5ResurgeKnotMult = 2.18f,
         ExWaveDamageMult = 0.40f,
     };
 
@@ -257,10 +257,10 @@ public static class WeepBalance
         OctoboltRiftLingerDamageRatio = 0.08f,
         OctoboltRiftLingerIntervalTicks = 15,
         OctoboltRiftRadiiPx = ImmutableArray.Create(150f, 195f, 250f),
-        RainbladeBaseMult = 5.10f,
-        RainbladeKnotMult = 1.50f,
-        ResurgeBaseMult = 16.00f,
-        ResurgeKnotMult = 1.30f,
+        RainbladeBaseMult = 7.65f,
+        RainbladeKnotMult = 2.25f,
+        ResurgeBaseMult = 24.00f,
+        ResurgeKnotMult = 1.95f,
 
         // Soul Charms
         RedOniOpenerFloor = 4,
@@ -325,10 +325,10 @@ public static class WeepBalance
         // Eidolons
         E1CritBonus = 5f,
         E2PassiveDreamIntervalTicks = 1080,
-        E3RainbladeBaseMult = 5.50f,
-        E3RainbladeKnotMult = 1.65f,
-        E5ResurgeBaseMult = 17.00f,
-        E5ResurgeKnotMult = 1.45f,
+        E3RainbladeBaseMult = 8.25f,
+        E3RainbladeKnotMult = 2.48f,
+        E5ResurgeBaseMult = 25.50f,
+        E5ResurgeKnotMult = 2.18f,
         ExWaveDamageMult = 0.50f,
     };
 
