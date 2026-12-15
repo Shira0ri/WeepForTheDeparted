@@ -40,7 +40,9 @@ public sealed class NaughtBalanceProfile
     public float MultiplayerLiveUltMult { get; init; }
     public float MultiplayerBladeUltWeight { get; init; }
     public float BladeE6UltScale { get; init; }
+    public int SelfDebuffGlobalCooldownTicks { get; init; }
     public int SelfDebuffCooldownTicks { get; init; }
+    public int AlliedDebuffGlobalCooldownTicks { get; init; }
     public int AlliedDebuffCooldownTicks { get; init; }
     public float CycleSlashDamageMult { get; init; }
     public float E5CycleSlashDamageMult { get; init; }

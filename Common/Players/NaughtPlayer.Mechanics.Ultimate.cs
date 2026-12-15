@@ -125,18 +125,30 @@ public partial class NaughtPlayer : ModPlayer
     internal bool TryAwardDebuffDream(NaughtPlayer inflictor, int debuffType, ulong applicationTick)
     {
         bool isSelf = ReferenceEquals(inflictor, this);
+        int globalCooldown = isSelf
+            ? SelfDebuffGlobalCooldownTicks
+            : AlliedDebuffGlobalCooldownTicks;
+        ref ulong globalReadyAt = ref isSelf
+            ? ref selfDebuffGlobalReadyAt
+            : ref alliedDebuffGlobalReadyAt;
+
         int defaultCooldown = isSelf ? SelfDebuffCooldownTicks : AlliedDebuffCooldownTicks;
         int cooldown = AttributedNpcDebuffSystem.IsBalefireBind(debuffType)
             ? BalefireBindCooldownTicks
             : defaultCooldown;
         Dictionary<int, ulong> pool = isSelf ? selfDebuffCooldowns : alliedDebuffCooldowns;
 
-        if (
-            !ChrysosDebug.NoPassiveCooldowns
-            && pool.TryGetValue(debuffType, out ulong readyAt)
-            && applicationTick < readyAt
-        )
-            return false;
+        if (!ChrysosDebug.NoPassiveCooldowns)
+        {
+            if (applicationTick < globalReadyAt)
+                return false;
+            if (pool.TryGetValue(debuffType, out ulong readyAt) && applicationTick < readyAt)
+                return false;
+        }
+
+        int effectiveGlobalCooldown = ChrysosDebug.PassiveCooldown(globalCooldown);
+        globalReadyAt =
+            effectiveGlobalCooldown > 0 ? applicationTick + (uint)effectiveGlobalCooldown : 0;
 
         int effectiveCooldown = ChrysosDebug.PassiveCooldown(cooldown);
         if (effectiveCooldown > 0)

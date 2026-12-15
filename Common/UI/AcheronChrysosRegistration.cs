@@ -253,7 +253,9 @@ public class AcheronChrysosRegistration : ModSystem
         sb.Append(
             Language.GetTextValue(
                 HudLocalizationPrefix + "DebuffCharge",
+                NaughtPlayer.SelfDebuffGlobalCooldownTicks / 60f,
                 NaughtPlayer.SelfDebuffCooldownTicks / 60f,
+                NaughtPlayer.AlliedDebuffGlobalCooldownTicks / 60f,
                 NaughtPlayer.AlliedDebuffCooldownTicks / 60f,
                 NaughtPlayer.BalefireBindCooldownTicks / 60f
             )

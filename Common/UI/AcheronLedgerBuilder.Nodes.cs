@@ -91,14 +91,20 @@ internal static partial class AcheronLedgerBuilder
             RelatedEidolons = new[] { "E1", "E2" },
             GetDescription = static _ =>
             {
+                string selfGlobal = AcheronCharmsCatalog.FormatSeconds(
+                    NaughtPlayer.SelfDebuffGlobalCooldownTicks
+                );
                 string selfCd = AcheronCharmsCatalog.FormatSeconds(
                     NaughtPlayer.SelfDebuffCooldownTicks
+                );
+                string allyGlobal = AcheronCharmsCatalog.FormatSeconds(
+                    NaughtPlayer.AlliedDebuffGlobalCooldownTicks
                 );
                 string allyCd = AcheronCharmsCatalog.FormatSeconds(
                     NaughtPlayer.AlliedDebuffCooldownTicks
                 );
                 return $"Inflicting debuffs while {RT.Keyword("Naught")} is active (including while stowed) harvests {RT.Keyword("Slashed Dream")} and brands enemies with {RT.Keyword("Crimson Knot")} (max {RT.Num("9")} stacks).\n\n"
-                    + $"Per-debuff ICD: {RT.Num($"{selfCd}s")} self / {RT.Num($"{allyCd}s")} shared allies. Excess Slashed Dream beyond {RT.Num("9")} stores into {RT.Keyword("Overflow Dream")} (cap {RT.Num("3")}, or {RT.Num("5")} at E5).";
+                    + $"Debuff ICD: {RT.Num($"{selfGlobal}s")} global / {RT.Num($"{selfCd}s")} per debuff self; {RT.Num($"{allyGlobal}s")} global / {RT.Num($"{allyCd}s")} per debuff allies. Excess Slashed Dream beyond {RT.Num("9")} stores into {RT.Keyword("Overflow Dream")} (cap {RT.Num("3")}, or {RT.Num("5")} at E5).";
             },
             GetLiveStatus = static p =>
             {

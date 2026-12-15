@@ -193,7 +193,13 @@ public partial class NaughtPlayer : ModPlayer
 
     private readonly Dictionary<int, ulong> selfDebuffCooldowns = new();
     private readonly Dictionary<int, ulong> alliedDebuffCooldowns = new();
+    private ulong selfDebuffGlobalReadyAt;
+    private ulong alliedDebuffGlobalReadyAt;
+    public static int SelfDebuffGlobalCooldownTicks =>
+        WeepBalance.Active.SelfDebuffGlobalCooldownTicks;
     public static int SelfDebuffCooldownTicks => WeepBalance.Active.SelfDebuffCooldownTicks;
+    public static int AlliedDebuffGlobalCooldownTicks =>
+        WeepBalance.Active.AlliedDebuffGlobalCooldownTicks;
     public static int AlliedDebuffCooldownTicks => WeepBalance.Active.AlliedDebuffCooldownTicks;
     public const int BalefireBindCooldownTicks = 540;
     internal uint DebuffSession { get; private set; }

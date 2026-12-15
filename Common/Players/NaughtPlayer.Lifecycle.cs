@@ -31,6 +31,8 @@ public partial class NaughtPlayer : ModPlayer
         ThunderCoreBuffTimer = 0;
         selfDebuffCooldowns.Clear();
         alliedDebuffCooldowns.Clear();
+        selfDebuffGlobalReadyAt = 0;
+        alliedDebuffGlobalReadyAt = 0;
         redOniBossEncounterTriggered = false;
         noBossAliveTicks = 0;
         marionetteCycleTimer = 0;

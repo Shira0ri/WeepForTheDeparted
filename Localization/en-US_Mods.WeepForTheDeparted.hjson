@@ -124,7 +124,7 @@ AcheronHud: {
 	DebuffCharge:
 		'''
 		Keep Naught active (held or stowed) to charge from debuffs or clone cycles.
-		Debuff ICD per type: {0:0.00}s self / {1:0.00}s shared allies ({2:0.00}s for Balefire Bind).
+		Debuff ICD: {0:0.##}s global / {1:0.##}s per type self; {2:0.##}s global / {3:0.##}s per type allies ({4:0.##}s Balefire Bind).
 		'''
 	PrimedHint: Press [V] to cast Slashed Dream Cries in Red inside [C] Nihility Domain.
 	RecastStatus: "[RECAST COOLDOWN: {0:0.0}s]"
