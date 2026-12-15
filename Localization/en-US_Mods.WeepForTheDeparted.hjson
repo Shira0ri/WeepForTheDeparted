@@ -81,7 +81,7 @@ Buffs: {
 
 	StillWaterFocusBuff: {
 		DisplayName: Still Water
-		Description: Unbroken poise sharpens Naught's edge (+4% True Melee Crit Chance and +6% Vanilla / +8% Calamity Crit Damage).
+		Description: Unbroken poise sharpens Naught's edge (+4% True Melee Crit Chance and +6% Vanilla / +7% Calamity Crit Damage).
 	}
 
 	AbyssGripDebuff: {
@@ -91,7 +91,7 @@ Buffs: {
 
 	WitheredRiverDebuff: {
 		DisplayName: Withered River
-		Description: Corrosion of the dried Lethe bypasses enemy Damage Reduction proportionally (6% DR bypass, or 6% enemy defense pierce on 0% DR targets).
+		Description: Corrosion of the dried Lethe bypasses enemy Damage Reduction proportionally (10% DR bypass, or 10% enemy defense pierce on 0% DR targets).
 	}
 
 	ShadowCrucibleDebuff: {
@@ -106,7 +106,7 @@ Buffs: {
 
 	EmancipatorWillBuff: {
 		DisplayName: Severed Will
-		Description: Post-Ultimate surge grants bonus True Melee Crit Chance (+6% Vanilla / +8% Calamity) to Naught and its echoes.
+		Description: Post-Ultimate surge grants bonus True Melee Crit Chance (+5% Vanilla / +6% Calamity) to Naught and its echoes.
 	}
 
 	NihilityDomainDebuff: {
