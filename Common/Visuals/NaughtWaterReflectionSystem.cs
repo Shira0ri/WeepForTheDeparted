@@ -1,3 +1,4 @@
+using System.Threading;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -65,10 +66,15 @@ public sealed partial class NaughtWaterReflectionSystem : ModSystem
     private static void ReleaseSource()
     {
         _captured = false;
-        RenderTarget2D? target = _source;
-        _source = null;
-        if (target != null)
-            Main.QueueMainThreadAction(target.Dispose);
+        RenderTarget2D? target = Interlocked.Exchange(ref _source, null);
+        if (Main.dedServ || target is null || target.IsDisposed)
+            return;
+
+        Main.QueueMainThreadAction(() =>
+        {
+            if (!target.IsDisposed)
+                target.Dispose();
+        });
     }
 
     private static bool IsDomainReflectionActive =>

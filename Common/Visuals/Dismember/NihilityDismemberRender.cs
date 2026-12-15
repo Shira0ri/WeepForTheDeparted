@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Threading;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -22,9 +23,9 @@ public static partial class NihilityDismemberRender
 
     internal static void ResetSession()
     {
-        screenBackup?.Dispose();
-        screenBackup = null;
+        RenderTarget2D? backup = Interlocked.Exchange(ref screenBackup, null);
         staleKeys.Clear();
+        NihilityDismember.ReleaseTarget(backup);
     }
 
     internal static void CapturePendingActors(SpriteBatch sb, GraphicsDevice gd)
@@ -200,8 +201,7 @@ public static partial class NihilityDismemberRender
         {
             actor.SnapshotWidth = 0;
             actor.SnapshotHeight = 0;
-            if (NihilityDismember.Targets.Remove(actor.TargetKey, out RenderTarget2D? broken))
-                broken.Dispose();
+            NihilityDismember.RemoveAndReleaseTarget(actor.TargetKey);
         }
     }
 
@@ -239,8 +239,7 @@ public static partial class NihilityDismemberRender
 
         for (int i = 0; i < staleKeys.Count; i++)
         {
-            if (NihilityDismember.Targets.Remove(staleKeys[i], out RenderTarget2D? rt))
-                rt.Dispose();
+            NihilityDismember.RemoveAndReleaseTarget(staleKeys[i]);
         }
         staleKeys.Clear();
     }

@@ -1,28 +1,43 @@
 using System;
 using Microsoft.Xna.Framework.Graphics;
+using Terraria;
 
 namespace WeepForTheDeparted.Common.Visuals.Dismember;
 
 public partial class NihilityDismember
 {
-    internal static void ReleaseTarget(RenderTarget2D rt)
+    internal static void ReleaseTarget(RenderTarget2D? rt)
     {
-        if (rt != null && !rt.IsDisposed)
-            rt.Dispose();
+        if (Main.dedServ || rt is null || rt.IsDisposed)
+            return;
+
+        // ModSystem lifecycle hooks (OnWorldUnload/ClearWorld/Unload) can run off the main thread.
+        Main.QueueMainThreadAction(() =>
+        {
+            if (!rt.IsDisposed)
+                rt.Dispose();
+        });
+    }
+
+    internal static void RemoveAndReleaseTarget((int Slot, uint CastId) key)
+    {
+        if (Targets.TryGetValue(key, out RenderTarget2D? rt))
+        {
+            Targets.Remove(key);
+            ReleaseTarget(rt);
+        }
     }
 
     private static void DiscardActor(SeveredActor actor)
     {
-        if (Targets.Remove(actor.TargetKey, out RenderTarget2D? rt))
-            rt.Dispose();
+        RemoveAndReleaseTarget(actor.TargetKey);
         Actors.Remove(actor);
     }
 
     private static void DiscardActorAt(int index)
     {
         SeveredActor actor = Actors[index];
-        if (Targets.Remove(actor.TargetKey, out RenderTarget2D? rt))
-            rt.Dispose();
+        RemoveAndReleaseTarget(actor.TargetKey);
         Actors.RemoveAt(index);
     }
 
@@ -70,8 +85,24 @@ public partial class NihilityDismember
 
     public static void DisposeAllSnapshots()
     {
-        foreach (RenderTarget2D rt in Targets.Values)
-            ReleaseTarget(rt);
+        if (Targets.Count == 0)
+            return;
+
+        var snapshot = new RenderTarget2D[Targets.Count];
+        Targets.Values.CopyTo(snapshot, 0);
         Targets.Clear();
+
+        if (Main.dedServ)
+            return;
+
+        Main.QueueMainThreadAction(() =>
+        {
+            for (int i = 0; i < snapshot.Length; i++)
+            {
+                RenderTarget2D rt = snapshot[i];
+                if (rt is { IsDisposed: false })
+                    rt.Dispose();
+            }
+        });
     }
 }
