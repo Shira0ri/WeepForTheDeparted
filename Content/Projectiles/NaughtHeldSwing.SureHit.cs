@@ -34,7 +34,7 @@ public partial class NaughtHeldSwing
             return;
 
         Vector2 aimDir = slash.Aim.ToRotationVector2();
-        if (isLocalOwner)
+        if (isLocalOwner && !inDomain)
         {
             ChrysosJuice.Trigger(
                 ChrysosJuiceTier.Small,
@@ -76,8 +76,8 @@ public partial class NaughtHeldSwing
             hitCount++;
         }
 
-        if (hitCount > 0 && isLocalOwner)
-            TriggerSureHitJuice(naughtPlayer, primaryHitPos, aimDir, slash.Beat, inDomain);
+        if (hitCount > 0 && isLocalOwner && !inDomain)
+            TriggerSureHitJuice(primaryHitPos, aimDir);
     }
 
     private static bool IsSureHitTarget(
@@ -193,37 +193,15 @@ public partial class NaughtHeldSwing
         return naughtPlayer.GetNaughtDamage(dmgMult);
     }
 
-    private static void TriggerSureHitJuice(
-        NaughtPlayer naughtPlayer,
-        Vector2 primaryHitPos,
-        Vector2 aimDir,
-        int beat,
-        bool inDomain
-    )
+    private static void TriggerSureHitJuice(Vector2 primaryHitPos, Vector2 aimDir)
     {
-        if (inDomain)
-        {
-            ChrysosJuice.Trigger(
-                ChrysosJuiceTier.Large,
-                primaryHitPos,
-                aimDir,
-                traumaCap: 0.65f,
-                allowZoom: true,
-                hitStopOverride: beat == 3 ? 4 : 3
-            );
-            if (!ChrysosJuice.ReducedFlash)
-                naughtPlayer.TriggerOctoboltImpactVignette();
-        }
-        else
-        {
-            ChrysosJuice.Trigger(
-                ChrysosJuiceTier.Medium,
-                primaryHitPos,
-                aimDir,
-                traumaCap: 0.45f,
-                allowZoom: false,
-                hitStopOverride: 3
-            );
-        }
+        ChrysosJuice.Trigger(
+            ChrysosJuiceTier.Medium,
+            primaryHitPos,
+            aimDir,
+            traumaCap: 0.45f,
+            allowZoom: false,
+            hitStopOverride: 3
+        );
     }
 }
