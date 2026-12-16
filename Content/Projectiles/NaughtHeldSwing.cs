@@ -33,7 +33,10 @@ public partial class NaughtHeldSwing : WeepProjectile
         public bool SoundPlayed;
         public bool ExWaveSpawned;
         public bool FinisherReleased;
+        public float LastPortalSweepP;
+        public int PortalSureHitCount;
         public readonly HashSet<int> HitTargets = new();
+        public readonly HashSet<uint> HitPortals = new();
     }
 
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";

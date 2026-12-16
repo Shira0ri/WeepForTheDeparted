@@ -55,6 +55,9 @@ public partial class OctoboltCrossRift : WeepProjectile
         && !domainRed
         && timer >= WeepOctoboltTuning.RiftPortalStartTick
         && timer < WeepOctoboltTuning.RiftLifetime;
+    internal float RiftRadius => riftRadius;
+    internal uint PortalHitKey => 0x8000_0000u | (uint)Projectile.identity;
+    internal bool IsSlashableOpenPortal => Projectile.active && IsPortalVisible;
 
     public static OctoboltCrossRift? Spawn(
         IEntitySource source,

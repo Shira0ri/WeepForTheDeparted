@@ -8,6 +8,7 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -16,130 +17,62 @@ public partial class NaughtHeldSwing
 {
     private void ExecuteSureHit(ActiveSlash slash)
     {
-        if (Owner is not { } owner)
-            return;
-
-        bool isLocalOwner = !Main.dedServ && owner.whoAmI == Main.myPlayer;
-        if (!WeepNet.Authority && !isLocalOwner)
+        if (!WeepNet.Authority || Owner is not { } owner)
             return;
 
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         bool inDomain =
             slash.DomainRed || naughtPlayer.IsTargetInAnyDomainForE4(owner.MountedCenter);
-        ExecuteSureHit(owner, slash, inDomain, isLocalOwner);
+        ExecuteSureHit(owner, slash, inDomain);
     }
 
-    private void ExecuteSureHit(Player owner, ActiveSlash slash, bool inDomain, bool isLocalOwner)
+    private void ExecuteSureHit(Player owner, ActiveSlash slash, bool inDomain)
     {
-        if (!inDomain && slash.Beat != 3)
-            return;
+        if (!inDomain)
+        {
+            if (slash.Beat == 3)
+            {
+                int count = NaughtPlayer.HasEidolonHorizon ? 2 : 1;
+                SpatialPortalSystem.TrySpawnRingPortals(owner, slash.Aim, count);
+            }
 
-        Vector2 aimDir = slash.Aim.ToRotationVector2();
-        if (isLocalOwner && !inDomain)
-            TriggerSureHitSwingJuice(owner.Center, aimDir);
+            return;
+        }
 
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
-        int beatDamage = WeepNet.Authority ? ResolveBeatDamage(naughtPlayer, slash) : 0;
-        Vector2 arcDir = slash.Def.Rot.ToRotationVector2();
-        float arcHalfAngleCos = ResolveArcHalfAngleCos(in slash.Def);
+        int beatDamage = ResolveBeatDamage(naughtPlayer, slash);
         int hitCount = 0;
-        bool hasPrimary = false;
-        bool primaryIsBoss = false;
-        float primaryDistSq = float.MaxValue;
-        Vector2 primaryHitPos = owner.Center;
 
         foreach (NPC npc in Main.ActiveNPCs)
         {
-            if (
-                !IsSureHitTarget(
-                    owner,
-                    npc,
-                    slash,
-                    arcDir,
-                    arcHalfAngleCos,
-                    inDomain,
-                    out float distSq
-                )
-            )
+            if (!IsDomainSureHitTarget(owner, npc, slash))
                 continue;
 
-            if (WeepNet.Authority)
-                ApplySureHitStrike(owner, slash, npc, beatDamage, hitCount);
-
-            bool isBetterPrimary =
-                !hasPrimary
-                || (npc.boss && !primaryIsBoss)
-                || (npc.boss == primaryIsBoss && distSq < primaryDistSq);
-            if (isBetterPrimary)
-            {
-                hasPrimary = true;
-                primaryIsBoss = npc.boss;
-                primaryDistSq = distSq;
-                primaryHitPos = npc.Center;
-            }
-
+            ApplySureHitStrike(owner, slash, npc, beatDamage, hitCount, setImmunity: true);
             hitCount++;
         }
-
-        if (hitCount > 0 && isLocalOwner && !inDomain)
-            TriggerSureHitJuice(primaryHitPos, aimDir);
     }
 
-    private static float ResolveArcHalfAngleCos(in NaughtSlashArcDef def)
+    private static bool IsDomainSureHitTarget(Player owner, NPC npc, ActiveSlash slash)
     {
-        float halfSpan = def.Span * 0.5f;
-        if (halfSpan >= MathF.PI)
-            return -1f;
+        if (!IsValidSureHitNpc(npc) || slash.HitTargets.Contains(npc.whoAmI))
+            return false;
 
-        float endX = MathF.Cos(halfSpan) * def.HalfX;
-        float endY = MathF.Sin(halfSpan) * def.HalfY;
-        float len = MathF.Sqrt(endX * endX + endY * endY);
-        return len > 0.0001f ? endX / len : 1f;
+        return SpatialPortalPool.Geometry.IsWithinScreenBox(
+            owner.Center,
+            npc.Center,
+            WeepBalance.SureHitScreenHalfWidthPx,
+            WeepBalance.SureHitScreenHalfHeightPx
+        );
     }
 
-    private static bool IsSureHitTarget(
-        Player owner,
-        NPC npc,
-        ActiveSlash slash,
-        Vector2 arcDir,
-        float arcHalfAngleCos,
-        bool inDomain,
-        out float distSq
-    )
+    private static bool IsValidSureHitNpc(NPC npc)
     {
-        distSq = float.MaxValue;
         bool isDummy = npc.type == NPCID.TargetDummy;
         if (!npc.active || npc.friendly || npc.dontTakeDamage || npc.lifeMax <= 5)
             return false;
 
-        if (npc.immortal && !isDummy)
-            return false;
-
-        if (slash.HitTargets.Contains(npc.whoAmI))
-            return false;
-
-        Vector2 delta = npc.Center - owner.Center;
-        if (
-            MathF.Abs(delta.X) > WeepBalance.SureHitScreenHalfWidthPx
-            || MathF.Abs(delta.Y) > WeepBalance.SureHitScreenHalfHeightPx
-        )
-            return false;
-
-        distSq = delta.LengthSquared();
-        if (inDomain)
-            return true;
-
-        if (!Collision.CanHitLine(owner.Center, 1, 1, npc.Center, 1, 1))
-            return false;
-
-        if (NaughtPlayer.HasEidolonHorizon)
-            return true;
-
-        if (distSq <= 0.0001f)
-            return true;
-
-        Vector2 dirToNpc = delta / MathF.Sqrt(distSq);
-        return Vector2.Dot(dirToNpc, arcDir) >= arcHalfAngleCos;
+        return !npc.immortal || isDummy;
     }
 
     internal bool IsExecutingSureHit { get; private set; }
@@ -149,7 +82,33 @@ public partial class NaughtHeldSwing
         ActiveSlash slash,
         NPC npc,
         int beatDamage,
-        int targetIndex
+        int targetIndex,
+        bool setImmunity
+    ) =>
+        ApplySureHitStrikeCore(
+            owner,
+            slash,
+            npc,
+            beatDamage,
+            Projectile.CritChance,
+            Projectile.knockBack,
+            slash.Beat,
+            slash.Aim,
+            targetIndex,
+            setImmunity
+        );
+
+    private void ApplySureHitStrikeCore(
+        Player owner,
+        ActiveSlash? slash,
+        NPC npc,
+        int damage,
+        int critChance,
+        float knockBack,
+        int beat,
+        float aimAngle,
+        int targetIndex,
+        bool setImmunity
     )
     {
         int hitDir = npc.Center.X >= owner.MountedCenter.X ? 1 : -1;
@@ -161,21 +120,23 @@ public partial class NaughtHeldSwing
             PlayerLoader.ModifyHitNPCWithProj(owner, Projectile, npc, ref modifiers);
             NPCLoader.ModifyHitByProjectile(npc, Projectile, ref modifiers);
 
-            bool crit = Main.rand.Next(100) < Projectile.CritChance;
+            bool crit = Main.rand.Next(100) < critChance;
             var hit = modifiers.ToHitInfo(
-                beatDamage,
+                damage,
                 crit,
-                Projectile.knockBack,
+                knockBack,
                 damageVariation: true,
                 owner.luck
             );
 
-            Projectile.localNPCImmunity[npc.whoAmI] = Projectile.localNPCHitCooldown;
+            if (setImmunity)
+                Projectile.localNPCImmunity[npc.whoAmI] = Projectile.localNPCHitCooldown;
             int damageDone = npc.StrikeNPC(hit);
 
             NPCLoader.OnHitByProjectile(npc, Projectile, hit, damageDone);
             PlayerLoader.OnHitNPCWithProj(owner, Projectile, npc, hit, damageDone);
-            HandleBeatStrikeOnHit(slash, npc, hit, damageDone);
+            if (slash != null)
+                HandleBeatStrikeOnHit(slash, npc, hit, damageDone);
             ProjectileLoader.OnHitNPC(Projectile, npc, hit, damageDone);
 
             if (Main.netMode != NetmodeID.SinglePlayer)
@@ -186,15 +147,26 @@ public partial class NaughtHeldSwing
             IsExecutingSureHit = false;
         }
 
-        float beatTicks = (slash.Beat == 3 ? 20f : 14f) / MathF.Max(0.1f, speedMult);
+        TriggerSureHitMiniCut(owner, npc, beat, aimAngle, targetIndex);
+    }
+
+    private void TriggerSureHitMiniCut(
+        Player owner,
+        NPC npc,
+        int beat,
+        float aimAngle,
+        int targetIndex
+    )
+    {
+        float beatTicks = (beat == 3 ? 20f : 14f) / MathF.Max(0.1f, speedMult);
         int miniCutDuration = Math.Clamp(
             (int)(beatTicks * 2.6f),
             WeepBalance.SureHitMiniCutMinTicks,
             WeepBalance.SureHitMiniCutMaxTicks
         );
-        float diagonalSign = ((slash.Beat + targetIndex) & 1) == 0 ? 1f : -1f;
+        float diagonalSign = ((beat + targetIndex) & 1) == 0 ? 1f : -1f;
         float fanOffset = ((targetIndex / 2) % 3 - 1) * 0.14f;
-        float cutAngle = slash.Aim + diagonalSign * 0.62f + fanOffset;
+        float cutAngle = aimAngle + diagonalSign * 0.62f + fanOffset;
         DismemberNet.TriggerMiniCut(
             owner,
             npc,
@@ -221,24 +193,45 @@ public partial class NaughtHeldSwing
         return naughtPlayer.GetNaughtDamage(dmgMult);
     }
 
-    private static void TriggerSureHitSwingJuice(Vector2 origin, Vector2 aimDir) =>
+    internal static void TriggerPortalPrimaryJuice(int beat, Vector2 hitPos, Vector2 aimDir)
+    {
+        if (beat == 3)
+        {
+            ChrysosJuice.Trigger(
+                ChrysosJuiceTier.Medium,
+                hitPos,
+                aimDir,
+                traumaCap: WeepBalance.SpatialPortalHitHeavyTraumaCap,
+                allowZoom: false,
+                hitStopOverride: WeepBalance.SpatialPortalHitHeavyHitStopTicks
+            );
+            return;
+        }
+
         ChrysosJuice.Trigger(
             ChrysosJuiceTier.Small,
-            origin,
+            hitPos,
             aimDir,
-            traumaCap: 0.25f,
-            allowZoom: false
-        );
-
-    private static void TriggerSureHitJuice(Vector2 primaryHitPos, Vector2 aimDir)
-    {
-        ChrysosJuice.Trigger(
-            ChrysosJuiceTier.Medium,
-            primaryHitPos,
-            aimDir,
-            traumaCap: 0.45f,
+            traumaCap: WeepBalance.SpatialPortalHitLightTraumaCap,
             allowZoom: false,
-            hitStopOverride: 3
+            hitStopOverride: 0
+        );
+    }
+
+    internal static void TriggerPortalEchoJuice(Vector2 hitPos, Vector2 aimDir, int echoIndex)
+    {
+        float cap = MathF.Min(
+            WeepBalance.SpatialPortalEchoMaxTraumaCap,
+            WeepBalance.SpatialPortalHitLightTraumaCap
+                + echoIndex * WeepBalance.SpatialPortalEchoTraumaBump
+        );
+        ChrysosJuice.Trigger(
+            ChrysosJuiceTier.Small,
+            hitPos,
+            aimDir,
+            traumaCap: cap,
+            allowZoom: false,
+            hitStopOverride: 0
         );
     }
 }

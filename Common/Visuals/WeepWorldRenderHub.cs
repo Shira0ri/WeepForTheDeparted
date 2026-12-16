@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.Visuals.Dismember;
 using WeepForTheDeparted.Content.Projectiles;
 
@@ -65,6 +66,14 @@ public sealed class WeepWorldRenderHub : ModSystem
             NihilityDomainRender.DrawNPCsOverTiles,
             isActive: static () => !Main.dedServ && NihilityDomainSystem.WorldDarkenAmount > 0.005f,
             weight: 1.1f
+        );
+
+        ChrysosWorldRenderSystem.RegisterWorldPass(
+            ChrysosWorldRenderPass.NPCsOverTiles,
+            SpatialPortalRenderSystem.DrawPortals,
+            isActive: static () =>
+                !Main.dedServ && !Main.gameMenu && SpatialPortalSystem.HasAnyActivePortal(),
+            weight: 1.13f
         );
 
         ChrysosWorldRenderSystem.RegisterWorldPass(
@@ -150,6 +159,10 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.UnregisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,
             NihilityDomainRender.DrawNPCsOverTiles
+        );
+        ChrysosWorldRenderSystem.UnregisterWorldPass(
+            ChrysosWorldRenderPass.NPCsOverTiles,
+            SpatialPortalRenderSystem.DrawPortals
         );
         ChrysosWorldRenderSystem.UnregisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,

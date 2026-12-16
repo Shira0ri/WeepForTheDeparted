@@ -6,6 +6,7 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Players;
@@ -78,6 +79,7 @@ public partial class NaughtPlayer : ModPlayer
     {
         if (WeepNet.Authority && !IsInUltimate)
             DomainNet.Remove(this);
+        SpatialPortalSystem.ClearOwnerPortals(Player, SpatialPortalPool.ClearReason.LifecycleReset);
         DomainHoldTimer = 0;
         ultLockedSlot = -1;
         ResetUltVisualAndCameraState(immediateCamera: true);
@@ -87,6 +89,7 @@ public partial class NaughtPlayer : ModPlayer
     {
         if (WeepNet.Authority)
             DomainNet.Remove(this);
+        SpatialPortalSystem.ClearOwnerPortals(Player, SpatialPortalPool.ClearReason.LifecycleReset);
         ResetNetworkState();
         preferredLoadout = null;
         SlashedDream = OverflowDream = 0;

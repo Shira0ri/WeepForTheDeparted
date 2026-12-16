@@ -7,6 +7,7 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.GlobalProjectiles;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Systems;
 
 namespace WeepForTheDeparted.Common.Networking;
 
@@ -123,6 +124,9 @@ internal static class WeepNet
                 break;
             case WeepPacketType.AlliedDebuff:
                 ReceiveDebuff(reader);
+                break;
+            case WeepPacketType.SpatialPortalState:
+                SpatialPortalSystem.ReceivePacket(reader);
                 break;
         }
     }

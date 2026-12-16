@@ -64,6 +64,7 @@ public partial class NaughtHeldSwing
                     ExecuteSureHit(a);
                 }
 
+                CheckPortalIntersections(a, center, lt, sweepP);
                 SpawnActiveSlashParticles(Projectile.owner, a, lt, center, sweepP);
             }
         }

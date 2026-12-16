@@ -30,6 +30,7 @@ public sealed class ShaderLoader : ModSystem
         OctoboltSlash,
         OctoboltRift,
         UltGauge,
+        SpatialPortalTear,
         Count,
     }
 
@@ -112,4 +113,6 @@ public sealed class ShaderLoader : ModSystem
     public static Effect? OctoboltRiftShader =>
         Get(Slot.OctoboltRift, "Content/Shaders/OctoboltRift");
     public static Effect? UltGaugeShader => Get(Slot.UltGauge, "Content/Shaders/UltGauge");
+    public static Effect? SpatialPortalTearShader =>
+        Get(Slot.SpatialPortalTear, "Content/Shaders/SpatialPortalTear");
 }

@@ -25,4 +25,5 @@ internal enum WeepPacketType : byte
     PlayerVitals = 11,
     TimeStopProjectileState = 12,
     AlliedDebuff = 13,
+    SpatialPortalState = 14,
 }
