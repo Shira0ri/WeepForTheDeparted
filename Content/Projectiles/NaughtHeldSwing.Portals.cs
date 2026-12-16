@@ -192,7 +192,15 @@ public partial class NaughtHeldSwing
         if (target == null)
             return;
 
-        ApplySureHitStrike(owner, slash, target, beatDamage, targetIndex: 0, setImmunity: false);
+        ApplySureHitStrike(
+            owner,
+            slash,
+            target,
+            beatDamage,
+            targetIndex: 0,
+            setImmunity: false,
+            triggerMiniCut: false
+        );
         SpatialPortalSystem.NotifyPortalStrikeFeedback(
             owner,
             target.Center,

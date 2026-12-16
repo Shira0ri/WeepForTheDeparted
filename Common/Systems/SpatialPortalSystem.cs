@@ -9,6 +9,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Systems;
@@ -20,7 +21,6 @@ public sealed partial class SpatialPortalSystem : ModSystem
         new SpatialPortalPool.EchoQueue[Main.maxPlayers];
     private static readonly SpatialPortalPool.FlashRateLimiter[] FlashLimiters =
         new SpatialPortalPool.FlashRateLimiter[Main.maxPlayers];
-    private static readonly bool[] NextHemisphereFlip = new bool[Main.maxPlayers];
     private static readonly List<(uint Id, SpatialPortalPool.ClearReason Reason)> RemovedScratch =
         new(12);
     private static readonly List<SpatialPortalPool.EchoOrder> ReadyEchoScratch = new(8);
@@ -59,9 +59,9 @@ public sealed partial class SpatialPortalSystem : ModSystem
             Pools[i].Clear();
             EchoQueues[i].Clear();
             FlashLimiters[i].Clear();
-            NextHemisphereFlip[i] = false;
         }
 
+        SpatialPortalRenderSystem.ClearExitPortals();
         nextPortalId = 1u;
     }
 
@@ -78,6 +78,9 @@ public sealed partial class SpatialPortalSystem : ModSystem
         bool authority = WeepNet.Authority;
         for (int i = 0; i < Main.maxPlayers; i++)
             UpdateOwnerSlot(i, authority);
+
+        if (!Main.dedServ)
+            SpatialPortalRenderSystem.TickExitPortals();
     }
 
     private static void UpdateOwnerSlot(int i, bool authority)
@@ -140,7 +143,7 @@ public sealed partial class SpatialPortalSystem : ModSystem
             NaughtHeldSwing.ExecuteDelayedPortalEcho(player, ReadyEchoScratch[e]);
     }
 
-    internal static void TrySpawnRingPortals(Player owner, float aimAngle, int count)
+    internal static void TrySpawnRingPortals(Player owner, int count)
     {
         if (
             !WeepNet.Authority
@@ -156,29 +159,59 @@ public sealed partial class SpatialPortalSystem : ModSystem
         float halfSpan = WeepBalance.SpatialPortalHitRadiusPx * 0.45f;
         int boxSize = (int)(halfSpan * 2f);
 
+        float minSpacingSq =
+            WeepBalance.SpatialPortalMinSpacingPx * WeepBalance.SpatialPortalMinSpacingPx;
+
         for (int i = 0; i < count; i++)
         {
-            bool flip = NextHemisphereFlip[owner.whoAmI];
-            NextHemisphereFlip[owner.whoAmI] = !flip;
+            float baseAngle = Main.rand.NextFloat(MathHelper.TwoPi);
+            float radiusFrac = MathF.Sqrt(Main.rand.NextFloat());
 
-            float hemiOffset = flip ? MathF.PI * 0.5f : -MathF.PI * 0.5f;
-            float baseAngle = aimAngle + hemiOffset + (Main.rand.NextFloat() - 0.5f) * 0.95f;
+            bool resolved = SpatialPortalPool.Geometry.TryResolveRingPosition(
+                origin,
+                baseAngle,
+                WeepBalance.SpatialPortalMinRingPx,
+                WeepBalance.SpatialPortalMaxRingPx,
+                radiusFrac,
+                pos =>
+                    IsPortalSpawnClear(origin, pos, halfSpan, boxSize)
+                    && HasMinPortalSpacing(pool, pos, minSpacingSq),
+                out Vector2 pos
+            );
 
-            if (
-                !SpatialPortalPool.Geometry.TryResolveRingPosition(
+            if (!resolved)
+            {
+                resolved = SpatialPortalPool.Geometry.TryResolveRingPosition(
                     origin,
                     baseAngle,
                     WeepBalance.SpatialPortalMinRingPx,
                     WeepBalance.SpatialPortalMaxRingPx,
-                    Main.rand.NextFloat(),
-                    pos => IsPortalSpawnClear(origin, pos, halfSpan, boxSize),
-                    out Vector2 pos
-                )
-            )
+                    radiusFrac,
+                    candidate => IsPortalSpawnClear(origin, candidate, halfSpan, boxSize),
+                    out pos
+                );
+            }
+
+            if (!resolved)
                 continue;
 
             CommitSpawnedPortal(owner, naught, pool, pos);
         }
+    }
+
+    private static bool HasMinPortalSpacing(
+        SpatialPortalPool pool,
+        Vector2 candidate,
+        float minSpacingSq
+    )
+    {
+        for (int i = 0; i < pool.Count; i++)
+        {
+            if (Vector2.DistanceSquared(pool[i].Position, candidate) < minSpacingSq)
+                return false;
+        }
+
+        return true;
     }
 
     private static bool IsPortalSpawnClear(Vector2 origin, Vector2 pos, float halfSpan, int boxSize)
@@ -203,7 +236,7 @@ public sealed partial class SpatialPortalSystem : ModSystem
     )
     {
         uint id = AllocatePortalId();
-        float tearAngle = MathHelper.PiOver2 + (Main.rand.NextFloat() - 0.5f) * 0.55f;
+        float tearAngle = Main.rand.NextFloat(MathF.PI);
         bool evicted = pool.Spawn(
             id,
             pos,
@@ -296,6 +329,9 @@ public sealed partial class SpatialPortalSystem : ModSystem
             return;
 
         bool isLocalOwner = owner.whoAmI == Main.myPlayer;
+        if (!isEcho)
+            SpatialPortalRenderSystem.TriggerExitPortal(owner, targetPos, aimDir, beat);
+
         PlayPortalSeverSound(targetPos, isEcho, echoIndex, isLocalOwner);
         if (!isLocalOwner)
             return;
@@ -315,7 +351,8 @@ public sealed partial class SpatialPortalSystem : ModSystem
         {
             Vector2 dir = aimDir.RotatedBy(Main.rand.NextFloat(-0.65f, 0.65f));
             Vector2 vel = dir * Main.rand.NextFloat(2.5f, 6.2f);
-            var d = Dust.NewDustPerfect(pos, DustID.RedTorch, vel, 60, default, 1.05f);
+            int dustType = (i & 1) == 0 ? DustID.Shadowflame : DustID.RedTorch;
+            var d = Dust.NewDustPerfect(pos, dustType, vel, 60, default, 1.05f);
             d.noGravity = true;
         }
     }
@@ -372,7 +409,14 @@ public sealed partial class SpatialPortalSystem : ModSystem
         for (int i = 0; i < 3; i++)
         {
             Vector2 vel = Main.rand.NextVector2Circular(1.8f, 1.8f);
-            var d = Dust.NewDustPerfect(pos + vel * 4f, DustID.RedTorch, vel, 100, default, 0.9f);
+            var d = Dust.NewDustPerfect(
+                pos + vel * 4f,
+                DustID.Shadowflame,
+                vel,
+                100,
+                default,
+                0.95f
+            );
             d.noGravity = true;
         }
     }
@@ -394,7 +438,12 @@ public sealed partial class SpatialPortalSystem : ModSystem
         {
             Vector2 vel =
                 Main.rand.NextVector2CircularEdge(3.2f, 3.2f) * Main.rand.NextFloat(0.6f, 1.25f);
-            int dustType = (i & 1) == 0 ? DustID.RedTorch : DustID.SilverFlame;
+            int dustType = (i % 3) switch
+            {
+                0 => DustID.Shadowflame,
+                1 => DustID.RedTorch,
+                _ => DustID.SilverFlame,
+            };
             var d = Dust.NewDustPerfect(pos, dustType, vel, 80, default, 1.05f);
             d.noGravity = true;
         }

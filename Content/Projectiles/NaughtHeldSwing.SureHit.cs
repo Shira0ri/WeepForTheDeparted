@@ -33,7 +33,7 @@ public partial class NaughtHeldSwing
             if (slash.Beat == 3)
             {
                 int count = NaughtPlayer.HasEidolonHorizon ? 2 : 1;
-                SpatialPortalSystem.TrySpawnRingPortals(owner, slash.Aim, count);
+                SpatialPortalSystem.TrySpawnRingPortals(owner, count);
             }
 
             return;
@@ -83,7 +83,8 @@ public partial class NaughtHeldSwing
         NPC npc,
         int beatDamage,
         int targetIndex,
-        bool setImmunity
+        bool setImmunity,
+        bool triggerMiniCut = true
     ) =>
         ApplySureHitStrikeCore(
             owner,
@@ -95,7 +96,8 @@ public partial class NaughtHeldSwing
             slash.Beat,
             slash.Aim,
             targetIndex,
-            setImmunity
+            setImmunity,
+            triggerMiniCut
         );
 
     private void ApplySureHitStrikeCore(
@@ -108,7 +110,8 @@ public partial class NaughtHeldSwing
         int beat,
         float aimAngle,
         int targetIndex,
-        bool setImmunity
+        bool setImmunity,
+        bool triggerMiniCut = true
     )
     {
         int hitDir = npc.Center.X >= owner.MountedCenter.X ? 1 : -1;
@@ -147,7 +150,8 @@ public partial class NaughtHeldSwing
             IsExecutingSureHit = false;
         }
 
-        TriggerSureHitMiniCut(owner, npc, beat, aimAngle, targetIndex);
+        if (triggerMiniCut)
+            TriggerSureHitMiniCut(owner, npc, beat, aimAngle, targetIndex);
     }
 
     private void TriggerSureHitMiniCut(

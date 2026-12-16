@@ -344,8 +344,9 @@ public static class WeepBalance
     public const int SureHitMiniCutHoldTicks = 2;
 
     public const int SpatialPortalMaxCount = 9;
-    public const float SpatialPortalMinRingPx = 180f;
-    public const float SpatialPortalMaxRingPx = 280f;
+    public const float SpatialPortalMinRingPx = 140f;
+    public const float SpatialPortalMaxRingPx = 420f;
+    public const float SpatialPortalMinSpacingPx = 128f;
     public const float SpatialPortalHitRadiusPx = 56f;
     public const float SpatialPortalTearHalfLengthPx = 52f;
     public const int SpatialPortalIdleTimeoutTicks = 900;
@@ -367,4 +368,9 @@ public static class WeepBalance
     public const float SpatialPortalEchoTraumaBump = 0.06f;
     public const float SpatialPortalEchoMaxTraumaCap = 0.45f;
     public const int SpatialPortalMaxBrightFlashesPerSec = 3;
+    public const int SpatialPortalExitDurationTicks = 32;
+    public const int SpatialPortalExitMaxLifetimeTicks = 120;
+    public const float SpatialPortalExitReuseRadiusPx = 140f;
+    public const float SpatialPortalExitOffsetPx = 54f;
+    public const int SpatialPortalExitMaxActive = 8;
 }
