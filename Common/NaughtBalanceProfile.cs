@@ -46,6 +46,7 @@ public sealed class NaughtBalanceProfile
     public int AlliedDebuffCooldownTicks { get; init; }
     public float CycleSlashDamageMult { get; init; }
     public float E5CycleSlashDamageMult { get; init; }
+    public float OctoboltRiftBurstMult { get; init; } = 1f;
     public float OctoboltRiftSplashRatio { get; init; }
     public float OctoboltRiftLingerDamageRatio { get; init; }
     public int OctoboltRiftLingerIntervalTicks { get; init; }

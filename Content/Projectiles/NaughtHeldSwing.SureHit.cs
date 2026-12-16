@@ -142,6 +142,8 @@ public partial class NaughtHeldSwing
         return Vector2.Dot(dirToNpc, arcDir) >= arcHalfAngleCos;
     }
 
+    internal bool IsExecutingSureHit { get; private set; }
+
     private void ApplySureHitStrike(
         Player owner,
         ActiveSlash slash,
@@ -152,29 +154,37 @@ public partial class NaughtHeldSwing
     {
         int hitDir = npc.Center.X >= owner.MountedCenter.X ? 1 : -1;
         NPC.HitModifiers modifiers = npc.GetIncomingStrikeModifiers(Projectile.DamageType, hitDir);
-        ProjectileLoader.ModifyHitNPC(Projectile, npc, ref modifiers);
-        PlayerLoader.ModifyHitNPCWithProj(owner, Projectile, npc, ref modifiers);
-        NPCLoader.ModifyHitByProjectile(npc, Projectile, ref modifiers);
+        IsExecutingSureHit = true;
+        try
+        {
+            ProjectileLoader.ModifyHitNPC(Projectile, npc, ref modifiers);
+            PlayerLoader.ModifyHitNPCWithProj(owner, Projectile, npc, ref modifiers);
+            NPCLoader.ModifyHitByProjectile(npc, Projectile, ref modifiers);
 
-        bool crit = Main.rand.Next(100) < Projectile.CritChance;
-        var hit = modifiers.ToHitInfo(
-            beatDamage,
-            crit,
-            Projectile.knockBack,
-            damageVariation: true,
-            owner.luck
-        );
+            bool crit = Main.rand.Next(100) < Projectile.CritChance;
+            var hit = modifiers.ToHitInfo(
+                beatDamage,
+                crit,
+                Projectile.knockBack,
+                damageVariation: true,
+                owner.luck
+            );
 
-        Projectile.localNPCImmunity[npc.whoAmI] = Projectile.localNPCHitCooldown;
-        int damageDone = npc.StrikeNPC(hit);
+            Projectile.localNPCImmunity[npc.whoAmI] = Projectile.localNPCHitCooldown;
+            int damageDone = npc.StrikeNPC(hit);
 
-        NPCLoader.OnHitByProjectile(npc, Projectile, hit, damageDone);
-        PlayerLoader.OnHitNPCWithProj(owner, Projectile, npc, hit, damageDone);
-        HandleBeatStrikeOnHit(slash, npc, hit, damageDone);
-        ProjectileLoader.OnHitNPC(Projectile, npc, hit, damageDone);
+            NPCLoader.OnHitByProjectile(npc, Projectile, hit, damageDone);
+            PlayerLoader.OnHitNPCWithProj(owner, Projectile, npc, hit, damageDone);
+            HandleBeatStrikeOnHit(slash, npc, hit, damageDone);
+            ProjectileLoader.OnHitNPC(Projectile, npc, hit, damageDone);
 
-        if (Main.netMode != NetmodeID.SinglePlayer)
-            NetMessage.SendStrikeNPC(npc, in hit);
+            if (Main.netMode != NetmodeID.SinglePlayer)
+                NetMessage.SendStrikeNPC(npc, in hit);
+        }
+        finally
+        {
+            IsExecutingSureHit = false;
+        }
 
         float beatTicks = (slash.Beat == 3 ? 20f : 14f) / MathF.Max(0.1f, speedMult);
         int miniCutDuration = Math.Clamp(

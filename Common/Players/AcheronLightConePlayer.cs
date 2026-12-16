@@ -4,13 +4,14 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Content.Buffs;
+using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Players;
 
 /// <summary>
 /// Terraria-native runtime logic for Along the Passing Shore (Steerer).
-/// Zero Heir/weapon-specific hooks: operates strictly on Melee damage, Crits, weapon scale,
-/// hitbox-edge proximity, and standard NPC debuffs.
+/// Operates on Melee damage, Crits, weapon scale, hitbox-edge proximity, and standard NPC debuffs,
+/// with full effectiveness on direct melee swings, Calamity True Melee projectiles, and Naught Sure-Hits.
 /// </summary>
 public class AcheronLightConePlayer : ModPlayer
 {
@@ -38,7 +39,49 @@ public class AcheronLightConePlayer : ModPlayer
         );
     }
 
-    public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers)
+    public override void ModifyHitNPCWithItem(Item item, NPC target, ref NPC.HitModifiers modifiers)
+    {
+        ApplyFizzleDamageBonus(target, ref modifiers, bypassProximity: true);
+    }
+
+    public override void ModifyHitNPCWithProj(
+        Projectile proj,
+        NPC target,
+        ref NPC.HitModifiers modifiers
+    )
+    {
+        ApplyFizzleDamageBonus(
+            target,
+            ref modifiers,
+            bypassProximity: ShouldBypassProximityForProjectile(proj)
+        );
+    }
+
+    public override void OnHitNPCWithItem(Item item, NPC target, NPC.HitInfo hit, int damageDone)
+    {
+        TryApplyMirageFizzle(target, hit, damageDone, bypassProximity: true);
+    }
+
+    public override void OnHitNPCWithProj(
+        Projectile proj,
+        NPC target,
+        NPC.HitInfo hit,
+        int damageDone
+    )
+    {
+        TryApplyMirageFizzle(
+            target,
+            hit,
+            damageDone,
+            bypassProximity: ShouldBypassProximityForProjectile(proj)
+        );
+    }
+
+    private void ApplyFizzleDamageBonus(
+        NPC target,
+        ref NPC.HitModifiers modifiers,
+        bool bypassProximity
+    )
     {
         ArgumentNullException.ThrowIfNull(target);
         if (!Equipped || TrueDamageHelper.IsDealingTrueDamage)
@@ -54,18 +97,28 @@ public class AcheronLightConePlayer : ModPlayer
             return;
 
         int distinctDebuffs = CountDistinctDebuffs(target);
-        float sweetSpot = ComputeSweetSpotRadiusPx(
-            WeepLightConeTuning.GetBaseSweetSpotRadiusPx(),
-            ComputeWeaponScale(Player)
-        );
-        float edgeDist = ComputeEdgeDistancePx(Player.Center, target.Hitbox);
-        float proximity = ComputeProximityFactor(edgeDist, sweetSpot);
+        float proximity = 1f;
+        if (!bypassProximity)
+        {
+            float sweetSpot = ComputeSweetSpotRadiusPx(
+                WeepLightConeTuning.GetBaseSweetSpotRadiusPx(),
+                ComputeWeaponScale(Player)
+            );
+            float edgeDist = ComputeEdgeDistancePx(Player.Center, target.Hitbox);
+            proximity = ComputeProximityFactor(edgeDist, sweetSpot);
+        }
+
         float mult = ComputeFizzleDamageMultiplier(tier, distinctDebuffs, proximity);
         if (mult > 1f)
             modifiers.FinalDamage *= mult;
     }
 
-    public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
+    private void TryApplyMirageFizzle(
+        NPC target,
+        NPC.HitInfo hit,
+        int damageDone,
+        bool bypassProximity
+    )
     {
         ArgumentNullException.ThrowIfNull(target);
         if (
@@ -80,18 +133,38 @@ public class AcheronLightConePlayer : ModPlayer
         if (hit.DamageType == null || !hit.DamageType.CountsAsClass(DamageClass.Melee))
             return;
 
-        float sweetSpot = ComputeSweetSpotRadiusPx(
-            WeepLightConeTuning.GetBaseSweetSpotRadiusPx(),
-            ComputeWeaponScale(Player)
-        );
-        if (ComputeEdgeDistancePx(Player.Center, target.Hitbox) > sweetSpot)
-            return;
+        if (!bypassProximity)
+        {
+            float sweetSpot = ComputeSweetSpotRadiusPx(
+                WeepLightConeTuning.GetBaseSweetSpotRadiusPx(),
+                ComputeWeaponScale(Player)
+            );
+            if (ComputeEdgeDistancePx(Player.Center, target.Hitbox) > sweetSpot)
+                return;
+        }
 
         ChrysosCombatHelper.ApplyDebuffToHead(
             target,
             ModContent.BuffType<MirageFizzleDebuff>(),
             WeepLightConeTuning.FizzleDurationTicks
         );
+    }
+
+    internal static bool ShouldBypassProjectileProximity(
+        bool isSureHit,
+        bool isCalamityTrueMeleeProjectile
+    ) => isSureHit || isCalamityTrueMeleeProjectile;
+
+    private static bool ShouldBypassProximityForProjectile(Projectile proj)
+    {
+        if (proj == null)
+            return false;
+
+        bool isSureHit = proj.ModProjectile is NaughtHeldSwing { IsExecutingSureHit: true };
+        bool isCalamityTrueMelee =
+            WeepCompatibility.HasCalamity
+            && WeepCompatibility.IsTrueMeleeDamageClass(proj.DamageType);
+        return ShouldBypassProjectileProximity(isSureHit, isCalamityTrueMelee);
     }
 
     internal static float ComputeWeaponScale(Player player)

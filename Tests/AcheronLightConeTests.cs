@@ -12,6 +12,7 @@ internal static class AcheronLightConeTests
         VerifySweetSpotMinimumAndUncappedScale();
         VerifyEdgeDistanceUsesClosestHitboxPoint();
         VerifyProximityFactorCurve();
+        VerifyProximityBypassRules();
         VerifyFizzleDamageMultiplierAcrossTiersAndCaps();
     }
 
@@ -77,6 +78,37 @@ internal static class AcheronLightConeTests
             AcheronLightConePlayer.ComputeProximityFactor(sweetSpot * 3f, sweetSpot),
             "Beyond 2x sweet spot cutoff proximity should remain 0%."
         );
+    }
+
+    private static void VerifyProximityBypassRules()
+    {
+        if (
+            !AcheronLightConePlayer.ShouldBypassProjectileProximity(
+                isSureHit: true,
+                isCalamityTrueMeleeProjectile: false
+            )
+        )
+            throw new InvalidOperationException("Naught Sure-Hits must always bypass proximity.");
+
+        if (
+            !AcheronLightConePlayer.ShouldBypassProjectileProximity(
+                isSureHit: false,
+                isCalamityTrueMeleeProjectile: true
+            )
+        )
+            throw new InvalidOperationException(
+                "Calamity True Melee projectiles must always bypass proximity."
+            );
+
+        if (
+            AcheronLightConePlayer.ShouldBypassProjectileProximity(
+                isSureHit: false,
+                isCalamityTrueMeleeProjectile: false
+            )
+        )
+            throw new InvalidOperationException(
+                "Non-true-melee projectiles must keep proximity falloff."
+            );
     }
 
     private static void VerifyFizzleDamageMultiplierAcrossTiersAndCaps()

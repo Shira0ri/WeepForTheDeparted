@@ -15,7 +15,7 @@ Items: {
 		ExpandedMechanics:
 			'''
 			[c/F5D078:Left-Click:] 4-hit True Melee combo.
-			  The 4th strike triggers a screenwide True Melee Sure-Hit across its slash arc (line of sight, triggers True Melee on-hit effects). Inside [c/FF5672:Nihility Domain], every strike becomes a full-screen Sure-Hit ignoring walls and aim.
+			  The 4th strike triggers a screenwide True Melee Sure-Hit across its slash arc (line of sight; always counts as a True Melee hit, or weapon hit in Vanilla, and triggers on-hit effects). Inside [c/FF5672:Nihility Domain], every strike becomes a full-screen Sure-Hit ignoring walls and aim.
 			[c/F5D078:Right-Click —] [c/C896FF:Flash Step] ([c/F5D078:{0}] Charges):
 			  Slices enemies along your path ([c/F5D078:{1}% / {2}% / {3}% / {4}%] damage) and leaves a [c/C896FF:Shadow Clone] at each step.
 			  [c/F5D078:{5}s] after spending all charges or when the [c/F5D078:{6}s] recast window ends, clones chain converging cuts ([c/F5D078:{7}%]) into an [c/C896FF:Octobolt Cross-Rift] ([c/F5D078:{8}%] primary, [c/F5D078:{9}%] Blast AoE).
@@ -40,10 +40,10 @@ Items: {
 		Flavor: '''[c/B8A8C8:"Memory fades like rain on a quiet shore, leaving only the weight of the blade."]'''
 		TierHeader: Scales across Pre-Hardmode / Hardmode / Post-Moon Lord.
 		PassiveCompact: +{0} Melee Damage · +{1} Melee Crit Chance.
-		MirageCompact: Close-range Melee Crits inflict [c/C896FF:Mirage Fizzle] ([c/F5D078:{0}s]), increasing Final Melee Damage up to +{1}.
+		MirageCompact: Melee Crits inflict [c/C896FF:Mirage Fizzle] ([c/F5D078:{0}s]), increasing Final Melee Damage up to +{1}.
 		PassiveExpanded: Passive: +{0} Melee Damage · +{1} Melee Crit Chance.
-		MirageExpanded: "[c/C896FF:Mirage Fizzle:] Close-range Melee Crits inside your True Melee Range inflict [c/C896FF:Mirage Fizzle] for [c/F5D078:{0}s]."
-		SteererExpanded: Steerer: Deal up to +{0} Final Melee Damage to targets with [c/C896FF:Mirage Fizzle]. Scales with distinct debuffs on the target (up to [c/F5D078:{1}]) and close-range proximity ([c/F5D078:100%] inside True Melee Range, decaying linearly to [c/F5D078:0%] at [c/F5D078:{2}x] distance).
+		MirageExpanded: "[c/C896FF:Mirage Fizzle:] Direct melee swing Crits and True Melee Crits always inflict [c/C896FF:Mirage Fizzle] for [c/F5D078:{0}s] at any distance; other Melee Crits must hit inside your True Melee Range."
+		SteererExpanded: Steerer: Deal up to +{0} Final Melee Damage to targets with [c/C896FF:Mirage Fizzle]. Scales with distinct debuffs on the target (up to [c/F5D078:{1}]). Direct melee swings and True Melee hits always trigger at [c/F5D078:100%] effectiveness; other Melee hits scale with close-range proximity ([c/F5D078:100%] inside True Melee Range, decaying linearly to [c/F5D078:0%] at [c/F5D078:{2}x] distance).
 		RangeReadout: True Melee Range: [c/F5D078:{0}px] ([c/F5D078:{1}x] weapon size · falls off to [c/F5D078:{2}px])
 		ShiftHint: "[c/B8A8C8:Hold Shift for full mechanics]"
 	}
@@ -229,7 +229,7 @@ NihilityLedger: {
 			Cost: LMB · True Melee Combo
 			Description:
 				'''
-				Perform a 4-hit True Melee combo. The 4th strike triggers a screenwide Sure-Hit across its slash arc (line of sight, True Melee damage and on-hit effects, never double-hits the same target). Inside [c/FF5672:Nihility Domain], every combo strike becomes a full-screen Sure-Hit ignoring walls and aim direction.
+				Perform a 4-hit True Melee combo. The 4th strike triggers a screenwide Sure-Hit across its slash arc (line of sight; always counts as a True Melee hit, or weapon hit in Vanilla, with full on-hit effects, never double-hits the same target). Inside [c/FF5672:Nihility Domain], every combo strike becomes a full-screen Sure-Hit ignoring walls and aim direction.
 
 				Base strike damage: [c/F5D078:{0}]. Current blade reach spans [c/F5D078:{1:0.0}-{2:0.0} tiles]. Any strike can cancel into [c/C896FF:Flash Step].
 				'''

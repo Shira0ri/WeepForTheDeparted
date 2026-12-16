@@ -29,7 +29,7 @@ internal sealed partial class OctoboltVolleyController
         baseCuts = tier;
         baseCutMult = (0.30f * baseTotalMult) / baseCuts;
         bonusCutMult = unit;
-        finaleMult = 0.70f * baseTotalMult;
+        finaleMult = 0.70f * baseTotalMult * profile.OctoboltRiftBurstMult;
         bonusCuts =
             (NaughtPlayer.HasEidolon6 ? 1 : 0)
             + (
