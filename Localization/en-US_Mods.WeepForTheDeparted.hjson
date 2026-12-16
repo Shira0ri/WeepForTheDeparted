@@ -9,13 +9,13 @@ Items: {
 			'''
 		CompactMechanics:
 			'''
-			[c/F5D078:Left-Click:] 4-hit True Melee combo; the 4th strike carves a [c/C896FF:Spatial Portal]—crack it open, then slash through to Sure-Hit distant foes.
+			[c/F5D078:Left-Click:] 4-hit True Melee combo; the 4th strike leaves a [c/C896FF:Spatial Portal] you can crack open and slash through to Sure-Hit distant foes.
 			[c/F5D078:Right-Click:] [c/C896FF:Flash Step] ([c/F5D078:{0}] charges) leaves [c/C896FF:Shadow Clones] that detonate in an [c/C896FF:Octobolt Cross-Rift].
 			'''
 		ExpandedMechanics:
 			'''
 			[c/F5D078:Left-Click:] 4-hit True Melee combo.
-			  Outside [c/FF5672:Nihility Domain], the 4th strike carves a dormant [c/C896FF:Spatial Portal] around you (up to [c/F5D078:9] active). Slash a dormant portal to crack it open for [c/F5D078:3s]; slashing through an open portal delivers a True Melee Sure-Hit through an exit rift at the target (prioritizing bosses; always counts as a True Melee hit, or weapon hit in Vanilla, and triggers on-hit effects), while hitting additional open portals in the same swing chains staggered [c/F5D078:40%] echo strikes. Inside [c/FF5672:Nihility Domain], every strike becomes a full-screen Sure-Hit ignoring walls and aim.
+			  Outside [c/FF5672:Nihility Domain], the 4th strike leaves a dormant [c/C896FF:Spatial Portal] nearby (up to [c/F5D078:9]). Hit it once to crack it open for [c/F5D078:3s], then slash through it to land a True Melee Sure-Hit from a rift beside your target (prioritizes bosses; counts as True Melee, or weapon hit in Vanilla, with on-hit effects). Cutting extra open portals in the same swing triggers staggered [c/F5D078:40%] echo hits. Inside [c/FF5672:Nihility Domain], every strike is a full-screen Sure-Hit that ignores walls and aim.
 			[c/F5D078:Right-Click —] [c/C896FF:Flash Step] ([c/F5D078:{0}] Charges):
 			  Slices enemies along your path ([c/F5D078:{1}% / {2}% / {3}% / {4}%] damage) and leaves a [c/C896FF:Shadow Clone] at each step.
 			  [c/F5D078:{5}s] after spending all charges or when the [c/F5D078:{6}s] recast window ends, clones chain converging cuts ([c/F5D078:{7}%]) into an [c/C896FF:Octobolt Cross-Rift] ([c/F5D078:{8}%] primary, [c/F5D078:{9}%] Blast AoE).
@@ -229,7 +229,7 @@ NihilityLedger: {
 			Cost: LMB · True Melee Combo
 			Description:
 				'''
-				Perform a 4-hit True Melee combo. Outside [c/FF5672:Nihility Domain], the 4th strike carves a dormant [c/C896FF:Spatial Portal] around you (up to [c/F5D078:9] active, [c/F5D078:15s] idle). Slash a dormant portal to crack it open for [c/F5D078:3s], then slash through open portals to project a True Melee Sure-Hit through an exit rift at a distant target (prioritizing bosses; always counts as a True Melee hit, or weapon hit in Vanilla, with full on-hit effects); cutting multiple open portals in one swing chains staggered [c/F5D078:40%] echo strikes. Inside [c/FF5672:Nihility Domain], every combo strike becomes a full-screen Sure-Hit ignoring walls and aim direction.
+				Perform a 4-hit True Melee combo. Outside [c/FF5672:Nihility Domain], the 4th strike leaves a dormant [c/C896FF:Spatial Portal] nearby (up to [c/F5D078:9] active, [c/F5D078:15s] idle). Hit it once to crack it open for [c/F5D078:3s], then slash through it to land a True Melee Sure-Hit from a rift beside your target (prioritizes bosses; counts as True Melee, or weapon hit in Vanilla, with full on-hit effects). Cutting more than one open portal in a single swing adds staggered [c/F5D078:40%] echo hits. Inside [c/FF5672:Nihility Domain], every combo strike is a full-screen Sure-Hit ignoring walls and aim direction.
 
 				Base strike damage: [c/F5D078:{0}]. Current blade reach spans [c/F5D078:{1:0.0}-{2:0.0} tiles]. Any strike can cancel into [c/C896FF:Flash Step].
 				'''
@@ -359,7 +359,7 @@ NihilityLedger: {
 			Title: Horizon's Severance
 			Description:
 				'''
-				Blade combo reach increases by an additional [c/F5D078:+{0}%]. Outside [c/FF5672:Nihility Domain], the 4th strike carves [c/F5D078:2] [c/C896FF:Spatial Portals] instead of [c/F5D078:1].
+				Blade combo reach increases by an additional [c/F5D078:+{0}%]. Outside [c/FF5672:Nihility Domain], the 4th strike leaves [c/F5D078:2] [c/C896FF:Spatial Portals] instead of [c/F5D078:1].
 
 				[c/B8A8C8:"Beyond the horizon's scar, every swing parts reality itself."]
 				'''
