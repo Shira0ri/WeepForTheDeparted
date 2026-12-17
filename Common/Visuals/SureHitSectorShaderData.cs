@@ -24,7 +24,7 @@ public sealed class SureHitSectorShaderData : ScreenShaderData
             GraphicsDevice device = Main.instance.GraphicsDevice;
             Texture2D? rayLut = SureHitSectorSystem.PrepareRayLut(device);
             if (rayLut is not null)
-                UseImage(rayLut);
+                UseImage(rayLut, 0, SamplerState.PointClamp);
 
             Vector2 screenSize = new(Main.screenWidth, Main.screenHeight);
             Matrix viewMatrix = Main.GameViewMatrix.TransformationMatrix;
@@ -44,7 +44,6 @@ public sealed class SureHitSectorShaderData : ScreenShaderData
             effect.Parameters["uFlipY"]?.SetValue(flippedY ? -1f : 1f);
             effect.Parameters["uHalfAngleRad"]?.SetValue(WeepBalance.SureHitConeHalfAngleRad);
             effect.Parameters["uMaxRangePx"]?.SetValue(WeepBalance.SureHitRangePx);
-            effect.Parameters["uOpacity"]?.SetValue(SureHitSectorSystem.CurrentOpacity);
             effect.Parameters["uBleachStrength"]?.SetValue(SureHitSectorTuning.BleachStrength);
             effect.Parameters["uFeatherWidth"]?.SetValue(SureHitSectorTuning.EdgeFeatherWidth);
             effect.Parameters["uInnerFadeFrac"]?.SetValue(SureHitSectorTuning.InnerFadeRadiusFrac);
@@ -52,6 +51,9 @@ public sealed class SureHitSectorShaderData : ScreenShaderData
             effect
                 .Parameters["uFallbackGrade"]
                 ?.SetValue(WeepCompatibility.HasNotQuiteNitrate ? 0f : 1f);
+
+            UseOpacity(SureHitSectorSystem.CurrentOpacity);
+            UseGlobalOpacity(1f);
         }
 
         base.Apply();

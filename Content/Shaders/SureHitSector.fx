@@ -45,7 +45,7 @@ float4 PS_SureHitSector(float2 uv : TEXCOORD0) : COLOR0
         return orig;
 
     // Sample 16-bit normalized raycasted tile distance from the 128x1 LUT (uImage1)
-    float rayU = saturate(signedAngleFrac * 0.5 + 0.5);
+    float rayU = (saturate(signedAngleFrac * 0.5 + 0.5) * 127.0 + 0.5) / 128.0;
     float4 raySample = tex2D(uImage1, float2(rayU, 0.5));
     float maxAllowedFrac = raySample.r + raySample.g / 255.0;
     float wallMask = 1.0 - smoothstep(maxAllowedFrac - 0.008, maxAllowedFrac + 0.004, radialFrac);

@@ -35,6 +35,7 @@ public sealed class SureHitSectorSystem : ModSystem
 
     private static Filter? _sectorFilter;
     private static Texture2D? _rayLut;
+    private static bool _lutDirty = true;
     private static readonly SectorRayHit[] RayScratch = new SectorRayHit[
         SureHitSectorTuning.RayLutWidth
     ];
@@ -58,6 +59,7 @@ public sealed class SureHitSectorSystem : ModSystem
         _aimAngle = aimAngle;
         _phaseTicks = 0f;
         _domainFade = 1f;
+        _lutDirty = true;
         UpdateFilterState();
     }
 
@@ -70,6 +72,7 @@ public sealed class SureHitSectorSystem : ModSystem
         _aimAngle = aimAngle;
         _phase = SectorPhase.Dissolve;
         _phaseTicks = 0f;
+        _lutDirty = true;
     }
 
     public override void PostUpdateEverything() => TickState();
@@ -84,6 +87,9 @@ public sealed class SureHitSectorSystem : ModSystem
     {
         if (device.IsDisposed)
             return null;
+
+        if (!_lutDirty && _rayLut is not null && !_rayLut.IsDisposed)
+            return _rayLut;
 
         int count = SureHitSectorGeometry.CastSectorRays(
             _origin,
@@ -120,7 +126,11 @@ public sealed class SureHitSectorSystem : ModSystem
             );
         }
 
+        if (ReferenceEquals(device.Textures[1], _rayLut))
+            device.Textures[1] = null;
+
         _rayLut.SetData(RayPixelScratch);
+        _lutDirty = false;
         return _rayLut;
     }
 
@@ -130,11 +140,16 @@ public sealed class SureHitSectorSystem : ModSystem
         {
             Asset<Effect>? shaderAsset = ShaderLoader.SureHitSectorShaderAsset;
             if (shaderAsset is null)
+            {
+                ModContent
+                    .GetInstance<WeepForTheDepartedMod>()
+                    ?.Logger.Warn("SureHitSector shader asset was null during RegisterFilter.");
                 return;
+            }
 
             _sectorFilter = new Filter(
                 new SureHitSectorShaderData(shaderAsset, "P0"),
-                EffectPriority.High
+                EffectPriority.VeryHigh
             );
             Filters.Scene[SureHitSectorTuning.FilterName] = _sectorFilter;
         }
@@ -186,6 +201,7 @@ public sealed class SureHitSectorSystem : ModSystem
         if (_phase == SectorPhase.Gather)
         {
             _origin = local.Center;
+            _lutDirty = true;
             if (
                 _phaseTicks > SureHitSectorTuning.MaxGatherFallbackTicks
                 || !HasActiveLocalBeat3Swing()
@@ -216,10 +232,12 @@ public sealed class SureHitSectorSystem : ModSystem
             if (!_sectorFilter.IsActive())
                 Filters.Scene.Activate(SureHitSectorTuning.FilterName, _origin);
 
-            _sectorFilter.GetShader().UseOpacity(opacity);
+            _sectorFilter.Opacity = 1f;
+            _sectorFilter.GetShader().UseOpacity(opacity).UseGlobalOpacity(1f);
         }
         else if (_sectorFilter.IsActive())
         {
+            _sectorFilter.Opacity = 0f;
             Filters.Scene.Deactivate(SureHitSectorTuning.FilterName);
         }
     }
