@@ -23,12 +23,11 @@ internal static class SureHitSectorTuning
     public const float MinIntensity = 0.2f;
     public const float MaxIntensity = 1.5f;
 
-    public const float BleachStrength = 0.88f;
+    public const float BleachStrength = 0.92f;
     public const float EdgeFeatherWidth = 0.14f;
     public const float InnerFadeRadiusFrac = 0.045f;
     public const float HorizonRimStartFrac = 0.945f;
 
-    public static readonly Vector3 VioletTint = new(0.95f, 0.85f, 1.12f);
     public static readonly Vector3 HorizonFlashColor = new(1.0f, 0.14f, 0.28f);
 
     public const float TileSizePx = 16f;

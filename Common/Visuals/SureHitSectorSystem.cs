@@ -189,8 +189,13 @@ public sealed class SureHitSectorSystem : ModSystem
     )
     {
         activeRt =
-            previousTargets.Length > 0 ? previousTargets[0].RenderTarget as RenderTarget2D : null;
-        return activeRt is not null && !activeRt.IsDisposed;
+            previousTargets.Length == 1
+            && previousTargets[0].RenderTarget is RenderTarget2D candidate
+            && ReferenceEquals(candidate, Main.screenTarget)
+            && !candidate.IsDisposed
+                ? candidate
+                : null;
+        return activeRt is not null;
     }
 
     private static void CopyActiveScene(
@@ -201,19 +206,28 @@ public sealed class SureHitSectorSystem : ModSystem
         RenderTargetBinding[] previousTargets
     )
     {
+        Viewport savedViewport = device.Viewport;
+        Rectangle savedScissor = device.ScissorRectangle;
         try
         {
+            device.Textures[0] = null;
             device.SetRenderTarget(sceneCopy);
             BlitTexture(spriteBatch, activeRt);
+            device.Textures[0] = null;
         }
         finally
         {
             device.SetRenderTargets(previousTargets);
+            device.Viewport = savedViewport;
+            device.ScissorRectangle = savedScissor;
         }
 
         // FNA discards DiscardContents targets on re-bind; restore the copied scene before compositing.
         if (activeRt.RenderTargetUsage == RenderTargetUsage.DiscardContents)
+        {
             BlitTexture(spriteBatch, sceneCopy);
+            device.Textures[0] = null;
+        }
     }
 
     private static void BlitTexture(SpriteBatch spriteBatch, Texture2D source)
@@ -245,20 +259,35 @@ public sealed class SureHitSectorSystem : ModSystem
         device.SamplerStates[0] = SamplerState.LinearClamp;
 
         shader.Parameters["uTransform"]?.SetValue(viewProjection);
-        shader.Parameters["uSceneTex"]?.SetValue(sceneCopy);
         shader.Parameters["uOpacity"]?.SetValue(ComputeOpacity());
         shader.Parameters["uBleachStrength"]?.SetValue(SureHitSectorTuning.BleachStrength);
         shader.Parameters["uHorizonFlash"]?.SetValue(_horizonFlash * _domainFade);
         shader.Parameters["uFeatherWidth"]?.SetValue(SureHitSectorTuning.EdgeFeatherWidth);
         shader.Parameters["uInnerFadeFrac"]?.SetValue(SureHitSectorTuning.InnerFadeRadiusFrac);
         shader.Parameters["uHorizonRimStart"]?.SetValue(SureHitSectorTuning.HorizonRimStartFrac);
-        shader.Parameters["uVioletTint"]?.SetValue(SureHitSectorTuning.VioletTint);
+        shader
+            .Parameters["uFallbackGrade"]
+            ?.SetValue(WeepCompatibility.HasNotQuiteNitrate ? 0f : 1f);
         shader.Parameters["uFlashColor"]?.SetValue(SureHitSectorTuning.HorizonFlashColor);
 
-        foreach (EffectPass pass in shader.CurrentTechnique.Passes)
+        try
         {
-            pass.Apply();
-            device.DrawUserPrimitives(PrimitiveType.TriangleList, VertexScratch, 0, primitiveCount);
+            foreach (EffectPass pass in shader.CurrentTechnique.Passes)
+            {
+                pass.Apply();
+                device.Textures[0] = sceneCopy;
+                device.SamplerStates[0] = SamplerState.LinearClamp;
+                device.DrawUserPrimitives(
+                    PrimitiveType.TriangleList,
+                    VertexScratch,
+                    0,
+                    primitiveCount
+                );
+            }
+        }
+        finally
+        {
+            device.Textures[0] = null;
         }
     }
 
