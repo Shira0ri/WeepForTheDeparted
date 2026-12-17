@@ -217,6 +217,16 @@ public sealed partial class SureHitSectorSystem
             );
         }
 
+        CaptureBackgroundSnapshot(gd, screen, prevTargets);
+    }
+
+    private static void CaptureBackgroundSnapshot(
+        GraphicsDevice gd,
+        RenderTarget2D screen,
+        RenderTargetBinding[] prevTargets
+    )
+    {
+        Main.spriteBatch.End();
         try
         {
             gd.SetRenderTarget(_bgSnapshot);
@@ -227,13 +237,29 @@ public sealed partial class SureHitSectorSystem
                 DepthStencilState.None,
                 RasterizerState.CullNone
             );
-            Main.spriteBatch.Draw(screen, Vector2.Zero, Color.White);
-            Main.spriteBatch.End();
+            try
+            {
+                Main.spriteBatch.Draw(screen, Vector2.Zero, Color.White);
+            }
+            finally
+            {
+                Main.spriteBatch.End();
+            }
+
             _bgSnapshotValid = true;
         }
         finally
         {
             gd.SetRenderTargets(prevTargets);
+            Main.spriteBatch.Begin(
+                SpriteSortMode.Deferred,
+                BlendState.AlphaBlend,
+                Main.DefaultSamplerState,
+                DepthStencilState.None,
+                Main.Rasterizer,
+                null,
+                Main.GameViewMatrix.TransformationMatrix
+            );
         }
     }
 
