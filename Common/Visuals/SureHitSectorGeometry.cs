@@ -1,15 +1,61 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
 /// <summary>
-/// Pure 2D Amanatides-Woo grid DDA raycaster and triangle-fan builder for the
-/// out-of-domain Beat 3 Sure-Hit tile-shadowed monochrome sector.
+/// Pure 2D Amanatides-Woo grid DDA raycaster, live Beat 3 wedge solver, and triangle-fan builder
+/// for the out-of-domain Beat 3 Sure-Hit tile-shadowed monochrome sector.
 /// </summary>
 internal static class SureHitSectorGeometry
 {
+    public static bool TryComputeLiveBeat3Wedge(
+        in NaughtSlashArcDef def,
+        float localTick,
+        out SectorWedge wedge
+    )
+    {
+        if (localTick < def.GatherFrames)
+        {
+            wedge = default;
+            return false;
+        }
+
+        float clampedTick = MathF.Min(localTick, def.SweepFrames);
+        float sweepFrac = ChrysosEasing.Clamp01(NaughtSlashArcRenderer.Sweep(in def, clampedTick));
+        float currentU = Math.Clamp(
+            sweepFrac * SureHitSectorTuning.BladeSweepLeadFactor,
+            SureHitSectorTuning.BladeArcMinU,
+            SureHitSectorTuning.BladeArcMaxU
+        );
+
+        float startLocal = ComputeArcLocalAngle(in def, SureHitSectorTuning.BladeArcMinU);
+        float endLocal = ComputeArcLocalAngle(in def, currentU);
+        float centerAngle = MathHelper.WrapAngle(def.Rot + 0.5f * (startLocal + endLocal));
+        float halfAngleRad = Math.Clamp(
+            0.5f * MathF.Abs(endLocal - startLocal),
+            SureHitSectorTuning.MinVisibleHalfAngleRad,
+            MathF.PI
+        );
+
+        wedge = new SectorWedge(centerAngle, halfAngleRad);
+        return true;
+    }
+
+    public static bool IsDirectionInWedge(Vector2 normalizedDir, in SectorWedge wedge)
+    {
+        Vector2 centerDir = new(MathF.Cos(wedge.CenterAngle), MathF.Sin(wedge.CenterAngle));
+        return Vector2.Dot(normalizedDir, centerDir) >= MathF.Cos(wedge.HalfAngleRad);
+    }
+
+    private static float ComputeArcLocalAngle(in NaughtSlashArcDef def, float u)
+    {
+        float phi = def.Flip * (u - 0.5f) * def.Span;
+        return MathF.Atan2(MathF.Sin(phi) * def.HalfY, MathF.Cos(phi) * def.HalfX);
+    }
+
     public static int CastSectorRays(
         Vector2 origin,
         float aimAngle,

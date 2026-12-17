@@ -1,24 +1,34 @@
 // SureHitSector.fx — Filters.Scene ScreenShaderData pass for out-of-domain Beat 3 Sure-Hit.
-// Samples Terraria's screen buffer (uImage0 : s0) and a 128x1 16-bit tile-occlusion LUT
-// (uImage1 : s1) to desaturate non-red pixels inside the 60-degree x 1360 px raycasted slice
-// while keeping crimson reds vivid (mirrors NihilityDomain.fx grade).
+// Samples Terraria's screen buffer (uImage0 : s0), a 128x1 16-bit tile-occlusion LUT
+// (uImage1 : s1), a pre-world sky/parallax snapshot (uImage2 : s2), and a CPU full-cell
+// tile/wall occupancy grid (uImage3 : s3) to desaturate non-air, non-red pixels inside
+// the live sweeping Beat 3 wedge while keeping crimson reds vivid and open sky untouched.
 
 sampler2D uImage0 : register(s0);
 sampler2D uImage1 : register(s1);
+sampler2D uImage2 : register(s2);
+sampler2D uImage3 : register(s3);
 
-float2 uScreenSize;      // (Main.screenWidth, Main.screenHeight)
-float2 uOriginPx;        // owner.Center projected into screen pixel coordinates
-float2 uZoom;            // Main.GameViewMatrix.Zoom
-float2 uAimDir;          // Normalized Beat 3 aim vector in world space
-float  uFlipY;           // -1.0 when gravity-flipped vertically, else 1.0
-float  uHalfAngleRad;    // WeepBalance.SureHitConeHalfAngleRad (pi/6)
-float  uMaxRangePx;      // WeepBalance.SureHitRangePx (1360)
-float  uOpacity;         // Overall blend alpha [0..1]
-float  uBleachStrength;  // Desaturation strength on non-red pixels [0..1]
-float  uFeatherWidth;    // Angular feather width in normalized |angleFrac| units
-float  uInnerFadeFrac;   // Soft radial fade-in near player center
-float  uOuterFadeStart;  // Normalized radial distance where outer desaturation softly fades
-float  uFallbackGrade;   // 1.0 when NotQuiteNitrate is absent (shadow lift)
+float2 uScreenSize;          // (Main.screenWidth, Main.screenHeight)
+float2 uOriginPx;            // owner.Center projected into screen pixel coordinates
+float2 uOriginWorldPx;       // owner.Center in world pixel coordinates
+float2 uZoom;                // Main.GameViewMatrix.Zoom
+float2 uAimDir;              // Normalized live Beat 3 wedge center direction in world space
+float  uFlipY;               // -1.0 when gravity-flipped vertically, else 1.0
+float  uHalfAngleRad;        // Live Beat 3 swept wedge half-angle in radians
+float  uMaxRangePx;          // WeepBalance.SureHitRangePx (1360)
+float  uOpacity;             // Overall blend alpha [0..1]
+float  uBleachStrength;      // Desaturation strength on non-red pixels [0..1]
+float  uFeatherWidth;        // Angular feather width in normalized |angleFrac| units
+float  uInnerFadeFrac;       // Soft radial fade-in near player center
+float  uOuterFadeStart;      // Normalized radial distance where outer desaturation softly fades
+float  uHasBgSnapshot;       // 1.0 when uImage2 holds a valid pre-world background snapshot
+float  uHasOccupancy;        // 1.0 when uImage3 holds a valid CPU tile/wall occupancy grid
+float2 uOccupancyOriginTile; // Top-left world tile coordinate covered by uImage3
+float2 uOccupancySizeTiles;  // Width/height in tiles of uImage3
+float  uBgDiffMin;           // Lower RGB delta threshold for non-air foreground detection
+float  uBgDiffMax;           // Upper RGB delta threshold for full non-air foreground mask
+float  uFallbackGrade;       // 1.0 when NotQuiteNitrate is absent (shadow lift)
 
 float4 PS_SureHitSector(float2 uv : TEXCOORD0) : COLOR0
 {
@@ -44,6 +54,30 @@ float4 PS_SureHitSector(float2 uv : TEXCOORD0) : COLOR0
     if (absAngle >= 1.0)
         return orig;
 
+    // Hybrid non-empty-air mask:
+    // 1) Pre-world sky/parallax diff (uImage2) catches slopes, platforms, liquids, NPCs, players, projectiles, dust.
+    // 2) Full-cell tile/wall occupancy grid (uImage3) guarantees pitch-black cave tiles/walls over black BG stay masked.
+    float bgMask = 0.0;
+    if (uHasBgSnapshot > 0.5)
+    {
+        float4 bg = tex2D(uImage2, uv);
+        float bgDiff = length(orig.rgb - bg.rgb);
+        bgMask = smoothstep(uBgDiffMin, uBgDiffMax, bgDiff);
+    }
+
+    float occMask = 0.0;
+    if (uHasOccupancy > 0.5)
+    {
+        float2 worldPos = uOriginWorldPx + worldDelta;
+        float2 occUv = (worldPos / 16.0 - uOccupancyOriginTile) / max(uOccupancySizeTiles, float2(1.0, 1.0));
+        if (occUv.x >= 0.0 && occUv.x < 1.0 && occUv.y >= 0.0 && occUv.y < 1.0)
+            occMask = tex2D(uImage3, occUv).r;
+    }
+
+    float nonAirMask = max(bgMask, occMask);
+    if (nonAirMask <= 0.002)
+        return orig;
+
     // Sample 16-bit normalized raycasted tile distance from the 128x1 LUT (uImage1)
     float rayU = (saturate(signedAngleFrac * 0.5 + 0.5) * 127.0 + 0.5) / 128.0;
     float4 raySample = tex2D(uImage1, float2(rayU, 0.5));
@@ -53,7 +87,7 @@ float4 PS_SureHitSector(float2 uv : TEXCOORD0) : COLOR0
     float angleMask = 1.0 - smoothstep(1.0 - uFeatherWidth, 1.0, absAngle);
     float innerMask = smoothstep(0.0, max(uInnerFadeFrac, 0.001), radialFrac);
     float outerFade = 1.0 - smoothstep(uOuterFadeStart, 1.0, radialFrac);
-    float mask = angleMask * innerMask * outerFade * wallMask * opacity;
+    float mask = angleMask * innerMask * outerFade * wallMask * nonAirMask * opacity;
     if (mask <= 0.002)
         return orig;
 

@@ -33,6 +33,8 @@ public partial class NaughtHeldSwing : WeepProjectile
         public bool SoundPlayed;
         public bool ExWaveSpawned;
         public bool FinisherReleased;
+        public bool SureHitSweepFinished;
+        public bool SureHitJuiceTriggered;
         public readonly HashSet<int> HitTargets = new();
     }
 
@@ -173,6 +175,8 @@ public partial class NaughtHeldSwing : WeepProjectile
             slash.SoundPlayed = elapsed >= slash.Def.GatherFrames;
             slash.ExWaveSpawned = elapsed >= slash.Def.SweepFrames;
             slash.FinisherReleased = elapsed >= slash.Def.GatherFrames;
+            slash.SureHitSweepFinished = elapsed >= slash.Def.SweepFrames;
+            slash.SureHitJuiceTriggered = elapsed >= slash.Def.SweepFrames;
             PushActiveSlash(slash);
         }
         else

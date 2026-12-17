@@ -8,6 +8,7 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -18,11 +19,8 @@ public partial class NaughtHeldSwing
         WeepBalance.SureHitDomainRangePx * WeepBalance.SureHitDomainRangePx;
     private const float SureHitPointBlankGraceSq =
         WeepBalance.SureHitPointBlankGracePx * WeepBalance.SureHitPointBlankGracePx;
-    private static readonly float SureHitConeHalfAngleCos = MathF.Cos(
-        WeepBalance.SureHitConeHalfAngleRad
-    );
 
-    private void ExecuteSureHit(ActiveSlash slash)
+    private void ExecuteSureHit(ActiveSlash slash, SectorWedge? liveWedge)
     {
         if (Owner is not { } owner)
             return;
@@ -34,17 +32,26 @@ public partial class NaughtHeldSwing
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         bool inDomain =
             slash.DomainRed || naughtPlayer.IsTargetInAnyDomainForE4(owner.MountedCenter);
-        ExecuteSureHit(owner, slash, inDomain, isLocalOwner);
+        ExecuteSureHit(owner, slash, inDomain, isLocalOwner, liveWedge);
     }
 
-    private void ExecuteSureHit(Player owner, ActiveSlash slash, bool inDomain, bool isLocalOwner)
+    private void ExecuteSureHit(
+        Player owner,
+        ActiveSlash slash,
+        bool inDomain,
+        bool isLocalOwner,
+        SectorWedge? liveWedge
+    )
     {
-        if (!inDomain && slash.Beat != 3)
+        if (!inDomain && (slash.Beat != 3 || liveWedge is null))
             return;
 
-        Vector2 aimDir = slash.Aim.ToRotationVector2();
-        if (isLocalOwner && !inDomain)
+        Vector2 aimDir = isLocalOwner && !inDomain ? slash.Aim.ToRotationVector2() : default;
+        if (isLocalOwner && !inDomain && !slash.SureHitJuiceTriggered)
+        {
+            slash.SureHitJuiceTriggered = true;
             TriggerSureHitSwingJuice(owner.Center, aimDir);
+        }
 
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         int beatDamage = WeepNet.Authority ? ResolveBeatDamage(naughtPlayer, slash) : 0;
@@ -56,7 +63,7 @@ public partial class NaughtHeldSwing
 
         foreach (NPC npc in Main.ActiveNPCs)
         {
-            if (!IsSureHitTarget(owner, npc, slash, aimDir, inDomain, out float distSq))
+            if (!IsSureHitTarget(owner, npc, slash, liveWedge, inDomain, out float distSq))
                 continue;
 
             if (WeepNet.Authority)
@@ -85,7 +92,7 @@ public partial class NaughtHeldSwing
         Player owner,
         NPC npc,
         ActiveSlash slash,
-        Vector2 aimDir,
+        SectorWedge? liveWedge,
         bool inDomain,
         out float distSq
     )
@@ -111,6 +118,9 @@ public partial class NaughtHeldSwing
         if (inDomain)
             return true;
 
+        if (liveWedge is not { } wedge)
+            return false;
+
         if (!Collision.CanHitLine(owner.Center, 1, 1, targetPoint, 1, 1))
             return false;
 
@@ -118,7 +128,7 @@ public partial class NaughtHeldSwing
             return true;
 
         Vector2 dirToTarget = delta / MathF.Sqrt(distSq);
-        return Vector2.Dot(dirToTarget, aimDir) >= SureHitConeHalfAngleCos;
+        return SureHitSectorGeometry.IsDirectionInWedge(dirToTarget, in wedge);
     }
 
     internal bool IsExecutingSureHit { get; private set; }

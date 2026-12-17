@@ -58,23 +58,56 @@ public partial class NaughtHeldSwing
                 );
                 OnBeatSlash(a.Beat, sweepP, tip);
 
-                if (!a.ExWaveSpawned && sweepP >= 0.45f)
+                if (!a.ExWaveSpawned && sweepP >= 0.45f && a.DomainRed)
                 {
                     a.ExWaveSpawned = true;
-                    if (
-                        a.Beat == 3
-                        && !a.DomainRed
-                        && !Main.dedServ
-                        && Projectile.owner == Main.myPlayer
-                    )
-                    {
-                        SureHitSectorSystem.BeginDissolve(Owner.Center, a.Aim);
-                    }
-                    ExecuteSureHit(a);
+                    ExecuteSureHit(a, liveWedge: null);
                 }
 
                 SpawnActiveSlashParticles(Projectile.owner, a, lt, center, sweepP);
             }
+
+            if (lt >= a.Def.GatherFrames && !a.SureHitSweepFinished)
+                ProcessLiveSureHitSweep(a, lt);
+        }
+    }
+
+    private void ProcessLiveSureHitSweep(ActiveSlash a, float lt)
+    {
+        if (Owner is not { } owner)
+            return;
+
+        if (a.Beat == 3 && !a.DomainRed)
+        {
+            if (SureHitSectorGeometry.TryComputeLiveBeat3Wedge(in a.Def, lt, out SectorWedge wedge))
+            {
+                ExecuteSureHit(a, liveWedge: wedge);
+                if (!Main.dedServ && Projectile.owner == Main.myPlayer)
+                {
+                    var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
+                    if (!naughtPlayer.IsTargetInAnyDomainForE4(owner.MountedCenter))
+                    {
+                        if (lt >= a.Def.SweepFrames)
+                            SureHitSectorSystem.BeginDissolve(owner.Center, in wedge);
+                        else
+                            SureHitSectorSystem.UpdateLiveSweep(owner.Center, in wedge);
+                    }
+                }
+            }
+
+            if (lt >= a.Def.SweepFrames)
+                a.SureHitSweepFinished = true;
+            return;
+        }
+
+        if (lt >= a.Def.SweepFrames)
+        {
+            if (a.DomainRed && !a.ExWaveSpawned)
+            {
+                a.ExWaveSpawned = true;
+                ExecuteSureHit(a, liveWedge: null);
+            }
+            a.SureHitSweepFinished = true;
         }
     }
 
