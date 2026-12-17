@@ -9,4 +9,7 @@ public class WeepClientConfig : ModConfig
     public override ConfigScope Mode => ConfigScope.ClientSide;
 
     public static WeepClientConfig Instance => ModContent.GetInstance<WeepClientConfig>();
+
+    [DefaultValue(false)]
+    public bool ShowSureHitDebug { get; set; }
 }

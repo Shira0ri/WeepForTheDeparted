@@ -29,6 +29,7 @@ public partial class NaughtHeldSwing
         if (!WeepNet.Authority && !isLocalOwner)
             return;
 
+        slash.LastSureHitCheckAge = ComboAge;
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         bool inDomain =
             slash.DomainRed || naughtPlayer.IsTargetInAnyDomainForE4(owner.MountedCenter);
@@ -158,11 +159,7 @@ public partial class NaughtHeldSwing
     {
         distSq = float.MaxValue;
         isRailExecution = false;
-        bool isDummy = npc.type == NPCID.TargetDummy;
-        if (!npc.active || npc.friendly || npc.dontTakeDamage || npc.lifeMax <= 5)
-            return false;
-
-        if (npc.immortal && !isDummy)
+        if (!IsSureHitCandidate(npc))
             return false;
 
         if (slash.HitTargets.Contains(npc.whoAmI))
@@ -184,7 +181,7 @@ public partial class NaughtHeldSwing
                     || Beat3HitGeometry.IsTargetInPrecisionRail(
                         owner.Center,
                         aimDir,
-                        targetPoint,
+                        npc.Hitbox,
                         WeepBalance.SureHitRailHalfWidthPx,
                         WeepBalance.SureHitDomainRangePx
                     );
@@ -201,10 +198,20 @@ public partial class NaughtHeldSwing
             || Beat3HitGeometry.IsTargetInPrecisionRail(
                 owner.Center,
                 aimDir,
-                targetPoint,
+                npc.Hitbox,
                 WeepBalance.SureHitRailHalfWidthPx,
                 WeepBalance.SureHitRangePx
             );
+    }
+
+    private static bool IsSureHitCandidate(NPC npc)
+    {
+        bool isDummy = npc.type == NPCID.TargetDummy;
+        return npc.active
+            && !npc.friendly
+            && !npc.dontTakeDamage
+            && npc.lifeMax > 5
+            && (!npc.immortal || isDummy);
     }
 
     internal bool IsExecutingSureHit { get; private set; }

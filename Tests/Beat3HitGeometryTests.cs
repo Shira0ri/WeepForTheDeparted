@@ -9,55 +9,196 @@ internal static class Beat3HitGeometryTests
     internal static void Run()
     {
         Vector2 origin = new(10f, 20f);
-        Vector2 aim = Vector2.UnitX;
-        AssertRail(origin, aim, origin + aim * 100f, 45f, 100f, true, "Centerline");
+        TestCardinalOverlap(origin);
+        TestCardinalBoundaries(origin);
+        TestDiagonalOverlap(origin);
+        TestDiagonalRejections(origin);
+    }
+
+    private static void TestCardinalOverlap(Vector2 origin)
+    {
         AssertRail(
             origin,
-            aim,
-            origin + aim * 50f + Vector2.UnitY * 45f,
+            Vector2.UnitX,
+            new Rectangle(110, 15, 30, 10),
             45f,
             100f,
             true,
-            "Half-width edge"
+            "Crossed rectangle"
         );
         AssertRail(
             origin,
-            aim,
-            origin + aim * 50f + Vector2.UnitY * 45.1f,
+            Vector2.UnitX,
+            new Rectangle(110, 65, 30, 10),
+            45f,
+            100f,
+            true,
+            "Upper width touch"
+        );
+        AssertRail(
+            origin,
+            Vector2.UnitX,
+            new Rectangle(110, -35, 30, 10),
+            45f,
+            100f,
+            true,
+            "Lower width touch"
+        );
+        AssertRail(
+            origin,
+            Vector2.UnitX,
+            new Rectangle(110, 20, 30, 1),
+            45f,
+            100f,
+            true,
+            "Thin rectangle"
+        );
+        AssertRail(
+            origin,
+            Vector2.UnitX,
+            new Rectangle(5, -80, 200, 200),
+            45f,
+            100f,
+            true,
+            "Large overlap"
+        );
+    }
+
+    private static void TestCardinalBoundaries(Vector2 origin)
+    {
+        AssertRail(
+            origin,
+            Vector2.UnitX,
+            new Rectangle(110, 66, 30, 10),
             45f,
             100f,
             false,
-            "Outside half-width"
+            "Above rail"
         );
-        AssertRail(origin, aim, origin - aim * 10f, 45f, 100f, false, "Behind origin");
-        AssertRail(origin, aim, origin + aim * 100.1f, 45f, 100f, false, "Beyond range");
+        AssertRail(
+            origin,
+            Vector2.UnitX,
+            new Rectangle(110, -36, 30, 10),
+            45f,
+            100f,
+            false,
+            "Below rail"
+        );
+        AssertRail(
+            origin,
+            Vector2.UnitX,
+            new Rectangle(110, 15, 4, 10),
+            45f,
+            100f,
+            true,
+            "Forward endpoint touch"
+        );
+        AssertRail(
+            origin,
+            Vector2.UnitX,
+            new Rectangle(111, 15, 30, 10),
+            45f,
+            100f,
+            false,
+            "Beyond forward endpoint"
+        );
+        AssertRail(
+            origin,
+            Vector2.UnitX,
+            new Rectangle(8, 15, 4, 10),
+            45f,
+            100f,
+            true,
+            "Origin contact"
+        );
+        AssertRail(
+            origin,
+            Vector2.UnitX,
+            new Rectangle(7, 15, 2, 10),
+            45f,
+            100f,
+            false,
+            "Behind origin"
+        );
+    }
 
-        Vector2 angledAim = new(0.6f, 0.8f);
-        Vector2 angledNormal = new(-0.8f, 0.6f);
+    private static void TestDiagonalOverlap(Vector2 origin)
+    {
+        var diagonal = Vector2.Normalize(new Vector2(1f, 1f));
         AssertRail(
             origin,
-            angledAim,
-            origin + angledAim * 75f,
+            diagonal,
+            new Rectangle(100, 180, 100, 60),
             45f,
-            100f,
+            200f,
             true,
-            "Angled centerline"
+            "Diagonal body crosses despite nearest corner miss"
         );
         AssertRail(
             origin,
-            angledAim,
-            origin + angledAim * 75f + angledNormal * 45f,
+            diagonal,
+            new Rectangle(110, 170, 20, 20),
             45f,
-            100f,
+            200f,
             true,
-            "Angled half-width edge"
+            "Diagonal crossing"
+        );
+        AssertRail(
+            origin,
+            diagonal,
+            new Rectangle(110, 171, 20, 20),
+            45f,
+            200f,
+            true,
+            "Diagonal body overlap"
+        );
+        AssertRail(
+            origin,
+            new Vector2(4f, 4f),
+            new Rectangle(110, 170, 20, 20),
+            45f,
+            200f,
+            true,
+            "Non-unit aim is normalized"
+        );
+    }
+
+    private static void TestDiagonalRejections(Vector2 origin)
+    {
+        var diagonal = Vector2.Normalize(new Vector2(1f, 1f));
+        AssertRail(
+            origin,
+            diagonal,
+            new Rectangle(160, 220, 20, 20),
+            45f,
+            200f,
+            false,
+            "Beyond diagonal range"
+        );
+        AssertRail(
+            origin,
+            diagonal,
+            new Rectangle(80, 170, 10, 10),
+            45f,
+            200f,
+            false,
+            "Diagonal lateral rejection"
+        );
+        AssertRail(
+            origin,
+            diagonal,
+            new Rectangle(150, 210, 20, 20),
+            45f,
+            200f,
+            false,
+            "Corner projection false positive"
         );
     }
 
     private static void AssertRail(
         Vector2 origin,
         Vector2 aim,
-        Vector2 target,
+        Rectangle hitbox,
         float halfWidth,
         float maxRange,
         bool expected,
@@ -67,7 +208,7 @@ internal static class Beat3HitGeometryTests
         bool actual = Beat3HitGeometry.IsTargetInPrecisionRail(
             origin,
             aim,
-            target,
+            hitbox,
             halfWidth,
             maxRange
         );

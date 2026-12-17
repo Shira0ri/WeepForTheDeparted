@@ -273,6 +273,11 @@ internal static class NaughtSlashRenderSystem
                     && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
                 )
                     swings[i].DrawBladeLayer(sb, nearSide: true);
+                if (
+                    swings[i].Projectile.active
+                    && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
+                )
+                    swings[i].DrawSureHitDebug(sb);
             }
         }
         finally

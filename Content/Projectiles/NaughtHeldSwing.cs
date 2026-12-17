@@ -36,6 +36,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         public bool SureHitSweepFinished;
         public bool SureHitJuiceTriggered;
         public bool RailExecutionJuiceTriggered;
+        public float LastSureHitCheckAge = float.NegativeInfinity;
         public readonly HashSet<int> HitTargets = new();
     }
 

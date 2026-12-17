@@ -70,6 +70,10 @@ Configs: {
 		Headers.Visuals: Visual Settings
 
 
+		ShowSureHitDebug: {
+			Label: Show Naught Sure-Hit Debug Overlay
+			Tooltip: Draws the hit-4 precision rail and nearby target eligibility locally. Has no gameplay or network effect.
+		}
 	}
 
 	WeepBalanceMode: {
