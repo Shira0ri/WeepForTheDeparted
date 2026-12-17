@@ -29,7 +29,6 @@ public sealed class SureHitSectorSystem : ModSystem
     private static Vector2 _origin;
     private static float _aimAngle;
     private static float _phaseTicks;
-    private static float _horizonFlash;
     private static float _domainFade = 1f;
 
     private static RenderTarget2D? _sceneCopy;
@@ -57,11 +56,10 @@ public sealed class SureHitSectorSystem : ModSystem
         _origin = origin;
         _aimAngle = aimAngle;
         _phaseTicks = 0f;
-        _horizonFlash = 0f;
         _domainFade = 1f;
     }
 
-    public static void TriggerHorizonFlash(Vector2 origin, float aimAngle)
+    public static void BeginDissolve(Vector2 origin, float aimAngle)
     {
         if (Main.dedServ || _phase == SectorPhase.Idle || _domainFade < 1f || !IsEnabled)
             return;
@@ -70,7 +68,6 @@ public sealed class SureHitSectorSystem : ModSystem
         _aimAngle = aimAngle;
         _phase = SectorPhase.Dissolve;
         _phaseTicks = 0f;
-        _horizonFlash = 1f;
     }
 
     public override void PostUpdateEverything() => TickState();
@@ -121,7 +118,6 @@ public sealed class SureHitSectorSystem : ModSystem
             return;
         }
 
-        _horizonFlash = MathF.Max(0f, _horizonFlash - 1f / SureHitSectorTuning.FlashDecayTicks);
         if (_phaseTicks >= SureHitSectorTuning.DissolveTicks)
             ResetState();
     }
@@ -261,14 +257,12 @@ public sealed class SureHitSectorSystem : ModSystem
         shader.Parameters["uTransform"]?.SetValue(viewProjection);
         shader.Parameters["uOpacity"]?.SetValue(ComputeOpacity());
         shader.Parameters["uBleachStrength"]?.SetValue(SureHitSectorTuning.BleachStrength);
-        shader.Parameters["uHorizonFlash"]?.SetValue(_horizonFlash * _domainFade);
         shader.Parameters["uFeatherWidth"]?.SetValue(SureHitSectorTuning.EdgeFeatherWidth);
         shader.Parameters["uInnerFadeFrac"]?.SetValue(SureHitSectorTuning.InnerFadeRadiusFrac);
-        shader.Parameters["uHorizonRimStart"]?.SetValue(SureHitSectorTuning.HorizonRimStartFrac);
+        shader.Parameters["uOuterFadeStart"]?.SetValue(SureHitSectorTuning.OuterFadeStartFrac);
         shader
             .Parameters["uFallbackGrade"]
             ?.SetValue(WeepCompatibility.HasNotQuiteNitrate ? 0f : 1f);
-        shader.Parameters["uFlashColor"]?.SetValue(SureHitSectorTuning.HorizonFlashColor);
 
         try
         {
@@ -379,7 +373,6 @@ public sealed class SureHitSectorSystem : ModSystem
     {
         _phase = SectorPhase.Idle;
         _phaseTicks = 0f;
-        _horizonFlash = 0f;
         _domainFade = 1f;
     }
 

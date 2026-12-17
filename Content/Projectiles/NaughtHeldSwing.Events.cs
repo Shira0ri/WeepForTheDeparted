@@ -68,7 +68,7 @@ public partial class NaughtHeldSwing
                         && Projectile.owner == Main.myPlayer
                     )
                     {
-                        SureHitSectorSystem.TriggerHorizonFlash(Owner.Center, a.Aim);
+                        SureHitSectorSystem.BeginDissolve(Owner.Center, a.Aim);
                     }
                     ExecuteSureHit(a);
                 }

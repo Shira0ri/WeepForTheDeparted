@@ -14,7 +14,6 @@ internal static class SureHitSectorTuning
     public const float GatherStartAlpha = 0.35f;
     public const float DissolveTicks = 12f;
     public const float DomainFadeOutTicks = 7f;
-    public const float FlashDecayTicks = 10f;
     public const float MaxGatherFallbackTicks = 45f;
 
     public const float DomainSuppressThreshold = 0.05f;
@@ -26,9 +25,7 @@ internal static class SureHitSectorTuning
     public const float BleachStrength = 0.92f;
     public const float EdgeFeatherWidth = 0.14f;
     public const float InnerFadeRadiusFrac = 0.045f;
-    public const float HorizonRimStartFrac = 0.945f;
-
-    public static readonly Vector3 HorizonFlashColor = new(1.0f, 0.14f, 0.28f);
+    public const float OuterFadeStartFrac = 0.92f;
 
     public const float TileSizePx = 16f;
     public const float RayEpsilon = 1e-6f;

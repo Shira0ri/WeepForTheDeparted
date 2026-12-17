@@ -1,32 +1,29 @@
-// SureHitSector.fx — Out-of-domain Beat 3 Sure-Hit red-preserving monochrome bleach sector.
+// SureHitSector.fx — Out-of-domain Beat 3 Sure-Hit red-preserving monochrome desaturation.
 // Samples a pre-projectile copy of Main.screenTarget (bound on s0) inside a 2D raycasted
-// tile-shadowed triangle fan, desaturating non-reds into Acheron's crisp monochrome while
-// keeping crimson reds vivid, and flashing crimson along the unblocked 1360 px horizon on fire.
+// tile-shadowed triangle fan and ONLY desaturates non-red pixels into Acheron's crisp
+// monochrome while keeping crimson reds vivid (zero drawn cone, rim, or flash overlays).
 
 sampler2D sceneSamp : register(s0);
 
 matrix uTransform;
 
-float uOpacity;          // Overall sector mask alpha [0..1]
+float uOpacity;          // Overall desaturation blend alpha [0..1]
 float uBleachStrength;   // Desaturation strength on non-red pixels [0..1]
-float uHorizonFlash;     // Crimson flash intensity on Beat 3 fire [0..1]
 float uFeatherWidth;     // Angular edge feather width in normalized |angleFrac| units
 float uInnerFadeFrac;    // Soft radial fade-in near player center (normalized 0..1)
-float uHorizonRimStart;  // Normalized radial distance where the unblocked 1360 px crimson rim begins
+float uOuterFadeStart;   // Normalized radial distance where outer desaturation softly fades out
 float uFallbackGrade;    // 1.0 when NotQuiteNitrate is absent (lifts dark shadows to match NihilityDomain.fx)
-float3 uFlashColor;      // Crimson flash color along the unblocked horizon
 
 struct VSInput
 {
     float4 Position  : POSITION0;
     float2 TexCoords : TEXCOORD0; // x = normalized radial distance [0..1], y = signed angular fraction [-1..1]
-    float4 Color     : COLOR0;    // r = 1.0 if outer vertex reached unblocked max range, 0.0 if clipped by solid tile
+    float4 Color     : COLOR0;
 };
 
 struct PSInput
 {
     float4 Position  : POSITION0;
-    float4 Color     : COLOR0;
     float2 Polar     : TEXCOORD0; // (radialFrac, signedAngleFrac)
     float2 ScreenUv  : TEXCOORD1; // [0..1] UV into the copied scene RenderTarget2D
 };
@@ -36,7 +33,6 @@ PSInput VS_Sector(VSInput input)
     PSInput output;
     float4 clipPos = mul(input.Position, uTransform);
     output.Position = clipPos;
-    output.Color = input.Color;
     output.Polar = input.TexCoords;
 
     // Convert clip-space [-1..1] to texture UV [0..1] (Y inverted for DirectX/FNA render targets)
@@ -49,15 +45,10 @@ float4 PS_Sector(PSInput input) : COLOR0
 {
     float radialFrac = saturate(input.Polar.x);
     float absAngle = abs(input.Polar.y);
-    float unblocked = saturate(input.Color.r);
 
-    // Pure Bleach soft feathering:
-    // - Soft angular feather along the +/-30 deg side boundaries
-    // - Soft radial fade-in near player center
-    // - Gentle outer fade at max range (keeps unblocked rim crisp when flashing crimson)
     float angleMask = 1.0 - smoothstep(1.0 - uFeatherWidth, 1.0, absAngle);
     float innerMask = smoothstep(0.0, max(uInnerFadeFrac, 0.001), radialFrac);
-    float outerFade = 1.0 - smoothstep(0.955, 1.0, radialFrac) * (1.0 - uHorizonFlash * unblocked);
+    float outerFade = 1.0 - smoothstep(uOuterFadeStart, 1.0, radialFrac);
     float sectorMask = angleMask * innerMask * outerFade * saturate(uOpacity);
 
     if (sectorMask <= 0.002)
@@ -99,18 +90,11 @@ float4 PS_Sector(PSInput input) : COLOR0
         redBoostedSrc.gb = src.gb * 0.82;
     }
 
-    // Desaturate non-reds toward crisp monochrome while keeping pure reds vivid
+    // Pure desaturation of non-reds only; zero added rim or cone tint
     float3 desaturated = lerp(src, mono, saturate(uBleachStrength));
     float3 graded = lerp(desaturated, redBoostedSrc, saturate(redMask * 1.2));
 
-    // Crisp crimson horizon rim ONLY along unblocked 1360 px outer arc on Beat 3 fire
-    float flash = saturate(uHorizonFlash);
-    float horizonBand = smoothstep(uHorizonRimStart, 0.992, radialFrac) * unblocked * angleMask;
-    float rimGlow = horizonBand * flash;
-    float3 finalRgb = graded + uFlashColor * (rimGlow * 1.35);
-
-    float finalAlpha = saturate(max(sectorMask, rimGlow * saturate(uOpacity)));
-    return float4(finalRgb * finalAlpha, finalAlpha);
+    return float4(graded * sectorMask, sectorMask);
 }
 
 technique Technique1
