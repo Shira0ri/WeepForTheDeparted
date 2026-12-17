@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Immutable;
 
 namespace WeepForTheDeparted.Common;
@@ -337,8 +338,10 @@ public static class WeepBalance
     public static NaughtBalanceProfile Active =>
         WeepCompatibility.IsCalamityBalanceActive ? Calamity : Vanilla;
 
-    public const float SureHitScreenHalfWidthPx = 960f;
-    public const float SureHitScreenHalfHeightPx = 540f;
+    public const float SureHitRangePx = 1360f;
+    public const float SureHitDomainRangePx = 1600f;
+    public const float SureHitConeHalfAngleRad = MathF.PI / 6f;
+    public const float SureHitPointBlankGracePx = 96f;
     public const int SureHitMiniCutMinTicks = 14;
     public const int SureHitMiniCutMaxTicks = 48;
     public const int SureHitMiniCutHoldTicks = 2;

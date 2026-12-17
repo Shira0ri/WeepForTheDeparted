@@ -8,12 +8,20 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class NaughtHeldSwing
 {
+    private const float SureHitRangeSq = WeepBalance.SureHitRangePx * WeepBalance.SureHitRangePx;
+    private const float SureHitDomainRangeSq =
+        WeepBalance.SureHitDomainRangePx * WeepBalance.SureHitDomainRangePx;
+    private const float SureHitPointBlankGraceSq =
+        WeepBalance.SureHitPointBlankGracePx * WeepBalance.SureHitPointBlankGracePx;
+    private static readonly float SureHitConeHalfAngleCos = MathF.Cos(
+        WeepBalance.SureHitConeHalfAngleRad
+    );
+
     private void ExecuteSureHit(ActiveSlash slash)
     {
         if (Owner is not { } owner)
@@ -40,8 +48,6 @@ public partial class NaughtHeldSwing
 
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         int beatDamage = WeepNet.Authority ? ResolveBeatDamage(naughtPlayer, slash) : 0;
-        Vector2 arcDir = slash.Def.Rot.ToRotationVector2();
-        float arcHalfAngleCos = ResolveArcHalfAngleCos(in slash.Def);
         int hitCount = 0;
         bool hasPrimary = false;
         bool primaryIsBoss = false;
@@ -50,17 +56,7 @@ public partial class NaughtHeldSwing
 
         foreach (NPC npc in Main.ActiveNPCs)
         {
-            if (
-                !IsSureHitTarget(
-                    owner,
-                    npc,
-                    slash,
-                    arcDir,
-                    arcHalfAngleCos,
-                    inDomain,
-                    out float distSq
-                )
-            )
+            if (!IsSureHitTarget(owner, npc, slash, aimDir, inDomain, out float distSq))
                 continue;
 
             if (WeepNet.Authority)
@@ -85,24 +81,11 @@ public partial class NaughtHeldSwing
             TriggerSureHitJuice(primaryHitPos, aimDir);
     }
 
-    private static float ResolveArcHalfAngleCos(in NaughtSlashArcDef def)
-    {
-        float halfSpan = def.Span * 0.5f;
-        if (halfSpan >= MathF.PI)
-            return -1f;
-
-        float endX = MathF.Cos(halfSpan) * def.HalfX;
-        float endY = MathF.Sin(halfSpan) * def.HalfY;
-        float len = MathF.Sqrt(endX * endX + endY * endY);
-        return len > 0.0001f ? endX / len : 1f;
-    }
-
     private static bool IsSureHitTarget(
         Player owner,
         NPC npc,
         ActiveSlash slash,
-        Vector2 arcDir,
-        float arcHalfAngleCos,
+        Vector2 aimDir,
         bool inDomain,
         out float distSq
     )
@@ -118,28 +101,27 @@ public partial class NaughtHeldSwing
         if (slash.HitTargets.Contains(npc.whoAmI))
             return false;
 
-        Vector2 delta = npc.Center - owner.Center;
-        if (
-            MathF.Abs(delta.X) > WeepBalance.SureHitScreenHalfWidthPx
-            || MathF.Abs(delta.Y) > WeepBalance.SureHitScreenHalfHeightPx
-        )
+        float maxRangeSq = inDomain ? SureHitDomainRangeSq : SureHitRangeSq;
+        Vector2 targetPoint = npc.Hitbox.ClosestPointInRect(owner.Center);
+        Vector2 delta = targetPoint - owner.Center;
+        distSq = delta.LengthSquared();
+        if (distSq > maxRangeSq)
             return false;
 
-        distSq = delta.LengthSquared();
         if (inDomain)
             return true;
 
-        if (!Collision.CanHitLine(owner.Center, 1, 1, npc.Center, 1, 1))
+        if (!Collision.CanHitLine(owner.Center, 1, 1, targetPoint, 1, 1))
             return false;
 
         if (NaughtPlayer.HasEidolonHorizon)
             return true;
 
-        if (distSq <= 0.0001f)
+        if (distSq <= SureHitPointBlankGraceSq)
             return true;
 
-        Vector2 dirToNpc = delta / MathF.Sqrt(distSq);
-        return Vector2.Dot(dirToNpc, arcDir) >= arcHalfAngleCos;
+        Vector2 dirToTarget = delta / MathF.Sqrt(distSq);
+        return Vector2.Dot(dirToTarget, aimDir) >= SureHitConeHalfAngleCos;
     }
 
     internal bool IsExecutingSureHit { get; private set; }
