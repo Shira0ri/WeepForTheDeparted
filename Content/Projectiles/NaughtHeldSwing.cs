@@ -35,6 +35,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         public bool FinisherReleased;
         public bool SureHitSweepFinished;
         public bool SureHitJuiceTriggered;
+        public bool RailExecutionJuiceTriggered;
         public readonly HashSet<int> HitTargets = new();
     }
 

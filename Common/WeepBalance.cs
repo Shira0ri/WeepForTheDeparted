@@ -11,20 +11,20 @@ public static class WeepBalance
     // Stage-indexed base damage tables matching ChrysosVanillaStage (0..13) & ChrysosCalamityStage (0..21)
     public static readonly int[] VanillaBaseDamageTable =
     {
-        6,
-        6,
-        6,
-        6,
-        9,
-        28,
-        28,
-        28,
-        28,
-        29,
-        71,
-        71,
-        96,
-        96,
+        5,
+        5,
+        5,
+        5,
+        8,
+        24,
+        24,
+        24,
+        24,
+        24,
+        61,
+        61,
+        87,
+        87,
     };
 
     public static readonly int[] VanillaBonusCritTable =
@@ -47,28 +47,28 @@ public static class WeepBalance
 
     public static readonly int[] CalamityBaseDamageTable =
     {
+        8,
+        8,
+        9,
+        9,
+        9,
         10,
-        10,
-        11,
-        11,
-        11,
-        11,
-        43,
-        43,
-        43,
-        43,
-        82,
-        82,
-        82,
-        82,
-        177,
-        333,
-        333,
+        56,
+        76,
+        76,
+        76,
+        106,
+        106,
+        106,
+        106,
+        162,
+        305,
+        305,
+        484,
+        486,
+        486,
         527,
-        529,
-        529,
-        574,
-        673,
+        618,
     };
 
     public static readonly int[] CalamityBonusCritTable =
@@ -99,7 +99,7 @@ public static class WeepBalance
 
     public static readonly NaughtBalanceProfile Vanilla = new()
     {
-        BaseSwordDamage = 6,
+        BaseSwordDamage = 5,
 
         // Basekit Combat & Ability Scaling
         ComboBaseReachPx = ImmutableArray.Create(102f, 109f, 113f, 129f),
@@ -141,10 +141,10 @@ public static class WeepBalance
         OctoboltRiftLingerDamageRatio = 0.016f,
         OctoboltRiftLingerIntervalTicks = 15,
         OctoboltRiftRadiiPx = ImmutableArray.Create(135f, 175f, 225f),
-        RainbladeBaseMult = 7.65f,
-        RainbladeKnotMult = 2.25f,
-        ResurgeBaseMult = 24.00f,
-        ResurgeKnotMult = 1.95f,
+        RainbladeBaseMult = 8.80f,
+        RainbladeKnotMult = 2.59f,
+        ResurgeBaseMult = 27.60f,
+        ResurgeKnotMult = 2.24f,
 
         // Soul Charms
         RedOniOpenerFloor = 3,
@@ -209,10 +209,10 @@ public static class WeepBalance
         // Eidolons
         E1CritBonus = 4f,
         E2PassiveDreamIntervalTicks = 1200,
-        E3RainbladeBaseMult = 8.25f,
-        E3RainbladeKnotMult = 2.48f,
-        E5ResurgeBaseMult = 25.50f,
-        E5ResurgeKnotMult = 2.18f,
+        E3RainbladeBaseMult = 9.49f,
+        E3RainbladeKnotMult = 2.85f,
+        E5ResurgeBaseMult = 29.33f,
+        E5ResurgeKnotMult = 2.51f,
         ExFollowUpAoeMult = 3.00f,
         ExFollowUpBounceMult = 0.80f,
         ExFollowUpBounceCount = 6,
@@ -222,7 +222,7 @@ public static class WeepBalance
 
     public static readonly NaughtBalanceProfile Calamity = new()
     {
-        BaseSwordDamage = 10,
+        BaseSwordDamage = 8,
 
         // Basekit Combat & Ability Scaling
         ComboBaseReachPx = ImmutableArray.Create(113f, 120f, 124f, 142f),
@@ -264,10 +264,10 @@ public static class WeepBalance
         OctoboltRiftLingerDamageRatio = 0.016f,
         OctoboltRiftLingerIntervalTicks = 15,
         OctoboltRiftRadiiPx = ImmutableArray.Create(150f, 195f, 250f),
-        RainbladeBaseMult = 7.65f,
-        RainbladeKnotMult = 2.25f,
-        ResurgeBaseMult = 24.00f,
-        ResurgeKnotMult = 1.95f,
+        RainbladeBaseMult = 8.80f,
+        RainbladeKnotMult = 2.59f,
+        ResurgeBaseMult = 27.60f,
+        ResurgeKnotMult = 2.24f,
 
         // Soul Charms
         RedOniOpenerFloor = 4,
@@ -332,10 +332,10 @@ public static class WeepBalance
         // Eidolons
         E1CritBonus = 5f,
         E2PassiveDreamIntervalTicks = 1080,
-        E3RainbladeBaseMult = 8.25f,
-        E3RainbladeKnotMult = 2.48f,
-        E5ResurgeBaseMult = 25.50f,
-        E5ResurgeKnotMult = 2.18f,
+        E3RainbladeBaseMult = 9.49f,
+        E3RainbladeKnotMult = 2.85f,
+        E5ResurgeBaseMult = 29.33f,
+        E5ResurgeKnotMult = 2.51f,
         ExFollowUpAoeMult = 3.00f,
         ExFollowUpBounceMult = 0.80f,
         ExFollowUpBounceCount = 6,
@@ -348,8 +348,10 @@ public static class WeepBalance
 
     public const float SureHitRangePx = 1360f;
     public const float SureHitDomainRangePx = 1600f;
-    public const float SureHitConeHalfAngleRad = MathF.PI / 6f;
     public const float SureHitPointBlankGracePx = 96f;
+    public const float SureHitRailHalfWidthPx = 45f;
+    public const float SureHitRailDefPen = 0.50f;
+    public const float SureHitRailKnotBonusPerStack = 0.05f;
     public const float SureHitBeat3ReachMult = 1.30f;
     public const float SureHitOtherBeatReachMult = 1.10f;
     public const float SureHitNonFinalBeat3DamageMult = 1.40f;

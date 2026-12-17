@@ -60,7 +60,7 @@ public partial class NaughtHeldSwing
                 if (!a.ExWaveSpawned && sweepP >= 0.45f && a.DomainRed)
                 {
                     a.ExWaveSpawned = true;
-                    ExecuteSureHit(a, liveWedge: null);
+                    ExecuteSureHit(a);
                 }
 
                 SpawnActiveSlashParticles(Projectile.owner, a, lt, center, sweepP);
@@ -78,10 +78,7 @@ public partial class NaughtHeldSwing
 
         if (a.Beat == 3 && !a.DomainRed)
         {
-            if (Beat3HitGeometry.TryComputeLiveWedge(in a.Def, lt, out Beat3HitWedge wedge))
-            {
-                ExecuteSureHit(a, liveWedge: wedge);
-            }
+            ExecuteSureHit(a);
 
             if (lt >= a.Def.SweepFrames)
                 a.SureHitSweepFinished = true;
@@ -93,7 +90,7 @@ public partial class NaughtHeldSwing
             if (a.DomainRed && !a.ExWaveSpawned)
             {
                 a.ExWaveSpawned = true;
-                ExecuteSureHit(a, liveWedge: null);
+                ExecuteSureHit(a);
             }
             a.SureHitSweepFinished = true;
         }
