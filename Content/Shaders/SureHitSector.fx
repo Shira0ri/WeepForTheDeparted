@@ -1,61 +1,65 @@
-// SureHitSector.fx — Two-technique out-of-domain Beat 3 Sure-Hit red-preserving monochrome pass.
-// Technique "Mask": rasterizes the 2D raycasted tile-shadowed triangle fan into a soft feathered mask RT (no texture reads).
-// Technique "Composite": ps_3_0-only SpriteBatch pass sampling _sceneCopy (s0) and _maskTarget (s1) to desaturate non-reds.
+// SureHitSector.fx — Filters.Scene ScreenShaderData pass for out-of-domain Beat 3 Sure-Hit.
+// Samples Terraria's screen buffer (uImage0 : s0) and a 128x1 16-bit tile-occlusion LUT
+// (uImage1 : s1) to desaturate non-red pixels inside the 60-degree x 1360 px raycasted slice
+// while keeping crimson reds vivid (mirrors NihilityDomain.fx grade).
 
 sampler2D uImage0 : register(s0);
-sampler2D uMask   : register(s1);
+sampler2D uImage1 : register(s1);
 
-matrix uTransform;
+float2 uScreenSize;      // (Main.screenWidth, Main.screenHeight)
+float2 uOriginPx;        // owner.Center projected into screen pixel coordinates
+float2 uZoom;            // Main.GameViewMatrix.Zoom
+float2 uAimDir;          // Normalized Beat 3 aim vector in world space
+float  uFlipY;           // -1.0 when gravity-flipped vertically, else 1.0
+float  uHalfAngleRad;    // WeepBalance.SureHitConeHalfAngleRad (pi/6)
+float  uMaxRangePx;      // WeepBalance.SureHitRangePx (1360)
+float  uOpacity;         // Overall blend alpha [0..1]
+float  uBleachStrength;  // Desaturation strength on non-red pixels [0..1]
+float  uFeatherWidth;    // Angular feather width in normalized |angleFrac| units
+float  uInnerFadeFrac;   // Soft radial fade-in near player center
+float  uOuterFadeStart;  // Normalized radial distance where outer desaturation softly fades
+float  uFallbackGrade;   // 1.0 when NotQuiteNitrate is absent (shadow lift)
 
-float uOpacity;          // Overall desaturation blend alpha [0..1]
-float uBleachStrength;   // Desaturation strength on non-red pixels [0..1]
-float uFeatherWidth;     // Angular edge feather width in normalized |angleFrac| units
-float uInnerFadeFrac;    // Soft radial fade-in near player center (normalized 0..1)
-float uOuterFadeStart;   // Normalized radial distance where outer desaturation softly fades out
-float uFallbackGrade;    // 1.0 when NotQuiteNitrate is absent (lifts dark shadows to match NihilityDomain.fx)
-
-struct VSInput
+float4 PS_SureHitSector(float2 uv : TEXCOORD0) : COLOR0
 {
-    float4 Position  : POSITION0;
-    float2 TexCoords : TEXCOORD0; // x = normalized radial distance [0..1], y = signed angular fraction [-1..1]
-    float4 Color     : COLOR0;
-};
+    float4 orig = tex2D(uImage0, uv);
+    float opacity = saturate(uOpacity);
+    if (opacity <= 0.002)
+        return orig;
 
-struct PSInput
-{
-    float4 Position  : POSITION0;
-    float2 Polar     : TEXCOORD0; // (radialFrac, signedAngleFrac)
-};
+    float2 screenDelta = uv * uScreenSize - uOriginPx;
+    float2 worldDelta = screenDelta / max(uZoom, float2(0.001, 0.001));
+    worldDelta.y *= uFlipY;
 
-PSInput VS_Mask(VSInput input)
-{
-    PSInput output;
-    output.Position = mul(input.Position, uTransform);
-    output.Polar = input.TexCoords;
-    return output;
-}
+    float dist = length(worldDelta);
+    float radialFrac = dist / max(uMaxRangePx, 1.0);
+    if (radialFrac >= 1.0)
+        return orig;
 
-float4 PS_Mask(PSInput input) : COLOR0
-{
-    float radialFrac = saturate(input.Polar.x);
-    float absAngle = abs(input.Polar.y);
+    float2 dir = worldDelta / max(dist, 0.0001);
+    float cosA = dot(dir, uAimDir);
+    float sinA = uAimDir.x * dir.y - uAimDir.y * dir.x;
+    float signedAngleFrac = atan2(sinA, cosA) / max(uHalfAngleRad, 0.001);
+    float absAngle = abs(signedAngleFrac);
+    if (absAngle >= 1.0)
+        return orig;
+
+    // Sample 16-bit normalized raycasted tile distance from the 128x1 LUT (uImage1)
+    float rayU = saturate(signedAngleFrac * 0.5 + 0.5);
+    float4 raySample = tex2D(uImage1, float2(rayU, 0.5));
+    float maxAllowedFrac = raySample.r + raySample.g / 255.0;
+    float wallMask = 1.0 - smoothstep(maxAllowedFrac - 0.008, maxAllowedFrac + 0.004, radialFrac);
 
     float angleMask = 1.0 - smoothstep(1.0 - uFeatherWidth, 1.0, absAngle);
     float innerMask = smoothstep(0.0, max(uInnerFadeFrac, 0.001), radialFrac);
     float outerFade = 1.0 - smoothstep(uOuterFadeStart, 1.0, radialFrac);
-    float mask = angleMask * innerMask * outerFade * saturate(uOpacity);
-    return float4(mask, mask, mask, mask);
-}
+    float mask = angleMask * innerMask * outerFade * wallMask * opacity;
+    if (mask <= 0.002)
+        return orig;
 
-float4 PS_Composite(float2 uv : TEXCOORD0) : COLOR0
-{
-    float sectorMask = tex2D(uMask, uv).r;
-    if (sectorMask <= 0.002)
-        return float4(0.0, 0.0, 0.0, 0.0);
+    float3 src = orig.rgb;
 
-    float3 src = tex2D(uImage0, uv).rgb;
-
-    // Clean Acheron monochrome base (mirrors NihilityDomain.fx shadow lift so dark biomes don't crush to black)
+    // Clean Acheron monochrome base (mirrors NihilityDomain.fx)
     float luma = dot(src, float3(0.299, 0.587, 0.114));
     bool fallbackGrade = uFallbackGrade > 0.5;
     float contrastLuma = saturate((luma - 0.40) * 1.25 + 0.40);
@@ -91,22 +95,13 @@ float4 PS_Composite(float2 uv : TEXCOORD0) : COLOR0
 
     float3 desaturated = lerp(src, mono, saturate(uBleachStrength));
     float3 graded = lerp(desaturated, redBoostedSrc, saturate(redMask * 1.2));
-    return float4(graded * sectorMask, sectorMask);
+    return float4(lerp(src, graded, mask), orig.a);
 }
 
-technique Mask
+technique Technique1
 {
     pass P0
     {
-        VertexShader = compile vs_3_0 VS_Mask();
-        PixelShader  = compile ps_3_0 PS_Mask();
-    }
-}
-
-technique Composite
-{
-    pass P0
-    {
-        PixelShader = compile ps_3_0 PS_Composite();
+        PixelShader = compile ps_3_0 PS_SureHitSector();
     }
 }

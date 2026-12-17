@@ -2,7 +2,9 @@ using System;
 using System.Threading;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Content;
 using Terraria;
+using Terraria.Graphics.Effects;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.Players;
@@ -12,7 +14,7 @@ using WeepForTheDeparted.Content.Shaders;
 namespace WeepForTheDeparted.Common.Visuals;
 
 /// <summary>
-/// Client-only renderer and lifecycle controller for the out-of-domain Beat 3 Sure-Hit
+/// Client-only Filters.Scene controller for the out-of-domain Beat 3 Sure-Hit
 /// 2D raycasted tile-shadowed red-preserving monochrome pass.
 /// </summary>
 [Autoload(Side = ModSide.Client)]
@@ -31,22 +33,20 @@ public sealed class SureHitSectorSystem : ModSystem
     private static float _phaseTicks;
     private static float _domainFade = 1f;
 
-    private static RenderTarget2D? _sceneCopy;
-    private static RenderTarget2D? _maskTarget;
+    private static Filter? _sectorFilter;
+    private static Texture2D? _rayLut;
     private static readonly SectorRayHit[] RayScratch = new SectorRayHit[
-        SureHitSectorTuning.RayCount + 1
+        SureHitSectorTuning.RayLutWidth
     ];
-    private static readonly VertexPositionColorTexture[] VertexScratch =
-        new VertexPositionColorTexture[SureHitSectorTuning.RayCount * 3];
+    private static readonly Color[] RayPixelScratch = new Color[SureHitSectorTuning.RayLutWidth];
 
-    public static bool HasDrawable =>
-        !Main.dedServ
-        && !Main.gameMenu
-        && _phase != SectorPhase.Idle
-        && IsEnabled
-        && ComputeOpacity() > SureHitSectorTuning.MinVisibleOpacity;
+    internal static Vector2 CurrentOrigin => _origin;
+    internal static float CurrentAimAngle => _aimAngle;
+    internal static float CurrentOpacity => ComputeOpacity();
 
     private static bool IsEnabled => WeepClientConfig.Instance.ShowSureHitSector;
+
+    public override void Load() => RegisterFilter();
 
     public static void BeginBeat3(Vector2 origin, float aimAngle)
     {
@@ -58,6 +58,7 @@ public sealed class SureHitSectorSystem : ModSystem
         _aimAngle = aimAngle;
         _phaseTicks = 0f;
         _domainFade = 1f;
+        UpdateFilterState();
     }
 
     public static void BeginDissolve(Vector2 origin, float aimAngle)
@@ -73,15 +74,92 @@ public sealed class SureHitSectorSystem : ModSystem
 
     public override void PostUpdateEverything() => TickState();
 
+    public override void ClearWorld() => DeactivateAndReset();
+
+    public override void OnWorldUnload() => ResetAndRelease();
+
+    public override void Unload() => UnloadResources();
+
+    internal static Texture2D? PrepareRayLut(GraphicsDevice device)
+    {
+        if (device.IsDisposed)
+            return null;
+
+        int count = SureHitSectorGeometry.CastSectorRays(
+            _origin,
+            _aimAngle,
+            WeepBalance.SureHitConeHalfAngleRad,
+            WeepBalance.SureHitRangePx,
+            SureHitSectorTuning.RayCount,
+            IsSolidTile,
+            RayScratch
+        );
+        if (count != SureHitSectorTuning.RayLutWidth)
+            return null;
+
+        for (int i = 0; i < count; i++)
+        {
+            int quantized = (int)
+                MathF.Round(Math.Clamp(RayScratch[i].NormalizedDistance, 0f, 1f) * 65535f);
+            RayPixelScratch[i] = new Color(
+                (byte)(quantized >> 8),
+                (byte)(quantized & 0xFF),
+                (byte)0,
+                (byte)255
+            );
+        }
+
+        if (_rayLut is null || _rayLut.IsDisposed)
+        {
+            _rayLut = new Texture2D(
+                device,
+                SureHitSectorTuning.RayLutWidth,
+                1,
+                mipMap: false,
+                SurfaceFormat.Color
+            );
+        }
+
+        _rayLut.SetData(RayPixelScratch);
+        return _rayLut;
+    }
+
+    private static void RegisterFilter()
+    {
+        try
+        {
+            Asset<Effect>? shaderAsset = ShaderLoader.SureHitSectorShaderAsset;
+            if (shaderAsset is null)
+                return;
+
+            _sectorFilter = new Filter(
+                new SureHitSectorShaderData(shaderAsset, "P0"),
+                EffectPriority.High
+            );
+            Filters.Scene[SureHitSectorTuning.FilterName] = _sectorFilter;
+        }
+        catch (Exception ex)
+            when (ex is AssetLoadException or InvalidOperationException or ObjectDisposedException)
+        {
+            _sectorFilter = null;
+            ModContent
+                .GetInstance<WeepForTheDepartedMod>()
+                ?.Logger.Warn("Failed to register SureHitSector filter.", ex);
+        }
+    }
+
     private static void TickState()
     {
         if (Main.gameMenu || _phase == SectorPhase.Idle)
+        {
+            UpdateFilterState();
             return;
+        }
 
         Player local = Main.LocalPlayer;
         if (!local.active || local.dead || !IsEnabled)
         {
-            ResetState();
+            DeactivateAndReset();
             return;
         }
 
@@ -98,7 +176,7 @@ public sealed class SureHitSectorSystem : ModSystem
             _domainFade = MathF.Max(0f, _domainFade - 1f / SureHitSectorTuning.DomainFadeOutTicks);
             if (_domainFade <= 0f)
             {
-                ResetState();
+                DeactivateAndReset();
                 return;
             }
         }
@@ -116,234 +194,33 @@ public sealed class SureHitSectorSystem : ModSystem
                 _phase = SectorPhase.Dissolve;
                 _phaseTicks = 0f;
             }
+        }
+        else if (_phaseTicks >= SureHitSectorTuning.DissolveTicks)
+        {
+            DeactivateAndReset();
             return;
         }
 
-        if (_phaseTicks >= SureHitSectorTuning.DissolveTicks)
-            ResetState();
+        UpdateFilterState();
     }
 
-    internal static void DrawBeforePlayers(SpriteBatch spriteBatch, GraphicsDevice device)
+    private static void UpdateFilterState()
     {
-        if (WeepRenderScope.IsReflectionCapture || !HasDrawable)
+        if (_sectorFilter is null)
             return;
 
-        Effect? shader = ShaderLoader.SureHitSectorShader;
-        if (shader is null || device.IsDisposed)
-            return;
-
-        RenderTargetBinding[] previousTargets = device.GetRenderTargets();
-        if (!TryGetActiveTarget(previousTargets, out RenderTarget2D? activeRt))
-            return;
-
-        int rayPointCount = SureHitSectorGeometry.CastSectorRays(
-            _origin,
-            _aimAngle,
-            WeepBalance.SureHitConeHalfAngleRad,
-            WeepBalance.SureHitRangePx,
-            SureHitSectorTuning.RayCount,
-            IsSolidTile,
-            RayScratch
-        );
-        int primitiveCount = SureHitSectorGeometry.BuildFanVertices(
-            _origin,
-            RayScratch.AsSpan(0, rayPointCount),
-            VertexScratch
-        );
-        if (primitiveCount <= 0)
-            return;
-
-        RenderTarget2D sceneCopy = EnsureTarget(
-            ref _sceneCopy,
-            device,
-            activeRt!.Width,
-            activeRt.Height,
-            activeRt.Format
-        );
-        RenderTarget2D maskTarget = EnsureTarget(
-            ref _maskTarget,
-            device,
-            activeRt.Width,
-            activeRt.Height,
-            SurfaceFormat.Color
-        );
-
-        using var scope = WeepPrimitiveScope.Begin(spriteBatch, BlendState.AlphaBlend);
-        if (!scope.IsValid)
-            return;
-
-        CaptureSceneAndMask(
-            spriteBatch,
-            device,
-            activeRt,
-            sceneCopy,
-            maskTarget,
-            previousTargets,
-            shader,
-            scope.ViewProjection,
-            primitiveCount
-        );
-        CompositeDesaturation(spriteBatch, device, shader, activeRt, sceneCopy, maskTarget);
-    }
-
-    public override void ClearWorld() => ResetState();
-
-    public override void OnWorldUnload() => ResetAndRelease();
-
-    public override void Unload() => ResetAndRelease();
-
-    private static void ResetAndRelease()
-    {
-        ResetState();
-        ReleaseTarget(ref _sceneCopy);
-        ReleaseTarget(ref _maskTarget);
-    }
-
-    private static bool TryGetActiveTarget(
-        RenderTargetBinding[] previousTargets,
-        out RenderTarget2D? activeRt
-    )
-    {
-        activeRt =
-            previousTargets.Length == 1
-            && previousTargets[0].RenderTarget is RenderTarget2D candidate
-            && ReferenceEquals(candidate, Main.screenTarget)
-            && !candidate.IsDisposed
-                ? candidate
-                : null;
-        return activeRt is not null;
-    }
-
-    private static void CaptureSceneAndMask(
-        SpriteBatch spriteBatch,
-        GraphicsDevice device,
-        RenderTarget2D activeRt,
-        RenderTarget2D sceneCopy,
-        RenderTarget2D maskTarget,
-        RenderTargetBinding[] previousTargets,
-        Effect shader,
-        Matrix viewProjection,
-        int primitiveCount
-    )
-    {
-        Viewport savedViewport = device.Viewport;
-        Rectangle savedScissor = device.ScissorRectangle;
-        bool copied = false;
-        try
+        float opacity =
+            !Main.gameMenu && _phase != SectorPhase.Idle && IsEnabled ? ComputeOpacity() : 0f;
+        if (opacity > SureHitSectorTuning.MinVisibleOpacity)
         {
-            device.Textures[0] = null;
-            device.SetRenderTarget(sceneCopy);
-            CopyTarget(spriteBatch, activeRt);
-            copied = true;
+            if (!_sectorFilter.IsActive())
+                Filters.Scene.Activate(SureHitSectorTuning.FilterName, _origin);
 
-            device.Textures[0] = null;
-            device.SetRenderTarget(maskTarget);
-            device.Clear(Color.Transparent);
-            DrawMaskFan(device, shader, viewProjection, primitiveCount);
+            _sectorFilter.GetShader().UseOpacity(opacity);
         }
-        finally
+        else if (_sectorFilter.IsActive())
         {
-            device.Textures[0] = null;
-            device.SetRenderTargets(previousTargets);
-            device.Viewport = savedViewport;
-            device.ScissorRectangle = savedScissor;
-            if (copied)
-                CopyTarget(spriteBatch, sceneCopy);
-        }
-    }
-
-    private static void DrawMaskFan(
-        GraphicsDevice device,
-        Effect shader,
-        Matrix viewProjection,
-        int primitiveCount
-    )
-    {
-        EffectTechnique? maskTechnique = shader.Techniques["Mask"];
-        if (maskTechnique is null)
-            return;
-
-        device.BlendState = BlendState.Opaque;
-        device.DepthStencilState = DepthStencilState.None;
-        device.RasterizerState = RasterizerState.CullNone;
-
-        shader.CurrentTechnique = maskTechnique;
-        shader.Parameters["uTransform"]?.SetValue(viewProjection);
-        shader.Parameters["uOpacity"]?.SetValue(ComputeOpacity());
-        shader.Parameters["uFeatherWidth"]?.SetValue(SureHitSectorTuning.EdgeFeatherWidth);
-        shader.Parameters["uInnerFadeFrac"]?.SetValue(SureHitSectorTuning.InnerFadeRadiusFrac);
-        shader.Parameters["uOuterFadeStart"]?.SetValue(SureHitSectorTuning.OuterFadeStartFrac);
-
-        foreach (EffectPass pass in shader.CurrentTechnique.Passes)
-        {
-            pass.Apply();
-            device.DrawUserPrimitives(PrimitiveType.TriangleList, VertexScratch, 0, primitiveCount);
-        }
-    }
-
-    private static void CompositeDesaturation(
-        SpriteBatch spriteBatch,
-        GraphicsDevice device,
-        Effect shader,
-        RenderTarget2D activeRt,
-        RenderTarget2D sceneCopy,
-        RenderTarget2D maskTarget
-    )
-    {
-        EffectTechnique? compositeTechnique = shader.Techniques["Composite"];
-        if (compositeTechnique is null)
-            return;
-
-        shader.CurrentTechnique = compositeTechnique;
-        shader.Parameters["uBleachStrength"]?.SetValue(SureHitSectorTuning.BleachStrength);
-        shader
-            .Parameters["uFallbackGrade"]
-            ?.SetValue(WeepCompatibility.HasNotQuiteNitrate ? 0f : 1f);
-
-        device.Textures[1] = maskTarget;
-        device.SamplerStates[1] = SamplerState.LinearClamp;
-        try
-        {
-            spriteBatch.Begin(
-                SpriteSortMode.Immediate,
-                BlendState.AlphaBlend,
-                SamplerState.LinearClamp,
-                DepthStencilState.None,
-                RasterizerState.CullNone,
-                shader,
-                Matrix.Identity
-            );
-            spriteBatch.Draw(
-                sceneCopy,
-                new Rectangle(0, 0, activeRt.Width, activeRt.Height),
-                Color.White
-            );
-            spriteBatch.End();
-        }
-        finally
-        {
-            device.Textures[1] = null;
-        }
-    }
-
-    private static void CopyTarget(SpriteBatch spriteBatch, Texture2D source)
-    {
-        spriteBatch.Begin(
-            SpriteSortMode.Deferred,
-            BlendState.Opaque,
-            SamplerState.PointClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            null,
-            Matrix.Identity
-        );
-        try
-        {
-            spriteBatch.Draw(source, Vector2.Zero, Color.White);
-        }
-        finally
-        {
-            spriteBatch.End();
+            Filters.Scene.Deactivate(SureHitSectorTuning.FilterName);
         }
     }
 
@@ -399,56 +276,37 @@ public sealed class SureHitSectorSystem : ModSystem
             && !Main.tileSolidTop[tile.TileType];
     }
 
-    private static RenderTarget2D EnsureTarget(
-        ref RenderTarget2D? slot,
-        GraphicsDevice device,
-        int width,
-        int height,
-        SurfaceFormat format
-    )
-    {
-        if (
-            slot is not null
-            && !slot.IsDisposed
-            && slot.Width == width
-            && slot.Height == height
-            && slot.Format == format
-        )
-        {
-            return slot;
-        }
-
-        ReleaseTarget(ref slot);
-        slot = new RenderTarget2D(
-            device,
-            width,
-            height,
-            mipMap: false,
-            format,
-            DepthFormat.None,
-            0,
-            RenderTargetUsage.PreserveContents
-        );
-        return slot;
-    }
-
-    private static void ResetState()
+    private static void DeactivateAndReset()
     {
         _phase = SectorPhase.Idle;
         _phaseTicks = 0f;
         _domainFade = 1f;
+        UpdateFilterState();
     }
 
-    private static void ReleaseTarget(ref RenderTarget2D? slot)
+    private static void ResetAndRelease()
     {
-        RenderTarget2D? target = Interlocked.Exchange(ref slot, null);
-        if (target is null || target.IsDisposed)
+        DeactivateAndReset();
+        ReleaseRayLut();
+    }
+
+    private static void UnloadResources()
+    {
+        DeactivateAndReset();
+        _sectorFilter = null;
+        ReleaseRayLut();
+    }
+
+    private static void ReleaseRayLut()
+    {
+        Texture2D? tex = Interlocked.Exchange(ref _rayLut, null);
+        if (tex is null || tex.IsDisposed)
             return;
 
         Main.QueueMainThreadAction(() =>
         {
-            if (!target.IsDisposed)
-                target.Dispose();
+            if (!tex.IsDisposed)
+                tex.Dispose();
         });
     }
 }

@@ -80,13 +80,6 @@ public sealed class WeepWorldRenderHub : ModSystem
     {
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
-            SureHitSectorSystem.DrawBeforePlayers,
-            isActive: static () => SureHitSectorSystem.HasDrawable,
-            weight: SureHitSectorTuning.RenderPassWeight
-        );
-
-        ChrysosWorldRenderSystem.RegisterWorldPass(
-            ChrysosWorldRenderPass.BeforePlayers,
             NaughtSlashRenderSystem.DrawFarPass,
             isActive: NaughtSlashRenderSystem.HasAnyDrawable,
             weight: 1.05f
@@ -166,10 +159,6 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.UnregisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,
             OctoboltPortalRenderSystem.DrawMiniDomainPortals
-        );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
-            ChrysosWorldRenderPass.BeforePlayers,
-            SureHitSectorSystem.DrawBeforePlayers
         );
         ChrysosWorldRenderSystem.UnregisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,

@@ -1,5 +1,3 @@
-using Microsoft.Xna.Framework;
-
 namespace WeepForTheDeparted.Common.Visuals;
 
 /// <summary>
@@ -7,8 +5,10 @@ namespace WeepForTheDeparted.Common.Visuals;
 /// </summary>
 internal static class SureHitSectorTuning
 {
-    public const int RayCount = 72;
-    public const float RenderPassWeight = 0.92f;
+    public const string FilterName = "WeepForTheDeparted:SureHitSector";
+
+    public const int RayCount = 127;
+    public const int RayLutWidth = RayCount + 1;
 
     public const float GatherFadeInTicks = 4f;
     public const float GatherStartAlpha = 0.35f;
