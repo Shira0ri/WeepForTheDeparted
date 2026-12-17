@@ -69,15 +69,7 @@ Configs: {
 		DisplayName: Weep for the Departed Client Config
 		Headers.Visuals: Visual Settings
 
-		ShowSureHitSector: {
-			Label: Beat 3 Sure-Hit Range Bleach
-			Tooltip: Shows a tile-shadowed monochrome-violet sector during the 4th-hit Sure-Hit out of Domain so you can read its 60-degree cone and 1360px range.
-		}
 
-		SureHitSectorIntensity: {
-			Label: Sure-Hit Bleach Intensity
-			Tooltip: Scales the opacity of the out-of-domain Beat 3 Sure-Hit monochrome sector.
-		}
 	}
 
 	WeepBalanceMode: {

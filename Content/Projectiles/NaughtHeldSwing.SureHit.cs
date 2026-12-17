@@ -8,7 +8,6 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -20,7 +19,7 @@ public partial class NaughtHeldSwing
     private const float SureHitPointBlankGraceSq =
         WeepBalance.SureHitPointBlankGracePx * WeepBalance.SureHitPointBlankGracePx;
 
-    private void ExecuteSureHit(ActiveSlash slash, SectorWedge? liveWedge)
+    private void ExecuteSureHit(ActiveSlash slash, Beat3HitWedge? liveWedge)
     {
         if (Owner is not { } owner)
             return;
@@ -40,7 +39,7 @@ public partial class NaughtHeldSwing
         ActiveSlash slash,
         bool inDomain,
         bool isLocalOwner,
-        SectorWedge? liveWedge
+        Beat3HitWedge? liveWedge
     )
     {
         if (!inDomain && (slash.Beat != 3 || liveWedge is null))
@@ -92,7 +91,7 @@ public partial class NaughtHeldSwing
         Player owner,
         NPC npc,
         ActiveSlash slash,
-        SectorWedge? liveWedge,
+        Beat3HitWedge? liveWedge,
         bool inDomain,
         out float distSq
     )
@@ -128,7 +127,7 @@ public partial class NaughtHeldSwing
             return true;
 
         Vector2 dirToTarget = delta / MathF.Sqrt(distSq);
-        return SureHitSectorGeometry.IsDirectionInWedge(dirToTarget, in wedge);
+        return Beat3HitGeometry.IsDirectionInWedge(dirToTarget, in wedge);
     }
 
     internal bool IsExecutingSureHit { get; private set; }

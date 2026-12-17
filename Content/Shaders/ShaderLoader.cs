@@ -30,7 +30,6 @@ public sealed class ShaderLoader : ModSystem
         OctoboltSlash,
         OctoboltRift,
         UltGauge,
-        SureHitSector,
         Count,
     }
 
@@ -113,6 +112,4 @@ public sealed class ShaderLoader : ModSystem
     public static Effect? OctoboltRiftShader =>
         Get(Slot.OctoboltRift, "Content/Shaders/OctoboltRift");
     public static Effect? UltGaugeShader => Get(Slot.UltGauge, "Content/Shaders/UltGauge");
-    public static Asset<Effect>? SureHitSectorShaderAsset =>
-        GetAsset(Slot.SureHitSector, "Content/Shaders/SureHitSector");
 }

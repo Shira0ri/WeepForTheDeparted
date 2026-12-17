@@ -8,7 +8,6 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Visuals.Particles;
@@ -74,25 +73,14 @@ public partial class NaughtHeldSwing
 
     private void ProcessLiveSureHitSweep(ActiveSlash a, float lt)
     {
-        if (Owner is not { } owner)
+        if (Owner is null)
             return;
 
         if (a.Beat == 3 && !a.DomainRed)
         {
-            if (SureHitSectorGeometry.TryComputeLiveBeat3Wedge(in a.Def, lt, out SectorWedge wedge))
+            if (Beat3HitGeometry.TryComputeLiveWedge(in a.Def, lt, out Beat3HitWedge wedge))
             {
                 ExecuteSureHit(a, liveWedge: wedge);
-                if (!Main.dedServ && Projectile.owner == Main.myPlayer)
-                {
-                    var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
-                    if (!naughtPlayer.IsTargetInAnyDomainForE4(owner.MountedCenter))
-                    {
-                        if (lt >= a.Def.SweepFrames)
-                            SureHitSectorSystem.BeginDissolve(owner.Center, in wedge);
-                        else
-                            SureHitSectorSystem.UpdateLiveSweep(owner.Center, in wedge);
-                    }
-                }
             }
 
             if (lt >= a.Def.SweepFrames)
