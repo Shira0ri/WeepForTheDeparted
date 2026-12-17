@@ -20,10 +20,17 @@ internal static class DomainAttackPayloadTests
         Check<NaughtExWave>(
             static (writer, red) =>
             {
-                writer.Write(1f);
                 writer.Write((byte)(red ? 1 : 0));
+                writer.Write((byte)NaughtExWave.PhaseWave);
+                writer.Write(0f);
+                writer.Write(0f);
+                writer.Write(0f);
+                writer.Write(100f);
+                writer.Write(0f);
+                writer.Write(0.5f);
             },
-            1
+            1,
+            0
         );
         Check<NaughtSlashVisual>(WriteCloneSlash, 4, 13);
         Check<OctoboltCrossRift>(WriteFinale, 2);

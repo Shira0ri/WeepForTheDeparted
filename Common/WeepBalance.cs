@@ -213,7 +213,11 @@ public static class WeepBalance
         E3RainbladeKnotMult = 2.48f,
         E5ResurgeBaseMult = 25.50f,
         E5ResurgeKnotMult = 2.18f,
-        ExWaveDamageMult = 0.40f,
+        ExFollowUpAoeMult = 3.00f,
+        ExFollowUpBounceMult = 0.80f,
+        ExFollowUpBounceCount = 6,
+        ExFollowUpRiftRadiusPx = 960f,
+        ExFollowUpCooldownTicks = 1080,
     };
 
     public static readonly NaughtBalanceProfile Calamity = new()
@@ -332,7 +336,11 @@ public static class WeepBalance
         E3RainbladeKnotMult = 2.48f,
         E5ResurgeBaseMult = 25.50f,
         E5ResurgeKnotMult = 2.18f,
-        ExWaveDamageMult = 0.50f,
+        ExFollowUpAoeMult = 3.00f,
+        ExFollowUpBounceMult = 0.80f,
+        ExFollowUpBounceCount = 6,
+        ExFollowUpRiftRadiusPx = 960f,
+        ExFollowUpCooldownTicks = 1080,
     };
 
     public static NaughtBalanceProfile Active =>
@@ -342,6 +350,7 @@ public static class WeepBalance
     public const float SureHitDomainRangePx = 1600f;
     public const float SureHitConeHalfAngleRad = MathF.PI / 6f;
     public const float SureHitPointBlankGracePx = 96f;
+    public const float ExFollowUpTriggerMaxDistPx = 2400f;
     public const int SureHitMiniCutMinTicks = 14;
     public const int SureHitMiniCutMaxTicks = 48;
     public const int SureHitMiniCutHoldTicks = 2;

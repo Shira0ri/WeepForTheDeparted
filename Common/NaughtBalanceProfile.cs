@@ -123,7 +123,11 @@ public sealed class NaughtBalanceProfile
     public float E3RainbladeKnotMult { get; init; }
     public float E5ResurgeBaseMult { get; init; }
     public float E5ResurgeKnotMult { get; init; }
-    public float ExWaveDamageMult { get; init; }
+    public float ExFollowUpAoeMult { get; init; }
+    public float ExFollowUpBounceMult { get; init; }
+    public int ExFollowUpBounceCount { get; init; }
+    public float ExFollowUpRiftRadiusPx { get; init; }
+    public int ExFollowUpCooldownTicks { get; init; }
 
     public static NaughtBalanceProfile Vanilla => WeepBalance.Vanilla;
     public static NaughtBalanceProfile Calamity => WeepBalance.Calamity;

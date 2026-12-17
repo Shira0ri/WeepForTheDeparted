@@ -6,6 +6,7 @@ using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Content.Projectiles;
@@ -67,6 +68,7 @@ public partial class NaughtPlayer : ModPlayer
 
     private void ConfigureSpawnedUltimate(Projectile proj, bool isPartial)
     {
+        ExFollowUpCooldown = 0;
         proj.CritChance = GetNaughtCritChance();
         if (proj.ModProjectile is SlashedDreamUltimate ult)
             ult.IsPartialDomain = isPartial;
@@ -76,6 +78,71 @@ public partial class NaughtPlayer : ModPlayer
         );
         NotifyBladeModUltimateCast();
     }
+
+    public bool TryLaunchExFollowUp(NPC triggerTarget)
+    {
+        if (!CanLaunchExFollowUp() || triggerTarget == null || !triggerTarget.active)
+            return false;
+
+        NPC anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(triggerTarget) ?? triggerTarget;
+        if (
+            !anchor.active
+            || !anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knotData)
+            || knotData.CrimsonKnotStacks <= 0
+        )
+            return false;
+
+        float maxTriggerDistSq =
+            WeepBalance.ExFollowUpTriggerMaxDistPx * WeepBalance.ExFollowUpTriggerMaxDistPx;
+        if (Vector2.DistanceSquared(Player.MountedCenter, anchor.Center) > maxTriggerDistSq)
+            return false;
+
+        Vector2 toTarget = anchor.Center - Player.MountedCenter;
+        float fallbackX = Player.direction >= 0 ? 1f : -1f;
+        Vector2 dir =
+            toTarget.LengthSquared() > 0.01f
+                ? Vector2.Normalize(toTarget)
+                : new Vector2(fallbackX, 0f);
+
+        int projIdx = CasterProjectile.Spawn(
+            Player.GetSource_FromThis(),
+            Player.MountedCenter,
+            dir * NaughtExWave.InitialSpeed,
+            ModContent.ProjectileType<NaughtExWave>(),
+            GetNaughtDamage(WeepBalance.Active.ExFollowUpAoeMult),
+            4f,
+            Player.whoAmI,
+            ai0: NaughtExWave.PhaseWave,
+            ai1: anchor.whoAmI
+        );
+        if (projIdx < 0 || projIdx >= Main.maxProjectiles)
+            return false;
+
+        if (Main.projectile[projIdx].ModProjectile is NaughtExWave wave)
+        {
+            wave.InitializeFollowUp(
+                Player.MountedCenter,
+                anchor.whoAmI,
+                anchor.Center,
+                IsTargetInAnyDomainForE4(Player.MountedCenter)
+            );
+        }
+
+        ExFollowUpCooldown = ChrysosDebug.AbilityCooldown(
+            WeepBalance.Active.ExFollowUpCooldownTicks
+        );
+        return true;
+    }
+
+    private bool CanLaunchExFollowUp() =>
+        WeepNet.Authority
+        && HasEidolonHorizon
+        && Player.active
+        && !Player.dead
+        && !Player.ghost
+        && !IsInUltimate
+        && HasNaughtInInventory()
+        && (ChrysosDebug.NoAbilityCooldowns || ExFollowUpCooldown <= 0);
 
     private void NotifyBladeModUltimateCast()
     {

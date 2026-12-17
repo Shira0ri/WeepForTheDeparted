@@ -21,6 +21,7 @@ public partial class NaughtPlayer : ModPlayer
     internal int DashBlinkHideTicks;
     internal int DomainCooldown;
     internal int DomainHoldTimer;
+    internal int ExFollowUpCooldown;
 
     // Slashed Dream Resource (0 to 9, max 9)
     internal int SlashedDream;
@@ -58,8 +59,6 @@ public partial class NaughtPlayer : ModPlayer
         {
             float mult = 1f;
             if (HasEidolon3)
-                mult += 0.15f;
-            if (HasEidolonHorizon)
                 mult += 0.15f;
             return mult;
         }

@@ -83,6 +83,11 @@ public partial class NaughtPlayer : ModPlayer
                 UltimateRecastCooldown = 0;
             else if (UltimateRecastCooldown > 0)
                 UltimateRecastCooldown--;
+
+            if (ChrysosDebug.NoAbilityCooldowns)
+                ExFollowUpCooldown = 0;
+            else if (ExFollowUpCooldown > 0)
+                ExFollowUpCooldown--;
         }
 
         if (!redOniBossEncounterTriggered)

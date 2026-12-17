@@ -20,17 +20,17 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         int damageDone
     )
     {
-        if (
-            damageDone <= 0
-            || projectile == null
-            || !WeepCompatibility.IsNaughtDamageClass(projectile.DamageType)
-        )
-            return;
-
-        if (!WeepNet.Authority)
+        ArgumentNullException.ThrowIfNull(npc);
+        if (!WeepNet.Authority || damageDone <= 0 || projectile == null)
             return;
 
         Player? owner = CasterProjectile.GetCaster(projectile);
+        if (projectile.ModProjectile is not NaughtExWave)
+            TryTriggerExFollowUpFromHit(npc, owner, projectile, item: null);
+
+        if (!WeepCompatibility.IsNaughtDamageClass(projectile.DamageType))
+            return;
+
         var naughtPlayer =
             (owner != null && owner.active) ? owner.GetModPlayer<NaughtPlayer>() : null;
         if (
@@ -55,12 +55,13 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         int damageDone
     )
     {
-        if (
-            !WeepNet.Authority
-            || damageDone <= 0
-            || item == null
-            || !WeepCompatibility.IsNaughtDamageClass(item.DamageType)
-        )
+        ArgumentNullException.ThrowIfNull(npc);
+        if (!WeepNet.Authority || damageDone <= 0 || item == null)
+            return;
+
+        TryTriggerExFollowUpFromHit(npc, player, projectile: null, item);
+
+        if (!WeepCompatibility.IsNaughtDamageClass(item.DamageType))
             return;
 
         var naughtPlayer =
@@ -72,6 +73,56 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         )
         {
             naughtPlayer.RunMarionetteDamageShare(npc, damageDone, isTrueUltimateStrike: false);
+        }
+    }
+
+    internal static void TryTriggerExFollowUpFromHit(
+        NPC npc,
+        Player? attacker,
+        Projectile? projectile,
+        Item? item
+    )
+    {
+        if (!NaughtPlayer.HasEidolonHorizon || attacker == null || !attacker.active)
+            return;
+
+        NPC anchor = ResolveKnotAnchor(npc) ?? npc;
+        if (
+            !anchor.active
+            || !anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knotData)
+            || knotData.CrimsonKnotStacks <= 0
+        )
+            return;
+
+        bool isMinionOrSentry =
+            projectile != null
+            && (
+                projectile.minion
+                || projectile.sentry
+                || ProjectileID.Sets.MinionShot[projectile.type]
+                || ProjectileID.Sets.SentryShot[projectile.type]
+            );
+        bool isNaughtHit =
+            (projectile != null && WeepCompatibility.IsNaughtDamageClass(projectile.DamageType))
+            || (item != null && WeepCompatibility.IsNaughtDamageClass(item.DamageType));
+
+        foreach (Player p in Main.ActivePlayers)
+        {
+            if (p.dead || p.ghost)
+                continue;
+
+            bool isSamePlayer = p.whoAmI == attacker.whoAmI;
+            if (isSamePlayer)
+            {
+                if (!isMinionOrSentry && !isNaughtHit)
+                    continue;
+            }
+            else if (p.hostile && attacker.hostile && (p.team == 0 || p.team != attacker.team))
+            {
+                continue;
+            }
+
+            p.GetModPlayer<NaughtPlayer>().TryLaunchExFollowUp(anchor);
         }
     }
 

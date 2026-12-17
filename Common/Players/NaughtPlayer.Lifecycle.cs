@@ -26,6 +26,7 @@ public partial class NaughtPlayer : ModPlayer
         DashRecastWindow = 0;
         DomainCooldown = 0;
         DomainHoldTimer = 0;
+        ExFollowUpCooldown = 0;
         UltimateRecastCooldown = 0;
         FleetingStepDreamCooldown = 0;
         ThunderCoreBuffTimer = 0;

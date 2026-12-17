@@ -114,9 +114,6 @@ public partial class NaughtHeldSwing
         if (!Collision.CanHitLine(owner.Center, 1, 1, targetPoint, 1, 1))
             return false;
 
-        if (NaughtPlayer.HasEidolonHorizon)
-            return true;
-
         if (distSq <= SureHitPointBlankGraceSq)
             return true;
 

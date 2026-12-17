@@ -133,6 +133,7 @@ public partial class NaughtPlayer : ModPlayer
                 || type == ModContent.ProjectileType<ThunderCoreBolt>()
                 || type == ModContent.ProjectileType<BloodBlossomNeedle>()
                 || type == ModContent.ProjectileType<VoidFissure>()
+                || type == ModContent.ProjectileType<NaughtExWave>()
             )
             {
                 return true;
@@ -159,8 +160,7 @@ public partial class NaughtPlayer : ModPlayer
         return type == ModContent.ProjectileType<NaughtHeldSwing>()
             || type == ModContent.ProjectileType<NaughtSlashVisual>()
             || type == ModContent.ProjectileType<NaughtCycleSlash>()
-            || type == ModContent.ProjectileType<OctoboltCrossRift>()
-            || type == ModContent.ProjectileType<NaughtExWave>();
+            || type == ModContent.ProjectileType<OctoboltCrossRift>();
     }
 
     public float GetKarmaSeverEffectiveness(Projectile? sourceProj)

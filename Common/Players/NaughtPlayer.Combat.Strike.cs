@@ -5,6 +5,7 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
+using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -287,6 +288,14 @@ public partial class NaughtPlayer : ModPlayer
         {
             CritFeedbackSystem.DispatchingWeepHit = previousDispatch;
         }
+
+        if (sourceProj?.ModProjectile is not NaughtExWave)
+            CrimsonKnotGlobalNpc.TryTriggerExFollowUpFromHit(
+                target,
+                Player,
+                sourceProj,
+                item: null
+            );
     }
 
     private void ModifyProjectileStrike(

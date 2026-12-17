@@ -1,0 +1,455 @@
+using System;
+using ChrysosLib;
+using ChrysosLib.Rendering;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Terraria;
+using Terraria.Audio;
+using Terraria.ID;
+using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Content.Shaders;
+using WeepForTheDeparted.Content.Visuals.Particles;
+
+namespace WeepForTheDeparted.Content.Projectiles;
+
+public partial class NaughtExWave
+{
+    private const float WaveVisualScale = 1.35f;
+    private const float SplitVisualHalfSize = 260f;
+    private const float OverheadArcReachPx = 165f;
+
+    private static readonly ChrysosVertex2D[] waveQuadScratch = new ChrysosVertex2D[4];
+
+    private void PlayLaunchAudio()
+    {
+        SoundEngine.PlaySound(
+            WeepSound.KatanaSwing with
+            {
+                Pitch = -0.18f,
+                Volume = 0.85f,
+            },
+            slashOrigin
+        );
+        SoundEngine.PlaySound(SoundID.Item71 with { Pitch = -0.45f, Volume = 0.80f }, slashOrigin);
+    }
+
+    private void PlaySplitAudioAndJuice()
+    {
+        SoundEngine.PlaySound(
+            WeepSound.KatanaHit with
+            {
+                Pitch = -0.25f,
+                Volume = 0.95f,
+            },
+            Projectile.Center
+        );
+        SoundEngine.PlaySound(
+            SoundID.Item71 with
+            {
+                Pitch = -0.65f,
+                Volume = 0.90f,
+            },
+            Projectile.Center
+        );
+
+        if (Owner is { } owner && owner.whoAmI == Main.myPlayer)
+        {
+            ChrysosJuice.Trigger(
+                ChrysosJuiceTier.Medium,
+                Projectile.Center,
+                slashAimAngle.ToRotationVector2(),
+                traumaCap: 0.48f,
+                allowZoom: false,
+                hitStopOverride: 3
+            );
+        }
+    }
+
+    private void SpawnWaveTrailParticles()
+    {
+        if (Main.dedServ)
+            return;
+
+        Vector2 dir = Projectile.rotation.ToRotationVector2();
+        var perp = new Vector2(-dir.Y, dir.X);
+        float scaledHalfWidth = WaveHalfWidth * WaveVisualScale;
+
+        for (int i = 0; i < 2; i++)
+        {
+            Vector2 pos =
+                Projectile.Center
+                + perp * Main.rand.NextFloat(-scaledHalfWidth * 0.75f, scaledHalfWidth * 0.75f);
+            Vector2 vel =
+                dir * Main.rand.NextFloat(1.5f, 4.5f) + Main.rand.NextVector2Circular(1.2f, 1.2f);
+
+            if (Main.rand.NextBool(3))
+            {
+                WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                    Projectile.owner,
+                    pos,
+                    vel * 0.7f,
+                    new Color(245, 35, 70, 220),
+                    0.72f
+                );
+            }
+            else
+            {
+                Color col = Main.rand.NextBool() ? new Color(238, 26, 56) : new Color(185, 45, 255);
+                WeepParticles.SpawnNaught<VoidSparkPrt>(
+                    Projectile.owner,
+                    pos,
+                    vel,
+                    NaughtDomainAttackVisuals.Tint(col, DomainRed),
+                    0.78f
+                );
+            }
+        }
+
+        Lighting.AddLight(
+            Projectile.Center,
+            DomainRed ? NaughtDomainAttackTuning.Deep : new Vector3(0.82f, 0.16f, 0.48f)
+        );
+    }
+
+    private void SpawnDomainSplitSparks()
+    {
+        int count = NaughtDomainAttackTuning.FinaleSparkCount;
+        int lifetime = Math.Min(NaughtDomainAttackTuning.FinaleSparkLifetime, SplitDurationTicks);
+        for (int i = 0; i < count; i++)
+        {
+            float angle = MathHelper.TwoPi * i / count;
+            Color color =
+                (i & 1) == 0 ? NaughtDomainAttackTuning.WhiteHot : NaughtDomainAttackTuning.Crimson;
+            WeepParticles
+                .SpawnNaught<VoidSparkPrt>(
+                    Projectile.owner,
+                    Projectile.Center,
+                    angle.ToRotationVector2()
+                        * Main.rand.NextFloat(
+                            NaughtDomainAttackTuning.FinaleSparkMinSpeed,
+                            NaughtDomainAttackTuning.FinaleSparkMaxSpeed
+                        ),
+                    color,
+                    1.05f
+                )
+                ?.Configure(lifetime, color);
+        }
+    }
+
+    private void UpdateDomainSplitLight()
+    {
+        if (Main.dedServ)
+            return;
+
+        float fade = 1f - MathHelper.Clamp(splitTimer / (float)SplitDurationTicks, 0f, 1f);
+        Lighting.AddLight(Projectile.Center, NaughtDomainAttackTuning.Deep * fade * 1.15f);
+    }
+
+    public override bool PreDraw(ref Color lightColor)
+    {
+        if (Main.dedServ)
+            return false;
+
+        if (age <= AfterimageDurationTicks)
+            DrawOverheadAfterimageAndArc();
+
+        if (Phase == PhaseWave)
+            DrawForwardWave();
+        else
+            DrawDimensionalSplit();
+
+        return false;
+    }
+
+    private void DrawOverheadAfterimageAndArc()
+    {
+        if (Owner is not { } owner || !owner.active)
+            return;
+
+        float t = MathHelper.Clamp(age / (float)AfterimageDurationTicks, 0f, 1f);
+        float visibility =
+            MathHelper.Clamp(age / 3f, 0f, 1f)
+            * (1f - MathHelper.Clamp((t - 0.55f) / 0.45f, 0f, 1f));
+        if (visibility <= 0.02f)
+            return;
+
+        int facing = MathF.Cos(slashAimAngle) >= 0f ? 1 : -1;
+        float swingEase = 1f - MathF.Pow(1f - MathHelper.Clamp(t * 1.65f, 0f, 1f), 3f);
+        float armRot = MathHelper.Lerp(-2.65f * facing, -0.20f * facing, swingEase);
+        Rectangle frame = new(0, 0, 40, 56);
+        var frontArm = new Player.CompositeArmData(
+            true,
+            Player.CompositeArmStretchAmount.Full,
+            armRot
+        );
+        var backArm = new Player.CompositeArmData(
+            true,
+            Player.CompositeArmStretchAmount.ThreeQuarters,
+            armRot * 0.45f
+        );
+
+        Color inkColor = DomainRed ? new Color(180, 24, 52) : new Color(52, 24, 92);
+        Color rimColor = DomainRed ? NaughtDomainAttackTuning.WhiteHot : new Color(245, 72, 128);
+
+        NihilityAfterimageRenderer.RenderOctoboltClone(
+            owner,
+            slashOrigin,
+            facing,
+            owner.gravDir,
+            frame,
+            frame,
+            frontArm,
+            backArm,
+            leanShear: 0.14f * facing * swingEase,
+            bodyTilt: 0.08f * facing * swingEase,
+            scaleX: 1.04f,
+            scaleY: 1.02f,
+            inkColor,
+            rimColor,
+            bodyAlpha: 0.82f * visibility,
+            rimAlpha: 0.95f * visibility,
+            rimOffsetPx: 2.2f
+        );
+        DrawOverheadSlashArc(facing);
+    }
+
+    private void DrawOverheadSlashArc(int facing)
+    {
+        Effect? fx = ChrysosShaderLoader.SlashShader?.Value;
+        Texture2D? brush = ChrysosShaderLoader.SlashBrush01?.Value;
+        Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
+        if (fx == null || brush == null || noise == null)
+            return;
+
+        using var scope = WeepPrimitiveScope.Begin(Main.spriteBatch);
+        if (!scope.IsValid || scope.Device is null)
+            return;
+
+        GraphicsDevice device = scope.Device;
+        device.Textures[0] = brush;
+        device.SamplerStates[0] = ChrysosRenderState.LinearWrapUClampV;
+        device.Textures[1] = noise;
+        device.SamplerStates[1] = SamplerState.LinearWrap;
+        fx.Parameters["uWorldViewProjection"]?.SetValue(scope.ViewProjection);
+
+        NaughtSlashArcDef arcDef = NaughtDomainAttackVisuals.Tint(
+            NaughtSlashArcRenderer.BuildBeatDef(
+                beat: 3,
+                slashAimAngle,
+                facing,
+                OverheadArcReachPx,
+                seed
+            ),
+            domainRed: true
+        );
+        NaughtSlashArcRenderer.DrawTwoLayers(
+            device,
+            fx,
+            in arcDef,
+            slashOrigin,
+            age * 1.35f,
+            depthPass: 0f
+        );
+    }
+
+    private void DrawForwardWave()
+    {
+        Effect? fx = ChrysosShaderLoader.SlashShader?.Value;
+        Texture2D? brush = ChrysosShaderLoader.SlashBrush01?.Value;
+        Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
+        if (fx == null || brush == null || noise == null)
+            return;
+
+        float lifeNorm = MathHelper.Clamp(age / (float)WaveMaxTicks, 0f, 1f);
+        float opacity = 0.95f * (1f - lifeNorm * 0.25f);
+        if (opacity <= 0.01f)
+            return;
+
+        using var scope = WeepPrimitiveScope.Begin(Main.spriteBatch);
+        if (!scope.IsValid || scope.Device is null)
+            return;
+
+        GraphicsDevice device = scope.Device;
+        device.Textures[0] = brush;
+        device.SamplerStates[0] = ChrysosRenderState.LinearWrapUClampV;
+        device.Textures[1] = noise;
+        device.SamplerStates[1] = SamplerState.LinearWrap;
+
+        fx.Parameters["uWorldViewProjection"]?.SetValue(scope.ViewProjection);
+        SetWaveShaderParameters(fx, lifeNorm, opacity);
+        BuildWaveQuad();
+
+        foreach (EffectPass pass in fx.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+            device.DrawUserPrimitives(PrimitiveType.TriangleStrip, waveQuadScratch, 0, 2);
+        }
+    }
+
+    private void DrawDimensionalSplit()
+    {
+        var scope = OctoboltVfxRenderer.PassScope.Begin();
+        if (!scope.IsValid)
+            return;
+
+        try
+        {
+            scope.DomainRed = true;
+            ComputeSplitSingularityEnvelope(
+                out float progress,
+                out float coreNormRadius,
+                out float accretionBoost,
+                out float coreAlpha
+            );
+            float domainTilt = MathF.Atan2(
+                NihilityDomainVisualTuning.DiskShape.Y,
+                NihilityDomainVisualTuning.DiskShape.X
+            );
+
+            scope.DrawDomainSingularity(
+                Projectile.Center,
+                SplitVisualHalfSize * NaughtDomainAttackTuning.FinaleSingularityQuadScale,
+                domainTilt,
+                progress,
+                coreNormRadius,
+                accretionBoost,
+                coreAlpha,
+                seed
+            );
+
+            if (splitTimer <= 14)
+            {
+                float shatterP = MathHelper.Clamp(splitTimer / 14f, 0f, 1f);
+                scope.DrawImpactShatter(
+                    Projectile.Center,
+                    SplitVisualHalfSize * 1.15f,
+                    slashAimAngle,
+                    shatterP,
+                    1f - shatterP * 0.7f,
+                    seed
+                );
+                scope.DrawStarGlint(
+                    Projectile.Center,
+                    SplitVisualHalfSize * 0.75f,
+                    slashAimAngle,
+                    shatterP,
+                    1f - shatterP
+                );
+            }
+        }
+        finally
+        {
+            scope.End();
+        }
+    }
+
+    private void ComputeSplitSingularityEnvelope(
+        out float progress,
+        out float coreNormRadius,
+        out float accretionBoost,
+        out float coreAlpha
+    )
+    {
+        progress = MathHelper.Clamp(splitTimer / (float)SplitDurationTicks, 0f, 1f);
+        float popT = MathHelper.Clamp(
+            splitTimer / NaughtDomainAttackTuning.FinaleSingularityPopTicks,
+            0f,
+            1f
+        );
+        float popScale = MathHelper.Lerp(
+            NaughtDomainAttackTuning.FinaleSingularityPopMinScale,
+            1f,
+            popT
+        );
+
+        float holdTicks = NaughtDomainAttackTuning.FinaleSingularityHoldTicks;
+        float collapseP =
+            splitTimer <= holdTicks
+                ? 0f
+                : MathHelper.Clamp(
+                    (splitTimer - holdTicks) / (SplitDurationTicks - holdTicks),
+                    0f,
+                    1f
+                );
+        float collapseScale =
+            1f
+            - MathF.Pow(collapseP, NaughtDomainAttackTuning.FinaleSingularityCollapsePower)
+                * (1f - NaughtDomainAttackTuning.FinaleSingularityCollapseFloor);
+        coreNormRadius =
+            NaughtDomainAttackTuning.FinaleSingularityCoreNormRadius * popScale * collapseScale;
+        coreAlpha = 1f - MathF.Pow(collapseP, NaughtDomainAttackTuning.FinaleSingularityAlphaPower);
+        accretionBoost = MathF.Pow(
+            1f
+                - MathHelper.Clamp(
+                    progress * NaughtDomainAttackTuning.FinaleSingularityAccretionDecay,
+                    0f,
+                    1f
+                ),
+            NaughtDomainAttackTuning.FinaleSingularityAccretionPower
+        );
+    }
+
+    private void SetWaveShaderParameters(Effect fx, float lifeNorm, float opacity)
+    {
+        fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
+        fx.Parameters["uFarSel"]?.SetValue(0f);
+        fx.Parameters["uFarDim"]?.SetValue(0f);
+        fx.Parameters["uFarDirLocal"]?.SetValue(new Vector2(0f, -1f));
+        fx.Parameters["uRazorTailWiden"]?.SetValue(0.30f);
+        fx.Parameters["uGlint"]?.SetValue(0.35f);
+        fx.Parameters["uColorShift"]?.SetValue(0.25f);
+        fx.Parameters["uFlowPhase"]?.SetValue(0.45f);
+        fx.Parameters["uFrontGlow"]?.SetValue(2.1f);
+        fx.Parameters["uSeed"]?.SetValue(seed);
+
+        Vector3 hot = NaughtDomainAttackTuning.Hot;
+        fx.Parameters["uColHot"]?.SetValue(hot);
+        fx.Parameters["uColBright"]?.SetValue(NaughtDomainAttackTuning.Bright);
+        fx.Parameters["uColDeep"]?.SetValue(NaughtDomainAttackTuning.Deep);
+        fx.Parameters["uColDark"]?.SetValue(NaughtDomainAttackTuning.Dark);
+        fx.Parameters["uColBurn"]?.SetValue(NaughtDomainAttackTuning.Bright);
+        fx.Parameters["uColGlint"]?.SetValue(hot);
+
+        fx.Parameters["uMode"]?.SetValue(0f);
+        fx.Parameters["uSweep"]?.SetValue(1f);
+        fx.Parameters["uErode"]?.SetValue(lifeNorm * 0.25f);
+        fx.Parameters["uTailErode"]?.SetValue(lifeNorm * 0.42f);
+        fx.Parameters["uFlash"]?.SetValue((1f - lifeNorm) * 0.75f);
+        fx.Parameters["uOpacity"]?.SetValue(opacity);
+        fx.Parameters["uArcSpan"]?.SetValue(MathHelper.ToRadians(145f));
+        fx.Parameters["uThick"]?.SetValue(0.28f);
+        fx.Parameters["uFlip"]?.SetValue(MathF.Cos(slashAimAngle) >= 0f ? 1f : -1f);
+    }
+
+    private void BuildWaveQuad()
+    {
+        Vector2 dir = Projectile.rotation.ToRotationVector2();
+        var normal = new Vector2(-dir.Y, dir.X);
+
+        float hx = 60f * WaveVisualScale;
+        float hy = 78f * WaveVisualScale;
+        Vector2 drawCenter = Projectile.Center - dir * (18f * WaveVisualScale);
+
+        waveQuadScratch[0] = new ChrysosVertex2D(
+            drawCenter - dir * hx - normal * hy,
+            Color.White,
+            new Vector3(0f, 0f, 1f)
+        );
+        waveQuadScratch[1] = new ChrysosVertex2D(
+            drawCenter + dir * hx - normal * hy,
+            Color.White,
+            new Vector3(1f, 0f, 1f)
+        );
+        waveQuadScratch[2] = new ChrysosVertex2D(
+            drawCenter - dir * hx + normal * hy,
+            Color.White,
+            new Vector3(0f, 1f, 1f)
+        );
+        waveQuadScratch[3] = new ChrysosVertex2D(
+            drawCenter + dir * hx + normal * hy,
+            Color.White,
+            new Vector3(1f, 1f, 1f)
+        );
+    }
+}

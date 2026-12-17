@@ -359,7 +359,7 @@ NihilityLedger: {
 			Title: Horizon's Severance
 			Description:
 				'''
-				Blade combo reach increases by an additional [c/F5D078:+{0}%]. The 4th-strike Sure-Hit expands from its forward cone to all directions (still requiring line of sight outside [c/FF5672:Nihility Domain]).
+				When a teammate, summon, Shadow Clone, or Naught strikes an enemy afflicted with [c/FF5672:Crimson Knot], an autonomous afterimage unleashes an overhead spatial wave that splits the dimension into [c/FF5672:Nihility Domain] space. Deals [c/F5D078:{0}%] True Ultimate DMG to all enemies in the rift, then [c/F5D078:{1}] staggered random-target hits for [c/F5D078:{2}%] True Ultimate DMG each, gaining [c/F5D078:1] [c/FF5672:Slashed Dream] and inflicting [c/F5D078:1] [c/FF5672:Crimson Knot] on the target with the most stacks. ([c/F5D078:{3:0.#}s] cooldown; resets on casting Ultimate.)
 
 				[c/B8A8C8:"Beyond the horizon's scar, every swing parts reality itself."]
 				'''
