@@ -61,6 +61,15 @@ public partial class NaughtHeldSwing
                 if (!a.ExWaveSpawned && sweepP >= 0.45f)
                 {
                     a.ExWaveSpawned = true;
+                    if (
+                        a.Beat == 3
+                        && !a.DomainRed
+                        && !Main.dedServ
+                        && Projectile.owner == Main.myPlayer
+                    )
+                    {
+                        SureHitSectorSystem.TriggerHorizonFlash(Owner.Center, a.Aim);
+                    }
                     ExecuteSureHit(a);
                 }
 

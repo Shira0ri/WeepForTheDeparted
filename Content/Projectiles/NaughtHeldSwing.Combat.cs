@@ -82,6 +82,16 @@ public partial class NaughtHeldSwing : WeepProjectile
         PushActiveSlash(
             BuildActiveSlash(ComboStep, beatAimAngle, lockedDirection, currentReachPx, ComboAge)
         );
+        if (
+            ComboStep == 3
+            && !Main.dedServ
+            && Projectile.owner == Main.myPlayer
+            && !beatDomainRed
+            && !naughtPlayer.IsTargetInAnyDomainForE4(Owner.MountedCenter)
+        )
+        {
+            SureHitSectorSystem.BeginBeat3(Owner.Center, beatAimAngle);
+        }
 
         for (int i = 0; i < Projectile.localNPCImmunity.Length; i++)
             Projectile.localNPCImmunity[i] = 0;

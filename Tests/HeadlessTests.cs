@@ -17,6 +17,7 @@ public static partial class HeadlessTests
     {
         Terraria.Program.SavePath = AppContext.BaseDirectory;
         Run(nameof(VerifyPublicReferenceContracts), VerifyPublicReferenceContracts);
+        Run(nameof(SureHitSectorGeometryTests.RunAll), SureHitSectorGeometryTests.RunAll);
         Run(nameof(NaughtPlayer.RunModalInputTests), NaughtPlayer.RunModalInputTests);
         Run(
             nameof(NaughtPlayer.RunRemoteInputTransitionTests),

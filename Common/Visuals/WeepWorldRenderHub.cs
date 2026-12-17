@@ -76,8 +76,15 @@ public sealed class WeepWorldRenderHub : ModSystem
         );
     }
 
-    private static void RegisterPlayerAndInfernoPasses()
+    private static void RegisterBeforePlayerPasses()
     {
+        ChrysosWorldRenderSystem.RegisterWorldPass(
+            ChrysosWorldRenderPass.BeforePlayers,
+            SureHitSectorSystem.DrawBeforePlayers,
+            isActive: static () => SureHitSectorSystem.HasDrawable,
+            weight: SureHitSectorTuning.RenderPassWeight
+        );
+
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
             NaughtSlashRenderSystem.DrawFarPass,
@@ -99,6 +106,11 @@ public sealed class WeepWorldRenderHub : ModSystem
             isActive: static () => !Main.gameMenu && !Main.dedServ && ActiveUltsScratch.Count > 0,
             weight: 1.2f
         );
+    }
+
+    private static void RegisterPlayerAndInfernoPasses()
+    {
+        RegisterBeforePlayerPasses();
 
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
@@ -154,6 +166,10 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.UnregisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,
             OctoboltPortalRenderSystem.DrawMiniDomainPortals
+        );
+        ChrysosWorldRenderSystem.UnregisterWorldPass(
+            ChrysosWorldRenderPass.BeforePlayers,
+            SureHitSectorSystem.DrawBeforePlayers
         );
         ChrysosWorldRenderSystem.UnregisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
