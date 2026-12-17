@@ -350,6 +350,9 @@ public static class WeepBalance
     public const float SureHitDomainRangePx = 1600f;
     public const float SureHitConeHalfAngleRad = MathF.PI / 6f;
     public const float SureHitPointBlankGracePx = 96f;
+    public const float SureHitBeat3ReachMult = 1.30f;
+    public const float SureHitOtherBeatReachMult = 1.10f;
+    public const float SureHitNonFinalBeat3DamageMult = 1.40f;
     public const float ExFollowUpTriggerMaxDistPx = 2400f;
     public const int SureHitMiniCutMinTicks = 14;
     public const int SureHitMiniCutMaxTicks = 48;

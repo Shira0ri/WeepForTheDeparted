@@ -198,12 +198,15 @@ public partial class NaughtHeldSwing
             return Projectile.damage;
 
         var swingScaling = naughtPlayer.GetLmbSwingScaling();
-        float beatMult = slash.Beat == 3 ? 1.30f : 1.10f;
+        float beatMult =
+            slash.Beat == 3
+                ? WeepBalance.SureHitBeat3ReachMult
+                : WeepBalance.SureHitOtherBeatReachMult;
         int step = Math.Clamp(slash.Beat, 0, WeepBalance.Active.ComboBaseReachPx.Length - 1);
         float baseReach = WeepBalance.Active.ComboBaseReachPx[step];
         var sizeScaling = naughtPlayer.GetSizeScaling(baseReach * beatMult);
         float dmgMult =
-            (slash.Beat == 3 ? 1.40f : 1.0f)
+            (slash.Beat == 3 ? WeepBalance.SureHitNonFinalBeat3DamageMult : 1.0f)
             * swingScaling.OvercapDamageMult
             * sizeScaling.OvercapDamageMult;
         return naughtPlayer.GetNaughtDamage(dmgMult);

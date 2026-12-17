@@ -264,46 +264,54 @@ public partial class NaughtExWave : WeepProjectile
 
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         NaughtBalanceProfile profile = WeepBalance.Active;
-        CollectValidSplitTargets(profile.ExFollowUpRiftRadiusPx);
-        if (candidateScratch.Count == 0)
-            return;
-
-        int aoeDamage = naughtPlayer.GetNaughtDamage(profile.ExFollowUpAoeMult);
-        int hitCount = 0;
-        NPC? bestKnotTarget = null;
-        int bestKnots = -1;
-        bool bestIsBoss = false;
-        int bestLifeMax = -1;
-        float bestDistSq = float.MaxValue;
-
-        for (int i = 0; i < candidateScratch.Count; i++)
+        try
         {
-            NPC target = candidateScratch[i];
-            if (!TryApplySplitAoeHit(owner, naughtPlayer, target, aoeDamage, i))
-                continue;
+            CollectValidSplitTargets(profile.ExFollowUpRiftRadiusPx);
+            if (candidateScratch.Count == 0)
+                return;
 
-            hitCount++;
-            if (target.active)
-                UpdateHighestKnotCandidate(
-                    target,
-                    ref bestKnotTarget,
-                    ref bestKnots,
-                    ref bestIsBoss,
-                    ref bestLifeMax,
-                    ref bestDistSq
-                );
+            int aoeDamage = naughtPlayer.GetNaughtDamage(profile.ExFollowUpAoeMult);
+            int hitCount = 0;
+            NPC? bestKnotTarget = null;
+            int bestKnots = -1;
+            bool bestIsBoss = false;
+            int bestLifeMax = -1;
+            float bestDistSq = float.MaxValue;
+
+            for (int i = 0; i < candidateScratch.Count; i++)
+            {
+                NPC target = candidateScratch[i];
+                if (!TryApplySplitAoeHit(owner, naughtPlayer, target, aoeDamage, i))
+                    continue;
+
+                hitCount++;
+                if (target.active)
+                    UpdateHighestKnotCandidate(
+                        target,
+                        ref bestKnotTarget,
+                        ref bestKnots,
+                        ref bestIsBoss,
+                        ref bestLifeMax,
+                        ref bestDistSq
+                    );
+            }
+
+            if (hitCount > 0)
+            {
+                naughtPlayer.AddSlashedDream(1);
+                if (bestKnotTarget != null && bestKnotTarget.active)
+                    CrimsonKnotGlobalNpc.AddKnot(
+                        bestKnotTarget,
+                        1,
+                        bestKnotTarget.Center,
+                        naughtPlayer
+                    );
+            }
         }
-
-        if (hitCount > 0)
+        finally
         {
-            naughtPlayer.AddSlashedDream(1);
-            if (bestKnotTarget != null && bestKnotTarget.active)
-                CrimsonKnotGlobalNpc.AddKnot(
-                    bestKnotTarget,
-                    1,
-                    bestKnotTarget.Center,
-                    naughtPlayer
-                );
+            candidateScratch.Clear();
+            seenAnchorScratch.Clear();
         }
     }
 
@@ -383,11 +391,21 @@ public partial class NaughtExWave : WeepProjectile
             return;
 
         NaughtBalanceProfile profile = WeepBalance.Active;
-        CollectValidSplitTargets(profile.ExFollowUpRiftRadiusPx);
-        if (candidateScratch.Count == 0)
-            return;
+        NPC target;
+        try
+        {
+            CollectValidSplitTargets(profile.ExFollowUpRiftRadiusPx);
+            if (candidateScratch.Count == 0)
+                return;
 
-        NPC target = candidateScratch[Main.rand.Next(candidateScratch.Count)];
+            target = candidateScratch[Main.rand.Next(candidateScratch.Count)];
+        }
+        finally
+        {
+            candidateScratch.Clear();
+            seenAnchorScratch.Clear();
+        }
+
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         int bounceDamage = naughtPlayer.GetNaughtDamage(profile.ExFollowUpBounceMult);
         int hitDir = target.Center.X >= Projectile.Center.X ? 1 : -1;
