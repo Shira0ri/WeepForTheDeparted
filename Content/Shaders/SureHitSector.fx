@@ -1,9 +1,9 @@
-// SureHitSector.fx — Out-of-domain Beat 3 Sure-Hit red-preserving monochrome desaturation.
-// Samples a pre-projectile copy of Main.screenTarget (bound on s0) inside a 2D raycasted
-// tile-shadowed triangle fan and ONLY desaturates non-red pixels into Acheron's crisp
-// monochrome while keeping crimson reds vivid (zero drawn cone, rim, or flash overlays).
+// SureHitSector.fx — Two-technique out-of-domain Beat 3 Sure-Hit red-preserving monochrome pass.
+// Technique "Mask": rasterizes the 2D raycasted tile-shadowed triangle fan into a soft feathered mask RT (no texture reads).
+// Technique "Composite": ps_3_0-only SpriteBatch pass sampling _sceneCopy (s0) and _maskTarget (s1) to desaturate non-reds.
 
-sampler2D sceneSamp : register(s0);
+sampler2D uImage0 : register(s0);
+sampler2D uMask   : register(s1);
 
 matrix uTransform;
 
@@ -25,23 +25,17 @@ struct PSInput
 {
     float4 Position  : POSITION0;
     float2 Polar     : TEXCOORD0; // (radialFrac, signedAngleFrac)
-    float2 ScreenUv  : TEXCOORD1; // [0..1] UV into the copied scene RenderTarget2D
 };
 
-PSInput VS_Sector(VSInput input)
+PSInput VS_Mask(VSInput input)
 {
     PSInput output;
-    float4 clipPos = mul(input.Position, uTransform);
-    output.Position = clipPos;
+    output.Position = mul(input.Position, uTransform);
     output.Polar = input.TexCoords;
-
-    // Convert clip-space [-1..1] to texture UV [0..1] (Y inverted for DirectX/FNA render targets)
-    float2 ndc = clipPos.xy / max(abs(clipPos.w), 0.0001);
-    output.ScreenUv = float2(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
     return output;
 }
 
-float4 PS_Sector(PSInput input) : COLOR0
+float4 PS_Mask(PSInput input) : COLOR0
 {
     float radialFrac = saturate(input.Polar.x);
     float absAngle = abs(input.Polar.y);
@@ -49,12 +43,17 @@ float4 PS_Sector(PSInput input) : COLOR0
     float angleMask = 1.0 - smoothstep(1.0 - uFeatherWidth, 1.0, absAngle);
     float innerMask = smoothstep(0.0, max(uInnerFadeFrac, 0.001), radialFrac);
     float outerFade = 1.0 - smoothstep(uOuterFadeStart, 1.0, radialFrac);
-    float sectorMask = angleMask * innerMask * outerFade * saturate(uOpacity);
+    float mask = angleMask * innerMask * outerFade * saturate(uOpacity);
+    return float4(mask, mask, mask, mask);
+}
 
+float4 PS_Composite(float2 uv : TEXCOORD0) : COLOR0
+{
+    float sectorMask = tex2D(uMask, uv).r;
     if (sectorMask <= 0.002)
         return float4(0.0, 0.0, 0.0, 0.0);
 
-    float3 src = tex2D(sceneSamp, input.ScreenUv).rgb;
+    float3 src = tex2D(uImage0, uv).rgb;
 
     // Clean Acheron monochrome base (mirrors NihilityDomain.fx shadow lift so dark biomes don't crush to black)
     float luma = dot(src, float3(0.299, 0.587, 0.114));
@@ -90,18 +89,24 @@ float4 PS_Sector(PSInput input) : COLOR0
         redBoostedSrc.gb = src.gb * 0.82;
     }
 
-    // Pure desaturation of non-reds only; zero added rim or cone tint
     float3 desaturated = lerp(src, mono, saturate(uBleachStrength));
     float3 graded = lerp(desaturated, redBoostedSrc, saturate(redMask * 1.2));
-
     return float4(graded * sectorMask, sectorMask);
 }
 
-technique Technique1
+technique Mask
 {
     pass P0
     {
-        VertexShader = compile vs_3_0 VS_Sector();
-        PixelShader  = compile ps_3_0 PS_Sector();
+        VertexShader = compile vs_3_0 VS_Mask();
+        PixelShader  = compile ps_3_0 PS_Mask();
+    }
+}
+
+technique Composite
+{
+    pass P0
+    {
+        PixelShader = compile ps_3_0 PS_Composite();
     }
 }

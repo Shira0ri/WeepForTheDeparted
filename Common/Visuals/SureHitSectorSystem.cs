@@ -13,7 +13,7 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 /// <summary>
 /// Client-only renderer and lifecycle controller for the out-of-domain Beat 3 Sure-Hit
-/// 2D raycasted tile-shadowed monochrome bleach sector.
+/// 2D raycasted tile-shadowed red-preserving monochrome pass.
 /// </summary>
 [Autoload(Side = ModSide.Client)]
 public sealed class SureHitSectorSystem : ModSystem
@@ -32,6 +32,7 @@ public sealed class SureHitSectorSystem : ModSystem
     private static float _domainFade = 1f;
 
     private static RenderTarget2D? _sceneCopy;
+    private static RenderTarget2D? _maskTarget;
     private static readonly SectorRayHit[] RayScratch = new SectorRayHit[
         SureHitSectorTuning.RayCount + 1
     ];
@@ -152,19 +153,37 @@ public sealed class SureHitSectorSystem : ModSystem
         if (primitiveCount <= 0)
             return;
 
-        RenderTarget2D sceneCopy = EnsureSceneCopy(
+        RenderTarget2D sceneCopy = EnsureTarget(
+            ref _sceneCopy,
             device,
             activeRt!.Width,
             activeRt.Height,
             activeRt.Format
+        );
+        RenderTarget2D maskTarget = EnsureTarget(
+            ref _maskTarget,
+            device,
+            activeRt.Width,
+            activeRt.Height,
+            SurfaceFormat.Color
         );
 
         using var scope = WeepPrimitiveScope.Begin(spriteBatch, BlendState.AlphaBlend);
         if (!scope.IsValid)
             return;
 
-        CopyActiveScene(spriteBatch, device, activeRt, sceneCopy, previousTargets);
-        BindAndDrawSector(device, shader, scope.ViewProjection, sceneCopy, primitiveCount);
+        CaptureSceneAndMask(
+            spriteBatch,
+            device,
+            activeRt,
+            sceneCopy,
+            maskTarget,
+            previousTargets,
+            shader,
+            scope.ViewProjection,
+            primitiveCount
+        );
+        CompositeDesaturation(spriteBatch, device, shader, activeRt, sceneCopy, maskTarget);
     }
 
     public override void ClearWorld() => ResetState();
@@ -176,7 +195,8 @@ public sealed class SureHitSectorSystem : ModSystem
     private static void ResetAndRelease()
     {
         ResetState();
-        ReleaseSceneCopy();
+        ReleaseTarget(ref _sceneCopy);
+        ReleaseTarget(ref _maskTarget);
     }
 
     private static bool TryGetActiveTarget(
@@ -194,42 +214,122 @@ public sealed class SureHitSectorSystem : ModSystem
         return activeRt is not null;
     }
 
-    private static void CopyActiveScene(
+    private static void CaptureSceneAndMask(
         SpriteBatch spriteBatch,
         GraphicsDevice device,
         RenderTarget2D activeRt,
         RenderTarget2D sceneCopy,
-        RenderTargetBinding[] previousTargets
+        RenderTarget2D maskTarget,
+        RenderTargetBinding[] previousTargets,
+        Effect shader,
+        Matrix viewProjection,
+        int primitiveCount
     )
     {
         Viewport savedViewport = device.Viewport;
         Rectangle savedScissor = device.ScissorRectangle;
+        bool copied = false;
         try
         {
             device.Textures[0] = null;
             device.SetRenderTarget(sceneCopy);
-            BlitTexture(spriteBatch, activeRt);
+            CopyTarget(spriteBatch, activeRt);
+            copied = true;
+
             device.Textures[0] = null;
+            device.SetRenderTarget(maskTarget);
+            device.Clear(Color.Transparent);
+            DrawMaskFan(device, shader, viewProjection, primitiveCount);
         }
         finally
         {
+            device.Textures[0] = null;
             device.SetRenderTargets(previousTargets);
             device.Viewport = savedViewport;
             device.ScissorRectangle = savedScissor;
-        }
-
-        // FNA discards DiscardContents targets on re-bind; restore the copied scene before compositing.
-        if (activeRt.RenderTargetUsage == RenderTargetUsage.DiscardContents)
-        {
-            BlitTexture(spriteBatch, sceneCopy);
-            device.Textures[0] = null;
+            if (copied)
+                CopyTarget(spriteBatch, sceneCopy);
         }
     }
 
-    private static void BlitTexture(SpriteBatch spriteBatch, Texture2D source)
+    private static void DrawMaskFan(
+        GraphicsDevice device,
+        Effect shader,
+        Matrix viewProjection,
+        int primitiveCount
+    )
+    {
+        EffectTechnique? maskTechnique = shader.Techniques["Mask"];
+        if (maskTechnique is null)
+            return;
+
+        device.BlendState = BlendState.Opaque;
+        device.DepthStencilState = DepthStencilState.None;
+        device.RasterizerState = RasterizerState.CullNone;
+
+        shader.CurrentTechnique = maskTechnique;
+        shader.Parameters["uTransform"]?.SetValue(viewProjection);
+        shader.Parameters["uOpacity"]?.SetValue(ComputeOpacity());
+        shader.Parameters["uFeatherWidth"]?.SetValue(SureHitSectorTuning.EdgeFeatherWidth);
+        shader.Parameters["uInnerFadeFrac"]?.SetValue(SureHitSectorTuning.InnerFadeRadiusFrac);
+        shader.Parameters["uOuterFadeStart"]?.SetValue(SureHitSectorTuning.OuterFadeStartFrac);
+
+        foreach (EffectPass pass in shader.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+            device.DrawUserPrimitives(PrimitiveType.TriangleList, VertexScratch, 0, primitiveCount);
+        }
+    }
+
+    private static void CompositeDesaturation(
+        SpriteBatch spriteBatch,
+        GraphicsDevice device,
+        Effect shader,
+        RenderTarget2D activeRt,
+        RenderTarget2D sceneCopy,
+        RenderTarget2D maskTarget
+    )
+    {
+        EffectTechnique? compositeTechnique = shader.Techniques["Composite"];
+        if (compositeTechnique is null)
+            return;
+
+        shader.CurrentTechnique = compositeTechnique;
+        shader.Parameters["uBleachStrength"]?.SetValue(SureHitSectorTuning.BleachStrength);
+        shader
+            .Parameters["uFallbackGrade"]
+            ?.SetValue(WeepCompatibility.HasNotQuiteNitrate ? 0f : 1f);
+
+        device.Textures[1] = maskTarget;
+        device.SamplerStates[1] = SamplerState.LinearClamp;
+        try
+        {
+            spriteBatch.Begin(
+                SpriteSortMode.Immediate,
+                BlendState.AlphaBlend,
+                SamplerState.LinearClamp,
+                DepthStencilState.None,
+                RasterizerState.CullNone,
+                shader,
+                Matrix.Identity
+            );
+            spriteBatch.Draw(
+                sceneCopy,
+                new Rectangle(0, 0, activeRt.Width, activeRt.Height),
+                Color.White
+            );
+            spriteBatch.End();
+        }
+        finally
+        {
+            device.Textures[1] = null;
+        }
+    }
+
+    private static void CopyTarget(SpriteBatch spriteBatch, Texture2D source)
     {
         spriteBatch.Begin(
-            SpriteSortMode.Immediate,
+            SpriteSortMode.Deferred,
             BlendState.Opaque,
             SamplerState.PointClamp,
             DepthStencilState.None,
@@ -237,51 +337,13 @@ public sealed class SureHitSectorSystem : ModSystem
             null,
             Matrix.Identity
         );
-        spriteBatch.Draw(source, Vector2.Zero, Color.White);
-        spriteBatch.End();
-    }
-
-    private static void BindAndDrawSector(
-        GraphicsDevice device,
-        Effect shader,
-        Matrix viewProjection,
-        RenderTarget2D sceneCopy,
-        int primitiveCount
-    )
-    {
-        device.BlendState = BlendState.AlphaBlend;
-        device.DepthStencilState = DepthStencilState.None;
-        device.RasterizerState = RasterizerState.CullNone;
-        device.SamplerStates[0] = SamplerState.LinearClamp;
-
-        shader.Parameters["uTransform"]?.SetValue(viewProjection);
-        shader.Parameters["uOpacity"]?.SetValue(ComputeOpacity());
-        shader.Parameters["uBleachStrength"]?.SetValue(SureHitSectorTuning.BleachStrength);
-        shader.Parameters["uFeatherWidth"]?.SetValue(SureHitSectorTuning.EdgeFeatherWidth);
-        shader.Parameters["uInnerFadeFrac"]?.SetValue(SureHitSectorTuning.InnerFadeRadiusFrac);
-        shader.Parameters["uOuterFadeStart"]?.SetValue(SureHitSectorTuning.OuterFadeStartFrac);
-        shader
-            .Parameters["uFallbackGrade"]
-            ?.SetValue(WeepCompatibility.HasNotQuiteNitrate ? 0f : 1f);
-
         try
         {
-            foreach (EffectPass pass in shader.CurrentTechnique.Passes)
-            {
-                pass.Apply();
-                device.Textures[0] = sceneCopy;
-                device.SamplerStates[0] = SamplerState.LinearClamp;
-                device.DrawUserPrimitives(
-                    PrimitiveType.TriangleList,
-                    VertexScratch,
-                    0,
-                    primitiveCount
-                );
-            }
+            spriteBatch.Draw(source, Vector2.Zero, Color.White);
         }
         finally
         {
-            device.Textures[0] = null;
+            spriteBatch.End();
         }
     }
 
@@ -337,7 +399,8 @@ public sealed class SureHitSectorSystem : ModSystem
             && !Main.tileSolidTop[tile.TileType];
     }
 
-    private static RenderTarget2D EnsureSceneCopy(
+    private static RenderTarget2D EnsureTarget(
+        ref RenderTarget2D? slot,
         GraphicsDevice device,
         int width,
         int height,
@@ -345,18 +408,18 @@ public sealed class SureHitSectorSystem : ModSystem
     )
     {
         if (
-            _sceneCopy is not null
-            && !_sceneCopy.IsDisposed
-            && _sceneCopy.Width == width
-            && _sceneCopy.Height == height
-            && _sceneCopy.Format == format
+            slot is not null
+            && !slot.IsDisposed
+            && slot.Width == width
+            && slot.Height == height
+            && slot.Format == format
         )
         {
-            return _sceneCopy;
+            return slot;
         }
 
-        ReleaseSceneCopy();
-        _sceneCopy = new RenderTarget2D(
+        ReleaseTarget(ref slot);
+        slot = new RenderTarget2D(
             device,
             width,
             height,
@@ -364,9 +427,9 @@ public sealed class SureHitSectorSystem : ModSystem
             format,
             DepthFormat.None,
             0,
-            RenderTargetUsage.DiscardContents
+            RenderTargetUsage.PreserveContents
         );
-        return _sceneCopy;
+        return slot;
     }
 
     private static void ResetState()
@@ -376,9 +439,9 @@ public sealed class SureHitSectorSystem : ModSystem
         _domainFade = 1f;
     }
 
-    private static void ReleaseSceneCopy()
+    private static void ReleaseTarget(ref RenderTarget2D? slot)
     {
-        RenderTarget2D? target = Interlocked.Exchange(ref _sceneCopy, null);
+        RenderTarget2D? target = Interlocked.Exchange(ref slot, null);
         if (target is null || target.IsDisposed)
             return;
 
