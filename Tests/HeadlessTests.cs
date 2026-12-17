@@ -52,7 +52,6 @@ public static partial class HeadlessTests
         );
         Run(nameof(DomainAttackPayloadTests.Run), DomainAttackPayloadTests.Run);
         Run(nameof(AcheronLightConeTests.Run), AcheronLightConeTests.Run);
-        Run(nameof(SpatialPortalTests.Run), SpatialPortalTests.Run);
         Run(nameof(NaughtAttackSpeedTests.Run), NaughtAttackSpeedTests.Run);
         Run(
             nameof(SlashedDreamUltimate.RunMissingOwnerRetirementTests),

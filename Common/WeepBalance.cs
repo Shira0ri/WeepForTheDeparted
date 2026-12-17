@@ -342,35 +342,4 @@ public static class WeepBalance
     public const int SureHitMiniCutMinTicks = 14;
     public const int SureHitMiniCutMaxTicks = 48;
     public const int SureHitMiniCutHoldTicks = 2;
-
-    public const int SpatialPortalMaxCount = 9;
-    public const float SpatialPortalMinRingPx = 140f;
-    public const float SpatialPortalMaxRingPx = 420f;
-    public const float SpatialPortalMinSpacingPx = 128f;
-    public const float SpatialPortalHitRadiusPx = 56f;
-    public const float SpatialPortalTearHalfLengthPx = 52f;
-    public const int SpatialPortalIdleTimeoutTicks = 900;
-    public const int SpatialPortalOpenDurationTicks = 180;
-    public const int SpatialPortalCollapseWarningTicks = 45;
-    public const float SpatialPortalMaxDistancePx = 1150f;
-    public const float SpatialPortalEchoDamageMult = 0.40f;
-    public const int SpatialPortalEchoBaseDelayTicks = 2;
-    public const int SpatialPortalEchoStepDelayTicks = 3;
-    public const float SpatialPortalEchoPitchStep = 0.08f;
-    public const float SpatialPortalEchoMaxPitchOffset = 0.40f;
-    public const float SpatialPortalMpOtherAlpha = 0.35f;
-    public const float SpatialPortalReachGlintPadPx = 44f;
-    public const float SpatialPortalCrackTraumaCap = 0.36f;
-    public const int SpatialPortalCrackHitStopTicks = 3;
-    public const float SpatialPortalHitLightTraumaCap = 0.20f;
-    public const float SpatialPortalHitHeavyTraumaCap = 0.38f;
-    public const int SpatialPortalHitHeavyHitStopTicks = 3;
-    public const float SpatialPortalEchoTraumaBump = 0.06f;
-    public const float SpatialPortalEchoMaxTraumaCap = 0.45f;
-    public const int SpatialPortalMaxBrightFlashesPerSec = 3;
-    public const int SpatialPortalExitDurationTicks = 32;
-    public const int SpatialPortalExitMaxLifetimeTicks = 120;
-    public const float SpatialPortalExitReuseRadiusPx = 140f;
-    public const float SpatialPortalExitOffsetPx = 54f;
-    public const int SpatialPortalExitMaxActive = 8;
 }

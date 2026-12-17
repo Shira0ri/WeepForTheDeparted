@@ -223,7 +223,6 @@ public partial class NaughtPlayer
 
         PublishState(toWho, force: true);
         DomainNet.Send(Player.whoAmI, toWho);
-        SpatialPortalSystem.SendFullSnapshot(this, toWho);
         CasterProjectile.Find<SlashedDreamUltimate>(Player.whoAmI)?.Publish(toWho);
     }
 
