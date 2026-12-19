@@ -38,7 +38,8 @@ public partial class SlashedDreamUltimate
                 CastId,
                 variant,
                 target: target == null ? ushort.MaxValue : (ushort)target.whoAmI,
-                targetGeneration: target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0
+                targetGeneration: target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0,
+                impactSize: target == null ? Vector2.Zero : new Vector2(target.width, target.height)
             );
     }
 
@@ -70,7 +71,9 @@ public partial class SlashedDreamUltimate
         byte variant,
         Vector2 position,
         ushort target,
-        uint generation
+        uint generation,
+        Vector2 impactSize,
+        bool cameraFeedback = true
     )
     {
         if (Owner == null || !(DomainNet.CanPresent(Owner) || Owner.whoAmI == Main.myPlayer))
@@ -95,6 +98,7 @@ public partial class SlashedDreamUltimate
         else if (cue is 8 or 9 or 10)
         {
             PresentCleaveImpact(cue, variant, position, target, generation, angle);
+            PresentRainbladeFlowerCue(cue, variant, position, target, generation, impactSize);
         }
 
         NihilityDomainSystem.AnomalyPulse = cue switch
@@ -110,7 +114,7 @@ public partial class SlashedDreamUltimate
             9 => rainbladeFlash,
             _ => 0f,
         };
-        if (Owner.whoAmI == Main.myPlayer)
+        if (cameraFeedback && Owner.whoAmI == Main.myPlayer)
         {
             NaughtPlayer naught = Owner.GetModPlayer<NaughtPlayer>();
             naught.AddUltCameraRecoil(new Vector2(LockedFacingDir * (cue == 8 ? 4.5f : 14f), 2f));
@@ -122,6 +126,30 @@ public partial class SlashedDreamUltimate
             };
             naught.PunchUltCameraZoom(zoomPunch);
         }
+    }
+
+    private void PresentRainbladeFlowerCue(
+        byte cue,
+        byte variant,
+        Vector2 position,
+        ushort target,
+        uint generation,
+        Vector2 impactSize
+    )
+    {
+        if (Owner == null)
+            return;
+        RainbladeFlowerSystem.SpawnFromImpactCue(
+            cue,
+            variant,
+            Owner.whoAmI,
+            position,
+            target,
+            generation,
+            impactSize,
+            IsFastUltimateEnabled ? ScaleUltTicks(5, minTicks: 1) / 5f : 1f,
+            IsFastUltimateEnabled ? ScaleUltTicks(36, minTicks: 2) / 36f : 1f
+        );
     }
 
     private void PresentCleaveImpact(
@@ -172,6 +200,11 @@ public partial class SlashedDreamUltimate
         if (cue == 8)
             SpawnPreemptiveImpactVisuals(Projectile.owner, position, angle);
         else
-            SpawnImpactVisuals(Projectile.owner, position, cue == 10);
+            SpawnImpactVisuals(
+                Projectile.owner,
+                position,
+                cue == 10,
+                suppressPetals: RainbladeFlowerSystem.ShouldCreate(cue, target)
+            );
     }
 }

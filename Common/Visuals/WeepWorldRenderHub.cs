@@ -140,6 +140,13 @@ public sealed class WeepWorldRenderHub : ModSystem
             isActive: static () => !Main.gameMenu && !Main.dedServ,
             weight: 2.0f
         );
+
+        ChrysosWorldRenderSystem.RegisterWorldPass(
+            ChrysosWorldRenderPass.AfterDust,
+            RainbladeFlowerSystem.DrawAfterDust,
+            isActive: RainbladeFlowerSystem.HasAnyDrawable,
+            weight: 1.5f
+        );
     }
 
     public override void Unload()
@@ -191,6 +198,10 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.UnregisterWorldPass(
             ChrysosWorldRenderPass.BeforeInfernoRings,
             DrawCrimsonKnots
+        );
+        ChrysosWorldRenderSystem.UnregisterWorldPass(
+            ChrysosWorldRenderPass.AfterDust,
+            RainbladeFlowerSystem.DrawAfterDust
         );
 
         ClearBuckets();

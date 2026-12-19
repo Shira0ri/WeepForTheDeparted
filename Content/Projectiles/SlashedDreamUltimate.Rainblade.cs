@@ -83,24 +83,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
         hitstopFrames = ScaleUltTicks(index == 3 ? 5 : 3, minTicks: 0);
 
         NPC? primaryTarget = FindPrimaryTarget();
-        Vector2 lockedCenter;
-        if (Main.netMode != NetmodeID.SinglePlayer)
-            lockedCenter = UltOrigin + new Vector2(LockedFacingDir * 160f, 0f);
-        else if (naughtPlayer.UltCameraLocked)
-            lockedCenter =
-                naughtPlayer.UltLockedScreenPos
-                + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
-        else
-            lockedCenter =
-                Main.screenPosition
-                + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
-        Vector2 cutCenter = primaryTarget != null ? primaryTarget.Center : lockedCenter;
+        Vector2 cutCenter = GetRainbladeCutCenter(primaryTarget, naughtPlayer);
         SendImpact(9, (byte)index, cutCenter, primaryTarget);
-
-        // Crisp shader-rendered dimensional scar across cut angle
-        AddRainbladeSeam(index, angle, cutCenter);
-
-        SpawnImpactVisuals(Projectile.owner, cutCenter, false);
+        PresentSinglePlayerRainblade(index, angle, cutCenter, primaryTarget);
 
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
 
@@ -121,6 +106,53 @@ public partial class SlashedDreamUltimate : WeepProjectile
         );
 
         SpawnRainbladeFallbackDust(enemiesHit, cutCenter, angle);
+    }
+
+    private void PresentSinglePlayerRainblade(
+        int index,
+        float angle,
+        Vector2 cutCenter,
+        NPC? primaryTarget
+    )
+    {
+        if (Main.netMode == NetmodeID.SinglePlayer)
+        {
+            AddRainbladeSeam(index, angle, cutCenter);
+            SpawnImpactVisuals(
+                Projectile.owner,
+                cutCenter,
+                false,
+                suppressPetals: RainbladeFlowerSystem.ShouldCreate(
+                    9,
+                    primaryTarget == null ? ushort.MaxValue : (ushort)primaryTarget.whoAmI
+                )
+            );
+            RainbladeFlowerSystem.SpawnFromImpactCue(
+                9,
+                (byte)index,
+                Projectile.owner,
+                cutCenter,
+                primaryTarget == null ? ushort.MaxValue : (ushort)primaryTarget.whoAmI,
+                primaryTarget?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0,
+                primaryTarget == null
+                    ? Vector2.Zero
+                    : new Vector2(primaryTarget.width, primaryTarget.height),
+                IsFastUltimateEnabled ? ScaleUltTicks(5, minTicks: 1) / 5f : 1f,
+                IsFastUltimateEnabled ? ScaleUltTicks(36, minTicks: 2) / 36f : 1f
+            );
+        }
+    }
+
+    private Vector2 GetRainbladeCutCenter(NPC? primaryTarget, NaughtPlayer naughtPlayer)
+    {
+        if (primaryTarget != null)
+            return primaryTarget.Center;
+        if (Main.netMode != NetmodeID.SinglePlayer)
+            return UltOrigin + new Vector2(LockedFacingDir * 160f, 0f);
+        Vector2 screenCenter = new(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
+        return naughtPlayer.UltCameraLocked
+            ? naughtPlayer.UltLockedScreenPos + screenCenter
+            : Main.screenPosition + screenCenter;
     }
 
     private static void SpawnBladesongNeedles(

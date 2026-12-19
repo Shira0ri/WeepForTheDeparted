@@ -17,7 +17,8 @@ internal static partial class WeepCueRouter
         int value = 0,
         ushort target = ushort.MaxValue,
         uint targetGeneration = 0,
-        float? escalation = null
+        float? escalation = null,
+        Vector2 impactSize = default
     )
     {
         if (Main.netMode == NetmodeID.Server)
@@ -30,7 +31,8 @@ internal static partial class WeepCueRouter
                 variant,
                 value,
                 target,
-                targetGeneration
+                targetGeneration,
+                impactSize
             );
             return;
         }

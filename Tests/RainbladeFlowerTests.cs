@@ -1,0 +1,165 @@
+using System;
+using System.IO;
+using Microsoft.Xna.Framework;
+using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Visuals;
+
+namespace WeepForTheDeparted.Tests;
+
+internal static class RainbladeFlowerTests
+{
+    internal static void Run()
+    {
+        CheckDiameterClampAndSpan();
+        CheckVariantTuning();
+        CheckImpactAdmission();
+        CheckReleaseAndCorePhases();
+        CheckCoreReplacementFootprint();
+        CheckImpactTargetPayload();
+    }
+
+    private static void CheckDiameterClampAndSpan()
+    {
+        CheckNear(RainbladeFlowerSystem.ClampDiameter(new Vector2(1f, 1f)), 48f);
+        CheckNear(RainbladeFlowerSystem.ClampDiameter(new Vector2(40f, 80f)), 100f);
+        CheckNear(RainbladeFlowerSystem.ClampDiameter(new Vector2(200f, 180f)), 160f);
+        float diameter = 100f;
+        float radius = RainbladeFlowerSystem.PetalRadius(diameter);
+        CheckNear(RainbladeFlowerSystem.MaximumTipSpan(radius * 2f), diameter);
+    }
+
+    private static void CheckVariantTuning()
+    {
+        for (byte variant = 1; variant <= 3; variant++)
+        {
+            CheckNear(RainbladeFlowerTuning.DiameterScale(variant), 1f);
+            CheckNear(RainbladeFlowerTuning.RevealScale(variant), 1f);
+            CheckNear(RainbladeFlowerTuning.HoldScale(variant), 1f);
+        }
+    }
+
+    private static void CheckImpactAdmission()
+    {
+        if (
+            RainbladeFlowerSystem.ShouldCreate(9, ushort.MaxValue)
+            || RainbladeFlowerSystem.ShouldCreate(8, 1)
+            || RainbladeFlowerSystem.ShouldCreate(10, 1)
+            || !RainbladeFlowerSystem.ShouldCreate(9, 1)
+            || RainbladeFlowerSystem.ShouldCreate(9, (ushort)Terraria.Main.maxNPCs)
+        )
+            throw new InvalidOperationException(
+                "Rainblade flower admitted the wrong impact cue/target."
+            );
+    }
+
+    private static void CheckReleaseAndCorePhases()
+    {
+        CheckNear(RainbladeFlowerSystem.HoldLengthScale(0f), 0.96f);
+        CheckNear(RainbladeFlowerSystem.HoldLengthScale(1f), 1f);
+        CheckNear(RainbladeFlowerSystem.ReleaseDistance(0f), 0f);
+        CheckNear(RainbladeFlowerSystem.ReleaseAlpha(0f), 1f);
+        CheckNear(RainbladeFlowerSystem.ReleaseAlpha(0.5f), 0.5f);
+        CheckNear(RainbladeFlowerSystem.ReleaseAlpha(1f), 0f);
+        CheckNear(RainbladeFlowerSystem.CoreDiamondFactor(0f), 1f);
+        CheckNear(RainbladeFlowerSystem.CoreDiamondFactor(1f), 0f);
+        if (RainbladeFlowerSystem.CoreFadeFactor(0.9f) <= 0f)
+            throw new InvalidOperationException("Rainblade core faded before its authored tail.");
+        CheckNear(RainbladeFlowerSystem.CoreFadeFactor(1f), 0f);
+        float halfRelease = RainbladeFlowerSystem.ReleaseDistance(0.5f);
+        float finalRelease = RainbladeFlowerSystem.ReleaseDistance(1f);
+        if (halfRelease <= 0f || halfRelease >= finalRelease)
+            throw new InvalidOperationException("Rainblade petals do not release continuously.");
+    }
+
+    private static void CheckCoreReplacementFootprint()
+    {
+        if (
+            !RainbladeFlowerSystem.CoreFootprintsOverlap(
+                Vector2.Zero,
+                100f,
+                new Vector2(10f, 0f),
+                100f
+            )
+            || RainbladeFlowerSystem.CoreFootprintsOverlap(
+                Vector2.Zero,
+                100f,
+                new Vector2(25f, 0f),
+                100f
+            )
+        )
+            throw new InvalidOperationException("Rainblade core replacement used petal bounds.");
+        if (
+            RainbladeFlowerSystem.ShouldReplaceCore(
+                true,
+                0.5f,
+                0.6f,
+                Vector2.Zero,
+                100f,
+                Vector2.Zero,
+                100f
+            )
+            || !RainbladeFlowerSystem.ShouldReplaceCore(
+                true,
+                0.7f,
+                0.6f,
+                Vector2.Zero,
+                100f,
+                Vector2.Zero,
+                100f
+            )
+            || RainbladeFlowerSystem.ShouldReplaceCore(
+                false,
+                0.7f,
+                0.6f,
+                Vector2.Zero,
+                100f,
+                Vector2.Zero,
+                100f
+            )
+            || RainbladeFlowerSystem.ShouldReplaceCore(
+                true,
+                2f,
+                0.6f,
+                Vector2.Zero,
+                100f,
+                Vector2.Zero,
+                100f
+            )
+        )
+            throw new InvalidOperationException("Rainblade replaced a non-lingering core.");
+    }
+
+    private static void CheckImpactTargetPayload()
+    {
+        const ushort expectedTarget = 17;
+        const uint expectedGeneration = 0xDEADBEEFu;
+        Vector2 expectedSize = new(256f, 96f);
+        using var stream = new MemoryStream();
+        using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+            DomainNet.WriteImpactTarget(writer, expectedTarget, expectedGeneration, expectedSize);
+        stream.Position = 0;
+        using var reader = new BinaryReader(stream);
+        DomainNet.ReadImpactTarget(
+            reader,
+            out ushort target,
+            out uint generation,
+            out Vector2 size
+        );
+        if (
+            target != expectedTarget
+            || generation != expectedGeneration
+            || size != expectedSize
+            || stream.Position != stream.Length
+        )
+            throw new InvalidOperationException(
+                "Rainblade impact cue lost target identity or size."
+            );
+    }
+
+    private static void CheckNear(float actual, float expected)
+    {
+        if (MathF.Abs(actual - expected) > 0.01f)
+            throw new InvalidOperationException("Rainblade flower geometry or phase changed.");
+    }
+}

@@ -29,6 +29,7 @@
 | Octobolt rendering | `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*}.cs` | Portal passes, rift geometry and `OctoboltVfxRenderer.Slash.cs` drawing |
 | Ultimate rendering | `Common/Visuals/{Ult*3D,UltPlayerPose,Ult3DProjection,Ult3DRenderHandle*}.cs` | Shared geometry types, projection and weapon/environment/ribbon rendering |
 | Ultimate render splits | `Common/Visuals/Ult3DRenderHandle.{Sheath,SeamsAndGleams}.cs` | Sheath/hilt layers and seam/gleam geometry |
+| Rainblade flower | `Common/Visuals/RainbladeFlowerSystem*.cs`, `Common/RainbladeFlowerTuning.cs` | Target-following five-petal cleave bloom, after-dust drawing and lingering core |
 | Dismember | `Common/Visuals/Dismember/{NihilityDismember*,Sever*}.cs` | Actor geometry, bounded capture and module-owned session reset |
 | Dismember splits | `Common/Visuals/Dismember/NihilityDismember{.Targets,DrawHook}.cs` | Target filtering and standalone draw-hook lifecycle |
 | Combo/dash/clone | `Content/Projectiles/Naught{HeldSwing*,Slash*,Dash*,Clone*,CycleSlash*,ExWave}.cs` | Odachi beats, Flash Step, clones and collector |

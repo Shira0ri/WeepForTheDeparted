@@ -27,7 +27,12 @@ public partial class SlashedDreamUltimate : WeepProjectile
         Cue(7);
     }
 
-    private static void SpawnImpactVisuals(int owner, Vector2 impactPos, bool isResurge)
+    private static void SpawnImpactVisuals(
+        int owner,
+        Vector2 impactPos,
+        bool isResurge,
+        bool suppressPetals = false
+    )
     {
         if (Main.dedServ)
             return;
@@ -40,19 +45,22 @@ public partial class SlashedDreamUltimate : WeepProjectile
             expScale
         );
 
-        int petalCount = isResurge ? 16 : 8;
-        for (int i = 0; i < petalCount; i++)
+        if (!suppressPetals)
         {
-            Vector2 pVel =
-                Main.rand.NextVector2Circular(6f, 5f)
-                - Vector2.UnitY * Main.rand.NextFloat(1f, 3.5f);
-            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                owner,
-                impactPos,
-                pVel,
-                new Color(245, 30, 55, 230),
-                Main.rand.NextFloat(0.75f, 1.25f)
-            );
+            int petalCount = isResurge ? 16 : 8;
+            for (int i = 0; i < petalCount; i++)
+            {
+                Vector2 pVel =
+                    Main.rand.NextVector2Circular(6f, 5f)
+                    - Vector2.UnitY * Main.rand.NextFloat(1f, 3.5f);
+                WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                    owner,
+                    impactPos,
+                    pVel,
+                    new Color(245, 30, 55, 230),
+                    Main.rand.NextFloat(0.75f, 1.25f)
+                );
+            }
         }
 
         int sparkCount = isResurge ? 24 : 10;

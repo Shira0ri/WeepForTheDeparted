@@ -40,6 +40,7 @@
 - **Combo splits:** `Content/Projectiles/{NaughtDash.Clones,NaughtHeldSwing.Events,NaughtCycleSlash.Initialization,NaughtCycleSlash.CollectorVisuals}.cs` isolates clone placement, event dispatch, collector setup and visuals.
 - **Cross-Rift:** `Content/Projectiles/OctoboltCrossRift*.cs` consumes rift/shard tuning; `Content/Projectiles/OctoboltCrossRift.{Ambient,Combat,Lightning,ShardMotion}.cs` isolates those responsibilities.
 - **Ultimate:** `Content/Projectiles/SlashedDreamUltimate*.cs` consumes choreography, damage, camera and pose tuning.
+- **Rainblade flower:** `Common/RainbladeFlowerTuning.cs` owns bloom reveal, breakup, petal-tail, core lifetime and target-scaled geometry.
 - **Ultimate phase splits:** `Content/Projectiles/SlashedDreamUltimate.{Rainblade1Phases,Rainblade2Phases,Rainblade3Phases,StygianResurgePhases}.cs` isolates phase orchestration.
 - **Ultimate support splits:** `Content/Projectiles/SlashedDreamUltimate.{Camera,RainbladeHits,Resurge,Siphon,Stance}.cs` isolates camera, shared hits, resurge, siphon and stance behavior.
 - **Charm projectiles:** `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs`; `Content/Projectiles/Charms/VoidFissure.Targets.cs` isolates target collection.

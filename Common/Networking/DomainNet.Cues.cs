@@ -12,6 +12,30 @@ namespace WeepForTheDeparted.Common.Networking;
 
 internal static partial class DomainNet
 {
+    internal static void WriteImpactTarget(
+        BinaryWriter writer,
+        ushort target,
+        uint generation,
+        Vector2 size
+    )
+    {
+        writer.Write(target);
+        writer.Write(generation);
+        writer.WriteVector(size);
+    }
+
+    internal static void ReadImpactTarget(
+        BinaryReader reader,
+        out ushort target,
+        out uint generation,
+        out Vector2 size
+    )
+    {
+        target = reader.ReadUInt16();
+        generation = reader.ReadUInt32();
+        size = reader.ReadFiniteVector();
+    }
+
     internal static void SendCue(
         NaughtPlayer caster,
         WeepCueId cue,
@@ -20,7 +44,8 @@ internal static partial class DomainNet
         byte variant = 0,
         int value = 0,
         ushort target = ushort.MaxValue,
-        uint targetGeneration = 0
+        uint targetGeneration = 0,
+        Vector2 impactSize = default
     )
     {
         if (Main.netMode != NetmodeID.Server)
@@ -34,8 +59,7 @@ internal static partial class DomainNet
         packet.Write(WeepNet.Tick);
         packet.Write((byte)cue);
         packet.WriteVector(position);
-        packet.Write(target);
-        packet.Write(targetGeneration);
+        WriteImpactTarget(packet, target, targetGeneration, impactSize);
         packet.Write(variant);
         packet.Write(value);
         packet.Send();
@@ -49,8 +73,12 @@ internal static partial class DomainNet
         _ = reader.ReadUInt32();
         var cueId = (WeepCueId)reader.ReadByte();
         Vector2 position = reader.ReadFiniteVector();
-        ushort target = reader.ReadUInt16();
-        uint targetGeneration = reader.ReadUInt32();
+        ReadImpactTarget(
+            reader,
+            out ushort target,
+            out uint targetGeneration,
+            out Vector2 impactSize
+        );
         byte variant = reader.ReadByte();
         int value = reader.ReadInt32();
 
@@ -92,7 +120,8 @@ internal static partial class DomainNet
             value,
             position,
             target,
-            targetGeneration
+            targetGeneration,
+            impactSize
         );
     }
 
@@ -111,7 +140,8 @@ internal static partial class DomainNet
         int value,
         Vector2 position,
         ushort target,
-        uint targetGeneration
+        uint targetGeneration,
+        Vector2 impactSize
     )
     {
         switch (cueId)
@@ -154,7 +184,8 @@ internal static partial class DomainNet
                         variant,
                         position,
                         target,
-                        targetGeneration
+                        targetGeneration,
+                        impactSize
                     );
                 break;
         }
