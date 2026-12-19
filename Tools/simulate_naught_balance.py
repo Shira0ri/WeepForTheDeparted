@@ -1,0 +1,911 @@
+"""Deterministic tick-level single-target rotation simulator for Naught (WeepForTheDeparted).
+
+Reads live constants from Common/WeepBalance.cs & Common/WeepLightConeTuning.cs,
+simulates Naught's full combat rotation across ChrysosLib progression unlock nodes,
+and compares current WeepBalance base damage tables against ClassSetupData Boss-TTK curves.
+
+Usage:
+    python Tools/simulate_naught_balance.py
+    python Tools/simulate_naught_balance.py --scenario starter_charms
+    python Tools/simulate_naught_balance.py --override SelfDebuffCooldownTicks=900 --ult-scale 1.35
+    python Tools/simulate_naught_balance.py --emit-profile
+"""
+
+import argparse
+import csv
+import hashlib
+import json
+import math
+import re
+import sys
+from itertools import product
+from pathlib import Path
+
+import naught_balance_validation as validation
+
+WEEP_ROOT = Path(__file__).resolve().parent.parent
+CHRYSOS_ROOT = WEEP_ROOT.parent / "ChrysosLib"
+CLASS_SETUP_DIR = Path(r"g:\GitRepos\ClassSetupData")
+CURVE_CSV = CLASS_SETUP_DIR / "target_dps_curve.csv"
+STATS_CSV = CLASS_SETUP_DIR / "stage_player_stats.csv"
+
+sys.path.insert(0, str(CHRYSOS_ROOT / "tools"))
+import solve_heir_balance as shb  # noqa: E402
+
+SIM_TICKS = 180 * 60  # 180 seconds at 60 TPS
+DASH_DURATION = 7
+RIFT_RIP_OPEN_END = 18
+RIFT_LIFETIME = 120
+
+# VanillaBaseDamageTable (14 entries) -> ClassSetupData Vanilla stages (11 entries)
+# ChrysosVanillaStage: 0 PreBoss, 1 PostKS, 2 PostEoC, 3 PostEvil, 4 PostSkeletron,
+# 5 PostWoF, 6 PostQS, 7 PostMech1, 8 PostMech2, 9 PostAllMechs, 10 PostPlantera,
+# 11 PostGolem, 12 PostCultist, 13 PostML
+VANILLA_STAGE_TO_TABLE_IDX = {
+    "Gearing up": 0,
+    "Pre-bosses": 0,
+    "Pre-Skeletron": 3,
+    "Pre-Wall of Flesh": 4,
+    "Gearing up in Hardmode": 5,
+    "Pre-3 mechanical bosses": 5,
+    "Pre-Plantera": 9,
+    "Pre-Golem": 10,
+    "Pre-Lunatic Cultist": 11,
+    "Pre-Moon Lord": 12,
+    "Endgame": 13,
+}
+
+# CalamityBaseDamageTable (22 entries) -> ClassSetupData Calamity stages (21 entries)
+# ChrysosCalamityStage: 0 PreBoss, 1 PostDS, 2 PostEoC, 3 PostEvil, 4 PostCalEvil,
+# 5 PostSkeletron, 6 PostWoF, 7 PostMech1, 8 PostMech2, 9 PostAllMechs, 10 PostPlantera,
+# 11 PostGolem, 12 PostPBG, 13 PostCultist, 14 PostML, 15 PostProv, 16 PostPolter,
+# 17 PostDoG, 18 PostYharon, 19 PostScal, 20 PostExos, 21 Endgame
+CALAMITY_STAGE_TO_TABLE_IDX = {
+    ("calamity_pre_hm", "Pre-Boss"): 0,
+    ("calamity_pre_hm", "Pre-Eater of Worlds / Brain of Cthulhu"): 2,
+    ("calamity_pre_hm", "Pre-The Hive Mind / The Perforators"): 3,
+    ("calamity_pre_hm", "Pre-Skeletron"): 4,
+    ("calamity_pre_hm", "Pre-Wall of Flesh"): 5,
+    ("calamity_hm", "Pre-Mechanical Bosses"): 6,
+    ("calamity_hm", "Post-Mechanical Boss 1"): 7,
+    ("calamity_hm", "Post-Mechanical Boss 2"): 8,
+    ("calamity_hm", "Pre-Plantera"): 9,
+    ("calamity_hm", "Pre-Golem"): 10,
+    ("calamity_hm", "Post-Golem"): 11,
+    ("calamity_hm", "Pre-Lunar Events"): 12,
+    ("calamity_hm", "Pre-Moon Lord"): 13,
+    ("calamity_post_ml", "Pre-Providence"): 14,
+    ("calamity_post_ml", "Pre-Polterghast"): 15,
+    ("calamity_post_ml", "Pre-Devourer of Gods"): 16,
+    ("calamity_post_ml", "Pre-Yharon"): 17,
+    ("calamity_post_ml", "Pre-Exo Mechs & Calamitas"): 18,
+    ("calamity_post_ml", "Post-Calamitas"): 19,
+    ("calamity_post_ml", "Post-Exo Mechs"): 20,
+    ("calamity_post_ml", "Endgame"): 21,
+}
+
+
+def parse_cs_int_array(text: str, name: str) -> list[int]:
+    m = re.search(rf"{name}\s*=\s*\{{([^}}]+)\}}", text, re.S)
+    if not m:
+        raise ValueError(f"Could not find array {name}")
+    return [int(x) for x in re.findall(r"-?\d+", m.group(1))]
+
+
+def parse_profile_block(text: str, name: str) -> dict:
+    m = re.search(rf"NaughtBalanceProfile\s+{name}\s*=\s*new\(\)\s*\{{(.*?)\n\s*\}};", text, re.S)
+    if not m:
+        raise ValueError(f"Could not find profile {name}")
+    body = m.group(1)
+    out = {}
+    for k, v in re.findall(r"(\w+)\s*=\s*([-+]?\d+(?:\.\d+)?)f?,", body):
+        out[k] = float(v) if "." in v else int(v)
+    m_dash = re.search(r"DashSlashDamageMults\s*=\s*ImmutableArray\.Create\(([^)]+)\)", body)
+    if m_dash:
+        out["DashSlashDamageMults"] = [float(x.rstrip("f")) for x in re.findall(r"\d+\.\d+f?", m_dash.group(1))]
+    return out
+
+
+def load_weep_balance() -> dict:
+    text = (WEEP_ROOT / "Common" / "WeepBalance.cs").read_text(encoding="utf-8")
+    lc_text = (WEEP_ROOT / "Common" / "WeepLightConeTuning.cs").read_text(encoding="utf-8")
+
+    def parse_lc_arr(name: str) -> list[float]:
+        m = re.search(rf"{name}\s*=\s*\[([^\]]+)\]", lc_text)
+        return [float(x.rstrip("f")) for x in re.findall(r"\d+(?:\.\d+)?f?", m.group(1))]
+
+    def parse_const(name: str, default: float) -> float:
+        m = re.search(rf"const\s+float\s+{name}\s*=\s*([-+]?\d+(?:\.\d+)?)f?;", text)
+        return float(m.group(1)) if m else default
+
+    return {
+        "vanilla_dmg": parse_cs_int_array(text, "VanillaBaseDamageTable"),
+        "vanilla_crit": parse_cs_int_array(text, "VanillaBonusCritTable"),
+        "calamity_dmg": parse_cs_int_array(text, "CalamityBaseDamageTable"),
+        "calamity_crit": parse_cs_int_array(text, "CalamityBonusCritTable"),
+        "vanilla": parse_profile_block(text, "Vanilla"),
+        "calamity": parse_profile_block(text, "Calamity"),
+        "lc_dmg": parse_lc_arr("PassiveMeleeDamageBonus"),
+        "lc_crit": parse_lc_arr("PassiveCritChanceBonus"),
+        "lc_fizzle": parse_lc_arr("MaxFizzleFinalDamageBonus"),
+        "beat3_mult": parse_const("SureHitNonFinalBeat3DamageMult", 1.40),
+        "rail_def_pen": parse_const("SureHitRailDefPen", 0.50),
+        "rail_knot_bonus": parse_const("SureHitRailKnotBonusPerStack", 0.05),
+    }
+
+
+def node_flags(node: str) -> dict:
+    idx = shb.UNLOCK_ORDER.index(node)
+    return {
+        "e1": idx >= shb.UNLOCK_ORDER.index("E1"),
+        "e2": idx >= shb.UNLOCK_ORDER.index("E2"),
+        "e3": idx >= shb.UNLOCK_ORDER.index("E3"),
+        "e4": idx >= shb.UNLOCK_ORDER.index("E4"),
+        "e5": idx >= shb.UNLOCK_ORDER.index("E5"),
+        "e6": idx >= shb.UNLOCK_ORDER.index("E6"),
+    }
+
+
+def simulate_rotation(
+    prof: dict,
+    node: str,
+    atk_spd_bonus: float,
+    crit_chance: float = 0.25,
+    crit_dmg_mult: float = 2.0,
+    scenario: str = "charmed",
+    has_sig: bool = True,
+    ext_debuffs: int = 1,
+    beat3_mult: float = 1.40,
+    rail_def_pen: float = 0.50,
+    rail_knot_bonus: float = 0.05,
+    rail_hit_rate: float = 0.90,
+) -> dict:
+    """Simulate 180s of single-target Naught combat and return normalized weapon-damage units."""
+    ef = node_flags(node)
+    idx = shb.UNLOCK_ORDER.index(node)
+
+    # Progression-appropriate 3-charm single-target boss loadout
+    if scenario == "basekit":
+        soul, tide, ruin = None, None, None
+    elif scenario == "starter_charms":
+        soul, tide, ruin = "RedOni", "AbyssGrip", "ThunderCore"
+    else:
+        # Charmed progression:
+        # Soul: RedOni (Pre-Boss) -> NamelessDecoy (A2..E1, E3+) or MirageWeft (E2+)
+        # Tide: AbyssGrip (Pre-Boss..A6) -> WitheredRiver (E1+)
+        # Ruin: ThunderCore (Pre-Boss..E2) -> KarmaSever (E3..E5) -> SynchronizedExecution (E6)
+        soul = "RedOni" if idx == 0 else "NamelessDecoy"
+        tide = "AbyssGrip" if idx < shb.UNLOCK_ORDER.index("E1") else "WitheredRiver"
+        if idx < shb.UNLOCK_ORDER.index("E3"):
+            ruin = "ThunderCore"
+        elif idx < shb.UNLOCK_ORDER.index("E6"):
+            ruin = "KarmaSever"
+        else:
+            ruin = "SynchronizedExecution"
+
+    # Effective speed scaling (mirrors Common/NaughtAttackSpeed.cs)
+    melee_spd = max(0.01, 1.0 + atk_spd_bonus)
+    lmb_floor = prof.get("LmbSwingSpeedFloor", 0.70)
+    lmb_cap = prof.get("LmbSwingSpeedCap", 2.25)
+    lmb_speed = min(lmb_cap, max(lmb_floor, melee_spd))
+    lmb_overcap = melee_spd / lmb_cap if melee_spd > lmb_cap else 1.0
+
+    dash_cap = prof.get("FlashStepSpeedCap", 2.00)
+    dash_speed = min(dash_cap, max(1.0, melee_spd))
+    dash_overcap = melee_spd / dash_cap if melee_spd > dash_cap else 1.0
+
+    anim_cap = prof.get("AbilityAnimSpeedCap", 1.75)
+    anim_speed = min(anim_cap, max(1.0, melee_spd))
+    anim_overcap = melee_spd / anim_cap if melee_spd > anim_cap else 1.0
+
+    ability_spd_scale = (1.0 + max(0.0, anim_speed - 1.0) * prof["AbilityAttackSpeedFactor"]) * anim_overcap
+    avg_crit_factor = 1.0 + min(1.0, crit_chance) * (crit_dmg_mult - 1.0)
+    guaranteed_crit_ratio = crit_dmg_mult / avg_crit_factor  # multiplier for guaranteed-crit hits relative to normal hits
+
+    # LMB 4-hit combo state
+    combo_step = 0
+    beat_elapsed = 0.0
+    beat_hit_done = False
+
+    # Dash / Octobolt state
+    dash_cd_mult = prof["MirageWeftDashCdMult"] if soul == "MirageWeft" else 1.0
+    eff_dash_cd = max(1, round((prof["DashCooldownTicks"] / dash_speed) * dash_cd_mult))
+    eff_dash_recast = max(1, round(prof["DashRecastCooldownTicks"] / dash_speed))
+    eff_clone_fuse = max(6, round(prof["CloneExpiryDelayTicks"] / anim_speed))
+    dash_cd = 0
+    dash_charges = int(prof["DashMaxCharges"])
+    dash_recast_cd = 0
+    dash_active_ticks = 0
+    dash_chain_active = False
+    clones = 0
+    clone_fuse = 0
+
+    # Active Cross-Rift portals (list of [timer, finale_mult])
+    active_rifts = []
+
+    # Domain [C] state
+    domain_active = 0
+    domain_cd = 0
+    domain_shred_timer = 0
+    domain_shred_ticks = 0
+
+    # Slashed Dream & Crimson Knot state
+    dream = int(prof["RedOniOpenerFloor"]) if soul == "RedOni" else 0
+    knots = int(prof["RedOniOpenerFloor"]) if soul == "RedOni" else 0
+    red_oni_milestones = 3 if soul == "RedOni" else 0
+    self_debuff_global_cd = 0
+    self_debuff_domain_cd = 0
+    self_debuff_tide_cd = 0
+    self_debuff_sig_cd = 0
+    self_debuff_ext_cds = [0] * max(0, ext_debuffs)
+    e2_dream_timer = 0
+    thunder_buff_timer = 0
+
+    # Totals in "base weapon hit" equivalents
+    dmg_lmb = 0.0
+    dmg_hit4_rail = 0.0
+    dmg_dash = 0.0
+    dmg_volley = 0.0
+    dmg_rift_dot = 0.0
+    dmg_ult = 0.0
+    dmg_charm_procs = 0.0
+    ult_casts = 0
+    rift_count = 0
+
+    def in_domain() -> bool:
+        return domain_active > 0
+
+    def e4_mult(is_true_ult: bool, is_e6_inherited: bool) -> float:
+        if not ef["e4"]:
+            return 1.0
+        if is_true_ult:
+            return 1.08
+        if ef["e6"] and is_e6_inherited and in_domain():
+            return 1.08
+        return 1.0
+
+    def thunder_mult() -> float:
+        # ThunderCore grants +9% additive melee damage; approximate as ~0.55x of that on net dmg_mult
+        return 1.0 + (prof["ThunderCoreBuffDamage"] * 0.55 if thunder_buff_timer > 0 else 0.0)
+
+    def grant_debuff_proc():
+        nonlocal dream, knots
+        dream = min(14 if ef["e5"] else 12, dream + 1)
+        knots = min(9, knots + 1)
+
+    def apply_hit_debuffs():
+        nonlocal domain_shred_timer, self_debuff_global_cd, self_debuff_domain_cd, self_debuff_tide_cd, self_debuff_sig_cd
+        global_cd = int(prof["SelfDebuffGlobalCooldownTicks"])
+        cd_ticks = int(prof["SelfDebuffCooldownTicks"])
+        if in_domain():
+            domain_shred_timer = int(prof["DomainShredDurationTicks"])
+            if self_debuff_global_cd <= 0 and self_debuff_domain_cd <= 0:
+                self_debuff_global_cd = global_cd
+                self_debuff_domain_cd = cd_ticks
+                grant_debuff_proc()
+        if (
+            tide in ("AbyssGrip", "WitheredRiver")
+            and self_debuff_global_cd <= 0
+            and self_debuff_tide_cd <= 0
+        ):
+            self_debuff_global_cd = global_cd
+            self_debuff_tide_cd = cd_ticks
+            grant_debuff_proc()
+        if has_sig and self_debuff_global_cd <= 0 and self_debuff_sig_cd <= 0:
+            self_debuff_global_cd = global_cd
+            self_debuff_sig_cd = cd_ticks
+            grant_debuff_proc()
+        for i in range(len(self_debuff_ext_cds)):
+            if self_debuff_global_cd <= 0 and self_debuff_ext_cds[i] <= 0:
+                self_debuff_global_cd = global_cd
+                self_debuff_ext_cds[i] = cd_ticks
+                grant_debuff_proc()
+
+    for t in range(SIM_TICKS):
+        # Red Oni 75% / 50% / 25% HP milestones spread across 180s fight
+        if red_oni_milestones > 0 and t in (SIM_TICKS // 4, SIM_TICKS // 2, 3 * SIM_TICKS // 4):
+            dream = min(14 if ef["e5"] else 12, dream + int(prof["RedOniMilestoneDream"]))
+            red_oni_milestones -= 1
+
+        # Timers
+        if dash_cd > 0:
+            dash_cd -= 1
+            if dash_cd == 0:
+                dash_charges = int(prof["DashMaxCharges"])
+        if dash_recast_cd > 0:
+            dash_recast_cd -= 1
+        if dash_active_ticks > 0:
+            dash_active_ticks -= 1
+        if domain_active > 0:
+            domain_active -= 1
+            if domain_active == 0:
+                domain_cd = int(prof["DomainCooldownTicks"])
+        elif domain_cd > 0:
+            domain_cd -= 1
+        if domain_shred_timer > 0:
+            domain_shred_timer -= 1
+            domain_shred_ticks += 1
+        if self_debuff_global_cd > 0:
+            self_debuff_global_cd -= 1
+        if self_debuff_domain_cd > 0:
+            self_debuff_domain_cd -= 1
+        if self_debuff_tide_cd > 0:
+            self_debuff_tide_cd -= 1
+        if self_debuff_sig_cd > 0:
+            self_debuff_sig_cd -= 1
+        for i in range(len(self_debuff_ext_cds)):
+            if self_debuff_ext_cds[i] > 0:
+                self_debuff_ext_cds[i] -= 1
+        if thunder_buff_timer > 0:
+            thunder_buff_timer -= 1
+
+        # E2 passive Slashed Dream
+        if ef["e2"]:
+            e2_dream_timer += 1
+            if e2_dream_timer >= int(prof["E2PassiveDreamIntervalTicks"]):
+                e2_dream_timer = 0
+                dream = min(14 if ef["e5"] else 12, dream + 1)
+
+        # Pop Domain [C] on cooldown
+        if domain_active == 0 and domain_cd == 0:
+            domain_active = int(prof["DomainHoldDurationTicks"])
+
+        # Cast Ultimate [V] at 9+ Slashed Dream (SP time-stop: 0 boss-clock ticks elapsed)
+        if dream >= 9:
+            dream -= 9
+            ult_casts += 1
+            rb_base = prof["E3RainbladeBaseMult"] if ef["e3"] else prof["RainbladeBaseMult"]
+            rb_knot = prof["E3RainbladeKnotMult"] if ef["e3"] else prof["RainbladeKnotMult"]
+            res_base = prof["E5ResurgeBaseMult"] if ef["e5"] else prof["ResurgeBaseMult"]
+            res_knot = prof["E5ResurgeKnotMult"] if ef["e5"] else prof["ResurgeKnotMult"]
+            res_karma = prof["KarmaSeverResurgeBonusMult"] if ruin == "KarmaSever" else 1.0
+
+            ult_mult = 0.0
+            k_rem = knots
+            for _rb in range(3):
+                det = min(3, k_rem)
+                k_rem -= det
+                ult_mult += rb_base + det * rb_knot
+            ult_mult += (res_base + k_rem * res_knot) * res_karma
+            knots = 0
+
+            ult_dmg = ult_mult * ability_spd_scale * e4_mult(True, False) * thunder_mult()
+            dmg_ult += ult_dmg
+
+            if ruin == "ThunderCore":
+                # 9 staggered guaranteed-crit thunderbolts + 10s/12s +9% dmg buff + 1 Dream & 1 Knot
+                bolts = 9 * prof["ThunderCoreBoltMult"] * ability_spd_scale * guaranteed_crit_ratio * e4_mult(True, False)
+                dmg_charm_procs += bolts
+                thunder_buff_timer = int(prof["ThunderCoreBuffTicks"])
+                dream = min(14 if ef["e5"] else 12, dream + 1)
+                knots = min(9, knots + 1)
+            elif ruin == "SynchronizedExecution":
+                # Assume player aligns 4 clones before Ult ~75% of the time (avg 3 effective participating clones)
+                eff_clones = 3.0
+                mirror_rb = 3.0 * eff_clones * prof["SyncMirrorRainbladeMult"] * ability_spd_scale * e4_mult(True, False)
+                cross_slash = prof["SyncCrossSlashMult"] * ability_spd_scale * guaranteed_crit_ratio * e4_mult(True, False)
+                dmg_charm_procs += mirror_rb + cross_slash
+
+        # Lingering Cross-Rift DoT ticks
+        interval = int(prof["OctoboltRiftLingerIntervalTicks"])
+        linger_ratio = prof["OctoboltRiftLingerDamageRatio"]
+        next_rifts = []
+        for r in active_rifts:
+            r[0] += 1
+            if interval > 0 and RIFT_RIP_OPEN_END <= r[0] < RIFT_LIFETIME:
+                if (r[0] - RIFT_RIP_OPEN_END) % interval == 0:
+                    dmg_rift_dot += r[1] * linger_ratio * e4_mult(False, True) * thunder_mult()
+                    apply_hit_debuffs()
+            if r[0] < RIFT_LIFETIME:
+                next_rifts.append(r)
+        active_rifts = next_rifts
+
+        # Clone chain fuse -> Octobolt Volley + Cross-Rift Finale
+        if clone_fuse > 0:
+            clone_fuse -= 1
+            if clone_fuse == 0 and clones > 0:
+                tier = min(3, max(1, clones))
+                unit = prof["E5CycleSlashDamageMult"] if ef["e5"] else prof["CycleSlashDamageMult"]
+                base_total = (4.0 if tier >= 3 else float(tier)) * unit
+                bonus_cuts = (1 if ef["e6"] else 0) + (min(clones, int(prof["NamelessDecoyBonusSlashCap"])) if soul == "NamelessDecoy" else 0)
+                base_cuts_total = 0.30 * base_total
+                finale_mult = 0.70 * base_total * prof["OctoboltRiftBurstMult"]
+                volley_mult = (base_cuts_total + bonus_cuts * unit + finale_mult) * dash_overcap
+                dmg_volley += volley_mult * e4_mult(False, True) * thunder_mult()
+                active_rifts.append([1, finale_mult * dash_overcap])
+                rift_count += 1
+                apply_hit_debuffs()
+                dream = min(14 if ef["e5"] else 12, dream + 1)
+                knot_gain = 1 + (1 if soul == "NamelessDecoy" else 0)
+                knots = min(9, knots + knot_gain)
+                clones = 0
+
+        # Trigger 4-dash Octobolt chain when charges ready
+        can_start_chain = (not dash_chain_active) and dash_charges == int(prof["DashMaxCharges"]) and dash_cd == 0
+        can_continue_chain = dash_chain_active and dash_charges > 0 and dash_recast_cd == 0 and dash_active_ticks == 0
+        if can_start_chain or can_continue_chain:
+            dash_chain_active = True
+            charge_idx = int(prof["DashMaxCharges"]) - dash_charges
+            dash_charges -= 1
+            dash_cd = eff_dash_cd
+            dash_active_ticks = DASH_DURATION
+            clones += 1
+            if dash_charges > 0:
+                dash_recast_cd = eff_dash_recast
+            else:
+                dash_chain_active = False
+                clone_fuse = eff_clone_fuse
+
+            d_mults = prof["DashSlashDamageMults"]
+            d_mult = d_mults[min(charge_idx, len(d_mults) - 1)]
+            dmg_dash += d_mult * dash_overcap * thunder_mult()
+            apply_hit_debuffs()
+            combo_step = 0
+            beat_elapsed = 0.0
+            beat_hit_done = False
+            continue
+
+        # LMB Held Swing when not dashing
+        if dash_active_ticks == 0:
+            beat_dur = 20.0 if combo_step == 3 else 14.0
+            beat_elapsed += lmb_speed
+            if not beat_hit_done and beat_elapsed >= 4.0:
+                beat_hit_done = True
+                if combo_step == 3:
+                    # Hit 4 Pure Precision Rail Execution:
+                    # rail_hit_rate fraction lands inside the 90px rail (Guaranteed Crit + 50% Def Pen + Knot Resonance).
+                    # Inside Domain, off-rail targets still take a normal Beat 4 graze; outside Domain off-rail whiffs.
+                    knot_mult = 1.0 + knots * rail_knot_bonus
+                    rail_hit = (
+                        beat3_mult
+                        * knot_mult
+                        * guaranteed_crit_ratio
+                        * lmb_overcap
+                        * e4_mult(False, True)
+                        * thunder_mult()
+                    )
+                    domain_graze = (
+                        beat3_mult * lmb_overcap * e4_mult(False, True) * thunder_mult()
+                        if in_domain()
+                        else 0.0
+                    )
+                    hit4_rail_part = rail_hit * rail_hit_rate
+                    hit4_graze_part = domain_graze * (1.0 - rail_hit_rate)
+                    dmg_hit4_rail += hit4_rail_part
+                    dmg_lmb += hit4_rail_part + hit4_graze_part
+                else:
+                    dmg_lmb += 1.00 * lmb_overcap * e4_mult(False, True) * thunder_mult()
+                apply_hit_debuffs()
+            if beat_elapsed >= beat_dur:
+                combo_step = (combo_step + 1) % 4
+                beat_elapsed = 0.0
+                beat_hit_done = False
+
+    # Pure LMB baseline (same atk_spd, no abilities, no charms, no E4/E6)
+    pure_lmb_hits_per_sec = (4.0 / (62.0 / 60.0)) * lmb_speed
+    pure_lmb_total = pure_lmb_hits_per_sec * 1.10 * lmb_overcap * (SIM_TICKS / 60.0)
+
+    total_kit = dmg_lmb + dmg_dash + dmg_volley + dmg_rift_dot + dmg_ult + dmg_charm_procs
+    kit_mult = total_kit / pure_lmb_total
+    shred_uptime = domain_shred_ticks / SIM_TICKS
+    eff_def_shred = prof["DomainDefenseShredFraction"] * shred_uptime
+    eff_def_shred += rail_def_pen * (dmg_hit4_rail / total_kit)
+    eff_dr_bypass = prof["DomainDrShredFraction"] * shred_uptime
+    eff_vuln = 0.0
+
+    # Tide charm passive debuff multipliers
+    if tide == "AbyssGrip":
+        # Avg ~2 unique debuffs (AbyssGrip + Domain/flask/LC)
+        eff_vuln += prof["AbyssGripPerDebuff"] * 2.0
+    elif tide == "WitheredRiver":
+        eff_dr_bypass += prof["WitheredRiverDrPeel"]
+    if ruin == "KarmaSever":
+        # 10% boss DR peel on Ult + 30%/35% Ult def pen; weighted by Ult share (~10%)
+        ult_share = dmg_ult / total_kit
+        eff_def_shred += prof["KarmaSeverUltDefPen"] * ult_share
+        eff_dr_bypass += prof["KarmaSeverBossDrPeel"] * ult_share
+
+    return {
+        "node": node,
+        "loadout": f"{soul or '-'}/{tide or '-'}/{ruin or '-'}",
+        "kit_mult": kit_mult,
+        "def_shred": eff_def_shred,
+        "dr_bypass": eff_dr_bypass,
+        "vuln": eff_vuln,
+        "shred_uptime": shred_uptime,
+        "ult_casts": ult_casts,
+        "shares": {
+            "lmb": dmg_lmb / total_kit * 100.0,
+            "dash": dmg_dash / total_kit * 100.0,
+            "volley": dmg_volley / total_kit * 100.0,
+            "rift_dot": dmg_rift_dot / total_kit * 100.0,
+            "ult": dmg_ult / total_kit * 100.0,
+            "charm": dmg_charm_procs / total_kit * 100.0,
+        },
+    }
+
+
+def build_sim_profile(
+    wb: dict, scenario: str, track: str = "calamity", has_sig: bool = True,
+    ext_debuffs: int = 1, rail_hit_rate: float = 0.90
+) -> dict:
+    """Build the solver profile from simulated rotation data at representative progression stages."""
+    _, stats = shb.load_inputs()
+    calamity_stages = {
+        "Pre-Boss": ("calamity_pre_hm", "Pre-Boss"),
+        "A2": ("calamity_pre_hm", "Pre-Eater of Worlds / Brain of Cthulhu"),
+        "A4": ("calamity_pre_hm", "Pre-Skeletron"),
+        "A6": ("calamity_pre_hm", "Pre-Wall of Flesh"),
+        "E1": ("calamity_hm", "Pre-Mechanical Bosses"),
+        "E2": ("calamity_hm", "Post-Mechanical Boss 1"),
+        "E3": ("calamity_hm", "Pre-Plantera"),
+        "E4": ("calamity_hm", "Pre-Golem"),
+        "E5": ("calamity_hm", "Pre-Lunar Events"),
+        "E6": ("calamity_post_ml", "Pre-Yharon"),
+    }
+    vanilla_stages = {
+        "Pre-Boss": ("vanilla", "Gearing up"), "A2": ("vanilla", "Pre-Skeletron"),
+        "A4": ("vanilla", "Pre-Skeletron"), "A6": ("vanilla", "Pre-Wall of Flesh"),
+        "E1": ("vanilla", "Gearing up in Hardmode"), "E2": ("vanilla", "Pre-3 mechanical bosses"),
+        "E3": ("vanilla", "Pre-Plantera"), "E4": ("vanilla", "Pre-Golem"),
+        "E5": ("vanilla", "Pre-Lunatic Cultist"), "E6": ("vanilla", "Pre-Moon Lord"),
+    }
+    rep_stage = vanilla_stages if track == "vanilla" else calamity_stages
+    prof = wb[track]
+    kit_nodes = {}
+    sim_rows = []
+    for node in shb.UNLOCK_ORDER:
+        era, stage = rep_stage[node]
+        st = stats[(era, stage, "M")]
+        atk_spd = st["atk_spd"]
+        crit_c = min(1.0, (st["crit_pct"] + 9.0) / 100.0)
+        crit_d = 2.0 + st["crit_dmg_pct"]
+        sim = simulate_rotation(
+            prof,
+            node,
+            atk_spd,
+            crit_chance=crit_c,
+            crit_dmg_mult=crit_d,
+            scenario=scenario,
+            has_sig=has_sig,
+            ext_debuffs=ext_debuffs,
+            beat3_mult=wb["beat3_mult"],
+            rail_def_pen=wb["rail_def_pen"],
+            rail_knot_bonus=wb["rail_knot_bonus"],
+            rail_hit_rate=rail_hit_rate,
+        )
+        sim_rows.append(sim)
+        kit_nodes[node] = {
+            "kit_mult": round(sim["kit_mult"], 3),
+            "def_shred": round(sim["def_shred"], 4),
+            "vuln": round(sim["vuln"], 4),
+            "dr_bypass": round(sim["dr_bypass"], 4),
+            "true_dmg_share": 0.0,
+        }
+
+    profile = {
+        "name": "Acheron (Naught — WeepForTheDeparted)",
+        "class": "M",
+        "archetype": "true_melee",
+        "track": track,
+        "weapon_prefix": "godly",
+        "base_crit": 4.0,
+        "scales_atk_spd": True,
+        "lmb_hits_per_sec": 3.871,
+        "lmb_hit_mult": 1.10,
+        "kit_nodes": kit_nodes,
+        "light_cone": {
+            "pre_hm": {"dmg_pct": wb["lc_dmg"][0], "crit_pct": wb["lc_crit"][0], "mult_dmg": wb["lc_fizzle"][0]},
+            "hm": {"dmg_pct": wb["lc_dmg"][1], "crit_pct": wb["lc_crit"][1], "mult_dmg": wb["lc_fizzle"][1]},
+            "post_ml": {"dmg_pct": wb["lc_dmg"][2], "crit_pct": wb["lc_crit"][2], "mult_dmg": wb["lc_fizzle"][2]},
+        },
+    }
+    return profile, sim_rows
+
+
+def source_provenance(path: Path) -> dict:
+    """Record absolute source path and content fingerprint for reproducible baselines."""
+    return {"path": str(path.resolve()), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+
+
+def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit_rate: float, has_sig: bool, ext_debuffs: int) -> dict:
+    """Build full-identity rows using the matching progression-track profile for each era."""
+    curve, stats = shb.load_inputs()
+    target_col = shb.ARCHETYPE_COL[profiles["vanilla"]["archetype"]][0]
+    solved = {track: {(row["era"], row["stage"]): row for row in shb.run_solver(profile, use_menacing=True)}
+              for track, profile in profiles.items()}
+    sim_by_node = {track: {row["node"]: row for row in rows} for track, rows in sim_rows.items()}
+    rows = []
+    for source in curve:
+        era, stage = source["era"], source["stage"]
+        st = dict(stats[(era, stage, "M")])
+        st["dmg_pct"] += shb.menacing_bonus(era, stage)
+        node = shb.STAGE_UNLOCK[(era, stage)]
+        track = "vanilla" if era == "vanilla" else "calamity"
+        profile = profiles[track]
+        kit = shb.resolve_kit_node(profile, node)
+        if era == "vanilla":
+            index = VANILLA_STAGE_TO_TABLE_IDX[stage]
+            current_damage = wb["vanilla_dmg"][index]
+            bonus_crit = wb["vanilla_crit"][index]
+        else:
+            index = CALAMITY_STAGE_TO_TABLE_IDX[(era, stage)]
+            current_damage = wb["calamity_dmg"][index]
+            bonus_crit = wb["calamity_crit"][index]
+        if shb.UNLOCK_ORDER.index(node) >= shb.UNLOCK_ORDER.index("E1"):
+            bonus_crit += wb["vanilla" if era == "vanilla" else "calamity"]["E1CritBonus"]
+        target = float(source[target_col])
+        extras = {"crit_pct": float(bonus_crit)}
+        lmb_dps = shb.eval_dps(current_damage, st, float(source["def"]), float(source["dr"]), profile, kit, extra=extras, is_lmb=True)
+        kit_dps = shb.eval_dps(current_damage, st, float(source["def"]), float(source["dr"]), profile, kit, extra=extras)
+        rotation = sim_by_node[track][node]
+        rows.append({"era": era, "stage": stage, "node": node, "current_damage": current_damage,
+                     "solved_damage": solved[track][(era, stage)]["base_dmg"],
+                     "kit_pct": kit_dps / target * 100.0, "lmb_pct": lmb_dps / target * 100.0,
+                     "rotation_shares": rotation["shares"]})
+    provenance = {
+        "scenario": scenario, "rail_hit_rate": rail_hit_rate, "has_sig": has_sig,
+        "ext_debuffs": ext_debuffs, "target_source": source_provenance(CURVE_CSV),
+        "input_source": source_provenance(STATS_CSV),
+        "balance_source": [source_provenance(WEEP_ROOT / "Common" / "WeepBalance.cs"),
+                           source_provenance(WEEP_ROOT / "Common" / "WeepLightConeTuning.cs")],
+    }
+    for row in rows:
+        row["comparability"] = provenance
+    return {"schema_version": validation.SCHEMA_VERSION, "comparability": provenance, "rows": rows}
+
+
+def audit_current_tables(wb: dict, profile: dict, sim_rows: list[dict] | None = None,
+                         scenario: str = "charmed", rail_hit_rate: float = 0.90,
+                         has_sig: bool = True, ext_debuffs: int = 1):
+    """Compatibility wrapper: print concise live-table diagnostics."""
+    if "vanilla" in profile:
+        profiles = profile
+        if sim_rows is None:
+            sim_rows = {track: build_sim_profile(wb, scenario, track, has_sig, ext_debuffs, rail_hit_rate)[1] for track in profiles}
+    else:
+        profiles = {profile["track"]: profile}
+        other = "calamity" if profile["track"] == "vanilla" else "vanilla"
+        profiles[other] = build_sim_profile(wb, scenario, other, has_sig, ext_debuffs, rail_hit_rate)[0]
+        if sim_rows is None:
+            sim_rows = {track: build_sim_profile(wb, scenario, track, has_sig, ext_debuffs, rail_hit_rate)[1] for track in profiles}
+        else:
+            sim_rows = {profile["track"]: sim_rows,
+                        other: build_sim_profile(wb, scenario, other, has_sig, ext_debuffs, rail_hit_rate)[1]}
+    report = audit_rows(wb, profiles, sim_rows, scenario, rail_hit_rate, has_sig, ext_debuffs)
+    print(f"{'Stage':<50} | {'Node':<8} | {'Cur':>4} {'Solv':>4} | {'Kit%':>7} {'LMB%':>7} | Status")
+    for row in report["rows"]:
+        flags = validation.deviations(row, validation.DEFAULT_BANDS)
+        status = "OK" if not any(flags.values()) else ",".join(k for k, v in flags.items() if v)
+        print(f"{row['era']}:{row['stage']:<40} | {row['node']:<8} | {row['current_damage']:>4} {row['solved_damage']:>4} | {row['kit_pct']:>6.1f}% {row['lmb_pct']:>6.1f}% | {status}")
+    return report
+
+
+MAX_SWEEP_CANDIDATES = 60
+
+ULT_MULT_KEYS = (
+    "RainbladeBaseMult",
+    "RainbladeKnotMult",
+    "E3RainbladeBaseMult",
+    "E3RainbladeKnotMult",
+    "ResurgeBaseMult",
+    "ResurgeKnotMult",
+    "E5ResurgeBaseMult",
+    "E5ResurgeKnotMult",
+)
+
+
+def apply_scaling(wb: dict, octo_scale: float = 1.0, ult_scale: float = 1.0, sync_scale: float = 1.0):
+    for tr in ("vanilla", "calamity"):
+        p = wb[tr]
+        if octo_scale != 1.0:
+            p["DashSlashDamageMults"] = [round(x * octo_scale, 2) for x in p["DashSlashDamageMults"]]
+            p["CycleSlashDamageMult"] = round(p["CycleSlashDamageMult"] * octo_scale, 2)
+            p["E5CycleSlashDamageMult"] = round(p["E5CycleSlashDamageMult"] * octo_scale, 2)
+        if ult_scale != 1.0:
+            for k in ULT_MULT_KEYS:
+                p[k] = round(p[k] * ult_scale, 2)
+        if sync_scale != 1.0:
+            p["SyncMirrorRainbladeMult"] = round(p["SyncMirrorRainbladeMult"] * sync_scale, 2)
+
+
+def apply_overrides(wb: dict, overrides: list[str]):
+    for raw in overrides:
+        if "=" not in raw:
+            raise ValueError(f"Invalid --override '{raw}'; expected KEY=VALUE")
+        key, val_str = raw.split("=", 1)
+        key, val_str = key.strip(), val_str.strip()
+        if not val_str:
+            raise ValueError(f"Override '{key}' requires a value")
+        for tr in ("vanilla", "calamity"):
+            p = wb[tr]
+            if key not in p:
+                raise ValueError(f"Unknown balance key '{key}' in {tr} profile")
+            cur = p[key]
+            try:
+                if isinstance(cur, list):
+                    values = [float(x.strip()) for x in val_str.split(",")]
+                    if not values or any(not math.isfinite(value) for value in values):
+                        raise ValueError("values must be finite")
+                    if len(values) != len(cur):
+                        raise ValueError(f"expected {len(cur)} values")
+                    p[key] = values
+                elif isinstance(cur, int):
+                    value = float(val_str)
+                    if not math.isfinite(value):
+                        raise ValueError("value must be finite")
+                    p[key] = int(round(value))
+                else:
+                    p[key] = float(val_str)
+                    if not math.isfinite(p[key]):
+                        raise ValueError("value must be finite")
+            except ValueError as error:
+                raise ValueError(f"Invalid override '{raw}': {error}") from error
+
+
+def parse_bands(args):
+    return validation.validate_bands({
+        "kit": parse_csv_floats(args.kit_band, "kit band"),
+        "lmb": parse_csv_floats(args.lmb_band, "lmb band"),
+    })
+
+
+def run_sweep(args):
+    rates = parse_csv_floats(args.sweep_rail_rates, "sweep rail rates")
+    scales = parse_csv_floats(args.sweep_ult_scales, "sweep ultimate scales")
+    if any(not 0.0 <= rate <= 1.0 for rate in rates) or any(not 0.1 <= scale <= 3.0 for scale in scales):
+        raise ValueError("sweep rates must be in [0,1] and scales in [0.1,3]")
+    if args.max_candidates <= 0 or args.max_candidates > MAX_SWEEP_CANDIDATES:
+        raise ValueError(f"--max-candidates must be between 1 and {MAX_SWEEP_CANDIDATES}")
+    candidate_count = len(rates) * len(scales) * 2
+    if candidate_count > args.max_candidates:
+        raise ValueError(f"sweep has {candidate_count} candidates, exceeding --max-candidates {args.max_candidates}")
+    candidates = product(rates, scales, ("basekit", "charmed"))
+    if args.ext_debuffs < 0 or not 0.1 <= args.octo_scale <= 3.0:
+        raise ValueError("ext-debuffs must be non-negative and octo-scale in [0.1,3]")
+    bands = parse_bands(args)
+    summaries = []
+    for rate, scale, scenario in candidates:
+        wb = load_weep_balance()
+        apply_scaling(wb, octo_scale=args.octo_scale, ult_scale=scale)
+        apply_overrides(wb, args.override)
+        profiles = {}
+        sims = {}
+        for track in ("vanilla", "calamity"):
+            profiles[track], sims[track] = build_sim_profile(wb, scenario, track, not args.no_sig, args.ext_debuffs, rate)
+        report = audit_rows(wb, profiles, sims, scenario, rate, not args.no_sig, args.ext_debuffs)
+        rows = validation.assess(report["rows"], bands)["rows"]
+        worst = max(rows, key=lambda row: max(row["deviations"].values()))
+        all_sims = sims["vanilla"] + sims["calamity"]
+        summary = {"scenario": scenario, "track": "both", "rail_hit_rate": rate, "ult_scale": scale,
+                   "in_band": sum(row["status"] == "IN_BAND" for row in rows), "out_of_band": sum(row["status"] != "IN_BAND" for row in rows),
+                   "stage_count": len(rows), "worst_stage": f"{worst['era']}:{worst['stage']}",
+                   "worst_deviation": max(worst["deviations"].values()),
+                   "kit_range": [min(row["kit_pct"] for row in rows), max(row["kit_pct"] for row in rows)],
+                   "lmb_range": [min(row["lmb_pct"] for row in rows), max(row["lmb_pct"] for row in rows)],
+                   "rotation_lmb_share_range": [min(row["shares"]["lmb"] for row in all_sims), max(row["shares"]["lmb"] for row in all_sims)],
+                   "rotation_ult_share_range": [min(row["shares"]["ult"] for row in all_sims), max(row["shares"]["ult"] for row in all_sims)]}
+        summaries.append(summary)
+    summaries.sort(key=lambda item: (item["out_of_band"], item["worst_deviation"]))
+    if args.json:
+        print(json.dumps({"ranking": "fewest out-of-band stages, then smallest worst deviation; not an optimization guarantee", "bands": bands, "candidates": summaries}, separators=(",", ":"), allow_nan=False))
+    else:
+        print("Scenario/track | Rail | Ult | In/total | Worst stage (deviation) | Kit benchmark range | LMB benchmark range | Rotation LMB/Ult share ranges")
+        for item in summaries:
+            print(f"{item['scenario']}/{item['track']} | {item['rail_hit_rate']:.2f} | {item['ult_scale']:.2f} | "
+                  f"in={item['in_band']} out={item['out_of_band']}/{item['stage_count']} | {item['worst_stage']} ({item['worst_deviation']:.1f}) | "
+                  f"{item['kit_range'][0]:.1f}-{item['kit_range'][1]:.1f}% | {item['lmb_range'][0]:.1f}-{item['lmb_range'][1]:.1f}% | "
+                  f"LMB {item['rotation_lmb_share_range'][0]:.1f}-{item['rotation_lmb_share_range'][1]:.1f}% / "
+                  f"Ult {item['rotation_ult_share_range'][0]:.1f}-{item['rotation_ult_share_range'][1]:.1f}%")
+
+
+def parse_csv_floats(raw, label):
+    try:
+        values = [float(part) for part in raw.split(",")]
+    except ValueError as error:
+        raise ValueError(f"invalid {label}") from error
+    if not values or any(not math.isfinite(value) for value in values):
+        raise ValueError(f"{label} must be finite and non-empty")
+    return values
+
+
+def configure_parser():
+    ap = argparse.ArgumentParser(description="Explore or validate Naught balance against target-DPS bands.")
+    ap.add_argument("--mode", choices=("explore", "validate"), default="explore")
+    ap.add_argument("--scenario", choices=("basekit", "starter_charms", "charmed"), default="charmed")
+    ap.add_argument("--track", choices=("vanilla", "calamity"), default="calamity")
+    ap.add_argument("--ext-debuffs", type=int, default=1)
+    ap.add_argument("--no-sig", action="store_true")
+    ap.add_argument("--rail-hit-rate", type=float, default=0.90)
+    ap.add_argument("--override", action="append", default=[], metavar="KEY=VAL")
+    ap.add_argument("--ult-scale", type=float, default=1.0)
+    ap.add_argument("--octo-scale", type=float, default=1.0)
+    ap.add_argument("--emit-profile", action="store_true")
+    ap.add_argument("--sweep", action="store_true")
+    ap.add_argument("--json", action="store_true")
+    ap.add_argument("--details", action="store_true")
+    ap.add_argument("--baseline")
+    ap.add_argument("--write-baseline")
+    ap.add_argument("--exceptions")
+    ap.add_argument("--strict", action="store_true")
+    ap.add_argument("--required-stage", action="append", default=[], metavar="ERA:STAGE")
+    ap.add_argument("--kit-band", default="100,120")
+    ap.add_argument("--lmb-band", default="50,72")
+    ap.add_argument("--sweep-rail-rates", default="0.50,0.75,0.90")
+    ap.add_argument("--sweep-ult-scales", default="0.95,1.00,1.05")
+    ap.add_argument("--max-candidates", type=int, default=60)
+    return ap
+
+
+def main():
+    args = configure_parser().parse_args()
+    try:
+        run(args)
+    except (ValueError, OSError, KeyError, IndexError) as error:
+        print(f"error: {error}", file=sys.stderr)
+        raise SystemExit(2) from error
+
+
+def run(args):
+    if args.write_baseline and args.mode != "explore":
+        raise ValueError("--write-baseline is only allowed in explore mode")
+    if args.sweep and args.write_baseline:
+        raise ValueError("--write-baseline cannot be combined with --sweep")
+    if args.sweep:
+        run_sweep(args)
+        return
+    if not math.isfinite(args.rail_hit_rate) or not 0.0 <= args.rail_hit_rate <= 1.0:
+        raise ValueError("--rail-hit-rate must be finite and in [0,1]")
+    if args.ext_debuffs < 0 or not math.isfinite(args.ult_scale) or not math.isfinite(args.octo_scale) or not 0.1 <= args.ult_scale <= 3.0 or not 0.1 <= args.octo_scale <= 3.0:
+        raise ValueError("ext-debuffs must be non-negative and scales finite in [0.1,3]")
+    bands = parse_bands(args)
+    wb = load_weep_balance()
+    apply_scaling(wb, octo_scale=args.octo_scale, ult_scale=args.ult_scale)
+    apply_overrides(wb, args.override)
+    if args.emit_profile:
+        profile, _ = build_sim_profile(wb, args.scenario, args.track, not args.no_sig, args.ext_debuffs, args.rail_hit_rate)
+        print(json.dumps(profile, indent=2, allow_nan=False))
+        return
+    profiles = {}
+    sim_rows = {}
+    for track in ("vanilla", "calamity"):
+        profiles[track], sim_rows[track] = build_sim_profile(wb, args.scenario, track, not args.no_sig, args.ext_debuffs, args.rail_hit_rate)
+    report = audit_rows(wb, profiles, sim_rows, args.scenario, args.rail_hit_rate, not args.no_sig, args.ext_debuffs)
+    if args.write_baseline:
+        baseline = validation.make_baseline(report, bands)
+        Path(args.write_baseline).write_text(json.dumps(baseline, separators=(",", ":"), allow_nan=False), encoding="utf-8")
+    baseline = validation.load_document(args.baseline, "baseline") if args.baseline else None
+    exceptions = validation.load_document(args.exceptions, "exceptions") if args.exceptions else None
+    selected = []
+    for stage in args.required_stage:
+        if ":" not in stage:
+            raise ValueError(f"invalid --required-stage {stage!r}; expected ERA:STAGE")
+        selected.append(tuple(stage.split(":", 1)))
+    strict = args.strict or (args.mode == "validate" and baseline is None and not selected)
+    result = validation.assess(report["rows"], bands, args.mode, baseline, strict, selected, exceptions)
+    report["bands"] = bands
+    report["mode"] = args.mode
+    report["passed"] = result["passed"] if args.mode == "validate" else None
+    report["acceptance"] = "enforced" if args.mode == "validate" else "not_enforced"
+    report["rows"] = result["rows"]
+    compact = {key: value for key, value in report.items() if key != "rows"}
+    compact["summary"] = {"stage_count": len(result["rows"]),
+                          "in_band": sum(row["status"] == "IN_BAND" for row in result["rows"]),
+                          "out_of_band": sum(row["status"] != "IN_BAND" for row in result["rows"])}
+    if args.details:
+        compact["rows"] = result["rows"]
+    if args.json:
+        print(json.dumps(compact, separators=(",", ":"), allow_nan=False))
+    else:
+        acceptance = ('PASS' if result['passed'] else 'FAIL') if args.mode == 'validate' else 'NOT ENFORCED'
+        print(f"Mode: {args.mode}; acceptance: {acceptance}; target-ratio bands kit={bands['kit']}%, LMB={bands['lmb']}%")
+        print(f"Stages: {compact['summary']['stage_count']}; in-band: {compact['summary']['in_band']}; unresolved/out-of-band: {compact['summary']['out_of_band']}")
+        if args.details:
+            for row in result["rows"]:
+                print(f"{row['era']}:{row['stage']} kit={row['kit_pct']:.1f}% LMB={row['lmb_pct']:.1f}% {row['status']}")
+    if args.mode == "validate" and not result["passed"]:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

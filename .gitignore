@@ -51,4 +51,12 @@ ApiMap/
 SubsystemMap.md
 docs/
 tools/
+# Versioned Naught balance acceptance tooling only; keep the rest of Tools local.
+!Tools/
+Tools/*
+!Tools/simulate_naught_balance.py
+!Tools/naught_balance_validation.py
+!Tools/test_naught_balance_validation.py
+!Tools/test_naught_simulator_contracts.py
+!Tools/BALANCE_SIMULATOR.md
 Directory.Build.targets
