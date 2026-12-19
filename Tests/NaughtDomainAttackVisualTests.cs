@@ -41,6 +41,15 @@ internal static class NaughtDomainAttackVisualTests
                 0.2f
             );
             NaughtSlashArcDef red = NaughtDomainAttackVisuals.Tint(normal, true);
+            bool matchesDomainPalette =
+                normal.ColCore == red.ColCore
+                && normal.ColMid == red.ColMid
+                && normal.ColDeep == red.ColDeep
+                && normal.ColEdge == red.ColEdge;
+            if (matchesDomainPalette != (beat == 3))
+                throw new InvalidOperationException(
+                    "Only the fourth hit outside Domain must use the Domain crimson palette."
+                );
             foreach (var property in typeof(NaughtSlashArcDef).GetProperties())
             {
                 if (
