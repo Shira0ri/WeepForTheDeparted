@@ -34,8 +34,8 @@ class KnotGeneratorTests(unittest.TestCase):
         project_root = Path(__file__).resolve().parents[1]
         expected = {
             "CrimsonKnotPurple.png": "493cef0020005b1a461e1ada2d62e25349f6e9bbbd693520f2408ccc083db6f4",
-            "CrimsonKnotRed.png": "25552cd904b3c5463cb70a01042896073e2604062d7fe0c70f3226a2835c32a5",
-            "CrimsonKnotPrimarySlash.png": "138644102a474fac07afc17f467d502a1c175e38a0f87950c4c8a1bf8836d31a",
+            "CrimsonKnotRed.png": "361a44acef6c0bafd7b14d0af1a6eace05c20554ffc43f17dff0dec9da4e7406",
+            "CrimsonKnotPrimarySlash.png": "506c033afdcca4affe79ac5d6242ffce99e74d7259dd6223500523867f5fd5e3",
         }
         for name, digest in expected.items():
             path = project_root / "Content" / "Projectiles" / name
@@ -110,8 +110,8 @@ class KnotGeneratorTests(unittest.TestCase):
         self.assertGreater(int(purple[:3].min()), 240)
         self.assertGreater(int(purple[3]), int(red[3]))
         self.assertLess(int(red[:3].min()), int(purple[:3].min()))
-        self.assertGreater(int(red[0]), 250)
-        self.assertGreater(int(red[1]), 210)
+        self.assertGreater(int(red[0]), 230)
+        self.assertGreater(int(red[0]) - int(red[1]), 100)
         self.assertGreater(int(red[3]), 50)
 
     def test_destination_cut_zeros_resampled_flower_on_cut_pixels(self) -> None:

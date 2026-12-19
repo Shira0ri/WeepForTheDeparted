@@ -18,8 +18,8 @@ CENTER = WORK / 2
 
 PALETTES = {
     "purple": ((99, 44, 208), (188, 116, 255), (255, 249, 255)),
-    "ult-red": ((176, 29, 51), (255, 83, 94), (255, 201, 188)),
-    "primary-slash": ((143, 24, 52), (255, 69, 105), (255, 238, 242)),
+    "ult-red": ((168, 12, 32), (238, 26, 48), (255, 78, 92)),
+    "primary-slash": ((150, 10, 30), (235, 22, 46), (255, 72, 90)),
 }
 
 CANDIDATES = {
@@ -212,12 +212,12 @@ def difference(left: Image.Image, right: Image.Image) -> Image.Image:
 
 
 def core_layer(mask: Image.Image, state: str) -> Image.Image:
-    colors = {"purple": (249, 245, 255), "ult-red": (255, 224, 228), "primary-slash": (202, 48, 62)}
+    colors = {"purple": (249, 245, 255), "ult-red": (248, 88, 104), "primary-slash": (228, 36, 54)}
     alpha = mask.filter(ImageFilter.GaussianBlur(0.45 * SCALE))
     if state == "ult-red":
-        alpha = alpha.point(lambda value: value * 235 // 255)
+        alpha = alpha.point(lambda value: value * 220 // 255)
     elif state == "primary-slash":
-        alpha = alpha.point(lambda value: value * 150 // 255)
+        alpha = alpha.point(lambda value: value * 185 // 255)
     return radial_fill(alpha, (colors[state], colors[state]))
 
 
