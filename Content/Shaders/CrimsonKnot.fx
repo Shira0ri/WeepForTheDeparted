@@ -55,8 +55,9 @@ float4 PS_CrimsonKnot(KnotPixelInput input) : COLOR0
     if (alpha <= 0.002 && hazeAlpha <= 0.002 && sparkleAlpha <= 0.002 && arcAlpha <= 0.002)
         return float4(0.0, 0.0, 0.0, 0.0);
 
-    // tML premultiplies decoded PNG RGB before upload; apply vertex alpha only once.
-    float3 rgb = texel.rgb * input.Color.rgb * input.Color.a;
+    // Uploaded mod PNG/.rawimg texels carry straight RGB; premultiply by texel.a for AlphaBlend.
+    // input.Color from Color.White * SpriteOpacity is already premultiplied by vertex alpha.
+    float3 rgb = texel.rgb * input.Color.rgb * texel.a;
     float ambient = 1.0 + sin(uTime * 2.0) * uAmbientGlow;
     rgb *= ambient + pulse;
 

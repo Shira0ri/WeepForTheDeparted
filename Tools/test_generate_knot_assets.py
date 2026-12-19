@@ -14,18 +14,19 @@ import generate_knot_assets as knot_assets
 
 
 class KnotGeneratorTests(unittest.TestCase):
-    def test_shader_preserves_uploaded_premultiplied_alpha(self) -> None:
+    def test_shader_premultiplies_straight_texel_alpha(self) -> None:
         shader_path = Path(__file__).resolve().parents[1] / "Content" / "Shaders" / "CrimsonKnot.fx"
         shader = shader_path.read_text(encoding="utf-8")
         self.assertIn("float alpha = texel.a * input.Color.a;", shader)
-        self.assertIn("float3 rgb = texel.rgb * input.Color.rgb * input.Color.a;", shader)
+        self.assertIn("float3 rgb = texel.rgb * input.Color.rgb * texel.a;", shader)
         self.assertIn("return float4(outRgb, outAlpha);", shader)
         self.assertIn("float3 outRgb = rgb + hazeRgb * (1.0 - alpha);", shader)
         self.assertIn("float outAlpha = alpha + hazeAlpha * (1.0 - alpha);", shader)
-        texture_rgb = (0.4, 0.2, 0.1)
+        straight_rgb = (0.8, 0.4, 0.2)
+        texel_alpha = 0.5
         vertex_alpha = 0.5
-        output_rgb = tuple(channel * vertex_alpha for channel in texture_rgb)
-        output_alpha = 0.5 * vertex_alpha
+        output_rgb = tuple(channel * vertex_alpha * texel_alpha for channel in straight_rgb)
+        output_alpha = texel_alpha * vertex_alpha
         self.assertEqual(output_rgb, (0.2, 0.1, 0.05))
         self.assertEqual(output_alpha, 0.25)
 
