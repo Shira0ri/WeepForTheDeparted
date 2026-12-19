@@ -320,8 +320,8 @@ def topology_stages(features: dict[str, Image.Image], candidate: str, size: int)
     blade, silhouette, core = masks["blade"], masks["silhouette"], masks["core"]
     cut = cut_corridor(blade)
     inverse = 255 - np.asarray(cut, dtype=np.uint16)
-    body = np.asarray(silhouette, dtype=np.uint16) * 24 // 255
-    rim = np.asarray(difference(silhouette, silhouette.filter(ImageFilter.MinFilter(5))), dtype=np.uint16)
+    body = np.asarray(silhouette, dtype=np.uint16) * 88 // 255
+    rim = np.asarray(difference(silhouette, silhouette.filter(ImageFilter.MinFilter(11))), dtype=np.uint16)
     core_alpha = np.asarray(core, dtype=np.uint16) * 150 // 255
     geometry = np.asarray(silhouette, dtype=np.uint16) * inverse // 255
     material = np.maximum.reduce((body, rim, core_alpha)) * inverse // 255
@@ -333,15 +333,13 @@ def build_knot_layers(features: dict[str, Image.Image], candidate: str, state: s
     silhouette, core, blade = masks["silhouette"], masks["core"], masks["blade"]
     cut = cut_corridor(blade) if state == "primary-slash" else Image.new("L", (WORK, WORK), 0)
     inverse = 255 - np.asarray(cut, dtype=np.uint16)
-    rim = difference(silhouette, silhouette.filter(ImageFilter.MinFilter(5))).point(lambda value: min(255, round(value * 2.8)))
-    body_alpha = np.asarray(silhouette, dtype=np.uint16) * 24 // 255 * inverse // 255
+    rim = difference(silhouette, silhouette.filter(ImageFilter.MinFilter(11))).point(lambda value: min(255, round(value * 6.0)))
+    body_alpha = np.asarray(silhouette, dtype=np.uint16) * 88 // 255 * inverse // 255
     core_alpha = np.asarray(core, dtype=np.uint16) * inverse // 255
     rim_alpha = np.asarray(rim, dtype=np.uint16) * inverse // 255
     flower = Image.new("RGBA", (WORK, WORK), (0, 0, 0, 0))
     flower.alpha_composite(radial_fill(Image.fromarray(body_alpha.astype(np.uint8), "L"), PALETTES[state]))
-    rim_layer = Image.new("RGBA", (WORK, WORK), (*PALETTES[state][1], 0))
-    rim_layer.putalpha(Image.fromarray(rim_alpha.astype(np.uint8), "L"))
-    flower.alpha_composite(rim_layer)
+    flower.alpha_composite(radial_fill(Image.fromarray(rim_alpha.astype(np.uint8), "L"), (PALETTES[state][1], PALETTES[state][2])))
     flower.alpha_composite(core_layer(Image.fromarray(core_alpha.astype(np.uint8), "L"), state))
     geometry = Image.fromarray((np.asarray(silhouette, dtype=np.uint16) * inverse // 255).astype(np.uint8), "L")
     blade_layer = radial_fill(blade, ((255, 255, 255), (255, 255, 255))) if state == "primary-slash" else Image.new("RGBA", (WORK, WORK), (0, 0, 0, 0))

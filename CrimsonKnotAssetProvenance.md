@@ -11,7 +11,7 @@ The selected runtime artwork is **A — Source Sweep** from the approved v4 prev
 
 ## Reproducible derivation
 
-- Generator: `Tools/generate_knot_assets.py`, SHA-256 `affaab707567f0471cc3b9b172aaa1d463edaf4f65e7e0459aef6f121ad92624`.
+- Generator: `Tools/generate_knot_assets.py`, SHA-256 `0468845621e17a57e2bdc05e5a2698e20fadb513be4acbe585454c4cbd993d53`.
 - Command: `python Tools/generate_knot_assets.py --source <base.png> --slash-source <slashed.png> --out-dir <output-directory>`.
 - Selected parameters: `A-source-sweep` (`twist=0.035`, `radial=0.012`, `phase=0.0`); 3x supersampling to 256×256, bounded 768×768 warp grids.
 - Runtime art uses `previews-128` composites. The flower and blade were separately resampled and the independent cut reapplied on the destination 128px grid before export; runtime draws these 128×128 textures at 62px (boss scale 1.2), providing 2x supersampling for the 62px / 74px display sizes.
@@ -21,6 +21,6 @@ The selected runtime artwork is **A — Source Sweep** from the approved v4 prev
 
 | Runtime path | SHA-256 |
 |---|---|
-| `Content/Projectiles/CrimsonKnotPurple.png` | `bb26ec244f836d8d2c8aec7664df26bbf4d8a52cdc2003c605fad77943c86625` |
-| `Content/Projectiles/CrimsonKnotRed.png` | `809e07f18b6fa80dbc4a420273d9a40e7487b3c5ee00553ffc876891b3e0e9df` |
-| `Content/Projectiles/CrimsonKnotPrimarySlash.png` | `f90e1f754264b4269a9b7c18d68b71d49fd7323daafa6a648f9d47f9ae838656` |
+| `Content/Projectiles/CrimsonKnotPurple.png` | `493cef0020005b1a461e1ada2d62e25349f6e9bbbd693520f2408ccc083db6f4` |
+| `Content/Projectiles/CrimsonKnotRed.png` | `25552cd904b3c5463cb70a01042896073e2604062d7fe0c70f3226a2835c32a5` |
+| `Content/Projectiles/CrimsonKnotPrimarySlash.png` | `138644102a474fac07afc17f467d502a1c175e38a0f87950c4c8a1bf8836d31a` |
