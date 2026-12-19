@@ -212,10 +212,10 @@ def difference(left: Image.Image, right: Image.Image) -> Image.Image:
 
 
 def core_layer(mask: Image.Image, state: str) -> Image.Image:
-    colors = {"purple": (249, 245, 255), "ult-red": (204, 54, 66), "primary-slash": (202, 48, 62)}
+    colors = {"purple": (249, 245, 255), "ult-red": (255, 224, 228), "primary-slash": (202, 48, 62)}
     alpha = mask.filter(ImageFilter.GaussianBlur(0.45 * SCALE))
     if state == "ult-red":
-        alpha = alpha.point(lambda value: value * 180 // 255)
+        alpha = alpha.point(lambda value: value * 235 // 255)
     elif state == "primary-slash":
         alpha = alpha.point(lambda value: value * 150 // 255)
     return radial_fill(alpha, (colors[state], colors[state]))
@@ -298,13 +298,12 @@ def topology_report(blade: np.ndarray, geometry: np.ndarray, material: np.ndarra
 def verify_feature_topology(features: dict[str, Image.Image]) -> dict[str, dict[str, object]]:
     reports = {}
     for candidate in CANDIDATES:
-        blade, geometry, material, cut = topology_stages(features, candidate, 256)
-        for size in (256, 62):
-            if size != 256:
-                blade = blade.resize((size, size), Image.Resampling.LANCZOS)
-                geometry = geometry.resize((size, size), Image.Resampling.LANCZOS)
-                material = material.resize((size, size), Image.Resampling.LANCZOS)
-                cut = cut.resize((size, size), Image.Resampling.LANCZOS)
+        base_stages = topology_stages(features, candidate, 256)
+        for size in (256, 128, 62):
+            blade, geometry, material, cut = (
+                stage.copy() if size == 256 else stage.resize((size, size), Image.Resampling.LANCZOS)
+                for stage in base_stages
+            )
             cut = cut.point(lambda value: 255 if value > 0 else 0)
             inverse = 255 - np.asarray(cut, dtype=np.uint16)
             geometry = Image.fromarray((np.asarray(geometry, dtype=np.uint16) * inverse // 255).astype(np.uint8), "L")
@@ -321,13 +320,11 @@ def topology_stages(features: dict[str, Image.Image], candidate: str, size: int)
     blade, silhouette, core = masks["blade"], masks["silhouette"], masks["core"]
     cut = cut_corridor(blade)
     inverse = 255 - np.asarray(cut, dtype=np.uint16)
-    body = np.asarray(silhouette, dtype=np.uint16) * 68 // 255
-    rim = np.asarray(difference(silhouette, silhouette.filter(ImageFilter.MinFilter(9))), dtype=np.uint16)
-    glow_radius = 15 * SCALE * size / WORK
-    glow = np.asarray(silhouette.filter(ImageFilter.GaussianBlur(glow_radius)), dtype=np.uint16) * 92 // 255
+    body = np.asarray(silhouette, dtype=np.uint16) * 24 // 255
+    rim = np.asarray(difference(silhouette, silhouette.filter(ImageFilter.MinFilter(5))), dtype=np.uint16)
     core_alpha = np.asarray(core, dtype=np.uint16) * 150 // 255
     geometry = np.asarray(silhouette, dtype=np.uint16) * inverse // 255
-    material = np.maximum.reduce((body, rim, glow, core_alpha)) * inverse // 255
+    material = np.maximum.reduce((body, rim, core_alpha)) * inverse // 255
     return blade, Image.fromarray(geometry.astype(np.uint8), "L"), Image.fromarray(material.astype(np.uint8), "L"), cut
 
 
@@ -336,14 +333,11 @@ def build_knot_layers(features: dict[str, Image.Image], candidate: str, state: s
     silhouette, core, blade = masks["silhouette"], masks["core"], masks["blade"]
     cut = cut_corridor(blade) if state == "primary-slash" else Image.new("L", (WORK, WORK), 0)
     inverse = 255 - np.asarray(cut, dtype=np.uint16)
-    rim = difference(silhouette, silhouette.filter(ImageFilter.MinFilter(9))).point(lambda value: min(255, value * 5))
-    body_alpha = np.asarray(silhouette, dtype=np.uint16) * 68 // 255 * inverse // 255
+    rim = difference(silhouette, silhouette.filter(ImageFilter.MinFilter(5))).point(lambda value: min(255, round(value * 2.8)))
+    body_alpha = np.asarray(silhouette, dtype=np.uint16) * 24 // 255 * inverse // 255
     core_alpha = np.asarray(core, dtype=np.uint16) * inverse // 255
     rim_alpha = np.asarray(rim, dtype=np.uint16) * inverse // 255
-    glow = silhouette.filter(ImageFilter.GaussianBlur(15 * SCALE))
-    glow_alpha = np.asarray(glow, dtype=np.uint16) * 92 // 255 * inverse // 255
     flower = Image.new("RGBA", (WORK, WORK), (0, 0, 0, 0))
-    flower.alpha_composite(radial_fill(Image.fromarray(glow_alpha.astype(np.uint8), "L"), (PALETTES[state][0], PALETTES[state][1])))
     flower.alpha_composite(radial_fill(Image.fromarray(body_alpha.astype(np.uint8), "L"), PALETTES[state]))
     rim_layer = Image.new("RGBA", (WORK, WORK), (*PALETTES[state][1], 0))
     rim_layer.putalpha(Image.fromarray(rim_alpha.astype(np.uint8), "L"))
@@ -440,7 +434,7 @@ def comparison_sheet(assets: dict[tuple[str, str], Image.Image], previews: dict[
 def verify_saved_diagnostics(diagnostic_dir: Path) -> dict[str, dict[str, object]]:
     reports = {}
     for candidate in CANDIDATES:
-        for size, suffix in ((SIZE, ""), (62, "__62px")):
+        for size, suffix in ((SIZE, ""), (128, "__128px"), (62, "__62px")):
             blade_path = diagnostic_dir / f"{candidate}__blade{suffix}.png"
             flower_path = diagnostic_dir / f"{candidate}__cutflower{suffix}.png"
             cut_path = diagnostic_dir / f"{candidate}__cut{suffix}.png"
@@ -469,21 +463,26 @@ def generate(source_path: Path, slash_path: Path, out_dir: Path) -> dict[str, ob
     features = source_features(source_path, slash_path)
     assets: dict[tuple[str, str], Image.Image] = {}
     previews: dict[tuple[str, str], Image.Image] = {}
+    runtime: dict[tuple[str, str], Image.Image] = {}
     diagnostics: dict[str, Image.Image] = {}
     for candidate in CANDIDATES:
         for state in PALETTES:
             layers = build_knot_layers(features, candidate, state)
             image, stages = render_knot_layers(layers, SIZE)
             preview, preview_stages = render_knot_layers(layers, 62)
+            runtime_image, runtime_stages = render_knot_layers(layers, 128)
             assets[(candidate, state)] = image
             previews[(candidate, state)] = preview
+            runtime[(candidate, state)] = runtime_image
             if state == "primary-slash":
                 for stage_name, stage_image in stages.items():
                     diagnostics[f"{candidate}__{stage_name}"] = stage_image
                 for stage_name, stage_image in preview_stages.items():
                     diagnostics[f"{candidate}__{stage_name}__62px"] = stage_image
+                for stage_name, stage_image in runtime_stages.items():
+                    diagnostics[f"{candidate}__{stage_name}__128px"] = stage_image
                 diagnostics[f"{candidate}__sw-cut-closeup"] = sw_cut_closeup(stages["cutflower"], image, stages["blade"])
-                for size, stage_map in ((SIZE, stages), (62, preview_stages)):
+                for size, stage_map in ((SIZE, stages), (128, runtime_stages), (62, preview_stages)):
                     report = topology_report(
                         np.asarray(stage_map["blade"].getchannel("A")),
                         np.asarray(stage_map["cutflower-geometry"]),
@@ -498,6 +497,10 @@ def generate(source_path: Path, slash_path: Path, out_dir: Path) -> dict[str, ob
     preview_dir.mkdir(exist_ok=True)
     for (candidate, state), image in previews.items():
         image.save(preview_dir / f"{candidate}__{state}.png", format="PNG", optimize=True)
+    runtime_preview_dir = out_dir / "previews-128"
+    runtime_preview_dir.mkdir(exist_ok=True)
+    for (candidate, state), image in runtime.items():
+        image.save(runtime_preview_dir / f"{candidate}__{state}.png", format="PNG", optimize=True)
     diagnostic_dir = out_dir / "diagnostics"
     diagnostic_dir.mkdir(exist_ok=True)
     for name, image in diagnostics.items():
@@ -512,8 +515,8 @@ def generate(source_path: Path, slash_path: Path, out_dir: Path) -> dict[str, ob
         "topology_acceptance": {
             "source_mask_preflight": preflight,
             "saved_stage_pngs": exported_topology,
-            "stage_sizes_pixels": [256, 62],
-            "native_62_preview": "High-resolution flower/blade/cut layers are resampled independently to 62px; the independent cut mask is reapplied at each destination grid. This is not a claim that direct minification of the 256px composite reproduces the 62px preview.",
+            "stage_sizes_pixels": [256, 128, 62],
+            "native_previews": "High-resolution flower/blade/cut layers are resampled independently to each destination grid; the independent cut mask is reapplied there. Runtime exports are 128px (2x supersampled for 62px / 74px boss display).",
             "blade_alpha_threshold": 128,
             "geometric_flower_support_threshold": 1,
             "visible_material_component_report_threshold": 64,

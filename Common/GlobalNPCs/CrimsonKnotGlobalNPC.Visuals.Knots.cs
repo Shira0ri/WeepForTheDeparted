@@ -248,7 +248,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             knotData.KnotPrimaryFlashTimer,
             CrimsonKnotVisualTuning.PrimaryFlashTicks
         );
-        DrawKnotSprite(spriteBatch, knotTex, drawPos, scale, pulse, flash);
+        DrawKnotSprite(spriteBatch, knotTex, drawPos, scale, pulse, flash, mode);
         DrawKnotStackCount(spriteBatch, drawPos, knotData.CrimsonKnotStacks, mode, pulse);
     }
 
@@ -318,12 +318,13 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         Vector2 drawPos,
         float scale,
         float pulse,
-        float flash
+        float flash,
+        KnotVisualMode mode
     )
     {
         Effect? knotShader = ShaderLoader.CrimsonKnotShader;
         if (knotShader != null)
-            ShaderLoader.ConfigureCrimsonKnotShader(knotShader, pulse, flash);
+            ShaderLoader.ConfigureCrimsonKnotShader(knotShader, pulse, flash, mode);
 
         using (
             WeepSpriteBatchScope.Begin(

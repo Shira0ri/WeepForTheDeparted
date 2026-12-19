@@ -4,6 +4,8 @@ float uTime;
 float uGlow;
 float uFlash;
 float uAmbientGlow;
+float3 uGlowColor;
+float uCoreHaze;
 
 float HashCell(float2 cell)
 {
@@ -20,20 +22,43 @@ float4 PS_CrimsonKnot(KnotPixelInput input) : COLOR0
 {
     float4 texel = tex2D(uImage0, input.UV);
     float alpha = texel.a * input.Color.a;
-    if (alpha <= 0.002)
+
+    // Soft radial haze centered behind the core; never hugs petal edges or fills V-notches.
+    float coreRadius = length((input.UV - 0.5) * 2.0);
+    float hazeFalloff = 1.0 - smoothstep(0.05, 0.78, coreRadius);
+    hazeFalloff *= hazeFalloff;
+    float pulse = saturate(uGlow);
+    float hazePulse = 0.90 + 0.10 * sin(uTime * 1.6) + pulse * 0.45;
+    float hazeAlpha = saturate(hazeFalloff * uCoreHaze * hazePulse * input.Color.a);
+
+    // Sparse drifting pin-sparks around the mark (soft dots, well inside quad bounds).
+    float radialMask = 1.0 - smoothstep(0.55, 0.92, coreRadius);
+    float sparkleTick = floor(uTime * 0.9);
+    float2 sparkleUv = input.UV + float2(0.0, uTime * 0.04);
+    float2 sparkleCellScale = float2(18.0, 21.0);
+    float2 sparkleCell = floor(sparkleUv * sparkleCellScale);
+    float sparkleHash = HashCell(sparkleCell + float2(sparkleTick * 7.0, sparkleTick * 13.0));
+    float2 sparklePoint = sparkleCell + float2(frac(sparkleHash * 17.0), frac(sparkleHash * 31.0));
+    float sparkleDist = length(sparkleUv * sparkleCellScale - sparklePoint);
+    float sparkle = (1.0 - smoothstep(0.04, 0.13, sparkleDist)) * step(0.992, sparkleHash) * radialMask;
+    float sparkleAlpha = sparkle * 0.65 * input.Color.a;
+
+    // Occasional razor-thin jagged lightning flicker arcing near the right/outer edge.
+    float arcTick = floor(uTime * 6.0);
+    float arcGate = step(0.96, HashCell(float2(arcTick * 3.1, 11.7)));
+    float arcY = floor(input.UV.y * 28.0);
+    float arcJitter = (HashCell(float2(arcY, arcTick)) - 0.5) * 0.055;
+    float arcDist = abs(input.UV.x - (0.72 + arcJitter));
+    float arcMask = (1.0 - smoothstep(0.004, 0.014, arcDist)) * radialMask * arcGate;
+    float arcAlpha = arcMask * 0.75 * input.Color.a;
+
+    if (alpha <= 0.002 && hazeAlpha <= 0.002 && sparkleAlpha <= 0.002 && arcAlpha <= 0.002)
         return float4(0.0, 0.0, 0.0, 0.0);
 
     // tML premultiplies decoded PNG RGB before upload; apply vertex alpha only once.
     float3 rgb = texel.rgb * input.Color.rgb * input.Color.a;
     float ambient = 1.0 + sin(uTime * 2.0) * uAmbientGlow;
-    float pulse = saturate(uGlow);
     rgb *= ambient + pulse;
-
-    // Hash discrete UV cells through a full fractional cycle; ticks decorrelate successive motes.
-    float sparkleTick = floor(uTime * 0.8);
-    float2 sparkleCell = floor(input.UV * float2(58.0, 71.0));
-    float sparkle = step(0.998, HashCell(sparkleCell + float2(sparkleTick * 7.0, sparkleTick * 13.0)));
-    rgb += sparkle * alpha * float3(0.12, 0.08, 0.10);
 
     // Sweep a narrow diagonal white-pink band across UV space as the transition timer decays.
     float flashPhase = 1.0 - saturate(uFlash);
@@ -43,20 +68,15 @@ float4 PS_CrimsonKnot(KnotPixelInput input) : COLOR0
     float flash = saturate(uFlash) * flashBand;
     rgb = lerp(rgb, alpha * float3(1.0, 0.80, 0.90), flash);
 
-    // Rare ambient flecks are dim; transition crackles are darker and briefly intensified.
-    float crackleTick = floor(uTime * 3.0);
-    float2 crackleCell = floor(input.UV * float2(43.0, 37.0));
-    float ambientCrackle = step(
-        0.999,
-        HashCell(crackleCell + float2(crackleTick * 5.0, crackleTick * 11.0))
-    ) * 0.16;
-    float transitionCrackle = step(
-        0.997,
-        HashCell(crackleCell + float2(crackleTick * 13.0 + 19.0, crackleTick * 3.0 + 7.0))
-    ) * saturate(uFlash) * 0.45;
-    float crackle = max(ambientCrackle, transitionCrackle);
-    rgb = lerp(rgb, alpha * float3(0.08, 0.025, 0.04), crackle);
-    return float4(rgb, alpha);
+    // Under-composite radial core haze behind the crisp flower, then overlay sparse sparks & arc.
+    float3 hazeRgb = uGlowColor * hazeAlpha;
+    float3 outRgb = rgb + hazeRgb * (1.0 - alpha);
+    float outAlpha = alpha + hazeAlpha * (1.0 - alpha);
+
+    float3 accentColor = lerp(uGlowColor, float3(1.0, 0.95, 1.0), 0.65);
+    outRgb += accentColor * sparkleAlpha + float3(1.0, 0.92, 0.98) * arcAlpha;
+    outAlpha = saturate(outAlpha + sparkleAlpha * 0.5 + arcAlpha * 0.7);
+    return float4(outRgb, outAlpha);
 }
 
 technique Technique1

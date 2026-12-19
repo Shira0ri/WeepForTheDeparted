@@ -8,7 +8,8 @@ internal static class CrimsonKnotVisualTuning
     internal const float BossScale = 1.2f;
     internal const int PrimaryFlashTicks = 12;
     internal const int StackPulseTicks = 10;
-    internal const float SpriteOpacity = 0.7f;
+    internal const float SpriteOpacity = 0.92f;
+    internal const float CoreHazeIntensity = 0.24f;
     internal const float AmbientGlow = 0.02f;
     internal const float PulseGlow = 0.08f;
     internal const float FlashGlow = 0.32f;

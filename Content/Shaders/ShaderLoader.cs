@@ -5,6 +5,7 @@ using ReLogic.Content;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.GlobalNPCs;
 
 namespace WeepForTheDeparted.Content.Shaders;
 
@@ -41,6 +42,8 @@ public sealed class ShaderLoader : ModSystem
     private static EffectParameter? knotGlow;
     private static EffectParameter? knotFlash;
     private static EffectParameter? knotAmbient;
+    private static EffectParameter? knotGlowColor;
+    private static EffectParameter? knotCoreHaze;
 
     private static Asset<Effect>? GetAsset(Slot slot, string relativePath)
     {
@@ -91,6 +94,8 @@ public sealed class ShaderLoader : ModSystem
         knotGlow = null;
         knotFlash = null;
         knotAmbient = null;
+        knotGlowColor = null;
+        knotCoreHaze = null;
     }
 
     public static Asset<Effect>? NihilityDomainShaderAsset =>
@@ -109,7 +114,12 @@ public sealed class ShaderLoader : ModSystem
     public static Effect? SheathFlashShader => Get(Slot.SheathFlash, "Content/Shaders/SheathFlash");
     public static Effect? CrimsonKnotShader => Get(Slot.CrimsonKnot, "Content/Shaders/CrimsonKnot");
 
-    public static void ConfigureCrimsonKnotShader(Effect effect, float pulse, float flash)
+    internal static void ConfigureCrimsonKnotShader(
+        Effect effect,
+        float pulse,
+        float flash,
+        KnotVisualMode mode
+    )
     {
         ArgumentNullException.ThrowIfNull(effect);
         if (!ReferenceEquals(cachedKnotEffect, effect))
@@ -119,12 +129,16 @@ public sealed class ShaderLoader : ModSystem
             knotGlow = effect.Parameters["uGlow"];
             knotFlash = effect.Parameters["uFlash"];
             knotAmbient = effect.Parameters["uAmbientGlow"];
+            knotGlowColor = effect.Parameters["uGlowColor"];
+            knotCoreHaze = effect.Parameters["uCoreHaze"];
         }
 
         knotTime?.SetValue(Main.GlobalTimeWrappedHourly);
         knotGlow?.SetValue(pulse * CrimsonKnotVisualTuning.PulseGlow);
         knotFlash?.SetValue(flash * CrimsonKnotVisualTuning.FlashGlow);
         knotAmbient?.SetValue(CrimsonKnotVisualTuning.AmbientGlow);
+        knotGlowColor?.SetValue(KnotVisualPolicy.GlowColor(mode).ToVector3());
+        knotCoreHaze?.SetValue(CrimsonKnotVisualTuning.CoreHazeIntensity);
     }
 
     public static Effect? BloodLotusShader =>

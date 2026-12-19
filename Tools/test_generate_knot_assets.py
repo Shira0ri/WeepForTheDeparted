@@ -19,7 +19,9 @@ class KnotGeneratorTests(unittest.TestCase):
         shader = shader_path.read_text(encoding="utf-8")
         self.assertIn("float alpha = texel.a * input.Color.a;", shader)
         self.assertIn("float3 rgb = texel.rgb * input.Color.rgb * input.Color.a;", shader)
-        self.assertIn("return float4(rgb, alpha);", shader)
+        self.assertIn("return float4(outRgb, outAlpha);", shader)
+        self.assertIn("float3 outRgb = rgb + hazeRgb * (1.0 - alpha);", shader)
+        self.assertIn("float outAlpha = alpha + hazeAlpha * (1.0 - alpha);", shader)
         texture_rgb = (0.4, 0.2, 0.1)
         vertex_alpha = 0.5
         output_rgb = tuple(channel * vertex_alpha for channel in texture_rgb)
@@ -27,12 +29,12 @@ class KnotGeneratorTests(unittest.TestCase):
         self.assertEqual(output_rgb, (0.2, 0.1, 0.05))
         self.assertEqual(output_alpha, 0.25)
 
-    def test_runtime_textures_are_approved_native_62px_outputs(self) -> None:
+    def test_runtime_textures_are_approved_native_128px_outputs(self) -> None:
         project_root = Path(__file__).resolve().parents[1]
         expected = {
-            "CrimsonKnotPurple.png": "59500bad6c5317a81684e53e56426a01a874a84530c794321b1d8159a5dd1c2a",
-            "CrimsonKnotRed.png": "0e23a33fe0a62f3fecddd472b2c7b9edc69de58492623911acb6709701e75c1e",
-            "CrimsonKnotPrimarySlash.png": "b77671c5990a7237fcf0e0509b65b2415b0d28090cdb254f4947bee9fb95956f",
+            "CrimsonKnotPurple.png": "bb26ec244f836d8d2c8aec7664df26bbf4d8a52cdc2003c605fad77943c86625",
+            "CrimsonKnotRed.png": "809e07f18b6fa80dbc4a420273d9a40e7487b3c5ee00553ffc876891b3e0e9df",
+            "CrimsonKnotPrimarySlash.png": "f90e1f754264b4269a9b7c18d68b71d49fd7323daafa6a648f9d47f9ae838656",
         }
         for name, digest in expected.items():
             path = project_root / "Content" / "Projectiles" / name
@@ -40,7 +42,7 @@ class KnotGeneratorTests(unittest.TestCase):
                 self.assertTrue(path.is_file())
                 self.assertEqual(hashlib.sha256(path.read_bytes()).hexdigest(), digest)
                 with Image.open(path) as texture:
-                    self.assertEqual(texture.size, (62, 62))
+                    self.assertEqual(texture.size, (128, 128))
                     self.assertEqual(texture.mode, "RGBA")
 
     def test_polar_warp_preserves_tiny_mask_shape_and_bounds(self) -> None:
@@ -106,7 +108,10 @@ class KnotGeneratorTests(unittest.TestCase):
         red = np.asarray(knot_assets.core_layer(source, "ult-red"))[2, 2]
         self.assertGreater(int(purple[:3].min()), 240)
         self.assertGreater(int(purple[3]), int(red[3]))
-        self.assertLess(int(red[0]), int(purple[0]))
+        self.assertLess(int(red[:3].min()), int(purple[:3].min()))
+        self.assertGreater(int(red[0]), 250)
+        self.assertGreater(int(red[1]), 210)
+        self.assertGreater(int(red[3]), 50)
 
     def test_destination_cut_zeros_resampled_flower_on_cut_pixels(self) -> None:
         rgba = np.zeros((4, 4, 4), dtype=np.uint8)
