@@ -45,6 +45,7 @@ public static partial class HeadlessTests
             NihilityDomainSystem.RunActiveDomainAdmissionTests
         );
         Run(nameof(WeepCueRouter.RunAuthoredCueTests), WeepCueRouter.RunAuthoredCueTests);
+        Run(nameof(KnotVisualPolicyTests.Run), KnotVisualPolicyTests.Run);
         Run(nameof(NihilityAfterimageRenderer.RunRimTests), NihilityAfterimageRenderer.RunRimTests);
         Run(
             nameof(CasterProjectile.RunCasterContractTests),

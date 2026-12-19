@@ -9,14 +9,34 @@ using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Buffs;
+using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
 public partial class CrimsonKnotGlobalNpc : GlobalNPC
 {
+    internal bool KnotVisualInitialized;
+    internal ulong KnotVisualLastTick;
+    internal int KnotVisualStacks;
+    internal int KnotPrimaryFlashTimer;
+    internal int KnotStackPulseTimer;
+    internal KnotVisualMode KnotVisualState;
+
+    internal void ResetKnotVisualState()
+    {
+        KnotVisualInitialized = false;
+        KnotVisualLastTick = 0;
+        KnotVisualStacks = 0;
+        KnotPrimaryFlashTimer = 0;
+        KnotStackPulseTimer = 0;
+        KnotVisualState = KnotVisualMode.Purple;
+    }
+
     public static void DrawAllKnots(SpriteBatch spriteBatch, Vector2 screenPos)
     {
         ArgumentNullException.ThrowIfNull(spriteBatch);
@@ -39,13 +59,16 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 Main.screenHeight + 200
             );
             int crucibleDebuffType = ModContent.BuffType<ShadowCrucibleDebuff>();
+            NPC? primaryAnchor = ResolvePresentedPrimaryAnchor(out bool presentedUltimate);
             for (int i = 0; i < Main.maxNPCs; i++)
                 DrawIndicatorsForAnchor(
                     Main.npc[i],
                     spriteBatch,
                     screenPos,
                     screenRect,
-                    crucibleDebuffType
+                    crucibleDebuffType,
+                    presentedUltimate,
+                    primaryAnchor
                 );
         }
         finally
@@ -75,7 +98,9 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         SpriteBatch spriteBatch,
         Vector2 screenPos,
         Rectangle screenRect,
-        int crucibleDebuffType
+        int crucibleDebuffType,
+        bool presentedUltimate,
+        NPC? primaryAnchor
     )
     {
         if (!npc.active)
@@ -94,6 +119,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         bool hasWithered =
             knotData.WitheredRiverVisualFade > 0.02f || HasWitheredRiverDebuff(anchor);
         bool hasKnot = knotData.CrimsonKnotStacks > 0;
+        if (!hasKnot)
+            knotData.ResetKnotVisualState();
         if (!hasMarionette && !hasCrucible && !hasWithered && !hasKnot)
             return;
 
@@ -117,7 +144,13 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (hasCrucible)
             DrawCrucibleBrandIndicator(drawTarget, spriteBatch, screenPos, knotData);
         if (hasKnot)
-            DrawKnotDirect(drawTarget, spriteBatch, screenPos);
+            DrawKnotDirect(
+                drawTarget,
+                spriteBatch,
+                screenPos,
+                presentedUltimate,
+                primaryAnchor != null && primaryAnchor.whoAmI == anchor.whoAmI
+            );
     }
 
     private static NPC ResolveIndicatorDrawTarget(
@@ -134,42 +167,136 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         return anchor;
     }
 
+    private static NPC? ResolvePresentedPrimaryAnchor(out bool presentedUltimate)
+    {
+        presentedUltimate = false;
+        if (Main.dedServ || Main.LocalPlayer is not { active: true })
+            return null;
+
+        int casterSlot = DomainNet.SelectedCaster;
+        if ((uint)casterSlot >= Main.maxPlayers)
+            casterSlot = Main.myPlayer;
+        if ((uint)casterSlot >= Main.maxPlayers)
+            return null;
+
+        Player caster = Main.player[casterSlot];
+        if (caster is not { active: true, dead: false } || !DomainNet.CanPresent(caster))
+            return null;
+
+        NaughtPlayer naught = caster.GetModPlayer<NaughtPlayer>();
+        if (!naught.IsUltVisualActive)
+            return null;
+
+        SlashedDreamUltimate? ultimate = naught.FindActiveUltimate();
+        if (ultimate == null)
+            return null;
+
+        presentedUltimate = true;
+        NPC? primary = ultimate.FindPrimaryTarget();
+        return primary == null ? null : ResolveKnotAnchor(primary);
+    }
+
     public static void DrawKnotDirect(NPC npc, SpriteBatch spriteBatch, Vector2 screenPos)
     {
+        NPC? primaryAnchor = ResolvePresentedPrimaryAnchor(out bool presentedUltimate);
+        NPC? anchor = ResolveKnotAnchor(npc);
+        DrawKnotDirect(
+            npc,
+            spriteBatch,
+            screenPos,
+            presentedUltimate,
+            primaryAnchor != null && anchor != null && primaryAnchor.whoAmI == anchor.whoAmI
+        );
+    }
+
+    private static void DrawKnotDirect(
+        NPC npc,
+        SpriteBatch spriteBatch,
+        Vector2 screenPos,
+        bool presentedUltimate,
+        bool isPresentedPrimary
+    )
+    {
         ArgumentNullException.ThrowIfNull(spriteBatch);
-        if (npc == null || !npc.active)
+        if (Main.dedServ || npc == null || !npc.active)
             return;
 
         NPC? anchor = ResolveKnotAnchor(npc);
         if (anchor == null || !anchor.active)
             return;
 
-        var knotData = anchor.GetGlobalNPC<CrimsonKnotGlobalNpc>();
-        if (knotData == null || knotData.CrimsonKnotStacks <= 0)
+        CrimsonKnotGlobalNpc knotData = anchor.GetGlobalNPC<CrimsonKnotGlobalNpc>();
+        if (knotData.CrimsonKnotStacks <= 0)
+        {
+            knotData.ResetKnotVisualState();
             return;
+        }
 
-        int stacks = knotData.CrimsonKnotStacks;
-        string texturePath =
-            stacks >= 6
-                ? "WeepForTheDeparted/Content/Projectiles/CrimsonKnotRed"
-                : "WeepForTheDeparted/Content/Projectiles/CrimsonKnotPurple";
+        KnotVisualMode mode = KnotVisualPolicy.ResolveMode(presentedUltimate, isPresentedPrimary);
+        TrackKnotVisualFeedback(knotData, mode, knotData.CrimsonKnotStacks, presentedUltimate);
+        string texturePath = KnotVisualPolicy.GetTexturePath(mode);
         Texture2D knotTex = ModContent
             .Request<Texture2D>(texturePath, AssetRequestMode.ImmediateLoad)
             .Value;
-        if (knotTex == null)
+        Vector2 drawPos = ComputeKnotDrawPosition(npc, screenPos, out bool isBoss);
+        float scale = ComputeKnotDrawScale(knotTex, isBoss);
+        float pulse = KnotVisualPolicy.Pulse(
+            knotData.KnotStackPulseTimer,
+            CrimsonKnotVisualTuning.StackPulseTicks
+        );
+        float flash = KnotVisualPolicy.Pulse(
+            knotData.KnotPrimaryFlashTimer,
+            CrimsonKnotVisualTuning.PrimaryFlashTicks
+        );
+        DrawKnotSprite(spriteBatch, knotTex, drawPos, scale, pulse, flash);
+        DrawKnotStackCount(spriteBatch, drawPos, knotData.CrimsonKnotStacks, mode, pulse);
+    }
+
+    private static void TrackKnotVisualFeedback(
+        CrimsonKnotGlobalNpc knotData,
+        KnotVisualMode mode,
+        int stacks,
+        bool presentedUltimate
+    )
+    {
+        ulong now = Main.GameUpdateCount;
+        if (knotData.KnotVisualInitialized && knotData.KnotVisualLastTick == now)
             return;
 
-        Vector2 drawPos = ComputeKnotDrawPosition(npc, screenPos, out bool isBoss);
-        float scale = ComputeKnotDrawScale(knotTex, knotData.PopTimer, isBoss);
-        DrawKnotSprite(spriteBatch, knotTex, drawPos, scale);
-        DrawKnotStackCount(spriteBatch, drawPos, stacks);
+        int elapsed = (int)Math.Min(now - knotData.KnotVisualLastTick, int.MaxValue);
+        knotData.KnotVisualLastTick = now;
+        if (!knotData.KnotVisualInitialized)
+        {
+            knotData.KnotVisualInitialized = true;
+            knotData.KnotVisualState = mode;
+            knotData.KnotVisualStacks = stacks;
+            return;
+        }
+
+        knotData.KnotPrimaryFlashTimer = KnotVisualPolicy.AdvancePrimaryFlash(
+            knotData.KnotPrimaryFlashTimer,
+            elapsed,
+            presentedUltimate
+        );
+        knotData.KnotStackPulseTimer = Math.Max(0, knotData.KnotStackPulseTimer - elapsed);
+        if (
+            KnotVisualPolicy.ShouldFlashPrimaryTransition(
+                knotData.KnotVisualState,
+                mode,
+                presentedUltimate
+            )
+        )
+            knotData.KnotPrimaryFlashTimer = CrimsonKnotVisualTuning.PrimaryFlashTicks;
+        if (knotData.KnotVisualStacks != stacks)
+            knotData.KnotStackPulseTimer = CrimsonKnotVisualTuning.StackPulseTicks;
+        knotData.KnotVisualState = mode;
+        knotData.KnotVisualStacks = stacks;
     }
 
     private static Vector2 ComputeKnotDrawPosition(NPC npc, Vector2 screenPos, out bool isBoss)
     {
-        float floatOffset = (float)Math.Sin((Main.GameUpdateCount + npc.whoAmI * 17) * 0.06f) * 4f;
         float halfHeight = Math.Min(npc.height * 0.5f, 90f);
-        Vector2 drawPos = npc.Center - new Vector2(0f, halfHeight + 36f + floatOffset) - screenPos;
+        Vector2 drawPos = npc.Center - new Vector2(0f, halfHeight + 36f) - screenPos;
         isBoss = npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || npc.realLife >= 0;
         if (isBoss)
         {
@@ -179,30 +306,24 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         return drawPos;
     }
 
-    private static float ComputeKnotDrawScale(Texture2D knotTex, int popTimer, bool isBoss)
+    private static float ComputeKnotDrawScale(Texture2D knotTex, bool isBoss)
     {
-        float popScale = 1f;
-        if (popTimer > 0)
-            popScale += (float)Math.Sin((popTimer / (float)MaxPopTimer) * MathHelper.Pi) * 0.35f;
-        float scale = (62f / knotTex.Width) * popScale;
-        return isBoss ? scale * 1.2f : scale;
+        float scale = CrimsonKnotVisualTuning.DisplaySize / knotTex.Width;
+        return isBoss ? scale * CrimsonKnotVisualTuning.BossScale : scale;
     }
 
     private static void DrawKnotSprite(
         SpriteBatch spriteBatch,
         Texture2D knotTex,
         Vector2 drawPos,
-        float scale
+        float scale,
+        float pulse,
+        float flash
     )
     {
         Effect? knotShader = ShaderLoader.CrimsonKnotShader;
         if (knotShader != null)
-        {
-            knotShader.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-            knotShader.Parameters["uTexSize"]?.SetValue(new Vector2(knotTex.Width, knotTex.Height));
-            knotShader.Parameters["uEdgeSharpness"]?.SetValue(0.40f);
-            knotShader.Parameters["uSheenIntensity"]?.SetValue(0.20f);
-        }
+            ShaderLoader.ConfigureCrimsonKnotShader(knotShader, pulse, flash);
 
         using (
             WeepSpriteBatchScope.Begin(
@@ -228,24 +349,34 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         }
     }
 
-    private static void DrawKnotStackCount(SpriteBatch spriteBatch, Vector2 drawPos, int stacks)
+    private static void DrawKnotStackCount(
+        SpriteBatch spriteBatch,
+        Vector2 drawPos,
+        int stacks,
+        KnotVisualMode mode,
+        float pulse
+    )
     {
         DynamicSpriteFont font = FontAssets.MouseText.Value;
         if (font == null)
             return;
 
         string stackStr = stacks.ToString(CultureInfo.InvariantCulture);
-        Vector2 textDrawPos = drawPos + new Vector2(25f, 22f) - font.MeasureString(stackStr) * 0.5f;
-        float progress = MathHelper.Clamp((stacks - 1f) / 8f, 0f, 1f);
-        var numberColor = Color.Lerp(new Color(200, 115, 255), new Color(255, 30, 45), progress);
+        Vector2 textDrawPos =
+            drawPos
+            + CrimsonKnotVisualTuning.StackCountOffset
+            - font.MeasureString(stackStr) * 0.5f;
+        Color glowColor =
+            KnotVisualPolicy.GlowColor(mode)
+            * MathHelper.Clamp(CrimsonKnotVisualTuning.StackGlowBaseAlpha + pulse, 0f, 1f);
         Utils.DrawBorderStringFourWay(
             spriteBatch,
             font,
             stackStr,
             textDrawPos.X,
             textDrawPos.Y,
-            numberColor,
-            Color.Black,
+            Color.White,
+            glowColor,
             Vector2.Zero,
             1.0f
         );

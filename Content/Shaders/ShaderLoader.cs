@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common;
 
 namespace WeepForTheDeparted.Content.Shaders;
 
@@ -35,6 +36,11 @@ public sealed class ShaderLoader : ModSystem
 
     private static readonly Asset<Effect>?[] slots = new Asset<Effect>?[(int)Slot.Count];
     private static readonly bool[] attempted = new bool[(int)Slot.Count];
+    private static Effect? cachedKnotEffect;
+    private static EffectParameter? knotTime;
+    private static EffectParameter? knotGlow;
+    private static EffectParameter? knotFlash;
+    private static EffectParameter? knotAmbient;
 
     private static Asset<Effect>? GetAsset(Slot slot, string relativePath)
     {
@@ -75,6 +81,16 @@ public sealed class ShaderLoader : ModSystem
     {
         Array.Clear(slots);
         Array.Clear(attempted);
+        ResetCrimsonKnotBindings();
+    }
+
+    private static void ResetCrimsonKnotBindings()
+    {
+        cachedKnotEffect = null;
+        knotTime = null;
+        knotGlow = null;
+        knotFlash = null;
+        knotAmbient = null;
     }
 
     public static Asset<Effect>? NihilityDomainShaderAsset =>
@@ -92,6 +108,25 @@ public sealed class ShaderLoader : ModSystem
     public static Effect? FlowerBloomShader => Get(Slot.FlowerBloom, "Content/Shaders/FlowerBloom");
     public static Effect? SheathFlashShader => Get(Slot.SheathFlash, "Content/Shaders/SheathFlash");
     public static Effect? CrimsonKnotShader => Get(Slot.CrimsonKnot, "Content/Shaders/CrimsonKnot");
+
+    public static void ConfigureCrimsonKnotShader(Effect effect, float pulse, float flash)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        if (!ReferenceEquals(cachedKnotEffect, effect))
+        {
+            cachedKnotEffect = effect;
+            knotTime = effect.Parameters["uTime"];
+            knotGlow = effect.Parameters["uGlow"];
+            knotFlash = effect.Parameters["uFlash"];
+            knotAmbient = effect.Parameters["uAmbientGlow"];
+        }
+
+        knotTime?.SetValue(Main.GlobalTimeWrappedHourly);
+        knotGlow?.SetValue(pulse * CrimsonKnotVisualTuning.PulseGlow);
+        knotFlash?.SetValue(flash * CrimsonKnotVisualTuning.FlashGlow);
+        knotAmbient?.SetValue(CrimsonKnotVisualTuning.AmbientGlow);
+    }
+
     public static Effect? BloodLotusShader =>
         Get(Slot.BloodLotus, "Content/Shaders/BloodLotusShockwave");
     public static Effect? BloodBlossomNeedleShader =>

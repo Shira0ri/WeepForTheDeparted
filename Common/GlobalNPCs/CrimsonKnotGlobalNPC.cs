@@ -45,6 +45,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     {
         if (WeepNet.Authority)
             SpawnGeneration = ++nextGeneration;
+        ResetKnotVisualState();
     }
 
     internal void MarkNetChanges(NPC npc)
@@ -128,6 +129,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             PopTimer = MaxPopTimer;
         if (fallback > WitheredRiverFallbackTimer + 1)
             WitheredRiverApplyFlash = 1f;
+        if (SpawnGeneration != generation)
+            ResetKnotVisualState();
         SpawnGeneration = generation;
         netRevision = revision;
         CrimsonKnotStacks = stacks;

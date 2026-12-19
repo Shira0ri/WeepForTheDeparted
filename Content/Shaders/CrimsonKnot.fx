@@ -1,45 +1,62 @@
 sampler2D uImage0 : register(s0);
 
 float uTime;
-float2 uTexSize;      // e.g. (256, 256)
-float uEdgeSharpness; // e.g. 0.45 (0.0 to 1.0)
-float uSheenIntensity;// e.g. 0.25 (subtle living luster)
+float uGlow;
+float uFlash;
+float uAmbientGlow;
 
-float4 PS_CrimsonKnot(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
+float HashCell(float2 cell)
 {
-    float4 baseCol = tex2D(uImage0, coords);
-    
-    // Quick early out on fully transparent pixels
-    if (baseCol.a <= 0.002)
-        return float4(0, 0, 0, 0);
+    return frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
+}
 
-    // 1. High-Precision Unsharp Mask (Adaptive Edge Clarification)
-    // Eliminates minification softness from bilinear sampling without causing pixelation
-    float2 d = (1.0 / uTexSize) * 0.65;
-    float4 s0 = tex2D(uImage0, coords + float2(-d.x, -d.y));
-    float4 s1 = tex2D(uImage0, coords + float2( d.x, -d.y));
-    float4 s2 = tex2D(uImage0, coords + float2(-d.x,  d.y));
-    float4 s3 = tex2D(uImage0, coords + float2( d.x,  d.y));
-    float4 avg = (s0 + s1 + s2 + s3) * 0.25;
+struct KnotPixelInput
+{
+    float4 Color : COLOR0;
+    float2 UV : TEXCOORD0;
+};
 
-    // Contrast boost on edges
-    float4 sharpCol = baseCol + (baseCol - avg) * uEdgeSharpness;
-    sharpCol = saturate(sharpCol);
+float4 PS_CrimsonKnot(KnotPixelInput input) : COLOR0
+{
+    float4 texel = tex2D(uImage0, input.UV);
+    float alpha = texel.a * input.Color.a;
+    if (alpha <= 0.002)
+        return float4(0.0, 0.0, 0.0, 0.0);
 
-    // 2. Subtle Living Luster / Ethereal Pulse
-    // A faint sweeping diagonal gleam across the petals
-    float sheenPhase = coords.x * 1.5 + coords.y * 1.0 - uTime * 1.8;
-    float sheen = pow(saturate(sin(sheenPhase) * 0.5 + 0.5), 12.0) * uSheenIntensity;
-    
-    // Only apply sheen to non-shadow areas (where color is vibrant)
-    float luma = dot(baseCol.rgb, float3(0.299, 0.587, 0.114));
-    sharpCol.rgb += float3(sheen, sheen * 0.85, sheen * 0.95) * saturate(luma * 1.8);
+    // tML premultiplies decoded PNG RGB before upload; apply vertex alpha only once.
+    float3 rgb = texel.rgb * input.Color.rgb * input.Color.a;
+    float ambient = 1.0 + sin(uTime * 2.0) * uAmbientGlow;
+    float pulse = saturate(uGlow);
+    rgb *= ambient + pulse;
 
-    // 3. Blend with incoming vertex color (tint/alpha)
-    float4 finalCol = sharpCol * sampleColor;
+    // Hash discrete UV cells through a full fractional cycle; ticks decorrelate successive motes.
+    float sparkleTick = floor(uTime * 0.8);
+    float2 sparkleCell = floor(input.UV * float2(58.0, 71.0));
+    float sparkle = step(0.998, HashCell(sparkleCell + float2(sparkleTick * 7.0, sparkleTick * 13.0)));
+    rgb += sparkle * alpha * float3(0.12, 0.08, 0.10);
 
-    // Return pre-multiplied alpha for perfect blending
-    return float4(finalCol.rgb * finalCol.a, finalCol.a);
+    // Sweep a narrow diagonal white-pink band across UV space as the transition timer decays.
+    float flashPhase = 1.0 - saturate(uFlash);
+    float bandCenter = flashPhase * 2.4 - 0.2;
+    float bandDistance = abs(input.UV.x + input.UV.y - bandCenter);
+    float flashBand = 1.0 - smoothstep(0.0, 0.085, bandDistance);
+    float flash = saturate(uFlash) * flashBand;
+    rgb = lerp(rgb, alpha * float3(1.0, 0.80, 0.90), flash);
+
+    // Rare ambient flecks are dim; transition crackles are darker and briefly intensified.
+    float crackleTick = floor(uTime * 3.0);
+    float2 crackleCell = floor(input.UV * float2(43.0, 37.0));
+    float ambientCrackle = step(
+        0.999,
+        HashCell(crackleCell + float2(crackleTick * 5.0, crackleTick * 11.0))
+    ) * 0.16;
+    float transitionCrackle = step(
+        0.997,
+        HashCell(crackleCell + float2(crackleTick * 13.0 + 19.0, crackleTick * 3.0 + 7.0))
+    ) * saturate(uFlash) * 0.45;
+    float crackle = max(ambientCrackle, transitionCrackle);
+    rgb = lerp(rgb, alpha * float3(0.08, 0.025, 0.04), crackle);
+    return float4(rgb, alpha);
 }
 
 technique Technique1
