@@ -33,7 +33,7 @@ class KnotGeneratorTests(unittest.TestCase):
     def test_runtime_textures_are_approved_native_128px_outputs(self) -> None:
         project_root = Path(__file__).resolve().parents[1]
         expected = {
-            "CrimsonKnotPurple.png": "493cef0020005b1a461e1ada2d62e25349f6e9bbbd693520f2408ccc083db6f4",
+            "CrimsonKnotPurple.png": "ed2e0c67b14034cd17f7fb578e28b77c263f93f4f8a04e99ba45645fd1f03f50",
             "CrimsonKnotRed.png": "361a44acef6c0bafd7b14d0af1a6eace05c20554ffc43f17dff0dec9da4e7406",
             "CrimsonKnotPrimarySlash.png": "506c033afdcca4affe79ac5d6242ffce99e74d7259dd6223500523867f5fd5e3",
         }

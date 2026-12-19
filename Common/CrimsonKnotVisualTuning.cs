@@ -13,8 +13,8 @@ internal static class CrimsonKnotVisualTuning
     internal const float AmbientGlow = 0.02f;
     internal const float PulseGlow = 0.08f;
     internal const float FlashGlow = 0.32f;
-    internal const int PurpleGlowRed = 185;
-    internal const int PurpleGlowGreen = 92;
+    internal const int PurpleGlowRed = 172;
+    internal const int PurpleGlowGreen = 64;
     internal const int PurpleGlowBlue = 255;
     internal const int RedGlowRed = 235;
     internal const int RedGlowGreen = 20;
