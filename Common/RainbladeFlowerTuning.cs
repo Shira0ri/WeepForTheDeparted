@@ -16,17 +16,15 @@ internal static class RainbladeFlowerTuning
     internal const float PetalDriftSpeed = 9f;
     internal const float CoreRadiusScale = 0.075f;
     internal const float PetalReleaseCurl = 0.08f;
-    internal const float PetalWidthScale = 0.15f;
-    internal const float PetalAsymmetryBase = 0.78f;
-    internal const float PetalAsymmetryTaper = 0.12f;
+    internal const float PetalWidthScale = 0.25f;
+    internal const float PetalTextureLength = 240f;
+    internal const float PetalTextureHalfWidth = 56.5f;
+    internal const float PetalTextureRootX = 8f;
+    internal const float PetalTextureRootY = 64f;
+    internal const float PetalTextureTipOffset = -10f;
     internal const float PetalLengthShrink = 0.18f;
     internal const float PetalWidthShrink = 0.24f;
-    internal const int PetalCurveSegments = 12;
     internal const float PetalHoldExtension = 0.04f;
-    internal const float PetalFillWidthScale = 0.9f;
-    internal const float PetalBridgeOverlap = 1.25f;
-    internal const float PetalRimWidthScale = 0.012f;
-    internal const float PetalSpineWidthScale = 0.018f;
     internal const float CoreRevealSeconds = 0.025f;
     internal const float CoreHaloScale = 1.45f;
     internal const float CoreDiamondScale = 1.3f;
@@ -37,14 +35,8 @@ internal static class RainbladeFlowerTuning
     internal const float CoreInnerWidthScale = 0.035f;
     internal const float CoreGlowRadiusScale = 0.42f;
     internal const float CoreGlowRise = 1.8f;
-    internal const float PetalRimRevealDelay = 0.15f;
-    internal const float PetalRimRevealWindow = 0.85f;
-    internal const float MinPetalStrokeWidth = 2f;
-    internal const float MinRimWidth = 1.2f;
     internal const float MinCoreStrokeWidth = 1.4f;
     internal const float MinCoreInnerWidth = 1f;
-    internal const float MinPetalBridgeWidth = 2f;
-    internal const float MinPetalSpineWidth = 1f;
     internal const int CoreHaloSegments = 20;
     internal const int CoreSoftLayers = 6;
     internal const float CoreSoftLayerOpacity = 0.18f;
@@ -65,9 +57,6 @@ internal static class RainbladeFlowerTuning
         MathHelper.ToRadians(90f),
         MathHelper.ToRadians(160f),
     };
-    internal static readonly Color PetalFill = new(96, 4, 24, 205);
-    internal static readonly Color PetalRim = new(255, 205, 220);
-    internal static readonly Color PetalSpine = new(210, 30, 66);
     internal static readonly Color CoreHalo = new(95, 6, 23, 120);
     internal static readonly Color CoreEdge = new(255, 220, 231);
     internal static readonly Color CoreInner = new(255, 115, 152);

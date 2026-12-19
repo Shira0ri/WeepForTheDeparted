@@ -3,6 +3,7 @@ using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -91,111 +92,29 @@ public sealed partial class RainbladeFlowerSystem
         float curl
     )
     {
-        Vector2 side = new(-axis.Y, axis.X);
-        Vector2 tip = origin + axis * length;
-        float rimReveal = MathHelper.Clamp(
-            (reveal - RainbladeFlowerTuning.PetalRimRevealDelay)
-                / RainbladeFlowerTuning.PetalRimRevealWindow,
-            0f,
-            1f
-        );
-        for (int step = 0; step < RainbladeFlowerTuning.PetalCurveSegments; step++)
-        {
-            float t0 = step / (float)RainbladeFlowerTuning.PetalCurveSegments;
-            float t1 = (step + 1) / (float)RainbladeFlowerTuning.PetalCurveSegments;
-            DrawPetalSegment(
-                batch,
-                origin,
-                axis,
-                side,
-                length,
-                halfWidth,
-                t0,
-                t1,
-                curl,
-                reveal,
-                rimReveal,
-                alpha
-            );
-        }
-        Weep2DPrimitives.DrawLine(
-            batch,
+        Texture2D texture = ModContent
+            .Request<Texture2D>("WeepForTheDeparted/Assets/Textures/RainbladePetal")
+            .Value;
+        float scaleY = halfWidth / RainbladeFlowerTuning.PetalTextureHalfWidth;
+        float scaleX = length / RainbladeFlowerTuning.PetalTextureLength;
+        float tipY = RainbladeFlowerTuning.PetalTextureTipOffset * scaleY;
+        float correction = length / MathF.Sqrt(length * length + tipY * tipY);
+        Vector2 scale = new(scaleX * correction, scaleY * correction);
+        float rotation = axis.ToRotation() + curl;
+        batch.Draw(
+            texture,
             origin,
-            tip,
-            RainbladeFlowerTuning.PetalSpine * (reveal * alpha),
-            Math.Max(
-                RainbladeFlowerTuning.MinPetalSpineWidth,
-                halfWidth * RainbladeFlowerTuning.PetalSpineWidthScale
-            )
+            null,
+            Color.White * (reveal * alpha),
+            rotation,
+            new Vector2(
+                RainbladeFlowerTuning.PetalTextureRootX,
+                RainbladeFlowerTuning.PetalTextureRootY
+            ),
+            scale,
+            SpriteEffects.None,
+            0f
         );
-    }
-
-    private static void DrawPetalSegment(
-        SpriteBatch batch,
-        Vector2 origin,
-        Vector2 axis,
-        Vector2 side,
-        float length,
-        float halfWidth,
-        float t0,
-        float t1,
-        float curl,
-        float reveal,
-        float rimReveal,
-        float alpha
-    )
-    {
-        Vector2 a0 = PetalEdge(origin, axis, side, length, halfWidth, t0, curl, -1f);
-        Vector2 a1 = PetalEdge(origin, axis, side, length, halfWidth, t1, curl, -1f);
-        Vector2 b0 = PetalEdge(origin, axis, side, length, halfWidth, t0, curl, 1f);
-        Vector2 b1 = PetalEdge(origin, axis, side, length, halfWidth, t1, curl, 1f);
-        Color fill = RainbladeFlowerTuning.PetalFill * (reveal * alpha);
-        float fillWidth = Math.Max(
-            RainbladeFlowerTuning.MinPetalStrokeWidth,
-            halfWidth * RainbladeFlowerTuning.PetalFillWidthScale
-        );
-        Weep2DPrimitives.DrawLine(
-            batch,
-            a0,
-            b0,
-            fill,
-            Math.Max(
-                RainbladeFlowerTuning.MinPetalBridgeWidth,
-                length
-                    / RainbladeFlowerTuning.PetalCurveSegments
-                    * RainbladeFlowerTuning.PetalBridgeOverlap
-            )
-        );
-        Weep2DPrimitives.DrawLine(batch, a0, a1, fill, fillWidth);
-        Weep2DPrimitives.DrawLine(batch, b0, b1, fill, fillWidth);
-        Color rim = RainbladeFlowerTuning.PetalRim * (rimReveal * alpha);
-        float rimWidth = Math.Max(
-            RainbladeFlowerTuning.MinRimWidth,
-            halfWidth * RainbladeFlowerTuning.PetalRimWidthScale
-        );
-        Weep2DPrimitives.DrawLine(batch, a0, a1, rim, rimWidth);
-        Weep2DPrimitives.DrawLine(batch, b0, b1, rim, rimWidth);
-    }
-
-    private static Vector2 PetalEdge(
-        Vector2 origin,
-        Vector2 axis,
-        Vector2 side,
-        float length,
-        float halfWidth,
-        float t,
-        float curl,
-        float sideSign
-    )
-    {
-        float widthAsymmetry =
-            sideSign < 0f
-                ? RainbladeFlowerTuning.PetalAsymmetryBase
-                    + (1f - t) * RainbladeFlowerTuning.PetalAsymmetryTaper
-                : 1f;
-        float width = MathF.Sin(MathHelper.Pi * t) * halfWidth * widthAsymmetry;
-        float bow = curl * t * t * length;
-        return origin + axis * (t * length) + side * (bow + width * sideSign);
     }
 
     private static void DrawCore(SpriteBatch batch, Vector2 center, Flower flower)

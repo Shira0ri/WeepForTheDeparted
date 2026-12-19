@@ -58,5 +58,7 @@ Tools/*
 !Tools/naught_balance_validation.py
 !Tools/test_naught_balance_validation.py
 !Tools/test_naught_simulator_contracts.py
+!Tools/generate_rainblade_petal.py
+!Tools/test_rainblade_petal.py
 !Tools/BALANCE_SIMULATOR.md
 Directory.Build.targets
