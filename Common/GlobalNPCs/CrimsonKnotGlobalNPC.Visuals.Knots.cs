@@ -339,7 +339,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 knotTex,
                 drawPos,
                 null,
-                Color.White,
+                Color.White * CrimsonKnotVisualTuning.SpriteOpacity,
                 0f,
                 knotTex.Size() * 0.5f,
                 scale,
