@@ -5,6 +5,8 @@ float2 uResolution;
 float2 uCenter;
 float uHorizonY;
 float uOpacity;
+float4 uSplitLine;
+float2 uSplitParams;
 float2 uRippleCenter;
 float uRippleRadius;
 float uRippleActive;
@@ -33,6 +35,25 @@ float3 uWaterUndulation;
 float4 uWaterRipple;
 // 0 = full background/over-tiles pass; >0 = foreground water pass over tiles below horizonY.
 float uForegroundWaterAlpha;
+
+// The line is in projected screen space; distances are measured in screen-height units.
+// A piecewise-linear fault offsets each lip without temporal shimmer.
+float2 DomainSplit(float2 uv, float2 resolution)
+{
+    float2 delta = uv - uSplitLine.xy;
+    delta.x *= resolution.x / resolution.y;
+    float2 dir = uSplitLine.zw;
+    float along = dot(delta, dir);
+    float distance = abs(dot(delta, float2(-dir.y, dir.x)));
+    float tooth = abs(frac(along * 17.0 + 0.23) * 2.0 - 1.0);
+    float fine = abs(frac(along * 43.0 + 0.71) * 2.0 - 1.0);
+    float width = uSplitParams.x * (0.70 + 0.22 * tooth + 0.08 * fine);
+    float pixel = 1.0 / resolution.y;
+    float outside = smoothstep(width - pixel, width + pixel, distance);
+    float active = uSplitParams.y * step(pixel, width);
+    float rim = (1.0 - smoothstep(pixel, pixel * 3.0, abs(distance - width))) * active;
+    return float2(lerp(1.0, outside, active), rim);
+}
 
 // Polynomial smooth-min for seamless concave shoulder fillets on the Omega-arch.
 float SMin(float a, float b, float k)
@@ -154,6 +175,7 @@ float4 RaymarchSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
         audienceDelta.x *= aspect;
         finalAlpha *= 1.0 - smoothstep(uAudienceRadius - 2.0 / uResolution.y, uAudienceRadius, length(audienceDelta));
     }
+    finalAlpha *= DomainSplit(coords, uResolution).x;
     return float4(finalColor * finalAlpha, finalAlpha);
 }
 
@@ -214,6 +236,7 @@ float4 AccentsSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : CO
     }
 
     float3 col = HdrToDisplay(hdr) * mask + float3(1.0, 0.94, 0.98) * (shockwave * uOpacity);
+    col *= DomainSplit(coords, uResolution).x;
     float alpha = saturate(max(max(col.r, col.g), col.b));
     return float4(col, alpha);
 }
@@ -453,6 +476,7 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         }
     }
 
+    finalAlpha *= DomainSplit(coords, uResolution).x;
     return float4(finalColor * finalAlpha, finalAlpha);
 }
 
@@ -477,7 +501,7 @@ float4 ForegroundWaterPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0)
     float4 water = ray * waterWeight;
     float3 seamColor = HdrToDisplay(float3(1.0, 0.91, 0.92)) * seamAlpha;
     return float4(water.rgb * (1.0 - seamAlpha) + seamColor,
-                  water.a * (1.0 - seamAlpha) + seamAlpha);
+                  water.a * (1.0 - seamAlpha) + seamAlpha) * DomainSplit(coords, uResolution).x;
 }
 
 technique ForegroundWaterTech

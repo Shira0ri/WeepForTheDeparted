@@ -36,6 +36,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     private static int age;
     private static int stale;
     private static float progress;
+    private static float seamAngle;
     internal static Vector2 HeldDomainOrigin { get; private set; }
     internal static Vector2 HeldWaveOrigin { get; private set; }
     internal static float HeldDomainRadius { get; private set; }
@@ -53,14 +54,26 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     internal static bool SoftenFlashes(WeepClientConfig? config) =>
         config?.SoftenScreenBreakFlashes ?? false;
 
-    internal static void BeginFracture(int owner, Vector2 focal, ushort target, uint generation)
+    internal static void BeginFracture(
+        int owner,
+        Vector2 focal,
+        ushort target,
+        uint generation,
+        float angle = 0f
+    )
     {
         if (!CanPresent(owner) || IsClassicSheathEnabled())
             return;
-        Start(owner, focal, target, generation);
+        Start(owner, focal, target, generation, angle);
     }
 
-    internal static void Start(int owner, Vector2 focal, ushort target, uint generation)
+    internal static void Start(
+        int owner,
+        Vector2 focal,
+        ushort target,
+        uint generation,
+        float angle = 0f
+    )
     {
         ClearAll();
         activeOwner = owner;
@@ -71,6 +84,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         HeldAudienceRadius = NihilityDomainSystem.ActiveAudienceMaxRadius;
         HeldPartialDomain = NihilityDomainSystem.IsPartialDomain;
         focalWorld = focal;
+        seamAngle = float.IsFinite(angle) ? angle : 0f;
         targetIndex = target;
         targetGeneration = generation;
         trackTarget = target < Main.maxNPCs;
@@ -137,6 +151,27 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         );
 
     internal static bool HasAnyDrawable() => activeOwner >= 0 && !Main.dedServ && !Main.gameMenu;
+
+    internal static (Vector4 Line, Vector2 Params) GetDomainSplit(Vector2 size)
+    {
+        if (!HasAnyDrawable() || aftermath || size.X <= 0f || size.Y <= 0f)
+            return (Vector4.Zero, Vector2.Zero);
+        Matrix transform = Main.GameViewMatrix.TransformationMatrix;
+        Vector2 origin = Vector2.Transform(focalWorld - Main.screenPosition, transform) / size;
+        var direction = Vector2.TransformNormal(
+            new Vector2(MathF.Cos(seamAngle), MathF.Sin(seamAngle)),
+            transform
+        );
+        if (
+            !float.IsFinite(origin.X)
+            || !float.IsFinite(origin.Y)
+            || direction.LengthSquared() <= 0f
+        )
+            return (Vector4.Zero, Vector2.Zero);
+        direction.Normalize();
+        float width = ScreenBreakFinisherTuning.SplitMaxHalfWidth * progress * progress;
+        return (new Vector4(origin.X, origin.Y, direction.X, direction.Y), new Vector2(width, 1f));
+    }
 
     internal static int ActiveShardCount => aftermath ? Shards.Length : 0;
     internal static int AftermathAge => age;
@@ -256,6 +291,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         age = 0;
         stale = 0;
         progress = 0f;
+        seamAngle = 0f;
         Array.Clear(Shards);
     }
 

@@ -111,22 +111,21 @@ public sealed partial class ScreenBreakFinisherSystem
         return CreateFractureSettings(
             focalWorld - Main.screenPosition,
             Main.GameViewMatrix.TransformationMatrix,
-            fast
+            fast,
+            seamAngle
         );
     }
 
     internal static ChrysosScreenFractureParams CreateFractureSettings(
         Vector2 focal,
         Matrix transform,
-        bool isFast
+        bool isFast,
+        float angle = 0f
     )
     {
         var origin = Vector2.Transform(focal, transform);
         var direction = Vector2.TransformNormal(
-            new Vector2(
-                MathF.Cos(MathHelper.ToRadians(ScreenBreakFinisherTuning.SlashAngleDegrees)),
-                MathF.Sin(MathHelper.ToRadians(ScreenBreakFinisherTuning.SlashAngleDegrees))
-            ),
+            new Vector2(MathF.Cos(angle), MathF.Sin(angle)),
             transform
         );
         return new ChrysosScreenFractureParams(
@@ -288,7 +287,8 @@ public sealed partial class ScreenBreakFinisherSystem
                     MathHelper.Clamp(progress / ScreenBreakFinisherTuning.CrimsonStart, 0f, 1f),
                     ScreenBreakFinisherTuning.PreviewGlow,
                     ScreenBreakFinisherTuning.PreviewCore,
-                    size.Y * ScreenBreakFinisherTuning.PreviewInnerRadiusScale
+                    size.Y * ScreenBreakFinisherTuning.PreviewInnerRadiusScale,
+                    drawSeam: false
                 );
                 if (progress >= ScreenBreakFinisherTuning.CollapseStart)
                     DrawCollapse(batch, focus, size);

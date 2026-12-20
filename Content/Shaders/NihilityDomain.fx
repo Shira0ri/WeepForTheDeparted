@@ -2,6 +2,8 @@ sampler2D uImage0 : register(s0);
 
 float uTime;
 float uOpacity;
+float4 uSplitLine;
+float2 uSplitParams;
 float uNegativeFlash;
 float uAnomalyPulse;
 float2 uScreenSize;
@@ -19,6 +21,25 @@ float uPurpleResonance;
 float2 uResWaveCenter;
 float uResWaveRadius;
 float uResWaveActive;
+
+// The line is in projected screen space; distances are measured in screen-height units.
+// A piecewise-linear fault offsets each lip without temporal shimmer.
+float2 DomainSplit(float2 uv, float2 resolution)
+{
+    float2 delta = uv - uSplitLine.xy;
+    delta.x *= resolution.x / resolution.y;
+    float2 dir = uSplitLine.zw;
+    float along = dot(delta, dir);
+    float distance = abs(dot(delta, float2(-dir.y, dir.x)));
+    float tooth = abs(frac(along * 17.0 + 0.23) * 2.0 - 1.0);
+    float fine = abs(frac(along * 43.0 + 0.71) * 2.0 - 1.0);
+    float width = uSplitParams.x * (0.70 + 0.22 * tooth + 0.08 * fine);
+    float pixel = 1.0 / resolution.y;
+    float outside = smoothstep(width - pixel, width + pixel, distance);
+    float active = uSplitParams.y * step(pixel, width);
+    float rim = (1.0 - smoothstep(pixel, pixel * 3.0, abs(distance - width))) * active;
+    return float2(lerp(1.0, outside, active), rim);
+}
 
 float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
 {
@@ -119,6 +140,8 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
         waveMask = saturate(uOpacity * waveEdge);
     }
 
+    float2 split = DomainSplit(uv, uScreenSize);
+    waveMask *= split.x;
     // Ahead of wave: 100% normal bright vanilla world (src).
     // Inside wave: 100% graded domain world (domainGraded).
     float3 finalColor = lerp(src, domainGraded * (1.0 - uMaskAmbient), waveMask);
@@ -130,6 +153,8 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
     // Negative flash on activation
     finalColor = lerp(finalColor, 1.0 - finalColor, uNegativeFlash * 0.88);
 
+    finalColor = lerp(original, finalColor, split.x);
+    finalColor += (float3(0.85, 0.04, 0.10) + float3(0.65, 0.55, 0.55)) * split.y * waveMask;
     return float4(lerp(original, finalColor, audience), 1.0);
 }
 

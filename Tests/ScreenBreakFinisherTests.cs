@@ -57,10 +57,21 @@ internal static class ScreenBreakFinisherTests
         var settings = ScreenBreakFinisherSystem.CreateFractureSettings(
             new Vector2(30f, 40f),
             Matrix.Identity,
-            false
+            false,
+            -0.5f
         );
         Check(settings.Origin == new Vector2(30f, 40f), "fracture origin");
-        Check(settings.SlashDirection.X > 0f && settings.SlashDirection.Y < 0f, "up-right slash");
+        Check(
+            MathF.Abs(settings.SlashDirection.X - MathF.Cos(-0.5f)) < .0001f
+                && MathF.Abs(settings.SlashDirection.Y - MathF.Sin(-0.5f)) < .0001f,
+            "fracture follows supplied seam angle"
+        );
+        Check(
+            ScreenBreakFinisherSystem
+                .CreateFractureSettings(Vector2.Zero, Matrix.Identity, false)
+                .SlashDirection == Vector2.UnitX,
+            "missing angle uses horizontal fallback"
+        );
         Check(
             settings.HoldTicks == 0
                 && settings.Gravity == 0f

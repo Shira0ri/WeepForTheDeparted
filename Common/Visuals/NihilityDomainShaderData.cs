@@ -24,6 +24,9 @@ public class NihilityDomainShaderData : ScreenShaderData
         if (effect != null)
         {
             var screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
+            var (splitLine, splitParams) = ScreenBreakFinisherSystem.GetDomainSplit(screenSize);
+            effect.Parameters["uSplitLine"]?.SetValue(splitLine);
+            effect.Parameters["uSplitParams"]?.SetValue(splitParams);
             effect.Parameters["uScreenSize"]?.SetValue(screenSize);
             effect.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
             float currentOpacity =

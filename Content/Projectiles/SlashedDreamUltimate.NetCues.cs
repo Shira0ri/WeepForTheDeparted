@@ -29,7 +29,7 @@ public partial class SlashedDreamUltimate
     private uint seamGeneration;
     private Vector2 finisherFocal;
 
-    private void BeginSinglePlayerFracture(Vector2 position, NPC? target)
+    private void BeginSinglePlayerFracture(Vector2 position, NPC? target, float angle)
     {
         if (Main.netMode != NetmodeID.SinglePlayer || Owner == null)
             return;
@@ -38,7 +38,8 @@ public partial class SlashedDreamUltimate
             Owner.whoAmI,
             position,
             target == null ? ushort.MaxValue : (ushort)target.whoAmI,
-            target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0
+            target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0,
+            angle
         );
     }
 
@@ -127,11 +128,7 @@ public partial class SlashedDreamUltimate
         }
         else if (cue is 8 or 9 or 10)
         {
-            if (cue == 10)
-            {
-                finisherFocal = position;
-                ScreenBreakFinisherSystem.BeginFracture(Owner.whoAmI, position, target, generation);
-            }
+            BeginCueFracture(cue, position, target, generation, angle);
             PresentCleaveImpact(cue, variant, position, target, generation, angle);
             PresentRainbladeFlowerCue(cue, variant, position, target, generation, impactSize);
         }
@@ -161,6 +158,20 @@ public partial class SlashedDreamUltimate
             };
             naught.PunchUltCameraZoom(zoomPunch);
         }
+    }
+
+    private void BeginCueFracture(
+        byte cue,
+        Vector2 position,
+        ushort target,
+        uint generation,
+        float angle
+    )
+    {
+        if (cue != 10 || Owner == null)
+            return;
+        finisherFocal = position;
+        ScreenBreakFinisherSystem.BeginFracture(Owner.whoAmI, position, target, generation, angle);
     }
 
     private void PresentRainbladeFlowerCue(

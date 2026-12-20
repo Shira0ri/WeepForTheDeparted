@@ -442,6 +442,9 @@ public static class NihilityDomainRender
         (Vector2 Center, float Radius)? audience
     )
     {
+        var (splitLine, splitParams) = ScreenBreakFinisherSystem.GetDomainSplit(screenSize);
+        shader.Parameters["uSplitLine"]?.SetValue(splitLine);
+        shader.Parameters["uSplitParams"]?.SetValue(splitParams);
         shader.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
         shader.Parameters["uResolution"]?.SetValue(screenSize);
         shader

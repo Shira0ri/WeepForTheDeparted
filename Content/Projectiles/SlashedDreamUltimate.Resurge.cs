@@ -52,7 +52,7 @@ public partial class SlashedDreamUltimate
                 Main.screenPosition
                 + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
         Vector2 cleaveCenter = primaryTarget != null ? primaryTarget.Center : lockedCenter;
-        BeginSinglePlayerFracture(cleaveCenter, primaryTarget);
+        BeginSinglePlayerFracture(cleaveCenter, primaryTarget, resurgeAngle);
         SendImpact(10, 0, cleaveCenter, primaryTarget);
 
         EmitResurgeSeam(cleaveCenter, resurgeAngle);
