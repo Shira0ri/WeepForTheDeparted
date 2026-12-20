@@ -18,7 +18,7 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
     {
         if (Main.dedServ || Main.gameMenu)
             return;
-        bool queued = false;
+        bool queued = QueueScreenBreak();
         foreach (Projectile projectile in Main.ActiveProjectiles)
             queued |= QueueProjectile(projectile);
         if (queued)
@@ -39,8 +39,6 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
             case NaughtCycleSlash:
                 radius = WeepDistortionTuning.SlashRadius;
                 break;
-            case SlashedDreamUltimate ultimate:
-                return QueueSeams(ultimate);
             default:
                 return false;
         }
@@ -48,15 +46,34 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
         return true;
     }
 
-    private static bool QueueSeams(SlashedDreamUltimate ultimate)
+    private static bool QueueScreenBreak()
     {
-        bool queued = false;
-        foreach (UltCleaveSeam3D seam in ultimate.ActiveSeams)
-        {
-            QueueRing(seam.WorldCenter, seam.HalfLength);
-            queued = true;
-        }
-        return queued;
+        if (!ScreenBreakFinisherSystem.HasAnyDrawable() || ScreenBreakFinisherSystem.InAftermath)
+            return false;
+        float progress = ScreenBreakFinisherSystem.Progress;
+        if (progress <= 0f)
+            return false;
+        var center = Vector2.Transform(
+            ScreenBreakFinisherSystem.FocalWorld - Main.screenPosition,
+            Main.GameViewMatrix.TransformationMatrix
+        );
+        float collapse = MathHelper.Clamp(
+            (progress - ScreenBreakFinisherTuning.CollapseStart)
+                / (
+                    ScreenBreakFinisherTuning.CrimsonStart - ScreenBreakFinisherTuning.CollapseStart
+                ),
+            0f,
+            1f
+        );
+        float radius =
+            Main.screenHeight
+            * WeepDistortionTuning.ScreenBreakRadiusScale
+            * (1f - collapse * collapse * collapse);
+        float strength = WeepDistortionTuning.Strength * progress;
+        ChrysosDualFieldDistortionSystem.EnqueueDistortion(batch =>
+            DrawRing(batch, center, radius, WeepDistortionTuning.ScreenBreakThickness, strength)
+        );
+        return true;
     }
 
     private static void QueueRing(Vector2 world, float radius)
@@ -67,11 +84,17 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
         float screenRadius = radius * scale;
         float thickness = WeepDistortionTuning.RingThickness * scale;
         ChrysosDualFieldDistortionSystem.EnqueueDistortion(batch =>
-            DrawRing(batch, center, screenRadius, thickness)
+            DrawRing(batch, center, screenRadius, thickness, WeepDistortionTuning.Strength)
         );
     }
 
-    private static void DrawRing(SpriteBatch batch, Vector2 center, float radius, float thickness)
+    private static void DrawRing(
+        SpriteBatch batch,
+        Vector2 center,
+        float radius,
+        float thickness,
+        float strength
+    )
     {
         int segments = WeepDistortionTuning.RingSegments;
         float length = MathHelper.TwoPi * radius / segments + thickness;
@@ -79,7 +102,6 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
         {
             float angle = MathHelper.TwoPi * i / segments;
             Vector2 direction = angle.ToRotationVector2();
-            float strength = WeepDistortionTuning.Strength;
             var color = new Color(
                 Math.Max(direction.X, 0f) * strength,
                 Math.Max(-direction.X, 0f) * strength,

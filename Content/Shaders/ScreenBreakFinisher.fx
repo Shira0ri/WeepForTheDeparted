@@ -32,11 +32,7 @@ float4 PS_ScreenBreak(float2 uv : TEXCOORD0) : COLOR0
     float smoke = tex2D(uSmoke, uv + float2(uTime * 0.003, 0.0)).r;
     float rim = saturate(length(float2(ddx(plate), ddy(plate))) * 8.0);
     float specular = saturate(0.4 + ddx(plate) * 3.0 - ddy(plate) * 3.0);
-    float build = saturate(uProgress * 2.0 + 0.2);
-    // Dark crack borders, not bright cell interiors, form the glowing fissures.
-    float web = smoothstep(0.76, 0.96, 1.0 - crack) * build * (0.5 + 0.5 * saturate(1.0 - distanceFromFocus));
     float3 glass = float3(0.035, 0.027, 0.035) + specular * 0.025 + rim * float3(0.10, 0.07, 0.08);
-    glass += web * float3(0.85, 0.10, 0.19) + pow(web, 5.0) * float3(0.65, 0.45, 0.48);
 
     // Cubic collapse contracts the ring toward the focal point. Seven narrow
     // angular lobes produce the radial spokes and sharpen as the ring converges.
@@ -72,8 +68,7 @@ float4 PS_ScreenBreak(float2 uv : TEXCOORD0) : COLOR0
     // Only fissures and collapse geometry cover the live scene before impact;
     // leave plate interiors transparent so the arena and boss remain crisp.
     float impactMask = step(0.90, uProgress);
-    float glassAlpha = saturate(web * 0.78
-        + (ring + spokes * collapse + singularity) * 0.95);
+    float glassAlpha = saturate((ring + spokes * collapse + singularity) * 0.95);
     float impactAlpha = lerp(1.0, 0.70, step(0.5, uSoften));
     float sheathAlpha = lerp(glassAlpha, impactAlpha, impactMask);
     float aftermathAlpha = saturate(max(hazeAlpha, peak));

@@ -62,6 +62,8 @@ internal static class ScreenBreakFinisherTuning
     internal static readonly Color ForegroundRim = new(255, 245, 250, 210);
     internal static readonly Color MidgroundFill = new(42, 5, 14, 145);
     internal static readonly Color MidgroundRim = new(170, 25, 55, 200);
+    internal static readonly Color PreviewGlow = new(180, 20, 40, 100);
+    internal static readonly Color PreviewCore = new(255, 205, 215, 210);
     internal static readonly Color Ring = new(255, 190, 210, 230);
     internal static readonly Color Spoke = new(235, 40, 75, 210);
 }

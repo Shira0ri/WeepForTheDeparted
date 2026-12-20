@@ -146,6 +146,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
 
     internal static int ActiveShardCount => aftermath ? Shards.Length : 0;
     internal static int AftermathAge => age;
+    internal static Vector2 FocalWorld => focalWorld;
     internal static float Progress => progress;
     internal static bool InAftermath => aftermath;
 

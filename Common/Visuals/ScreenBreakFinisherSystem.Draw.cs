@@ -84,6 +84,12 @@ public sealed partial class ScreenBreakFinisherSystem
             Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size);
         if (!ShouldUseSnapshot(ModContent.GetInstance<ChrysosHudConfig>().VfxQuality, fullCoverage))
             return;
+        var settings = CreateFractureSettings();
+        snapshotHandle = ChrysosScreenFractureSystem.TriggerFracture(settings);
+    }
+
+    private static ChrysosScreenFractureParams CreateFractureSettings()
+    {
         var origin = Vector2.Transform(
             focalWorld - Main.screenPosition,
             Main.GameViewMatrix.TransformationMatrix
@@ -92,7 +98,7 @@ public sealed partial class ScreenBreakFinisherSystem
             -Vector2.UnitX,
             Main.GameViewMatrix.TransformationMatrix
         );
-        var settings = new ChrysosScreenFractureParams(
+        return new ChrysosScreenFractureParams(
             ChrysosScreenFractureParams.FracturePattern.SlashRadial,
             origin,
             direction,
@@ -103,7 +109,6 @@ public sealed partial class ScreenBreakFinisherSystem
             ScreenBreakFinisherTuning.SnapshotAngularSpeed,
             ScreenBreakFinisherTuning.SnapshotEdgeTint
         );
-        snapshotHandle = ChrysosScreenFractureSystem.TriggerFracture(settings);
     }
 
     private static void ValidateSnapshotCoverage()
@@ -226,11 +231,7 @@ public sealed partial class ScreenBreakFinisherSystem
 
     private static void DrawForeground(SpriteBatch batch, Vector2 focus, Vector2 size)
     {
-        if (
-            !aftermath
-            && progress >= ScreenBreakFinisherTuning.CollapseStart
-            && progress < ScreenBreakFinisherTuning.CrimsonStart
-        )
+        if (!aftermath && progress < ScreenBreakFinisherTuning.CrimsonStart)
         {
             batch.Begin(
                 SpriteSortMode.Deferred,
@@ -243,7 +244,18 @@ public sealed partial class ScreenBreakFinisherSystem
             );
             try
             {
-                DrawCollapse(batch, focus, size);
+                var settings = CreateFractureSettings();
+                ChrysosScreenFractureSystem.DrawPreviewCracks(
+                    batch,
+                    settings,
+                    (int)size.X,
+                    (int)size.Y,
+                    MathHelper.Clamp(progress / ScreenBreakFinisherTuning.CrimsonStart, 0f, 1f),
+                    ScreenBreakFinisherTuning.PreviewGlow,
+                    ScreenBreakFinisherTuning.PreviewCore
+                );
+                if (progress >= ScreenBreakFinisherTuning.CollapseStart)
+                    DrawCollapse(batch, focus, size);
             }
             finally
             {
