@@ -111,7 +111,7 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
             batch.Draw(
                 TextureAssets.MagicPixel.Value,
                 center + direction * radius,
-                null,
+                new Rectangle(0, 0, 1, 1),
                 color,
                 angle + MathHelper.PiOver2,
                 new Vector2(WeepDistortionTuning.Half),
