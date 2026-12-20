@@ -69,6 +69,7 @@ public sealed partial class RainbladeFlowerSystem
                     );
                     device.Textures[1] = noise;
                     device.SamplerStates[1] = SamplerState.LinearWrap;
+                    effect.CurrentTechnique.Passes[0].Apply();
                 }
                 DrawFlower(batch, flower, glow, false);
             }
