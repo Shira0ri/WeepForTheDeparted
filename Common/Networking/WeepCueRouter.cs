@@ -3,6 +3,7 @@ using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Common.Networking;
 
@@ -106,11 +107,25 @@ internal static partial class WeepCueRouter
                 PlaySound(SoundID.Item14, -0.5f, 1f, position);
                 return true;
             case WeepCueId.UltSheath:
-                SoundEngine.PlaySound(WeepSound.AcheronSheath, position);
+                if (ScreenBreakFinisherSystem.IsClassicSheathEnabled())
+                    SoundEngine.PlaySound(WeepSound.AcheronSheath, position);
+                else
+                {
+                    PlaySound(SoundID.Shatter, 0f, 1f, position);
+                    PlaySound(SoundID.Item27, 0f, 1f, position);
+                }
                 return true;
             case WeepCueId.UltSheathClick:
-                PlaySound(SoundID.Unlock, 0.2f, 0.85f, position);
-                PlaySound(SoundID.Item37, 0.45f, 1f, position);
+                if (ScreenBreakFinisherSystem.IsClassicSheathEnabled())
+                {
+                    PlaySound(SoundID.Unlock, 0.2f, 0.85f, position);
+                    PlaySound(SoundID.Item37, 0.45f, 1f, position);
+                }
+                else
+                {
+                    PlaySound(SoundID.Item27, 0f, 1f, position);
+                    PlaySound(SoundID.Item29, 0f, 1f, position);
+                }
                 return true;
             case WeepCueId.UltSnap:
                 PlaySound(SoundID.Item71, -0.15f, 1f, position);

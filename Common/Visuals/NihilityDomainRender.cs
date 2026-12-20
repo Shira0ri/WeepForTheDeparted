@@ -42,24 +42,35 @@ public static class NihilityDomainRender
         bool drawReflectedStars
     )
     {
+        bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
         if (
             Main.dedServ
-            || !NihilityDomainSystem.IsDomainActive
-            || NihilityDomainSystem.DomainIntensity
-                <= NihilityDomainVisualTuning.VisibilityThreshold
+            || (
+                !held
+                && (
+                    !NihilityDomainSystem.IsDomainActive
+                    || NihilityDomainSystem.DomainIntensity
+                        <= NihilityDomainVisualTuning.VisibilityThreshold
+                )
+            )
         )
             return;
 
         var screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
 
-        bool revealActive =
-            NihilityDomainSystem.DomainRevealActive
-            || NihilityDomainSystem.DomainClosingActive
-            || NihilityDomainSystem.IsPartialDomain;
+        bool revealActive = held
+            ? ScreenBreakFinisherSystem.HeldPartialDomain
+            : NihilityDomainSystem.DomainRevealActive
+                || NihilityDomainSystem.DomainClosingActive
+                || NihilityDomainSystem.IsPartialDomain;
         var (revealUV, revealRadiusNorm) = NihilityDomainSystem.ProjectMask(
-            NihilityDomainSystem.DomainRevealOrigin,
-            NihilityDomainSystem.DomainRevealRadius,
+            held
+                ? ScreenBreakFinisherSystem.HeldDomainOrigin
+                : NihilityDomainSystem.DomainRevealOrigin,
+            held
+                ? ScreenBreakFinisherSystem.HeldDomainRadius
+                : NihilityDomainSystem.DomainRevealRadius,
             Main.screenPosition,
             screenSize,
             matrix
@@ -69,7 +80,7 @@ public static class NihilityDomainRender
             spriteBatch,
             screenSize,
             matrix,
-            NihilityDomainSystem.DomainIntensity,
+            held ? 1f : NihilityDomainSystem.DomainIntensity,
             revealUV,
             revealRadiusNorm,
             revealActive,
@@ -81,19 +92,24 @@ public static class NihilityDomainRender
 
     internal static void DrawNPCsOverTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)
     {
-        if (Main.dedServ || NihilityDomainSystem.WorldDarkenAmount <= 0.005f)
+        bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
+        if (Main.dedServ || (!held && NihilityDomainSystem.WorldDarkenAmount <= 0.005f))
             return;
 
         var screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
 
-        bool ultWaveActive =
-            NihilityDomainSystem.IsPartialDomain
-            || (NihilityDomainSystem.UltWaveActive && NihilityDomainSystem.UltWaveProgress < 0.98f)
-            || NihilityDomainSystem.UltWaveClosingActive;
+        bool ultWaveActive = held
+            ? ScreenBreakFinisherSystem.HeldPartialDomain
+            : NihilityDomainSystem.IsPartialDomain
+                || (
+                    NihilityDomainSystem.UltWaveActive
+                    && NihilityDomainSystem.UltWaveProgress < 0.98f
+                )
+                || NihilityDomainSystem.UltWaveClosingActive;
         var (ultUV, ultRadiusNorm) = NihilityDomainSystem.ProjectMask(
-            NihilityDomainSystem.UltWaveOrigin,
-            NihilityDomainSystem.UltWaveRadius,
+            held ? ScreenBreakFinisherSystem.HeldWaveOrigin : NihilityDomainSystem.UltWaveOrigin,
+            held ? ScreenBreakFinisherSystem.HeldWaveRadius : NihilityDomainSystem.UltWaveRadius,
             Main.screenPosition,
             screenSize,
             matrix
@@ -103,7 +119,7 @@ public static class NihilityDomainRender
             spriteBatch,
             screenSize,
             matrix,
-            NihilityDomainSystem.WorldDarkenAmount,
+            held ? 1f : NihilityDomainSystem.WorldDarkenAmount,
             ultUV,
             ultRadiusNorm,
             ultWaveActive,
@@ -187,16 +203,19 @@ public static class NihilityDomainRender
         Vector2 screenPosition,
         Vector2 screenSize,
         Matrix matrix
-    ) =>
-        Main.netMode == NetmodeID.MultiplayerClient
-            ? NihilityDomainSystem.ProjectMask(
-                NihilityDomainSystem.DomainRevealOrigin,
-                NihilityDomainSystem.ActiveAudienceMaxRadius,
-                screenPosition,
-                screenSize,
-                matrix
-            )
-            : null;
+    )
+    {
+        if (Main.netMode != NetmodeID.MultiplayerClient)
+            return null;
+        bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
+        Vector2 origin = held
+            ? ScreenBreakFinisherSystem.HeldDomainOrigin
+            : NihilityDomainSystem.DomainRevealOrigin;
+        float radius = held
+            ? ScreenBreakFinisherSystem.HeldAudienceRadius
+            : NihilityDomainSystem.ActiveAudienceMaxRadius;
+        return NihilityDomainSystem.ProjectMask(origin, radius, screenPosition, screenSize, matrix);
+    }
 
     private static void DrawBlackHole(
         SpriteBatch sb,

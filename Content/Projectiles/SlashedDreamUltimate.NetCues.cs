@@ -27,6 +27,35 @@ public partial class SlashedDreamUltimate
 
     private ushort seamTarget = ushort.MaxValue;
     private uint seamGeneration;
+    private Vector2 finisherFocal;
+
+    private void BeginSinglePlayerFracture(Vector2 position, NPC? target)
+    {
+        if (Main.netMode != NetmodeID.SinglePlayer || Owner == null)
+            return;
+        finisherFocal = position;
+        ScreenBreakFinisherSystem.BeginFracture(
+            Owner.whoAmI,
+            position,
+            target == null ? ushort.MaxValue : (ushort)target.whoAmI,
+            target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0
+        );
+    }
+
+    private void UpdateFinisherProgress()
+    {
+        if (Owner == null || Main.dedServ)
+            return;
+        float progress = isSheathing
+            ? MathHelper.Clamp(sheathTimer / (float)SheathSlideDuration, 0f, 1f)
+            : 0f;
+        ScreenBreakFinisherSystem.UpdateProgress(
+            Owner.whoAmI,
+            progress,
+            finisherFocal,
+            IsFastUltimateEnabled
+        );
+    }
 
     private void SendImpact(byte cue, byte variant, Vector2 position, NPC? target)
     {
@@ -92,11 +121,17 @@ public partial class SlashedDreamUltimate
 
         if (cue == 13)
         {
+            ScreenBreakFinisherSystem.TriggerDetonation(Owner.whoAmI, finisherFocal);
             ActiveSeams.Clear();
             SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 220f, 26, 0.85f, true);
         }
         else if (cue is 8 or 9 or 10)
         {
+            if (cue == 10)
+            {
+                finisherFocal = position;
+                ScreenBreakFinisherSystem.BeginFracture(Owner.whoAmI, position, target, generation);
+            }
             PresentCleaveImpact(cue, variant, position, target, generation, angle);
             PresentRainbladeFlowerCue(cue, variant, position, target, generation, impactSize);
         }

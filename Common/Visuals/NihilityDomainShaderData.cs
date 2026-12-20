@@ -30,6 +30,8 @@ public class NihilityDomainShaderData : ScreenShaderData
                 (NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainClosingActive)
                     ? NihilityDomainSystem.DomainIntensity
                     : 0f;
+            if (ScreenBreakFinisherSystem.IsHoldingDomainFull())
+                currentOpacity = 1f;
             effect.Parameters["uOpacity"]?.SetValue(currentOpacity);
             effect.Parameters["uNegativeFlash"]?.SetValue(NihilityDomainSystem.NegativeFlash);
             effect.Parameters["uAnomalyPulse"]?.SetValue(NihilityDomainSystem.AnomalyPulse);
@@ -45,22 +47,32 @@ public class NihilityDomainShaderData : ScreenShaderData
 
     private static void ApplyDomainMasks(Effect effect, Vector2 screenSize)
     {
-        bool waveActive =
-            NihilityDomainSystem.DomainRevealActive
-            || NihilityDomainSystem.DomainClosingActive
-            || NihilityDomainSystem.IsPartialDomain;
+        bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
+        bool waveActive = held
+            ? ScreenBreakFinisherSystem.HeldPartialDomain
+            : NihilityDomainSystem.DomainRevealActive
+                || NihilityDomainSystem.DomainClosingActive
+                || NihilityDomainSystem.IsPartialDomain;
 
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
         var (rippleUV, rippleRadiusNorm) = NihilityDomainSystem.ProjectMask(
-            NihilityDomainSystem.DomainRevealOrigin,
-            NihilityDomainSystem.DomainRevealRadius,
+            held
+                ? ScreenBreakFinisherSystem.HeldDomainOrigin
+                : NihilityDomainSystem.DomainRevealOrigin,
+            held
+                ? ScreenBreakFinisherSystem.HeldDomainRadius
+                : NihilityDomainSystem.DomainRevealRadius,
             Main.screenPosition,
             screenSize,
             matrix
         );
         var (audienceUV, audienceRadius) = NihilityDomainSystem.ProjectMask(
-            NihilityDomainSystem.DomainRevealOrigin,
-            NihilityDomainSystem.ActiveAudienceMaxRadius,
+            held
+                ? ScreenBreakFinisherSystem.HeldDomainOrigin
+                : NihilityDomainSystem.DomainRevealOrigin,
+            held
+                ? ScreenBreakFinisherSystem.HeldAudienceRadius
+                : NihilityDomainSystem.ActiveAudienceMaxRadius,
             Main.screenPosition,
             screenSize,
             matrix
@@ -70,7 +82,14 @@ public class NihilityDomainShaderData : ScreenShaderData
         effect.Parameters["uAudienceCenter"]?.SetValue(audienceUV);
         effect.Parameters["uAudienceRadius"]?.SetValue(audienceRadius);
         float maskAmbient = 0f;
-        if (multiplayer && !DomainNet.ViewportInside(NihilityDomainSystem.DomainRevealOrigin))
+        if (
+            multiplayer
+            && !DomainNet.ViewportInside(
+                held
+                    ? ScreenBreakFinisherSystem.HeldDomainOrigin
+                    : NihilityDomainSystem.DomainRevealOrigin
+            )
+        )
             maskAmbient = WeepCompatibility.HasNotQuiteNitrate ? 0.50f : 0.28f;
         effect.Parameters["uMaskAmbient"]?.SetValue(maskAmbient);
 

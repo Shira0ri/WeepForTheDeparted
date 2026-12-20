@@ -220,22 +220,23 @@ public partial class NihilityDomainSystem : ModSystem
 
     public override void ModifySunLightColor(ref Color tileColor, ref Color backgroundColor)
     {
+        bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
+        Vector2 origin = held ? ScreenBreakFinisherSystem.HeldDomainOrigin : DomainRevealOrigin;
         if (
             Main.dedServ
-            || IsPartialDomain
-            || (!IsDomainActive && !DomainClosingActive)
-            || DomainIntensity <= 0.005f
-            || !DomainNet.ViewportInside(DomainRevealOrigin)
+            || (held ? ScreenBreakFinisherSystem.HeldPartialDomain : IsPartialDomain)
+            || (!held && ((!IsDomainActive && !DomainClosingActive) || DomainIntensity <= 0.005f))
+            || !DomainNet.ViewportInside(origin)
         )
             return;
 
         // Dim ambient lighting with the reveal and closing waves.
         float waveDim =
-            (DomainRevealActive || DomainClosingActive)
+            !held && (DomainRevealActive || DomainClosingActive)
                 ? MathHelper.Clamp(DomainRevealRadius / 1200f, 0f, 1f)
                 : 1f;
 
-        float effectIntensity = DomainIntensity * waveDim;
+        float effectIntensity = (held ? 1f : DomainIntensity) * waveDim;
         if (effectIntensity <= 0.005f)
             return;
 
@@ -255,6 +256,8 @@ public partial class NihilityDomainSystem : ModSystem
         UpdateMusicAndFlashes();
 
         float filterOpacity = (IsDomainActive || DomainClosingActive) ? DomainIntensity : 0f;
+        if (ScreenBreakFinisherSystem.IsHoldingDomainFull())
+            filterOpacity = 1f;
         UpdateDomainFilter(filterOpacity);
         if (filterOpacity > 0.01f)
             SpawnDomainAmbientDust();

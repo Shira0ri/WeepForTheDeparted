@@ -16,4 +16,10 @@ public class WeepClientConfig : ModConfig
 
     [DefaultValue(false)]
     public bool ShowSureHitDebug { get; set; }
+
+    [DefaultValue(false)]
+    public bool UseClassicSheathFinisher { get; set; }
+
+    [DefaultValue(false)]
+    public bool SoftenScreenBreakFlashes { get; set; }
 }

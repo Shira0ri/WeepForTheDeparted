@@ -1,0 +1,135 @@
+using System;
+using Microsoft.Xna.Framework;
+using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Configs;
+using WeepForTheDeparted.Common.Visuals;
+
+namespace WeepForTheDeparted.Tests;
+
+internal static class ScreenBreakFinisherTests
+{
+    internal static void Run()
+    {
+        var config = new WeepClientConfig();
+        Check(
+            !config.UseClassicSheathFinisher && !config.SoftenScreenBreakFlashes,
+            "config defaults"
+        );
+        Check(!ScreenBreakFinisherSystem.IsClassicSheathEnabled(), "headless classic default");
+        Check(!ScreenBreakFinisherSystem.ClassicSheath(config), "screen break selected");
+        config.UseClassicSheathFinisher = true;
+        Check(ScreenBreakFinisherSystem.ClassicSheath(config), "classic sheath selected");
+        Check(!ScreenBreakFinisherSystem.IsSoftenFlashesEnabled(), "headless softening default");
+        config.SoftenScreenBreakFlashes = true;
+        Check(ScreenBreakFinisherSystem.SoftenFlashes(config), "softening enabled");
+        CheckFocal();
+        CheckLifecycle(false);
+        CheckLifecycle(true);
+        CheckTimeoutAndCancel();
+        CheckHeldDomainSnapshot();
+    }
+
+    private static void CheckFocal()
+    {
+        Vector2 size = new(100, 100);
+        Check(
+            ScreenBreakFinisherSystem.ClampFocal(
+                new Vector2(-20, 200),
+                Vector2.Zero,
+                size,
+                Matrix.Identity
+            ) == new Vector2(.25f, .75f),
+            "focal clamp"
+        );
+        Check(
+            ScreenBreakFinisherSystem.ClampFocal(
+                new Vector2(float.NaN, 0),
+                Vector2.Zero,
+                size,
+                Matrix.Identity
+            ) == new Vector2(.5f),
+            "focal fallback"
+        );
+    }
+
+    private static void CheckLifecycle(bool fast)
+    {
+        ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
+        ScreenBreakFinisherSystem.UpdateProgress(0, .78f, Vector2.Zero, fast);
+        Check(
+            MathF.Abs(ScreenBreakFinisherSystem.Progress - .78f) < .0001f
+                && ScreenBreakFinisherSystem.IsHoldingDomainFull(),
+            "fracture progression"
+        );
+        ScreenBreakFinisherSystem.UpdateProgress(1, .9f, Vector2.Zero, fast);
+        Check(MathF.Abs(ScreenBreakFinisherSystem.Progress - .78f) < .0001f, "owner isolation");
+        ScreenBreakFinisherSystem.TriggerDetonation(0, Vector2.Zero);
+        Check(
+            ScreenBreakFinisherSystem.InAftermath
+                && ScreenBreakFinisherSystem.ActiveShardCount
+                    == ScreenBreakFinisherTuning.ShardCount,
+            "burst spawn"
+        );
+        ScreenBreakFinisherSystem.Cancel(0);
+        Check(ScreenBreakFinisherSystem.InAftermath, "aftermath survives cancellation");
+        int hold = fast
+            ? ScreenBreakFinisherTuning.FastDomainHoldTicks
+            : ScreenBreakFinisherTuning.DomainHoldTicks;
+        for (int i = 0; i < hold; i++)
+            ScreenBreakFinisherSystem.Tick();
+        Check(
+            !ScreenBreakFinisherSystem.IsHoldingDomainFull()
+                && ScreenBreakFinisherSystem.InAftermath,
+            "domain release under washout"
+        );
+        int duration = fast
+            ? ScreenBreakFinisherTuning.FastAftermathTicks
+            : ScreenBreakFinisherTuning.AftermathTicks;
+        for (int i = hold; i < duration; i++)
+            ScreenBreakFinisherSystem.Tick();
+        Check(
+            !ScreenBreakFinisherSystem.InAftermath
+                && ScreenBreakFinisherSystem.ActiveShardCount == 0,
+            "aftermath expiry"
+        );
+    }
+
+    private static void CheckTimeoutAndCancel()
+    {
+        ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
+        for (int i = 0; i < ScreenBreakFinisherTuning.StaleTicks; i++)
+            ScreenBreakFinisherSystem.Tick();
+        Check(!ScreenBreakFinisherSystem.IsHoldingDomainFull(), "stale fracture expires");
+        ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
+        ScreenBreakFinisherSystem.Cancel(0);
+        Check(!ScreenBreakFinisherSystem.IsHoldingDomainFull(), "cancel fracture");
+    }
+
+    private static void CheckHeldDomainSnapshot()
+    {
+        Vector2 oldOrigin = NihilityDomainSystem.DomainRevealOrigin;
+        float expectedRadius = NihilityDomainSystem.ActiveAudienceMaxRadius;
+        NihilityDomainSystem.DomainRevealOrigin = new Vector2(123f, 456f);
+        ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
+        NihilityDomainSystem.DomainRevealOrigin = Vector2.Zero;
+        Check(
+            ScreenBreakFinisherSystem.HeldDomainOrigin == new Vector2(123f, 456f),
+            "held domain origin snapshot"
+        );
+        Check(
+            MathF.Abs(ScreenBreakFinisherSystem.HeldDomainRadius - expectedRadius) < .0001f,
+            "held domain radius snapshot"
+        );
+        ScreenBreakFinisherSystem.Cancel(1);
+        Check(ScreenBreakFinisherSystem.IsHoldingDomainFull(), "other owner cannot cancel hold");
+        ScreenBreakFinisherSystem.Cancel(0);
+        Check(!ScreenBreakFinisherSystem.IsHoldingDomainFull(), "owner cancels hold");
+        NihilityDomainSystem.DomainRevealOrigin = oldOrigin;
+    }
+
+    private static void Check(bool condition, string message)
+    {
+        if (!condition)
+            throw new InvalidOperationException(message);
+    }
+}

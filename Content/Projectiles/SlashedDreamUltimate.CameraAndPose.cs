@@ -146,7 +146,7 @@ public partial class SlashedDreamUltimate
     {
         int drawDir = VisualDrawDirection >= 0 ? 1 : -1;
 
-        if (Timer <= UnsheathDuration || isSheathing)
+        if (IsSheathPoseActive)
         {
             float progress = isSheathing
                 ? sheathTimer / (float)SheathSlideDuration

@@ -160,7 +160,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
     internal UltCoord3D BladeBroadsideNormal3D { get; private set; } = new(0f, 1f, 0f);
     public float BladeMidZ => (Hilt3D.Z + Tip3D.Z) * 0.5f;
     public float BladeGlowIntensity { get; private set; } = 0.25f;
-    public bool IsSheathPoseActive => Timer <= UnsheathDuration || isSheathing;
+    public bool IsSheathPoseActive =>
+        Timer <= UnsheathDuration
+        || (isSheathing && ScreenBreakFinisherSystem.IsClassicSheathEnabled());
     public float CurrentSheathSlideDist { get; private set; }
 
     private UltCoord3D prevHilt3D = UltCoord3D.Zero;
@@ -239,6 +241,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         LockCaster(naughtPlayer);
         UpdateUltMusic();
+        UpdateFinisherProgress();
 
         // Physical Hitstop Micro-Pause (freezes motion & ribbon erosion on blade impact for weighty bite)
         if (AdvanceHitstop(naughtPlayer))

@@ -102,7 +102,10 @@ public partial class SlashedDreamUltimate
         // =========================================================================
         if (isSheathing)
         {
-            UpdateReverseSheathingPose(prevPos);
+            if (ScreenBreakFinisherSystem.IsClassicSheathEnabled())
+                UpdateReverseSheathingPose(prevPos);
+            else
+                UpdateScreenBreakHoldPose(prevPos);
             return;
         }
 

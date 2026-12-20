@@ -45,8 +45,13 @@ public sealed class WeepWorldRenderHub : ModSystem
             NihilityDomainRender.DrawBeforeTiles,
             isActive: static () =>
                 !Main.dedServ
-                && NihilityDomainSystem.IsDomainActive
-                && NihilityDomainSystem.DomainIntensity > 0.005f,
+                && (
+                    ScreenBreakFinisherSystem.IsHoldingDomainFull()
+                    || (
+                        NihilityDomainSystem.IsDomainActive
+                        && NihilityDomainSystem.DomainIntensity > 0.005f
+                    )
+                ),
             weight: 1.1f
         );
 
@@ -63,7 +68,12 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,
             NihilityDomainRender.DrawNPCsOverTiles,
-            isActive: static () => !Main.dedServ && NihilityDomainSystem.WorldDarkenAmount > 0.005f,
+            isActive: static () =>
+                !Main.dedServ
+                && (
+                    ScreenBreakFinisherSystem.IsHoldingDomainFull()
+                    || NihilityDomainSystem.WorldDarkenAmount > 0.005f
+                ),
             weight: 1.1f
         );
 
@@ -147,9 +157,25 @@ public sealed class WeepWorldRenderHub : ModSystem
             isActive: RainbladeFlowerSystem.HasAnyDrawable,
             weight: 1.5f
         );
+        ChrysosWorldRenderSystem.RegisterWorldPass(
+            ChrysosWorldRenderPass.AfterDust,
+            ScreenBreakFinisherSystem.DrawAfterDust,
+            isActive: ScreenBreakFinisherSystem.HasAnyDrawable,
+            weight: 2.0f
+        );
     }
 
     public override void Unload()
+    {
+        UnregisterTilePasses();
+        UnregisterOtherPasses();
+        ScreenBreakFinisherSystem.ClearAll();
+        ClearBuckets();
+        NaughtSlashRenderSystem.ClearAll();
+        Ult3DRenderHandle.DisposeAllResources();
+    }
+
+    private static void UnregisterTilePasses()
     {
         ChrysosWorldRenderSystem.UnregisterWorldPass(
             ChrysosWorldRenderPass.BeforeTiles,
@@ -167,6 +193,10 @@ public sealed class WeepWorldRenderHub : ModSystem
             ChrysosWorldRenderPass.NPCsOverTiles,
             OctoboltPortalRenderSystem.DrawMiniDomainPortals
         );
+    }
+
+    private static void UnregisterOtherPasses()
+    {
         ChrysosWorldRenderSystem.UnregisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
             NaughtSlashRenderSystem.DrawFarPass
@@ -203,20 +233,22 @@ public sealed class WeepWorldRenderHub : ModSystem
             ChrysosWorldRenderPass.AfterDust,
             RainbladeFlowerSystem.DrawAfterDust
         );
-
-        ClearBuckets();
-        NaughtSlashRenderSystem.ClearAll();
-        Ult3DRenderHandle.DisposeAllResources();
+        ChrysosWorldRenderSystem.UnregisterWorldPass(
+            ChrysosWorldRenderPass.AfterDust,
+            ScreenBreakFinisherSystem.DrawAfterDust
+        );
     }
 
     public override void OnWorldLoad()
     {
+        ScreenBreakFinisherSystem.ClearAll();
         ClearBuckets();
         NaughtSlashRenderSystem.ClearAll();
     }
 
     public override void OnWorldUnload()
     {
+        ScreenBreakFinisherSystem.ClearAll();
         ClearBuckets();
         NaughtSlashRenderSystem.ClearAll();
         Ult3DRenderHandle.ResetSessionHealth();

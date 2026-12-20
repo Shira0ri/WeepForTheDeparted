@@ -2,6 +2,7 @@ using System;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
+using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -9,6 +10,60 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate
 {
+    private void UpdateScreenBreakHoldPose(UltCoord3D prevPos)
+    {
+        float settle = Ult3DProjection.EaseOutCubic(
+            MathHelper.Clamp(sheathTimer / (float)Math.Max(1, SheathSettleDuration), 0f, 1f)
+        );
+        float progress = MathHelper.Clamp(sheathTimer / (float)SheathSlideDuration, 0f, 1f);
+        float glow = MathHelper.Clamp(
+            (progress - ScreenBreakFinisherTuning.CollapseStart)
+                / (
+                    ScreenBreakFinisherTuning.CrimsonStart - ScreenBreakFinisherTuning.CollapseStart
+                ),
+            0f,
+            1f
+        );
+        PlayerPos3D = UltCoord3D.Lerp(sheathStartPos3D, UltCoord3D.Zero, settle);
+        PlayerVel3D = PlayerPos3D - prevPos;
+        VisualDrawDirection = LockedFacingDir;
+        PlayerLeanShear = MathHelper.Lerp(
+            sheathStartLean,
+            ScreenBreakFinisherTuning.HoldLean * LockedFacingDir,
+            settle
+        );
+        PlayerBodyTilt = 0f;
+        PlayerWidthScale = 1f;
+        PlayerSquashY = MathHelper.Lerp(
+            ScreenBreakFinisherTuning.HoldSquashStart,
+            ScreenBreakFinisherTuning.HoldSquashEnd,
+            settle
+        );
+        PlayerStretchAmount = 0f;
+        BladeGlowIntensity = MathHelper.Lerp(
+            ScreenBreakFinisherTuning.HoldGlowStart,
+            ScreenBreakFinisherTuning.HoldGlowEnd,
+            glow
+        );
+        UltCoord3D hand = Screen3D(
+            ScreenBreakFinisherTuning.HoldHandX * LockedFacingDir,
+            ScreenBreakFinisherTuning.HoldHandY,
+            ScreenBreakFinisherTuning.HoldHandZ
+        );
+        UltCoord3D direction = Screen3D(
+            ScreenBreakFinisherTuning.HoldBladeX * LockedFacingDir,
+            ScreenBreakFinisherTuning.HoldBladeY,
+            ScreenBreakFinisherTuning.HoldBladeZ
+        );
+        SetBladeFromDirection(
+            PlayerPos3D + hand,
+            direction.SafeNormalize(direction),
+            BaseBladeLength3D,
+            Screen3D(0f, 1f, ScreenBreakFinisherTuning.HoldBroadsideZ)
+        );
+        hasPrevBladePose = false;
+    }
+
     private void UpdateIdleZanshinStance(UltCoord3D prevPos)
     {
         readyStanceTicks++;

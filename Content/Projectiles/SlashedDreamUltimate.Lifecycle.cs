@@ -138,6 +138,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     public override void OnKill(int timeLeft)
     {
+        ScreenBreakFinisherSystem.Cancel(Projectile.owner);
         hasPendingPreemptiveStrike = false;
         hasPendingStrike = false;
         preemptiveHitDone = false;

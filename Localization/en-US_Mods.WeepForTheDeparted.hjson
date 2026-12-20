@@ -74,6 +74,16 @@ Configs: {
 			Tooltip: Draws the enemy-centered crimson flower, black lightning, and electric arcs on Rainblade ultimate impacts. Disable to restore the classic loose-petal burst.
 		}
 
+		UseClassicSheathFinisher: {
+			Label: Use Classic Sheath Finisher
+			Tooltip: Restores the classic sheath finisher instead of the screen-break effect.
+		}
+
+		SoftenScreenBreakFlashes: {
+			Label: Soften Screen-Break Flashes
+			Tooltip: Reduces impact contrast and removes the bright aftermath flash.
+		}
+
 		ShowSureHitDebug: {
 			Label: Show Naught Sure-Hit Debug Overlay
 			Tooltip: Draws the hit-4 precision rail and nearby target eligibility locally. Has no gameplay or network effect.

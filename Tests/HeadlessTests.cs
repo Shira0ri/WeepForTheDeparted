@@ -51,6 +51,7 @@ public static partial class HeadlessTests
         );
         Run(nameof(WeepCueRouter.RunAuthoredCueTests), WeepCueRouter.RunAuthoredCueTests);
         Run(nameof(RainbladeFlowerTests.Run), RainbladeFlowerTests.Run);
+        Run(nameof(ScreenBreakFinisherTests.Run), ScreenBreakFinisherTests.Run);
         Run(nameof(KnotVisualPolicyTests.Run), KnotVisualPolicyTests.Run);
         Run(nameof(NihilityAfterimageRenderer.RunRimTests), NihilityAfterimageRenderer.RunRimTests);
         Run(

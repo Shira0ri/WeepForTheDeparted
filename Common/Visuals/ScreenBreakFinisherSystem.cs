@@ -1,0 +1,258 @@
+using System;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Configs;
+using WeepForTheDeparted.Common.GlobalNPCs;
+using WeepForTheDeparted.Common.Networking;
+
+namespace WeepForTheDeparted.Common.Visuals;
+
+[Autoload(Side = ModSide.Client)]
+public sealed partial class ScreenBreakFinisherSystem : ModSystem
+{
+    private struct Shard
+    {
+        internal Vector2 Position;
+        internal Vector2 Velocity;
+        internal float Size;
+        internal float Rotation;
+        internal float Spin;
+        internal bool Foreground;
+    }
+
+    private static readonly Shard[] Shards = new Shard[ScreenBreakFinisherTuning.ShardCount];
+    private static int activeOwner = -1;
+    private static Vector2 focalWorld;
+    private static Vector2 aftermathAudienceOrigin;
+    private static float aftermathAudienceRadius;
+    private static ushort targetIndex;
+    private static uint targetGeneration;
+    private static bool trackTarget;
+    private static bool fast;
+    private static bool aftermath;
+    private static int age;
+    private static int stale;
+    private static float progress;
+    internal static Vector2 HeldDomainOrigin { get; private set; }
+    internal static Vector2 HeldWaveOrigin { get; private set; }
+    internal static float HeldDomainRadius { get; private set; }
+    internal static float HeldWaveRadius { get; private set; }
+    internal static float HeldAudienceRadius { get; private set; }
+    internal static bool HeldPartialDomain { get; private set; }
+
+    internal static bool IsClassicSheathEnabled() => ClassicSheath(WeepClientConfig.Instance);
+
+    internal static bool ClassicSheath(WeepClientConfig? config) =>
+        config?.UseClassicSheathFinisher ?? false;
+
+    internal static bool IsSoftenFlashesEnabled() => SoftenFlashes(WeepClientConfig.Instance);
+
+    internal static bool SoftenFlashes(WeepClientConfig? config) =>
+        config?.SoftenScreenBreakFlashes ?? false;
+
+    internal static void BeginFracture(int owner, Vector2 focal, ushort target, uint generation)
+    {
+        if (!CanPresent(owner) || IsClassicSheathEnabled())
+            return;
+        Start(owner, focal, target, generation);
+    }
+
+    internal static void Start(int owner, Vector2 focal, ushort target, uint generation)
+    {
+        ClearAll();
+        activeOwner = owner;
+        HeldDomainOrigin = NihilityDomainSystem.DomainRevealOrigin;
+        HeldWaveOrigin = NihilityDomainSystem.UltWaveOrigin;
+        HeldDomainRadius = NihilityDomainSystem.ActiveAudienceMaxRadius;
+        HeldWaveRadius = NihilityDomainSystem.UltWaveMaxRadius;
+        HeldAudienceRadius = NihilityDomainSystem.ActiveAudienceMaxRadius;
+        HeldPartialDomain = NihilityDomainSystem.IsPartialDomain;
+        focalWorld = focal;
+        targetIndex = target;
+        targetGeneration = generation;
+        trackTarget = target < Main.maxNPCs;
+    }
+
+    internal static void UpdateProgress(
+        int owner,
+        float sheathProgress,
+        Vector2 focal,
+        bool isFastUlt
+    )
+    {
+        if (activeOwner < 0 || owner != activeOwner || aftermath)
+            return;
+        progress = float.IsFinite(sheathProgress) ? MathHelper.Clamp(sheathProgress, 0f, 1f) : 0f;
+        focalWorld = focal;
+        fast = isFastUlt;
+        stale = 0;
+        FollowTarget();
+    }
+
+    internal static void TriggerDetonation(int owner, Vector2 focal)
+    {
+        if (activeOwner < 0 || owner != activeOwner || aftermath)
+            return;
+        FollowTarget();
+        if (!trackTarget)
+            focalWorld = focal;
+        aftermathAudienceOrigin = HeldDomainOrigin;
+        aftermathAudienceRadius = HeldAudienceRadius;
+        aftermath = true;
+        age = 0;
+        trackTarget = false;
+        SpawnShards();
+    }
+
+    internal static void Cancel(int owner)
+    {
+        if (activeOwner >= 0 && owner == activeOwner && !aftermath)
+            ClearAll();
+    }
+
+    internal static bool IsHoldingDomainFull() =>
+        activeOwner >= 0
+        && (
+            !aftermath
+            || age
+                < (
+                    fast
+                        ? ScreenBreakFinisherTuning.FastDomainHoldTicks
+                        : ScreenBreakFinisherTuning.DomainHoldTicks
+                )
+        );
+
+    internal static bool HasAnyDrawable() => activeOwner >= 0 && !Main.dedServ && !Main.gameMenu;
+
+    internal static int ActiveShardCount => aftermath ? Shards.Length : 0;
+    internal static int AftermathAge => age;
+    internal static float Progress => progress;
+    internal static bool InAftermath => aftermath;
+
+    private static bool CanPresent(int owner) =>
+        !Main.dedServ
+        && owner >= 0
+        && owner < Main.maxPlayers
+        && Main.player[owner] is { active: true } player
+        && DomainNet.CanPresent(player);
+
+    private static void FollowTarget()
+    {
+        if (!trackTarget || Main.npc == null || targetIndex >= Main.npc.Length)
+            return;
+        NPC target = Main.npc[targetIndex];
+        if (
+            target != null
+            && target.active
+            && target.life > 0
+            && target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration == targetGeneration
+        )
+            focalWorld = target.Center;
+        else
+            trackTarget = false;
+    }
+
+    private static void SpawnShards()
+    {
+        for (int i = 0; i < Shards.Length; i++)
+        {
+            float fraction = (i + 0.5f) / Shards.Length;
+            float angle = MathHelper.TwoPi * fraction;
+            float variation = ((i * 17) % Shards.Length) / (float)(Shards.Length - 1);
+            float speed = MathHelper.Lerp(
+                ScreenBreakFinisherTuning.ShardMinSpeed,
+                ScreenBreakFinisherTuning.ShardMaxSpeed,
+                variation
+            );
+            Shards[i] = new Shard
+            {
+                Position = focalWorld,
+                Velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * speed,
+                Size = MathHelper.Lerp(
+                    ScreenBreakFinisherTuning.ShardMinSize,
+                    ScreenBreakFinisherTuning.ShardMaxSize,
+                    1f - variation
+                ),
+                Rotation = angle,
+                Spin = (i % 2 == 0 ? 1f : -1f) * ScreenBreakFinisherTuning.ShardSpin,
+                Foreground = i % 2 == 0,
+            };
+        }
+    }
+
+    internal static void Tick()
+    {
+        if (activeOwner < 0)
+            return;
+        if (!aftermath)
+        {
+            if (++stale >= ScreenBreakFinisherTuning.StaleTicks)
+                ClearAll();
+            else
+                FollowTarget();
+            return;
+        }
+        age++;
+        if (
+            age
+            >= (
+                fast
+                    ? ScreenBreakFinisherTuning.FastAftermathTicks
+                    : ScreenBreakFinisherTuning.AftermathTicks
+            )
+        )
+        {
+            ClearAll();
+            return;
+        }
+        for (int i = 0; i < Shards.Length; i++)
+        {
+            Shards[i].Position += Shards[i].Velocity;
+            Shards[i].Velocity *= ScreenBreakFinisherTuning.ShardDrag;
+            Shards[i].Rotation += Shards[i].Spin;
+        }
+    }
+
+    public override void PostUpdateEverything()
+    {
+        if (Main.gameMenu)
+            ClearAll();
+        else
+            Tick();
+    }
+
+    internal static void ClearAll()
+    {
+        activeOwner = -1;
+        HeldDomainOrigin = HeldWaveOrigin = Vector2.Zero;
+        HeldDomainRadius = HeldWaveRadius = HeldAudienceRadius = 0f;
+        HeldPartialDomain = false;
+        focalWorld = Vector2.Zero;
+        aftermathAudienceOrigin = Vector2.Zero;
+        aftermathAudienceRadius = 0f;
+        targetIndex = 0;
+        targetGeneration = 0;
+        trackTarget = false;
+        fast = false;
+        aftermath = false;
+        age = 0;
+        stale = 0;
+        progress = 0f;
+        Array.Clear(Shards);
+    }
+
+    public override void ClearWorld() => ClearAll();
+
+    public override void OnWorldLoad() => ClearAll();
+
+    public override void OnWorldUnload() => ClearAll();
+
+    public override void Unload() => ResetResources();
+
+    private static void ResetResources()
+    {
+        ClearAll();
+        cachedEffect = null;
+    }
+}

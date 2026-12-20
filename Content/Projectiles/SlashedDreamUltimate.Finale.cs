@@ -31,6 +31,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
         ShatterPersistentSeams();
 
         Cue(13);
+        if (Main.netMode == NetmodeID.SinglePlayer && Owner != null)
+            ScreenBreakFinisherSystem.TriggerDetonation(Owner.whoAmI, finisherFocal);
 
         bool hasThunder = np != null && np.HasThunderCore;
         bool hasSync = np != null && np.HasSynchronizedExecution;
