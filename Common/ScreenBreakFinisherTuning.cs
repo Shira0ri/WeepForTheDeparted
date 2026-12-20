@@ -4,6 +4,17 @@ namespace WeepForTheDeparted.Common;
 
 internal static class ScreenBreakFinisherTuning
 {
+    internal const float UltLetterboxFraction = 0.08f;
+    internal const int UltLetterboxFadeInTicks = 8;
+    internal const int UltLetterboxHoldTicks = 20;
+    internal const int UltLetterboxFadeOutTicks = 12;
+    internal const float DetonationRumble = 10f;
+    internal const int DetonationRumbleTicks = 12;
+    internal const int DetonationHitStopTicks = 4;
+    internal const float DetonationBlur = 0.35f;
+    internal const int DetonationBlurTicks = 12;
+    internal const float DetonationFlash = 0.3f;
+    internal const int DetonationFlashTicks = 8;
     internal const float CollapseStart = 0.78f;
     internal const float HoldLean = 0.14f;
     internal const float HoldSquashStart = 0.94f;

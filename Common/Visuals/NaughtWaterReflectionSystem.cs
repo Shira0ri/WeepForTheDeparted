@@ -1,4 +1,5 @@
 using System.Threading;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -11,6 +12,7 @@ namespace WeepForTheDeparted.Common.Visuals;
 [Autoload(Side = ModSide.Client)]
 public sealed partial class NaughtWaterReflectionSystem : ModSystem
 {
+    private const string SourceOwner = "WeepForTheDeparted.WaterReflection.Source";
     private static RenderTarget2D? _source;
     private static bool _captured;
     private static Vector2 _captureScreenPosition;
@@ -66,15 +68,8 @@ public sealed partial class NaughtWaterReflectionSystem : ModSystem
     private static void ReleaseSource()
     {
         _captured = false;
-        RenderTarget2D? target = Interlocked.Exchange(ref _source, null);
-        if (Main.dedServ || target is null || target.IsDisposed)
-            return;
-
-        Main.QueueMainThreadAction(() =>
-        {
-            if (!target.IsDisposed)
-                target.Dispose();
-        });
+        if (Interlocked.Exchange(ref _source, null) is not null)
+            ChrysosRenderTargetPool.Release(SourceOwner);
     }
 
     private static bool IsDomainReflectionActive =>

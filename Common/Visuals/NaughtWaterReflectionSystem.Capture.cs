@@ -29,12 +29,14 @@ public sealed partial class NaughtWaterReflectionSystem
             )
         )
             return;
-        EnsureSource(device);
+        EnsureSource();
+        if (_source is null)
+            return;
 
         var previousState = new ReflectionDeviceState(device);
         using var capture = new WeepRenderScope.ReflectionCaptureScope(
             new Vector2(
-                (float)_source!.Width / Main.screenWidth,
+                (float)_source.Width / Main.screenWidth,
                 (float)_source.Height / Main.screenHeight
             )
         );
@@ -59,31 +61,18 @@ public sealed partial class NaughtWaterReflectionSystem
         }
     }
 
-    private static void EnsureSource(GraphicsDevice device)
+    private static void EnsureSource()
     {
         int width = Math.Max(1, Main.screenWidth / NihilityDomainVisualTuning.ReflectionDownsample);
         int height = Math.Max(
             1,
             Main.screenHeight / NihilityDomainVisualTuning.ReflectionDownsample
         );
-        if (
-            _source != null
-            && !_source.IsDisposed
-            && _source.Width == width
-            && _source.Height == height
-        )
-            return;
-        _source?.Dispose();
-        _source = new RenderTarget2D(
-            device,
-            width,
-            height,
-            false,
-            SurfaceFormat.Color,
-            DepthFormat.None,
-            0,
-            RenderTargetUsage.PreserveContents
-        );
+        if (_source != null && (_source.Width != width || _source.Height != height))
+            ChrysosRenderTargetPool.Release(SourceOwner);
+        _source = ChrysosRenderTargetPool
+            .Request(SourceOwner, width, height, usage: RenderTargetUsage.PreserveContents)
+            .Target;
     }
 
     private static void DrawIsolatedSources(SpriteBatch batch, GraphicsDevice device)

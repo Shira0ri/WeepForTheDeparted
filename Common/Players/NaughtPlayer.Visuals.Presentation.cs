@@ -79,13 +79,6 @@ public partial class NaughtPlayer
 
     private void UpdateLocalCameraPresentation()
     {
-        if (octoboltShakeIntensity > 0.08f)
-        {
-            octoboltShakeIntensity *= 0.72f;
-            if (octoboltShakeIntensity < 0.08f)
-                octoboltShakeIntensity = 0f;
-        }
-
         if (OctoboltVignetteTimer > 0)
             OctoboltVignetteTimer--;
 

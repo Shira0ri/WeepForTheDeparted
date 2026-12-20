@@ -153,7 +153,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             );
     }
 
-    private static NPC ResolveIndicatorDrawTarget(
+    internal static NPC ResolveIndicatorDrawTarget(
         NPC anchor,
         Vector2 screenPos,
         Rectangle screenRect
@@ -293,7 +293,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         knotData.KnotVisualStacks = stacks;
     }
 
-    private static Vector2 ComputeKnotDrawPosition(NPC npc, Vector2 screenPos, out bool isBoss)
+    internal static Vector2 ComputeKnotDrawPosition(NPC npc, Vector2 screenPos, out bool isBoss)
     {
         float halfHeight = Math.Min(npc.height * 0.5f, 90f);
         Vector2 drawPos = npc.Center - new Vector2(0f, halfHeight + 36f) - screenPos;

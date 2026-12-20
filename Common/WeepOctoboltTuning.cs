@@ -88,6 +88,7 @@ internal static class WeepOctoboltTuning
     public const float RiftLightningBranchHalfWidth = 1.9f;
     public static readonly float[] RiftCameraPunches = [4.5f, 7.0f, 10.0f];
     public const float RiftCameraPunchMaxPx = 11f;
+    public const int RiftCameraRumbleTicks = 14;
     public const float RiftCameraTaperStartPx = 450f;
     public const float RiftCameraTaperEndPx = 1500f;
 

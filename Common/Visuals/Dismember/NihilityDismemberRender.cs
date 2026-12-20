@@ -34,6 +34,7 @@ public static partial class NihilityDismemberRender
             return;
 
         SweepUnusedTargets();
+        NihilityDismember.RenewSnapshots();
         if (!NeedsAnyCapture())
             return;
 
@@ -184,7 +185,7 @@ public static partial class NihilityDismemberRender
         NPC npc
     )
     {
-        RenderTarget2D? rt = NihilityDismember.AcquireTarget(gd, actor);
+        RenderTarget2D? rt = NihilityDismember.AcquireTarget(actor);
         if (rt == null)
         {
             actor.SnapshotWidth = 0;

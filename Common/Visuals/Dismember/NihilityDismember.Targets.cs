@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 
@@ -21,11 +22,8 @@ public partial class NihilityDismember
 
     internal static void RemoveAndReleaseTarget((int Slot, uint CastId) key)
     {
-        if (Targets.TryGetValue(key, out RenderTarget2D? rt))
-        {
-            Targets.Remove(key);
-            ReleaseTarget(rt);
-        }
+        if (Targets.Remove(key))
+            ChrysosRenderTargetPool.Release(TargetOwner(key));
     }
 
     private static void DiscardActor(SeveredActor actor)
@@ -41,35 +39,28 @@ public partial class NihilityDismember
         Actors.RemoveAt(index);
     }
 
-    internal static RenderTarget2D? AcquireTarget(GraphicsDevice gd, SeveredActor actor)
+    internal static RenderTarget2D? AcquireTarget(SeveredActor actor)
     {
-        if (
-            Targets.TryGetValue(actor.TargetKey, out RenderTarget2D? cached)
-            && cached != null
-            && !cached.IsDisposed
-        )
-        {
-            if (cached.Width == actor.SnapshotWidth && cached.Height == actor.SnapshotHeight)
-                return cached;
-
-            ReleaseTarget(cached);
-            Targets.Remove(actor.TargetKey);
-        }
-
         try
         {
-            RenderTarget2D fresh = new(
-                gd,
-                actor.SnapshotWidth,
-                actor.SnapshotHeight,
-                false,
-                SurfaceFormat.Color,
-                DepthFormat.None,
-                0,
-                RenderTargetUsage.PreserveContents
-            );
-            Targets[actor.TargetKey] = fresh;
-            return fresh;
+            if (
+                Targets.TryGetValue(actor.TargetKey, out RenderTarget2D? cached)
+                && (cached.Width != actor.SnapshotWidth || cached.Height != actor.SnapshotHeight)
+            )
+                RemoveAndReleaseTarget(actor.TargetKey);
+
+            RenderTarget2D? target = ChrysosRenderTargetPool
+                .Request(
+                    TargetOwner(actor.TargetKey),
+                    actor.SnapshotWidth,
+                    actor.SnapshotHeight,
+                    SurfaceFormat.Color,
+                    RenderTargetUsage.PreserveContents
+                )
+                .Target;
+            if (target is not null)
+                Targets[actor.TargetKey] = target;
+            return target;
         }
         catch (Exception ex)
             when (ex
@@ -83,26 +74,28 @@ public partial class NihilityDismember
         }
     }
 
+    private static string TargetOwner((int Slot, uint CastId) key) =>
+        $"WeepForTheDeparted.Dismember.{key.Slot}.{key.CastId}";
+
+    internal static void RenewSnapshots()
+    {
+        foreach (SeveredActor actor in Actors)
+        {
+            if (
+                !actor.HasSnapshot
+                || !Targets.TryGetValue(actor.TargetKey, out RenderTarget2D? previous)
+            )
+                continue;
+            RenderTarget2D? current = AcquireTarget(actor);
+            if (!ReferenceEquals(previous, current))
+                actor.HasSnapshot = false;
+        }
+    }
+
     public static void DisposeAllSnapshots()
     {
-        if (Targets.Count == 0)
-            return;
-
-        var snapshot = new RenderTarget2D[Targets.Count];
-        Targets.Values.CopyTo(snapshot, 0);
+        foreach (var key in Targets.Keys)
+            ChrysosRenderTargetPool.Release(TargetOwner(key));
         Targets.Clear();
-
-        if (Main.dedServ)
-            return;
-
-        Main.QueueMainThreadAction(() =>
-        {
-            for (int i = 0; i < snapshot.Length; i++)
-            {
-                RenderTarget2D rt = snapshot[i];
-                if (rt is { IsDisposed: false })
-                    rt.Dispose();
-            }
-        });
     }
 }

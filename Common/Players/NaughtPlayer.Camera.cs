@@ -1,5 +1,6 @@
 using System;
 using ChrysosLib;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Graphics;
@@ -35,7 +36,6 @@ public partial class NaughtPlayer
     private int ultCameraReleaseTicks;
     private int ultCameraReleaseDuration = 18;
     private ulong lastUltCameraTick = ulong.MaxValue;
-    private float octoboltShakeIntensity;
     public int OctoboltVignetteTimer { get; private set; }
     public float OctoboltVignetteAlpha =>
         OctoboltVignetteTimer > 0
@@ -87,6 +87,13 @@ public partial class NaughtPlayer
 
     public void BeginUltCamera(Vector2 initialScreenPos, Vector2 baseAnchorScreenPos)
     {
+        if (!Main.dedServ && Player.whoAmI == Main.myPlayer)
+            ChrysosJuice.TriggerLetterbox(
+                ScreenBreakFinisherTuning.UltLetterboxFraction,
+                ScreenBreakFinisherTuning.UltLetterboxFadeInTicks,
+                ScreenBreakFinisherTuning.UltLetterboxHoldTicks,
+                ScreenBreakFinisherTuning.UltLetterboxFadeOutTicks
+            );
         Ult3DRenderHandle.ResetSessionHealth();
         UltCameraLocked = true;
         ultBaseAnchorScreenPos = ClampScreenPosition(baseAnchorScreenPos);
@@ -183,6 +190,8 @@ public partial class NaughtPlayer
 
     public void ReleaseUltCamera(bool immediate = false)
     {
+        if (UltCameraLocked && !Main.dedServ && Player.whoAmI == Main.myPlayer)
+            ChrysosJuice.TriggerLetterbox(0f, 0, 0, 0);
         if (immediate || !UltCameraLocked)
         {
             UltCameraLocked = false;
@@ -227,9 +236,9 @@ public partial class NaughtPlayer
         if (taper <= 0.01f)
             return;
 
-        octoboltShakeIntensity = Math.Min(
-            WeepOctoboltTuning.RiftCameraPunchMaxPx,
-            Math.Max(octoboltShakeIntensity, baseStrength * taper)
+        ChrysosCamera.SetDominantRumble(
+            Math.Min(WeepOctoboltTuning.RiftCameraPunchMaxPx, baseStrength * taper),
+            WeepOctoboltTuning.RiftCameraRumbleTicks
         );
     }
 
@@ -245,7 +254,6 @@ public partial class NaughtPlayer
     {
         IsUltVisualActive = false;
         ActiveUltProjIndex = -1;
-        octoboltShakeIntensity = 0f;
         OctoboltVignetteTimer = 0;
         ReleaseUltCamera(immediateCamera);
     }
@@ -287,13 +295,6 @@ public partial class NaughtPlayer
                 UltCameraZoom = 1f;
                 UltCameraVignetteIntensity = 0f;
             }
-        }
-        else if (octoboltShakeIntensity > 0.08f && !Main.gamePaused)
-        {
-            Main.screenPosition = ClampScreenPosition(
-                Main.screenPosition
-                    + Main.rand.NextVector2Circular(octoboltShakeIntensity, octoboltShakeIntensity)
-            );
         }
     }
 }

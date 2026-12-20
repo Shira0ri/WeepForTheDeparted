@@ -105,6 +105,22 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         age = 0;
         trackTarget = false;
         SpawnShards();
+        ChrysosCamera.SetDominantRumble(
+            ScreenBreakFinisherTuning.DetonationRumble,
+            ScreenBreakFinisherTuning.DetonationRumbleTicks
+        );
+        ChrysosJuice.TriggerHitStop(ScreenBreakFinisherTuning.DetonationHitStopTicks);
+        ChrysosJuice.TriggerRadialBlur(
+            focalWorld,
+            ScreenBreakFinisherTuning.DetonationBlur,
+            ScreenBreakFinisherTuning.DetonationBlurTicks
+        );
+        if (!IsSoftenFlashesEnabled())
+            ChrysosJuice.TriggerFlash(
+                ScreenBreakFinisherTuning.Ring,
+                ScreenBreakFinisherTuning.DetonationFlash,
+                ScreenBreakFinisherTuning.DetonationFlashTicks
+            );
         TryTriggerSnapshotFracture();
     }
 
