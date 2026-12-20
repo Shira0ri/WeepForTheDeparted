@@ -1,3 +1,4 @@
+using System;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -59,7 +60,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 DomainNet.SetWave(
                     naughtPlayer,
                     1,
-                    IsPartialDomain ? UltOrigin : naughtPlayer.Player.Bottom
+                    IsPartialDomain ? UltOrigin : naughtPlayer.Player.Bottom,
+                    Math.Max(1, UnsheathDuration - UnsheathWaveTick)
                 );
             if (Main.netMode == NetmodeID.SinglePlayer)
                 NihilityDomainSystem.TargetMusicSilence = 1f;
@@ -221,7 +223,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 DomainNet.SetWave(
                     naughtPlayer,
                     3,
-                    IsPartialDomain ? UltOrigin : naughtPlayer.Player.Bottom
+                    IsPartialDomain ? UltOrigin : naughtPlayer.Player.Bottom,
+                    Math.Max(1, SheathSlideDuration)
                 );
         }
 

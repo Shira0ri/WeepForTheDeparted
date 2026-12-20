@@ -1,5 +1,6 @@
 using Terraria;
 using WeepForTheDeparted.Common.Players;
+using static WeepForTheDeparted.Common.DomainWaveTuning;
 
 namespace WeepForTheDeparted.Common.Networking;
 
@@ -22,6 +23,7 @@ internal static partial class DomainNet
             )
             {
                 field.Phase = field.Wave = 0;
+                field.PhaseDuration = field.WaveDuration = 0;
                 Send(i);
                 continue;
             }
@@ -38,6 +40,7 @@ internal static partial class DomainNet
         if (field.Phase == 1 && field.Progress >= 1f)
         {
             field.Phase = 2;
+            field.PhaseDuration = 0;
             field.HoldTicks = WeepBalance.Active.DomainHoldDurationTicks;
             caster.DomainHoldTimer = field.HoldTicks;
             return true;
@@ -57,6 +60,7 @@ internal static partial class DomainNet
             {
                 field.StartRadius = MaxRadius;
                 field.Phase = 3;
+                field.PhaseDuration = ScalePhaseDuration(BaseCloseDurationTicks);
                 field.CloseCenter = caster.Player.Center;
                 field.Start = WeepNet.Tick;
                 WeepCueRouter.Emit(caster, WeepCueId.DomainClose, field.CloseCenter);
@@ -71,6 +75,7 @@ internal static partial class DomainNet
             if (field.Progress <= 0f)
             {
                 field.Phase = field.Wave = 0;
+                field.PhaseDuration = field.WaveDuration = 0;
                 field.IsPartial = false;
                 WeepCueRouter.Emit(caster, WeepCueId.DomainFinish, field.CloseCenter);
                 caster.StartDomainCooldown();
@@ -87,12 +92,14 @@ internal static partial class DomainNet
         if (field.Wave == 1 && field.WaveProgress >= 1f)
         {
             field.Wave = 2;
+            field.WaveDuration = 0;
             return true;
         }
 
         if (field.Wave == 3 && field.WaveProgress <= 0f)
         {
             field.Wave = 0;
+            field.WaveDuration = 0;
             return true;
         }
 

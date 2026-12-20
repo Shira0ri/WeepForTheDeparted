@@ -36,6 +36,11 @@ public static partial class HeadlessTests
         Run(nameof(NaughtDomainAttackVisualTests.Run), NaughtDomainAttackVisualTests.Run);
         Run(nameof(DomainNet.RunAttackVisualSnapshotTests), DomainNet.RunAttackVisualSnapshotTests);
         Run(nameof(DomainNet.RunBladeSpriteTests), DomainNet.RunBladeSpriteTests);
+        Run(nameof(DomainNet.RunDomainWaveTimingTests), DomainNet.RunDomainWaveTimingTests);
+        Run(
+            nameof(SlashedDreamUltimate.RunWaveDurationTests),
+            SlashedDreamUltimate.RunWaveDurationTests
+        );
         Run(
             nameof(NaughtPlayer.RunDomainRewardCooldownTests),
             NaughtPlayer.RunDomainRewardCooldownTests

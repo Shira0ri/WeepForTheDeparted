@@ -35,9 +35,11 @@ internal static partial class DomainNet
             CheckAttackSnapshot(0, Vector2.Zero, false);
             fields[0].IsPartial = false;
             fields[0].Phase = 1;
+            fields[0].PhaseDuration = DomainWaveTuning.BaseOpenDurationTicks;
             fields[0].Start = WeepNet.Tick;
             CheckAttackSnapshot(0, Vector2.Zero, false);
             fields[0].Phase = 3;
+            fields[0].PhaseDuration = DomainWaveTuning.BaseCloseDurationTicks;
             fields[0].StartRadius = MaxRadius;
             CheckAttackSnapshot(0, Vector2.Zero, true);
             fields[0].StartRadius = 0f;

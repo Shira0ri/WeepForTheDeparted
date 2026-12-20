@@ -6,6 +6,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Players;
+using static WeepForTheDeparted.Common.DomainWaveTuning;
 
 namespace WeepForTheDeparted.Common.Networking;
 
@@ -20,6 +21,8 @@ internal static partial class DomainNet
             Revision,
             Start,
             WaveStart;
+        internal ushort PhaseDuration,
+            WaveDuration;
         internal byte Phase,
             Wave;
         internal bool IsPartial;
@@ -46,9 +49,10 @@ internal static partial class DomainNet
             {
                 3 => Math.Max(
                     0f,
-                    MathF.Sqrt(StartRadius / Math.Max(1f, ActiveMaxRadius)) - Elapsed(Start, 150)
+                    MathF.Sqrt(StartRadius / Math.Max(1f, ActiveMaxRadius))
+                        - Elapsed(Start, PhaseDuration)
                 ),
-                1 => Elapsed(Start, 300),
+                1 => Elapsed(Start, PhaseDuration),
                 _ => 1f,
             };
 
@@ -77,8 +81,8 @@ internal static partial class DomainNet
         internal float WaveProgress =>
             Wave switch
             {
-                3 => 1f - Elapsed(WaveStart, 154),
-                1 => Elapsed(WaveStart, 180),
+                3 => 1f - Elapsed(WaveStart, WaveDuration),
+                1 => Elapsed(WaveStart, WaveDuration),
                 _ => 1f,
             };
         internal float WaveRadius =>
@@ -96,6 +100,9 @@ internal static partial class DomainNet
         lastCue;
     internal static int SelectedCaster { get; private set; } = -1;
     internal static Field? Selected => SelectedCaster < 0 ? null : fields[SelectedCaster];
+
+    internal static ushort ScalePhaseDuration(ushort baseTicks) =>
+        (ushort)ChrysosAnimSpeed.ScaleCinematicTicks(baseTicks, minTicks: 1);
 
     private static float Elapsed(uint start, int duration) =>
         MathHelper.Clamp(unchecked(WeepNet.Tick - start) / (float)duration, 0f, 1f);
@@ -184,6 +191,7 @@ internal static partial class DomainNet
         {
             field.StartRadius = field.Radius;
             field.Phase = 3;
+            field.PhaseDuration = ScalePhaseDuration(BaseCloseDurationTicks);
             field.CloseCenter = caster.Player.Center;
             WeepCueRouter.Emit(caster, WeepCueId.DomainClose, field.CloseCenter);
         }
@@ -196,6 +204,7 @@ internal static partial class DomainNet
             field.HoldTicks = WeepBalance.Active.DomainHoldDurationTicks;
             caster.DomainHoldTimer = field.HoldTicks;
             field.Phase = 1;
+            field.PhaseDuration = ScalePhaseDuration(BaseOpenDurationTicks);
             field.StartRadius = 0f;
             field.Origin = caster.Player.Center;
             field.CloseCenter = field.Origin;
@@ -218,6 +227,7 @@ internal static partial class DomainNet
         if (!field.IsPartial && field.Phase is 1 or 2 or 3 && Eligible(field))
         {
             field.Phase = 2;
+            field.PhaseDuration = 0;
             field.StartRadius = MaxRadius;
             field.Start = WeepNet.Tick;
             Send(slot);
@@ -227,6 +237,8 @@ internal static partial class DomainNet
         field.IsPartial = true;
         field.Phase = 2;
         field.Wave = 0;
+        field.PhaseDuration = 0;
+        field.WaveDuration = 0;
         field.StartRadius = field.ActiveMaxRadius;
         field.Origin = caster.Player.MountedCenter;
         field.CloseCenter = field.Origin;
@@ -246,6 +258,7 @@ internal static partial class DomainNet
         if (isPartial || field.IsPartial)
         {
             field.Phase = field.Wave = 0;
+            field.PhaseDuration = field.WaveDuration = 0;
             field.IsPartial = false;
             field.Start = field.WaveStart = WeepNet.Tick;
             Send(slot);
@@ -253,15 +266,17 @@ internal static partial class DomainNet
         }
 
         field.Wave = 0;
+        field.WaveDuration = 0;
         field.StartRadius = MaxRadius;
         field.Phase = 3;
+        field.PhaseDuration = ScalePhaseDuration(BaseCloseDurationTicks);
         field.CloseCenter = caster.Player.Center;
         field.Start = WeepNet.Tick;
         WeepCueRouter.Emit(caster, WeepCueId.DomainClose, field.CloseCenter);
         Send(slot);
     }
 
-    internal static void SetWave(NaughtPlayer caster, byte phase, Vector2 origin)
+    internal static void SetWave(NaughtPlayer caster, byte phase, Vector2 origin, int durationTicks)
     {
         if (!WeepNet.Authority || fields[caster.Player.whoAmI] is not { } field)
             return;
@@ -270,6 +285,7 @@ internal static partial class DomainNet
         field.WaveStart = WeepNet.Tick;
         field.WaveOrigin = origin;
         field.Wave = phase;
+        field.WaveDuration = phase is 1 or 3 ? checked((ushort)durationTicks) : (ushort)0;
         Send(caster.Player.whoAmI);
     }
 
@@ -280,6 +296,7 @@ internal static partial class DomainNet
             return;
 
         field.Phase = field.Wave = 0;
+        field.PhaseDuration = field.WaveDuration = 0;
         field.Start = field.WaveStart = WeepNet.Tick;
         Send(slot);
     }
