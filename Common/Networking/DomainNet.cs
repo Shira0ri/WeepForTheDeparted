@@ -41,12 +41,15 @@ internal static partial class DomainNet
         {
             if (Phase != 3)
                 return Origin;
+            if (Wave == 3)
+                return WaveOrigin;
             return Main.player[slot] is { active: true } player ? player.Center : CloseCenter;
         }
 
         internal float Progress =>
             Phase switch
             {
+                3 when Wave == 3 => WaveProgress,
                 3 => Math.Max(
                     0f,
                     MathF.Sqrt(StartRadius / Math.Max(1f, ActiveMaxRadius))
@@ -61,6 +64,7 @@ internal static partial class DomainNet
             {
                 1 => Expand(Progress) * ActiveMaxRadius,
                 2 => ActiveMaxRadius,
+                3 when Wave == 3 => WaveRadius,
                 3 => Progress * Progress * ActiveMaxRadius,
                 _ => 0f,
             };
@@ -74,6 +78,7 @@ internal static partial class DomainNet
                     surge: !IsPartial && Main.netMode == NetmodeID.SinglePlayer
                 ),
                 2 => ActiveMaxRadius,
+                3 when Wave == 3 => WaveRadius,
                 3 => Progress * Progress * ActiveMaxRadius,
                 _ => 0f,
             };
@@ -249,10 +254,17 @@ internal static partial class DomainNet
         return true;
     }
 
-    internal static void EndUlt(NaughtPlayer caster, bool isPartial)
+    internal static void EndUlt(
+        NaughtPlayer caster,
+        bool isPartial,
+        bool interruptedBeforeClick = false
+    )
     {
         int slot = caster.Player.whoAmI;
         if (fields[slot] is not { Phase: > 0 } field || !caster.MatchesSession(field.Session))
+            return;
+
+        if (field.Phase == 3 && !(interruptedBeforeClick && (isPartial || field.IsPartial)))
             return;
 
         if (isPartial || field.IsPartial)
@@ -274,6 +286,25 @@ internal static partial class DomainNet
         field.Start = WeepNet.Tick;
         WeepCueRouter.Emit(caster, WeepCueId.DomainClose, field.CloseCenter);
         Send(slot);
+    }
+
+    internal static void BeginUltClosure(NaughtPlayer caster, Vector2 origin, int durationTicks)
+    {
+        if (
+            !WeepNet.Authority
+            || fields[caster.Player.whoAmI] is not { Phase: 1 or 2 } field
+            || !caster.MatchesSession(field.Session)
+        )
+            return;
+
+        field.WaveStartRadius = field.Wave == 0 ? field.Radius : field.WaveRadius;
+        field.StartRadius = field.WaveStartRadius;
+        field.Phase = field.Wave = 3;
+        field.PhaseDuration = field.WaveDuration = checked((ushort)durationTicks);
+        field.Start = field.WaveStart = unchecked(WeepNet.Tick - 1);
+        field.CloseCenter = field.WaveOrigin = origin;
+        WeepCueRouter.Emit(caster, WeepCueId.DomainClose, origin);
+        Send(caster.Player.whoAmI);
     }
 
     internal static void SetWave(NaughtPlayer caster, byte phase, Vector2 origin, int durationTicks)

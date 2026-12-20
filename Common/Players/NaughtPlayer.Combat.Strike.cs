@@ -30,7 +30,8 @@ public partial class NaughtPlayer : ModPlayer
         HitModifierCallback? modifyHit = null,
         bool noPlayerInteraction = false,
         bool isUltimate = false,
-        bool nativeProjectileHit = false
+        bool nativeProjectileHit = false,
+        DomainEligibilityParams domainEligibility = DomainEligibilityParams.None
     )
     {
         if (target == null || !target.active || target.friendly || damage <= 0)
@@ -45,10 +46,7 @@ public partial class NaughtPlayer : ModPlayer
         damageType ??= sourceProj?.DamageType ?? WeepCompatibility.TrueMelee;
 
         using var debuffSource = AttributedNpcDebuffSystem.EnterSource(Player);
-        bool prevActiveStrikeIsUlt = activeStrikeIsUltimate;
-        bool prevInsideStrikeNPC = isInsideStrikeNPC;
-        activeStrikeIsUltimate = isUltimate || IsUltimateProjectile(sourceProj);
-        isInsideStrikeNPC = true;
+        var previous = EnterStrikeDomainContext(sourceProj, isUltimate, domainEligibility);
         bool isTrueUltForShare = IsTrueUltimateStrike(sourceProj);
 
         int damageDone = 0;
@@ -71,8 +69,7 @@ public partial class NaughtPlayer : ModPlayer
         }
         finally
         {
-            activeStrikeIsUltimate = prevActiveStrikeIsUlt;
-            isInsideStrikeNPC = prevInsideStrikeNPC;
+            RestoreStrikeDomainContext(previous);
         }
 
         if (
@@ -267,7 +264,7 @@ public partial class NaughtPlayer : ModPlayer
         )
             TryApplyTideHitDebuffs(target);
         if (!nativeProjectileHit && WeepCompatibility.IsNaughtDamageClass(damageType))
-            TryApplyDomainShred(target, damageDone);
+            TryApplyDomainShred(target, damageDone, sourceProj);
 
         bool previousDispatch = CritFeedbackSystem.DispatchingWeepHit;
         CritFeedbackSystem.DispatchingWeepHit = Main.dedServ;

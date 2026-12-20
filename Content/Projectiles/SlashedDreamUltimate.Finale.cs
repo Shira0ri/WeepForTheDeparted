@@ -18,6 +18,9 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate : WeepProjectile
 {
+    private DomainEligibilityParams SnapEligibility =>
+        IsPartialDomain ? DomainEligibilityParams.Partial : DomainEligibilityParams.Full;
+
     private void ExecuteSheathingSnap(NaughtPlayer np)
     {
         if (Main.netMode == NetmodeID.SinglePlayer)
@@ -49,7 +52,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 primaryTarget != null
                     ? primaryTarget.Center
                     : np.Player.Center + new Vector2(LockedFacingDir * 200f, 0f);
-            np.QueueThunderCoreBarrage(primaryTarget?.whoAmI ?? -1, strikeOrigin);
+            np.QueueThunderCoreBarrage(primaryTarget?.whoAmI ?? -1, strikeOrigin, SnapEligibility);
         }
 
         if (np != null && np.HasVoidHorizon)
@@ -121,7 +124,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
                             crit: true,
                             knockBack: 10f,
                             sourceProj: Projectile,
-                            isUltimate: true
+                            isUltimate: true,
+                            domainEligibility: SnapEligibility
                         );
                     }
                     else
@@ -167,6 +171,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     && Main.projectile[fIdx].ModProjectile is VoidFissure vf
                 )
                 {
+                    vf.DomainEligibilityParams = SnapEligibility;
                     vf.Init(
                         p.Center,
                         seed: 0.37f * (portalCount + 1),
@@ -209,6 +214,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             && Main.projectile[fIdx].ModProjectile is VoidFissure vf
         )
         {
+            vf.DomainEligibilityParams = SnapEligibility;
             vf.Init(
                 fallbackPos,
                 seed: 1.15f,
@@ -255,7 +261,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     primaryTarget,
                     fallbackCrossCenter,
                     syncScale,
-                    emitRuptureFlash: i == 0
+                    emitRuptureFlash: i == 0,
+                    domainEligibility: SnapEligibility
                 );
         }
     }

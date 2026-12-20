@@ -129,7 +129,11 @@ public partial class SlashedDreamUltimate
         {
             Timer++;
             if (hitstopFrames > 0)
+            {
                 hitstopFrames--;
+                if (isSheathing && sheathDamageDone)
+                    sheathTimer++;
+            }
             else if (isSwinging && swingTimer < swingDuration)
                 swingTimer++;
             else if (isSheathing)
@@ -205,7 +209,9 @@ public partial class SlashedDreamUltimate
         swingDuration = state.SwingDuration;
         hitstopFrames = Math.Max(0, state.Hitstop - elapsed);
         swingTimer = state.SwingTimer + Math.Max(0, elapsed - state.Hitstop);
-        sheathTimer = state.SheathTimer + Math.Max(0, elapsed - state.Hitstop);
+        sheathTimer =
+            state.SheathTimer
+            + ((state.Flags & 2) != 0 ? elapsed : Math.Max(0, elapsed - state.Hitstop));
         remainingSlashingTime = state.SlashingRemaining;
         sheathClickDone = (state.Flags & 1) != 0;
         sheathDamageDone = (state.Flags & 2) != 0;

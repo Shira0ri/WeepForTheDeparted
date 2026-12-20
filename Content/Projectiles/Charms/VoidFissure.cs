@@ -28,6 +28,7 @@ public partial class VoidFissure : WeepProjectile
     private static readonly uint[] lastDamageTick = new uint[Main.maxNPCs];
     private static readonly uint[] npcGenerations = new uint[Main.maxNPCs];
 
+    internal DomainEligibilityParams DomainEligibilityParams { get; set; }
     private Vector2 anchorCenter;
     private Vector2 drift;
     private float portalSeed;

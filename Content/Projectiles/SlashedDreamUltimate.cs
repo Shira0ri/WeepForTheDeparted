@@ -120,12 +120,10 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private int sheathTimer;
     private const int BaseSheathSlideDuration = 154;
     private const int BaseSheathGleamDuration = 20;
-    private const int BaseSheathPostDelay = 60;
     private const int BaseSheathFinishDelay = 25;
     private const int BaseSheathSettleDuration = 42;
     public int SheathSlideDuration => ScaleUltTicks(BaseSheathSlideDuration, minTicks: 6);
     public int SheathGleamDuration => ScaleUltTicks(BaseSheathGleamDuration, minTicks: 2);
-    public int SheathPostDelay => ScaleUltTicks(BaseSheathPostDelay, minTicks: 2);
     public int SheathFinishDelay => ScaleUltTicks(BaseSheathFinishDelay, minTicks: 2);
     private int SheathSettleDuration => ScaleUltTicks(BaseSheathSettleDuration, minTicks: 3);
     public const int MaxSiphonKnotsPerUlt = 9;
@@ -243,11 +241,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
         UpdateUltMusic();
 
         // Physical Hitstop Micro-Pause (freezes motion & ribbon erosion on blade impact for weighty bite)
-        if (hitstopFrames > 0)
-        {
-            hitstopFrames--;
+        if (AdvanceHitstop(naughtPlayer))
             return;
-        }
 
         // Advance persistent 3D visual lifetimes
         UpdateVisualBuffers();

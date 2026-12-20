@@ -18,6 +18,7 @@
 | Fleeting Step | `Common/GlobalProjectiles/FleetingStep{Projectile,System*}.cs` | Projectile state and `FleetingStepSystem.Net.cs` replication |
 | Networking | `Common/Networking/{Weep*,CritFeedbackSystem,DismemberNet,UltimateNet}.cs` | Authority, feedback and replication |
 | Caster/domain splits | `Common/Networking/{CasterProjectile*,DomainNet*}.cs` | `CasterProjectile.Damage.cs` owns typed damage; `DomainNet.Update.cs` owns domain updates |
+| Finale domain eligibility | `Common/DomainEligibilityParams.cs`, `Common/Players/NaughtPlayer.DomainEligibility.cs` | Attack-owned domain eligibility for the sheathing snap and descendants |
 | Cue router | `Common/Networking/WeepCueRouter*.cs`, `Common/{WeepSound,WeepAudioTuning}.cs` | Routed feedback, authored sound parameters and sound definitions |
 | World render hub | `Common/Visuals/WeepWorldRenderHub.cs` | Pass registration/cleanup, projectile buckets and knot drawing; replaces CrimsonKnotRenderHandle |
 | Render scopes | `Common/Visuals/{WeepRenderScope,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive/SpriteBatch state scopes, quads, lines and circles |

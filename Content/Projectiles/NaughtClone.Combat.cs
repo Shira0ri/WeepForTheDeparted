@@ -134,7 +134,8 @@ public partial class NaughtClone : WeepProjectile
         NPC? target,
         Vector2? fallbackCenter = null,
         float damageScale = 1f,
-        bool emitRuptureFlash = false
+        bool emitRuptureFlash = false,
+        DomainEligibilityParams domainEligibility = DomainEligibilityParams.None
     )
     {
         var naughtPlayer = Owner?.GetModPlayer<NaughtPlayer>();
@@ -180,7 +181,13 @@ public partial class NaughtClone : WeepProjectile
             && target != null
             && (!target.dontTakeDamage || target.type == NPCID.TargetDummy)
         )
-            StrikeSheathingCrossSlashTarget(naughtPlayer, target, dashDir, damageScale);
+            StrikeSheathingCrossSlashTarget(
+                naughtPlayer,
+                target,
+                dashDir,
+                damageScale,
+                domainEligibility
+            );
 
         FinishSheathingCrossSlash(centerPos);
     }
@@ -236,7 +243,8 @@ public partial class NaughtClone : WeepProjectile
         NaughtPlayer naughtPlayer,
         NPC target,
         Vector2 dashDir,
-        float damageScale
+        float damageScale,
+        DomainEligibilityParams domainEligibility
     )
     {
         int damage = Math.Max(
@@ -251,7 +259,8 @@ public partial class NaughtClone : WeepProjectile
             crit: true,
             knockBack: 8f,
             sourceProj: Projectile,
-            isUltimate: true
+            isUltimate: true,
+            domainEligibility: domainEligibility
         );
     }
 

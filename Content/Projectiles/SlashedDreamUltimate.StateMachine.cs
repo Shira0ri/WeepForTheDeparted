@@ -204,6 +204,16 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
     }
 
+    private bool AdvanceHitstop(NaughtPlayer naughtPlayer)
+    {
+        if (hitstopFrames <= 0)
+            return false;
+        hitstopFrames--;
+        if (isSheathing && sheathDamageDone)
+            UpdateSheathingSequence(naughtPlayer);
+        return true;
+    }
+
     private bool UpdateSheathingSequence(NaughtPlayer naughtPlayer)
     {
         // Post-Resurge: Wait for follow-through to settle, then begin reverse sheathing
@@ -220,9 +230,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
             sheathStartLean = PlayerLeanShear;
             Cue(11);
             if (WeepNet.Authority)
-                DomainNet.SetWave(
+                DomainNet.BeginUltClosure(
                     naughtPlayer,
-                    3,
                     IsPartialDomain ? UltOrigin : naughtPlayer.Player.Bottom,
                     Math.Max(1, SheathSlideDuration)
                 );
@@ -245,13 +254,13 @@ public partial class SlashedDreamUltimate : WeepProjectile
             );
         }
 
-        if (sheathTimer >= SheathSlideDuration + SheathPostDelay && !sheathDamageDone)
+        if (sheathTimer >= SheathSlideDuration && !sheathDamageDone)
         {
             sheathDamageDone = true;
             ExecuteSheathingSnap(naughtPlayer);
         }
 
-        if (sheathTimer >= SheathSlideDuration + SheathPostDelay + SheathFinishDelay)
+        if (sheathTimer >= SheathSlideDuration + SheathFinishDelay)
         {
             Projectile.Kill();
             return true;

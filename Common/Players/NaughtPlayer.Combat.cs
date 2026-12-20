@@ -349,7 +349,7 @@ public partial class NaughtPlayer : ModPlayer
         )
         {
             TryApplyTideHitDebuffs(target);
-            TryApplyDomainShred(target, damageDone);
+            TryApplyDomainShred(target, damageDone, proj);
         }
     }
 

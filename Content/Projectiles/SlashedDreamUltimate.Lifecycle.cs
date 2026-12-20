@@ -168,7 +168,11 @@ public partial class SlashedDreamUltimate : WeepProjectile
             if (Main.netMode == NetmodeID.Server)
                 Publish(ended: true);
             if (WeepNet.Authority)
-                DomainNet.EndUlt(Owner.GetModPlayer<NaughtPlayer>(), IsPartialDomain);
+                DomainNet.EndUlt(
+                    Owner.GetModPlayer<NaughtPlayer>(),
+                    IsPartialDomain,
+                    interruptedBeforeClick: !sheathDamageDone
+                );
         }
         if (Main.netMode == NetmodeID.SinglePlayer)
             NihilityDomainSystem.TargetMusicSilence = 0f;

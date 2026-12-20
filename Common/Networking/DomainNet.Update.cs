@@ -71,14 +71,17 @@ internal static partial class DomainNet
 
         if (field.Phase == 3)
         {
-            field.CloseCenter = caster.Player.Center;
+            if (field.Wave != 3)
+                field.CloseCenter = caster.Player.Center;
             if (field.Progress <= 0f)
             {
+                bool isPartial = field.IsPartial;
                 field.Phase = field.Wave = 0;
                 field.PhaseDuration = field.WaveDuration = 0;
                 field.IsPartial = false;
                 WeepCueRouter.Emit(caster, WeepCueId.DomainFinish, field.CloseCenter);
-                caster.StartDomainCooldown();
+                if (!isPartial)
+                    caster.StartDomainCooldown();
                 return true;
             }
             return WeepNet.Tick % 15 == 0;

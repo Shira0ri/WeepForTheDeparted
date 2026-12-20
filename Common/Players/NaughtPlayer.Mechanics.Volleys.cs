@@ -22,14 +22,20 @@ public partial class NaughtPlayer : ModPlayer
         thunderBoltCooldown = 0;
         thunderPrimaryTargetWhoAmI = -1;
         thunderFallbackOrigin = Vector2.Zero;
+        thunderDomainEligibility = DomainEligibilityParams.None;
     }
 
-    public void QueueThunderCoreBarrage(int primaryTargetWhoAmI, Vector2 fallbackOrigin)
+    public void QueueThunderCoreBarrage(
+        int primaryTargetWhoAmI,
+        Vector2 fallbackOrigin,
+        DomainEligibilityParams eligibility = DomainEligibilityParams.None
+    )
     {
         pendingThunderBolts = ThunderBoltTotalCount;
         thunderBoltCooldown = 0;
         thunderPrimaryTargetWhoAmI = primaryTargetWhoAmI;
         thunderFallbackOrigin = fallbackOrigin;
+        thunderDomainEligibility = eligibility;
         thunderBarrageId++;
     }
 
@@ -63,9 +69,14 @@ public partial class NaughtPlayer : ModPlayer
             && boltIdx < Main.maxProjectiles
             && Main.projectile[boltIdx].ModProjectile is ThunderCoreBolt bolt
         )
+        {
+            bolt.DomainEligibilityParams = thunderDomainEligibility;
             bolt.Init(strikePos);
+        }
 
         pendingThunderBolts--;
+        if (pendingThunderBolts == 0)
+            thunderDomainEligibility = DomainEligibilityParams.None;
         thunderBoltCooldown =
             pendingThunderBolts > 0 ? ChrysosDebug.PassiveCooldown(ThunderBoltIntervalTicks) : 0;
     }

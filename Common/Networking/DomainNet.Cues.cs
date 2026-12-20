@@ -286,7 +286,9 @@ internal static partial class DomainNet
             field.PhaseDuration,
             field.Phase,
             BaseOpenDurationTicks,
-            BaseCloseDurationTicks
+            field.Wave == 3 && field.PhaseDuration == field.WaveDuration
+                ? BaseUltWaveCloseDurationTicks
+                : BaseCloseDurationTicks
         )
         && ValidDuration(
             field.WaveDuration,

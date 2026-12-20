@@ -212,7 +212,8 @@ public partial class NaughtPlayer : ModPlayer
             ref modifiers,
             profile,
             isTrueUlt,
-            isE6InheritedUlt
+            isE6InheritedUlt,
+            sourceProj
         );
         ApplyKarmaSeverModifiers(target, ref modifiers, profile, sourceProj, isTrueUlt);
         TryApplyE1NativeCritBonus(
@@ -229,7 +230,8 @@ public partial class NaughtPlayer : ModPlayer
         ref NPC.HitModifiers modifiers,
         NaughtBalanceProfile profile,
         bool isTrueUlt,
-        bool isE6InheritedUlt
+        bool isE6InheritedUlt,
+        Projectile? sourceProj
     )
     {
         var bladeBonuses = GetBladeDomainBonuses();
@@ -248,7 +250,10 @@ public partial class NaughtPlayer : ModPlayer
         if (
             HasEidolon4
             && (isTrueUlt || isE6InheritedUlt)
-            && IsTargetInAnyDomainForE4(target.Center)
+            && AllowsDomainE4(
+                GetAttackDomainEligibility(sourceProj),
+                IsTargetInAnyDomainForE4(target.Center)
+            )
         )
             modifiers.FinalDamage *= 1.08f;
     }

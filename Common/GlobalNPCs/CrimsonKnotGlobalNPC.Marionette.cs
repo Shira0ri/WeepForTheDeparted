@@ -106,6 +106,9 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             (projectile != null && WeepCompatibility.IsNaughtDamageClass(projectile.DamageType))
             || (item != null && WeepCompatibility.IsNaughtDamageClass(item.DamageType));
 
+        DomainEligibilityParams eligibility = attacker
+            .GetModPlayer<NaughtPlayer>()
+            .GetAttackDomainEligibility(projectile);
         foreach (Player p in Main.ActivePlayers)
         {
             if (p.dead || p.ghost)
@@ -122,7 +125,11 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 continue;
             }
 
-            p.GetModPlayer<NaughtPlayer>().TryLaunchExFollowUp(anchor);
+            p.GetModPlayer<NaughtPlayer>()
+                .TryLaunchExFollowUp(
+                    anchor,
+                    isSamePlayer ? eligibility : DomainEligibilityParams.None
+                );
         }
     }
 

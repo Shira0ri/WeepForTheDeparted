@@ -30,6 +30,7 @@ public class ThunderCoreBolt : WeepProjectile
     private const float ScorchHalfWidth = 115f;
     private const float ScorchHalfHeight = 60f;
 
+    internal DomainEligibilityParams DomainEligibilityParams { get; set; }
     internal Vector2 TargetPos;
     internal Vector2 StrikeStart;
     private bool struck;

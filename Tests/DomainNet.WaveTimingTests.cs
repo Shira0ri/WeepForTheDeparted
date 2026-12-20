@@ -2,6 +2,8 @@ using System;
 using System.IO;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
+using Terraria;
+using WeepForTheDeparted.Common.Players;
 using static WeepForTheDeparted.Common.DomainWaveTuning;
 
 namespace WeepForTheDeparted.Common.Networking;
@@ -46,13 +48,138 @@ internal static partial class DomainNet
                 field.Start = unchecked(WeepNet.Tick - close);
                 CheckWaveValue(field.Progress, 0f);
                 VerifyWaveProgress(field, speed);
+                VerifyUnifiedClosure(speed, false);
+                VerifyUnifiedClosure(speed, true);
             }
+            VerifyNoClosureRestart();
+            VerifyClosureApi();
             VerifyDomainPackets();
         }
         finally
         {
             fields[0] = saved;
         }
+    }
+
+    private static void VerifyNoClosureRestart()
+    {
+        var player = new Player { whoAmI = 0 };
+        var caster = (NaughtPlayer)new NaughtPlayer().NewInstance(player);
+        caster.EnsureSession();
+        foreach (bool partial in new[] { false, true })
+        {
+            var field = new Field
+            {
+                Session = caster.NetworkSession,
+                IsPartial = partial,
+                Phase = 3,
+                Wave = 3,
+                PhaseDuration = 154,
+                WaveDuration = 154,
+                Start = 27,
+                WaveStart = 27,
+            };
+            fields[0] = field;
+            EndUlt(caster, partial);
+            Field observed = ReadTestField();
+            if (
+                observed.Phase != 3
+                || observed.Wave != 3
+                || observed.Start != 27
+                || observed.WaveStart != 27
+            )
+                throw new InvalidOperationException("Ultimate cleanup restarted closure.");
+            field.Phase = field.Wave = 0;
+            EndUlt(caster, partial);
+            observed = ReadTestField();
+            if (observed.Phase != 0 || observed.Wave != 0)
+                throw new InvalidOperationException(
+                    "Ultimate cleanup restarted completed closure."
+                );
+        }
+    }
+
+    private static void VerifyClosureApi()
+    {
+        bool wasDedicated = Main.dedServ;
+        try
+        {
+            Main.dedServ = true;
+            var player = new Player { whoAmI = 0, active = true };
+            var caster = (NaughtPlayer)new NaughtPlayer().NewInstance(player);
+            caster.EnsureSession();
+            foreach (bool partial in new[] { false, true })
+            {
+                foreach (byte initialWave in new byte[] { 0, 2 })
+                    VerifyClosureApiCase(caster, partial, initialWave);
+            }
+        }
+        finally
+        {
+            Main.dedServ = wasDedicated;
+        }
+    }
+
+    private static void VerifyClosureApiCase(NaughtPlayer caster, bool partial, byte initialWave)
+    {
+        var field = new Field
+        {
+            Session = caster.NetworkSession,
+            IsPartial = partial,
+            Phase = 2,
+            Wave = initialWave,
+        };
+        fields[0] = field;
+        var origin = new Vector2(40f, 80f);
+        BeginUltClosure(caster, origin, 154);
+        Field observed = ReadTestField();
+        if (
+            observed.Phase != 3
+            || observed.Wave != 3
+            || observed.WaveStartRadius <= 0f
+            || observed.Start != unchecked(WeepNet.Tick - 1)
+            || observed.CloseCenter != origin
+            || observed.WaveOrigin != origin
+        )
+            throw new InvalidOperationException("Ultimate close was not initialized coherently.");
+        _ = AdvanceFieldPhase(observed, caster);
+        if (observed.CloseCenter != origin)
+            throw new InvalidOperationException("Ultimate close moved during update.");
+        EndUlt(caster, partial, interruptedBeforeClick: true);
+        observed = ReadTestField();
+        if (
+            partial
+                ? observed.Phase != 0 || observed.Wave != 0
+                : observed.Phase != 3 || observed.Wave != 3
+        )
+            throw new InvalidOperationException("Interrupted closure cleanup changed.");
+    }
+
+    private static void VerifyUnifiedClosure(float speed, bool partial)
+    {
+        ushort duration = (ushort)
+            ChrysosAnimSpeed.ScaleCinematicTicks(BaseUltWaveCloseDurationTicks, speed, minTicks: 6);
+        var field = new Field
+        {
+            IsPartial = partial,
+            Phase = 3,
+            Wave = 3,
+            PhaseDuration = duration,
+            WaveDuration = duration,
+            WaveOrigin = new Vector2(42f, 33f),
+        };
+        field.WaveStartRadius = field.ActiveMaxRadius;
+        foreach (uint elapsed in new[] { 0u, (uint)duration / 2u, (uint)duration })
+        {
+            field.Start = field.WaveStart = unchecked(WeepNet.Tick - elapsed);
+            CheckWaveValue(field.Radius, field.WaveRadius);
+            CheckWaveValue(field.RevealRadius, field.WaveRadius);
+            if (field.AudienceOrigin(0) != field.WaveOrigin)
+                throw new InvalidOperationException("Closure masks diverged in origin.");
+        }
+        CheckWaveValue(field.Radius, 0f);
+        if (!ValidDurations(field))
+            throw new InvalidOperationException("Unified closure rejected by packet validation.");
     }
 
     private static void VerifyWaveProgress(Field field, float speed)
@@ -144,6 +271,8 @@ internal static partial class DomainNet
     }
 
     private static void ClearTestField() => fields[0] = null!;
+
+    private static Field ReadTestField() => fields[0];
 
     private static uint ReadTestRevision() => fields[0].Revision;
 

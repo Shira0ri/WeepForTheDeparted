@@ -1,0 +1,84 @@
+using System;
+using Microsoft.Xna.Framework;
+using Terraria;
+using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Content.Projectiles;
+using WeepForTheDeparted.Content.Projectiles.Charms;
+
+namespace WeepForTheDeparted.Common.Players;
+
+public partial class NaughtPlayer
+{
+    internal static void RunDomainEligibilityTests()
+    {
+        if (
+            !AllowsDomainE4(DomainEligibilityParams.Partial, false)
+            || !AllowsDomainE4(DomainEligibilityParams.Full, false)
+            || AllowsDomainE4(DomainEligibilityParams.None, false)
+            || !AllowsDomainE4(DomainEligibilityParams.None, true)
+        )
+            throw new InvalidOperationException("Any-domain eligibility mismatch.");
+        if (
+            !AllowsDomainShred(DomainEligibilityParams.Full, false, false)
+            || AllowsDomainShred(DomainEligibilityParams.Partial, true, true)
+            || AllowsDomainShred(DomainEligibilityParams.None, true, false)
+            || !AllowsDomainShred(DomainEligibilityParams.None, true, true)
+        )
+            throw new InvalidOperationException("Full-domain eligibility mismatch.");
+
+        var player = new NaughtPlayer();
+        var source = new Projectile();
+        player.isInsideStrikeNPC = true;
+        player.strikeDomainSource = source;
+        player.strikeDomainEligibility = DomainEligibilityParams.Full;
+        if (
+            player.GetAttackDomainEligibility(source) != DomainEligibilityParams.Full
+            || player.GetAttackDomainEligibility(new Projectile()) != DomainEligibilityParams.None
+        )
+            throw new InvalidOperationException("Strike eligibility escaped its source.");
+        player.strikeDomainSource = null;
+        if (player.GetAttackDomainEligibility(null) != DomainEligibilityParams.None)
+            throw new InvalidOperationException("Null item source inherited scoped eligibility.");
+        VerifyDescendantPayload();
+        player.QueueThunderCoreBarrage(-1, Vector2.One, DomainEligibilityParams.Partial);
+        if (player.thunderDomainEligibility != DomainEligibilityParams.Partial)
+            throw new InvalidOperationException("Barrage did not retain eligibility.");
+        player.ClearPendingThunderBarrage();
+        if (
+            player.thunderDomainEligibility != DomainEligibilityParams.None
+            || player.pendingThunderBolts != 0
+        )
+            throw new InvalidOperationException("Canceled barrage retained eligibility.");
+    }
+
+    private static void VerifyDescendantPayload()
+    {
+        var bolt = new ThunderCoreBolt();
+        var fissure = new VoidFissure();
+        var wave = new NaughtExWave();
+        if (GetModProjectileDomainEligibility(new NaughtClone()) != DomainEligibilityParams.None)
+            throw new InvalidOperationException("Unrelated clone inherited closure eligibility.");
+        foreach (
+            DomainEligibilityParams eligibility in new[]
+            {
+                DomainEligibilityParams.Partial,
+                DomainEligibilityParams.Full,
+            }
+        )
+        {
+            bolt.DomainEligibilityParams = eligibility;
+            fissure.DomainEligibilityParams = eligibility;
+            wave.DomainEligibilityParams = eligibility;
+            if (
+                GetModProjectileDomainEligibility(bolt) != eligibility
+                || GetModProjectileDomainEligibility(fissure) != eligibility
+                || GetModProjectileDomainEligibility(wave) != eligibility
+            )
+                throw new InvalidOperationException("Attack-owned eligibility was lost.");
+            if (
+                GetModProjectileDomainEligibility(new VoidFissure()) != DomainEligibilityParams.None
+            )
+                throw new InvalidOperationException("Fresh projectile retained eligibility.");
+        }
+    }
+}

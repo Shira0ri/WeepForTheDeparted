@@ -31,7 +31,7 @@ public partial class NaughtPlayer : ModPlayer
             DomainNet.Toggle(this);
     }
 
-    internal void TryApplyDomainShred(NPC target, int damageDone)
+    internal void TryApplyDomainShred(NPC target, int damageDone, Projectile? sourceProj = null)
     {
         if (
             !WeepNet.Authority
@@ -41,9 +41,12 @@ public partial class NaughtPlayer : ModPlayer
             || damageDone <= 0
             || TrueDamageHelper.IsDealingTrueDamage
             || isPropagatingMarionette
-            || !IsFullDomainActive
             || !CrimsonKnotGlobalNpc.IsDebuffTarget(target)
-            || !IsTargetInFullDomain(target.Center)
+            || !AllowsDomainShred(
+                GetAttackDomainEligibility(sourceProj),
+                IsFullDomainActive,
+                IsTargetInFullDomain(target.Center)
+            )
         )
             return;
 

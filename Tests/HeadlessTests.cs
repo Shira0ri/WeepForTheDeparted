@@ -58,6 +58,7 @@ public static partial class HeadlessTests
             CasterProjectile.RunCasterContractTests
         );
         Run(nameof(DomainAttackPayloadTests.Run), DomainAttackPayloadTests.Run);
+        Run(nameof(NaughtPlayer.RunDomainEligibilityTests), NaughtPlayer.RunDomainEligibilityTests);
         Run(nameof(AcheronLightConeTests.Run), AcheronLightConeTests.Run);
         Run(nameof(NaughtAttackSpeedTests.Run), NaughtAttackSpeedTests.Run);
         Run(nameof(Beat3HitGeometryTests.Run), Beat3HitGeometryTests.Run);

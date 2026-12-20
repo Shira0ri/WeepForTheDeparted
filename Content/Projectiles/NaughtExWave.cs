@@ -53,6 +53,7 @@ public partial class NaughtExWave : WeepProjectile
         set => Projectile.ai[1] = value;
     }
 
+    internal DomainEligibilityParams DomainEligibilityParams { get; set; }
     internal bool DomainRed { get; set; }
 
     private Vector2 slashOrigin;

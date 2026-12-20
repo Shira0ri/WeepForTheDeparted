@@ -79,7 +79,10 @@ public partial class NaughtPlayer : ModPlayer
         NotifyBladeModUltimateCast();
     }
 
-    public bool TryLaunchExFollowUp(NPC triggerTarget)
+    public bool TryLaunchExFollowUp(
+        NPC triggerTarget,
+        DomainEligibilityParams eligibility = DomainEligibilityParams.None
+    )
     {
         if (!CanLaunchExFollowUp() || triggerTarget == null || !triggerTarget.active)
             return false;
@@ -120,6 +123,7 @@ public partial class NaughtPlayer : ModPlayer
 
         if (Main.projectile[projIdx].ModProjectile is NaughtExWave wave)
         {
+            wave.DomainEligibilityParams = eligibility;
             wave.InitializeFollowUp(
                 Player.MountedCenter,
                 anchor.whoAmI,
