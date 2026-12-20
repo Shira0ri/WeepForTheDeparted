@@ -16,30 +16,20 @@ internal static class RainbladeFlowerTuning
     internal const float PetalDriftSpeed = 9f;
     internal const float CoreRadiusScale = 0.075f;
     internal const float PetalReleaseCurl = 0.08f;
-    internal const float PetalWidthScale = 0.25f;
+    internal const float PetalWidthScale = 0.27f;
+    internal const float PetalVariantHeight = 128f;
+    internal const float CoreTextureSize = 128f;
+    internal const float CoreTextureDiameterScale = 3.8f;
     internal const float PetalTextureLength = 240f;
     internal const float PetalTextureHalfWidth = 56.5f;
     internal const float PetalTextureRootX = 8f;
     internal const float PetalTextureRootY = 64f;
-    internal const float PetalTextureTipOffset = -10f;
     internal const float PetalLengthShrink = 0.18f;
     internal const float PetalWidthShrink = 0.24f;
     internal const float PetalHoldExtension = 0.04f;
     internal const float CoreRevealSeconds = 0.025f;
     internal const float CoreHaloScale = 1.45f;
-    internal const float CoreDiamondScale = 1.3f;
-    internal const float CoreCompactScale = 0.3f;
-    internal const float CoreDiamondVerticalScale = 1.45f;
-    internal const float CoreInnerDiamondScale = 0.62f;
-    internal const float CoreEdgeWidthScale = 0.10f;
-    internal const float CoreInnerWidthScale = 0.035f;
-    internal const float CoreGlowRadiusScale = 0.42f;
     internal const float CoreGlowRise = 1.8f;
-    internal const float MinCoreStrokeWidth = 1.4f;
-    internal const float MinCoreInnerWidth = 1f;
-    internal const int CoreHaloSegments = 20;
-    internal const int CoreSoftLayers = 6;
-    internal const float CoreSoftLayerOpacity = 0.18f;
     internal const float Rainblade1DiameterScale = 1f;
     internal const float Rainblade2DiameterScale = 1f;
     internal const float Rainblade3DiameterScale = 1f;
@@ -51,16 +41,17 @@ internal static class RainbladeFlowerTuning
     internal const float Rainblade3HoldScale = 1f;
     internal static readonly float[] PetalAngles =
     {
-        MathHelper.ToRadians(-132f),
-        MathHelper.ToRadians(-48f),
-        MathHelper.ToRadians(25f),
-        MathHelper.ToRadians(90f),
-        MathHelper.ToRadians(160f),
+        MathHelper.ToRadians(-90f),
+        MathHelper.ToRadians(-18f),
+        MathHelper.ToRadians(54f),
+        MathHelper.ToRadians(126f),
+        MathHelper.ToRadians(-162f),
     };
-    internal static readonly Color CoreHalo = new(95, 6, 23, 120);
-    internal static readonly Color CoreEdge = new(255, 220, 231);
-    internal static readonly Color CoreInner = new(255, 115, 152);
-    internal static readonly Color ReleasedCore = new(255, 195, 215);
+    internal static readonly int[] PetalOrder = { 3, 1, 4, 2, 0 };
+    internal static readonly int[] PetalVariants = { 0, 1, 2, 1, 0 };
+    internal static readonly bool[] PetalFlip = { false, false, true, true, true };
+    internal static readonly float[] PetalLengths = { 1.04f, 0.98f, 1.00f, 0.98f, 1.00f };
+    internal static readonly float[] PetalWidths = { 1.00f, 0.98f, 1.02f, 0.98f, 1.02f };
 
     internal static float DiameterScale(byte variant) =>
         variant switch

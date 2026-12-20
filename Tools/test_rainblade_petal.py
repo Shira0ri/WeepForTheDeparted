@@ -1,49 +1,49 @@
-"""Tests for the actual original asset consumed by Rainblade's SpriteBatch draw."""
+"""Asset contracts for the deterministic original Rainblade flower art."""
 import unittest
-from pathlib import Path
-
 import numpy as np
 from PIL import Image
-
 import generate_rainblade_petal as petal
 
 
 class RainbladePetalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.image = Image.open(petal.OUTPUT).convert("RGBA")
-        cls.pixels = np.asarray(cls.image)
-        cls.solid = cls.pixels[:, :, 3] >= 128
+        cls.images = petal.render()
 
-    def test_shipped_asset_is_deterministic_and_used_by_runtime(self):
-        self.assertEqual(self.image.size, petal.SIZE)
-        np.testing.assert_array_equal(self.pixels, np.asarray(petal.render()))
-        draw = (petal.ROOT / "Common/Visuals/RainbladeFlowerSystem.Draw.cs").read_text()
-        self.assertIn('WeepForTheDeparted/Assets/Textures/RainbladePetal', draw)
-        self.assertNotIn('DrawPetalSegment', draw)
+    def test_shipped_assets_match_generator(self):
+        for name, image in self.images.items():
+            with self.subTest(name=name):
+                expected = (256, 384) if 'Petal' in name else (128, 128)
+                self.assertEqual(image.size, expected)
+                np.testing.assert_array_equal(np.asarray(image), np.asarray(Image.open(petal.TEXTURES / name)))
 
-    def test_solid_broad_shoulder_and_hook(self):
-        widths = self.solid.sum(axis=0)
-        shoulder = int(widths.argmax())
-        self.assertGreaterEqual(shoulder, 8 + 240 * .55)
-        self.assertLessEqual(shoulder, 8 + 240 * .65)
-        self.assertGreaterEqual(widths.max() / 240, .45)
-        self.assertLessEqual(widths.max() / 240, .55)
-        self.assertGreater(widths[150], widths[80])
-        self.assertLess(widths[230], widths[210])
-        self.assertLess(np.where(self.solid[:, 240])[0].mean(), 60)
-        self.assertGreater(self.solid[64, 20:230].mean(), .95)
+    def test_atlas_has_distinct_dark_petals_and_emissive_rims(self):
+        bodies = np.asarray(self.images['RainbladePetal.png'])
+        glows = np.asarray(self.images['RainbladePetalGlow.png'])
+        for row in range(3):
+            body = bodies[row*128:(row+1)*128]
+            glow = glows[row*128:(row+1)*128]
+            self.assertGreater(np.count_nonzero(body[:, :, 3] > 128), 7000)
+            self.assertGreater(body[64, 150, 0], 100)
+            self.assertLess(body[64, 150, 1], 40)
+            self.assertGreater(glow[64, 12, 0], 180)
+            self.assertGreater(glow[:, :, 0].max(), 240)
+            self.assertGreater(glow[:, :, 1].max(), 180)
+            self.assertTrue(np.all(glow[glow[:, :, 3] == 0] == 0))
+        self.assertFalse(np.array_equal(bodies[:128], bodies[128:256]))
+        self.assertFalse(np.array_equal(bodies[128:256], bodies[256:]))
 
-    def test_alpha_shading_and_rim_distribution(self):
-        alpha = self.pixels[:, :, 3]
-        self.assertEqual(alpha[0, 0], 0)
-        self.assertEqual(alpha[64, 150], 255)
-        self.assertGreater(self.pixels[35, 140, 0], self.pixels[64, 30, 0] + 50)
-        self.assertGreater(self.pixels[10, 150, 1], self.pixels[120, 150, 1] + 50)
-        self.assertLess(self.pixels[64, 30, 1], 30)
-        for length in (24, 80):
-            scaled = self.image.resize((length, max(1, round(length / 2))), Image.Resampling.LANCZOS)
-            self.assertGreater(np.count_nonzero(np.asarray(scaled)[:, :, 3] > 200), length * 2)
+    def test_diamond_void_and_passes(self):
+        core = np.asarray(self.images['RainbladeCore.png'])
+        self.assertLess(core[64, 64, 0], 15)
+        self.assertGreater(core[64, 75, 0], 200)
+        self.assertLess(core[0, 0, 3], 1)
+        self.assertEqual(np.asarray(self.images['RainbladeCoreGlow.png'])[64, 64, 3], 0)
+        draw = (petal.ROOT / 'Common/Visuals/RainbladeFlowerSystem.Draw.cs').read_text()
+        for name in self.images:
+            self.assertIn(name.removesuffix('.png'), draw)
+        self.assertIn('BlendState.AlphaBlend', draw)
+        self.assertIn('BlendState.Additive', draw)
 
 
 if __name__ == '__main__':

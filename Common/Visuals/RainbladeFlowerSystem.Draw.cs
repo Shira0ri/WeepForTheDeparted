@@ -1,4 +1,3 @@
-using System;
 using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -17,9 +16,16 @@ public sealed partial class RainbladeFlowerSystem
     {
         if (Main.dedServ || Flowers.Count == 0)
             return;
+        DrawPass(batch, BlendState.AlphaBlend, false, false);
+        DrawPass(batch, BlendState.Additive, true, false);
+        DrawPass(batch, BlendState.AlphaBlend, false, true);
+    }
+
+    private static void DrawPass(SpriteBatch batch, BlendState blend, bool glow, bool coreOnly)
+    {
         batch.Begin(
             SpriteSortMode.Deferred,
-            BlendState.AlphaBlend,
+            blend,
             Main.DefaultSamplerState,
             DepthStencilState.None,
             Main.Rasterizer,
@@ -29,7 +35,7 @@ public sealed partial class RainbladeFlowerSystem
         try
         {
             foreach (Flower flower in Flowers.Where(CanPresent))
-                DrawFlower(batch, flower);
+                DrawFlower(batch, flower, glow, coreOnly);
         }
         finally
         {
@@ -39,7 +45,7 @@ public sealed partial class RainbladeFlowerSystem
 
     private static bool CanPresent(Flower flower) => CanPresentOwner(flower.Owner);
 
-    private static void DrawFlower(SpriteBatch batch, Flower flower)
+    private static void DrawFlower(SpriteBatch batch, Flower flower, bool glow, bool coreOnly)
     {
         float reveal = MathHelper.Clamp(flower.Age / flower.RevealAt, 0f, 1f);
         float hold = MathHelper.Clamp(flower.Age / flower.BreakupAt, 0f, 1f);
@@ -49,8 +55,10 @@ public sealed partial class RainbladeFlowerSystem
             1f
         );
         Vector2 center = flower.Center - Main.screenPosition;
-        DrawPetals(batch, center, PetalRadius(flower.Diameter), reveal, hold, release);
-        DrawCore(batch, center, flower);
+        if (!coreOnly)
+            DrawPetals(batch, center, PetalRadius(flower.Diameter), reveal, hold, release, glow);
+        if (glow || coreOnly)
+            DrawCore(batch, center, flower, glow);
     }
 
     private static void DrawPetals(
@@ -59,186 +67,127 @@ public sealed partial class RainbladeFlowerSystem
         float radius,
         float reveal,
         float hold,
-        float release
+        float release,
+        bool glow
     )
     {
-        float push = ReleaseDistance(release);
-        float alpha = ReleaseAlpha(release);
-        for (int i = 0; i < RainbladeFlowerTuning.PetalAngles.Length; i++)
+        Texture2D texture = ModContent
+            .Request<Texture2D>(
+                glow
+                    ? "WeepForTheDeparted/Assets/Textures/RainbladePetalGlow"
+                    : "WeepForTheDeparted/Assets/Textures/RainbladePetal"
+            )
+            .Value;
+        foreach (int i in RainbladeFlowerTuning.PetalOrder)
         {
             Vector2 axis = RainbladeFlowerTuning.PetalAngles[i].ToRotationVector2();
-            Vector2 origin = center + axis * push;
+            Vector2 origin = center + axis * ReleaseDistance(release);
             float curl = release * (i % 2 == 0 ? 1f : -1f) * RainbladeFlowerTuning.PetalReleaseCurl;
             float length =
                 radius
                 * HoldLengthScale(hold)
+                * RainbladeFlowerTuning.PetalLengths[i]
                 * (1f - RainbladeFlowerTuning.PetalLengthShrink * release);
             float width =
                 radius
                 * RainbladeFlowerTuning.PetalWidthScale
+                * RainbladeFlowerTuning.PetalWidths[i]
                 * (1f - RainbladeFlowerTuning.PetalWidthShrink * release);
-            DrawPetal(batch, origin, axis, length, width, reveal, alpha, curl);
+            DrawPetal(
+                batch,
+                texture,
+                origin,
+                axis.ToRotation() + curl,
+                length,
+                width,
+                reveal * ReleaseAlpha(release),
+                i
+            );
         }
     }
 
     private static void DrawPetal(
         SpriteBatch batch,
+        Texture2D texture,
         Vector2 origin,
-        Vector2 axis,
+        float rotation,
         float length,
         float halfWidth,
-        float reveal,
         float alpha,
-        float curl
+        int index
     )
     {
-        Texture2D texture = ModContent
-            .Request<Texture2D>("WeepForTheDeparted/Assets/Textures/RainbladePetal")
-            .Value;
-        float scaleY = halfWidth / RainbladeFlowerTuning.PetalTextureHalfWidth;
-        float scaleX = length / RainbladeFlowerTuning.PetalTextureLength;
-        float tipY = RainbladeFlowerTuning.PetalTextureTipOffset * scaleY;
-        float correction = length / MathF.Sqrt(length * length + tipY * tipY);
-        Vector2 scale = new(scaleX * correction, scaleY * correction);
-        float rotation = axis.ToRotation() + curl;
+        int row = RainbladeFlowerTuning.PetalVariants[index];
+        Rectangle source = new(
+            0,
+            row * (int)RainbladeFlowerTuning.PetalVariantHeight,
+            texture.Width,
+            (int)RainbladeFlowerTuning.PetalVariantHeight
+        );
+        Vector2 scale = new(
+            length / RainbladeFlowerTuning.PetalTextureLength,
+            halfWidth / RainbladeFlowerTuning.PetalTextureHalfWidth
+        );
         batch.Draw(
             texture,
             origin,
-            null,
-            Color.White * (reveal * alpha),
+            source,
+            Color.White * alpha,
             rotation,
             new Vector2(
                 RainbladeFlowerTuning.PetalTextureRootX,
                 RainbladeFlowerTuning.PetalTextureRootY
             ),
             scale,
-            SpriteEffects.None,
+            RainbladeFlowerTuning.PetalFlip[index]
+                ? SpriteEffects.FlipVertically
+                : SpriteEffects.None,
             0f
         );
     }
 
-    private static void DrawCore(SpriteBatch batch, Vector2 center, Flower flower)
+    private static void DrawCore(SpriteBatch batch, Vector2 center, Flower flower, bool glow)
     {
         if (
             !flower.CoreActive
             || flower.Age >= flower.BreakupAt + RainbladeFlowerTuning.CoreTailSeconds
         )
             return;
-        float coreRelease = MathHelper.Clamp(
+        float release = MathHelper.Clamp(
             (flower.Age - flower.BreakupAt) / RainbladeFlowerTuning.CoreTailSeconds,
             0f,
             1f
         );
-        float fade = CoreFadeFactor(coreRelease);
-        float radius = flower.Diameter * RainbladeFlowerTuning.CoreRadiusScale;
-        float coreReveal = MathHelper.Clamp(
+        float reveal = MathHelper.Clamp(
             flower.Age / RainbladeFlowerTuning.CoreRevealSeconds,
             0f,
             1f
         );
-        DrawSoftCore(
-            batch,
+        float factor = CoreDiamondFactor(release);
+        float opacity = glow ? CoreFadeFactor(release) : factor;
+        float sizeFactor = glow ? 1f + release * RainbladeFlowerTuning.CoreGlowRise : factor;
+        Texture2D texture = ModContent
+            .Request<Texture2D>(
+                glow
+                    ? "WeepForTheDeparted/Assets/Textures/RainbladeCoreGlow"
+                    : "WeepForTheDeparted/Assets/Textures/RainbladeCore"
+            )
+            .Value;
+        float size =
+            flower.Diameter
+            * RainbladeFlowerTuning.CoreRadiusScale
+            * RainbladeFlowerTuning.CoreTextureDiameterScale
+            * sizeFactor;
+        batch.Draw(
+            texture,
             center,
-            radius * RainbladeFlowerTuning.CoreHaloScale,
-            RainbladeFlowerTuning.CoreHalo * (coreReveal * fade * coreRelease)
+            null,
+            Color.White * (reveal * opacity),
+            0f,
+            new Vector2(RainbladeFlowerTuning.CoreTextureSize / 2f),
+            size / RainbladeFlowerTuning.CoreTextureSize,
+            SpriteEffects.None,
+            0f
         );
-        DrawCoreGlow(batch, center, radius, coreReveal, coreRelease, fade);
-        float diamondFactor = CoreDiamondFactor(coreRelease);
-        if (diamondFactor > 0f)
-            DrawCoreDiamond(batch, center, radius, diamondFactor, coreReveal * diamondFactor);
-    }
-
-    private static void DrawCoreGlow(
-        SpriteBatch batch,
-        Vector2 center,
-        float radius,
-        float reveal,
-        float release,
-        float fade
-    )
-    {
-        float glowRadius =
-            radius
-            * RainbladeFlowerTuning.CoreGlowRadiusScale
-            * (1f + release * RainbladeFlowerTuning.CoreGlowRise);
-        Color glow =
-            Color.Lerp(RainbladeFlowerTuning.CoreInner, RainbladeFlowerTuning.ReleasedCore, release)
-            * (reveal * fade * release);
-        DrawSoftCore(batch, center, glowRadius, glow);
-    }
-
-    private static void DrawSoftCore(SpriteBatch batch, Vector2 center, float radius, Color color)
-    {
-        for (int layer = RainbladeFlowerTuning.CoreSoftLayers; layer > 0; layer--)
-        {
-            float scale = layer / (float)RainbladeFlowerTuning.CoreSoftLayers;
-            Weep2DPrimitives.DrawFilledCircle(
-                batch,
-                center,
-                radius * scale,
-                color * RainbladeFlowerTuning.CoreSoftLayerOpacity,
-                RainbladeFlowerTuning.CoreHaloSegments
-            );
-        }
-    }
-
-    private static void DrawCoreDiamond(
-        SpriteBatch batch,
-        Vector2 center,
-        float radius,
-        float diamondFactor,
-        float alpha
-    )
-    {
-        float diamond =
-            radius
-            * MathHelper.Lerp(
-                RainbladeFlowerTuning.CoreCompactScale,
-                RainbladeFlowerTuning.CoreDiamondScale,
-                diamondFactor
-            );
-        float diamondHeight = diamond * RainbladeFlowerTuning.CoreDiamondVerticalScale;
-        Color edge = RainbladeFlowerTuning.CoreEdge * alpha;
-        DrawDiamond(
-            batch,
-            center + new Vector2(0f, -diamondHeight),
-            center + new Vector2(diamond, 0f),
-            center + new Vector2(0f, diamondHeight),
-            center + new Vector2(-diamond, 0f),
-            edge,
-            Math.Max(
-                RainbladeFlowerTuning.MinCoreStrokeWidth,
-                radius * RainbladeFlowerTuning.CoreEdgeWidthScale
-            )
-        );
-        float inner = diamond * RainbladeFlowerTuning.CoreInnerDiamondScale;
-        DrawDiamond(
-            batch,
-            center + new Vector2(0f, -inner * RainbladeFlowerTuning.CoreDiamondVerticalScale),
-            center + new Vector2(inner, 0f),
-            center + new Vector2(0f, inner * RainbladeFlowerTuning.CoreDiamondVerticalScale),
-            center + new Vector2(-inner, 0f),
-            RainbladeFlowerTuning.CoreInner * alpha,
-            Math.Max(
-                RainbladeFlowerTuning.MinCoreInnerWidth,
-                radius * RainbladeFlowerTuning.CoreInnerWidthScale
-            )
-        );
-    }
-
-    private static void DrawDiamond(
-        SpriteBatch batch,
-        Vector2 top,
-        Vector2 right,
-        Vector2 bottom,
-        Vector2 left,
-        Color color,
-        float width
-    )
-    {
-        Weep2DPrimitives.DrawLine(batch, top, right, color, width);
-        Weep2DPrimitives.DrawLine(batch, right, bottom, color, width);
-        Weep2DPrimitives.DrawLine(batch, bottom, left, color, width);
-        Weep2DPrimitives.DrawLine(batch, left, top, color, width);
     }
 }
