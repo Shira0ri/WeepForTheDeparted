@@ -10,6 +10,10 @@ public class WeepClientConfig : ModConfig
 
     public static WeepClientConfig Instance => ModContent.GetInstance<WeepClientConfig>();
 
+    [Header("Visuals")]
+    [DefaultValue(true)]
+    public bool EnableRainbladeFlowerEffects { get; set; } = true;
+
     [DefaultValue(false)]
     public bool ShowSureHitDebug { get; set; }
 }

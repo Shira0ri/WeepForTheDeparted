@@ -47,6 +47,8 @@ internal static class RainbladeFlowerTests
             RainbladeFlowerSystem.ShouldCreate(9, ushort.MaxValue)
             || RainbladeFlowerSystem.ShouldCreate(8, 1)
             || RainbladeFlowerSystem.ShouldCreate(10, 1)
+            || RainbladeFlowerSystem.ShouldCreate(9, 1, false)
+            || !RainbladeFlowerSystem.ShouldCreate(9, 1, true)
             || !RainbladeFlowerSystem.ShouldCreate(9, 1)
             || RainbladeFlowerSystem.ShouldCreate(9, (ushort)Terraria.Main.maxNPCs)
         )
@@ -218,16 +220,24 @@ internal static class RainbladeFlowerTests
         int tendrilForks = 0;
         foreach (var strand in aura.Tendrils)
         {
-            if (!strand.HasFork)
+            if (
+                strand.Kinks.Length != RainbladeFlowerTuning.TendrilSegments + 1
+                || strand.Erosion.Length != RainbladeFlowerTuning.TendrilSegments
+            )
+                throw new InvalidOperationException("Invalid black lightning geometry.");
+            if (strand.ForkSegment == -1)
                 continue;
             tendrilForks++;
             if (
-                strand.ForkStart < RainbladeFlowerTuning.TendrilForkMinStart
-                || strand.ForkStart > RainbladeFlowerTuning.TendrilForkMaxStart
+                strand.ForkSegment < RainbladeFlowerTuning.TendrilForkMinSegment
+                || strand.ForkSegment > RainbladeFlowerTuning.TendrilForkMaxSegment
+                || strand.ForkKinks.Length != RainbladeFlowerTuning.TendrilForkSegments + 1
+                || MathF.Abs(strand.ForkAngleOffset) < RainbladeFlowerTuning.TendrilForkMinAngle
+                || MathF.Abs(strand.ForkAngleOffset) > RainbladeFlowerTuning.TendrilForkMaxAngle
             )
-                throw new InvalidOperationException("Invalid tendril fork.");
-            CheckNear(MathF.Abs(strand.ForkSign), 1f);
+                throw new InvalidOperationException("Invalid black lightning fork.");
         }
+
         int boltForks = 0;
         foreach (var bolt in aura.Bolts)
         {

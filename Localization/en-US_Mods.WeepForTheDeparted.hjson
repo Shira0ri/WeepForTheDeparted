@@ -69,6 +69,11 @@ Configs: {
 		DisplayName: Weep for the Departed Client Config
 		Headers.Visuals: Visual Settings
 
+		EnableRainbladeFlowerEffects: {
+			Label: Rainblade Flower & Lightning Effects
+			Tooltip: Draws the enemy-centered crimson flower, black lightning, and electric arcs on Rainblade ultimate impacts. Disable to restore the classic loose-petal burst.
+		}
+
 		ShowSureHitDebug: {
 			Label: Show Naught Sure-Hit Debug Overlay
 			Tooltip: Draws the hit-4 precision rail and nearby target eligibility locally. Has no gameplay or network effect.

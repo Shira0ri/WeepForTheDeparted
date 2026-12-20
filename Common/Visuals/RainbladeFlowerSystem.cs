@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 
@@ -40,14 +41,9 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         internal float Angle,
             Reach,
             Root,
-            Phase,
-            Cycles,
             Width,
             Curve;
-        internal bool HasFork;
-        internal float ForkStart,
-            ForkSign,
-            ForkAngleOffset,
+        internal float ForkAngleOffset,
             ForkLength;
         internal int ForkSegment = -1;
         internal float SparkAngle,
@@ -55,6 +51,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
             SparkEndScale;
         internal float[] Kinks = Array.Empty<float>();
         internal float[] Erosion = Array.Empty<float>();
+        internal float[] ForkKinks = Array.Empty<float>();
     }
 
     internal static int ComputeFlowerSeed(
@@ -147,18 +144,11 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         {
             bool extra = i >= valleys.Length;
             int valley = extra ? RandomInt(random, 0, valleys.Length - 1) : valleys[i];
-            float jitter = extra
-                ? RandomSign(random)
-                    * Range(
-                        random,
-                        RainbladeFlowerTuning.ExtraValleyMinJitter,
-                        RainbladeFlowerTuning.ExtraValleyMaxJitter
-                    )
-                : Range(
-                    random,
-                    -RainbladeFlowerTuning.ValleyJitter,
-                    RainbladeFlowerTuning.ValleyJitter
-                );
+            float jitter = Range(
+                random,
+                -RainbladeFlowerTuning.ValleyJitter,
+                RainbladeFlowerTuning.ValleyJitter
+            );
             aura.Tendrils[i] = CreateTendril(
                 random,
                 RainbladeFlowerTuning.PetalAngles[valley]
@@ -185,18 +175,46 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         for (int i = 0; i < count; i++)
         {
             AuraStrand strand = strands[order[i]];
-            strand.HasFork = true;
-            strand.ForkStart = Range(
+            strand.ForkSegment = RandomInt(
                 random,
-                RainbladeFlowerTuning.TendrilForkMinStart,
-                RainbladeFlowerTuning.TendrilForkMaxStart
+                RainbladeFlowerTuning.TendrilForkMinSegment,
+                RainbladeFlowerTuning.TendrilForkMaxSegment
             );
-            strand.ForkSign = RandomSign(random);
+            strand.ForkAngleOffset =
+                RandomSign(random)
+                * Range(
+                    random,
+                    RainbladeFlowerTuning.TendrilForkMinAngle,
+                    RainbladeFlowerTuning.TendrilForkMaxAngle
+                );
+            strand.ForkLength = Range(
+                random,
+                RainbladeFlowerTuning.BoltForkMinLength,
+                RainbladeFlowerTuning.BoltForkMaxLength
+            );
+            strand.ForkKinks = CreateTendrilKinks(
+                random,
+                RainbladeFlowerTuning.TendrilForkSegments
+            );
         }
     }
 
-    private static AuraStrand CreateTendril(AuraRandom random, float angle) =>
-        new()
+    private static float[] CreateTendrilKinks(AuraRandom random, int segments)
+    {
+        float[] kinks = new float[segments + 1];
+        for (int i = 1; i < segments; i++)
+            kinks[i] =
+                Range(
+                    random,
+                    RainbladeFlowerTuning.TendrilMinKink,
+                    RainbladeFlowerTuning.TendrilMaxKink
+                ) * (i % 2 == 0 ? 1f : -1f);
+        return kinks;
+    }
+
+    private static AuraStrand CreateTendril(AuraRandom random, float angle)
+    {
+        var strand = new AuraStrand
         {
             Angle = angle,
             Reach = Range(
@@ -204,27 +222,29 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
                 RainbladeFlowerTuning.TendrilMinReach,
                 RainbladeFlowerTuning.TendrilMaxReach
             ),
-            Phase = Range(random, 0f, MathHelper.TwoPi),
-            Cycles = Range(
-                random,
-                RainbladeFlowerTuning.TendrilMinCycles,
-                RainbladeFlowerTuning.TendrilMaxCycles
-            ),
             Width = Range(
                 random,
                 RainbladeFlowerTuning.TendrilMinWidth,
                 RainbladeFlowerTuning.TendrilMaxWidth
             ),
-            Curve = Range(
-                random,
-                -RainbladeFlowerTuning.TendrilCurve,
-                RainbladeFlowerTuning.TendrilCurve
-            ),
+            Kinks = CreateTendrilKinks(random, RainbladeFlowerTuning.TendrilSegments),
+            Erosion = new float[RainbladeFlowerTuning.TendrilSegments],
         };
+        for (int i = 0; i < strand.Erosion.Length; i++)
+            strand.Erosion[i] = random.Next();
+        return strand;
+    }
 
     private static readonly List<Flower> Flowers = new(8);
 
-    internal static bool ShouldCreate(byte cue, ushort target) => cue == 9 && target < Main.maxNPCs;
+    internal static bool IsEnabled() =>
+        WeepClientConfig.Instance?.EnableRainbladeFlowerEffects ?? true;
+
+    internal static bool ShouldCreate(byte cue, ushort target) =>
+        ShouldCreate(cue, target, IsEnabled());
+
+    internal static bool ShouldCreate(byte cue, ushort target, bool enabled) =>
+        enabled && cue == 9 && target < Main.maxNPCs;
 
     internal static float ClampDiameter(Vector2 size) =>
         MathHelper.Clamp(
