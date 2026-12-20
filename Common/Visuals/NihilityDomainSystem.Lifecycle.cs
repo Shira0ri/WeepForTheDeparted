@@ -24,6 +24,8 @@ public partial class NihilityDomainSystem : ModSystem
         if (Main.dedServ)
             return;
 
+        Main.OnPreDraw += NihilityDomainRender.PreDraw;
+        Main.OnPostDraw += NihilityDomainRender.PostDraw;
         IL_Main.UpdateAudio += ScaleWorldAudio;
         IL_ActiveSound.Update += ScaleAmbientSound;
 
@@ -84,6 +86,7 @@ public partial class NihilityDomainSystem : ModSystem
         NegativeFlash = AnomalyPulse = MusicSilenceFactor = 0f;
         visibleCaster = -1;
         DomainStarSystem.Clear();
+        NihilityDomainRender.ReleaseTargets();
     }
 
     private static float ScaleVolume(float volume) =>
@@ -120,6 +123,8 @@ public partial class NihilityDomainSystem : ModSystem
         if (!Main.dedServ)
         {
             OnWorldUnload();
+            Main.OnPreDraw -= NihilityDomainRender.PreDraw;
+            Main.OnPostDraw -= NihilityDomainRender.PostDraw;
             IL_Main.UpdateAudio -= ScaleWorldAudio;
             IL_ActiveSound.Update -= ScaleAmbientSound;
             domainFilter = null;

@@ -14,7 +14,59 @@ namespace WeepForTheDeparted.Common.Visuals;
 /// </summary>
 public static class NihilityDomainRender
 {
-    private const string RayOwner = "Weep.BlackHoleSky.Ray";
+    private const string BeforeOwner = "Weep.BlackHoleSky.Ray.BeforeTiles";
+    private const string OverOwner = "Weep.BlackHoleSky.Ray.OverTiles";
+    private static RenderTarget2D? beforeTarget;
+    private static RenderTarget2D? overTarget;
+    private static bool beforeValid;
+    private static bool overValid;
+    private static bool preRendering;
+
+    internal static void PreDraw(GameTime time)
+    {
+        PostDraw(time);
+        if (
+            Main.dedServ
+            || Main.gameMenu
+            || Main.graphics?.GraphicsDevice is not { IsDisposed: false } gd
+        )
+            return;
+        RenderTargetBinding[] previous = gd.GetRenderTargets();
+        if (
+            System.Array.Exists(previous, static binding =>
+                binding.RenderTarget
+                    is RenderTarget2D { RenderTargetUsage: RenderTargetUsage.DiscardContents }
+                        or RenderTargetCube { RenderTargetUsage: RenderTargetUsage.DiscardContents }
+            )
+        )
+            return;
+        preRendering = true;
+        try
+        {
+            DrawBeforeTiles(Main.spriteBatch, gd);
+            DrawNPCsOverTiles(Main.spriteBatch, gd);
+        }
+        finally
+        {
+            preRendering = false;
+            ChrysosRenderState.RestoreRenderTargetsIfChanged(gd, previous);
+            ChrysosRenderState.JanitorAfterPrimitives(gd);
+        }
+    }
+
+    internal static void PostDraw(GameTime time)
+    {
+        beforeValid = false;
+        overValid = false;
+    }
+
+    internal static void ReleaseTargets()
+    {
+        beforeValid = overValid = false;
+        beforeTarget = overTarget = null;
+        ChrysosRenderTargetPool.Release(BeforeOwner);
+        ChrysosRenderTargetPool.Release(OverOwner);
+    }
 
     internal static void DrawBeforeTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice) =>
         DrawDomainRevealLayer(
@@ -88,7 +140,8 @@ public static class NihilityDomainRender
             revealActive,
             foregroundWaterAlpha,
             drawSkyStars,
-            drawReflectedStars
+            drawReflectedStars,
+            overTiles: false
         );
     }
 
@@ -127,9 +180,11 @@ public static class NihilityDomainRender
             ultWaveActive,
             foregroundWaterAlpha: 0f,
             drawSkyStars: true,
-            drawReflectedStars: true
+            drawReflectedStars: true,
+            overTiles: true
         );
-        NaughtWaterReflectionSystem.CompositeAfterTerrain();
+        if (!preRendering)
+            NaughtWaterReflectionSystem.CompositeAfterTerrain();
     }
 
     private static void DrawDomainVoidLayer(
@@ -142,7 +197,8 @@ public static class NihilityDomainRender
         bool rippleActive,
         float foregroundWaterAlpha,
         bool drawSkyStars,
-        bool drawReflectedStars
+        bool drawReflectedStars,
+        bool overTiles
     )
     {
         var audience = AudienceMask(Main.screenPosition, screenSize, matrix);
@@ -164,10 +220,11 @@ public static class NihilityDomainRender
                 rippleCenter,
                 rippleRadius,
                 rippleActive,
-                audience
+                audience,
+                overTiles
             );
 
-        if (!drawSkyStars && !drawReflectedStars)
+        if (preRendering || (!drawSkyStars && !drawReflectedStars))
             return;
 
         spriteBatch.Begin(
@@ -222,7 +279,8 @@ public static class NihilityDomainRender
         Vector2 rippleCenter,
         float rippleRadius,
         bool rippleActive,
-        (Vector2 Center, float Radius)? audience
+        (Vector2 Center, float Radius)? audience,
+        bool overTiles
     )
     {
         ConfigureBlackHoleParams(
@@ -237,7 +295,12 @@ public static class NihilityDomainRender
             audience
         );
         Texture2D canvas = ChrysosShaderLoader.NoiseSoft01?.Value ?? TextureAssets.MagicPixel.Value;
-        if (foregroundWaterAlpha > 0f || !TryDrawRaymarchedSky(sb, shader, canvas, screenSize))
+        if (preRendering)
+        {
+            PreRenderRay(sb, shader, canvas, screenSize, overTiles);
+            return;
+        }
+        if (foregroundWaterAlpha > 0f || !TryDrawRaymarchedSky(sb, screenSize, overTiles))
         {
             shader.CurrentTechnique = shader.Techniques["Technique1"];
             DrawFullscreenPass(sb, shader, canvas, (int)screenSize.X, (int)screenSize.Y);
@@ -247,34 +310,63 @@ public static class NihilityDomainRender
         DrawFullscreenPass(sb, shader, canvas, (int)screenSize.X, (int)screenSize.Y);
     }
 
-    private static bool TryDrawRaymarchedSky(
+    private static (int Width, int Height) RaySize(Vector2 screenSize)
+    {
+        float scale = ChrysosBlackHoleLensingSystem.GetRaymarchScale();
+        return (
+            System.Math.Max(1, (int)(screenSize.X * scale)),
+            System.Math.Max(1, (int)(screenSize.Y * scale))
+        );
+    }
+
+    private static void PreRenderRay(
         SpriteBatch sb,
         Effect shader,
         Texture2D canvas,
-        Vector2 screenSize
+        Vector2 screenSize,
+        bool overTiles
     )
     {
-        float scale = ChrysosBlackHoleLensingSystem.GetRaymarchScale();
-        int rayW = System.Math.Max(1, (int)(screenSize.X * scale));
-        int rayH = System.Math.Max(1, (int)(screenSize.Y * scale));
-        RenderTarget2D? rayTarget = ChrysosRenderTargetPool.Request(RayOwner, rayW, rayH).Target;
-        if (rayTarget is null)
-            return false;
-
+        var (rayW, rayH) = RaySize(screenSize);
+        RenderTarget2D? target = ChrysosRenderTargetPool
+            .Request(
+                overTiles ? OverOwner : BeforeOwner,
+                rayW,
+                rayH,
+                usage: RenderTargetUsage.PreserveContents
+            )
+            .Target;
+        if (target is null)
+            return;
         GraphicsDevice gd = Main.instance.GraphicsDevice;
-        RenderTargetBinding[] previous = gd.GetRenderTargets();
-        try
+        gd.SetRenderTarget(target);
+        gd.Clear(Color.Transparent);
+        shader.CurrentTechnique = shader.Techniques["RaymarchTech"];
+        DrawFullscreenPass(sb, shader, canvas, rayW, rayH);
+        if (overTiles)
         {
-            gd.SetRenderTarget(rayTarget);
-            gd.Clear(Color.Transparent);
-            shader.CurrentTechnique = shader.Techniques["RaymarchTech"];
-            DrawFullscreenPass(sb, shader, canvas, rayW, rayH);
+            overTarget = target;
+            overValid = true;
         }
-        finally
+        else
         {
-            gd.SetRenderTargets(previous);
-            ChrysosRenderState.JanitorAfterPrimitives(gd);
+            beforeTarget = target;
+            beforeValid = true;
         }
+    }
+
+    private static bool TryDrawRaymarchedSky(SpriteBatch sb, Vector2 screenSize, bool overTiles)
+    {
+        RenderTarget2D? rayTarget = overTiles ? overTarget : beforeTarget;
+        var (rayW, rayH) = RaySize(screenSize);
+        if (
+            !(overTiles ? overValid : beforeValid)
+            || rayTarget is null
+            || rayTarget.IsDisposed
+            || rayTarget.Width != rayW
+            || rayTarget.Height != rayH
+        )
+            return false;
 
         sb.Begin(
             SpriteSortMode.Immediate,
