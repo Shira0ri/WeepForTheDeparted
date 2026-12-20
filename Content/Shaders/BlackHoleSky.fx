@@ -456,6 +456,38 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     return float4(finalColor * finalAlpha, finalAlpha);
 }
 
+// The raymarch target already contains the reflection and its opacity/masks.
+// Composite its premultiplied pixels below the horizon; draw the seam at full resolution.
+float4 ForegroundWaterPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
+{
+    float4 ray = tex2D(uImage0, coords);
+    float below = step(uHorizonY, coords.y);
+    float seamGlow = exp(-abs(coords.y - uHorizonY) * 85.0) * 0.42;
+    float aspect = uResolution.x / uResolution.y;
+    float2 rippleDelta = coords - uRippleCenter;
+    rippleDelta.x *= aspect;
+    float ripple = 1.0 - smoothstep(uRippleRadius - 0.02, uRippleRadius + 0.04, length(rippleDelta));
+    float2 audienceDelta = coords - uAudienceCenter;
+    audienceDelta.x *= aspect;
+    float audience = 1.0 - smoothstep(uAudienceRadius - 2.0 / uResolution.y, uAudienceRadius, length(audienceDelta));
+    float mask = uOpacity * lerp(1.0, ripple, step(0.5, uRippleActive))
+                          * lerp(1.0, audience, step(0.5, uAudienceActive));
+    float seamAlpha = seamGlow * mask;
+    float waterWeight = below * saturate(uForegroundWaterAlpha + seamGlow);
+    float4 water = ray * waterWeight;
+    float3 seamColor = HdrToDisplay(float3(1.0, 0.91, 0.92)) * seamAlpha;
+    return float4(water.rgb * (1.0 - seamAlpha) + seamColor,
+                  water.a * (1.0 - seamAlpha) + seamAlpha);
+}
+
+technique ForegroundWaterTech
+{
+    pass P0
+    {
+        PixelShader = compile ps_3_0 ForegroundWaterPS();
+    }
+}
+
 technique Technique1
 {
     pass P0

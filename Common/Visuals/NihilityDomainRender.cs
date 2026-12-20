@@ -300,6 +300,12 @@ public static class NihilityDomainRender
             PreRenderRay(sb, shader, canvas, screenSize, overTiles);
             return;
         }
+        if (foregroundWaterAlpha > 0f && beforeValid)
+        {
+            shader.CurrentTechnique = shader.Techniques["ForegroundWaterTech"];
+            if (TryDrawRaymarchedSky(sb, screenSize, overTiles: false, shader))
+                return;
+        }
         if (foregroundWaterAlpha > 0f || !TryDrawRaymarchedSky(sb, screenSize, overTiles))
         {
             shader.CurrentTechnique = shader.Techniques["Technique1"];
@@ -355,7 +361,12 @@ public static class NihilityDomainRender
         }
     }
 
-    private static bool TryDrawRaymarchedSky(SpriteBatch sb, Vector2 screenSize, bool overTiles)
+    private static bool TryDrawRaymarchedSky(
+        SpriteBatch sb,
+        Vector2 screenSize,
+        bool overTiles,
+        Effect? shader = null
+    )
     {
         RenderTarget2D? rayTarget = overTiles ? overTarget : beforeTarget;
         var (rayW, rayH) = RaySize(screenSize);
@@ -374,7 +385,7 @@ public static class NihilityDomainRender
             ChrysosBlackHoleLensingSystem.GetCompositeSampler(),
             DepthStencilState.None,
             RasterizerState.CullNone,
-            null,
+            shader,
             Matrix.Identity
         );
         try

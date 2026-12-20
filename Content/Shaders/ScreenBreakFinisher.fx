@@ -33,7 +33,8 @@ float4 PS_ScreenBreak(float2 uv : TEXCOORD0) : COLOR0
     float rim = saturate(length(float2(ddx(plate), ddy(plate))) * 8.0);
     float specular = saturate(0.4 + ddx(plate) * 3.0 - ddy(plate) * 3.0);
     float build = saturate(uProgress * 2.0 + 0.2);
-    float web = smoothstep(0.35, 0.85, crack) * build * (0.5 + 0.5 * saturate(1.0 - distanceFromFocus));
+    // Dark crack borders, not bright cell interiors, form the glowing fissures.
+    float web = smoothstep(0.76, 0.96, 1.0 - crack) * build * (0.5 + 0.5 * saturate(1.0 - distanceFromFocus));
     float3 glass = float3(0.035, 0.027, 0.035) + specular * 0.025 + rim * float3(0.10, 0.07, 0.08);
     glass += web * float3(0.85, 0.10, 0.19) + pow(web, 5.0) * float3(0.65, 0.45, 0.48);
 
@@ -42,7 +43,7 @@ float4 PS_ScreenBreak(float2 uv : TEXCOORD0) : COLOR0
     float collapse = saturate((uProgress - 0.78) / 0.12);
     float cubic = collapse * collapse * collapse;
     float ringRadius = (1.0 - cubic) * 0.65;
-    float ring = exp(-abs(distanceFromFocus - ringRadius) * 100.0) * step(0.78, uProgress);
+    float ring = exp(-abs(distanceFromFocus - ringRadius) * 160.0) * step(0.78, uProgress);
     float spokes = pow(abs(cos(angle * 3.5)), 32.0) * saturate(1.0 - distanceFromFocus / max(ringRadius, 0.01));
     float singularity = exp(-distanceFromFocus * 45.0) * cubic;
     glass += float3(1.0, 0.72, 0.80) * (ring + spokes * collapse + singularity);
@@ -68,10 +69,10 @@ float4 PS_ScreenBreak(float2 uv : TEXCOORD0) : COLOR0
         * 0.90 * (1.0 - step(0.5, uSoften));
     float3 aftermath = lerp(haze, float3(1.0, 0.94, 0.96), peak);
 
-    // Keep dark glass plates translucent during fracture so the arena, boss, and
-    // pose stay visible behind the fissures, while cracks/collapse/impacts read boldly.
+    // Only fissures and collapse geometry cover the live scene before impact;
+    // leave plate interiors transparent so the arena and boss remain crisp.
     float impactMask = step(0.90, uProgress);
-    float glassAlpha = saturate(0.44 * build + rim * 0.35 + web * 0.78
+    float glassAlpha = saturate(web * 0.78
         + (ring + spokes * collapse + singularity) * 0.95);
     float impactAlpha = lerp(1.0, 0.70, step(0.5, uSoften));
     float sheathAlpha = lerp(glassAlpha, impactAlpha, impactMask);
