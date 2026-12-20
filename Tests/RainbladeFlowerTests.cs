@@ -17,6 +17,7 @@ internal static class RainbladeFlowerTests
         CheckReleaseAndCorePhases();
         CheckCoreReplacementFootprint();
         CheckImpactTargetPayload();
+        CheckAuraPhases();
     }
 
     private static void CheckDiameterClampAndSpan()
@@ -155,6 +156,33 @@ internal static class RainbladeFlowerTests
             throw new InvalidOperationException(
                 "Rainblade impact cue lost target identity or size."
             );
+    }
+
+    private static void CheckAuraPhases()
+    {
+        CheckNear(RainbladeFlowerSystem.AuraProgress(0f, 0.6f), 0f);
+        CheckNear(
+            RainbladeFlowerSystem.AuraProgress(0.6f * RainbladeFlowerTuning.AuraLifeScale, 0.6f),
+            1f
+        );
+        CheckNear(
+            RainbladeFlowerSystem.AuraProgress(0.3f, 0.3f),
+            RainbladeFlowerSystem.AuraProgress(0.6f, 0.6f)
+        );
+        CheckNear(RainbladeFlowerSystem.TendrilRoot(0f), RainbladeFlowerTuning.TendrilRoot);
+        CheckNear(RainbladeFlowerSystem.TendrilRoot(1f), RainbladeFlowerTuning.TendrilDetachedRoot);
+        if (
+            RainbladeFlowerSystem.TendrilRoot(0f) <= 0.4f
+            || RainbladeFlowerTuning.BoltMinRoot * RainbladeFlowerTuning.BoltSlide <= 0.4f
+        )
+            throw new InvalidOperationException("Aura entered the diamond eye.");
+        if (
+            !RainbladeFlowerSystem.BoltSegmentVisible(0.4f, 0.1f, 0f)
+            || RainbladeFlowerSystem.BoltSegmentVisible(0.8f, 0.1f, 0f)
+            || !RainbladeFlowerSystem.BoltSegmentVisible(0.8f, 0.99f, 0.5f)
+            || RainbladeFlowerSystem.BoltSegmentVisible(1f, 0.99f, 1f)
+        )
+            throw new InvalidOperationException("Aura bolt erosion did not break up and clear.");
     }
 
     private static void CheckNear(float actual, float expected)

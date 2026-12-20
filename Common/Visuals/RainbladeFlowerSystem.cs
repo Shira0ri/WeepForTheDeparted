@@ -23,9 +23,11 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         internal float Diameter;
         internal bool HasTarget;
         internal bool CoreActive = true;
+        internal AuraData Aura = null!;
     }
 
     private static readonly List<Flower> Flowers = new(8);
+    private static int auraSpawnCounter;
 
     internal static bool ShouldCreate(byte cue, ushort target) => cue == 9 && target < Main.maxNPCs;
 
@@ -149,6 +151,15 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
             new Flower
             {
                 Owner = owner,
+                Aura = CreateAura(
+                    unchecked(
+                        ++auraSpawnCounter
+                        ^ target
+                        ^ (int)generation
+                        ^ BitConverter.SingleToInt32Bits(center.X)
+                        ^ BitConverter.SingleToInt32Bits(center.Y)
+                    )
+                ),
                 Center = center,
                 Target = target,
                 Generation = generation,

@@ -16,8 +16,11 @@ public sealed partial class RainbladeFlowerSystem
     {
         if (Main.dedServ || Flowers.Count == 0)
             return;
+        DrawAuraPass(batch, BlendState.Additive, AuraPass.BackGlow);
+        DrawAuraPass(batch, BlendState.AlphaBlend, AuraPass.Ink);
         DrawPass(batch, BlendState.AlphaBlend, false, false);
         DrawPass(batch, BlendState.Additive, true, false);
+        DrawAuraPass(batch, BlendState.Additive, AuraPass.FrontGlow);
         DrawPass(batch, BlendState.AlphaBlend, false, true);
     }
 
