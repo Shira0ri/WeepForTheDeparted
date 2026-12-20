@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Configs;
@@ -22,11 +23,32 @@ internal static class ScreenBreakFinisherTests
         Check(!ScreenBreakFinisherSystem.IsSoftenFlashesEnabled(), "headless softening default");
         config.SoftenScreenBreakFlashes = true;
         Check(ScreenBreakFinisherSystem.SoftenFlashes(config), "softening enabled");
+        CheckSnapshotQualityAndCoverage();
         CheckFocal();
         CheckLifecycle(false);
         CheckLifecycle(true);
         CheckTimeoutAndCancel();
         CheckHeldDomainSnapshot();
+    }
+
+    private static void CheckSnapshotQualityAndCoverage()
+    {
+        Check(
+            ScreenBreakFinisherSystem.ShouldUseSnapshot(ChrysosVfxQuality.High, true),
+            "high full coverage"
+        );
+        Check(
+            ScreenBreakFinisherSystem.ShouldUseSnapshot(ChrysosVfxQuality.Medium, true),
+            "medium full coverage"
+        );
+        Check(
+            !ScreenBreakFinisherSystem.ShouldUseSnapshot(ChrysosVfxQuality.Low, true),
+            "low fallback"
+        );
+        Check(
+            !ScreenBreakFinisherSystem.ShouldUseSnapshot(ChrysosVfxQuality.High, false),
+            "partial audience fallback"
+        );
     }
 
     private static void CheckFocal()

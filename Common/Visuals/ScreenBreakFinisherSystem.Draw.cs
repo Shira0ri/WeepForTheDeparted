@@ -1,4 +1,6 @@
 using System;
+using ChrysosLib.Rendering;
+using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -49,6 +51,7 @@ public sealed partial class ScreenBreakFinisherSystem
     {
         if (!HasAnyDrawable())
             return;
+        ValidateSnapshotCoverage();
         Effect? effect = ShaderLoader.ScreenBreakFinisherShader;
         if (effect == null)
             return;
@@ -61,9 +64,64 @@ public sealed partial class ScreenBreakFinisherSystem
             size,
             Main.GameViewMatrix.TransformationMatrix
         );
-        DrawShader(batch, device, effect, focus, size);
+        bool snapshotReady =
+            aftermath && ChrysosScreenFractureSystem.HasSnapshotFor(snapshotHandle);
+        if (!snapshotReady)
+            DrawShader(batch, device, effect, focus, size);
         if (Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size))
             DrawForeground(batch, focus * size, size);
+    }
+
+    internal static bool ShouldUseSnapshot(ChrysosVfxQuality quality, bool fullCoverage) =>
+        quality != ChrysosVfxQuality.Low && fullCoverage;
+
+    private static void TryTriggerSnapshotFracture()
+    {
+        Vector2 size = new(Main.screenWidth, Main.screenHeight);
+        if (Main.dedServ || Main.gameMenu || size.X <= 0f || size.Y <= 0f)
+            return;
+        bool fullCoverage =
+            Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size);
+        if (!ShouldUseSnapshot(ModContent.GetInstance<ChrysosHudConfig>().VfxQuality, fullCoverage))
+            return;
+        var origin = Vector2.Transform(
+            focalWorld - Main.screenPosition,
+            Main.GameViewMatrix.TransformationMatrix
+        );
+        var direction = Vector2.TransformNormal(
+            -Vector2.UnitX,
+            Main.GameViewMatrix.TransformationMatrix
+        );
+        var settings = new ChrysosScreenFractureParams(
+            ChrysosScreenFractureParams.FracturePattern.SlashRadial,
+            origin,
+            direction,
+            fast
+                ? ScreenBreakFinisherTuning.FastAftermathTicks
+                : ScreenBreakFinisherTuning.AftermathTicks,
+            ScreenBreakFinisherTuning.SnapshotOutwardSpeed,
+            ScreenBreakFinisherTuning.SnapshotAngularSpeed,
+            ScreenBreakFinisherTuning.SnapshotEdgeTint
+        );
+        snapshotHandle = ChrysosScreenFractureSystem.TriggerFracture(settings);
+    }
+
+    private static void ValidateSnapshotCoverage()
+    {
+        if (snapshotHandle == 0)
+            return;
+        Vector2 size = new(Main.screenWidth, Main.screenHeight);
+        if (!ChrysosScreenFractureSystem.IsActiveFor(snapshotHandle))
+            snapshotHandle = 0;
+        else if (
+            size.X <= 0f
+            || size.Y <= 0f
+            || (Main.netMode == NetmodeID.MultiplayerClient && !AudienceContainsScreen(size))
+        )
+        {
+            ChrysosScreenFractureSystem.Clear(snapshotHandle);
+            snapshotHandle = 0;
+        }
     }
 
     private static bool AudienceContainsScreen(Vector2 size)
@@ -193,7 +251,7 @@ public sealed partial class ScreenBreakFinisherSystem
             }
             return;
         }
-        if (!aftermath)
+        if (!aftermath || ChrysosScreenFractureSystem.HasSnapshotFor(snapshotHandle))
             return;
         batch.Begin(
             SpriteSortMode.Deferred,

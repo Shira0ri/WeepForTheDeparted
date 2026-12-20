@@ -34,6 +34,9 @@ internal static class ScreenBreakFinisherTuning
     internal const float ShardMinSize = 8f;
     internal const float ShardMaxSize = 30f;
     internal const float ShardSpin = 0.07f;
+    internal const float SnapshotOutwardSpeed = 18f;
+    internal const float SnapshotAngularSpeed = 0.025f;
+    internal static readonly Vector3 SnapshotEdgeTint = new(0.85f, 0.18f, 0.24f);
     internal const float ShardBaseOffset = 0.5f;
     internal const float ShardHalfWidth = 0.45f;
     internal const int ShardFillLines = 10;

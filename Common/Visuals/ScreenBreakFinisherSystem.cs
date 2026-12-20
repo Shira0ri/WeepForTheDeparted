@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
@@ -31,6 +32,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     private static bool trackTarget;
     private static bool fast;
     private static bool aftermath;
+    private static int snapshotHandle;
     private static int age;
     private static int stale;
     private static float progress;
@@ -103,6 +105,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         age = 0;
         trackTarget = false;
         SpawnShards();
+        TryTriggerSnapshotFracture();
     }
 
     internal static void Cancel(int owner)
@@ -224,6 +227,9 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
 
     internal static void ClearAll()
     {
+        if (snapshotHandle != 0)
+            ChrysosScreenFractureSystem.Clear(snapshotHandle);
+        snapshotHandle = 0;
         activeOwner = -1;
         HeldDomainOrigin = HeldWaveOrigin = Vector2.Zero;
         HeldDomainRadius = HeldWaveRadius = HeldAudienceRadius = 0f;
