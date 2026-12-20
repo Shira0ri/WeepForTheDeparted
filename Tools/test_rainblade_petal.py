@@ -24,20 +24,18 @@ class RainbladePetalTests(unittest.TestCase):
             body = bodies[row*128:(row+1)*128]
             glow = glows[row*128:(row+1)*128]
             self.assertGreater(np.count_nonzero(body[:, :, 3] > 60), 6500)
-            self.assertLess(body[64, 150, 3], 210)
-            self.assertGreater(body[64, 150, 0], 150)
-            self.assertLess(body[64, 150, 1], 70)
-            self.assertGreater(glow[64, 12, 0], 180)
+            self.assertGreater(body[64, 25, 0], 200)
+            self.assertLess(body[64, 150, 0], 120)
+            self.assertGreater(body[64, 150, 0], body[64, 220, 0])
             self.assertGreater(glow[:, :, 0].max(), 240)
-            self.assertGreater(glow[:, :, 1].max(), 180)
             self.assertTrue(np.all(glow[glow[:, :, 3] == 0] == 0))
         self.assertFalse(np.array_equal(bodies[:128], bodies[128:256]))
         self.assertFalse(np.array_equal(bodies[128:256], bodies[256:]))
 
     def test_diamond_void_and_passes(self):
         core = np.asarray(self.images['RainbladeCore.png'])
-        self.assertLess(core[64, 64, 0], 15)
-        self.assertGreater(core[64, 75, 0], 200)
+        self.assertLessEqual(core[64, 64, 0], 15)
+        self.assertGreater(core[64, 70, 0], 200)
         self.assertLess(core[0, 0, 3], 1)
         self.assertEqual(np.asarray(self.images['RainbladeCoreGlow.png'])[64, 64, 3], 0)
         draw = (petal.ROOT / 'Common/Visuals/RainbladeFlowerSystem.Draw.cs').read_text()

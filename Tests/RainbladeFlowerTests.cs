@@ -59,8 +59,13 @@ internal static class RainbladeFlowerTests
 
     private static void CheckReleaseAndCorePhases()
     {
-        CheckNear(RainbladeFlowerSystem.HoldLengthScale(0f), 0.96f);
-        CheckNear(RainbladeFlowerSystem.HoldLengthScale(1f), 1f);
+        CheckNear(RainbladeFlowerSystem.BloomScale(0f, 0f), 0f);
+        CheckNear(RainbladeFlowerSystem.BloomScale(1f, 0f), 1.12f);
+        CheckNear(RainbladeFlowerSystem.BloomScale(1f, 1f), 1f);
+        CheckNear(
+            RainbladeFlowerTuning.CoreTailSeconds / RainbladeFlowerTuning.PetalTailSeconds,
+            0.4f
+        );
         CheckNear(RainbladeFlowerSystem.ReleaseDistance(0f), 0f);
         CheckNear(RainbladeFlowerSystem.ReleaseAlpha(0f), 1f);
         CheckNear(RainbladeFlowerSystem.ReleaseAlpha(0.5f), 0.5f);

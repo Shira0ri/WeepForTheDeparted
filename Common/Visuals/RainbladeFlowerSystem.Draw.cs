@@ -1,10 +1,12 @@
 using System;
 using System.Linq;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -19,10 +21,58 @@ public sealed partial class RainbladeFlowerSystem
             return;
         DrawAuraPass(batch, BlendState.Additive, AuraPass.BackGlow);
         DrawAuraPass(batch, BlendState.AlphaBlend, AuraPass.Ink);
-        DrawPass(batch, BlendState.AlphaBlend, false, false);
-        DrawPass(batch, BlendState.Additive, true, false);
+        DrawPetalPass(batch, device, BlendState.AlphaBlend, false);
+        DrawPetalPass(batch, device, BlendState.Additive, true);
+        DrawPass(batch, BlendState.Additive, true, true);
         DrawAuraPass(batch, BlendState.Additive, AuraPass.FrontGlow);
         DrawPass(batch, BlendState.AlphaBlend, false, true);
+    }
+
+    private static void DrawPetalPass(
+        SpriteBatch batch,
+        GraphicsDevice device,
+        BlendState blend,
+        bool glow
+    )
+    {
+        Effect? effect = ShaderLoader.RainbladePetalShader;
+        Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
+        if (noise == null)
+            effect = null;
+        batch.Begin(
+            SpriteSortMode.Immediate,
+            blend,
+            Main.DefaultSamplerState,
+            DepthStencilState.None,
+            Main.Rasterizer,
+            effect,
+            Main.GameViewMatrix.TransformationMatrix
+        );
+        try
+        {
+            foreach (Flower flower in Flowers.Where(CanPresent))
+            {
+                float reveal = MathHelper.Clamp(flower.Age / flower.RevealAt, 0f, 1f);
+                float release = MathHelper.Clamp(
+                    (flower.Age - flower.BreakupAt) / RainbladeFlowerTuning.PetalTailSeconds,
+                    0f,
+                    1f
+                );
+                if (effect != null && noise != null)
+                {
+                    ShaderLoader.ConfigureRainbladePetal(effect, 1f - reveal, release);
+                    device.Textures[1] = noise;
+                    device.SamplerStates[1] = SamplerState.LinearWrap;
+                }
+                DrawFlower(batch, flower, glow, false);
+            }
+        }
+        finally
+        {
+            batch.End();
+            device.Textures[1] = null;
+            device.SamplerStates[1] = SamplerState.LinearClamp;
+        }
     }
 
     private static void DrawPass(SpriteBatch batch, BlendState blend, bool glow, bool coreOnly)
@@ -70,7 +120,7 @@ public sealed partial class RainbladeFlowerSystem
                 glow,
                 flower.Aura.FlowerTilt
             );
-        if (glow || coreOnly)
+        if (coreOnly)
             DrawCore(batch, center, flower, glow);
     }
 
@@ -95,26 +145,22 @@ public sealed partial class RainbladeFlowerSystem
         foreach (int i in RainbladeFlowerTuning.PetalOrder)
         {
             Vector2 axis = (RainbladeFlowerTuning.PetalAngles[i] + tilt).ToRotationVector2();
-            Vector2 origin = center + axis * ReleaseDistance(release);
-            float curl = release * (i % 2 == 0 ? 1f : -1f) * RainbladeFlowerTuning.PetalReleaseCurl;
+            Vector2 origin = center + axis * radius * ReleaseDistance(release);
             float length =
-                radius
-                * HoldLengthScale(hold)
-                * RainbladeFlowerTuning.PetalLengths[i]
-                * (1f - RainbladeFlowerTuning.PetalLengthShrink * release);
+                radius * BloomScale(reveal, hold) * RainbladeFlowerTuning.PetalLengths[i];
             float width =
                 radius
                 * RainbladeFlowerTuning.PetalWidthScale
                 * RainbladeFlowerTuning.PetalWidths[i]
-                * (1f - RainbladeFlowerTuning.PetalWidthShrink * release);
+                * BloomScale(reveal, hold);
             DrawPetal(
                 batch,
                 texture,
                 origin,
-                axis.ToRotation() + curl,
+                axis.ToRotation() - RainbladeFlowerTuning.SettleRadians * hold,
                 length,
                 width,
-                reveal * ReleaseAlpha(release),
+                1f,
                 i
             );
         }

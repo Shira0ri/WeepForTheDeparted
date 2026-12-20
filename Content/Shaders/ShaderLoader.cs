@@ -19,6 +19,7 @@ public sealed class ShaderLoader : ModSystem
         WaterReflection,
         Dismember,
         FlowerBloom,
+        RainbladePetal,
         SheathFlash,
         CrimsonKnot,
         BloodLotus,
@@ -39,6 +40,9 @@ public sealed class ShaderLoader : ModSystem
 
     private static readonly Asset<Effect>?[] slots = new Asset<Effect>?[(int)Slot.Count];
     private static readonly bool[] attempted = new bool[(int)Slot.Count];
+    private static Effect? cachedPetalEffect;
+    private static EffectParameter? petalPlasma;
+    private static EffectParameter? petalDissolve;
     private static Effect? cachedKnotEffect;
     private static EffectParameter? knotTime;
     private static EffectParameter? knotGlow;
@@ -87,6 +91,14 @@ public sealed class ShaderLoader : ModSystem
         Array.Clear(slots);
         Array.Clear(attempted);
         ResetCrimsonKnotBindings();
+        ResetPetalBindings();
+    }
+
+    private static void ResetPetalBindings()
+    {
+        cachedPetalEffect = null;
+        petalPlasma = null;
+        petalDissolve = null;
     }
 
     private static void ResetCrimsonKnotBindings()
@@ -113,6 +125,21 @@ public sealed class ShaderLoader : ModSystem
     public static Effect? DismemberShader =>
         Get(Slot.Dismember, "Content/Shaders/NihilityDismember");
     public static Effect? FlowerBloomShader => Get(Slot.FlowerBloom, "Content/Shaders/FlowerBloom");
+    public static Effect? RainbladePetalShader =>
+        Get(Slot.RainbladePetal, "Content/Shaders/RainbladePetal");
+
+    internal static void ConfigureRainbladePetal(Effect effect, float plasma, float dissolve)
+    {
+        if (!ReferenceEquals(cachedPetalEffect, effect))
+        {
+            cachedPetalEffect = effect;
+            petalPlasma = effect.Parameters["uPlasma"];
+            petalDissolve = effect.Parameters["uDissolve"];
+        }
+        petalPlasma?.SetValue(plasma);
+        petalDissolve?.SetValue(dissolve);
+    }
+
     public static Effect? SheathFlashShader => Get(Slot.SheathFlash, "Content/Shaders/SheathFlash");
     public static Effect? CrimsonKnotShader => Get(Slot.CrimsonKnot, "Content/Shaders/CrimsonKnot");
 

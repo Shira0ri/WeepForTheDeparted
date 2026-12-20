@@ -253,16 +253,15 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
             RainbladeFlowerTuning.MaxDiameter
         );
 
-    internal static float HoldLengthScale(float progress) =>
-        1f - RainbladeFlowerTuning.PetalHoldExtension * (1f - MathHelper.Clamp(progress, 0f, 1f));
-
-    internal static float ReleaseDistance(float progress)
+    internal static float BloomScale(float reveal, float hold)
     {
-        float t = MathHelper.Clamp(progress, 0f, 1f);
-        float total =
-            RainbladeFlowerTuning.PetalReleaseDistance + RainbladeFlowerTuning.PetalDriftSpeed;
-        return total * (1f - MathF.Pow(1f - t, 3f));
+        float eased = 1f - MathF.Pow(1f - MathHelper.Clamp(reveal, 0f, 1f), 3f);
+        return eased
+            * (1f + RainbladeFlowerTuning.BloomOvershoot * (1f - MathHelper.Clamp(hold, 0f, 1f)));
     }
+
+    internal static float ReleaseDistance(float progress) =>
+        RainbladeFlowerTuning.ReleaseRadiusFraction * MathHelper.Clamp(progress, 0f, 1f);
 
     internal static float MaximumTipSpan(float diameter)
     {

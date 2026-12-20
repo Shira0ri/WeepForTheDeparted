@@ -189,23 +189,59 @@ public sealed partial class RainbladeFlowerSystem
 
     private static void DrawAura(SpriteBatch batch, Flower flower, AuraPass pass)
     {
-        float u = AuraProgress(flower.Age, flower.BreakupAt);
-        if (u >= 1f)
-            return;
+        float bloom = MathHelper.Clamp(flower.Age / flower.RevealAt, 0f, 1f);
         Vector2 center = flower.Center - Main.screenPosition;
         float radius = PetalRadius(flower.Diameter);
-        if (pass != AuraPass.FrontGlow)
-            for (int i = 0; i < flower.Aura.Tendrils.Length; i++)
-                DrawTendril(batch, center, radius, u, flower.Aura.Tendrils[i], pass);
-        if (pass == AuraPass.Ink)
+        if (bloom < 1f)
+        {
+            if (pass == AuraPass.FrontGlow)
+            {
+                float ringRadius =
+                    radius
+                    * MathHelper.Lerp(
+                        RainbladeFlowerTuning.LockStartRadius,
+                        RainbladeFlowerTuning.LockEndRadius,
+                        bloom
+                    );
+                Weep2DPrimitives.DrawCircle(
+                    batch,
+                    center,
+                    ringRadius,
+                    RainbladeFlowerTuning.BoltPink * (1f - bloom),
+                    RainbladeFlowerTuning.LockWidth,
+                    RainbladeFlowerTuning.LockSegments
+                );
+            }
+            if (pass == AuraPass.Ink)
+                return;
+            int split = flower.Aura.Bolts.Length / 2;
+            int first = pass == AuraPass.BackGlow ? 0 : split;
+            int end = pass == AuraPass.BackGlow ? split : flower.Aura.Bolts.Length;
+            for (int i = first; i < end; i++)
+                DrawBolt(batch, center, radius, bloom, flower.Aura.Bolts[i]);
+            if (pass == AuraPass.FrontGlow)
+                DrawSparks(batch, center, radius, bloom, flower.Aura);
             return;
-        int split = flower.Aura.Bolts.Length / 2;
-        int first = pass == AuraPass.BackGlow ? 0 : split;
-        int end = pass == AuraPass.BackGlow ? split : flower.Aura.Bolts.Length;
-        for (int i = first; i < end; i++)
-            DrawBolt(batch, center, radius, u, flower.Aura.Bolts[i]);
-        if (pass == AuraPass.FrontGlow)
-            DrawSparks(batch, center, radius, u, flower.Aura);
+        }
+        float endTime =
+            flower.BreakupAt
+            + RainbladeFlowerTuning.PetalTailSeconds * RainbladeFlowerTuning.TendrilFadeStart;
+        float u = MathHelper.Clamp(
+            (flower.Age - flower.RevealAt) / Math.Max(endTime - flower.RevealAt, 0.001f),
+            0f,
+            1f
+        );
+        if (u >= 1f || pass == AuraPass.FrontGlow)
+            return;
+        for (int i = 0; i < flower.Aura.Tendrils.Length; i++)
+            DrawTendril(
+                batch,
+                center,
+                radius * Smooth(0f, RainbladeFlowerTuning.TendrilSproutEnd, u),
+                u,
+                flower.Aura.Tendrils[i],
+                pass
+            );
     }
 
     private static Vector2 BoltPoint(
