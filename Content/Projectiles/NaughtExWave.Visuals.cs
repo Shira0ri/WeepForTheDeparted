@@ -144,6 +144,30 @@ public partial class NaughtExWave
 
         float fade = 1f - MathHelper.Clamp(splitTimer / (float)SplitDurationTicks, 0f, 1f);
         Lighting.AddLight(Projectile.Center, NaughtDomainAttackTuning.Deep * fade * 1.15f);
+        if (fade <= 0.05f)
+            return;
+        ComputeSplitSingularityEnvelope(
+            out _,
+            out float coreNormRadius,
+            out _,
+            out float coreAlpha
+        );
+        float horizonRadius =
+            SplitVisualHalfSize
+            * NaughtDomainAttackTuning.FinaleSingularityQuadScale
+            * coreNormRadius;
+        if (horizonRadius > 2f && coreAlpha > 0.05f)
+        {
+            ChrysosBlackHoleLensingSystem.QueueSingularity(
+                new ChrysosBlackHoleLensingParams(
+                    Projectile.Center,
+                    horizonRadius,
+                    1.25f * coreAlpha,
+                    0.26f,
+                    NaughtDomainAttackTuning.Bright * (0.55f * coreAlpha)
+                )
+            );
+        }
     }
 
     public override bool PreDraw(ref Color lightColor)

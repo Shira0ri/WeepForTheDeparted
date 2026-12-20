@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Common;
@@ -11,12 +12,27 @@ public partial class OctoboltCrossRift
 {
     private void UpdateDomainFinaleLight()
     {
-        if (timer < NaughtDomainAttackTuning.FinaleVisualTicks)
-            Lighting.AddLight(
-                Projectile.Center,
-                NaughtDomainAttackTuning.Deep
-                    * (1f - timer / (float)NaughtDomainAttackTuning.FinaleVisualTicks)
+        if (timer >= NaughtDomainAttackTuning.FinaleVisualTicks)
+            return;
+        float life = 1f - timer / (float)NaughtDomainAttackTuning.FinaleVisualTicks;
+        Lighting.AddLight(Projectile.Center, NaughtDomainAttackTuning.Deep * life);
+        if (!Main.dedServ && life > 0.05f)
+        {
+            float horizonRadius =
+                VisualHalfSize
+                * NaughtDomainAttackTuning.FinaleSingularityQuadScale
+                * NaughtDomainAttackTuning.FinaleSingularityCoreNormRadius
+                * MathF.Min(1f, timer / NaughtDomainAttackTuning.FinaleSingularityPopTicks);
+            ChrysosBlackHoleLensingSystem.QueueSingularity(
+                new ChrysosBlackHoleLensingParams(
+                    Projectile.Center,
+                    horizonRadius,
+                    1.25f * life,
+                    0.26f,
+                    NaughtDomainAttackTuning.Bright * (0.55f * life)
+                )
             );
+        }
     }
 
     private void DrawDomainFinale(ref OctoboltVfxRenderer.PassScope scope)

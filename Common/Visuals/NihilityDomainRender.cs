@@ -14,6 +14,8 @@ namespace WeepForTheDeparted.Common.Visuals;
 /// </summary>
 public static class NihilityDomainRender
 {
+    private const string RayOwner = "Weep.BlackHoleSky.Ray";
+
     internal static void DrawBeforeTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice) =>
         DrawDomainRevealLayer(
             spriteBatch,
@@ -150,27 +152,20 @@ public static class NihilityDomainRender
             matrix
         );
 
-        spriteBatch.Begin(
-            SpriteSortMode.Immediate,
-            BlendState.AlphaBlend,
-            SamplerState.LinearWrap,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            ShaderLoader.BlackHoleSkyShader,
-            Matrix.Identity
-        );
-        DrawBlackHole(
-            spriteBatch,
-            screenSize,
-            opacity,
-            horizonY,
-            foregroundWaterAlpha,
-            rippleCenter,
-            rippleRadius,
-            rippleActive,
-            audience
-        );
-        spriteBatch.End();
+        Effect? shader = ShaderLoader.BlackHoleSkyShader;
+        if (shader != null)
+            DrawBlackHolePipeline(
+                spriteBatch,
+                shader,
+                screenSize,
+                opacity,
+                horizonY,
+                foregroundWaterAlpha,
+                rippleCenter,
+                rippleRadius,
+                rippleActive,
+                audience
+            );
 
         if (!drawSkyStars && !drawReflectedStars)
             return;
@@ -217,8 +212,9 @@ public static class NihilityDomainRender
         return NihilityDomainSystem.ProjectMask(origin, radius, screenPosition, screenSize, matrix);
     }
 
-    private static void DrawBlackHole(
+    private static void DrawBlackHolePipeline(
         SpriteBatch sb,
+        Effect shader,
         Vector2 screenSize,
         float opacity,
         float horizonY,
@@ -229,12 +225,120 @@ public static class NihilityDomainRender
         (Vector2 Center, float Radius)? audience
     )
     {
-        Effect? shader = ShaderLoader.BlackHoleSkyShader;
-        if (shader == null)
+        ConfigureBlackHoleParams(
+            shader,
+            screenSize,
+            opacity,
+            horizonY,
+            foregroundWaterAlpha,
+            rippleCenter,
+            rippleRadius,
+            rippleActive,
+            audience
+        );
+        Texture2D canvas = ChrysosShaderLoader.NoiseSoft01?.Value ?? TextureAssets.MagicPixel.Value;
+        if (foregroundWaterAlpha > 0f || !TryDrawRaymarchedSky(sb, shader, canvas, screenSize))
+        {
+            shader.CurrentTechnique = shader.Techniques["Technique1"];
+            DrawFullscreenPass(sb, shader, canvas, (int)screenSize.X, (int)screenSize.Y);
             return;
+        }
+        shader.CurrentTechnique = shader.Techniques["AccentsTech"];
+        DrawFullscreenPass(sb, shader, canvas, (int)screenSize.X, (int)screenSize.Y);
+    }
 
-        Texture2D? noiseTex = ChrysosShaderLoader.NoiseSoft01?.Value;
+    private static bool TryDrawRaymarchedSky(
+        SpriteBatch sb,
+        Effect shader,
+        Texture2D canvas,
+        Vector2 screenSize
+    )
+    {
+        float scale = ChrysosBlackHoleLensingSystem.GetRaymarchScale();
+        int rayW = System.Math.Max(1, (int)(screenSize.X * scale));
+        int rayH = System.Math.Max(1, (int)(screenSize.Y * scale));
+        RenderTarget2D? rayTarget = ChrysosRenderTargetPool.Request(RayOwner, rayW, rayH).Target;
+        if (rayTarget is null)
+            return false;
 
+        GraphicsDevice gd = Main.instance.GraphicsDevice;
+        RenderTargetBinding[] previous = gd.GetRenderTargets();
+        try
+        {
+            gd.SetRenderTarget(rayTarget);
+            gd.Clear(Color.Transparent);
+            shader.CurrentTechnique = shader.Techniques["RaymarchTech"];
+            DrawFullscreenPass(sb, shader, canvas, rayW, rayH);
+        }
+        finally
+        {
+            gd.SetRenderTargets(previous);
+            ChrysosRenderState.JanitorAfterPrimitives(gd);
+        }
+
+        sb.Begin(
+            SpriteSortMode.Immediate,
+            BlendState.AlphaBlend,
+            ChrysosBlackHoleLensingSystem.GetCompositeSampler(),
+            DepthStencilState.None,
+            RasterizerState.CullNone,
+            null,
+            Matrix.Identity
+        );
+        try
+        {
+            sb.Draw(
+                rayTarget,
+                new Rectangle(0, 0, (int)screenSize.X, (int)screenSize.Y),
+                Color.White
+            );
+        }
+        finally
+        {
+            sb.End();
+        }
+        return true;
+    }
+
+    private static void DrawFullscreenPass(
+        SpriteBatch sb,
+        Effect shader,
+        Texture2D canvas,
+        int width,
+        int height
+    )
+    {
+        sb.Begin(
+            SpriteSortMode.Immediate,
+            BlendState.AlphaBlend,
+            SamplerState.LinearWrap,
+            DepthStencilState.None,
+            RasterizerState.CullNone,
+            shader,
+            Matrix.Identity
+        );
+        try
+        {
+            sb.Draw(canvas, new Rectangle(0, 0, width, height), Color.White);
+        }
+        finally
+        {
+            sb.End();
+        }
+    }
+
+    private static void ConfigureBlackHoleParams(
+        Effect shader,
+        Vector2 screenSize,
+        float opacity,
+        float horizonY,
+        float foregroundWaterAlpha,
+        Vector2 rippleCenter,
+        float rippleRadius,
+        bool rippleActive,
+        (Vector2 Center, float Radius)? audience
+    )
+    {
         shader.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
         shader.Parameters["uResolution"]?.SetValue(screenSize);
         shader
@@ -262,9 +366,5 @@ public static class NihilityDomainRender
         shader.Parameters["uRippleActive"]?.SetValue(rippleActive ? 1.0f : 0.0f);
         shader.Parameters["uPurpleResonance"]?.SetValue(0f);
         shader.Parameters["uResWaveActive"]?.SetValue(0f);
-
-        shader.CurrentTechnique.Passes[0].Apply();
-        Texture2D canvas = noiseTex ?? TextureAssets.MagicPixel.Value;
-        sb.Draw(canvas, new Rectangle(0, 0, (int)screenSize.X, (int)screenSize.Y), Color.White);
     }
 }

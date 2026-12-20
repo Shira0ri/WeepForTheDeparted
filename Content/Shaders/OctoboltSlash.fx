@@ -225,6 +225,13 @@ float4 CrescentArcPS(PSInput input) : COLOR0
 //   - uFlash    : accretion flare boost (1 at impact -> 0 decay)
 //   Premultiplied alpha output: solid #000000 void core masks additive/world behind it.
 // ----------------------------------------------------------------------------
+float3 RotateSlash3D(float3 v, float3 axis, float angle)
+{
+    float s = sin(angle);
+    float c = cos(angle);
+    return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c);
+}
+
 float4 DomainSingularityPS(PSInput input) : COLOR0
 {
     float2 p = (input.TexCoords - 0.5) * 2.0;
@@ -264,44 +271,62 @@ float4 DomainSingularityPS(PSInput input) : COLOR0
                     + uColHot * (ringWhite1 * 1.15);
     float ringsAlpha = saturate(ringCrimson1 * 0.92 + ringWhite1 * 0.96 + ringEcho * 0.60);
 
-    // 3) Outer crimson gravitational halo surrounding the void core
+    // 3) 16-step 3D curved-ray raymarched black hole + tilted volumetric accretion torus
+    float c = cos(uAngle);
+    float s = sin(uAngle);
+    float2 d = float2(p.x * c + p.y * s, -p.x * s + p.y * c);
+    float3 tiltAxis = float3(1.0, 0.0, 0.0);
+    float3 rp = RotateSlash3D(float3(d / coreR, -4.6), tiltAxis, 0.26);
+    float3 rd = RotateSlash3D(float3(0.0, 0.0, 1.0), tiltAxis, 0.26);
+    float jitter = frac(sin(dot(float3(input.TexCoords, uTime), float3(12.9898, 78.233, 51.9852))) * 43758.5453);
+    rp += rd * (jitter * 0.32);
+
+    float captured = 0.0;
+    float3 torusRgb = 0.0;
+    float torusDens = 0.0;
+    [loop] for (int i = 0; i < 16; i++)
+    {
+        float rr = max(length(rp), 0.001);
+        captured = max(captured, 1.0 - smoothstep(0.90, 1.06, rr));
+        float3 pull = -rp / rr * min(1.30 / (rr * rr), 0.16) * (1.0 - captured);
+        rp += pull + rd * (0.46 * (1.0 - captured));
+
+        float3 q = rp / float3(1.0, 0.20, 1.0);
+        float torus = length(float2(length(q.xz) - 2.15, q.y)) - 0.72;
+        float dens = saturate(-torus * 1.85) * (1.0 - captured);
+        float fil = 0.62 + 0.38 * sin(atan2(q.x, q.z) * 6.0 + length(q.xz) * 4.5 - uTime * 3.0 + uSeed);
+        torusRgb += lerp(uColDeep, uColBright, fil) * (dens * fil * 0.16) + uColHot * (dens * dens * 0.08);
+        torusDens += dens * 0.14;
+    }
+
     float outDist = max(0.0, r - coreR);
-    float haloTight = exp(-outDist / max(coreR * 0.42, 0.02)) * (0.82 + 0.32 * noise);
-    float haloWide = exp(-outDist / max(coreR * 1.25, 0.05)) * (0.70 + 0.35 * noise);
-    float3 haloRgb = (uColBright * (haloTight * 0.95) + uColDeep * (haloWide * 0.85)) * coreVis;
-    float haloAlpha = saturate((haloTight * 0.82 + haloWide * 0.38) * coreVis);
+    float haloTight = exp(-outDist / max(coreR * 0.48, 0.02)) * (0.75 + 0.32 * noise);
+    float3 bgRgb = ringsRgb + (uColBright * (haloTight * 0.72) + torusRgb * (0.90 + 0.45 * uFlash)) * coreVis;
+    float bgAlpha = saturate(max(ringsAlpha, max(haloTight * 0.72, torusDens)) * coreVis);
 
-    // Combine background rings + gravitational halo
-    float3 bgRgb = ringsRgb + haloRgb;
-    float bgAlpha = saturate(max(ringsAlpha, haloAlpha));
-
-    // 4) Solid pitch-black void core (masks world + shockwave center behind it)
-    float voidMask = (1.0 - smoothstep(coreR - 0.012, coreR + 0.004, r)) * coreVis;
+    // 4) Solid pitch-black event horizon shadow (curved-ray captured core)
+    float voidMask = max(captured, 1.0 - smoothstep(coreR - 0.010, coreR + 0.004, r)) * coreVis;
     float3 colRgb = bgRgb * (1.0 - voidMask);
     float colAlpha = saturate(bgAlpha * (1.0 - voidMask) + voidMask);
 
-    // 5) Razor-sharp white-hot photon ring right on the event horizon (r == coreR)
+    // 5) Razor-sharp white-hot photon ring right on the event horizon
     float dPhoton = r - coreR;
     float photonW = 0.011 + 0.004 * uFlash;
     float photonRing = exp(-(dPhoton * dPhoton) / (photonW * photonW)) * coreVis;
     colRgb += uColHot * (photonRing * 1.20) + uColBright * (photonRing * 0.35);
     colAlpha = saturate(max(colAlpha, photonRing * 0.96));
 
-    // 6) Tilted accretion flare streak crossing IN FRONT of the black void core
-    //    Exact BlackHoleSky.fx rotation: d.y == 0 slopes downward left-to-right at +8.02 deg.
-    float c = cos(uAngle);
-    float s = sin(uAngle);
-    float2 d = float2(p.x * c + p.y * s, -p.x * s + p.y * c);
+    // 6) Crisp tilted accretion flare streak crossing IN FRONT of the black void core
     float diskLen = max(coreR * (3.6 + 2.6 * uFlash), 0.02);
     float xFrac = saturate(abs(d.x) / diskLen);
     float xTaper = pow(saturate(1.0 - xFrac), 1.35) * (1.0 - smoothstep(0.86, 1.0, xFrac));
-    float yOuterW = max(0.004, (0.022 + 0.032 * uFlash) * (0.18 + 0.82 * xTaper));
+    float yOuterW = max(0.004, (0.020 + 0.028 * uFlash) * (0.18 + 0.82 * xTaper));
     float yCoreW = max(0.002, yOuterW * 0.34);
     float diskOuter = exp(-(d.y * d.y) / (yOuterW * yOuterW)) * xTaper * coreVis;
     float diskCore = exp(-(d.y * d.y) / (yCoreW * yCoreW)) * xTaper * coreVis;
 
-    colRgb += uColBright * (diskOuter * 1.05) + uColHot * (diskCore * 1.30);
-    colAlpha = saturate(max(colAlpha, max(diskOuter * 0.88, diskCore * 0.98)));
+    colRgb += uColBright * (diskOuter * 0.95) + uColHot * (diskCore * 1.25);
+    colAlpha = saturate(max(colAlpha, max(diskOuter * 0.85, diskCore * 0.98)));
 
     float finalAlpha = saturate(colAlpha * edgeGuard * input.Color.a);
     return float4(colRgb * edgeGuard * input.Color.a, finalAlpha);

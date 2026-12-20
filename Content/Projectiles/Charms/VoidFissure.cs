@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -177,7 +178,27 @@ public partial class VoidFissure : WeepProjectile
         }
 
         if (!Main.dedServ)
-            Lighting.AddLight(anchorCenter, new Vector3(0.38f, 0.06f, 0.30f));
+            UpdatePortalVisuals(damageRadius);
+    }
+
+    private void UpdatePortalVisuals(float damageRadius)
+    {
+        Lighting.AddLight(anchorCenter, new Vector3(0.38f, 0.06f, 0.30f));
+        float openIn = age <= 1 ? 0.24f : MathHelper.Clamp(age / 18f, 0f, 1f);
+        openIn = openIn * openIn * (3f - 2f * openIn);
+        float closeOut = MathHelper.Clamp(Projectile.timeLeft / 22f, 0f, 1f);
+        float scale = openIn * closeOut;
+        if (scale <= 0.05f)
+            return;
+        ChrysosBlackHoleLensingSystem.QueueSingularity(
+            new ChrysosBlackHoleLensingParams(
+                anchorCenter,
+                damageRadius * 0.26f * scale,
+                1.05f * scale,
+                0.34f,
+                new Vector3(0.68f, 0.14f, 1.15f) * 0.45f * scale
+            )
+        );
     }
 
     private void ProcessTargets(bool canStrike, NaughtPlayer? naughtPlayer, float damageRadius)

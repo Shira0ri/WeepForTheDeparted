@@ -48,6 +48,176 @@ float3 HdrToDisplay(float3 hdr)
     return saturate(hdr / (1.0 + hdr * 0.42));
 }
 
+// Axis-angle rotation for 3D curved-ray accretion disk orientation.
+float3 Rotate3D(float3 v, float3 axis, float angle)
+{
+    float s = sin(angle);
+    float c = cos(angle);
+    return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c);
+}
+
+// Fractional-res 3D curved-ray raymarched black hole + volumetric 3D accretion torus + water reflection.
+float4 RaymarchSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
+{
+    float t = uTime * 0.3333;
+    float horizonY = uHorizonY;
+    float2 uv = coords;
+    bool isReflection = uv.y > horizonY;
+
+    float waterDepth = max(coords.y - horizonY, 0.0);
+    float waterFade = saturate(waterDepth * uWaterSurface.y);
+    float broadPhase = waterDepth * uWaterUndulation.x - uTime * uWaterUndulation.y;
+    float finePhase = waterDepth * uWaterRipple.x - uTime * uWaterRipple.y
+                    + sin(coords.x * uWaterRipple.w + uTime * uWaterUndulation.y);
+    float fineResolved = 1.0 - smoothstep(1.0, 3.0, fwidth(finePhase));
+    float fineWave = sin(finePhase) * fineResolved;
+    float waterRidge = pow(saturate(0.5 + 0.5 * fineWave), uWaterSurface.w)
+                     * fineResolved * waterFade;
+    if (isReflection)
+    {
+        uv.y = horizonY - waterDepth * uWaterSurface.x;
+        uv.x += waterDepth * (sin(broadPhase) * uWaterUndulation.z
+                           + fineWave * uWaterRipple.z * waterFade);
+    }
+
+    float aspect = uResolution.x / uResolution.y;
+    float2 delta = uv - uCenter;
+    delta.x *= aspect;
+    float R = max(uHorizonShape.x, 0.001);
+
+    // Roll into the authored disk plane (~8 deg tilt) before 3D pitch tilt.
+    float2 d2 = float2(delta.x * uDiskShape.x + delta.y * uDiskShape.y,
+                      -delta.x * uDiskShape.y + delta.y * uDiskShape.x);
+    float2 rayXY = d2 / R;
+
+    float resMask = isReflection ? uPurpleResonance : 0.0;
+    float3 colCore = lerp(float3(1.00, 0.91, 0.92), float3(0.96, 0.92, 1.00), resMask);
+    float3 colGlow = lerp(uCrimson * 1.55 + float3(0.10, 0.04, 0.02), float3(0.68, 0.20, 1.50), resMask);
+    float3 colDeep = lerp(uCrimson * 0.58 + float3(0.03, 0.01, 0.005), float3(0.24, 0.05, 0.68), resMask);
+    float3 baseVoid = uFallbackGrade > 0.5 ? float3(0.022, 0.012, 0.016) : float3(0.006, 0.004, 0.005);
+
+    // 3D curved-ray march with Rodrigues pitch tilt & ray-start jitter.
+    float3 tiltAxis = float3(1.0, 0.0, 0.0);
+    float pitch = 0.22;
+    float3 p = Rotate3D(float3(rayXY, -5.2), tiltAxis, pitch);
+    float3 dir = Rotate3D(float3(0.0, 0.0, 1.0), tiltAxis, pitch);
+    float jitter = frac(sin(dot(float3(uv, t), float3(12.9898, 78.233, 51.9852))) * 43758.5453);
+    p += dir * (jitter * 0.34);
+
+    float captured = 0.0;
+    float3 emission = 0.0;
+    [loop] for (int i = 0; i < 20; i++)
+    {
+        float r = max(length(p), 0.001);
+        captured = max(captured, 1.0 - smoothstep(0.92, 1.06, r));
+        float3 pull = -p / r * min(1.38 / (r * r), 0.16) * (1.0 - captured);
+        p += pull + dir * (0.42 * (1.0 - captured));
+
+        // Flattened volumetric 3D accretion torus with swirling plasma filaments.
+        float3 q = p / float3(1.0, 0.17, 1.0);
+        float radial = length(q.xz);
+        float torus = length(float2(radial - 2.25, q.y)) - 0.85;
+        float density = saturate(-torus * 1.65) * (1.0 - captured);
+        float azim = atan2(q.x, q.z);
+        float n = tex2Dlod(uImage0, float4(azim * 0.32 - t * 0.22, radial * 0.35 + q.y * 0.2, 0.0, 0.0)).r;
+        float doppler = 0.78 + 0.32 * saturate(-q.x / max(radial, 0.01) * 0.5 + 0.5);
+        float coreHot = pow(saturate(density * (0.65 + 0.75 * n)), 2.2);
+        emission += (colDeep * 0.55 + colGlow * (0.95 + 0.65 * n) + colCore * coreHot * 1.15)
+                  * density * doppler * 0.16;
+    }
+
+    float outsideCore = 1.0 - captured;
+    float atmoHaze = exp(-length(float2(d2.x * 0.42, d2.y * 1.05)) / (R * 1.55)) * 0.32 * outsideCore;
+    float3 hdr = baseVoid * outsideCore + emission + colDeep * atmoHaze;
+
+    if (isReflection)
+    {
+        hdr *= 0.58;
+        float reflectedHighlight = max(hdr.r, max(hdr.g, hdr.b));
+        hdr *= 1.0 + waterRidge * uWaterSurface.z * saturate(reflectedHighlight * 1.25);
+    }
+
+    float3 finalColor = HdrToDisplay(hdr);
+    float finalAlpha = uOpacity;
+
+    if (uRippleActive > 0.5)
+    {
+        float2 rDelta = coords - uRippleCenter;
+        rDelta.x *= aspect;
+        float waveEdge = 1.0 - smoothstep(uRippleRadius - 0.02, uRippleRadius + 0.04, length(rDelta));
+        finalAlpha *= waveEdge;
+        finalColor *= waveEdge;
+    }
+    if (uAudienceActive > 0.5)
+    {
+        float2 audienceDelta = coords - uAudienceCenter;
+        audienceDelta.x *= aspect;
+        finalAlpha *= 1.0 - smoothstep(uAudienceRadius - 2.0 / uResolution.y, uAudienceRadius, length(audienceDelta));
+    }
+    return float4(finalColor * finalAlpha, finalAlpha);
+}
+
+// Full-resolution crisp 1px photon ring, waterline seam, and ripple shockwave accents.
+float4 AccentsSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
+{
+    float horizonY = uHorizonY;
+    bool isReflection = coords.y > horizonY;
+    float aspect = uResolution.x / uResolution.y;
+
+    float2 uv = coords;
+    if (isReflection)
+        uv.y = horizonY - (coords.y - horizonY) * uWaterSurface.x;
+
+    float2 delta = uv - uCenter;
+    delta.x *= aspect;
+    float dist = length(delta);
+    float R = max(uHorizonShape.x, 0.001);
+    float2 d = float2(delta.x * uDiskShape.x + delta.y * uDiskShape.y,
+                     -delta.x * uDiskShape.y + delta.y * uDiskShape.x);
+    float edgeDist = dist - R;
+    float outsideCore = smoothstep(-0.001, 0.0035, edgeDist);
+
+    float3 colCore = float3(1.00, 0.91, 0.92);
+    float3 colSilver = float3(0.98, 0.62, 0.66);
+
+    // Razor-thin full-res 1px photon ring hugging the exact shadow perimeter.
+    float photonDist = abs(edgeDist - R * 0.006);
+    float photonCore = exp(-photonDist / (R * 0.0075)) * 1.95;
+    float photonHalo = exp(-photonDist / (R * 0.032)) * 0.30;
+    float photonWeight = lerp(0.50, 1.0, smoothstep(0.15, -0.35, d.y / R));
+    float3 hdr = (colCore * photonCore + colSilver * photonHalo) * photonWeight * outsideCore;
+    if (isReflection)
+        hdr *= 0.58;
+
+    // Crisp waterline seam gleam at horizonY.
+    float horizonSeam = exp(-abs(coords.y - horizonY) * 85.0) * 0.48;
+    hdr += colCore * horizonSeam;
+
+    float mask = uOpacity;
+    float shockwave = 0.0;
+    if (uRippleActive > 0.5)
+    {
+        float2 rDelta = coords - uRippleCenter;
+        rDelta.x *= aspect;
+        float rDist = length(rDelta);
+        float waveEdge = 1.0 - smoothstep(uRippleRadius - 0.02, uRippleRadius + 0.04, rDist);
+        shockwave = exp(-abs(rDist - uRippleRadius) * 50.0) * 1.8;
+        mask *= waveEdge;
+    }
+    if (uAudienceActive > 0.5)
+    {
+        float2 audienceDelta = coords - uAudienceCenter;
+        audienceDelta.x *= aspect;
+        float aud = 1.0 - smoothstep(uAudienceRadius - 2.0 / uResolution.y, uAudienceRadius, length(audienceDelta));
+        mask *= aud;
+        shockwave *= aud;
+    }
+
+    float3 col = HdrToDisplay(hdr) * mask + float3(1.0, 0.94, 0.98) * (shockwave * uOpacity);
+    float alpha = saturate(max(max(col.r, col.g), col.b));
+    return float4(col, alpha);
+}
+
 float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
     // Real-time seconds (NihilityDomainRender supplies Main.timeForVisualEffects * 0.05 = 3.0/sec).
@@ -291,5 +461,21 @@ technique Technique1
     pass P0
     {
         PixelShader = compile ps_3_0 PixelShaderFunction();
+    }
+}
+
+technique RaymarchTech
+{
+    pass P0
+    {
+        PixelShader = compile ps_3_0 RaymarchSkyPS();
+    }
+}
+
+technique AccentsTech
+{
+    pass P0
+    {
+        PixelShader = compile ps_3_0 AccentsSkyPS();
     }
 }

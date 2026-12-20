@@ -436,6 +436,29 @@ float4 ImpactShatterPS(PSInput input) : COLOR0
 // Rendered in NPCsOverTiles (over Terraria sky & tiles, behind enemies/players).
 // Uses BlendState.Opaque + clip() when solid (AlphaBlend fallback during fade/cross-fade).
 // ----------------------------------------------------------------------------
+// 6-step iterative UV-space recursive reality tear with opposing side-dependent chromatic split.
+float3 EvalRecursiveTear(float2 p, float sdf, float openScale)
+{
+    float wallMask = exp(min(sdf, 0.0) * (11.0 / max(openScale, 0.25)));
+    float side = step(0.0, p.x * 0.581035 - p.y * 0.813878);
+    float2 q = p * 1.35;
+    float3 accum = 0.0;
+    float weight = 0.55;
+    [unroll] for (int i = 0; i < 6; i++)
+    {
+        float ang = (side * 2.0 - 1.0) * (0.28 + 0.06 * i) + uTime * 0.12;
+        float ca = cos(ang);
+        float sa = sin(ang);
+        q = float2(q.x * ca - q.y * sa, q.x * sa + q.y * ca) * 1.18 - float2(0.06, -0.04);
+        float n = tex2Dlod(noiseSamp, float4(q * 0.55 + uSeed * 0.31 + uTime * 0.08, 0.0, 0.0)).r;
+        float seam = exp(-abs(n - 0.5) * 14.0);
+        float3 sideCol = lerp(float3(0.45, 0.82, 1.25), float3(1.18, 0.28, 0.72), side);
+        accum += lerp(uColBright, sideCol, 0.55) * (seam * weight);
+        weight *= 0.72;
+    }
+    return accum * wallMask * 0.52;
+}
+
 float4 MiniDomainPortalPS(PSInput input) : COLOR0
 {
     float2 p0 = (input.TexCoords - 0.5) * 2.0;
@@ -459,6 +482,8 @@ float4 MiniDomainPortalPS(PSInput input) : COLOR0
 
     float orbScale = lerp(0.35, 1.0, saturate(openEnv)) * lerp(0.18, 1.0, closeEnv);
     float3 cosmosRgb = EvalDomainWindow(p0, orbScale);
+    float3 recursiveGlow = EvalRecursiveTear(p, sdf, openScale);
+    cosmosRgb = saturate(cosmosRgb + recursiveGlow);
 
     float finalAlpha = saturate(uOpacity * input.Color.a);
     return float4(cosmosRgb * finalAlpha, finalAlpha);
@@ -590,12 +615,15 @@ float4 CrossRiftOverlayPS(PSInput input) : COLOR0
     float inkA = saturate(max(outerInk * 0.95, innerInk * 0.55));
     float4 col = float4(float3(0.004, 0.002, 0.010) * inkA, inkA);
 
-    // 2. Razor-thin white-lavender crack lip & tight electric-violet fracture edge along sdf == 0
+    // 2. Razor-thin white-lavender crack lip & opposing chromatic noise-eroded seam glow along sdf == 0
     float dEdge = abs(sdf);
     float whiteW = max(0.0036 * rimScale, aa * 1.15);
     float violetW = max(0.0098 * rimScale, aa * 2.50);
     float whiteCrack = 1.0 - smoothstep(whiteW * 0.42, whiteW, dEdge);
     float violetLip = (1.0 - smoothstep(whiteW * 0.82, violetW, dEdge)) * (1.0 - whiteCrack);
+    float seamSide = step(0.0, p.x * 0.581035 - p.y * 0.813878);
+    float seamErode = smoothstep(0.28, 0.78, nShock);
+    float3 seamTint = lerp(float3(0.52, 0.82, 1.25), float3(1.22, 0.28, 0.72), seamSide);
 
     // 3. Expanding violet shockwave ring on rip-open (ticks 6..26)
     float shockActive = step(0.001, shockProg) * (1.0 - step(0.999, shockProg));
@@ -609,7 +637,7 @@ float4 CrossRiftOverlayPS(PSInput input) : COLOR0
     // Exact Porter-Duff premultiplied Over (single-premultiplied): Ink Depth Bevel -> Violet Lip/Shock -> White Crack
     float boostRim = 1.0 + 0.28 * domainBlend;
     float violetA = saturate(max(violetLip * 0.92, shockTrail * 0.78));
-    float3 violetPure = uColBright * (1.14 * boostRim);
+    float3 violetPure = lerp(uColBright, seamTint, violetLip * seamErode * 0.42) * (1.14 * boostRim);
     col = PremulOver(float4(violetPure * violetA, violetA), col);
 
     float hotA = saturate(max(whiteCrack * 0.99, shockCrest * 0.95));
