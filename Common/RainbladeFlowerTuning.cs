@@ -122,17 +122,17 @@ internal static class RainbladeFlowerTuning
     internal static readonly Color BoltLate = new(217, 16, 46);
     internal static readonly float[] PetalAngles =
     {
-        MathHelper.ToRadians(-90f),
-        MathHelper.ToRadians(-18f),
-        MathHelper.ToRadians(54f),
-        MathHelper.ToRadians(126f),
-        MathHelper.ToRadians(-162f),
+        MathHelper.ToRadians(-126f),
+        MathHelper.ToRadians(-54f),
+        MathHelper.ToRadians(18f),
+        MathHelper.ToRadians(90f),
+        MathHelper.ToRadians(162f),
     };
-    internal static readonly int[] PetalOrder = { 3, 1, 4, 2, 0 };
-    internal static readonly int[] PetalVariants = { 0, 1, 2, 1, 0 };
-    internal static readonly bool[] PetalFlip = { false, false, true, true, true };
-    internal static readonly float[] PetalLengths = { 1.04f, 0.98f, 1.00f, 0.98f, 1.00f };
-    internal static readonly float[] PetalWidths = { 1.00f, 0.98f, 1.02f, 0.98f, 1.02f };
+    internal static readonly int[] PetalOrder = { 0, 1, 4, 2, 3 };
+    internal static readonly int[] PetalVariants = { 0, 0, 1, 2, 1 };
+    internal static readonly bool[] PetalFlip = { false, true, false, false, true };
+    internal static readonly float[] PetalLengths = { 1.00f, 1.00f, 0.98f, 1.04f, 0.98f };
+    internal static readonly float[] PetalWidths = { 1.00f, 1.00f, 0.98f, 1.02f, 0.98f };
 
     internal static float DiameterScale(byte variant) =>
         variant switch
