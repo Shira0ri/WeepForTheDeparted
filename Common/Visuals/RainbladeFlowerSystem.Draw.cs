@@ -59,7 +59,16 @@ public sealed partial class RainbladeFlowerSystem
         );
         Vector2 center = flower.Center - Main.screenPosition;
         if (!coreOnly)
-            DrawPetals(batch, center, PetalRadius(flower.Diameter), reveal, hold, release, glow);
+            DrawPetals(
+                batch,
+                center,
+                PetalRadius(flower.Diameter),
+                reveal,
+                hold,
+                release,
+                glow,
+                flower.Aura.FlowerTilt
+            );
         if (glow || coreOnly)
             DrawCore(batch, center, flower, glow);
     }
@@ -71,7 +80,8 @@ public sealed partial class RainbladeFlowerSystem
         float reveal,
         float hold,
         float release,
-        bool glow
+        bool glow,
+        float tilt
     )
     {
         Texture2D texture = ModContent
@@ -83,7 +93,7 @@ public sealed partial class RainbladeFlowerSystem
             .Value;
         foreach (int i in RainbladeFlowerTuning.PetalOrder)
         {
-            Vector2 axis = RainbladeFlowerTuning.PetalAngles[i].ToRotationVector2();
+            Vector2 axis = (RainbladeFlowerTuning.PetalAngles[i] + tilt).ToRotationVector2();
             Vector2 origin = center + axis * ReleaseDistance(release);
             float curl = release * (i % 2 == 0 ? 1f : -1f) * RainbladeFlowerTuning.PetalReleaseCurl;
             float length =

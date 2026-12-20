@@ -18,6 +18,7 @@ internal static class RainbladeFlowerTests
         CheckCoreReplacementFootprint();
         CheckImpactTargetPayload();
         CheckAuraPhases();
+        CheckRandomization();
     }
 
     private static void CheckDiameterClampAndSpan()
@@ -183,6 +184,73 @@ internal static class RainbladeFlowerTests
             || RainbladeFlowerSystem.BoltSegmentVisible(1f, 0.99f, 1f)
         )
             throw new InvalidOperationException("Aura bolt erosion did not break up and clear.");
+    }
+
+    private static void CheckRandomization()
+    {
+        Vector2 center = new(123.4f, -87.2f);
+        int first = RainbladeFlowerSystem.ComputeFlowerSeed(2, 1, 17, 99, center);
+        int second = RainbladeFlowerSystem.ComputeFlowerSeed(2, 2, 17, 99, center);
+        int third = RainbladeFlowerSystem.ComputeFlowerSeed(2, 3, 17, 99, center);
+        if (
+            first != RainbladeFlowerSystem.ComputeFlowerSeed(2, 1, 17, 99, center)
+            || first == second
+            || first == third
+            || second == third
+        )
+            throw new InvalidOperationException(
+                "Flower cue seed is not deterministic and variant-specific."
+            );
+        for (int seed = 0; seed < 500; seed++)
+            CheckAuraRandomization(RainbladeFlowerSystem.CreateAura(seed));
+    }
+
+    private static void CheckAuraRandomization(RainbladeFlowerSystem.AuraData aura)
+    {
+        if (
+            MathF.Abs(aura.FlowerTilt) > RainbladeFlowerTuning.FlowerTiltMax
+            || aura.Tendrils.Length < RainbladeFlowerTuning.TendrilMinCount
+            || aura.Tendrils.Length > RainbladeFlowerTuning.TendrilMaxCount
+            || aura.Bolts.Length < RainbladeFlowerTuning.BoltMinCount
+            || aura.Bolts.Length > RainbladeFlowerTuning.BoltMaxCount
+        )
+            throw new InvalidOperationException("Flower variation outside allowed bounds.");
+        int tendrilForks = 0;
+        foreach (var strand in aura.Tendrils)
+        {
+            if (!strand.HasFork)
+                continue;
+            tendrilForks++;
+            if (
+                strand.ForkStart < RainbladeFlowerTuning.TendrilForkMinStart
+                || strand.ForkStart > RainbladeFlowerTuning.TendrilForkMaxStart
+            )
+                throw new InvalidOperationException("Invalid tendril fork.");
+            CheckNear(MathF.Abs(strand.ForkSign), 1f);
+        }
+        int boltForks = 0;
+        foreach (var bolt in aura.Bolts)
+        {
+            if (bolt.ForkSegment == -1)
+                continue;
+            boltForks++;
+            if (
+                bolt.ForkSegment < RainbladeFlowerTuning.BoltForkMinSegment
+                || bolt.ForkSegment > RainbladeFlowerTuning.BoltForkMaxSegment
+                || MathF.Abs(bolt.ForkAngleOffset) < RainbladeFlowerTuning.BoltForkMinAngle
+                || MathF.Abs(bolt.ForkAngleOffset) > RainbladeFlowerTuning.BoltForkMaxAngle
+                || bolt.ForkLength < RainbladeFlowerTuning.BoltForkMinLength
+                || bolt.ForkLength > RainbladeFlowerTuning.BoltForkMaxLength
+            )
+                throw new InvalidOperationException("Invalid bolt fork.");
+        }
+        if (
+            tendrilForks < RainbladeFlowerTuning.ForkMinCount
+            || tendrilForks > RainbladeFlowerTuning.ForkMaxCount
+            || boltForks < RainbladeFlowerTuning.ForkMinCount
+            || boltForks > RainbladeFlowerTuning.ForkMaxCount
+        )
+            throw new InvalidOperationException("Invalid fork count.");
     }
 
     private static void CheckNear(float actual, float expected)

@@ -26,8 +26,203 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         internal AuraData Aura = null!;
     }
 
+    internal sealed class AuraData
+    {
+        internal float FlowerTilt;
+        internal AuraStrand[] Tendrils = Array.Empty<AuraStrand>();
+        internal AuraStrand[] Bolts = Array.Empty<AuraStrand>();
+        internal float[] NeedleAngles = new float[RainbladeFlowerTuning.NeedleCount];
+        internal float[] NeedleRadii = new float[RainbladeFlowerTuning.NeedleCount];
+    }
+
+    internal sealed class AuraStrand
+    {
+        internal float Angle,
+            Reach,
+            Root,
+            Phase,
+            Cycles,
+            Width,
+            Curve;
+        internal bool HasFork;
+        internal float ForkStart,
+            ForkSign,
+            ForkAngleOffset,
+            ForkLength;
+        internal int ForkSegment = -1;
+        internal float SparkAngle,
+            SparkStartScale,
+            SparkEndScale;
+        internal float[] Kinks = Array.Empty<float>();
+        internal float[] Erosion = Array.Empty<float>();
+    }
+
+    internal static int ComputeFlowerSeed(
+        int owner,
+        byte variant,
+        ushort target,
+        uint generation,
+        Vector2 center
+    )
+    {
+        uint hash = RainbladeFlowerTuning.HashSeed;
+        hash = MixSeed(hash, unchecked((uint)owner));
+        hash = MixSeed(hash, variant);
+        hash = MixSeed(hash, target);
+        hash = MixSeed(hash, generation);
+        hash = MixSeed(hash, unchecked((uint)(int)MathF.Round(center.X)));
+        hash = MixSeed(hash, unchecked((uint)(int)MathF.Round(center.Y)));
+        return unchecked((int)hash);
+    }
+
+    private static uint MixSeed(uint hash, uint value)
+    {
+        unchecked
+        {
+            hash ^= value + RainbladeFlowerTuning.HashSeed;
+            hash ^= hash >> RainbladeFlowerTuning.HashShiftA;
+            hash *= RainbladeFlowerTuning.HashMulA;
+            hash ^= hash >> RainbladeFlowerTuning.HashShiftB;
+            hash *= RainbladeFlowerTuning.HashMulB;
+            return hash ^ (hash >> RainbladeFlowerTuning.HashShiftA);
+        }
+    }
+
+    private sealed class AuraRandom
+    {
+        private uint state;
+
+        internal AuraRandom(int seed) =>
+            state = seed == 0 ? RainbladeFlowerTuning.AuraSeedFallback : unchecked((uint)seed);
+
+        internal float Next()
+        {
+            state ^= state << RainbladeFlowerTuning.AuraShiftA;
+            state ^= state >> RainbladeFlowerTuning.AuraShiftB;
+            state ^= state << RainbladeFlowerTuning.AuraShiftC;
+            return (state >> RainbladeFlowerTuning.AuraRandomDiscardBits)
+                * RainbladeFlowerTuning.AuraRandomScale;
+        }
+    }
+
+    private static float Range(AuraRandom random, float min, float max) =>
+        MathHelper.Lerp(min, max, random.Next());
+
+    private static int RandomInt(AuraRandom random, int min, int max) =>
+        min + (int)(random.Next() * (max - min + 1));
+
+    private static float RandomSign(AuraRandom random) => random.Next() < 0.5f ? -1f : 1f;
+
+    private static void Shuffle(AuraRandom random, int[] indices)
+    {
+        for (int i = indices.Length - 1; i > 0; i--)
+        {
+            int j = RandomInt(random, 0, i);
+            (indices[i], indices[j]) = (indices[j], indices[i]);
+        }
+    }
+
+    internal static AuraData CreateAura(int seed)
+    {
+        var random = new AuraRandom(seed);
+        var aura = new AuraData
+        {
+            FlowerTilt = Range(
+                random,
+                -RainbladeFlowerTuning.FlowerTiltMax,
+                RainbladeFlowerTuning.FlowerTiltMax
+            ),
+        };
+        int count = RandomInt(
+            random,
+            RainbladeFlowerTuning.TendrilMinCount,
+            RainbladeFlowerTuning.TendrilMaxCount
+        );
+        aura.Tendrils = new AuraStrand[count];
+        int[] valleys = new int[RainbladeFlowerTuning.PetalAngles.Length];
+        for (int i = 0; i < valleys.Length; i++)
+            valleys[i] = i;
+        Shuffle(random, valleys);
+        for (int i = 0; i < count; i++)
+        {
+            bool extra = i >= valleys.Length;
+            int valley = extra ? RandomInt(random, 0, valleys.Length - 1) : valleys[i];
+            float jitter = extra
+                ? RandomSign(random)
+                    * Range(
+                        random,
+                        RainbladeFlowerTuning.ExtraValleyMinJitter,
+                        RainbladeFlowerTuning.ExtraValleyMaxJitter
+                    )
+                : Range(
+                    random,
+                    -RainbladeFlowerTuning.ValleyJitter,
+                    RainbladeFlowerTuning.ValleyJitter
+                );
+            aura.Tendrils[i] = CreateTendril(
+                random,
+                RainbladeFlowerTuning.PetalAngles[valley]
+                    + aura.FlowerTilt
+                    + MathHelper.ToRadians(RainbladeFlowerTuning.ValleyAngle + jitter)
+            );
+        }
+        ConfigureTendrilForks(random, aura.Tendrils);
+        CreateBoltsAndNeedles(random, aura);
+        return aura;
+    }
+
+    private static void ConfigureTendrilForks(AuraRandom random, AuraStrand[] strands)
+    {
+        int[] order = new int[strands.Length];
+        for (int i = 0; i < order.Length; i++)
+            order[i] = i;
+        Shuffle(random, order);
+        int count = RandomInt(
+            random,
+            RainbladeFlowerTuning.ForkMinCount,
+            RainbladeFlowerTuning.ForkMaxCount
+        );
+        for (int i = 0; i < count; i++)
+        {
+            AuraStrand strand = strands[order[i]];
+            strand.HasFork = true;
+            strand.ForkStart = Range(
+                random,
+                RainbladeFlowerTuning.TendrilForkMinStart,
+                RainbladeFlowerTuning.TendrilForkMaxStart
+            );
+            strand.ForkSign = RandomSign(random);
+        }
+    }
+
+    private static AuraStrand CreateTendril(AuraRandom random, float angle) =>
+        new()
+        {
+            Angle = angle,
+            Reach = Range(
+                random,
+                RainbladeFlowerTuning.TendrilMinReach,
+                RainbladeFlowerTuning.TendrilMaxReach
+            ),
+            Phase = Range(random, 0f, MathHelper.TwoPi),
+            Cycles = Range(
+                random,
+                RainbladeFlowerTuning.TendrilMinCycles,
+                RainbladeFlowerTuning.TendrilMaxCycles
+            ),
+            Width = Range(
+                random,
+                RainbladeFlowerTuning.TendrilMinWidth,
+                RainbladeFlowerTuning.TendrilMaxWidth
+            ),
+            Curve = Range(
+                random,
+                -RainbladeFlowerTuning.TendrilCurve,
+                RainbladeFlowerTuning.TendrilCurve
+            ),
+        };
+
     private static readonly List<Flower> Flowers = new(8);
-    private static int auraSpawnCounter;
 
     internal static bool ShouldCreate(byte cue, ushort target) => cue == 9 && target < Main.maxNPCs;
 
@@ -151,15 +346,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
             new Flower
             {
                 Owner = owner,
-                Aura = CreateAura(
-                    unchecked(
-                        ++auraSpawnCounter
-                        ^ target
-                        ^ (int)generation
-                        ^ BitConverter.SingleToInt32Bits(center.X)
-                        ^ BitConverter.SingleToInt32Bits(center.Y)
-                    )
-                ),
+                Aura = CreateAura(ComputeFlowerSeed(owner, variant, target, generation, center)),
                 Center = center,
                 Target = target,
                 Generation = generation,
