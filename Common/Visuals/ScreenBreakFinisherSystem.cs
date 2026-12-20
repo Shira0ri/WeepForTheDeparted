@@ -115,12 +115,6 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             ScreenBreakFinisherTuning.DetonationBlur,
             ScreenBreakFinisherTuning.DetonationBlurTicks
         );
-        if (!IsSoftenFlashesEnabled())
-            ChrysosJuice.TriggerFlash(
-                ScreenBreakFinisherTuning.Ring,
-                ScreenBreakFinisherTuning.DetonationFlash,
-                ScreenBreakFinisherTuning.DetonationFlashTicks
-            );
         TryTriggerSnapshotFracture();
     }
 
@@ -271,7 +265,18 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
 
     public override void OnWorldUnload() => ClearAll();
 
-    public override void Unload() => ResetResources();
+    public override void Load()
+    {
+        if (!Main.dedServ)
+            Main.OnPostDraw += DrawAfterShards;
+    }
+
+    public override void Unload()
+    {
+        if (!Main.dedServ)
+            Main.OnPostDraw -= DrawAfterShards;
+        ResetResources();
+    }
 
     private static void ResetResources()
     {

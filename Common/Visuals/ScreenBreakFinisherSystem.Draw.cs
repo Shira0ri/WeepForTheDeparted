@@ -49,7 +49,7 @@ public sealed partial class ScreenBreakFinisherSystem
 
     internal static void DrawAfterDust(SpriteBatch batch, GraphicsDevice device)
     {
-        if (!HasAnyDrawable())
+        if (!HasAnyDrawable() || aftermath)
             return;
         ValidateSnapshotCoverage();
         Effect? effect = ShaderLoader.ScreenBreakFinisherShader;
@@ -64,12 +64,30 @@ public sealed partial class ScreenBreakFinisherSystem
             size,
             Main.GameViewMatrix.TransformationMatrix
         );
-        bool snapshotReady =
-            aftermath && ChrysosScreenFractureSystem.HasSnapshotFor(snapshotHandle);
-        if (!snapshotReady)
-            DrawShader(batch, device, effect, focus, size);
+        DrawShader(batch, device, effect, focus, size);
         if (Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size))
             DrawForeground(batch, focus * size, size);
+    }
+
+    private static void DrawAfterShards(GameTime time)
+    {
+        if (!HasAnyDrawable() || !aftermath)
+            return;
+        ValidateSnapshotCoverage();
+        Effect? effect = ShaderLoader.ScreenBreakFinisherShader;
+        Vector2 size = new(Main.screenWidth, Main.screenHeight);
+        if (effect == null || size.X <= 0f || size.Y <= 0f)
+            return;
+        Vector2 focus = ClampFocal(
+            focalWorld,
+            Main.screenPosition,
+            size,
+            Main.GameViewMatrix.TransformationMatrix
+        );
+        SpriteBatch batch = Main.spriteBatch;
+        if (Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size))
+            DrawForeground(batch, focus * size, size);
+        DrawShader(batch, Main.graphics.GraphicsDevice, effect, focus, size);
     }
 
     internal static bool ShouldUseSnapshot(ChrysosVfxQuality quality, bool fullCoverage) =>
@@ -90,24 +108,41 @@ public sealed partial class ScreenBreakFinisherSystem
 
     private static ChrysosScreenFractureParams CreateFractureSettings()
     {
-        var origin = Vector2.Transform(
+        return CreateFractureSettings(
             focalWorld - Main.screenPosition,
-            Main.GameViewMatrix.TransformationMatrix
+            Main.GameViewMatrix.TransformationMatrix,
+            fast
         );
+    }
+
+    internal static ChrysosScreenFractureParams CreateFractureSettings(
+        Vector2 focal,
+        Matrix transform,
+        bool isFast
+    )
+    {
+        var origin = Vector2.Transform(focal, transform);
         var direction = Vector2.TransformNormal(
-            -Vector2.UnitX,
-            Main.GameViewMatrix.TransformationMatrix
+            new Vector2(
+                MathF.Cos(MathHelper.ToRadians(ScreenBreakFinisherTuning.SlashAngleDegrees)),
+                MathF.Sin(MathHelper.ToRadians(ScreenBreakFinisherTuning.SlashAngleDegrees))
+            ),
+            transform
         );
         return new ChrysosScreenFractureParams(
             ChrysosScreenFractureParams.FracturePattern.SlashRadial,
             origin,
             direction,
-            fast
+            isFast
                 ? ScreenBreakFinisherTuning.FastAftermathTicks
                 : ScreenBreakFinisherTuning.AftermathTicks,
             ScreenBreakFinisherTuning.SnapshotOutwardSpeed,
             ScreenBreakFinisherTuning.SnapshotAngularSpeed,
-            ScreenBreakFinisherTuning.SnapshotEdgeTint
+            ScreenBreakFinisherTuning.SnapshotEdgeTint,
+            HoldTicks: 0,
+            Gravity: 0f,
+            Drag: ScreenBreakFinisherTuning.SnapshotDrag,
+            StylizedGlass: true
         );
     }
 
@@ -235,7 +270,7 @@ public sealed partial class ScreenBreakFinisherSystem
         {
             batch.Begin(
                 SpriteSortMode.Deferred,
-                BlendState.Additive,
+                BlendState.AlphaBlend,
                 SamplerState.LinearClamp,
                 DepthStencilState.None,
                 RasterizerState.CullNone,
@@ -252,7 +287,8 @@ public sealed partial class ScreenBreakFinisherSystem
                     (int)size.Y,
                     MathHelper.Clamp(progress / ScreenBreakFinisherTuning.CrimsonStart, 0f, 1f),
                     ScreenBreakFinisherTuning.PreviewGlow,
-                    ScreenBreakFinisherTuning.PreviewCore
+                    ScreenBreakFinisherTuning.PreviewCore,
+                    size.Y * ScreenBreakFinisherTuning.PreviewInnerRadiusScale
                 );
                 if (progress >= ScreenBreakFinisherTuning.CollapseStart)
                     DrawCollapse(batch, focus, size);

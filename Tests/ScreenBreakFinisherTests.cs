@@ -25,6 +25,7 @@ internal static class ScreenBreakFinisherTests
         Check(ScreenBreakFinisherSystem.SoftenFlashes(config), "softening enabled");
         CheckSnapshotQualityAndCoverage();
         CheckFocal();
+        CheckFractureSettings();
         CheckLifecycle(false);
         CheckLifecycle(true);
         CheckTimeoutAndCancel();
@@ -48,6 +49,30 @@ internal static class ScreenBreakFinisherTests
         Check(
             !ScreenBreakFinisherSystem.ShouldUseSnapshot(ChrysosVfxQuality.High, false),
             "partial audience fallback"
+        );
+    }
+
+    private static void CheckFractureSettings()
+    {
+        var settings = ScreenBreakFinisherSystem.CreateFractureSettings(
+            new Vector2(30f, 40f),
+            Matrix.Identity,
+            false
+        );
+        Check(settings.Origin == new Vector2(30f, 40f), "fracture origin");
+        Check(settings.SlashDirection.X > 0f && settings.SlashDirection.Y < 0f, "up-right slash");
+        Check(
+            settings.HoldTicks == 0
+                && settings.Gravity == 0f
+                && MathF.Abs(settings.Drag - ScreenBreakFinisherTuning.SnapshotDrag) < .0001f
+                && settings.StylizedGlass,
+            "snapshot shard motion"
+        );
+        Check(
+            ScreenBreakFinisherSystem
+                .CreateFractureSettings(Vector2.Zero, Matrix.Identity, true)
+                .DurationTicks == ScreenBreakFinisherTuning.FastAftermathTicks,
+            "fast fracture duration"
         );
     }
 

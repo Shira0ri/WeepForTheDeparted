@@ -13,8 +13,6 @@ internal static class ScreenBreakFinisherTuning
     internal const int DetonationHitStopTicks = 4;
     internal const float DetonationBlur = 0.35f;
     internal const int DetonationBlurTicks = 12;
-    internal const float DetonationFlash = 0.3f;
-    internal const int DetonationFlashTicks = 8;
     internal const float CollapseStart = 0.78f;
     internal const float HoldLean = 0.14f;
     internal const float HoldSquashStart = 0.94f;
@@ -45,6 +43,9 @@ internal static class ScreenBreakFinisherTuning
     internal const float ShardMinSize = 8f;
     internal const float ShardMaxSize = 30f;
     internal const float ShardSpin = 0.07f;
+    internal const float SlashAngleDegrees = -13.5f;
+    internal const float PreviewInnerRadiusScale = 0.22f;
+    internal const float SnapshotDrag = 0.86f;
     internal const float SnapshotOutwardSpeed = 18f;
     internal const float SnapshotAngularSpeed = 0.025f;
     internal static readonly Vector3 SnapshotEdgeTint = new(0.85f, 0.18f, 0.24f);
