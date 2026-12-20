@@ -26,6 +26,9 @@ internal static class ScreenBreakFinisherTuning
     internal const float HoldBladeY = -0.44f;
     internal const float HoldBladeZ = -0.36f;
     internal const float HoldBroadsideZ = 0.25f;
+    internal const float TearStarThreshold = 0.35f;
+    internal const float RefractionStrength = 1f;
+    internal const float CraterStart = 0.45f;
     internal const float CrimsonStart = 0.90f;
     internal const float WoodcutStart = 0.935f;
     internal const float FocalMin = 0.25f;

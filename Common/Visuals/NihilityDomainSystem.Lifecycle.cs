@@ -31,7 +31,7 @@ public partial class NihilityDomainSystem : ModSystem
 
         try
         {
-            On_FilterManager.EndCapture += Hook_FilterManager_EndCapture;
+            On_FilterManager.EndCapture += EndCaptureWithMaskCleanup;
 
             SkyManager.Instance[BlackHoleSky.Name] = new BlackHoleSky();
             skyRegistered = true;
@@ -129,7 +129,7 @@ public partial class NihilityDomainSystem : ModSystem
             IL_ActiveSound.Update -= ScaleAmbientSound;
             domainFilter = null;
             skyRegistered = false;
-            On_FilterManager.EndCapture -= Hook_FilterManager_EndCapture;
+            On_FilterManager.EndCapture -= EndCaptureWithMaskCleanup;
         }
     }
 
@@ -154,6 +154,33 @@ public partial class NihilityDomainSystem : ModSystem
         else if (domainFilter.IsActive())
         {
             Filters.Scene.Deactivate(FilterName);
+        }
+    }
+
+    private static void EndCaptureWithMaskCleanup(
+        On_FilterManager.orig_EndCapture orig,
+        FilterManager self,
+        RenderTarget2D finalTexture,
+        RenderTarget2D screenTarget1,
+        RenderTarget2D screenTarget2,
+        Color clearColor
+    )
+    {
+        try
+        {
+            Hook_FilterManager_EndCapture(
+                orig,
+                self,
+                finalTexture,
+                screenTarget1,
+                screenTarget2,
+                clearColor
+            );
+        }
+        finally
+        {
+            Main.graphics.GraphicsDevice.Textures[1] = null;
+            Main.graphics.GraphicsDevice.SamplerStates[1] = SamplerState.LinearClamp;
         }
     }
 

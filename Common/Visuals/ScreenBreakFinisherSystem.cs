@@ -1,6 +1,7 @@
 using System;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Configs;
@@ -23,6 +24,9 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     }
 
     private static readonly Shard[] Shards = new Shard[ScreenBreakFinisherTuning.ShardCount];
+    private static Color[]? maskPixels;
+    private static int maskWidth;
+    private static int maskHeight;
     private static int activeOwner = -1;
     private static Vector2 focalWorld;
     private static Vector2 aftermathAudienceOrigin;
@@ -173,6 +177,64 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         return (new Vector4(origin.X, origin.Y, direction.X, direction.Y), new Vector2(width, 1f));
     }
 
+    internal static Vector4 GetDomainBreakWeights()
+    {
+        if (!HasAnyDrawable() || aftermath)
+            return Vector4.Zero;
+        float seam = MathHelper.SmoothStep(
+            0f,
+            1f,
+            MathHelper.Clamp(progress / ScreenBreakFinisherTuning.CraterStart, 0f, 1f)
+        );
+        float crater = MathHelper.SmoothStep(
+            0f,
+            1f,
+            MathHelper.Clamp(
+                (progress - ScreenBreakFinisherTuning.CraterStart)
+                    / (
+                        ScreenBreakFinisherTuning.CrimsonStart
+                        - ScreenBreakFinisherTuning.CraterStart
+                    ),
+                0f,
+                1f
+            )
+        );
+        return new Vector4(seam, crater, crater * ScreenBreakFinisherTuning.RefractionStrength, 1f);
+    }
+
+    internal static Texture2D DomainBreakMask =>
+        ModContent.Request<Texture2D>("WeepForTheDeparted/Assets/Textures/ScreenBreakMasks").Value;
+
+    internal static bool IsPointInDomainTear(Vector2 screenPos, Vector2 screenSize)
+    {
+        var weights = GetDomainBreakWeights();
+        if (weights.W <= 0f || screenSize.X <= 0f || screenSize.Y <= 0f)
+            return false;
+        var (line, _) = GetDomainSplit(screenSize);
+        Vector2 delta = screenPos / screenSize - new Vector2(line.X, line.Y);
+        float aspect = screenSize.X / screenSize.Y;
+        delta.X *= aspect;
+        Vector2 direction = new(line.Z, line.W);
+        Vector2 uv = new(
+            Vector2.Dot(delta, direction) / aspect + ScreenBreakFinisherTuning.FocalFallback,
+            Vector2.Dot(delta, new Vector2(-direction.Y, direction.X))
+                + ScreenBreakFinisherTuning.FocalFallback
+        );
+        if (uv.X < 0f || uv.X >= 1f || uv.Y < 0f || uv.Y >= 1f)
+            return false;
+        if (maskPixels is null)
+        {
+            Texture2D texture = DomainBreakMask;
+            maskWidth = texture.Width;
+            maskHeight = texture.Height;
+            maskPixels = new Color[maskWidth * maskHeight];
+            texture.GetData(maskPixels);
+        }
+        Color pixel = maskPixels[(int)(uv.Y * maskHeight) * maskWidth + (int)(uv.X * maskWidth)];
+        float tear = MathF.Max(pixel.R * weights.X, pixel.G * weights.Y) / byte.MaxValue;
+        return tear > ScreenBreakFinisherTuning.TearStarThreshold;
+    }
+
     internal static int ActiveShardCount => aftermath ? Shards.Length : 0;
     internal static int AftermathAge => age;
     internal static Vector2 FocalWorld => focalWorld;
@@ -318,5 +380,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     {
         ClearAll();
         cachedEffect = null;
+        maskPixels = null;
+        maskWidth = maskHeight = 0;
     }
 }

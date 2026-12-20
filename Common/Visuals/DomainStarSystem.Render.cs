@@ -70,8 +70,6 @@ public static partial class DomainStarSystem
             var lensing = GetStarLensing(star.Position, aspect);
             Vector2 shiftedSource = new(star.Position.X, star.Position.Y + horizonOffset);
             Vector2 shiftedRendered = new(lensing.Position.X, lensing.Position.Y + horizonOffset);
-            float screenX = shiftedRendered.X * screenSize.X;
-            float screenY = shiftedRendered.Y * screenSize.Y;
             if (
                 !TryGetVisibleStarAlpha(
                     star,
@@ -91,15 +89,16 @@ public static partial class DomainStarSystem
             Color col = star.StarColor * alpha;
             float size = star.BaseSize;
 
-            // 1. Draw Star Core & Glow in the Sky
-            if (drawSky && shiftedRendered.Y < horizonY)
-                DrawLensedStar(
+            if (drawSky)
+                DrawVisibleSkyStar(
                     sb,
                     pixel,
                     screenSize,
                     size,
                     col,
-                    (shiftedRendered, lensing.Strength, lensing.Rotation)
+                    shiftedRendered,
+                    lensing,
+                    horizonY
                 );
 
             // 2. Draw Reflection on the Water Surface below horizon line
@@ -111,14 +110,39 @@ public static partial class DomainStarSystem
                     horizonScreenY,
                     aspect,
                     audience,
-                    screenX,
-                    screenY,
+                    shiftedRendered.X * screenSize.X,
+                    shiftedRendered.Y * screenSize.Y,
                     size,
                     col,
                     lensing.Strength,
                     -lensing.Rotation
                 );
         }
+    }
+
+    private static void DrawVisibleSkyStar(
+        SpriteBatch sb,
+        Texture2D pixel,
+        Vector2 screenSize,
+        float size,
+        Color col,
+        Vector2 position,
+        (Vector2 Position, float Strength, float Rotation) lensing,
+        float horizonY
+    )
+    {
+        if (
+            position.Y < horizonY
+            && !ScreenBreakFinisherSystem.IsPointInDomainTear(position * screenSize, screenSize)
+        )
+            DrawLensedStar(
+                sb,
+                pixel,
+                screenSize,
+                size,
+                col,
+                (position, lensing.Strength, lensing.Rotation)
+            );
     }
 
     private static bool TryGetVisibleStarAlpha(
@@ -198,7 +222,13 @@ public static partial class DomainStarSystem
             float refX = screenX + ripple;
 
             Color refCol = col * 0.42f;
-            if (WithinAudience(new Vector2(refX, refY) / screenSize, aspect, audience))
+            if (
+                WithinAudience(new Vector2(refX, refY) / screenSize, aspect, audience)
+                && !ScreenBreakFinisherSystem.IsPointInDomainTear(
+                    new Vector2(refX, refY),
+                    screenSize
+                )
+            )
             {
                 DrawStarLensingGlow(
                     sb,

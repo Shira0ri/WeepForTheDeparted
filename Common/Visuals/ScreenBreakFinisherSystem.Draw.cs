@@ -66,7 +66,7 @@ public sealed partial class ScreenBreakFinisherSystem
         );
         DrawShader(batch, device, effect, focus, size);
         if (Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size))
-            DrawForeground(batch, focus * size, size);
+            DrawForeground(batch);
     }
 
     private static void DrawAfterShards(GameTime time)
@@ -86,7 +86,7 @@ public sealed partial class ScreenBreakFinisherSystem
         );
         SpriteBatch batch = Main.spriteBatch;
         if (Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size))
-            DrawForeground(batch, focus * size, size);
+            DrawForeground(batch);
         DrawShader(batch, Main.graphics.GraphicsDevice, effect, focus, size);
     }
 
@@ -203,6 +203,10 @@ public sealed partial class ScreenBreakFinisherSystem
             size,
             Main.GameViewMatrix.TransformationMatrix
         );
+        var (splitLine, _) = GetDomainSplit(size);
+        effect.Parameters["uSplitLine"]?.SetValue(splitLine);
+        effect.Parameters["uBreakParams"]?.SetValue(GetDomainBreakWeights());
+        effect.Parameters["uCrimsonStart"]?.SetValue(ScreenBreakFinisherTuning.CrimsonStart);
         focalParameter?.SetValue(focus);
         screenParameter?.SetValue(size);
         phaseParameter?.SetValue(aftermath ? 1f : 0f);
@@ -225,14 +229,17 @@ public sealed partial class ScreenBreakFinisherSystem
         Vector2 size
     )
     {
-        Texture2D cracks = ModContent
-            .Request<Texture2D>("WeepForTheDeparted/Assets/Textures/ScreenBreakCracks")
+        string primaryName = "ScreenBreakSeamColor";
+        if (aftermath)
+            primaryName = "ScreenBreakVortex";
+        else if (progress >= ScreenBreakFinisherTuning.CrimsonStart)
+            primaryName = "ScreenBreakImpactAtlas";
+        string secondaryName = aftermath ? "ScreenBreakSmoke" : "ScreenBreakCraterColor";
+        Texture2D primary = ModContent
+            .Request<Texture2D>($"WeepForTheDeparted/Assets/Textures/{primaryName}")
             .Value;
-        Texture2D voronoi = ModContent
-            .Request<Texture2D>("WeepForTheDeparted/Assets/Textures/ScreenBreakVoronoi")
-            .Value;
-        Texture2D smoke = ModContent
-            .Request<Texture2D>("WeepForTheDeparted/Assets/Textures/ScreenBreakSmoke")
+        Texture2D secondary = ModContent
+            .Request<Texture2D>($"WeepForTheDeparted/Assets/Textures/{secondaryName}")
             .Value;
         SetParameters(effect, focus, size);
         batch.Begin(
@@ -246,11 +253,11 @@ public sealed partial class ScreenBreakFinisherSystem
         );
         try
         {
-            device.Textures[1] = voronoi;
-            device.Textures[2] = smoke;
+            device.Textures[1] = secondary;
+            device.Textures[2] = DomainBreakMask;
             device.SamplerStates[1] = SamplerState.LinearClamp;
-            device.SamplerStates[2] = SamplerState.LinearWrap;
-            batch.Draw(cracks, new Rectangle(0, 0, (int)size.X, (int)size.Y), Color.White);
+            device.SamplerStates[2] = SamplerState.LinearClamp;
+            batch.Draw(primary, new Rectangle(0, 0, (int)size.X, (int)size.Y), Color.White);
         }
         finally
         {
@@ -263,42 +270,8 @@ public sealed partial class ScreenBreakFinisherSystem
         }
     }
 
-    private static void DrawForeground(SpriteBatch batch, Vector2 focus, Vector2 size)
+    private static void DrawForeground(SpriteBatch batch)
     {
-        if (!aftermath && progress < ScreenBreakFinisherTuning.CrimsonStart)
-        {
-            batch.Begin(
-                SpriteSortMode.Deferred,
-                BlendState.AlphaBlend,
-                SamplerState.LinearClamp,
-                DepthStencilState.None,
-                RasterizerState.CullNone,
-                null,
-                Matrix.Identity
-            );
-            try
-            {
-                var settings = CreateFractureSettings();
-                ChrysosScreenFractureSystem.DrawPreviewCracks(
-                    batch,
-                    settings,
-                    (int)size.X,
-                    (int)size.Y,
-                    MathHelper.Clamp(progress / ScreenBreakFinisherTuning.CrimsonStart, 0f, 1f),
-                    ScreenBreakFinisherTuning.PreviewGlow,
-                    ScreenBreakFinisherTuning.PreviewCore,
-                    size.Y * ScreenBreakFinisherTuning.PreviewInnerRadiusScale,
-                    drawSeam: false
-                );
-                if (progress >= ScreenBreakFinisherTuning.CollapseStart)
-                    DrawCollapse(batch, focus, size);
-            }
-            finally
-            {
-                batch.End();
-            }
-            return;
-        }
         if (!aftermath || ChrysosScreenFractureSystem.HasSnapshotFor(snapshotHandle))
             return;
         batch.Begin(
@@ -318,41 +291,6 @@ public sealed partial class ScreenBreakFinisherSystem
         {
             batch.End();
         }
-    }
-
-    private static void DrawCollapse(SpriteBatch batch, Vector2 focus, Vector2 size)
-    {
-        float t =
-            (progress - ScreenBreakFinisherTuning.CollapseStart)
-            / (ScreenBreakFinisherTuning.CrimsonStart - ScreenBreakFinisherTuning.CollapseStart);
-        float cubic = t * t * t;
-        float radius = size.Y * ScreenBreakFinisherTuning.RingRadiusScale * (1f - cubic);
-        Weep2DPrimitives.DrawCircle(
-            batch,
-            focus,
-            radius,
-            ScreenBreakFinisherTuning.Ring,
-            ScreenBreakFinisherTuning.RingWidth,
-            ScreenBreakFinisherTuning.RingSegments
-        );
-        for (int i = 0; i < ScreenBreakFinisherTuning.CollapseSpokes; i++)
-        {
-            float angle = MathHelper.TwoPi * i / ScreenBreakFinisherTuning.CollapseSpokes;
-            Vector2 end = focus + new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * radius;
-            Weep2DPrimitives.DrawLine(
-                batch,
-                focus,
-                end,
-                ScreenBreakFinisherTuning.Spoke * t,
-                ScreenBreakFinisherTuning.SpokeWidth
-            );
-        }
-        Weep2DPrimitives.DrawFilledCircle(
-            batch,
-            focus,
-            ScreenBreakFinisherTuning.SingularityRadius * cubic,
-            Color.White * cubic
-        );
     }
 
     private static void DrawShards(SpriteBatch batch)

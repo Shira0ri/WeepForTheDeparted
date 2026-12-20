@@ -390,6 +390,8 @@ public static class NihilityDomainRender
         );
         try
         {
+            if (shader != null)
+                BindBreakMask();
             sb.Draw(
                 rayTarget,
                 new Rectangle(0, 0, (int)screenSize.X, (int)screenSize.Y),
@@ -399,6 +401,7 @@ public static class NihilityDomainRender
         finally
         {
             sb.End();
+            ClearBreakMask();
         }
         return true;
     }
@@ -422,12 +425,28 @@ public static class NihilityDomainRender
         );
         try
         {
+            BindBreakMask();
             sb.Draw(canvas, new Rectangle(0, 0, width, height), Color.White);
         }
         finally
         {
             sb.End();
+            ClearBreakMask();
         }
+    }
+
+    private static void BindBreakMask()
+    {
+        GraphicsDevice device = Main.graphics.GraphicsDevice;
+        device.Textures[1] = ScreenBreakFinisherSystem.DomainBreakMask;
+        device.SamplerStates[1] = SamplerState.LinearClamp;
+    }
+
+    private static void ClearBreakMask()
+    {
+        GraphicsDevice device = Main.graphics.GraphicsDevice;
+        device.Textures[1] = null;
+        device.SamplerStates[1] = SamplerState.LinearClamp;
     }
 
     private static void ConfigureBlackHoleParams(
@@ -445,6 +464,9 @@ public static class NihilityDomainRender
         var (splitLine, splitParams) = ScreenBreakFinisherSystem.GetDomainSplit(screenSize);
         shader.Parameters["uSplitLine"]?.SetValue(splitLine);
         shader.Parameters["uSplitParams"]?.SetValue(splitParams);
+        shader
+            .Parameters["uBreakParams"]
+            ?.SetValue(ScreenBreakFinisherSystem.GetDomainBreakWeights());
         shader.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
         shader.Parameters["uResolution"]?.SetValue(screenSize);
         shader

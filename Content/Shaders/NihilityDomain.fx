@@ -1,9 +1,11 @@
 sampler2D uImage0 : register(s0);
+sampler2D uBreakMask : register(s1);
 
 float uTime;
 float uOpacity;
 float4 uSplitLine;
 float2 uSplitParams;
+float4 uBreakParams;
 float uNegativeFlash;
 float uAnomalyPulse;
 float2 uScreenSize;
@@ -24,33 +26,50 @@ float uResWaveActive;
 
 // The line is in projected screen space; distances are measured in screen-height units.
 // A piecewise-linear fault offsets each lip without temporal shimmer.
-float2 DomainSplit(float2 uv, float2 resolution)
+float4 BreakSample(float2 uv, float2 resolution)
 {
     float2 delta = uv - uSplitLine.xy;
-    delta.x *= resolution.x / resolution.y;
+    float aspect = resolution.x / resolution.y;
+    delta.x *= aspect;
     float2 dir = uSplitLine.zw;
-    float along = dot(delta, dir);
-    float distance = abs(dot(delta, float2(-dir.y, dir.x)));
-    float tooth = abs(frac(along * 17.0 + 0.23) * 2.0 - 1.0);
-    float fine = abs(frac(along * 43.0 + 0.71) * 2.0 - 1.0);
-    float width = uSplitParams.x * (0.70 + 0.22 * tooth + 0.08 * fine);
-    float pixel = 1.0 / resolution.y;
-    float outside = smoothstep(width - pixel, width + pixel, distance);
-    float active = uSplitParams.y * step(pixel, width);
-    float rim = (1.0 - smoothstep(pixel, pixel * 3.0, abs(distance - width))) * active;
-    return float2(lerp(1.0, outside, active), rim);
+    float2 local = float2(dot(delta, dir), dot(delta, float2(-dir.y, dir.x)));
+    float2 maskUV = float2(local.x / aspect, local.y) + 0.5;
+    float inside = step(0.0, maskUV.x) * step(maskUV.x, 1.0)
+                 * step(0.0, maskUV.y) * step(maskUV.y, 1.0);
+    float4 sampled = tex2D(uBreakMask, maskUV);
+    return float4(sampled.rg * inside, lerp(float2(0.5, 0.5), sampled.ba, inside));
+}
+float2 DomainSplit(float2 uv, float2 resolution)
+{
+    if (uBreakParams.w <= 0.001)
+        return float2(1.0, 0.0);
+    float4 mask = BreakSample(uv, resolution);
+    float tear = saturate(max(mask.r * uBreakParams.x, mask.g * uBreakParams.y));
+    return float2(1.0 - tear, 0.0);
+}
+float2 RefractBreak(float2 uv, float2 resolution)
+{
+    if (uBreakParams.w <= 0.001)
+        return uv;
+    float4 mask = BreakSample(uv, resolution);
+    float2 local = (mask.ba - 0.5) * (256.0 / 900.0);
+    float2 dir = uSplitLine.zw;
+    float2 displacement = float2(local.x * dir.x - local.y * dir.y,
+                                 local.x * dir.y + local.y * dir.x);
+    displacement.x *= resolution.y / resolution.x;
+    return saturate(uv + displacement * uBreakParams.z);
 }
 
 float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
 {
-    float2 uv = coords;
+    float2 uv = RefractBreak(coords, uScreenSize);
     float aspect = uScreenSize.x / uScreenSize.y;
-    float2 audienceDelta = uv - uAudienceCenter;
+    float2 audienceDelta = coords - uAudienceCenter;
     audienceDelta.x *= aspect;
     float audienceDistance = length(audienceDelta);
     float audience = uAudienceActive > 0.5
         ? 1.0 - smoothstep(uAudienceRadius - 2.0 / uScreenSize.y, uAudienceRadius, audienceDistance) : 1.0;
-    float3 original = tex2D(uImage0, uv).rgb;
+    float3 original = tex2D(uImage0, coords).rgb;
     float pulse = uAnomalyPulse * audience;
 
     // Chromatic anomaly pulse during slashes
@@ -65,7 +84,7 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
     }
     else
     {
-        src = original;
+        src = tex2D(uImage0, uv).rgb;
     }
 
     // Luminance calculation
@@ -140,7 +159,7 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
         waveMask = saturate(uOpacity * waveEdge);
     }
 
-    float2 split = DomainSplit(uv, uScreenSize);
+    float2 split = DomainSplit(coords, uScreenSize);
     waveMask *= split.x;
     // Ahead of wave: 100% normal bright vanilla world (src).
     // Inside wave: 100% graded domain world (domainGraded).
