@@ -27,6 +27,7 @@ public sealed class ShaderLoader : ModSystem
         SyncCrossSlash,
         ThunderCore,
         WitheredRiver,
+        WeepEntityChain,
         UltQuad,
         NaughtSlashArc,
         OctoboltSlash,
@@ -152,6 +153,8 @@ public sealed class ShaderLoader : ModSystem
         Get(Slot.SyncCrossSlash, "Content/Shaders/SyncCrossSlash");
     public static Effect? ThunderCoreShader =>
         Get(Slot.ThunderCore, "Content/Shaders/ThunderCoreLightning");
+    public static Effect? EntityChainShader =>
+        Get(Slot.WeepEntityChain, "Content/Shaders/WeepEntityChain");
     public static Effect? WitheredRiverShader =>
         Get(Slot.WitheredRiver, "Content/Shaders/WitheredRiver");
     public static Effect? UltQuadShader => Get(Slot.UltQuad, "Content/Shaders/UltQuad");

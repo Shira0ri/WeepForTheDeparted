@@ -253,6 +253,7 @@ public partial class NihilityDomainSystem : ModSystem
             return;
 
         ApplySpectatorField();
+        WeepVolumetricMist.Queue();
         UpdateMusicAndFlashes();
 
         float filterOpacity = (IsDomainActive || DomainClosingActive) ? DomainIntensity : 0f;
