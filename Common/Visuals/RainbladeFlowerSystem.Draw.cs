@@ -60,7 +60,13 @@ public sealed partial class RainbladeFlowerSystem
                 );
                 if (effect != null && noise != null)
                 {
-                    ShaderLoader.ConfigureRainbladePetal(effect, 1f - reveal, release);
+                    ShaderLoader.ConfigureRainbladePetal(
+                        effect,
+                        1f - reveal,
+                        release,
+                        Main.GlobalTimeWrappedHourly,
+                        glow
+                    );
                     device.Textures[1] = noise;
                     device.SamplerStates[1] = SamplerState.LinearWrap;
                 }

@@ -43,6 +43,8 @@ public sealed class ShaderLoader : ModSystem
     private static Effect? cachedPetalEffect;
     private static EffectParameter? petalPlasma;
     private static EffectParameter? petalDissolve;
+    private static EffectParameter? petalTime;
+    private static EffectParameter? petalGlowPass;
     private static Effect? cachedKnotEffect;
     private static EffectParameter? knotTime;
     private static EffectParameter? knotGlow;
@@ -99,6 +101,8 @@ public sealed class ShaderLoader : ModSystem
         cachedPetalEffect = null;
         petalPlasma = null;
         petalDissolve = null;
+        petalTime = null;
+        petalGlowPass = null;
     }
 
     private static void ResetCrimsonKnotBindings()
@@ -128,16 +132,26 @@ public sealed class ShaderLoader : ModSystem
     public static Effect? RainbladePetalShader =>
         Get(Slot.RainbladePetal, "Content/Shaders/RainbladePetal");
 
-    internal static void ConfigureRainbladePetal(Effect effect, float plasma, float dissolve)
+    internal static void ConfigureRainbladePetal(
+        Effect effect,
+        float plasma,
+        float dissolve,
+        float time,
+        bool glowPass
+    )
     {
         if (!ReferenceEquals(cachedPetalEffect, effect))
         {
             cachedPetalEffect = effect;
             petalPlasma = effect.Parameters["uPlasma"];
             petalDissolve = effect.Parameters["uDissolve"];
+            petalTime = effect.Parameters["uTime"];
+            petalGlowPass = effect.Parameters["uGlowPass"];
         }
         petalPlasma?.SetValue(plasma);
         petalDissolve?.SetValue(dissolve);
+        petalTime?.SetValue(time);
+        petalGlowPass?.SetValue(glowPass ? 1f : 0f);
     }
 
     public static Effect? SheathFlashShader => Get(Slot.SheathFlash, "Content/Shaders/SheathFlash");
