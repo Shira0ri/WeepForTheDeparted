@@ -23,9 +23,10 @@ class RainbladePetalTests(unittest.TestCase):
         for row in range(3):
             body = bodies[row*128:(row+1)*128]
             glow = glows[row*128:(row+1)*128]
-            self.assertGreater(np.count_nonzero(body[:, :, 3] > 128), 7000)
-            self.assertGreater(body[64, 150, 0], 100)
-            self.assertLess(body[64, 150, 1], 40)
+            self.assertGreater(np.count_nonzero(body[:, :, 3] > 60), 6500)
+            self.assertLess(body[64, 150, 3], 210)
+            self.assertGreater(body[64, 150, 0], 150)
+            self.assertLess(body[64, 150, 1], 70)
             self.assertGreater(glow[64, 12, 0], 180)
             self.assertGreater(glow[:, :, 0].max(), 240)
             self.assertGreater(glow[:, :, 1].max(), 180)

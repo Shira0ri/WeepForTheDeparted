@@ -16,10 +16,10 @@ internal static class RainbladeFlowerTuning
     internal const float PetalDriftSpeed = 9f;
     internal const float CoreRadiusScale = 0.075f;
     internal const float PetalReleaseCurl = 0.08f;
-    internal const float PetalWidthScale = 0.27f;
+    internal const float PetalWidthScale = 0.30f;
     internal const float PetalVariantHeight = 128f;
     internal const float CoreTextureSize = 128f;
-    internal const float CoreTextureDiameterScale = 3.8f;
+    internal const float CoreTextureDiameterScale = 4.2f;
     internal const float PetalTextureLength = 240f;
     internal const float PetalTextureHalfWidth = 56.5f;
     internal const float PetalTextureRootX = 8f;
