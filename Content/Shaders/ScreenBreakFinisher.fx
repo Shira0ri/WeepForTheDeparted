@@ -143,7 +143,8 @@ float4 PS_CompositeShards(float2 uv : TEXCOORD0) : COLOR0
 float4 PS_CracksAndFilmic(float2 uv : TEXCOORD0) : COLOR0
 {
     float2 art = ScreenUV(uv);
-    float4 scene = tex2D(uPrimary, uv);
+    float4 origScene = tex2D(uPrimary, uv);
+    float4 scene = origScene;
     float4 crack = tex2D(uSecondary, art);
     float occ = crack.r;
     float protect = 1.0 - 0.88 * occ;
@@ -157,7 +158,10 @@ float4 PS_CracksAndFilmic(float2 uv : TEXCOORD0) : COLOR0
     float pulse = 0.28 * uPulse;
     scene.r = scene.r / (1.0 + scene.r / (2.35 + pulse + 0.85 * smoothstep(2.70, 4.2, scene.r) + 1.40 * uMelt));
     scene.rgb = lerp(scene.rgb, min(scene.rgb, float3(0.68, 0.68, 0.68)), saturate(uSoften) * 0.30);
-    return scene * AudienceMask(uv);
+    float3 audienceScene = uAudienceActive > 0.5
+        ? lerp(tex2D(uMask, uv).rgb, scene.rgb, AudienceMask(uv))
+        : scene.rgb;
+    return float4(audienceScene, 1.0);
 }
 
 float4 PS_ScreenBreak(float2 uv : TEXCOORD0) : COLOR0
@@ -182,7 +186,10 @@ float4 PS_ScreenBreak(float2 uv : TEXCOORD0) : COLOR0
     else
     {
         float4 cavity = tex2D(uPrimary, art);
-        color = float4(lerp(tex2D(uSecondary, uv).rgb, float3(0.02, 0.002, 0.004), cavity.r), 1.0) * inside;
+        float4 crack = tex2D(uSecondary, art);
+        float alpha = saturate(max(cavity.r, crack.r));
+        float3 rgb = lerp(crack.rgb, float3(0.02, 0.002, 0.004), cavity.r);
+        color = float4(rgb * alpha, alpha) * inside;
     }
     return color * AudienceMask(uv);
 }

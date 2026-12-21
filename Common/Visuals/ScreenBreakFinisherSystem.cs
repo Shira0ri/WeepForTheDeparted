@@ -42,6 +42,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     private static int stale;
     private static float progress;
     private static float seamAngle;
+    private static bool endCaptureRan;
     internal static Vector2 HeldDomainOrigin { get; private set; }
     internal static Vector2 HeldWaveOrigin { get; private set; }
     internal static float HeldDomainRadius { get; private set; }
@@ -338,6 +339,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
 
     internal static void ClearAll()
     {
+        endCaptureRan = false;
         if (snapshotHandle != 0)
             ChrysosScreenFractureSystem.Clear(snapshotHandle);
         snapshotHandle = 0;
@@ -373,7 +375,13 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         Main.OnPreDraw += PrepareShardFrame;
         Main.OnPostDraw += DrawAfterShards;
         On_FilterManager.EndCapture += EndCaptureScreenBreak;
+        On_FilterManager.CanCapture += CanCaptureScreenBreak;
     }
+
+    private static bool CanCaptureScreenBreak(
+        On_FilterManager.orig_CanCapture orig,
+        FilterManager self
+    ) => orig(self) || HasAnyDrawable();
 
     public override void Unload()
     {
@@ -382,6 +390,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             Main.OnPreDraw -= PrepareShardFrame;
             Main.OnPostDraw -= DrawAfterShards;
             On_FilterManager.EndCapture -= EndCaptureScreenBreak;
+            On_FilterManager.CanCapture -= CanCaptureScreenBreak;
         }
         ResetResources();
     }

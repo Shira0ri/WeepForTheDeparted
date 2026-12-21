@@ -71,8 +71,24 @@ public sealed partial class ScreenBreakFinisherSystem
 
     private static void DrawAfterShards(GameTime time)
     {
-        if (!HasAnyDrawable() || !aftermath)
+        if (!HasAnyDrawable())
             return;
+        if (!aftermath)
+        {
+            if (!endCaptureRan)
+            {
+                DrawAfterDust(Main.spriteBatch, Main.graphics.GraphicsDevice);
+                if (
+                    progress >= ScreenBreakFinisherTuning.CraterStart
+                    && progress < ScreenBreakFinisherTuning.CrimsonStart
+                )
+                    shardRenderer?.DrawDirect(
+                        ScreenBreakFinisherTuning.HdrEncodeScale,
+                        CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight))
+                    );
+            }
+            return;
+        }
         ValidateSnapshotCoverage();
         Effect? effect = ShaderLoader.ScreenBreakFinisherShader;
         Vector2 size = new(Main.screenWidth, Main.screenHeight);
@@ -371,5 +387,82 @@ public sealed partial class ScreenBreakFinisherSystem
         Weep2DPrimitives.DrawLine(batch, tip, left, rim, ScreenBreakFinisherTuning.ShardRimWidth);
         Weep2DPrimitives.DrawLine(batch, left, right, rim, ScreenBreakFinisherTuning.ShardRimWidth);
         Weep2DPrimitives.DrawLine(batch, right, tip, rim, ScreenBreakFinisherTuning.ShardRimWidth);
+    }
+
+    private static void DrawFallbackAfterCapture(
+        GraphicsDevice device,
+        RenderTarget2D? finalTexture
+    )
+    {
+        device.SetRenderTarget(finalTexture);
+        DrawAfterDust(Main.spriteBatch, device);
+        if (progress >= ScreenBreakFinisherTuning.CraterStart)
+            shardRenderer?.DrawDirect(
+                ScreenBreakFinisherTuning.HdrEncodeScale,
+                CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight))
+            );
+    }
+
+    private static bool CopyGrabFallback(GraphicsDevice device, RenderTarget2D? finalTexture)
+    {
+        CopyToTarget(device, grabRt!, finalTexture);
+        device.SetRenderTarget(finalTexture);
+        return false;
+    }
+
+    internal static Matrix CreateShardClipTransform(Vector2 size)
+    {
+        if (size.X <= 0f || size.Y <= 0f)
+            return Matrix.Identity;
+        var (line, _) = GetDomainSplit(size);
+        float aspect = size.X / size.Y;
+        float coverScale = MathF.Min(1f, (16f / 9f) / MathF.Max(aspect, 0.001f));
+        float inverseCover = 1f / MathF.Max(coverScale, 0.001f);
+        return new Matrix(
+            line.Z * inverseCover,
+            -aspect * line.W * inverseCover,
+            0f,
+            0f,
+            line.W * inverseCover / aspect,
+            line.Z * inverseCover,
+            0f,
+            0f,
+            0f,
+            0f,
+            1f,
+            0f,
+            2f * line.X - 1f,
+            1f - 2f * line.Y,
+            0f,
+            1f
+        );
+    }
+
+    private static bool CaptureResourcesReady(Effect effect, bool preparedOffscreen)
+    {
+        if (
+            effect.Techniques["RefractAndCavity"] is null
+            || effect.Techniques["TrenchesAndBase"] is null
+            || effect.Techniques["CracksAndFilmic"] is null
+            || (preparedOffscreen && effect.Techniques["CompositeShards"] is null)
+        )
+            return false;
+        _ = LoadTexture("ScreenBreakCavity");
+        _ = LoadTexture("ScreenBreakInnerPanes");
+        _ = LoadTexture("ScreenBreakOuterWarp");
+        _ = LoadTexture("ScreenBreakOuterShade");
+        _ = LoadTexture("ScreenBreakSnap1Emit");
+        _ = LoadTexture(
+            progress < ScreenBreakFinisherTuning.CraterStart
+                ? "ScreenBreakMasks"
+                : "ScreenBreakOuterTrench"
+        );
+        _ = LoadTexture("ScreenBreakCracks");
+        if (
+            preparedOffscreen
+            && (shardRenderer?.ShardTexture is null || shardRenderer.BloomTexture is null)
+        )
+            return false;
+        return true;
     }
 }

@@ -15,12 +15,12 @@ public sealed partial class ScreenBreakFinisherSystem
 {
     private static RenderTarget2D? grabRt;
     private static RenderTarget2D? workRt;
+    private static RenderTarget2D? origRt;
     private static int captureWidth;
     private static int captureHeight;
     private static bool offscreenReady;
 
     private readonly record struct CaptureGraphicsState(
-        RenderTargetBinding[] Targets,
         BlendState Blend,
         DepthStencilState Depth,
         RasterizerState Rasterizer,
@@ -38,7 +38,6 @@ public sealed partial class ScreenBreakFinisherSystem
                 samplers[i] = device.SamplerStates[i];
             }
             return new CaptureGraphicsState(
-                device.GetRenderTargets(),
                 device.BlendState,
                 device.DepthStencilState,
                 device.RasterizerState,
@@ -49,7 +48,6 @@ public sealed partial class ScreenBreakFinisherSystem
 
         internal void Restore(GraphicsDevice device)
         {
-            RestoreTargets(device, Targets);
             device.BlendState = Blend;
             device.DepthStencilState = Depth;
             device.RasterizerState = Rasterizer;
@@ -70,6 +68,7 @@ public sealed partial class ScreenBreakFinisherSystem
         Color clearColor
     )
     {
+        endCaptureRan = true;
         if (!HasAnyDrawable())
         {
             orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
@@ -77,39 +76,36 @@ public sealed partial class ScreenBreakFinisherSystem
         }
         GraphicsDevice device = Main.graphics.GraphicsDevice;
         var previousState = CaptureGraphicsState.Capture(device);
+        bool origInvoked = false;
         try
         {
-            if (aftermath)
+            if (aftermath || progress >= ScreenBreakFinisherTuning.CrimsonStart)
             {
+                origInvoked = true;
                 orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
+                if (aftermath || progress >= ScreenBreakFinisherTuning.CrimsonStart)
+                {
+                    device.SetRenderTarget(finalTexture);
+                    DrawAfterDust(Main.spriteBatch, device);
+                }
                 return;
             }
-            if (progress >= ScreenBreakFinisherTuning.CrimsonStart)
-            {
+            bool completed = TryDrawGrabPass(
+                orig,
+                self,
+                screenTarget1,
+                screenTarget2,
+                clearColor,
+                finalTexture,
+                device,
+                offscreenReady,
+                out origInvoked
+            );
+            if (completed)
+                return;
+            if (!origInvoked)
                 orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
-                DrawAfterDust(Main.spriteBatch, device);
-                return;
-            }
-            if (
-                TryDrawGrabPass(
-                    orig,
-                    self,
-                    screenTarget1,
-                    screenTarget2,
-                    clearColor,
-                    finalTexture,
-                    device,
-                    offscreenReady
-                )
-            )
-                return;
-            orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
-            DrawAfterDust(Main.spriteBatch, device);
-            if (!offscreenReady && progress >= ScreenBreakFinisherTuning.CraterStart)
-                shardRenderer?.DrawDirect(
-                    ScreenBreakFinisherTuning.HdrEncodeScale,
-                    CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight))
-                );
+            DrawFallbackAfterCapture(device, finalTexture);
         }
         catch (Exception exception)
             when (exception
@@ -118,11 +114,15 @@ public sealed partial class ScreenBreakFinisherSystem
                         or ArgumentException
             )
         {
+            if (!origInvoked)
+                orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
+            device.SetRenderTarget(finalTexture);
             DrawAfterDust(Main.spriteBatch, device);
         }
         finally
         {
             previousState.Restore(device);
+            device.SetRenderTarget(finalTexture);
         }
     }
 
@@ -134,25 +134,38 @@ public sealed partial class ScreenBreakFinisherSystem
         Color clearColor,
         RenderTarget2D? finalTexture,
         GraphicsDevice device,
-        bool preparedOffscreen
+        bool preparedOffscreen,
+        out bool origInvoked
     )
     {
+        origInvoked = false;
         Effect? effect = ShaderLoader.ScreenBreakFinisherShader;
         int width = Main.screenWidth;
         int height = Main.screenHeight;
-        if (effect is null || !EnsureCaptureTargets(device, width, height))
+        if (
+            effect is null
+            || !EnsureCaptureTargets(device, width, height)
+            || !CaptureResourcesReady(effect, preparedOffscreen)
+        )
             return false;
-        RenderTargetBinding[] previous = device.GetRenderTargets();
+        origInvoked = true;
+        orig(self, grabRt!, screenTarget1, screenTarget2, clearColor);
         try
         {
-            orig(self, grabRt!, screenTarget1, screenTarget2, clearColor);
             SetCaptureParameters(effect, new Vector2(width, height));
-            return RunGrabPasses(effect, finalTexture, device, preparedOffscreen);
+            if (RunGrabPasses(effect, finalTexture, device, preparedOffscreen))
+                return true;
         }
-        finally
+        catch (Exception exception)
+            when (exception
+                    is OutOfMemoryException
+                        or InvalidOperationException
+                        or ArgumentException
+            )
         {
-            RestoreTargets(device, previous);
+            return CopyGrabFallback(device, finalTexture);
         }
+        return CopyGrabFallback(device, finalTexture);
     }
 
     private static bool RunGrabPasses(
@@ -163,6 +176,8 @@ public sealed partial class ScreenBreakFinisherSystem
     )
     {
         Texture2D cavity = LoadTexture("ScreenBreakCavity");
+        if (Main.netMode == NetmodeID.MultiplayerClient)
+            CopyToTarget(device, grabRt!, origRt!);
         if (!RunRefractPass(effect, device) || !RunBasePass(effect, device, cavity))
             return false;
         if (preparedOffscreen)
@@ -232,7 +247,7 @@ public sealed partial class ScreenBreakFinisherSystem
             finalTexture,
             "CracksAndFilmic",
             LoadTexture("ScreenBreakCracks"),
-            null,
+            Main.netMode == NetmodeID.MultiplayerClient ? origRt : null,
             null
         );
 
@@ -243,6 +258,7 @@ public sealed partial class ScreenBreakFinisherSystem
         if (
             grabRt is { IsDisposed: false }
             && workRt is { IsDisposed: false }
+            && (Main.netMode != NetmodeID.MultiplayerClient || origRt is { IsDisposed: false })
             && captureWidth == width
             && captureHeight == height
         )
@@ -270,6 +286,17 @@ public sealed partial class ScreenBreakFinisherSystem
                 0,
                 RenderTargetUsage.PreserveContents
             );
+            if (Main.netMode == NetmodeID.MultiplayerClient)
+                origRt = new RenderTarget2D(
+                    device,
+                    width,
+                    height,
+                    false,
+                    SurfaceFormat.Color,
+                    DepthFormat.None,
+                    0,
+                    RenderTargetUsage.PreserveContents
+                );
             captureWidth = width;
             captureHeight = height;
             return true;
@@ -286,7 +313,11 @@ public sealed partial class ScreenBreakFinisherSystem
         }
     }
 
-    private static void CopyToTarget(GraphicsDevice device, Texture2D source, RenderTarget2D target)
+    private static void CopyToTarget(
+        GraphicsDevice device,
+        Texture2D source,
+        RenderTarget2D? target
+    )
     {
         device.SetRenderTarget(target);
         device.Clear(Color.Transparent);
@@ -303,7 +334,12 @@ public sealed partial class ScreenBreakFinisherSystem
         {
             Main.spriteBatch.Draw(
                 source,
-                new Rectangle(0, 0, target.Width, target.Height),
+                new Rectangle(
+                    0,
+                    0,
+                    target?.Width ?? Main.screenWidth,
+                    target?.Height ?? Main.screenHeight
+                ),
                 Color.White
             );
         }
@@ -422,51 +458,17 @@ public sealed partial class ScreenBreakFinisherSystem
         effect.Parameters["uAudienceRadius"]?.SetValue(radius);
     }
 
-    internal static Matrix CreateShardClipTransform(Vector2 size)
-    {
-        if (size.X <= 0f || size.Y <= 0f)
-            return Matrix.Identity;
-        var (line, _) = GetDomainSplit(size);
-        float aspect = size.X / size.Y;
-        float coverScale = MathF.Min(1f, (16f / 9f) / MathF.Max(aspect, 0.001f));
-        float inverseCover = 1f / MathF.Max(coverScale, 0.001f);
-        return new Matrix(
-            line.Z * inverseCover,
-            -aspect * line.W * inverseCover,
-            0f,
-            0f,
-            line.W * inverseCover / aspect,
-            line.Z * inverseCover,
-            0f,
-            0f,
-            0f,
-            0f,
-            1f,
-            0f,
-            2f * line.X - 1f,
-            1f - 2f * line.Y,
-            0f,
-            1f
-        );
-    }
-
     private static Texture2D LoadTexture(string name) =>
         ModContent.Request<Texture2D>($"WeepForTheDeparted/Assets/Textures/{name}").Value;
-
-    private static void RestoreTargets(GraphicsDevice device, RenderTargetBinding[] previous)
-    {
-        if (previous.Length == 0)
-            device.SetRenderTarget(null);
-        else
-            device.SetRenderTargets(previous);
-    }
 
     private static void DisposeCaptureTargets()
     {
         grabRt?.Dispose();
         workRt?.Dispose();
+        origRt?.Dispose();
         grabRt = null;
         workRt = null;
+        origRt = null;
         captureWidth = captureHeight = 0;
     }
 }

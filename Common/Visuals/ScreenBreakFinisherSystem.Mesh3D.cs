@@ -35,6 +35,7 @@ public sealed partial class ScreenBreakFinisherSystem
 
     private static void PrepareShardFrame(GameTime time)
     {
+        endCaptureRan = false;
         offscreenReady = false;
         if (
             progress < ScreenBreakFinisherTuning.CraterStart
