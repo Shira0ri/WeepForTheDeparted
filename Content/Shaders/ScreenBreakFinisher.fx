@@ -128,8 +128,9 @@ float4 PS_CompositeShards(float2 uv : TEXCOORD0) : COLOR0
     float3 shard = encoded.rgb * uHdrEncodeScale;
     float obsidianProtect = 1.0 - 0.85 * cavity.r;
     float melt = saturate(uMelt);
-    scene.rgb = lerp(scene.rgb, scene.rgb * (1.0 - melt) + float3(1.55, 0.28, 0.31) * melt, melt);
-    scene.rgb += shard * (1.0 - melt);
+    float shardAlpha = saturate(encoded.a);
+    float3 shardMelted = lerp(shard, float3(1.55, 0.28, 0.31), melt);
+    scene.rgb = lerp(scene.rgb, shardMelted, shardAlpha);
     scene.rgb += float3(1.0, 0.036, 0.054) * bloom.r * uHdrEncodeScale * obsidianProtect;
     scene.rgb += float3(0.92, 0.94, 0.98) * bloom.g * 0.45;
     float hot = saturate(uHotMix);
