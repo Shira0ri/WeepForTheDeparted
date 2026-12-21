@@ -36,6 +36,11 @@ public sealed partial class ScreenBreakFinisherSystem
     private static void PrepareShardFrame(GameTime time)
     {
         offscreenReady = false;
+        if (
+            progress < ScreenBreakFinisherTuning.CraterStart
+            || progress >= ScreenBreakFinisherTuning.CrimsonStart
+        )
+            return;
         if (!HasAnyDrawable())
             return;
         if (shardGeometry is null || shardRenderer is null)
@@ -48,19 +53,24 @@ public sealed partial class ScreenBreakFinisherSystem
     {
         if (!HasAnyDrawable() || aftermath || shardGeometry is null || shardTransforms is null)
             return;
+        float seconds = GetSnapSeconds(progress);
+        BuildTransforms(seconds);
+        shardGeometry.BuildLitVertices(shardTransforms, CreateLighting(seconds));
+    }
+
+    internal static float GetSnapSeconds(float progress)
+    {
         float t = MathHelper.Clamp(
             (progress - ScreenBreakFinisherTuning.CraterStart)
                 / (ScreenBreakFinisherTuning.CrimsonStart - ScreenBreakFinisherTuning.CraterStart),
             0f,
             1f
         );
-        float seconds = MathHelper.Lerp(
+        return MathHelper.Lerp(
             ScreenBreakFinisherTuning.Snap2StartSec,
             ScreenBreakFinisherTuning.Snap2EndSec,
             t
         );
-        BuildTransforms(seconds);
-        shardGeometry.BuildLitVertices(shardTransforms, CreateLighting(seconds));
     }
 
     private static void BuildTransforms(float seconds)
@@ -184,7 +194,7 @@ public sealed partial class ScreenBreakFinisherSystem
                 ScreenBreakMeshTuning.MeltEndSec,
                 seconds
             );
-        float hot = EvaluateHotMixV70(seconds);
+        float hot = EvaluateHotMix(seconds);
         var (wall, bevel) = CreateWallAndBevel(hot);
         var (wallGain, bevelGain, specGain) = CreateLightingGains(
             pulse,
@@ -270,7 +280,7 @@ public sealed partial class ScreenBreakFinisherSystem
             )
         );
 
-    private static float EvaluateHotMixV70(float seconds)
+    internal static float EvaluateHotMix(float seconds)
     {
         float rise = SmoothStep(
             ScreenBreakFinisherTuning.Snap2StartSec,
@@ -357,37 +367,6 @@ public sealed partial class ScreenBreakFinisherSystem
                 ScreenBreakFinisherTuning.HdrEncodeScale,
                 ScreenBreakFinisherTuning.BloomThreshold
             );
-    }
-
-    internal static float EvaluateHotMix(float seconds)
-    {
-        float rise = MathHelper.SmoothStep(
-            0f,
-            1f,
-            MathHelper.Clamp(
-                (seconds - ScreenBreakFinisherTuning.Snap2StartSec)
-                    / (
-                        ScreenBreakFinisherTuning.HotRiseEndSec
-                        - ScreenBreakFinisherTuning.Snap2StartSec
-                    ),
-                0f,
-                1f
-            )
-        );
-        float cool = MathHelper.SmoothStep(
-            0f,
-            1f,
-            MathHelper.Clamp(
-                (seconds - ScreenBreakFinisherTuning.HotCoolStartSec)
-                    / (
-                        ScreenBreakFinisherTuning.HotCoolEndSec
-                        - ScreenBreakFinisherTuning.HotCoolStartSec
-                    ),
-                0f,
-                1f
-            )
-        );
-        return MathHelper.Clamp(0.35f + rise * (1f - cool) * 0.65f, 0f, 1f);
     }
 
     internal static bool HasMeshResources => shardGeometry is not null || shardRenderer is not null;

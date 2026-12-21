@@ -105,7 +105,7 @@ public sealed partial class ScreenBreakFinisherSystem
                 return;
             orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
             DrawAfterDust(Main.spriteBatch, device);
-            if (!offscreenReady)
+            if (!offscreenReady && progress >= ScreenBreakFinisherTuning.CraterStart)
                 shardRenderer?.DrawDirect(
                     ScreenBreakFinisherTuning.HdrEncodeScale,
                     CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight))
@@ -173,10 +173,11 @@ public sealed partial class ScreenBreakFinisherSystem
         else
         {
             CopyToTarget(device, grabRt!, workRt!);
-            shardRenderer?.DrawDirect(
-                ScreenBreakFinisherTuning.HdrEncodeScale,
-                CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight))
-            );
+            if (progress >= ScreenBreakFinisherTuning.CraterStart)
+                shardRenderer?.DrawDirect(
+                    ScreenBreakFinisherTuning.HdrEncodeScale,
+                    CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight))
+                );
         }
         return RunFinishPass(effect, device, finalTexture);
     }
@@ -380,6 +381,7 @@ public sealed partial class ScreenBreakFinisherSystem
         );
         effect.Parameters["uSplitLine"]?.SetValue(splitLine);
         effect.Parameters["uScreenSize"]?.SetValue(size);
+        effect.Parameters["uHdrEncodeScale"]?.SetValue(ScreenBreakFinisherTuning.HdrEncodeScale);
         effect.Parameters["uProgress"]?.SetValue(progress);
         effect.Parameters["uCraterStart"]?.SetValue(ScreenBreakFinisherTuning.CraterStart);
         effect
@@ -405,13 +407,7 @@ public sealed partial class ScreenBreakFinisherSystem
                     MathHelper.Clamp((progress - 0.84f) / 0.06f, 0f, 1f)
                 )
             );
-        effect
-            .Parameters["uHotMix"]
-            ?.SetValue(
-                EvaluateHotMix(
-                    12.562f + MathHelper.Clamp((progress - 0.45f) / 0.45f, 0f, 1f) * 1.138f
-                )
-            );
+        effect.Parameters["uHotMix"]?.SetValue(EvaluateHotMix(GetSnapSeconds(progress)));
         effect.Parameters["uPulse"]?.SetValue(1f);
         effect.Parameters["uTension"]?.SetValue(1f);
         effect
