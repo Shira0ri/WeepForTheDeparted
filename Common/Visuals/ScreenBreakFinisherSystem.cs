@@ -390,8 +390,19 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     {
         ClearAll();
         cachedEffect = null;
-        DisposeCaptureTargets();
-        ResetMeshResources();
+        if (!Main.dedServ)
+        {
+            Main.QueueMainThreadAction(() =>
+            {
+                DisposeCaptureTargets();
+                ResetMeshResources();
+            });
+        }
+        else
+        {
+            DisposeCaptureTargets();
+            ResetMeshResources();
+        }
         maskPixels = null;
         maskWidth = maskHeight = 0;
     }

@@ -15,7 +15,7 @@ internal static class ScreenBreakMeshTuning
     internal const float FrontSpecularScale = 0.9f;
     internal const float FaceSpecularGain = 0.8f;
     internal static readonly Vector3 LightDirection = new(0.28f, -0.34f, -0.9f);
-    internal static readonly Vector3 CoreLightPosition = new(0f, 0f, 0.5f);
+    internal static readonly Vector3 CoreLightPosition = new(0f, 0f, 12.8f);
     internal static readonly Vector3 ObsidianTint = new(0.045f, 0.003f, 0.005f);
     internal static readonly Vector3 WallColor = new(3.65f, 0.044f, 0.066f);
     internal static readonly Vector3 BevelColor = new(3.85f, 2.15f, 2.4f);

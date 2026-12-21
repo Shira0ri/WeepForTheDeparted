@@ -35,11 +35,13 @@ public sealed partial class ScreenBreakFinisherSystem
 
     private static void PrepareShardFrame(GameTime time)
     {
+        offscreenReady = false;
         if (!HasAnyDrawable())
             return;
         if (shardGeometry is null || shardRenderer is null)
             LoadShardGeometry();
         BuildShardFrame();
+        offscreenReady = !aftermath && RenderPreparedShards();
     }
 
     private static void BuildShardFrame()
