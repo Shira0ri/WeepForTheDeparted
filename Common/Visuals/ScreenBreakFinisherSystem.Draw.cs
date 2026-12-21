@@ -229,12 +229,12 @@ public sealed partial class ScreenBreakFinisherSystem
         Vector2 size
     )
     {
-        string primaryName = "ScreenBreakSeamColor";
+        string primaryName = "ScreenBreakCavity";
         if (aftermath)
             primaryName = "ScreenBreakVortex";
         else if (progress >= ScreenBreakFinisherTuning.CrimsonStart)
             primaryName = "ScreenBreakImpactAtlas";
-        string secondaryName = aftermath ? "ScreenBreakSmoke" : "ScreenBreakCraterColor";
+        string secondaryName = aftermath ? "ScreenBreakSmoke" : "ScreenBreakCracks";
         Texture2D primary = ModContent
             .Request<Texture2D>($"WeepForTheDeparted/Assets/Textures/{primaryName}")
             .Value;
@@ -256,7 +256,7 @@ public sealed partial class ScreenBreakFinisherSystem
             device.Textures[1] = secondary;
             device.Textures[2] = DomainBreakMask;
             device.SamplerStates[1] = SamplerState.LinearClamp;
-            device.SamplerStates[2] = SamplerState.LinearClamp;
+            device.SamplerStates[2] = SamplerState.PointClamp;
             batch.Draw(primary, new Rectangle(0, 0, (int)size.X, (int)size.Y), Color.White);
         }
         finally

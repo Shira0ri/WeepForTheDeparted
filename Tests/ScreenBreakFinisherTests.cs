@@ -1,4 +1,6 @@
 using System;
+using System.IO;
+using ChrysosLib.Rendering;
 using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using WeepForTheDeparted.Common;
@@ -30,6 +32,9 @@ internal static class ScreenBreakFinisherTests
         CheckLifecycle(true);
         CheckTimeoutAndCancel();
         CheckHeldDomainSnapshot();
+        CheckV70MeshData();
+        CheckHotMixEnvelope();
+        CheckMeshResourceCleanup();
     }
 
     private static void CheckSnapshotQualityAndCoverage()
@@ -183,6 +188,67 @@ internal static class ScreenBreakFinisherTests
         ScreenBreakFinisherSystem.Cancel(0);
         Check(!ScreenBreakFinisherSystem.IsHoldingDomainFull(), "owner cancels hold");
         NihilityDomainSystem.DomainRevealOrigin = oldOrigin;
+    }
+
+    private static void CheckV70MeshData()
+    {
+        string path = Path.Combine(
+            AppContext.BaseDirectory,
+            "Assets",
+            "Data",
+            "ScreenBreakShards.bin"
+        );
+        var bytes = File.ReadAllBytes(path);
+        var geometry = ChrysosPrismShardGeometry.LoadFromBytes(bytes);
+        Check(geometry.ShardCount == ScreenBreakMeshTuning.ShardCount, "v70 shard count");
+        Check(geometry.IndexCount > 0, "v70 indexed mesh data");
+        var transforms = new ChrysosPrismTransform[geometry.ShardCount];
+        var lighting = new ChrysosPrismLightingParams(
+            Vector3.UnitZ,
+            Vector3.Zero,
+            Vector3.One,
+            Vector3.One,
+            Vector3.One,
+            Vector3.One,
+            Vector3.One,
+            Vector3.One,
+            1f,
+            1f,
+            1f,
+            1f,
+            1f,
+            ScreenBreakFinisherTuning.HdrEncodeScale
+        );
+        geometry.BuildLitVertices(transforms, lighting);
+    }
+
+    private static void CheckHotMixEnvelope()
+    {
+        float dark = ScreenBreakFinisherSystem.EvaluateHotMix(
+            ScreenBreakFinisherTuning.Snap2StartSec
+        );
+        float hot = ScreenBreakFinisherSystem.EvaluateHotMix(
+            ScreenBreakFinisherTuning.HotRiseEndSec
+        );
+        float crimson = ScreenBreakFinisherSystem.EvaluateHotMix(
+            ScreenBreakFinisherTuning.HotCoolEndSec
+        );
+        Check(dark >= 0f && dark < hot && hot <= 1f, "hot mix rises into white ignition");
+        Check(crimson >= 0f && crimson < hot, "hot mix cools back to crimson");
+        Check(
+            ScreenBreakFinisherTuning.Snap2StartSec < ScreenBreakFinisherTuning.HotRiseEndSec
+                && ScreenBreakFinisherTuning.HotRiseEndSec
+                    < ScreenBreakFinisherTuning.HotCoolStartSec
+                && ScreenBreakFinisherTuning.HotCoolStartSec
+                    < ScreenBreakFinisherTuning.HotCoolEndSec,
+            "v70 time mapping anchors"
+        );
+    }
+
+    private static void CheckMeshResourceCleanup()
+    {
+        ScreenBreakFinisherSystem.ResetMeshResources();
+        Check(!ScreenBreakFinisherSystem.HasMeshResources, "mesh resources reset");
     }
 
     private static void Check(bool condition, string message)

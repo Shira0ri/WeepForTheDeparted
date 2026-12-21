@@ -157,12 +157,6 @@ public sealed class WeepWorldRenderHub : ModSystem
             isActive: RainbladeFlowerSystem.HasAnyDrawable,
             weight: 1.5f
         );
-        ChrysosWorldRenderSystem.RegisterWorldPass(
-            ChrysosWorldRenderPass.AfterDust,
-            ScreenBreakFinisherSystem.DrawAfterDust,
-            isActive: ScreenBreakFinisherSystem.HasAnyDrawable,
-            weight: 2.0f
-        );
     }
 
     public override void Unload()
@@ -232,10 +226,6 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.UnregisterWorldPass(
             ChrysosWorldRenderPass.AfterDust,
             RainbladeFlowerSystem.DrawAfterDust
-        );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
-            ChrysosWorldRenderPass.AfterDust,
-            ScreenBreakFinisherSystem.DrawAfterDust
         );
     }
 

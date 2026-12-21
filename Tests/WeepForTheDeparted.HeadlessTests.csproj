@@ -9,6 +9,11 @@
     <Import Project="$(USERPROFILE)\Documents\My Games\Terraria\tModLoader\ModSources\tModLoader.targets" />
     <ItemGroup>
         <Compile Include="*.cs" />
+        <None
+            Include="../Assets/Data/ScreenBreakShards.bin"
+            Link="Assets/Data/ScreenBreakShards.bin"
+            CopyToOutputDirectory="PreserveNewest"
+        />
         <Compile
             Include="../*.cs;../Common/**/*.cs;../Content/**/*.cs"
             Link="Production/%(RecursiveDir)%(Filename)%(Extension)"

@@ -3,6 +3,7 @@ using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.Graphics.Effects;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.GlobalNPCs;
@@ -215,9 +216,11 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         float aspect = screenSize.X / screenSize.Y;
         delta.X *= aspect;
         Vector2 direction = new(line.Z, line.W);
+        float coverScale = MathF.Min(1f, (16f / 9f) / aspect);
         Vector2 uv = new(
-            Vector2.Dot(delta, direction) / aspect + ScreenBreakFinisherTuning.FocalFallback,
-            Vector2.Dot(delta, new Vector2(-direction.Y, direction.X))
+            Vector2.Dot(delta, direction) / aspect * coverScale
+                + ScreenBreakFinisherTuning.FocalFallback,
+            Vector2.Dot(delta, new Vector2(-direction.Y, direction.X)) * coverScale
                 + ScreenBreakFinisherTuning.FocalFallback
         );
         if (uv.X < 0f || uv.X >= 1f || uv.Y < 0f || uv.Y >= 1f)
@@ -365,14 +368,21 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
 
     public override void Load()
     {
-        if (!Main.dedServ)
-            Main.OnPostDraw += DrawAfterShards;
+        if (Main.dedServ)
+            return;
+        Main.OnPreDraw += PrepareShardFrame;
+        Main.OnPostDraw += DrawAfterShards;
+        On_FilterManager.EndCapture += EndCaptureScreenBreak;
     }
 
     public override void Unload()
     {
         if (!Main.dedServ)
+        {
+            Main.OnPreDraw -= PrepareShardFrame;
             Main.OnPostDraw -= DrawAfterShards;
+            On_FilterManager.EndCapture -= EndCaptureScreenBreak;
+        }
         ResetResources();
     }
 
@@ -380,6 +390,8 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     {
         ClearAll();
         cachedEffect = null;
+        DisposeCaptureTargets();
+        ResetMeshResources();
         maskPixels = null;
         maskWidth = maskHeight = 0;
     }

@@ -28,6 +28,17 @@ internal static class ScreenBreakFinisherTuning
     internal const float HoldBroadsideZ = 0.25f;
     internal const float TearStarThreshold = 0.35f;
     internal const float RefractionStrength = 1f;
+    internal const float Snap2StartSec = 12.562f;
+    internal const float Snap2EndSec = 13.700f;
+    internal const float HotRiseEndSec = 13.03f;
+    internal const float HotCoolStartSec = 13.30f;
+    internal const float HotCoolEndSec = 13.70f;
+    internal const float HdrEncodeScale = 6f;
+    internal const float BloomThreshold = 0.5f;
+    internal const float FilmicShoulderStart = 2.70f;
+    internal const float FilmicShoulderEnd = 4.2f;
+    internal const float FilmicShoulderGain = 0.85f;
+    internal const float MeltStartSec = 13.52f;
     internal const float CraterStart = 0.45f;
     internal const float CrimsonStart = 0.90f;
     internal const float WoodcutStart = 0.935f;

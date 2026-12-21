@@ -5,6 +5,7 @@
 |---|---|---|
 | Mod entry | `WeepForTheDepartedMod.cs` | `WeepForTheDepartedMod`; compatibility lifecycle and packet dispatch |
 | Balance & config | `Common/{WeepBalance,NaughtBalanceProfile,WeepLightConeTuning,WeepOctoboltTuning,CrimsonKnotVisualTuning,WeepAudioTuning,WeepCompatibility}.cs`, `Common/Configs/*.cs` | Balance, weapon presentation, audio and server config |
+| Screen-break mesh tuning | `Common/ScreenBreakMeshTuning.cs` | 3D shard presentation parameters |
 | Progression | `Common/Systems/NihilityProgression.cs` | Unlocks, scaled damage and bonus crit |
 | Items | `Content/Items/{Weapons/Naught,Accessories/AlongThePassingShore,Debug/NihilityDebugItem}.cs` | Weapon input dispatch, Signature Light Cone accessory and debug controls |
 | Player state | `Common/Players/{NaughtPlayer*,AcheronLightConePlayer,NihilityDebugPlayer,UltCameraSystem}.cs` | State, combat, Light Cone runtime, domain, input and lifecycle |
@@ -22,6 +23,7 @@
 | Cue router | `Common/Networking/WeepCueRouter*.cs`, `Common/{WeepSound,WeepAudioTuning}.cs` | Routed feedback, authored sound parameters and sound definitions |
 | World render hub | `Common/Visuals/WeepWorldRenderHub.cs` | Pass registration/cleanup, projectile buckets and knot drawing; replaces CrimsonKnotRenderHandle |
 | Render scopes | `Common/Visuals/{WeepRenderScope,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive/SpriteBatch state scopes, quads, lines and circles |
+| Screen-break finisher | `Common/Visuals/ScreenBreakFinisherSystem.{Capture,Mesh3D}.cs`, `Common/Visuals/WeepWorldRenderHub.cs` | Capture composition, 3D shard presentation and render lifecycle |
 | Domain/starfield | `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs` | Lifecycle and scenery; `DomainStarSystem.Lensing.cs` owns stateless halo-local star geometry |
 | Player/Naught water | [NaughtWaterReflectionSystem.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/Visuals/NaughtWaterReflectionSystem.cs) | Local-only capture, world-space waterline and rippled composition |
 | Afterimages/sheath | `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer}.cs` | Player trails and sheath layer |
