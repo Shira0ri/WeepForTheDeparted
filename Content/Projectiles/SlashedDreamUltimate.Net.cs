@@ -202,17 +202,23 @@ public partial class SlashedDreamUltimate
         UltOrigin = state.Origin;
         freezePosition = state.FreezePosition;
         LockedFacingDir = state.Facing;
-        Timer = state.Timer + elapsed;
+        var timing = UltimateChoreographyDriver.EvaluateReplicaTiming(
+            state.Timer,
+            state.SwingTimer,
+            state.SheathTimer,
+            state.Hitstop,
+            elapsed,
+            (state.Flags & 2) != 0
+        );
+        Timer = timing.Timer;
         SlashStage = state.Stage;
         isSwinging = state.Phase == 3;
         isSheathing = state.Phase == 4;
         swingType = state.SwingType;
         swingDuration = state.SwingDuration;
-        hitstopFrames = Math.Max(0, state.Hitstop - elapsed);
-        swingTimer = state.SwingTimer + Math.Max(0, elapsed - state.Hitstop);
-        sheathTimer =
-            state.SheathTimer
-            + ((state.Flags & 2) != 0 ? elapsed : Math.Max(0, elapsed - state.Hitstop));
+        hitstopFrames = timing.Hitstop;
+        swingTimer = timing.SwingTimer;
+        sheathTimer = timing.SheathTimer;
         remainingSlashingTime = state.SlashingRemaining;
         sheathClickDone = (state.Flags & 1) != 0;
         sheathDamageDone = (state.Flags & 2) != 0;

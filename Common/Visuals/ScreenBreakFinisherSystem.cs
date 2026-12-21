@@ -247,6 +247,8 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     internal static Vector2 FocalWorld => focalWorld;
     internal static float Progress => progress;
     internal static bool InAftermath => aftermath;
+    private static ScreenBreakEnvelope Envelope =>
+        new(progress, focalWorld, aftermath, fast, IsSoftenFlashesEnabled());
 
     private static bool CanPresent(int owner) =>
         !Main.dedServ

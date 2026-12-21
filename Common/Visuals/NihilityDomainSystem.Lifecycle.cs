@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Mono.Cecil.Cil;
@@ -31,7 +32,7 @@ public partial class NihilityDomainSystem : ModSystem
 
         try
         {
-            On_FilterManager.EndCapture += EndCaptureWithMaskCleanup;
+            ChrysosPostProcessSystem.Register(new NihilityPostFilterPass());
 
             SkyManager.Instance[BlackHoleSky.Name] = new BlackHoleSky();
             skyRegistered = true;
@@ -129,7 +130,7 @@ public partial class NihilityDomainSystem : ModSystem
             IL_ActiveSound.Update -= ScaleAmbientSound;
             domainFilter = null;
             skyRegistered = false;
-            On_FilterManager.EndCapture -= EndCaptureWithMaskCleanup;
+            ChrysosPostProcessSystem.Unregister(NihilityPostFilterPass.PassId);
         }
     }
 
@@ -157,44 +158,24 @@ public partial class NihilityDomainSystem : ModSystem
         }
     }
 
-    private static void EndCaptureWithMaskCleanup(
-        On_FilterManager.orig_EndCapture orig,
-        FilterManager self,
-        RenderTarget2D finalTexture,
-        RenderTarget2D screenTarget1,
-        RenderTarget2D screenTarget2,
-        Color clearColor
-    )
+    private sealed class NihilityPostFilterPass : IChrysosPostProcessPass
     {
-        try
-        {
-            Hook_FilterManager_EndCapture(
-                orig,
-                self,
-                finalTexture,
-                screenTarget1,
-                screenTarget2,
-                clearColor
-            );
-        }
-        finally
-        {
-            Main.graphics.GraphicsDevice.Textures[1] = null;
-            Main.graphics.GraphicsDevice.SamplerStates[1] = SamplerState.LinearClamp;
-        }
+        internal const string PassId = "WeepForTheDeparted.NihilityDomain.PostFilter";
+
+        public string Id => PassId;
+        public ChrysosPostProcessStage Stage => ChrysosPostProcessStage.AfterVanillaFilters;
+        public int Order => 100;
+
+        public bool HasWork() =>
+            !Main.gameMenu && (IsDomainActive || domainFilter?.IsActive() == true);
+
+        public void Execute(in ChrysosPostProcessContext context) => DrawUngradedNpcsAfterCapture();
+
+        public void OnFrameEnd() { }
     }
 
-    private static void Hook_FilterManager_EndCapture(
-        On_FilterManager.orig_EndCapture orig,
-        FilterManager self,
-        RenderTarget2D finalTexture,
-        RenderTarget2D screenTarget1,
-        RenderTarget2D screenTarget2,
-        Color clearColor
-    )
+    private static void DrawUngradedNpcsAfterCapture()
     {
-        orig(self, finalTexture, screenTarget1, screenTarget2, clearColor);
-
         // The legacy grade restores NPC colors after capture. The fallback grades NPCs with the world.
         if (
             WeepCompatibility.HasNotQuiteNitrate

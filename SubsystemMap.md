@@ -13,7 +13,7 @@
 | Octobolt controller | `Common/Players/OctoboltVolleyController{,.Plan,.Rewards,.Volley}.cs` | Player-owned volley state, planning, rewards and execution; replaces player Octobolt mechanics partials |
 | Knot/debuff state | `Common/GlobalNPCs/CrimsonKnotGlobalNPC*.cs` | `CrimsonKnotGlobalNpc`; debuff attribution, targeting and knot presentation |
 | Knot/debuff splits | `Common/GlobalNPCs/CrimsonKnotGlobalNPC.{Charms.Crucible,Debuffs.Queries,Targeting,Visuals.Knots}.cs`, `Common/GlobalNPCs/KnotVisual{Mode,Policy}.cs` | Crucible spread, query helpers, root targeting and presented-ult knot presentation |
-| Debuff systems | `Common/Systems/{CrimsonKnotSystem*,AttributedNpcDebuffSystem*,Debuff*}.cs` | Knot passes and attributed debuffs; `AttributedNpcDebuffSystem.Hooks.cs` owns hook adapters |
+| Debuff systems | `Common/Systems/{CrimsonKnotSystem*,AttributedNpcDebuffSystem*,Debuff*}.cs` | Knot passes, attributed debuff hook adapters and pure `DebuffRewardPolicy` decision seam |
 | Buff mirrors | `Content/Buffs/*.cs` | Player mirrors and NPC debuff definitions; NihilityDomainDebuff registers shared DR shred with defense fallback |
 | Time stop | `Common/Systems/NihilityTimeStopSystem.cs`, `Common/GlobalNPCs/NihilityTimeStopNPC.cs`, `Common/GlobalProjectiles/NihilityTimeStopProjectile.cs` | `NihilityTimeStopNpc` and projectile freeze adapters |
 | Fleeting Step | `Common/GlobalProjectiles/FleetingStep{Projectile,System*}.cs` | Projectile state and `FleetingStepSystem.Net.cs` replication |
@@ -21,10 +21,10 @@
 | Caster/domain splits | `Common/Networking/{CasterProjectile*,DomainNet*}.cs` | `CasterProjectile.Damage.cs` owns typed damage; `DomainNet.Update.cs` owns domain updates |
 | Finale domain eligibility | `Common/DomainEligibilityParams.cs`, `Common/Players/NaughtPlayer.DomainEligibility.cs` | Attack-owned domain eligibility for the sheathing snap and descendants |
 | Cue router | `Common/Networking/WeepCueRouter*.cs`, `Common/{WeepSound,WeepAudioTuning}.cs` | Routed feedback, authored sound parameters and sound definitions |
-| World render hub | `Common/Visuals/WeepWorldRenderHub.cs` | Pass registration/cleanup, projectile buckets and knot drawing; replaces CrimsonKnotRenderHandle |
+| World render hub | `Common/Visuals/{WeepWorldRenderHub,WeepProjectileBucketClassifier,CrimsonKnotDrawAdapter}.cs` | Pass registration/cleanup, pure bucket classification and knot draw adapter |
 | Render scopes | `Common/Visuals/{WeepRenderScope,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive/SpriteBatch state scopes, quads, lines and circles |
-| Screen-break finisher | `Common/Visuals/ScreenBreakFinisherSystem.{Capture,Mesh3D}.cs`, `Common/Visuals/WeepWorldRenderHub.cs` | Capture composition, 3D shard presentation and render lifecycle |
-| Domain/starfield | `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs` | Lifecycle and scenery; `DomainStarSystem.Lensing.cs` owns stateless halo-local star geometry |
+| Screen-break finisher | `Common/Visuals/ScreenBreak{Envelope,FinisherSystem*}.cs`, `Common/Visuals/WeepWorldRenderHub.cs` | Shared phase envelope, capture composition, 3D shard presentation and render lifecycle |
+| Domain/starfield | `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs` | Lifecycle (`ChrysosPostProcessSystem` AfterVanillaFilters pass) and scenery; `DomainStarSystem.Lensing.cs` owns halo-local star geometry |
 | Player/Naught water | [NaughtWaterReflectionSystem.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/Visuals/NaughtWaterReflectionSystem.cs) | Local-only capture, world-space waterline and rippled composition |
 | Afterimages/sheath | `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer}.cs` | Player trails and sheath layer |
 | Slash rendering | `Common/Visuals/{NaughtSlashArcRenderer*,NaughtSlashRenderSystem}.cs` | Arc geometry, pass routing and `NaughtSlashArcRenderer.Presets.cs` profiles |
@@ -40,7 +40,7 @@
 | Combo splits | `Content/Projectiles/Naught*` | Swing events/sure-hit, rail hitbox geometry, local debug overlay, clone and collector splits |
 | Cross-Rift | `Content/Projectiles/OctoboltCrossRift*.cs` | Rift lifecycle, shard spawning, rendering and replication |
 | Cross-Rift splits | `Content/Projectiles/OctoboltCrossRift.{Ambient,Combat,Lightning,ShardMotion}.cs` | Ambient effects, hits, lightning and shard integration |
-| Ultimate choreography | `Content/Projectiles/SlashedDreamUltimate*.cs` | Authority, state machine, poses, hit transport and finale |
+| Ultimate choreography | `Content/Projectiles/{SlashedDreamUltimate*,UltimateChoreographyDriver,Ultimate*Output,UltimateReplicaTiming}.cs` | Authority, admission/unsheath/replica seams, state machine, poses and finale |
 | Ultimate phase splits | `Content/Projectiles/SlashedDreamUltimate.{Rainblade1Phases,Rainblade2Phases,Rainblade3Phases,StygianResurgePhases}.cs` | Extracted rainblade and resurge phase orchestration |
 | Ultimate support splits | `Content/Projectiles/SlashedDreamUltimate.{Camera,RainbladeHits,Resurge,Siphon,Stance}.cs` | Camera, shared hit processing, resurge combat, siphon and stance |
 | Charm projectiles | `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs` | Charm attacks; `Charms/VoidFissure.Targets.cs` isolates target collection |

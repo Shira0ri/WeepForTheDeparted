@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Utilities;
@@ -51,8 +51,15 @@ public static partial class HeadlessTests
         );
         Run(nameof(WeepCueRouter.RunAuthoredCueTests), WeepCueRouter.RunAuthoredCueTests);
         Run(nameof(RainbladeFlowerTests.Run), RainbladeFlowerTests.Run);
+        RunCombatAndVisualSuites();
+    }
+
+    private static void RunCombatAndVisualSuites()
+    {
         Run(nameof(ScreenBreakFinisherTests.Run), ScreenBreakFinisherTests.Run);
+        Run(nameof(UltimateChoreographyTests.Run), UltimateChoreographyTests.Run);
         Run(nameof(KnotVisualPolicyTests.Run), KnotVisualPolicyTests.Run);
+        Run(nameof(DebuffRewardPolicyTests.Run), DebuffRewardPolicyTests.Run);
         Run(nameof(NihilityAfterimageRenderer.RunRimTests), NihilityAfterimageRenderer.RunRimTests);
         Run(
             nameof(CasterProjectile.RunCasterContractTests),

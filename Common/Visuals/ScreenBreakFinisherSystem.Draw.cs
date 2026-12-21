@@ -58,7 +58,7 @@ public sealed partial class ScreenBreakFinisherSystem
         if (size.X <= 0f || size.Y <= 0f)
             return;
         Vector2 focus = ClampFocal(
-            focalWorld,
+            Envelope.FocalWorld,
             Main.screenPosition,
             size,
             Main.GameViewMatrix.TransformationMatrix
@@ -78,8 +78,7 @@ public sealed partial class ScreenBreakFinisherSystem
             {
                 DrawAfterDust(Main.spriteBatch, Main.graphics.GraphicsDevice);
                 if (
-                    progress >= ScreenBreakFinisherTuning.CraterStart
-                    && progress < ScreenBreakFinisherTuning.CrimsonStart
+                    Envelope.ShowCrater
                     && (
                         Main.netMode != NetmodeID.MultiplayerClient
                         || AudienceContainsScreen(new Vector2(Main.screenWidth, Main.screenHeight))
@@ -98,7 +97,7 @@ public sealed partial class ScreenBreakFinisherSystem
         if (effect == null || size.X <= 0f || size.Y <= 0f)
             return;
         Vector2 focus = ClampFocal(
-            focalWorld,
+            Envelope.FocalWorld,
             Main.screenPosition,
             size,
             Main.GameViewMatrix.TransformationMatrix
@@ -414,9 +413,13 @@ public sealed partial class ScreenBreakFinisherSystem
             );
     }
 
-    private static bool CopyGrabFallback(GraphicsDevice device, RenderTarget2D? finalTexture)
+    private static bool CopyGrabFallback(
+        GraphicsDevice device,
+        RenderTarget2D? finalTexture,
+        bool originalPopulated
+    )
     {
-        CopyToTarget(device, origRt!, finalTexture);
+        CopyToTarget(device, originalPopulated ? origRt! : grabRt!, finalTexture);
         device.SetRenderTarget(finalTexture);
         return false;
     }

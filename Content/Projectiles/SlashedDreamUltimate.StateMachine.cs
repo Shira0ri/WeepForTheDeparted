@@ -41,20 +41,27 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void ProcessUnsheathMilestones(NaughtPlayer naughtPlayer)
     {
+        var output = UltimateChoreographyDriver.EvaluateUnsheath(
+            Timer,
+            UnsheathCueTick,
+            UnsheathWaveTick,
+            UnsheathDuration
+        );
+
         // Act 0: Stance Preparation (Frame 1)
-        if (Timer == 1)
+        if (output.Begin)
         {
             BeginUnsheathMilestone(naughtPlayer);
         }
 
         // Unsheath sound cue
-        if (Timer == UnsheathCueTick)
+        if (output.PlayDrawCue)
         {
             Cue(5);
         }
 
         // Unsheath blade draw begins
-        if (Timer == UnsheathWaveTick)
+        if (output.StartWave)
         {
             if (WeepNet.Authority && naughtPlayer != null)
                 DomainNet.SetWave(
@@ -68,7 +75,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
 
         // At frame 240: blade fully drawn, enter Ready Zanshin stance
-        if (Timer == UnsheathDuration)
+        if (output.Complete)
         {
             Cue(6);
             if (
@@ -143,19 +150,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void UpdateSlashingWindow(NaughtPlayer naughtPlayer)
     {
-        remainingSlashingTime--;
-
         bool isHolding = naughtPlayer.UltimateHeld;
         bool justPressed = naughtPlayer.ConsumeUltimatePress();
-
-        if (isHolding)
-        {
-            holdTimer++;
-        }
-        else
-        {
-            holdTimer = 0;
-        }
 
         // BladesongRain scales Stages 0-2 by 0.65f; melee attack speed and ult speedup scale all 4 slash holds
         bool bladesongFast = naughtPlayer != null && naughtPlayer.HasBladesongRain;
@@ -187,21 +183,27 @@ public partial class SlashedDreamUltimate : WeepProjectile
             minTicks: resurgeHoldMin
         );
 
-        bool autoAdvance =
-            (SlashStage == 0 && holdTimer >= stage1Hold)
-            || (SlashStage == 1 && holdTimer >= stage2Hold)
-            || (SlashStage == 2 && holdTimer >= stage3Hold)
-            || (SlashStage == 3 && holdTimer >= resurgeHold);
-
-        bool timedOut = remainingSlashingTime <= 0;
-
-        if (
-            ((justPressed && slashCooldown <= 0 && !hasPendingStrike) || autoAdvance || timedOut)
-            && !hasPendingStrike
-        )
+        int threshold = SlashStage switch
         {
+            0 => stage1Hold,
+            1 => stage2Hold,
+            2 => stage3Hold,
+            _ => resurgeHold,
+        };
+        UltimatePhaseFrameOutput output = UltimateChoreographyDriver.EvaluateAdmission(
+            remainingSlashingTime,
+            holdTimer,
+            SlashStage,
+            threshold,
+            slashCooldown,
+            isHolding,
+            justPressed,
+            hasPendingStrike
+        );
+        remainingSlashingTime = output.RemainingSlashingTime;
+        holdTimer = output.HoldTimer;
+        if (output.AdvanceSlash)
             AdvanceSlash();
-        }
     }
 
     private bool AdvanceHitstop(NaughtPlayer naughtPlayer)

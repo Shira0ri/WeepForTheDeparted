@@ -193,6 +193,17 @@ public partial class NaughtPlayer : ModPlayer
             );
     }
 
+    internal bool CanAwardDebuffDream(NaughtPlayer inflictor, int debuffType, ulong applicationTick)
+    {
+        if (ChrysosDebug.NoPassiveCooldowns)
+            return true;
+        bool isSelf = ReferenceEquals(inflictor, this);
+        ulong globalReadyAt = isSelf ? selfDebuffGlobalReadyAt : alliedDebuffGlobalReadyAt;
+        Dictionary<int, ulong> pool = isSelf ? selfDebuffCooldowns : alliedDebuffCooldowns;
+        return applicationTick >= globalReadyAt
+            && (!pool.TryGetValue(debuffType, out ulong readyAt) || applicationTick >= readyAt);
+    }
+
     internal bool TryAwardDebuffDream(NaughtPlayer inflictor, int debuffType, ulong applicationTick)
     {
         bool isSelf = ReferenceEquals(inflictor, this);
@@ -209,13 +220,8 @@ public partial class NaughtPlayer : ModPlayer
             : defaultCooldown;
         Dictionary<int, ulong> pool = isSelf ? selfDebuffCooldowns : alliedDebuffCooldowns;
 
-        if (!ChrysosDebug.NoPassiveCooldowns)
-        {
-            if (applicationTick < globalReadyAt)
-                return false;
-            if (pool.TryGetValue(debuffType, out ulong readyAt) && applicationTick < readyAt)
-                return false;
-        }
+        if (!CanAwardDebuffDream(inflictor, debuffType, applicationTick))
+            return false;
 
         int effectiveGlobalCooldown = ChrysosDebug.PassiveCooldown(globalCooldown);
         globalReadyAt =

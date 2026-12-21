@@ -25,6 +25,7 @@ internal static class ScreenBreakFinisherTests
         Check(!ScreenBreakFinisherSystem.IsSoftenFlashesEnabled(), "headless softening default");
         config.SoftenScreenBreakFlashes = true;
         Check(ScreenBreakFinisherSystem.SoftenFlashes(config), "softening enabled");
+        CheckPresentationEnvelope();
         CheckSnapshotQualityAndCoverage();
         CheckFocal();
         CheckFractureSettings();
@@ -38,6 +39,23 @@ internal static class ScreenBreakFinisherTests
         CheckMeshResourceCleanup();
         CheckOffscreenReset();
         CheckShardClipTransform();
+    }
+
+    private static void CheckPresentationEnvelope()
+    {
+        var initial = new ScreenBreakEnvelope(0f, new Vector2(3f, 4f), false, true, true);
+        Check(initial.UseGrabPass && !initial.ShowCrater, "initial grab pass");
+        var crater = initial with { Progress = ScreenBreakFinisherTuning.CraterStart };
+        Check(crater.UseGrabPass && crater.ShowCrater, "crater boundary");
+        var crimson = initial with { Progress = ScreenBreakFinisherTuning.CrimsonStart };
+        Check(!crimson.UseGrabPass && !crimson.ShowCrater, "crimson boundary");
+        var aftermath = crater with { Aftermath = true };
+        Check(!aftermath.UseGrabPass && !aftermath.ShowCrater, "aftermath phase");
+        Check(
+            initial.FocalWorld == new Vector2(3f, 4f) && initial.Fast && initial.SoftenFlashes,
+            "presentation flags"
+        );
+        Check(initial.Progress == 0f && !initial.Aftermath, "envelope is unchanged by copies");
     }
 
     private static void CheckSnapshotQualityAndCoverage()

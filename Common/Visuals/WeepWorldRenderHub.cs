@@ -1,12 +1,12 @@
 using System.Collections.Generic;
 using ChrysosLib.Rendering;
-using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals.Dismember;
 using WeepForTheDeparted.Content.Projectiles;
+using WeepProjectileBucket = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileBucket;
+using WeepProjectileSnapshot = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileSnapshot;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -146,7 +146,7 @@ public sealed class WeepWorldRenderHub : ModSystem
 
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforeInfernoRings,
-            DrawCrimsonKnots,
+            CrimsonKnotDrawAdapter.Draw,
             isActive: static () => !Main.gameMenu && !Main.dedServ,
             weight: 2.0f
         );
@@ -221,7 +221,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         );
         ChrysosWorldRenderSystem.UnregisterWorldPass(
             ChrysosWorldRenderPass.BeforeInfernoRings,
-            DrawCrimsonKnots
+            CrimsonKnotDrawAdapter.Draw
         );
         ChrysosWorldRenderSystem.UnregisterWorldPass(
             ChrysosWorldRenderPass.AfterDust,
@@ -284,81 +284,82 @@ public sealed class WeepWorldRenderHub : ModSystem
         if (Main.gameMenu)
             return;
 
-        int riftType = ModContent.ProjectileType<OctoboltCrossRift>();
-        int cycleSlashType = ModContent.ProjectileType<NaughtCycleSlash>();
-        int swingType = ModContent.ProjectileType<NaughtHeldSwing>();
-        int visualType = ModContent.ProjectileType<NaughtSlashVisual>();
-        int ultType = ModContent.ProjectileType<SlashedDreamUltimate>();
-
         for (int i = 0; i < Main.maxProjectiles; i++)
-        {
-            Projectile p = Main.projectile[i];
-            if (!p.active)
-                continue;
+            AddProjectile(Main.projectile[i]);
+    }
 
-            int type = p.type;
-            if (type == riftType && p.ModProjectile is OctoboltCrossRift rift)
-            {
-                ActiveRiftsScratch.Add(rift);
-            }
-            else if (type == cycleSlashType && p.ModProjectile is NaughtCycleSlash cycleSlash)
-            {
-                ActiveCycleSlashesScratch.Add(cycleSlash);
-            }
-            else if (
-                type == swingType
-                && p.ModProjectile is NaughtHeldSwing swing
-                && swing.Owner != null
-                && swing.Owner.active
-                && DomainNet.CanPresent(swing.Owner)
-            )
-            {
-                ActiveSwingsScratch.Add(swing);
-            }
-            else if (
-                type == visualType
-                && p.ModProjectile is NaughtSlashVisual visual
-                && (visual.Owner == null || DomainNet.CanPresent(visual.Owner))
-            )
-            {
-                ActiveMirrorsScratch.Add(visual);
-            }
-            else if (
-                type == ultType
-                && p.ModProjectile is SlashedDreamUltimate ult
-                && ult.Owner != null
-                && DomainNet.CanPresent(ult.Owner)
-                && ult.Owner.active
-                && !ult.Owner.dead
-                && !ult.Owner.ghost
-            )
-            {
-                ActiveUltsScratch.Add(ult);
-            }
+    private static void AddProjectile(Projectile projectile)
+    {
+        if (!projectile.active)
+            return;
+
+        var kind = GetProjectileKind(projectile);
+        if (kind == WeepProjectileBucket.None)
+            return;
+
+        Player? owner = projectile.ModProjectile switch
+        {
+            NaughtHeldSwing swing => swing.Owner,
+            NaughtSlashVisual visual => visual.Owner,
+            SlashedDreamUltimate ult => ult.Owner,
+            _ => null,
+        };
+        var snapshot = new WeepProjectileSnapshot(
+            kind,
+            projectile.active,
+            owner != null,
+            owner?.active ?? false,
+            owner?.dead ?? false,
+            owner?.ghost ?? false,
+            owner == null || DomainNet.CanPresent(owner)
+        );
+        switch (WeepProjectileBucketClassifier.Classify(snapshot))
+        {
+            case WeepProjectileBucket.Rift:
+                ActiveRiftsScratch.Add((OctoboltCrossRift)projectile.ModProjectile);
+                break;
+            case WeepProjectileBucket.CycleSlash:
+                ActiveCycleSlashesScratch.Add((NaughtCycleSlash)projectile.ModProjectile);
+                break;
+            case WeepProjectileBucket.Swing:
+                ActiveSwingsScratch.Add((NaughtHeldSwing)projectile.ModProjectile);
+                break;
+            case WeepProjectileBucket.Mirror:
+                ActiveMirrorsScratch.Add((NaughtSlashVisual)projectile.ModProjectile);
+                break;
+            case WeepProjectileBucket.Ultimate:
+                ActiveUltsScratch.Add((SlashedDreamUltimate)projectile.ModProjectile);
+                break;
         }
     }
 
-    private static void DrawCrimsonKnots(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)
+    private static WeepProjectileBucket GetProjectileKind(Projectile p)
     {
-        if (Main.gameMenu || Main.dedServ)
-            return;
-
-        spriteBatch.Begin(
-            SpriteSortMode.Deferred,
-            BlendState.AlphaBlend,
-            Main.DefaultSamplerState,
-            DepthStencilState.None,
-            Main.Rasterizer,
-            null,
-            Main.GameViewMatrix.TransformationMatrix
-        );
-        try
-        {
-            CrimsonKnotGlobalNpc.DrawAllKnots(spriteBatch, Main.screenPosition);
-        }
-        finally
-        {
-            spriteBatch.End();
-        }
+        if (
+            p.type == ModContent.ProjectileType<OctoboltCrossRift>()
+            && p.ModProjectile is OctoboltCrossRift
+        )
+            return WeepProjectileBucket.Rift;
+        if (
+            p.type == ModContent.ProjectileType<NaughtCycleSlash>()
+            && p.ModProjectile is NaughtCycleSlash
+        )
+            return WeepProjectileBucket.CycleSlash;
+        if (
+            p.type == ModContent.ProjectileType<NaughtHeldSwing>()
+            && p.ModProjectile is NaughtHeldSwing
+        )
+            return WeepProjectileBucket.Swing;
+        if (
+            p.type == ModContent.ProjectileType<NaughtSlashVisual>()
+            && p.ModProjectile is NaughtSlashVisual
+        )
+            return WeepProjectileBucket.Mirror;
+        if (
+            p.type == ModContent.ProjectileType<SlashedDreamUltimate>()
+            && p.ModProjectile is SlashedDreamUltimate
+        )
+            return WeepProjectileBucket.Ultimate;
+        return WeepProjectileBucket.None;
     }
 }

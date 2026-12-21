@@ -59,51 +59,90 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             )
         )
             return false;
-
-        NaughtPlayer inflictorData = inflictor.GetModPlayer<NaughtPlayer>();
-        if (before == 0)
-            targetData.debuffOwners[debuffType] = (inflictorData, inflictorData.DebuffSession);
-
-        bool isCompetingShortRefresh = IsCompetingShortRefresh(
-            targetData,
-            debuffType,
-            inflictorData,
-            before,
-            after
-        );
+        NaughtPlayer data = inflictor.GetModPlayer<NaughtPlayer>();
         ulong now = applicationTick ?? CrimsonKnotSystem.DebuffTick;
-        if (IsSourceRewardCapped(inflictorData, source, barrageId, now))
-            return false;
-
+        int previousOwner = GetCurrentOwner(targetData, debuffType);
         NPC anchor = ResolveKnotAnchor(target) ?? target;
-        if (!anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData))
-            return false;
-
-        bool awarded = TryAwardDebuffReceivers(
-            inflictor,
-            inflictorData,
-            target,
-            anchor,
-            debuffType,
-            source != DebuffRewardSource.Normal,
-            isCompetingShortRefresh,
-            now
+        bool hasAnchor = anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData);
+        var fact = new DebuffApplicationFact(
+            true,
+            inflictor.whoAmI,
+            before,
+            after,
+            previousOwner,
+            source,
+            barrageId,
+            now,
+            data.MirageWeftDebuffReadyAt,
+            data.LastRewardedThunderBarrage,
+            NaughtPlayer.SelfDebuffCooldownTicks,
+            Main.netMode == NetmodeID.Server
         );
-        if (!awarded)
+        DebuffRecipientFact[] candidates = hasAnchor
+            ? GetRecipients(data, target, anchor, debuffType, now)
+            : Array.Empty<DebuffRecipientFact>();
+        DebuffRewardDecision decision = DebuffRewardPolicy.Decide(fact, candidates);
+        if (before == 0 || (decision.Accepted && decision.NewOwner == inflictor.whoAmI))
+            targetData.debuffOwners[debuffType] = (data, data.DebuffSession);
+        if (!decision.Accepted)
             return false;
-
-        if (!isCompetingShortRefresh)
-            targetData.debuffOwners[debuffType] = (inflictorData, inflictorData.DebuffSession);
-        if (source == DebuffRewardSource.MirageWeft)
-            inflictorData.MirageWeftDebuffReadyAt =
-                now + (uint)NaughtPlayer.SelfDebuffCooldownTicks;
-        else if (source == DebuffRewardSource.ThunderCore)
-            inflictorData.LastRewardedThunderBarrage = barrageId;
-
-        anchorData.SetContributor(inflictorData);
-        anchorData.AddCrimsonKnot(1, target.Center, inflictorData.Player.whoAmI);
-        anchor.netUpdate = Main.netMode == NetmodeID.Server || anchor.netUpdate;
+        foreach (int id in decision.Receivers)
+        {
+            NaughtPlayer receiver = Main.player[id].GetModPlayer<NaughtPlayer>();
+            if (receiver.TryAwardDebuffDream(data, debuffType, now))
+                WeepNet.SendDebuff(receiver, anchor, debuffType, 1);
+        }
+        data.MirageWeftDebuffReadyAt = decision.MirageReadyAt;
+        data.LastRewardedThunderBarrage = decision.LastThunderBarrage;
+        anchorData.SetContributor(data);
+        anchorData.AddCrimsonKnot(decision.KnotDelta, target.Center, inflictor.whoAmI);
+        anchor.netUpdate = decision.Sync || anchor.netUpdate;
         return true;
+    }
+
+    private static int GetCurrentOwner(CrimsonKnotGlobalNpc targetData, int debuffType)
+    {
+        if (!targetData.debuffOwners.TryGetValue(debuffType, out var previous))
+            return -1;
+        Player player = previous.Source.Player;
+        return
+            previous.Session == previous.Source.DebuffSession
+            && player.active
+            && (uint)player.whoAmI < Main.maxPlayers
+            && ReferenceEquals(Main.player[player.whoAmI], player)
+            ? player.whoAmI
+            : -1;
+    }
+
+    private static DebuffRecipientFact[] GetRecipients(
+        NaughtPlayer source,
+        NPC target,
+        NPC anchor,
+        int debuffType,
+        ulong now
+    )
+    {
+        var candidates = new List<DebuffRecipientFact>(Main.maxPlayers);
+        const float rangeSquared = 1800f * 1800f;
+        for (int i = 0; i < Main.maxPlayers; i++)
+        {
+            Player receiver = Main.player[i];
+            if (receiver is not { active: true, dead: false, ghost: false })
+                continue;
+            NaughtPlayer recipient = receiver.GetModPlayer<NaughtPlayer>();
+            candidates.Add(
+                new DebuffRecipientFact(
+                    i,
+                    recipient.IsNaughtActive
+                        && recipient.CanAwardDebuffDream(source, debuffType, now),
+                    receiver.hostile,
+                    receiver.team,
+                    Vector2.DistanceSquared(receiver.Center, target.Center) <= rangeSquared
+                        || Vector2.DistanceSquared(receiver.Center, anchor.Center) <= rangeSquared
+                )
+            );
+        }
+        return candidates.ToArray();
     }
 
     private static bool CanProcessDebuffReward(
@@ -127,115 +166,5 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             && before >= 0
             && after > before
             && target.TryGetGlobalNPC(out targetData);
-    }
-
-    private static bool IsCompetingShortRefresh(
-        CrimsonKnotGlobalNpc targetData,
-        int debuffType,
-        NaughtPlayer inflictorData,
-        int before,
-        int after
-    ) =>
-        targetData.debuffOwners.TryGetValue(debuffType, out var previous)
-        && previous.Source != inflictorData
-        && previous.Session == previous.Source.DebuffSession
-        && previous.Source.Player.active
-        && (uint)previous.Source.Player.whoAmI < Main.maxPlayers
-        && ReferenceEquals(Main.player[previous.Source.Player.whoAmI], previous.Source.Player)
-        && after - before <= 60;
-
-    private static bool IsSourceRewardCapped(
-        NaughtPlayer inflictorData,
-        DebuffRewardSource source,
-        int barrageId,
-        ulong now
-    ) =>
-        (source == DebuffRewardSource.MirageWeft && now < inflictorData.MirageWeftDebuffReadyAt)
-        || (
-            source == DebuffRewardSource.ThunderCore
-            && barrageId <= inflictorData.LastRewardedThunderBarrage
-        );
-
-    private static bool TryAwardDebuffReceivers(
-        Player inflictor,
-        NaughtPlayer inflictorData,
-        NPC target,
-        NPC anchor,
-        int debuffType,
-        bool charmCapped,
-        bool isCompetingShortRefresh,
-        ulong now
-    )
-    {
-        bool awarded = false;
-        if (charmCapped)
-            awarded = TryRewardReceiver(
-                inflictor,
-                inflictorData,
-                target,
-                anchor,
-                debuffType,
-                isCompetingShortRefresh,
-                now
-            );
-
-        for (int i = 0; i < Main.maxPlayers && (!charmCapped || !awarded); i++)
-        {
-            if (charmCapped && i == inflictor.whoAmI)
-                continue;
-            awarded |= TryRewardReceiver(
-                Main.player[i],
-                inflictorData,
-                target,
-                anchor,
-                debuffType,
-                isCompetingShortRefresh,
-                now
-            );
-        }
-
-        return awarded;
-    }
-
-    private static bool TryRewardReceiver(
-        Player receiver,
-        NaughtPlayer source,
-        NPC target,
-        NPC anchor,
-        int debuffType,
-        bool isCompetingShortRefresh,
-        ulong applicationTick
-    )
-    {
-        if (receiver is not { active: true, dead: false, ghost: false })
-            return false;
-
-        Player inflictor = source.Player;
-        if (isCompetingShortRefresh && receiver != inflictor)
-            return false;
-        if (
-            receiver != inflictor
-            && receiver.hostile
-            && inflictor.hostile
-            && (receiver.team == 0 || receiver.team != inflictor.team)
-        )
-            return false;
-
-        const float rangeSquared = 1800f * 1800f;
-        if (
-            Vector2.DistanceSquared(receiver.Center, target.Center) > rangeSquared
-            && Vector2.DistanceSquared(receiver.Center, anchor.Center) > rangeSquared
-        )
-            return false;
-
-        NaughtPlayer recipient = receiver.GetModPlayer<NaughtPlayer>();
-        if (
-            !recipient.IsNaughtActive
-            || !recipient.TryAwardDebuffDream(source, debuffType, applicationTick)
-        )
-            return false;
-
-        WeepNet.SendDebuff(recipient, anchor, debuffType, 1);
-        return true;
     }
 }

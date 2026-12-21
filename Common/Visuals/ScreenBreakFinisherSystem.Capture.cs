@@ -83,7 +83,7 @@ public sealed partial class ScreenBreakFinisherSystem
         bool origInvoked = false;
         try
         {
-            if (aftermath || progress >= ScreenBreakFinisherTuning.CrimsonStart)
+            if (!Envelope.UseGrabPass)
             {
                 origInvoked = true;
                 orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
@@ -151,10 +151,19 @@ public sealed partial class ScreenBreakFinisherSystem
             return false;
         origInvoked = true;
         orig(self, grabRt!, screenTarget1, screenTarget2, clearColor);
+        bool originalPopulated = false;
         try
         {
             SetCaptureParameters(effect, new Vector2(width, height));
-            if (RunGrabPasses(effect, finalTexture, device, preparedOffscreen))
+            if (
+                RunGrabPasses(
+                    effect,
+                    finalTexture,
+                    device,
+                    preparedOffscreen,
+                    ref originalPopulated
+                )
+            )
                 return true;
         }
         catch (Exception exception)
@@ -164,20 +173,22 @@ public sealed partial class ScreenBreakFinisherSystem
                         or ArgumentException
             )
         {
-            return CopyGrabFallback(device, finalTexture);
+            return CopyGrabFallback(device, finalTexture, originalPopulated);
         }
-        return CopyGrabFallback(device, finalTexture);
+        return CopyGrabFallback(device, finalTexture, originalPopulated);
     }
 
     private static bool RunGrabPasses(
         Effect effect,
         RenderTarget2D? finalTexture,
         GraphicsDevice device,
-        bool preparedOffscreen
+        bool preparedOffscreen,
+        ref bool originalPopulated
     )
     {
         Texture2D cavity = LoadTexture("ScreenBreakCavity");
         CopyToTarget(device, grabRt!, origRt!);
+        originalPopulated = true;
         if (!RunRefractPass(effect, device) || !RunBasePass(effect, device, cavity))
             return false;
         RenderTarget2D current = grabRt!;
@@ -444,8 +455,9 @@ public sealed partial class ScreenBreakFinisherSystem
         splitLineParameter?.SetValue(splitLine);
         screenParameter?.SetValue(size);
         hdrScaleParameter?.SetValue(ScreenBreakFinisherTuning.HdrEncodeScale);
-        progressParameter?.SetValue(progress);
-        craterStartParameter?.SetValue(ScreenBreakFinisherTuning.CraterStart);
+        ScreenBreakEnvelope envelope = Envelope;
+        progressParameter?.SetValue(envelope.Progress);
+        craterStartParameter?.SetValue(ScreenBreakEnvelope.CraterStart);
         float seconds = GetSnapSeconds(progress);
         timeParameter?.SetValue(seconds);
         meltParameter?.SetValue(
@@ -460,7 +472,7 @@ public sealed partial class ScreenBreakFinisherSystem
         tensionParameter?.SetValue(EvaluateBreath(seconds));
         phase6Parameter?.SetValue(MathHelper.Clamp((progress - 0.82f) / 0.08f, 0f, 1f));
         snapAdvanceParameter?.SetValue(MathHelper.Clamp(progress * 2f, 0f, 1f));
-        softenParameter?.SetValue(IsSoftenFlashesEnabled() ? 1f : 0f);
+        softenParameter?.SetValue(envelope.SoftenFlashes ? 1f : 0f);
         audienceParameter?.SetValue(Main.netMode == NetmodeID.MultiplayerClient ? 1f : 0f);
         audienceCenterParameter?.SetValue(center);
         audienceRadiusParameter?.SetValue(radius);
