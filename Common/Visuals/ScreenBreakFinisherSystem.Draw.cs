@@ -81,6 +81,10 @@ public sealed partial class ScreenBreakFinisherSystem
                 if (
                     progress >= ScreenBreakFinisherTuning.CraterStart
                     && progress < ScreenBreakFinisherTuning.CrimsonStart
+                    && (
+                        Main.netMode != NetmodeID.MultiplayerClient
+                        || AudienceContainsScreen(new Vector2(Main.screenWidth, Main.screenHeight))
+                    )
                 )
                     shardRenderer?.DrawDirect(
                         ScreenBreakFinisherTuning.HdrEncodeScale,
@@ -198,6 +202,7 @@ public sealed partial class ScreenBreakFinisherSystem
         if (ReferenceEquals(cachedEffect, effect))
             return;
         cachedEffect = effect;
+        CacheCaptureParameters(effect);
         focalParameter = effect.Parameters["uFocal"];
         screenParameter = effect.Parameters["uScreenSize"];
         phaseParameter = effect.Parameters["uPhase"];
@@ -396,7 +401,13 @@ public sealed partial class ScreenBreakFinisherSystem
     {
         device.SetRenderTarget(finalTexture);
         DrawAfterDust(Main.spriteBatch, device);
-        if (progress >= ScreenBreakFinisherTuning.CraterStart)
+        if (
+            progress >= ScreenBreakFinisherTuning.CraterStart
+            && (
+                Main.netMode != NetmodeID.MultiplayerClient
+                || AudienceContainsScreen(new Vector2(Main.screenWidth, Main.screenHeight))
+            )
+        )
             shardRenderer?.DrawDirect(
                 ScreenBreakFinisherTuning.HdrEncodeScale,
                 CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight))
@@ -405,7 +416,7 @@ public sealed partial class ScreenBreakFinisherSystem
 
     private static bool CopyGrabFallback(GraphicsDevice device, RenderTarget2D? finalTexture)
     {
-        CopyToTarget(device, grabRt!, finalTexture);
+        CopyToTarget(device, origRt!, finalTexture);
         device.SetRenderTarget(finalTexture);
         return false;
     }
@@ -415,6 +426,13 @@ public sealed partial class ScreenBreakFinisherSystem
         if (size.X <= 0f || size.Y <= 0f)
             return Matrix.Identity;
         var (line, _) = GetDomainSplit(size);
+        return CreateShardClipTransform(size, line);
+    }
+
+    internal static Matrix CreateShardClipTransform(Vector2 size, Vector4 line)
+    {
+        if (size.X <= 0f || size.Y <= 0f)
+            return Matrix.Identity;
         float aspect = size.X / size.Y;
         float coverScale = MathF.Min(1f, (16f / 9f) / MathF.Max(aspect, 0.001f));
         float inverseCover = 1f / MathF.Max(coverScale, 0.001f);

@@ -21,15 +21,16 @@ public sealed partial class ScreenBreakFinisherSystem
             return;
         if (shardGeometry is null)
         {
-            shardGeometry = ChrysosPrismShardGeometry.LoadFromBytes(
-                ModContent
-                    .GetInstance<ScreenBreakFinisherSystem>()
-                    .Mod.GetFileBytes("Assets/Data/ScreenBreakShards.bin")
+            SetShardGeometry(
+                ChrysosPrismShardGeometry.LoadFromBytes(
+                    ModContent
+                        .GetInstance<ScreenBreakFinisherSystem>()
+                        .Mod.GetFileBytes("Assets/Data/ScreenBreakShards.bin")
+                )
             );
-            shardTransforms = new ChrysosPrismTransform[shardGeometry.ShardCount];
         }
         Effect? effect = ChrysosShaderLoader.PrismShardShader?.Value;
-        if (shardRenderer is null && effect is not null)
+        if (shardRenderer is null && shardGeometry is not null && effect is not null)
             shardRenderer = new ChrysosPrismShardRenderer(shardGeometry, effect);
     }
 
@@ -38,16 +39,29 @@ public sealed partial class ScreenBreakFinisherSystem
         endCaptureRan = false;
         offscreenReady = false;
         if (
-            progress < ScreenBreakFinisherTuning.CraterStart
+            aftermath
+            || progress < ScreenBreakFinisherTuning.CraterStart
             || progress >= ScreenBreakFinisherTuning.CrimsonStart
         )
             return;
         if (!HasAnyDrawable())
             return;
-        if (shardGeometry is null || shardRenderer is null)
-            LoadShardGeometry();
-        BuildShardFrame();
-        offscreenReady = !aftermath && RenderPreparedShards();
+        try
+        {
+            if (shardGeometry is null || shardRenderer is null)
+                LoadShardGeometry();
+            BuildShardFrame();
+            offscreenReady = RenderPreparedShards();
+        }
+        catch (Exception exception)
+            when (exception
+                    is OutOfMemoryException
+                        or InvalidOperationException
+                        or ArgumentException
+            )
+        {
+            offscreenReady = false;
+        }
     }
 
     private static void BuildShardFrame()
@@ -368,6 +382,12 @@ public sealed partial class ScreenBreakFinisherSystem
                 ScreenBreakFinisherTuning.HdrEncodeScale,
                 ScreenBreakFinisherTuning.BloomThreshold
             );
+    }
+
+    internal static void SetShardGeometry(ChrysosPrismShardGeometry geometry)
+    {
+        shardGeometry = geometry;
+        shardTransforms = new ChrysosPrismTransform[geometry.ShardCount];
     }
 
     internal static bool HasMeshResources => shardGeometry is not null || shardRenderer is not null;

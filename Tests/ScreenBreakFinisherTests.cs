@@ -34,7 +34,9 @@ internal static class ScreenBreakFinisherTests
         CheckHeldDomainSnapshot();
         CheckV70MeshData();
         CheckHotMixEnvelope();
+        CheckSnapSeconds();
         CheckMeshResourceCleanup();
+        CheckShardClipTransform();
     }
 
     private static void CheckSnapshotQualityAndCoverage()
@@ -265,28 +267,117 @@ internal static class ScreenBreakFinisherTests
         float dark = ScreenBreakFinisherSystem.EvaluateHotMix(
             ScreenBreakFinisherTuning.Snap2StartSec
         );
-        float hot = ScreenBreakFinisherSystem.EvaluateHotMix(
-            ScreenBreakFinisherTuning.HotRiseEndSec
-        );
+        float hot = ScreenBreakFinisherSystem.EvaluateHotMix(ScreenBreakMeshTuning.HotRiseEndSec);
         float crimson = ScreenBreakFinisherSystem.EvaluateHotMix(
-            ScreenBreakFinisherTuning.HotCoolEndSec
+            ScreenBreakMeshTuning.HotCoolEndSec
         );
         Check(dark >= 0f && dark < hot && hot <= 1f, "hot mix rises into white ignition");
         Check(crimson >= 0f && crimson < hot, "hot mix cools back to crimson");
         Check(
-            ScreenBreakFinisherTuning.Snap2StartSec < ScreenBreakFinisherTuning.HotRiseEndSec
-                && ScreenBreakFinisherTuning.HotRiseEndSec
-                    < ScreenBreakFinisherTuning.HotCoolStartSec
-                && ScreenBreakFinisherTuning.HotCoolStartSec
-                    < ScreenBreakFinisherTuning.HotCoolEndSec,
+            ScreenBreakFinisherTuning.Snap2StartSec < ScreenBreakMeshTuning.HotRiseEndSec
+                && ScreenBreakMeshTuning.HotRiseEndSec < ScreenBreakMeshTuning.HotCoolStartSec
+                && ScreenBreakMeshTuning.HotCoolStartSec < ScreenBreakMeshTuning.HotCoolEndSec,
             "v70 time mapping anchors"
+        );
+    }
+
+    private static void CheckSnapSeconds()
+    {
+        Check(
+            MathF.Abs(
+                ScreenBreakFinisherSystem.GetSnapSeconds(0f)
+                    - ScreenBreakFinisherTuning.Snap2StartSec
+            ) < 0.0001f,
+            "snap lower clamp"
+        );
+        Check(
+            MathF.Abs(
+                ScreenBreakFinisherSystem.GetSnapSeconds(ScreenBreakFinisherTuning.CraterStart)
+                    - ScreenBreakFinisherTuning.Snap2StartSec
+            ) < 0.0001f,
+            "snap start"
+        );
+        Check(
+            MathF.Abs(
+                ScreenBreakFinisherSystem.GetSnapSeconds(ScreenBreakFinisherTuning.CrimsonStart)
+                    - ScreenBreakFinisherTuning.Snap2EndSec
+            ) < 0.0001f,
+            "snap end"
+        );
+        Check(
+            MathF.Abs(
+                ScreenBreakFinisherSystem.GetSnapSeconds(1f) - ScreenBreakFinisherTuning.Snap2EndSec
+            ) < 0.0001f,
+            "snap upper clamp"
         );
     }
 
     private static void CheckMeshResourceCleanup()
     {
+        string path = Path.Combine(
+            AppContext.BaseDirectory,
+            "Assets",
+            "Data",
+            "ScreenBreakShards.bin"
+        );
+        var geometry = ChrysosPrismShardGeometry.LoadFromBytes(File.ReadAllBytes(path));
+        ScreenBreakFinisherSystem.ResetMeshResources();
+        ScreenBreakFinisherSystem.SetShardGeometry(geometry);
+        Check(ScreenBreakFinisherSystem.HasMeshResources, "mesh resources populated");
         ScreenBreakFinisherSystem.ResetMeshResources();
         Check(!ScreenBreakFinisherSystem.HasMeshResources, "mesh resources reset");
+    }
+
+    private static void CheckShardClipTransform()
+    {
+        Check(
+            ScreenBreakFinisherSystem.CreateShardClipTransform(Vector2.Zero) == Matrix.Identity,
+            "zero size clip transform"
+        );
+        foreach (
+            Vector2 size in new[]
+            {
+                new Vector2(1920, 1080),
+                new Vector2(2520, 1080),
+                new Vector2(1440, 1080),
+            }
+        )
+        {
+            foreach (float angle in new[] { 0f, 0.7f, -1.1f })
+                CheckClipParity(size, angle);
+        }
+    }
+
+    private static void CheckClipParity(Vector2 size, float angle)
+    {
+        Vector4 line = new(.37f, .62f, MathF.Cos(angle), MathF.Sin(angle));
+        Matrix transform = ScreenBreakFinisherSystem.CreateShardClipTransform(size, line);
+        float aspect = size.X / size.Y;
+        float cover = MathF.Min(1f, (16f / 9f) / MathF.Max(aspect, .001f));
+        foreach (
+            Vector2 art in new[]
+            {
+                Vector2.Zero,
+                Vector2.UnitX,
+                Vector2.UnitY,
+                Vector2.One,
+                new Vector2(.23f, .71f),
+            }
+        )
+        {
+            Vector2 clip = new(2f * art.X - 1f, 1f - 2f * art.Y);
+            var screenClip = Vector2.Transform(clip, transform);
+            Vector2 uv = new((screenClip.X + 1f) * .5f, (1f - screenClip.Y) * .5f);
+            Vector2 delta = uv - new Vector2(line.X, line.Y);
+            delta.X *= aspect;
+            Vector2 direction = new(line.Z, line.W);
+            Vector2 recovered = new(
+                Vector2.Dot(delta, direction) / aspect,
+                Vector2.Dot(delta, new Vector2(-direction.Y, direction.X))
+            );
+            recovered = recovered * cover + new Vector2(.5f);
+            Check(Vector2.Distance(recovered, art) < .0001f, "clip transform inverts ScreenUV");
+        }
     }
 
     private static void Check(bool condition, string message)

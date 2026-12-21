@@ -6,7 +6,6 @@ using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.Graphics.Effects;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -30,8 +29,8 @@ public sealed partial class ScreenBreakFinisherSystem
     {
         internal static CaptureGraphicsState Capture(GraphicsDevice device)
         {
-            var textures = new Texture?[4];
-            var samplers = new SamplerState[4];
+            var textures = CaptureTextures;
+            var samplers = CaptureSamplers;
             for (int i = 0; i < 4; i++)
             {
                 textures[i] = device.Textures[i];
@@ -55,6 +54,7 @@ public sealed partial class ScreenBreakFinisherSystem
             {
                 device.Textures[i] = Textures[i];
                 device.SamplerStates[i] = Samplers[i];
+                Textures[i] = null;
             }
         }
     }
@@ -68,12 +68,16 @@ public sealed partial class ScreenBreakFinisherSystem
         Color clearColor
     )
     {
-        endCaptureRan = true;
-        if (!HasAnyDrawable())
+        if (
+            screenTarget1 != Main.screenTarget
+            || Terraria.Graphics.Capture.CaptureManager.Instance.IsCapturing
+            || !HasAnyDrawable()
+        )
         {
             orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
             return;
         }
+        endCaptureRan = true;
         GraphicsDevice device = Main.graphics.GraphicsDevice;
         var previousState = CaptureGraphicsState.Capture(device);
         bool origInvoked = false;
@@ -83,11 +87,8 @@ public sealed partial class ScreenBreakFinisherSystem
             {
                 origInvoked = true;
                 orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
-                if (aftermath || progress >= ScreenBreakFinisherTuning.CrimsonStart)
-                {
-                    device.SetRenderTarget(finalTexture);
-                    DrawAfterDust(Main.spriteBatch, device);
-                }
+                device.SetRenderTarget(finalTexture);
+                DrawAfterDust(Main.spriteBatch, device);
                 return;
             }
             bool completed = TryDrawGrabPass(
@@ -140,8 +141,8 @@ public sealed partial class ScreenBreakFinisherSystem
     {
         origInvoked = false;
         Effect? effect = ShaderLoader.ScreenBreakFinisherShader;
-        int width = Main.screenWidth;
-        int height = Main.screenHeight;
+        int width = screenTarget1.Width;
+        int height = screenTarget1.Height;
         if (
             effect is null
             || !EnsureCaptureTargets(device, width, height)
@@ -176,8 +177,7 @@ public sealed partial class ScreenBreakFinisherSystem
     )
     {
         Texture2D cavity = LoadTexture("ScreenBreakCavity");
-        if (Main.netMode == NetmodeID.MultiplayerClient)
-            CopyToTarget(device, grabRt!, origRt!);
+        CopyToTarget(device, grabRt!, origRt!);
         if (!RunRefractPass(effect, device) || !RunBasePass(effect, device, cavity))
             return false;
         if (preparedOffscreen)
@@ -188,7 +188,13 @@ public sealed partial class ScreenBreakFinisherSystem
         else
         {
             CopyToTarget(device, grabRt!, workRt!);
-            if (progress >= ScreenBreakFinisherTuning.CraterStart)
+            if (
+                progress >= ScreenBreakFinisherTuning.CraterStart
+                && (
+                    Main.netMode != NetmodeID.MultiplayerClient
+                    || AudienceContainsScreen(new Vector2(captureWidth, captureHeight))
+                )
+            )
                 shardRenderer?.DrawDirect(
                     ScreenBreakFinisherTuning.HdrEncodeScale,
                     CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight))
@@ -258,7 +264,7 @@ public sealed partial class ScreenBreakFinisherSystem
         if (
             grabRt is { IsDisposed: false }
             && workRt is { IsDisposed: false }
-            && (Main.netMode != NetmodeID.MultiplayerClient || origRt is { IsDisposed: false })
+            && origRt is { IsDisposed: false }
             && captureWidth == width
             && captureHeight == height
         )
@@ -266,7 +272,25 @@ public sealed partial class ScreenBreakFinisherSystem
         DisposeCaptureTargets();
         try
         {
-            grabRt = new RenderTarget2D(
+            try
+            {
+                grabRt = CreateCaptureTarget(device, width, height, SurfaceFormat.HalfVector4);
+                workRt = CreateCaptureTarget(device, width, height, SurfaceFormat.HalfVector4);
+            }
+            catch (Exception exception)
+                when (exception
+                        is OutOfMemoryException
+                            or InvalidOperationException
+                            or ArgumentException
+                            or NotSupportedException
+                )
+            {
+                grabRt?.Dispose();
+                workRt?.Dispose();
+                grabRt = CreateCaptureTarget(device, width, height, SurfaceFormat.Color);
+                workRt = CreateCaptureTarget(device, width, height, SurfaceFormat.Color);
+            }
+            origRt = new RenderTarget2D(
                 device,
                 width,
                 height,
@@ -276,27 +300,6 @@ public sealed partial class ScreenBreakFinisherSystem
                 0,
                 RenderTargetUsage.PreserveContents
             );
-            workRt = new RenderTarget2D(
-                device,
-                width,
-                height,
-                false,
-                SurfaceFormat.Color,
-                DepthFormat.None,
-                0,
-                RenderTargetUsage.PreserveContents
-            );
-            if (Main.netMode == NetmodeID.MultiplayerClient)
-                origRt = new RenderTarget2D(
-                    device,
-                    width,
-                    height,
-                    false,
-                    SurfaceFormat.Color,
-                    DepthFormat.None,
-                    0,
-                    RenderTargetUsage.PreserveContents
-                );
             captureWidth = width;
             captureHeight = height;
             return true;
@@ -312,6 +315,23 @@ public sealed partial class ScreenBreakFinisherSystem
             return false;
         }
     }
+
+    private static RenderTarget2D CreateCaptureTarget(
+        GraphicsDevice device,
+        int width,
+        int height,
+        SurfaceFormat format
+    ) =>
+        new(
+            device,
+            width,
+            height,
+            false,
+            format,
+            DepthFormat.None,
+            0,
+            RenderTargetUsage.PreserveContents
+        );
 
     private static void CopyToTarget(
         GraphicsDevice device,
@@ -415,51 +435,30 @@ public sealed partial class ScreenBreakFinisherSystem
             size,
             Main.GameViewMatrix.TransformationMatrix
         );
-        effect.Parameters["uSplitLine"]?.SetValue(splitLine);
-        effect.Parameters["uScreenSize"]?.SetValue(size);
-        effect.Parameters["uHdrEncodeScale"]?.SetValue(ScreenBreakFinisherTuning.HdrEncodeScale);
-        effect.Parameters["uProgress"]?.SetValue(progress);
-        effect.Parameters["uCraterStart"]?.SetValue(ScreenBreakFinisherTuning.CraterStart);
-        effect
-            .Parameters["uTime"]
-            ?.SetValue(
-                12.562f
-                    + MathHelper.Clamp(
-                        (progress - ScreenBreakFinisherTuning.CraterStart)
-                            / (
-                                ScreenBreakFinisherTuning.CrimsonStart
-                                - ScreenBreakFinisherTuning.CraterStart
-                            ),
-                        0f,
-                        1f
-                    ) * 1.138f
-            );
-        effect
-            .Parameters["uMelt"]
-            ?.SetValue(
-                MathHelper.SmoothStep(
-                    0f,
-                    0.82f,
-                    MathHelper.Clamp((progress - 0.84f) / 0.06f, 0f, 1f)
-                )
-            );
-        effect.Parameters["uHotMix"]?.SetValue(EvaluateHotMix(GetSnapSeconds(progress)));
-        effect.Parameters["uPulse"]?.SetValue(1f);
-        effect.Parameters["uTension"]?.SetValue(1f);
-        effect
-            .Parameters["uPhase6"]
-            ?.SetValue(MathHelper.Clamp((progress - 0.82f) / 0.08f, 0f, 1f));
-        effect.Parameters["uSnap1Advance"]?.SetValue(MathHelper.Clamp(progress * 2f, 0f, 1f));
-        effect.Parameters["uSoften"]?.SetValue(IsSoftenFlashesEnabled() ? 1f : 0f);
-        effect
-            .Parameters["uAudienceActive"]
-            ?.SetValue(Main.netMode == NetmodeID.MultiplayerClient ? 1f : 0f);
-        effect.Parameters["uAudienceCenter"]?.SetValue(center);
-        effect.Parameters["uAudienceRadius"]?.SetValue(radius);
+        splitLineParameter?.SetValue(splitLine);
+        screenParameter?.SetValue(size);
+        hdrScaleParameter?.SetValue(ScreenBreakFinisherTuning.HdrEncodeScale);
+        progressParameter?.SetValue(progress);
+        craterStartParameter?.SetValue(ScreenBreakFinisherTuning.CraterStart);
+        float seconds = GetSnapSeconds(progress);
+        timeParameter?.SetValue(seconds);
+        meltParameter?.SetValue(
+            SmoothStep(
+                ScreenBreakMeshTuning.MeltStartSec,
+                ScreenBreakMeshTuning.MeltEndSec,
+                seconds
+            )
+        );
+        hotMixParameter?.SetValue(EvaluateHotMix(seconds));
+        pulseParameter?.SetValue(EvaluateImpactPulse(seconds));
+        tensionParameter?.SetValue(EvaluateBreath(seconds));
+        phase6Parameter?.SetValue(MathHelper.Clamp((progress - 0.82f) / 0.08f, 0f, 1f));
+        snapAdvanceParameter?.SetValue(MathHelper.Clamp(progress * 2f, 0f, 1f));
+        softenParameter?.SetValue(IsSoftenFlashesEnabled() ? 1f : 0f);
+        audienceParameter?.SetValue(Main.netMode == NetmodeID.MultiplayerClient ? 1f : 0f);
+        audienceCenterParameter?.SetValue(center);
+        audienceRadiusParameter?.SetValue(radius);
     }
-
-    private static Texture2D LoadTexture(string name) =>
-        ModContent.Request<Texture2D>($"WeepForTheDeparted/Assets/Textures/{name}").Value;
 
     private static void DisposeCaptureTargets()
     {

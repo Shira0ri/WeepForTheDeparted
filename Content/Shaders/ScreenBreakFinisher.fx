@@ -50,11 +50,12 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
     float4 inner = tex2D(uSecondary, art);
     float4 warp = tex2D(uMask, art);
     float4 shade = tex2D(uFourth, art);
-    float2 refUV = saturate(uv + (inner.rg - 0.5) * float2(48.0 / uScreenSize.x, 48.0 / uScreenSize.y));
+    float paneEnv = step(uCraterStart, uProgress) * smoothstep(12.562, 12.665, uTime) * (1.0 - 0.85 * 0.82 * uMelt);
+    float2 refUV = saturate(uv + (inner.rg - 0.5) * float2(48.0 / uScreenSize.x, 48.0 / uScreenSize.y) * paneEnv);
     float4 scene = tex2D(uPrimary, refUV);
     float luma = dot(scene.rgb, float3(0.299, 0.587, 0.114));
     float ringProtect = 1.0 - 0.72 * smoothstep(0.75, 1.15, luma);
-    float pane = smoothstep(0.02, 0.15, inner.a);
+    float pane = smoothstep(0.02, 0.15, inner.a) * paneEnv;
     float sheen = inner.b * 0.30 * ringProtect;
     scene.rgb = lerp(scene.rgb, scene.rgb * (1.0 - inner.a * 0.35 * ringProtect) + float3(0.92, 0.94, 0.98) * sheen, pane);
     float plate = shade.a * smoothstep(12.562, 12.72, uTime) * (1.0 - 0.82 * uMelt);
@@ -85,33 +86,44 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
 float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
 {
     float2 art = ScreenUV(uv);
-    float4 cavity = tex2D(uSecondary, art);
+    float4 cavity = tex2D(uSecondary, art) * step(uCraterStart, uProgress);
     float4 emit = tex2D(uMask, art);
     float4 trench = tex2D(uFourth, art);
     float4 scene = tex2D(uPrimary, uv);
     bool preSnap2 = uProgress < uCraterStart;
     float2 emission = emit.rg * 4.0;
     float stress = emit.b * 2.5;
-    float snap1 = saturate((uSnap1Advance + 0.16 - emission.r) / 0.30);
-    float claws = (1.0 - smoothstep(0.02, 0.12, trench.a)) * (1.0 - smoothstep(0.84, 1.0, uProgress));
-    float phase2 = (1.0 - smoothstep(0.40, uCraterStart, uProgress)) * claws;
+    float arrival = -0.35 + 2.35 * trench.b;
+    float reveal = 1.0 - smoothstep(uSnap1Advance - 0.14, uSnap1Advance + 0.16, arrival);
+    if (preSnap2)
+    {
+        float seed = smoothstep(0.0, 0.4, uSnap1Advance);
+        float snap = smoothstep(0.8, 1.0, uSnap1Advance);
+        float occ = lerp(trench.a * seed, trench.r * reveal, snap);
+        scene.rgb = lerp(scene.rgb, float3(0.020, 0.002, 0.004), saturate(occ));
+        scene.rgb += lerp(float3(1.0, 0.036, 0.054) * stress * seed * 0.72,
+            float3(emission.r, emission.g, emission.g) * reveal, snap);
+        return scene;
+    }
+    float snap1 = 1.0;
     float2 d = art - float2(0.5, 0.5);
     float radial = length(d);
     float surge = uPhase6 * (1.0 - smoothstep(0.12, 0.42, abs(radial - 0.39)));
-    float arrival = preSnap2 ? -0.35 + 2.35 * trench.b : 0.0;
-    float stress_core = preSnap2 ? stress : 0.0;
     float fault_occ = preSnap2 ? 0.0 : emit.a;
     float trench_alpha = preSnap2 ? 0.0 : trench.r;
     float r_front = preSnap2 ? 0.0 : trench.a * 3.2;
-    float occ = saturate(cavity.r * (1.0 - 0.80 * uMelt) + fault_occ * snap1 * 0.65 + stress_core * 0.58 + phase2 * 0.58);
+    float occ = saturate(cavity.r * (1.0 - 0.80 * uMelt) + fault_occ * snap1 * 0.65);
     scene.rgb = lerp(scene.rgb, float3(0.020, 0.002, 0.004), occ);
     float ruby = cavity.g * 2.0 * (0.42 + 0.22 * uPulse + 0.16 * surge) * (1.0 - 0.35 * uMelt);
     scene.rgb += float3(1.35, 0.042, 0.060) * ruby;
-    float trenchMask = preSnap2 ? 0.0 : trench_alpha * (0.68 + 0.32 * uProgress);
-    float radialFront = smoothstep(0.0, 1.0, r_front - radial);
+    float stub = saturate((uTime - 12.562) / (12.575 - 12.562));
+    float crackAdvance = saturate((uTime - 12.575) / (12.665 - 12.575));
+    float front = uTime < 12.575 ? 1.06 + 0.16 * stub : 1.22 + 1.72 * (1.0 - pow(1.0 - crackAdvance, 2.4));
+    float opacity = uTime < 12.575 ? 0.68 + 0.20 * stub : 0.88 + 0.12 * smoothstep(12.575, 12.615, uTime);
+    float radialFront = (1.0 - smoothstep(front - 0.14, front + 0.04, r_front)) * opacity * (1.0 - 0.18 * uMelt);
+    float trenchMask = preSnap2 ? 0.0 : trench_alpha * radialFront;
     scene.rgb *= 1.0 - trenchMask * 0.88;
-    scene.rgb += float3(0.020, 0.002, 0.004) * arrival * (1.0 - radialFront);
-    float lips = (preSnap2 ? 0.0 : trench.g) * 1.65 * (0.42 + 0.16 * uPulse + 0.28 * surge);
+    float lips = (preSnap2 ? 0.0 : trench.g * radialFront) * 1.65 * (0.42 + 0.16 * uPulse + 0.28 * surge);
     scene.rgb += float3(1.0, 0.036, 0.054) * lips;
     scene.rgb += float3(0.92, 0.94, 0.98) * (preSnap2 ? emission.g : trench.b) * (0.22 + 0.42 * uTension);
     scene.rgb += float3(1.0, 0.04, 0.06) * surge * 0.26;
@@ -145,7 +157,7 @@ float4 PS_CracksAndFilmic(float2 uv : TEXCOORD0) : COLOR0
     float2 art = ScreenUV(uv);
     float4 origScene = tex2D(uPrimary, uv);
     float4 scene = origScene;
-    float4 crack = tex2D(uSecondary, art);
+    float4 crack = tex2D(uSecondary, art) * step(uCraterStart, uProgress);
     float occ = crack.r;
     float protect = 1.0 - 0.88 * occ;
     scene.rgb *= 1.0 - occ * 0.82;
@@ -156,7 +168,8 @@ float4 PS_CracksAndFilmic(float2 uv : TEXCOORD0) : COLOR0
     scene.rgb += dynRimSpec * crack.b * dynSpec * protect;
     scene.rgb += float3(0.92, 0.94, 0.98) * crack.a;
     float pulse = 0.28 * uPulse;
-    scene.r = scene.r / (1.0 + scene.r / (2.35 + pulse + 0.85 * smoothstep(2.70, 4.2, scene.r) + 1.40 * uMelt));
+    float redExcess = max(scene.r - 1.0, 0.0);
+    scene.r = min(scene.r, 1.0) + redExcess / (1.0 + redExcess / (2.35 + pulse + 0.85 * smoothstep(2.70, 4.2, scene.r) + 1.40 * uMelt));
     scene.rgb = lerp(scene.rgb, min(scene.rgb, float3(0.68, 0.68, 0.68)), saturate(uSoften) * 0.30);
     float3 audienceScene = uAudienceActive > 0.5
         ? lerp(tex2D(uMask, uv).rgb, scene.rgb, AudienceMask(uv))
@@ -191,6 +204,7 @@ float4 PS_ScreenBreak(float2 uv : TEXCOORD0) : COLOR0
         float3 rgb = lerp(crack.rgb, float3(0.02, 0.002, 0.004), cavity.r);
         color = float4(rgb * alpha, alpha) * inside;
     }
+    color.rgb = lerp(color.rgb, min(color.rgb, 0.68 * color.a), saturate(uSoften) * 0.30);
     return color * AudienceMask(uv);
 }
 

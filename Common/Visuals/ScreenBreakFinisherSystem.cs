@@ -399,19 +399,27 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     {
         ClearAll();
         cachedEffect = null;
+        ResetCaptureCaches();
+        RenderTarget2D? oldGrab = grabRt;
+        RenderTarget2D? oldWork = workRt;
+        RenderTarget2D? oldOrig = origRt;
+        ChrysosPrismShardRenderer? oldRenderer = shardRenderer;
+        grabRt = workRt = origRt = null;
+        captureWidth = captureHeight = 0;
+        shardRenderer = null;
+        shardGeometry = null;
+        shardTransforms = null;
+        void DisposeOldResources()
+        {
+            oldGrab?.Dispose();
+            oldWork?.Dispose();
+            oldOrig?.Dispose();
+            oldRenderer?.Dispose();
+        }
         if (!Main.dedServ)
-        {
-            Main.QueueMainThreadAction(() =>
-            {
-                DisposeCaptureTargets();
-                ResetMeshResources();
-            });
-        }
+            Main.QueueMainThreadAction(DisposeOldResources);
         else
-        {
-            DisposeCaptureTargets();
-            ResetMeshResources();
-        }
+            DisposeOldResources();
         maskPixels = null;
         maskWidth = maskHeight = 0;
     }
