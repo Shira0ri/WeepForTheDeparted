@@ -9,7 +9,6 @@ float4 uSplitLine;
 float4 uBreakParams;
 float uCrimsonStart;
 float uCraterStart;
-float uPhase;
 float uProgress;
 float uTime;
 float uSoften;
@@ -35,6 +34,16 @@ float2 ScreenUV(float2 uv)
     return float2(local.x / aspect, local.y) * coverScale + 0.5;
 }
 
+float InBounds(float2 art)
+{
+    return step(0.0, art.x) * step(art.x, 1.0) * step(0.0, art.y) * step(art.y, 1.0);
+}
+
+float3 EvalDynRimSpec(float hot)
+{
+    return float3(1.45 + 3.05 * hot, 0.045 + 3.35 * pow(hot, 1.35), 0.065 + 3.60 * pow(hot, 1.35));
+}
+
 float AudienceMask(float2 uv)
 {
     float aspect = uScreenSize.x / max(uScreenSize.y, 1.0);
@@ -47,10 +56,10 @@ float AudienceMask(float2 uv)
 float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
 {
     float2 art = ScreenUV(uv);
-    float4 inner = tex2D(uSecondary, art);
-    float4 warp = tex2D(uMask, art);
-    float4 shade = tex2D(uFourth, art);
-    float paneEnv = step(uCraterStart, uProgress) * smoothstep(12.562, 12.665, uTime) * (1.0 - 0.85 * 0.82 * uMelt);
+    float4 inner = tex2D(uSecondary, art) * InBounds(art);
+    float4 warp = tex2D(uMask, art) * InBounds(art);
+    float4 shade = tex2D(uFourth, art) * InBounds(art);
+    float paneEnv = InBounds(art) * step(uCraterStart, uProgress) * smoothstep(12.562, 12.665, uTime) * (1.0 - 0.85 * 0.82 * uMelt);
     float2 refUV = saturate(uv + (inner.rg - 0.5) * float2(48.0 / uScreenSize.x, 48.0 / uScreenSize.y) * paneEnv);
     float4 scene = tex2D(uPrimary, refUV);
     float luma = dot(scene.rgb, float3(0.299, 0.587, 0.114));
@@ -86,14 +95,14 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
 float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
 {
     float2 art = ScreenUV(uv);
-    float4 cavity = tex2D(uSecondary, art) * step(uCraterStart, uProgress);
-    float4 emit = tex2D(uMask, art);
-    float4 trench = tex2D(uFourth, art);
+    float4 cavity = tex2D(uSecondary, art) * InBounds(art) * step(uCraterStart, uProgress);
+    float4 emit = tex2D(uMask, art) * InBounds(art);
+    float4 trench = tex2D(uFourth, art) * InBounds(art);
     float4 scene = tex2D(uPrimary, uv);
     bool preSnap2 = uProgress < uCraterStart;
     float2 emission = emit.rg * 4.0;
     float stress = emit.b * 2.5;
-    float arrival = -0.35 + 2.35 * trench.b;
+    float arrival = saturate(-0.35 + 2.35 * trench.b);
     float reveal = 1.0 - smoothstep(uSnap1Advance - 0.14, uSnap1Advance + 0.16, arrival);
     if (preSnap2)
     {
@@ -108,7 +117,7 @@ float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
     float snap1 = 1.0;
     float2 d = art - float2(0.5, 0.5);
     float radial = length(d);
-    float surge = uPhase6 * (1.0 - smoothstep(0.12, 0.42, abs(radial - 0.39)));
+    float surge = InBounds(art) * uPhase6 * (1.0 - smoothstep(0.12, 0.42, abs(radial - 0.39)));
     float fault_occ = preSnap2 ? 0.0 : emit.a;
     float trench_alpha = preSnap2 ? 0.0 : trench.r;
     float r_front = preSnap2 ? 0.0 : trench.a * 3.2;
@@ -134,9 +143,9 @@ float4 PS_CompositeShards(float2 uv : TEXCOORD0) : COLOR0
 {
     float2 art = ScreenUV(uv);
     float4 scene = tex2D(uPrimary, uv);
-    float4 encoded = tex2D(uSecondary, art);
-    float4 bloom = tex2D(uMask, art);
-    float4 cavity = tex2D(uFourth, art);
+    float4 encoded = tex2D(uSecondary, art) * InBounds(art);
+    float4 bloom = tex2D(uMask, art) * InBounds(art);
+    float4 cavity = tex2D(uFourth, art) * InBounds(art);
     float3 shard = encoded.rgb * uHdrEncodeScale;
     float obsidianProtect = 1.0 - 0.85 * cavity.r;
     float melt = saturate(uMelt);
@@ -147,7 +156,7 @@ float4 PS_CompositeShards(float2 uv : TEXCOORD0) : COLOR0
     scene.rgb += float3(0.92, 0.94, 0.98) * bloom.g * 0.45;
     float hot = saturate(uHotMix);
     float3 dynRimCore = float3(1.10 + 0.55 * hot, 0.032 + 0.095 * pow(hot, 1.4), 0.048 + 0.125 * pow(hot, 1.4));
-    float3 dynRimSpec = float3(1.45 + 3.05 * hot, 0.045 + 3.35 * pow(hot, 1.35), 0.065 + 3.60 * pow(hot, 1.35));
+    float3 dynRimSpec = EvalDynRimSpec(hot);
     scene.rgb += dynRimCore * cavity.b * 2.0 * (0.42 + 0.58 * hot) + dynRimSpec * cavity.a * hot;
     return scene;
 }
@@ -157,14 +166,14 @@ float4 PS_CracksAndFilmic(float2 uv : TEXCOORD0) : COLOR0
     float2 art = ScreenUV(uv);
     float4 origScene = tex2D(uPrimary, uv);
     float4 scene = origScene;
-    float4 crack = tex2D(uSecondary, art) * step(uCraterStart, uProgress);
+    float4 crack = tex2D(uSecondary, art) * InBounds(art) * step(uCraterStart, uProgress);
     float occ = crack.r;
     float protect = 1.0 - 0.88 * occ;
     scene.rgb *= 1.0 - occ * 0.82;
     scene.rgb += float3(1.0, 0.036, 0.054) * crack.g * 2.5 * protect;
     float dynSpec = lerp(0.18, 1.0, saturate(uHotMix));
     float hot = saturate(uHotMix);
-    float3 dynRimSpec = float3(1.45 + 3.05 * hot, 0.045 + 3.35 * pow(hot, 1.35), 0.065 + 3.60 * pow(hot, 1.35));
+    float3 dynRimSpec = EvalDynRimSpec(hot);
     scene.rgb += dynRimSpec * crack.b * dynSpec * protect;
     scene.rgb += float3(0.92, 0.94, 0.98) * crack.a;
     float pulse = 0.28 * uPulse;
@@ -177,41 +186,42 @@ float4 PS_CracksAndFilmic(float2 uv : TEXCOORD0) : COLOR0
     return float4(audienceScene, 1.0);
 }
 
-float4 PS_ScreenBreak(float2 uv : TEXCOORD0) : COLOR0
+float4 FinishOverlay(float4 color, float2 uv)
 {
-    float2 art = ScreenUV(uv);
-    float inside = step(0.0, art.x) * step(art.x, 1.0) * step(0.0, art.y) * step(art.y, 1.0);
-    float4 color;
-    if (uPhase > 0.5)
-    {
-        float3 vortex = tex2D(uPrimary, uv).rgb;
-        float smoke = tex2D(uSecondary, uv + float2(uTime * 0.003, 0.0)).r;
-        float alpha = (1.0 - smoothstep(0.68, 1.0, uProgress)) * 0.84;
-        color = float4(lerp(vortex, float3(0.75, 0.74, 0.74), smoothstep(0.16, 0.68, uProgress) * smoke) * alpha, alpha);
-    }
-    else if (uProgress >= uCrimsonStart)
-    {
-        float frame = min(floor(saturate((uProgress - uCrimsonStart) / (1.0 - uCrimsonStart)) * 6.0), 5.0);
-        float2 cell = float2(fmod(frame, 3.0), floor(frame / 3.0));
-        float2 atlasUV = (cell + clamp(uv, 0.001, 0.999)) / float2(3.0, 2.0);
-        color = float4(tex2D(uPrimary, atlasUV).rgb, 1.0);
-    }
-    else
-    {
-        float4 cavity = tex2D(uPrimary, art);
-        float4 crack = tex2D(uSecondary, art);
-        float alpha = saturate(max(cavity.r, crack.r));
-        float3 rgb = lerp(crack.rgb, float3(0.02, 0.002, 0.004), cavity.r);
-        color = float4(rgb * alpha, alpha) * inside;
-    }
     color.rgb = lerp(color.rgb, min(color.rgb, 0.68 * color.a), saturate(uSoften) * 0.30);
     return color * AudienceMask(uv);
+}
+
+float4 PS_Aftermath(float2 uv : TEXCOORD0) : COLOR0
+{
+    float3 vortex = tex2D(uPrimary, uv).rgb;
+    float smoke = tex2D(uSecondary, uv + float2(uTime * 0.003, 0.0)).r;
+    float alpha = (1.0 - smoothstep(0.68, 1.0, uProgress)) * 0.84;
+    return FinishOverlay(float4(lerp(vortex, float3(0.75, 0.74, 0.74), smoothstep(0.16, 0.68, uProgress) * smoke) * alpha, alpha), uv);
+}
+
+float4 PS_ImpactAtlas(float2 uv : TEXCOORD0) : COLOR0
+{
+    float frame = min(floor(saturate((uProgress - uCrimsonStart) / (1.0 - uCrimsonStart)) * 6.0), 5.0);
+    float2 cell = float2(fmod(frame, 3.0), floor(frame / 3.0));
+    float2 atlasUV = (cell + clamp(uv, 0.001, 0.999)) / float2(3.0, 2.0);
+    return FinishOverlay(float4(tex2D(uPrimary, atlasUV).rgb, 1.0), uv);
+}
+
+float4 PS_Fallback(float2 uv : TEXCOORD0) : COLOR0
+{
+    float2 art = ScreenUV(uv);
+    float4 cavity = tex2D(uPrimary, art) * InBounds(art);
+    float4 crack = tex2D(uSecondary, art) * InBounds(art);
+    float alpha = saturate(max(cavity.r, crack.r));
+    float3 rgb = lerp(crack.rgb, float3(0.02, 0.002, 0.004), cavity.r);
+    return FinishOverlay(float4(rgb * alpha, alpha), uv);
 }
 
 technique RefractAndCavity { pass P0 { PixelShader = compile ps_3_0 PS_RefractAndCavity(); } }
 technique TrenchesAndBase { pass P0 { PixelShader = compile ps_3_0 PS_TrenchesAndBase(); } }
 technique CompositeShards { pass P0 { PixelShader = compile ps_3_0 PS_CompositeShards(); } }
 technique CracksAndFilmic { pass P0 { PixelShader = compile ps_3_0 PS_CracksAndFilmic(); } }
-technique ImpactAtlas { pass P0 { PixelShader = compile ps_3_0 PS_ScreenBreak(); } }
-technique Aftermath { pass P0 { PixelShader = compile ps_3_0 PS_ScreenBreak(); } }
-technique Technique1 { pass P0 { PixelShader = compile ps_3_0 PS_ScreenBreak(); } }
+technique ImpactAtlas { pass P0 { PixelShader = compile ps_3_0 PS_ImpactAtlas(); } }
+technique Aftermath { pass P0 { PixelShader = compile ps_3_0 PS_Aftermath(); } }
+technique Technique1 { pass P0 { PixelShader = compile ps_3_0 PS_Fallback(); } }

@@ -214,10 +214,10 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             return false;
         var (line, _) = GetDomainSplit(screenSize);
         Vector2 delta = screenPos / screenSize - new Vector2(line.X, line.Y);
-        float aspect = screenSize.X / screenSize.Y;
+        float aspect = MathF.Max(screenSize.X / screenSize.Y, 0.001f);
         delta.X *= aspect;
         Vector2 direction = new(line.Z, line.W);
-        float coverScale = MathF.Min(1f, (16f / 9f) / aspect);
+        float coverScale = ComputeCoverScale(screenSize);
         Vector2 uv = new(
             Vector2.Dot(delta, direction) / aspect * coverScale
                 + ScreenBreakFinisherTuning.FocalFallback,
@@ -238,6 +238,9 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         float tear = MathF.Max(pixel.R * weights.X, pixel.G * weights.Y) / byte.MaxValue;
         return tear > ScreenBreakFinisherTuning.TearStarThreshold;
     }
+
+    internal static float ComputeCoverScale(Vector2 size) =>
+        MathF.Min(1f, ScreenBreakFinisherTuning.CoverAspect / MathF.Max(size.X / size.Y, 0.001f));
 
     internal static int ActiveShardCount => aftermath ? Shards.Length : 0;
     internal static int AftermathAge => age;
@@ -340,6 +343,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     internal static void ClearAll()
     {
         endCaptureRan = false;
+        OffscreenReady = false;
         if (snapshotHandle != 0)
             ChrysosScreenFractureSystem.Clear(snapshotHandle);
         snapshotHandle = 0;

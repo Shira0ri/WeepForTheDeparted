@@ -37,7 +37,7 @@ public sealed partial class ScreenBreakFinisherSystem
     private static void PrepareShardFrame(GameTime time)
     {
         endCaptureRan = false;
-        offscreenReady = false;
+        OffscreenReady = false;
         if (
             aftermath
             || progress < ScreenBreakFinisherTuning.CraterStart
@@ -51,7 +51,7 @@ public sealed partial class ScreenBreakFinisherSystem
             if (shardGeometry is null || shardRenderer is null)
                 LoadShardGeometry();
             BuildShardFrame();
-            offscreenReady = RenderPreparedShards();
+            OffscreenReady = RenderPreparedShards();
         }
         catch (Exception exception)
             when (exception
@@ -60,7 +60,7 @@ public sealed partial class ScreenBreakFinisherSystem
                         or ArgumentException
             )
         {
-            offscreenReady = false;
+            OffscreenReady = false;
         }
     }
 

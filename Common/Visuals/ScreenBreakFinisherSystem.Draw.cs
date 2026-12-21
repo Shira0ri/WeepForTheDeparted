@@ -15,7 +15,6 @@ public sealed partial class ScreenBreakFinisherSystem
     private static Effect? cachedEffect;
     private static EffectParameter? focalParameter,
         screenParameter,
-        phaseParameter,
         progressParameter;
     private static EffectParameter? timeParameter,
         softenParameter,
@@ -205,7 +204,6 @@ public sealed partial class ScreenBreakFinisherSystem
         CacheCaptureParameters(effect);
         focalParameter = effect.Parameters["uFocal"];
         screenParameter = effect.Parameters["uScreenSize"];
-        phaseParameter = effect.Parameters["uPhase"];
         progressParameter = effect.Parameters["uProgress"];
         timeParameter = effect.Parameters["uTime"];
         softenParameter = effect.Parameters["uSoften"];
@@ -230,7 +228,6 @@ public sealed partial class ScreenBreakFinisherSystem
         effect.Parameters["uCrimsonStart"]?.SetValue(ScreenBreakFinisherTuning.CrimsonStart);
         focalParameter?.SetValue(focus);
         screenParameter?.SetValue(size);
-        phaseParameter?.SetValue(aftermath ? 1f : 0f);
         int duration = fast
             ? ScreenBreakFinisherTuning.FastAftermathTicks
             : ScreenBreakFinisherTuning.AftermathTicks;
@@ -268,7 +265,10 @@ public sealed partial class ScreenBreakFinisherSystem
             techniqueName = "Aftermath";
         else if (progress >= ScreenBreakFinisherTuning.CrimsonStart)
             techniqueName = "ImpactAtlas";
-        effect.CurrentTechnique = effect.Techniques[techniqueName];
+        EffectTechnique? technique = effect.Techniques[techniqueName];
+        if (technique is null)
+            return;
+        effect.CurrentTechnique = technique;
         batch.Begin(
             SpriteSortMode.Immediate,
             BlendState.AlphaBlend,
@@ -433,8 +433,8 @@ public sealed partial class ScreenBreakFinisherSystem
     {
         if (size.X <= 0f || size.Y <= 0f)
             return Matrix.Identity;
-        float aspect = size.X / size.Y;
-        float coverScale = MathF.Min(1f, (16f / 9f) / MathF.Max(aspect, 0.001f));
+        float aspect = MathF.Max(size.X / size.Y, 0.001f);
+        float coverScale = ComputeCoverScale(size);
         float inverseCover = 1f / MathF.Max(coverScale, 0.001f);
         return new Matrix(
             line.Z * inverseCover,

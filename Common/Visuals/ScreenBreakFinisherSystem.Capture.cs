@@ -17,7 +17,7 @@ public sealed partial class ScreenBreakFinisherSystem
     private static RenderTarget2D? origRt;
     private static int captureWidth;
     private static int captureHeight;
-    private static bool offscreenReady;
+    internal static bool OffscreenReady { get; set; }
 
     private readonly record struct CaptureGraphicsState(
         BlendState Blend,
@@ -99,7 +99,7 @@ public sealed partial class ScreenBreakFinisherSystem
                 clearColor,
                 finalTexture,
                 device,
-                offscreenReady,
+                OffscreenReady,
                 out origInvoked
             );
             if (completed)
@@ -180,17 +180,19 @@ public sealed partial class ScreenBreakFinisherSystem
         CopyToTarget(device, grabRt!, origRt!);
         if (!RunRefractPass(effect, device) || !RunBasePass(effect, device, cavity))
             return false;
+        RenderTarget2D current = grabRt!;
         if (preparedOffscreen)
         {
             if (!RunCompositePass(effect, device, cavity))
                 return false;
+            current = workRt!;
         }
-        else
+        else if (progress >= ScreenBreakFinisherTuning.CraterStart)
         {
             CopyToTarget(device, grabRt!, workRt!);
+            current = workRt!;
             if (
-                progress >= ScreenBreakFinisherTuning.CraterStart
-                && (
+                (
                     Main.netMode != NetmodeID.MultiplayerClient
                     || AudienceContainsScreen(new Vector2(captureWidth, captureHeight))
                 )
@@ -200,7 +202,7 @@ public sealed partial class ScreenBreakFinisherSystem
                     CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight))
                 );
         }
-        return RunFinishPass(effect, device, finalTexture);
+        return RunFinishPass(effect, device, current, finalTexture);
     }
 
     private static bool RunRefractPass(Effect effect, GraphicsDevice device) =>
@@ -244,12 +246,13 @@ public sealed partial class ScreenBreakFinisherSystem
     private static bool RunFinishPass(
         Effect effect,
         GraphicsDevice device,
+        RenderTarget2D current,
         RenderTarget2D? finalTexture
     ) =>
         RunPass(
             device,
             effect,
-            workRt!,
+            current,
             finalTexture,
             "CracksAndFilmic",
             LoadTexture("ScreenBreakCracks"),
@@ -275,7 +278,7 @@ public sealed partial class ScreenBreakFinisherSystem
             try
             {
                 grabRt = CreateCaptureTarget(device, width, height, SurfaceFormat.HalfVector4);
-                workRt = CreateCaptureTarget(device, width, height, SurfaceFormat.HalfVector4);
+                workRt = CreateWorkTarget(device, width, height, SurfaceFormat.HalfVector4);
             }
             catch (Exception exception)
                 when (exception
@@ -288,7 +291,7 @@ public sealed partial class ScreenBreakFinisherSystem
                 grabRt?.Dispose();
                 workRt?.Dispose();
                 grabRt = CreateCaptureTarget(device, width, height, SurfaceFormat.Color);
-                workRt = CreateCaptureTarget(device, width, height, SurfaceFormat.Color);
+                workRt = CreateWorkTarget(device, width, height, SurfaceFormat.Color);
             }
             origRt = new RenderTarget2D(
                 device,
@@ -380,9 +383,12 @@ public sealed partial class ScreenBreakFinisherSystem
         Texture2D? fourth
     )
     {
+        EffectTechnique? selected = effect.Techniques[technique];
+        if (selected is null)
+            return false;
         device.SetRenderTarget(target);
         device.Clear(Color.Transparent);
-        effect.CurrentTechnique = effect.Techniques[technique];
+        effect.CurrentTechnique = selected;
         Main.spriteBatch.Begin(
             SpriteSortMode.Immediate,
             BlendState.Opaque,

@@ -46,6 +46,38 @@ public sealed partial class ScreenBreakFinisherSystem
         return asset.Value;
     }
 
+    private static RenderTarget2D CreateWorkTarget(
+        GraphicsDevice device,
+        int width,
+        int height,
+        SurfaceFormat format
+    )
+    {
+        try
+        {
+            return new RenderTarget2D(
+                device,
+                width,
+                height,
+                false,
+                format,
+                DepthFormat.Depth24,
+                0,
+                RenderTargetUsage.PreserveContents
+            );
+        }
+        catch (Exception exception)
+            when (exception
+                    is OutOfMemoryException
+                        or InvalidOperationException
+                        or ArgumentException
+                        or NotSupportedException
+            )
+        {
+            return CreateCaptureTarget(device, width, height, format);
+        }
+    }
+
     private static void ResetCaptureCaches()
     {
         CaptureAssets.Clear();
@@ -54,7 +86,7 @@ public sealed partial class ScreenBreakFinisherSystem
         splitLineParameter = hdrScaleParameter = craterStartParameter = null;
         meltParameter = hotMixParameter = pulseParameter = tensionParameter = null;
         phase6Parameter = snapAdvanceParameter = null;
-        focalParameter = screenParameter = phaseParameter = progressParameter = null;
+        focalParameter = screenParameter = progressParameter = null;
         timeParameter = softenParameter = audienceParameter = null;
         audienceCenterParameter = audienceRadiusParameter = null;
     }

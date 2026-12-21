@@ -36,6 +36,7 @@ internal static class ScreenBreakFinisherTests
         CheckHotMixEnvelope();
         CheckSnapSeconds();
         CheckMeshResourceCleanup();
+        CheckOffscreenReset();
         CheckShardClipTransform();
     }
 
@@ -227,39 +228,47 @@ internal static class ScreenBreakFinisherTests
 
     private static void CheckV70Animation(ChrysosPrismShardGeometry geometry)
     {
-        ChrysosPrismAnimMeta meta = geometry.GetAnimationMeta(0);
-        ChrysosPrismTransform initial = ScreenBreakFinisherSystem.EvaluateTransform(
-            meta,
-            ScreenBreakMeshTuning.AnimationStartSec
-        );
-        Check(
-            initial.Translation.LengthSquared() < 0.000001f
-                && MathF.Abs(initial.Rotation.X) < 0.0001f
-                && MathF.Abs(initial.Rotation.Y) < 0.0001f
-                && MathF.Abs(initial.Rotation.Z - meta.BaseRotationZ) < 0.0001f,
-            "v70 animation has zero initial pull"
-        );
         bool foundJitter = false;
         for (int i = 0; i < geometry.ShardCount; i++)
         {
-            meta = geometry.GetAnimationMeta(i);
-            if (meta.JitterAmplitude <= 0f)
-                continue;
-            ChrysosPrismTransform jittered = ScreenBreakFinisherSystem.EvaluateTransform(
+            ChrysosPrismAnimMeta meta = geometry.GetAnimationMeta(i);
+            ChrysosPrismTransform initial = ScreenBreakFinisherSystem.EvaluateTransform(
                 meta,
-                13.4f
+                ScreenBreakMeshTuning.AnimationStartSec
             );
-            foundJitter =
-                float.IsFinite(jittered.Translation.X)
-                && float.IsFinite(jittered.Translation.Y)
-                && float.IsFinite(jittered.Translation.Z)
-                && float.IsFinite(jittered.Rotation.X)
-                && float.IsFinite(jittered.Rotation.Y)
-                && float.IsFinite(jittered.Rotation.Z);
-            if (foundJitter)
-                break;
+            Check(
+                initial.Translation.LengthSquared() < 0.000001f
+                    && MathF.Abs(initial.Rotation.X) < 0.0001f
+                    && MathF.Abs(initial.Rotation.Y) < 0.0001f
+                    && MathF.Abs(initial.Rotation.Z - meta.BaseRotationZ) < 0.0001f,
+                "v70 animation has zero initial pull"
+            );
+            foreach (
+                float seconds in new[]
+                {
+                    ScreenBreakMeshTuning.AnimationStartSec,
+                    13.4f,
+                    ScreenBreakFinisherTuning.Snap2EndSec,
+                }
+            )
+            {
+                ChrysosPrismTransform transform = ScreenBreakFinisherSystem.EvaluateTransform(
+                    meta,
+                    seconds
+                );
+                Check(
+                    float.IsFinite(transform.Translation.X)
+                        && float.IsFinite(transform.Translation.Y)
+                        && float.IsFinite(transform.Translation.Z)
+                        && float.IsFinite(transform.Rotation.X)
+                        && float.IsFinite(transform.Rotation.Y)
+                        && float.IsFinite(transform.Rotation.Z),
+                    "v70 shard transform remains finite"
+                );
+            }
+            foundJitter |= meta.JitterAmplitude > 0f;
         }
-        Check(foundJitter, "v70 multi-axis jitter remains finite");
+        Check(foundJitter, "v70 includes jitter");
     }
 
     private static void CheckHotMixEnvelope()
@@ -326,6 +335,13 @@ internal static class ScreenBreakFinisherTests
         Check(ScreenBreakFinisherSystem.HasMeshResources, "mesh resources populated");
         ScreenBreakFinisherSystem.ResetMeshResources();
         Check(!ScreenBreakFinisherSystem.HasMeshResources, "mesh resources reset");
+    }
+
+    private static void CheckOffscreenReset()
+    {
+        ScreenBreakFinisherSystem.OffscreenReady = true;
+        ScreenBreakFinisherSystem.ClearAll();
+        Check(!ScreenBreakFinisherSystem.OffscreenReady, "clear resets offscreen readiness");
     }
 
     private static void CheckShardClipTransform()
