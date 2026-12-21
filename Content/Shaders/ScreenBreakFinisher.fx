@@ -50,7 +50,7 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
     float4 inner = tex2D(uSecondary, art);
     float4 warp = tex2D(uMask, art);
     float4 shade = tex2D(uFourth, art);
-    float2 refUV = saturate(uv + (inner.rg - 0.5) * float2(24.0 / uScreenSize.x, 24.0 / uScreenSize.y));
+    float2 refUV = saturate(uv + (inner.rg - 0.5) * float2(48.0 / uScreenSize.x, 48.0 / uScreenSize.y));
     float4 scene = tex2D(uPrimary, refUV);
     float luma = dot(scene.rgb, float3(0.299, 0.587, 0.114));
     float ringProtect = 1.0 - 0.72 * smoothstep(0.75, 1.15, luma);
@@ -60,7 +60,7 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
     float plate = shade.a * smoothstep(12.562, 12.72, uTime) * (1.0 - 0.82 * uMelt);
     float delay = saturate((uTime - 12.562 - warp.b * 0.24) / 0.52);
     plate *= 1.0 - (1.0 - delay) * (1.0 - delay);
-    float2 warped = saturate(uv + warp.rg * 96.0 / uScreenSize);
+    float2 warped = saturate(uv + (warp.rg - 0.5) * 96.0 / uScreenSize);
     float3 reflected = tex2D(uPrimary, warped).rgb;
     float gradient = saturate(shade.r * 2.0 - 1.0);
     float3 charcoal = lerp(float3(0.025, 0.022, 0.026), float3(0.115, 0.12, 0.14), gradient);
@@ -90,14 +90,16 @@ float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
     float4 trench = tex2D(uFourth, art);
     float4 scene = tex2D(uPrimary, uv);
     bool preSnap2 = uProgress < uCraterStart;
-    float snap1 = saturate((uSnap1Advance + 0.16 - emit.b) / 0.30);
-    float claws = (1.0 - smoothstep(0.02, 0.12, emit.a)) * (1.0 - smoothstep(0.84, 1.0, uProgress));
+    float2 emission = emit.rg * 4.0;
+    float stress = emit.b * 2.5;
+    float snap1 = saturate((uSnap1Advance + 0.16 - emission.r) / 0.30);
+    float claws = (1.0 - smoothstep(0.02, 0.12, trench.a)) * (1.0 - smoothstep(0.84, 1.0, uProgress));
     float phase2 = (1.0 - smoothstep(0.40, uCraterStart, uProgress)) * claws;
     float2 d = art - float2(0.5, 0.5);
     float radial = length(d);
     float surge = uPhase6 * (1.0 - smoothstep(0.12, 0.42, abs(radial - 0.39)));
     float arrival = preSnap2 ? -0.35 + 2.35 * trench.b : 0.0;
-    float stress_core = preSnap2 ? trench.a : 0.0;
+    float stress_core = preSnap2 ? stress : 0.0;
     float fault_occ = preSnap2 ? 0.0 : emit.a;
     float trench_alpha = preSnap2 ? 0.0 : trench.r;
     float r_front = preSnap2 ? 0.0 : trench.a * 3.2;
@@ -111,7 +113,7 @@ float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
     scene.rgb += float3(0.020, 0.002, 0.004) * arrival * (1.0 - radialFront);
     float lips = (preSnap2 ? 0.0 : trench.g) * 1.65 * (0.42 + 0.16 * uPulse + 0.28 * surge);
     scene.rgb += float3(1.0, 0.036, 0.054) * lips;
-    scene.rgb += float3(0.92, 0.94, 0.98) * trench.b * (0.22 + 0.42 * uTension);
+    scene.rgb += float3(0.92, 0.94, 0.98) * (preSnap2 ? emission.g : trench.b) * (0.22 + 0.42 * uTension);
     scene.rgb += float3(1.0, 0.04, 0.06) * surge * 0.26;
     return scene;
 }
@@ -131,8 +133,9 @@ float4 PS_CompositeShards(float2 uv : TEXCOORD0) : COLOR0
     scene.rgb += float3(1.0, 0.036, 0.054) * bloom.r * uHdrEncodeScale * obsidianProtect;
     scene.rgb += float3(0.92, 0.94, 0.98) * bloom.g * 0.45;
     float hot = saturate(uHotMix);
-    float3 rimColor = lerp(float3(0.55, 0.012, 0.025), float3(3.30, 2.28, 2.52), hot);
-    scene.rgb += rimColor * cavity.b * 2.0 * (0.42 + 0.58 * hot) + float3(0.92, 0.94, 0.98) * cavity.a * hot;
+    float3 dynRimCore = float3(1.10 + 0.55 * hot, 0.032 + 0.095 * pow(hot, 1.4), 0.048 + 0.125 * pow(hot, 1.4));
+    float3 dynRimSpec = float3(1.45 + 3.05 * hot, 0.045 + 3.35 * pow(hot, 1.35), 0.065 + 3.60 * pow(hot, 1.35));
+    scene.rgb += dynRimCore * cavity.b * 2.0 * (0.42 + 0.58 * hot) + dynRimSpec * cavity.a * hot;
     return scene;
 }
 
@@ -146,8 +149,10 @@ float4 PS_CracksAndFilmic(float2 uv : TEXCOORD0) : COLOR0
     scene.rgb *= 1.0 - occ * 0.82;
     scene.rgb += float3(1.0, 0.036, 0.054) * crack.g * 2.5 * protect;
     float dynSpec = lerp(0.18, 1.0, saturate(uHotMix));
-    scene.rgb += lerp(float3(0.55, 0.012, 0.025), float3(3.30, 2.28, 2.52), uHotMix) * crack.b * dynSpec * protect;
-    scene.rgb += float3(0.92, 0.94, 0.98) * crack.a * 0.42;
+    float hot = saturate(uHotMix);
+    float3 dynRimSpec = float3(1.45 + 3.05 * hot, 0.045 + 3.35 * pow(hot, 1.35), 0.065 + 3.60 * pow(hot, 1.35));
+    scene.rgb += dynRimSpec * crack.b * dynSpec * protect;
+    scene.rgb += float3(0.92, 0.94, 0.98) * crack.a;
     float pulse = 0.28 * uPulse;
     scene.r = scene.r / (1.0 + scene.r / (2.35 + pulse + 0.85 * smoothstep(2.70, 4.2, scene.r) + 1.40 * uMelt));
     scene.rgb = lerp(scene.rgb, min(scene.rgb, float3(0.68, 0.68, 0.68)), saturate(uSoften) * 0.30);
