@@ -7,6 +7,5 @@ internal static class Program
     private static void Main()
     {
         HeadlessTests.RunAll();
-        WeepProjectileBucketClassifierTests.Run();
     }
 }

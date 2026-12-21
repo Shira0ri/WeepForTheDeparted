@@ -56,6 +56,10 @@ public static partial class HeadlessTests
 
     private static void RunCombatAndVisualSuites()
     {
+        Run(
+            nameof(WeepProjectileBucketClassifierTests.Run),
+            WeepProjectileBucketClassifierTests.Run
+        );
         Run(nameof(ScreenBreakFinisherTests.Run), ScreenBreakFinisherTests.Run);
         Run(nameof(UltimateChoreographyTests.Run), UltimateChoreographyTests.Run);
         Run(nameof(KnotVisualPolicyTests.Run), KnotVisualPolicyTests.Run);

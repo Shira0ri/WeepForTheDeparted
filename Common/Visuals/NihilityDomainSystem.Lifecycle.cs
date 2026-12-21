@@ -169,7 +169,27 @@ public partial class NihilityDomainSystem : ModSystem
         public bool HasWork() =>
             !Main.gameMenu && (IsDomainActive || domainFilter?.IsActive() == true);
 
-        public void Execute(in ChrysosPostProcessContext context) => DrawUngradedNpcsAfterCapture();
+        public void Execute(in ChrysosPostProcessContext context)
+        {
+            if (context.FinalTarget is not { IsDisposed: false } target)
+            {
+                DrawUngradedNpcsAfterCapture();
+                return;
+            }
+
+            GraphicsDevice device = target.GraphicsDevice;
+            RenderTargetBinding[] previousTargets = device.GetRenderTargets();
+            try
+            {
+                if (previousTargets.Length != 1 || previousTargets[0].RenderTarget != target)
+                    device.SetRenderTarget(target);
+                DrawUngradedNpcsAfterCapture();
+            }
+            finally
+            {
+                ChrysosRenderState.RestoreRenderTargetsIfChanged(device, previousTargets);
+            }
+        }
 
         public void OnFrameEnd() { }
     }
