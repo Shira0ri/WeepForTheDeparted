@@ -242,6 +242,12 @@ public sealed partial class ScreenBreakFinisherSystem
             .Request<Texture2D>($"WeepForTheDeparted/Assets/Textures/{secondaryName}")
             .Value;
         SetParameters(effect, focus, size);
+        string techniqueName = "Technique1";
+        if (aftermath)
+            techniqueName = "Aftermath";
+        else if (progress >= ScreenBreakFinisherTuning.CrimsonStart)
+            techniqueName = "ImpactAtlas";
+        effect.CurrentTechnique = effect.Techniques[techniqueName];
         batch.Begin(
             SpriteSortMode.Immediate,
             BlendState.AlphaBlend,

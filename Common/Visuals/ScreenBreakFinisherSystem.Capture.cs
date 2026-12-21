@@ -106,7 +106,10 @@ public sealed partial class ScreenBreakFinisherSystem
             orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
             DrawAfterDust(Main.spriteBatch, device);
             if (!offscreenReady)
-                shardRenderer?.DrawDirect(ScreenBreakFinisherTuning.HdrEncodeScale);
+                shardRenderer?.DrawDirect(
+                    ScreenBreakFinisherTuning.HdrEncodeScale,
+                    CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight))
+                );
         }
         catch (Exception exception)
             when (exception
@@ -170,7 +173,10 @@ public sealed partial class ScreenBreakFinisherSystem
         else
         {
             CopyToTarget(device, grabRt!, workRt!);
-            shardRenderer?.DrawDirect(ScreenBreakFinisherTuning.HdrEncodeScale);
+            shardRenderer?.DrawDirect(
+                ScreenBreakFinisherTuning.HdrEncodeScale,
+                CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight))
+            );
         }
         return RunFinishPass(effect, device, finalTexture);
     }
@@ -375,6 +381,7 @@ public sealed partial class ScreenBreakFinisherSystem
         effect.Parameters["uSplitLine"]?.SetValue(splitLine);
         effect.Parameters["uScreenSize"]?.SetValue(size);
         effect.Parameters["uProgress"]?.SetValue(progress);
+        effect.Parameters["uCraterStart"]?.SetValue(ScreenBreakFinisherTuning.CraterStart);
         effect
             .Parameters["uTime"]
             ?.SetValue(
@@ -417,6 +424,34 @@ public sealed partial class ScreenBreakFinisherSystem
             ?.SetValue(Main.netMode == NetmodeID.MultiplayerClient ? 1f : 0f);
         effect.Parameters["uAudienceCenter"]?.SetValue(center);
         effect.Parameters["uAudienceRadius"]?.SetValue(radius);
+    }
+
+    internal static Matrix CreateShardClipTransform(Vector2 size)
+    {
+        if (size.X <= 0f || size.Y <= 0f)
+            return Matrix.Identity;
+        var (line, _) = GetDomainSplit(size);
+        float aspect = size.X / size.Y;
+        float coverScale = MathF.Min(1f, (16f / 9f) / MathF.Max(aspect, 0.001f));
+        float inverseCover = 1f / MathF.Max(coverScale, 0.001f);
+        return new Matrix(
+            line.Z * inverseCover,
+            -aspect * line.W * inverseCover,
+            0f,
+            0f,
+            line.W * inverseCover / aspect,
+            line.Z * inverseCover,
+            0f,
+            0f,
+            0f,
+            0f,
+            1f,
+            0f,
+            2f * line.X - 1f,
+            1f - 2f * line.Y,
+            0f,
+            1f
+        );
     }
 
     private static Texture2D LoadTexture(string name) =>

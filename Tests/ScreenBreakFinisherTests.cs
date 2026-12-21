@@ -220,6 +220,44 @@ internal static class ScreenBreakFinisherTests
             ScreenBreakFinisherTuning.HdrEncodeScale
         );
         geometry.BuildLitVertices(transforms, lighting);
+        CheckV70Animation(geometry);
+    }
+
+    private static void CheckV70Animation(ChrysosPrismShardGeometry geometry)
+    {
+        ChrysosPrismAnimMeta meta = geometry.GetAnimationMeta(0);
+        ChrysosPrismTransform initial = ScreenBreakFinisherSystem.EvaluateTransform(
+            meta,
+            ScreenBreakMeshTuning.AnimationStartSec
+        );
+        Check(
+            initial.Translation.LengthSquared() < 0.000001f
+                && MathF.Abs(initial.Rotation.X) < 0.0001f
+                && MathF.Abs(initial.Rotation.Y) < 0.0001f
+                && MathF.Abs(initial.Rotation.Z - meta.BaseRotationZ) < 0.0001f,
+            "v70 animation has zero initial pull"
+        );
+        bool foundJitter = false;
+        for (int i = 0; i < geometry.ShardCount; i++)
+        {
+            meta = geometry.GetAnimationMeta(i);
+            if (meta.JitterAmplitude <= 0f)
+                continue;
+            ChrysosPrismTransform jittered = ScreenBreakFinisherSystem.EvaluateTransform(
+                meta,
+                13.4f
+            );
+            foundJitter =
+                float.IsFinite(jittered.Translation.X)
+                && float.IsFinite(jittered.Translation.Y)
+                && float.IsFinite(jittered.Translation.Z)
+                && float.IsFinite(jittered.Rotation.X)
+                && float.IsFinite(jittered.Rotation.Y)
+                && float.IsFinite(jittered.Rotation.Z);
+            if (foundJitter)
+                break;
+        }
+        Check(foundJitter, "v70 multi-axis jitter remains finite");
     }
 
     private static void CheckHotMixEnvelope()

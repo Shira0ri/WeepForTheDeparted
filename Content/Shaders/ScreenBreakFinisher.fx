@@ -8,6 +8,7 @@ float2 uScreenSize;
 float4 uSplitLine;
 float4 uBreakParams;
 float uCrimsonStart;
+float uCraterStart;
 float uPhase;
 float uProgress;
 float uTime;
@@ -15,16 +16,13 @@ float uSoften;
 float uAudienceActive;
 float2 uAudienceCenter;
 float uAudienceRadius;
-float uHdrEncodeScale;
-float uBloomThreshold;
-float2 uTexelSize;
 float uHotMix;
 float uMelt;
 float uPulse;
 float uSnap1Advance;
 float uPhase6;
 float uTension;
-float4x4 uWorldViewProjection;
+float uHdrEncodeScale;
 
 float2 ScreenUV(float2 uv)
 {
@@ -91,10 +89,10 @@ float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
     float4 emit = tex2D(uMask, art);
     float4 trench = tex2D(uFourth, art);
     float4 scene = tex2D(uPrimary, uv);
-    bool preSnap2 = uProgress < 0.45;
+    bool preSnap2 = uProgress < uCraterStart;
     float snap1 = saturate((uSnap1Advance + 0.16 - emit.b) / 0.30);
     float claws = (1.0 - smoothstep(0.02, 0.12, emit.a)) * (1.0 - smoothstep(0.84, 1.0, uProgress));
-    float phase2 = (1.0 - smoothstep(0.40, 0.45, uProgress)) * claws;
+    float phase2 = (1.0 - smoothstep(0.40, uCraterStart, uProgress)) * claws;
     float2 d = art - float2(0.5, 0.5);
     float radial = length(d);
     float surge = uPhase6 * (1.0 - smoothstep(0.12, 0.42, abs(radial - 0.39)));
@@ -183,36 +181,6 @@ float4 PS_ScreenBreak(float2 uv : TEXCOORD0) : COLOR0
     return color * AudienceMask(uv);
 }
 
-struct ShardVSIn { float4 position : POSITION0; float4 color : COLOR0; };
-struct ShardVSOut { float4 position : POSITION0; float4 color : COLOR0; };
-ShardVSOut VS_Shard(ShardVSIn input)
-{
-    ShardVSOut output;
-    output.position = mul(input.position, uWorldViewProjection);
-    output.color = input.color;
-    return output;
-}
-float4 PS_Shard(ShardVSOut input) : COLOR0 { return input.color; }
-
-float4 PS_BloomH(float2 uv : TEXCOORD0) : COLOR0
-{
-    float4 value = tex2D(uPrimary, uv) * 0.227027;
-    value += (tex2D(uPrimary, uv + float2(uTexelSize.x * 1.384615, 0)) + tex2D(uPrimary, uv - float2(uTexelSize.x * 1.384615, 0))) * 0.316216;
-    value += (tex2D(uPrimary, uv + float2(uTexelSize.x * 3.230769, 0)) + tex2D(uPrimary, uv - float2(uTexelSize.x * 3.230769, 0))) * 0.070270;
-    value.r = max(value.r - uBloomThreshold / max(uHdrEncodeScale, 0.001), 0);
-    return float4(value.r, value.a, 0, 1);
-}
-float4 PS_BloomV(float2 uv : TEXCOORD0) : COLOR0
-{
-    float4 value = tex2D(uPrimary, uv) * 0.227027;
-    value += (tex2D(uPrimary, uv + float2(0, uTexelSize.y * 1.384615)) + tex2D(uPrimary, uv - float2(0, uTexelSize.y * 1.384615))) * 0.316216;
-    value += (tex2D(uPrimary, uv + float2(0, uTexelSize.y * 3.230769)) + tex2D(uPrimary, uv - float2(0, uTexelSize.y * 3.230769))) * 0.070270;
-    return value;
-}
-
-technique Shard3D { pass P0 { VertexShader = compile vs_3_0 VS_Shard(); PixelShader = compile ps_3_0 PS_Shard(); } }
-technique ShardBloomH { pass P0 { PixelShader = compile ps_3_0 PS_BloomH(); } }
-technique ShardBloomV { pass P0 { PixelShader = compile ps_3_0 PS_BloomV(); } }
 technique RefractAndCavity { pass P0 { PixelShader = compile ps_3_0 PS_RefractAndCavity(); } }
 technique TrenchesAndBase { pass P0 { PixelShader = compile ps_3_0 PS_TrenchesAndBase(); } }
 technique CompositeShards { pass P0 { PixelShader = compile ps_3_0 PS_CompositeShards(); } }

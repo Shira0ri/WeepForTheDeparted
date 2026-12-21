@@ -28,7 +28,7 @@ public sealed partial class ScreenBreakFinisherSystem
             );
             shardTransforms = new ChrysosPrismTransform[shardGeometry.ShardCount];
         }
-        Effect? effect = ShaderLoader.ScreenBreakFinisherShader;
+        Effect? effect = ChrysosShaderLoader.PrismShardShader?.Value;
         if (shardRenderer is null && effect is not null)
             shardRenderer = new ChrysosPrismShardRenderer(shardGeometry, effect);
     }
@@ -59,60 +59,293 @@ public sealed partial class ScreenBreakFinisherSystem
             ScreenBreakFinisherTuning.Snap2EndSec,
             t
         );
-        float hotMix = EvaluateHotMix(seconds);
-        BuildTransforms(t, seconds);
-        shardGeometry.BuildLitVertices(shardTransforms, CreateLighting(hotMix));
+        BuildTransforms(seconds);
+        shardGeometry.BuildLitVertices(shardTransforms, CreateLighting(seconds));
     }
 
-    private static void BuildTransforms(float t, float seconds)
+    private static void BuildTransforms(float seconds)
     {
-        float suck = MathF.Pow(1f - t, ScreenBreakMeshTuning.SuckPower);
         for (int i = 0; i < shardTransforms!.Length; i++)
-        {
-            ChrysosPrismAnimMeta meta = shardGeometry!.GetAnimationMeta(i);
-            float pull = MathHelper.Clamp(meta.PullSnap * (1f - t) + meta.PullSuck * suck, 0f, 1f);
-            float jitter = MathHelper.Clamp(
-                (t - ScreenBreakMeshTuning.JitterStart) / (1f - ScreenBreakMeshTuning.JitterStart),
-                0f,
-                1f
-            );
-            float wave =
-                MathF.Sin(seconds * meta.JitterFrequency + meta.JitterPhase)
-                * meta.JitterAmplitude
-                * jitter;
-            shardTransforms[i] = new ChrysosPrismTransform(
-                new Vector3(
-                    meta.TranslationX * (1f - pull),
-                    meta.TranslationY * (1f - pull),
-                    meta.ZSnap * (1f - t) + meta.ZSuck * suck
-                ),
-                new Vector3(
-                    meta.TiltDirectionX * wave,
-                    meta.TiltDirectionY * wave,
-                    meta.BaseRotationZ + meta.TwistDirection * (t + wave)
-                ),
-                1f
-            );
-        }
+            shardTransforms[i] = EvaluateTransform(shardGeometry!.GetAnimationMeta(i), seconds);
     }
 
-    private static ChrysosPrismLightingParams CreateLighting(float hotMix) =>
-        new(
-            ScreenBreakMeshTuning.LightDirection,
+    internal static ChrysosPrismTransform EvaluateTransform(
+        ChrysosPrismAnimMeta meta,
+        float seconds
+    )
+    {
+        float dt = MathF.Max(0f, seconds - ScreenBreakMeshTuning.AnimationStartSec);
+        float snap = 1f - MathF.Exp(-ScreenBreakMeshTuning.SnapRate * dt);
+        float suck = MathF.Pow(
+            MathF.Min(dt, ScreenBreakMeshTuning.SuckDuration) / ScreenBreakMeshTuning.SuckDivisor,
+            ScreenBreakMeshTuning.SuckExponent
+        );
+        float pull = meta.PullSnap * snap + meta.PullSuck * suck;
+        Vector3 translation = new(
+            (-meta.Ux + meta.TranslationX * meta.Slip * ScreenBreakMeshTuning.SlipScale) * pull,
+            (-meta.Uy + meta.TranslationY * meta.Slip * ScreenBreakMeshTuning.SlipScale) * pull,
+            meta.ZSnap * snap + meta.ZSuck * suck
+        );
+        float tilt = ScreenBreakMeshTuning.SnapTilt * snap + ScreenBreakMeshTuning.SuckTilt * suck;
+        Vector3 rotation = new(
+            meta.TiltDirectionX * tilt,
+            meta.TiltDirectionY * tilt,
+            meta.BaseRotationZ
+                + meta.TwistDirection
+                    * (
+                        ScreenBreakMeshTuning.SnapTwist * snap
+                        + ScreenBreakMeshTuning.SuckTwist * suck
+                    )
+        );
+        float jitter = EvaluateJitterEnvelope(seconds);
+        if (jitter > 0f)
+            ApplyJitter(meta, seconds, jitter, ref translation, ref rotation);
+        return new ChrysosPrismTransform(translation, rotation, 1f);
+    }
+
+    private static float EvaluateJitterEnvelope(float seconds) =>
+        SmoothStep(
+            ScreenBreakMeshTuning.JitterStartSec,
+            ScreenBreakMeshTuning.JitterEndSec,
+            seconds
+        )
+        * (
+            1f
+            - SmoothStep(
+                ScreenBreakMeshTuning.JitterFadeStartSec,
+                ScreenBreakMeshTuning.JitterFadeEndSec,
+                seconds
+            )
+        );
+
+    private static void ApplyJitter(
+        ChrysosPrismAnimMeta meta,
+        float seconds,
+        float envelope,
+        ref Vector3 translation,
+        ref Vector3 rotation
+    )
+    {
+        float scale = meta.JitterAmplitude * envelope;
+        translation.X += scale * MathF.Sin(seconds * meta.JitterFrequency + meta.JitterPhase);
+        translation.Y +=
+            scale
+            * MathF.Cos(
+                seconds * (meta.JitterFrequency * ScreenBreakMeshTuning.JitterYFrequencyScale)
+                    + meta.JitterPhase * ScreenBreakMeshTuning.JitterYPhaseScale
+            );
+        translation.Z +=
+            ScreenBreakMeshTuning.JitterZScale
+            * scale
+            * MathF.Sin(
+                seconds * (meta.JitterFrequency * ScreenBreakMeshTuning.JitterZFrequencyScale)
+                    + meta.JitterPhase * ScreenBreakMeshTuning.JitterZPhaseScale
+            );
+        rotation.X +=
+            ScreenBreakMeshTuning.JitterTiltScale
+            * scale
+            * MathF.Sin(
+                seconds * (meta.JitterFrequency * ScreenBreakMeshTuning.JitterXFrequencyScale)
+                    + meta.JitterPhase * ScreenBreakMeshTuning.JitterXPhaseScale
+            );
+        rotation.Y +=
+            ScreenBreakMeshTuning.JitterTiltScale
+            * scale
+            * MathF.Cos(
+                seconds * (meta.JitterFrequency * ScreenBreakMeshTuning.JitterYTiltFrequencyScale)
+                    + meta.JitterPhase * ScreenBreakMeshTuning.JitterYTiltPhaseScale
+            );
+    }
+
+    private static ChrysosPrismLightingParams CreateLighting(float seconds)
+    {
+        float dt = MathF.Max(0f, seconds - ScreenBreakMeshTuning.AnimationStartSec);
+        float uExp = 1f - MathF.Exp(-ScreenBreakMeshTuning.LightRiseRate * dt);
+        float pulse = EvaluateImpactPulse(seconds);
+        float breath = EvaluateBreath(seconds);
+        float surge = SmoothStep(
+            ScreenBreakFinisherTuning.Snap2StartSec,
+            ScreenBreakMeshTuning.SurgeEndSec,
+            seconds
+        );
+        float hold =
+            1f
+            - ScreenBreakMeshTuning.HoldFade
+                * SmoothStep(
+                    ScreenBreakMeshTuning.HoldFadeStartSec,
+                    ScreenBreakMeshTuning.HoldFadeEndSec,
+                    seconds
+                );
+        float afterglow = EvaluateAfterglow(seconds);
+        float melt =
+            ScreenBreakMeshTuning.MeltScale
+            * SmoothStep(
+                ScreenBreakMeshTuning.MeltStartSec,
+                ScreenBreakMeshTuning.MeltEndSec,
+                seconds
+            );
+        float hot = EvaluateHotMixV70(seconds);
+        var (wall, bevel) = CreateWallAndBevel(hot);
+        var (wallGain, bevelGain, specGain) = CreateLightingGains(
+            pulse,
+            breath,
+            surge,
+            hold,
+            afterglow,
+            melt,
+            hot
+        );
+        return new ChrysosPrismLightingParams(
+            new Vector3(
+                ScreenBreakMeshTuning.LightRedBase + ScreenBreakMeshTuning.LightRedDelta * uExp,
+                ScreenBreakMeshTuning.LightGreenBase + ScreenBreakMeshTuning.LightGreenDelta * uExp,
+                ScreenBreakMeshTuning.LightBlue
+            ),
             ScreenBreakMeshTuning.CoreLightPosition,
             ScreenBreakMeshTuning.ObsidianTint,
-            ScreenBreakMeshTuning.WallColor,
-            Vector3.Lerp(ScreenBreakMeshTuning.WallColor, ScreenBreakMeshTuning.BevelColor, hotMix),
+            wall,
+            bevel,
             ScreenBreakMeshTuning.SheenColor,
             ScreenBreakMeshTuning.GlintColor,
             ScreenBreakMeshTuning.CoreGlintColor,
-            ScreenBreakMeshTuning.DynWallBase + ScreenBreakMeshTuning.DynWallDelta * (1f - hotMix),
-            ScreenBreakMeshTuning.DynBevelBase + ScreenBreakMeshTuning.DynBevelDelta * hotMix,
-            ScreenBreakMeshTuning.FaceSpecularGain * (0.5f + hotMix),
+            wallGain,
+            bevelGain,
+            specGain,
             ScreenBreakMeshTuning.FrontSubsurface,
             ScreenBreakMeshTuning.FrontSpecularScale,
             ScreenBreakFinisherTuning.HdrEncodeScale
         );
+    }
+
+    private static float EvaluateImpactPulse(float seconds) =>
+        SmoothStep(
+            ScreenBreakMeshTuning.ImpactStartSec,
+            ScreenBreakMeshTuning.ImpactFullSec,
+            seconds
+        )
+        * MathF.Exp(
+            -ScreenBreakMeshTuning.ImpactHalf
+                * MathF.Pow(
+                    (seconds - ScreenBreakMeshTuning.ImpactPeakSec)
+                        / ScreenBreakMeshTuning.ImpactSigmaSec,
+                    2f
+                )
+        );
+
+    private static float EvaluateBreath(float seconds)
+    {
+        float pulseTime = MathF.Max(seconds - ScreenBreakMeshTuning.HoldStartSec, 0f);
+        float envelope =
+            SmoothStep(0f, ScreenBreakMeshTuning.BreathRiseSec, pulseTime)
+            * (
+                1f
+                - SmoothStep(
+                    ScreenBreakMeshTuning.CollapseStartSec,
+                    ScreenBreakMeshTuning.CollapseFullSec,
+                    seconds
+                )
+            );
+        return 1f
+            + envelope
+                * (
+                    ScreenBreakMeshTuning.BreathFastAmplitude
+                        * MathF.Sin(pulseTime * ScreenBreakMeshTuning.BreathFastRate)
+                    + ScreenBreakMeshTuning.BreathSlowAmplitude
+                        * MathF.Sin(pulseTime * ScreenBreakMeshTuning.BreathSlowRate)
+                );
+    }
+
+    private static float EvaluateAfterglow(float seconds) =>
+        SmoothStep(
+            ScreenBreakMeshTuning.AfterglowStartSec,
+            ScreenBreakMeshTuning.AfterglowPeakSec,
+            seconds
+        )
+        * (
+            1f
+            - SmoothStep(
+                ScreenBreakMeshTuning.AfterglowFadeStartSec,
+                ScreenBreakMeshTuning.AfterglowFadeEndSec,
+                seconds
+            )
+        );
+
+    private static float EvaluateHotMixV70(float seconds)
+    {
+        float rise = SmoothStep(
+            ScreenBreakFinisherTuning.Snap2StartSec,
+            ScreenBreakMeshTuning.HotRiseEndSec,
+            seconds
+        );
+        float cool = SmoothStep(
+            ScreenBreakMeshTuning.HotCoolStartSec,
+            ScreenBreakMeshTuning.HotCoolEndSec,
+            seconds
+        );
+        return MathHelper.Clamp(
+            rise * (1f - ScreenBreakMeshTuning.HotCoolScale * cool)
+                + ScreenBreakMeshTuning.HotShimmerScale
+                    * MathF.Sin(seconds * ScreenBreakMeshTuning.HotShimmerRate)
+                    * rise,
+            0f,
+            1f
+        );
+    }
+
+    private static (Vector3 Wall, Vector3 Bevel) CreateWallAndBevel(float hot)
+    {
+        float wallCurve = MathF.Pow(hot, ScreenBreakMeshTuning.WallColorPower);
+        float bevelCurve = MathF.Pow(hot, ScreenBreakMeshTuning.BevelColorPower);
+        Vector3 wall = new(
+            ScreenBreakMeshTuning.WallRedBase + ScreenBreakMeshTuning.WallRedDelta * hot,
+            ScreenBreakMeshTuning.WallGreenBase + ScreenBreakMeshTuning.WallGreenDelta * wallCurve,
+            ScreenBreakMeshTuning.WallBlueBase + ScreenBreakMeshTuning.WallBlueDelta * wallCurve
+        );
+        Vector3 bevel = new(
+            ScreenBreakMeshTuning.BevelRedBase + ScreenBreakMeshTuning.BevelRedDelta * hot,
+            ScreenBreakMeshTuning.BevelGreenBase
+                + ScreenBreakMeshTuning.BevelGreenDelta * bevelCurve,
+            ScreenBreakMeshTuning.BevelBlueBase + ScreenBreakMeshTuning.BevelBlueDelta * bevelCurve
+        );
+        return (wall, bevel);
+    }
+
+    private static (float Wall, float Bevel, float Specular) CreateLightingGains(
+        float pulse,
+        float breath,
+        float surge,
+        float hold,
+        float afterglow,
+        float melt,
+        float hot
+    ) =>
+        (
+            (
+                ScreenBreakMeshTuning.WallGainBase
+                + ScreenBreakMeshTuning.WallGainSurge * surge
+                + ScreenBreakMeshTuning.WallGainPulse * pulse
+                + ScreenBreakMeshTuning.WallGainBreath * (breath - 1f)
+            )
+                * hold
+                * (1f - ScreenBreakMeshTuning.WallGainMelt * melt),
+            (
+                ScreenBreakMeshTuning.BevelGainBase
+                + ScreenBreakMeshTuning.BevelGainHot * hot
+                + ScreenBreakMeshTuning.BevelGainPulse * pulse
+            )
+                * hold
+                * (1f - ScreenBreakMeshTuning.BevelGainMelt * melt),
+            (
+                ScreenBreakMeshTuning.SpecGainBase
+                + ScreenBreakMeshTuning.SpecGainHot * hot
+                + ScreenBreakMeshTuning.SpecGainAfterglow * afterglow
+            )
+                * hold
+                * (1f - ScreenBreakMeshTuning.SpecGainMelt * melt)
+        );
+
+    private static float SmoothStep(float start, float end, float value) =>
+        MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp((value - start) / (end - start), 0f, 1f));
 
     private static bool RenderPreparedShards()
     {
