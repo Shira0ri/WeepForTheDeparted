@@ -4,6 +4,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -118,7 +119,7 @@ internal static class NaughtSlashRenderSystem
                 {
                     if (
                         swings[i].Projectile.active
-                        && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
+                        && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
                     )
                         swings[i].DrawArcLayers(device, fx!, farPass: true);
                 }
@@ -151,7 +152,7 @@ internal static class NaughtSlashRenderSystem
         {
             if (
                 swings[i].Projectile.active
-                && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
+                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
                 && swings[i].NeedsFarBladeDraw
             )
             {
@@ -178,7 +179,7 @@ internal static class NaughtSlashRenderSystem
             {
                 if (
                     swings[i].Projectile.active
-                    && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
+                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
                 )
                     swings[i].DrawBladeLayer(sb, nearSide: false);
             }
@@ -213,7 +214,7 @@ internal static class NaughtSlashRenderSystem
             {
                 if (
                     swings[i].Projectile.active
-                    && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
+                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
                 )
                     swings[i].DrawArcLayers(device, fx!, farPass: false);
             }
@@ -238,7 +239,7 @@ internal static class NaughtSlashRenderSystem
             {
                 if (
                     mirrors[i].Projectile.active
-                    && WeepRenderScope.AllowsOwner(mirrors[i].Projectile.owner)
+                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(mirrors[i].Projectile))
                 )
                     mirrors[i].DrawArc(device, fx!);
             }
@@ -270,12 +271,12 @@ internal static class NaughtSlashRenderSystem
             {
                 if (
                     swings[i].Projectile.active
-                    && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
+                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
                 )
                     swings[i].DrawBladeLayer(sb, nearSide: true);
                 if (
                     swings[i].Projectile.active
-                    && WeepRenderScope.AllowsOwner(swings[i].Projectile.owner)
+                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
                 )
                     swings[i].DrawSureHitDebug(sb);
             }

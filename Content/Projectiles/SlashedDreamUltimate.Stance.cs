@@ -3,6 +3,7 @@ using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -113,7 +114,7 @@ public partial class SlashedDreamUltimate
                     out _
                 );
                 WeepParticles.SpawnNaught<VoidSparkPrt>(
-                    Projectile.owner,
+                    CasterProjectile.Slot(Projectile),
                     tipWorld,
                     new Vector2(0f, -0.7f),
                     new Color(255, 50, 85),
@@ -145,7 +146,7 @@ public partial class SlashedDreamUltimate
                 out _
             );
             WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 tipWorld,
                 new Vector2(-VisualDrawDirection * 0.8f, -0.6f),
                 new Color(245, 35, 70),

@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -28,7 +29,7 @@ public partial class SlashedDreamUltimate
             );
             var edgePos = Vector2.Lerp(hiltWorld, tipWorld, Main.rand.NextFloat());
             WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 edgePos + Main.rand.NextVector2Circular(12f, 12f),
                 (hiltWorld - edgePos).SafeNormalize(Vector2.Zero) * 1.8f,
                 new Color(255, 65, 95),

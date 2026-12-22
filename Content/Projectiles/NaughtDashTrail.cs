@@ -74,7 +74,7 @@ public class NaughtDashTrail : WeepProjectile
                 ? WeepOctoboltTuning.ElectricViolet
                 : WeepOctoboltTuning.HotLavender;
             WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 p,
                 vel,
                 NaughtDomainAttackVisuals.Tint(col, domainRed),

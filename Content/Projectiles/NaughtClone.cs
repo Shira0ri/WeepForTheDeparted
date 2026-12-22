@@ -83,7 +83,7 @@ public partial class NaughtClone : WeepProjectile
     internal readonly Dictionary<string, object> CharmData = new(StringComparer.Ordinal);
 
     // Shadow Marionette tethered enemy anchor IDs (deduplicated via ResolveKnotAnchor)
-    internal readonly List<int> MarionetteTetherNPCs = new List<int>();
+    internal readonly List<WeepNpcRef> MarionetteTetherNPCs = new();
     private readonly Dictionary<int, float> marionetteCandidateDistSq =
         new Dictionary<int, float>();
     private readonly List<(int AnchorId, float DistSq)> marionetteSortedCandidates =
@@ -208,7 +208,7 @@ public partial class NaughtClone : WeepProjectile
             Color col =
                 i % 2 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
             WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 Projectile.Center,
                 vel,
                 NaughtDomainAttackVisuals.Tint(col, DomainRed),

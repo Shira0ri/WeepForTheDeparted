@@ -22,7 +22,10 @@ public partial class NaughtCycleSlash
     )
     {
         initialized = true;
-        domainRed = NaughtDomainAttackVisuals.Capture(Projectile.owner, startWorld);
+        domainRed = NaughtDomainAttackVisuals.Capture(
+            CasterProjectile.Slot(Projectile),
+            startWorld
+        );
         targetRef = WeepNpcRef.Of(target.whoAmI);
         anchorWorld = target.Center;
         legFlags = (byte)(flags & 63);
@@ -48,7 +51,7 @@ public partial class NaughtCycleSlash
         legFlags = FlagDealsDamage;
         startOffset = new Vector2(-180f, -60f);
         domainRed = NaughtDomainAttackVisuals.Capture(
-            Projectile.owner,
+            CasterProjectile.Slot(Projectile),
             fallbackCenter + startOffset
         );
         midOffset = Vector2.Zero;

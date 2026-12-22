@@ -65,7 +65,7 @@ public partial class OctoboltCrossRift
                     i == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
                 WeepParticles
                     .SpawnNaught<VoidSparkPrt>(
-                        Projectile.owner,
+                        CasterProjectile.Slot(Projectile),
                         spawnPos,
                         vel,
                         col,
@@ -93,7 +93,7 @@ public partial class OctoboltCrossRift
                 : WeepOctoboltTuning.ElectricViolet;
             WeepParticles
                 .SpawnNaught<VoidSparkPrt>(
-                    Projectile.owner,
+                    CasterProjectile.Slot(Projectile),
                     spawnPos,
                     vel,
                     col,

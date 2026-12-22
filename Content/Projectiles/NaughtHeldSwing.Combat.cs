@@ -76,7 +76,10 @@ public partial class NaughtHeldSwing : WeepProjectile
         Projectile.scale = beatMult * sizeScaling.SizeScale * externalSize;
         currentReachPx = sizeScaling.ScaledReachPx * externalSize;
 
-        beatDomainRed = NaughtDomainAttackVisuals.Capture(Projectile.owner, Owner.MountedCenter);
+        beatDomainRed = NaughtDomainAttackVisuals.Capture(
+            CasterProjectile.Slot(Projectile),
+            Owner.MountedCenter
+        );
         beatSerial++;
         beatElapsed = 0f;
         PushActiveSlash(
@@ -258,7 +261,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         bool finisher = a.Beat == 3;
         if (!Main.dedServ)
         {
-            SpawnHitParticles(Projectile.owner, target, finisher, a.DomainRed);
+            SpawnHitParticles(CasterProjectile.Slot(Projectile), target, finisher, a.DomainRed);
 
             if (ActiveSlashes.Count > 0 && a == ActiveSlashes[^1])
             {

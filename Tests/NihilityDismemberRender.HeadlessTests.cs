@@ -25,6 +25,7 @@ public static partial class NihilityDismemberRender
             screen,
             false
         );
+        // The normal color-only DiscardContents screen target must be admitted.
         CheckAdmission([new RenderTargetBinding(screen)], screen, true);
     }
 

@@ -179,17 +179,17 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 || CasterProjectile.Slot(p) != ownerWhoAmI
                 || p.type != cloneProjType
                 || p.ModProjectile is not NaughtClone clone
-                || !clone.MarionetteTetherNPCs.Contains(sourceAnchorId)
+                || !clone.MarionetteTetherNPCs.Contains(WeepNpcRef.Of(sourceAnchorId))
             )
                 continue;
 
             for (int t = 0; t < clone.MarionetteTetherNPCs.Count; t++)
             {
-                int targetId = clone.MarionetteTetherNPCs[t];
-                if (targetId == sourceAnchorId || (uint)targetId >= Main.maxNPCs)
+                NPC? target = clone.MarionetteTetherNPCs[t].Resolve();
+                if (target == null || target.whoAmI == sourceAnchorId)
                     continue;
 
-                NPC target = Main.npc[targetId];
+                int targetId = target.whoAmI;
                 if (
                     !target.active
                     || target.friendly

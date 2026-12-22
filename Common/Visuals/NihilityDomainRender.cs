@@ -8,10 +8,7 @@ using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-/// <summary>
-/// Client world render passes for the giant Black Hole domain background.
-/// Driven by WeepWorldRenderHub in BeforeTiles and NPCsOverTiles.
-/// </summary>
+/// <summary>Client world render passes for the giant Black Hole domain background.</summary>
 public static class NihilityDomainRender
 {
     private const string BeforeOwner = "Weep.BlackHoleSky.Ray.BeforeTiles";
@@ -40,6 +37,8 @@ public static class NihilityDomainRender
             )
         )
             return;
+        Viewport previousViewport = gd.Viewport;
+        Rectangle previousScissor = gd.ScissorRectangle;
         preRendering = true;
         try
         {
@@ -50,15 +49,13 @@ public static class NihilityDomainRender
         {
             preRendering = false;
             ChrysosRenderState.RestoreRenderTargetsIfChanged(gd, previous);
+            gd.Viewport = previousViewport;
+            gd.ScissorRectangle = previousScissor;
             ChrysosRenderState.JanitorAfterPrimitives(gd);
         }
     }
 
-    internal static void PostDraw(GameTime time)
-    {
-        beforeValid = false;
-        overValid = false;
-    }
+    internal static void PostDraw(GameTime time) => beforeValid = overValid = false;
 
     internal static void ReleaseTargets()
     {
@@ -129,7 +126,6 @@ public static class NihilityDomainRender
             screenSize,
             matrix
         );
-
         DrawDomainVoidLayer(
             spriteBatch,
             screenSize,
@@ -169,7 +165,6 @@ public static class NihilityDomainRender
             screenSize,
             matrix
         );
-
         DrawDomainVoidLayer(
             spriteBatch,
             screenSize,
@@ -236,19 +231,25 @@ public static class NihilityDomainRender
             null,
             Matrix.Identity
         );
-        DomainStarSystem.Draw(
-            spriteBatch,
-            screenSize,
-            opacity,
-            rippleCenter,
-            rippleRadius,
-            rippleActive,
-            audience,
-            horizonY,
-            drawSkyStars,
-            drawReflectedStars
-        );
-        spriteBatch.End();
+        try
+        {
+            DomainStarSystem.Draw(
+                spriteBatch,
+                screenSize,
+                opacity,
+                rippleCenter,
+                rippleRadius,
+                rippleActive,
+                audience,
+                horizonY,
+                drawSkyStars,
+                drawReflectedStars
+            );
+        }
+        finally
+        {
+            spriteBatch.End();
+        }
     }
 
     private static (Vector2 Center, float Radius)? AudienceMask(

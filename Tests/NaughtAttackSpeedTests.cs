@@ -103,7 +103,7 @@ internal static class NaughtAttackSpeedTests
 
     private static void AssertNear(float actual, float expected, string label)
     {
-        if (MathF.Abs(actual - expected) > 0.001f)
+        if (!float.IsFinite(actual) || MathF.Abs(actual - expected) > 0.001f)
             throw new InvalidOperationException($"{label}: expected {expected}, got {actual}.");
     }
 

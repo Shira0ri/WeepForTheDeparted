@@ -208,7 +208,7 @@ internal static partial class DomainNet
 
     private static void CheckWaveValue(float actual, float expected)
     {
-        if (Math.Abs(actual - expected) > 0.01f)
+        if (!float.IsFinite(actual) || Math.Abs(actual - expected) > 0.01f)
             throw new InvalidOperationException($"Domain timing mismatch: {actual} != {expected}.");
     }
 

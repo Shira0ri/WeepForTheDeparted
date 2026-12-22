@@ -79,7 +79,14 @@ internal static class KnotVisualPolicyTests
             CrimsonKnotVisualTuning.StackPulseTicks
         );
         float settledPulse = KnotVisualPolicy.Pulse(0, CrimsonKnotVisualTuning.StackPulseTicks);
-        if (peakPulse <= settledPulse || scale < 0.999f || scale > 1.001f)
+        if (
+            !float.IsFinite(peakPulse)
+            || !float.IsFinite(settledPulse)
+            || !float.IsFinite(scale)
+            || peakPulse <= settledPulse
+            || scale < 0.999f
+            || scale > 1.001f
+        )
             throw new InvalidOperationException(
                 "Stack feedback must pulse brightness without scaling."
             );

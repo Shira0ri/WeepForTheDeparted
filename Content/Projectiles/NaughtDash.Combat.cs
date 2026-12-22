@@ -25,7 +25,10 @@ public partial class NaughtDash : WeepProjectile
 
         initialized = true;
         startPos = Owner.position;
-        domainRed = NaughtDomainAttackVisuals.Capture(Projectile.owner, Owner.Center);
+        domainRed = NaughtDomainAttackVisuals.Capture(
+            CasterProjectile.Slot(Projectile),
+            Owner.Center
+        );
 
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
         (dashDir, targetPos) = FindPath(Owner, naughtPlayer.AimWorld);
@@ -225,7 +228,7 @@ public partial class NaughtDash : WeepProjectile
                 Color sCol =
                     s < 4 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
                 WeepParticles.SpawnNaught<VoidSparkPrt>(
-                    Projectile.owner,
+                    CasterProjectile.Slot(Projectile),
                     npc.Center,
                     sVel,
                     NaughtDomainAttackVisuals.Tint(sCol, domainRed),
@@ -316,7 +319,7 @@ public partial class NaughtDash : WeepProjectile
                 ? new Color(238, 26, 56, 230)
                 : new Color(185, 45, 255, 220);
             WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 burstCenter + Main.rand.NextVector2Circular(16f, 16f),
                 pVel,
                 NaughtDomainAttackVisuals.Tint(pCol, domainRed),
@@ -328,7 +331,7 @@ public partial class NaughtDash : WeepProjectile
             Vector2 sVel = Main.rand.NextVector2Circular(5.5f, 5.5f);
             Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
             WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 Owner.MountedCenter,
                 sVel,
                 NaughtDomainAttackVisuals.Tint(sCol, domainRed),

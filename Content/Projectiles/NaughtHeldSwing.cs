@@ -300,7 +300,7 @@ public partial class NaughtHeldSwing : WeepProjectile
                     CenterOf(Owner, a),
                     ComboAge - a.BirthAge,
                     speedMult,
-                    Projectile.owner,
+                    CasterProjectile.Slot(Projectile),
                     maxRemain
                 );
             }

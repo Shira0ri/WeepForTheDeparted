@@ -70,7 +70,12 @@ internal static partial class DomainNet
             ExpandRevealRadius(1f, MaxRadius, surge: true)
             - ExpandRevealRadius(0.95f, MaxRadius, surge: true);
         if (
-            Math.Abs(atTouch - MaxRadius) > 0.01f
+            !float.IsFinite(atTouch)
+            || !float.IsFinite(atEnd)
+            || !float.IsFinite(mpAtEnd)
+            || !float.IsFinite(earlyStep)
+            || !float.IsFinite(surgeStep)
+            || Math.Abs(atTouch - MaxRadius) > 0.01f
             || atEnd < MaxRadius + NihilityDomainVisualTuning.RevealSurgeDistance - 1f
             || Math.Abs(mpAtEnd - MaxRadius) > 0.01f
             || surgeStep <= earlyStep * 100f

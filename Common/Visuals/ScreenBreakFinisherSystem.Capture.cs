@@ -24,7 +24,9 @@ public sealed partial class ScreenBreakFinisherSystem
         DepthStencilState Depth,
         RasterizerState Rasterizer,
         Texture?[] Textures,
-        SamplerState[] Samplers
+        SamplerState[] Samplers,
+        Viewport Viewport,
+        Rectangle Scissor
     )
     {
         internal static CaptureGraphicsState Capture(GraphicsDevice device)
@@ -41,7 +43,9 @@ public sealed partial class ScreenBreakFinisherSystem
                 device.DepthStencilState,
                 device.RasterizerState,
                 textures,
-                samplers
+                samplers,
+                device.Viewport,
+                device.ScissorRectangle
             );
         }
 
@@ -124,6 +128,8 @@ public sealed partial class ScreenBreakFinisherSystem
         {
             previousState.Restore(device);
             device.SetRenderTarget(finalTexture);
+            device.Viewport = previousState.Viewport;
+            device.ScissorRectangle = previousState.Scissor;
         }
     }
 

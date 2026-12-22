@@ -59,7 +59,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         if (enemiesHit == 0)
         {
-            SpawnPreemptiveImpactVisuals(Projectile.owner, cutCenter, angle);
+            SpawnPreemptiveImpactVisuals(CasterProjectile.Slot(Projectile), cutCenter, angle);
         }
     }
 
@@ -119,7 +119,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         {
             AddRainbladeSeam(index, angle, cutCenter);
             SpawnImpactVisuals(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 cutCenter,
                 false,
                 suppressPetals: RainbladeFlowerSystem.ShouldCreate(
@@ -130,7 +130,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             RainbladeFlowerSystem.SpawnFromImpactCue(
                 9,
                 (byte)index,
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 cutCenter,
                 primaryTarget == null ? ushort.MaxValue : (ushort)primaryTarget.whoAmI,
                 primaryTarget?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0,
@@ -204,7 +204,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         {
             var pos = Vector2.Lerp(slashStart, slashEnd, Main.rand.NextFloat());
             var dust = NaughtDustReflection.Spawn(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 pos,
                 DustID.CrimsonTorch,
                 Main.rand.NextVector2Circular(3f, 3f),

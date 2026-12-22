@@ -69,10 +69,8 @@ public partial class NaughtClone
             Vector2 cloneCenter = Projectile.Center - Main.screenPosition;
             for (int i = 0; i < MarionetteTetherNPCs.Count; i++)
             {
-                int id = MarionetteTetherNPCs[i];
-                if (id >= 0 && id < Main.maxNPCs && Main.npc[id].active)
+                if (MarionetteTetherNPCs[i].Resolve() is { } targetNpc)
                 {
-                    NPC targetNpc = Main.npc[id];
                     int tetherStack = targetNpc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(
                         out var knotData
                     )

@@ -244,10 +244,10 @@ public partial class SlashedDreamUltimate
             }
         );
         if (cue == 8)
-            SpawnPreemptiveImpactVisuals(Projectile.owner, position, angle);
+            SpawnPreemptiveImpactVisuals(CasterProjectile.Slot(Projectile), position, angle);
         else
             SpawnImpactVisuals(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 position,
                 cue == 10,
                 suppressPetals: RainbladeFlowerSystem.ShouldCreate(cue, target)

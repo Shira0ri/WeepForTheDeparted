@@ -7,6 +7,7 @@ using Terraria.DataStructures;
 using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -86,7 +87,13 @@ public class CrimsonKnotTransferBeam : ModProjectile
             Vector2 vel =
                 (targetPos - startPos).SafeNormalize(Vector2.UnitX) * Main.rand.NextFloat(3f, 7f);
             Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-            WeepParticles.SpawnNaught<VoidSparkPrt>(Projectile.owner, particlePos, vel, col, 0.85f);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                CasterProjectile.Slot(Projectile),
+                particlePos,
+                vel,
+                col,
+                0.85f
+            );
         }
     }
 

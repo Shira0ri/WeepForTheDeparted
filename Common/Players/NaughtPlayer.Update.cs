@@ -269,7 +269,7 @@ public partial class NaughtPlayer : ModPlayer
             return;
 
         if (--FleetingStepSlowTimer == 0)
-            GlobalProjectiles.FleetingStepSystem.WindowExpired();
+            GlobalProjectiles.FleetingStepSystem.WindowExpired(Player.whoAmI);
 
         if (!Main.dedServ && Player.whoAmI == Main.myPlayer && FleetingStepSlowTimer % 8 == 0)
         {

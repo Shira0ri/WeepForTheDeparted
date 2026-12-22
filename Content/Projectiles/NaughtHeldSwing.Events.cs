@@ -63,7 +63,7 @@ public partial class NaughtHeldSwing
                     ExecuteSureHit(a);
                 }
 
-                SpawnActiveSlashParticles(Projectile.owner, a, lt, center, sweepP);
+                SpawnActiveSlashParticles(CasterProjectile.Slot(Projectile), a, lt, center, sweepP);
             }
 
             if (lt >= a.Def.GatherFrames && !a.SureHitSweepFinished)

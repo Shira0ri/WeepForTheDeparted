@@ -7,6 +7,7 @@ using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Shaders;
 using WeepForTheDeparted.Content.Visuals.Particles;
@@ -86,7 +87,7 @@ public partial class NaughtExWave
             if (Main.rand.NextBool(3))
             {
                 WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                    Projectile.owner,
+                    CasterProjectile.Slot(Projectile),
                     pos,
                     vel * 0.7f,
                     new Color(245, 35, 70, 220),
@@ -97,7 +98,7 @@ public partial class NaughtExWave
             {
                 Color col = Main.rand.NextBool() ? new Color(238, 26, 56) : new Color(185, 45, 255);
                 WeepParticles.SpawnNaught<VoidSparkPrt>(
-                    Projectile.owner,
+                    CasterProjectile.Slot(Projectile),
                     pos,
                     vel,
                     NaughtDomainAttackVisuals.Tint(col, DomainRed),
@@ -123,7 +124,7 @@ public partial class NaughtExWave
                 (i & 1) == 0 ? NaughtDomainAttackTuning.WhiteHot : NaughtDomainAttackTuning.Crimson;
             WeepParticles
                 .SpawnNaught<VoidSparkPrt>(
-                    Projectile.owner,
+                    CasterProjectile.Slot(Projectile),
                     Projectile.Center,
                     angle.ToRotationVector2()
                         * Main.rand.NextFloat(

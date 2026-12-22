@@ -72,12 +72,18 @@ internal static class RainbladeFlowerTests
         CheckNear(RainbladeFlowerSystem.ReleaseAlpha(1f), 0f);
         CheckNear(RainbladeFlowerSystem.CoreDiamondFactor(0f), 1f);
         CheckNear(RainbladeFlowerSystem.CoreDiamondFactor(1f), 0f);
-        if (RainbladeFlowerSystem.CoreFadeFactor(0.9f) <= 0f)
+        float coreFade = RainbladeFlowerSystem.CoreFadeFactor(0.9f);
+        if (!float.IsFinite(coreFade) || coreFade <= 0f)
             throw new InvalidOperationException("Rainblade core faded before its authored tail.");
         CheckNear(RainbladeFlowerSystem.CoreFadeFactor(1f), 0f);
         float halfRelease = RainbladeFlowerSystem.ReleaseDistance(0.5f);
         float finalRelease = RainbladeFlowerSystem.ReleaseDistance(1f);
-        if (halfRelease <= 0f || halfRelease >= finalRelease)
+        if (
+            !float.IsFinite(halfRelease)
+            || !float.IsFinite(finalRelease)
+            || halfRelease <= 0f
+            || halfRelease >= finalRelease
+        )
             throw new InvalidOperationException("Rainblade petals do not release continuously.");
     }
 
@@ -179,8 +185,10 @@ internal static class RainbladeFlowerTests
         );
         CheckNear(RainbladeFlowerSystem.TendrilRoot(0f), RainbladeFlowerTuning.TendrilRoot);
         CheckNear(RainbladeFlowerSystem.TendrilRoot(1f), RainbladeFlowerTuning.TendrilDetachedRoot);
+        float tendrilRoot = RainbladeFlowerSystem.TendrilRoot(0f);
         if (
-            RainbladeFlowerSystem.TendrilRoot(0f) <= 0.4f
+            !float.IsFinite(tendrilRoot)
+            || tendrilRoot <= 0.4f
             || RainbladeFlowerTuning.BoltMinRoot * RainbladeFlowerTuning.BoltSlide <= 0.4f
         )
             throw new InvalidOperationException("Aura entered the diamond eye.");
@@ -215,7 +223,8 @@ internal static class RainbladeFlowerTests
     private static void CheckAuraRandomization(RainbladeFlowerSystem.AuraData aura)
     {
         if (
-            MathF.Abs(aura.FlowerTilt) > RainbladeFlowerTuning.FlowerTiltMax
+            !float.IsFinite(aura.FlowerTilt)
+            || MathF.Abs(aura.FlowerTilt) > RainbladeFlowerTuning.FlowerTiltMax
             || aura.Tendrils.Length < RainbladeFlowerTuning.TendrilMinCount
             || aura.Tendrils.Length > RainbladeFlowerTuning.TendrilMaxCount
             || aura.Bolts.Length < RainbladeFlowerTuning.BoltMinCount
@@ -237,6 +246,7 @@ internal static class RainbladeFlowerTests
                 strand.ForkSegment < RainbladeFlowerTuning.TendrilForkMinSegment
                 || strand.ForkSegment > RainbladeFlowerTuning.TendrilForkMaxSegment
                 || strand.ForkKinks.Length != RainbladeFlowerTuning.TendrilForkSegments + 1
+                || !float.IsFinite(strand.ForkAngleOffset)
                 || MathF.Abs(strand.ForkAngleOffset) < RainbladeFlowerTuning.TendrilForkMinAngle
                 || MathF.Abs(strand.ForkAngleOffset) > RainbladeFlowerTuning.TendrilForkMaxAngle
             )
@@ -252,6 +262,8 @@ internal static class RainbladeFlowerTests
             if (
                 bolt.ForkSegment < RainbladeFlowerTuning.BoltForkMinSegment
                 || bolt.ForkSegment > RainbladeFlowerTuning.BoltForkMaxSegment
+                || !float.IsFinite(bolt.ForkAngleOffset)
+                || !float.IsFinite(bolt.ForkLength)
                 || MathF.Abs(bolt.ForkAngleOffset) < RainbladeFlowerTuning.BoltForkMinAngle
                 || MathF.Abs(bolt.ForkAngleOffset) > RainbladeFlowerTuning.BoltForkMaxAngle
                 || bolt.ForkLength < RainbladeFlowerTuning.BoltForkMinLength
@@ -270,7 +282,7 @@ internal static class RainbladeFlowerTests
 
     private static void CheckNear(float actual, float expected)
     {
-        if (MathF.Abs(actual - expected) > 0.01f)
+        if (!float.IsFinite(actual) || MathF.Abs(actual - expected) > 0.01f)
             throw new InvalidOperationException("Rainblade flower geometry or phase changed.");
     }
 }

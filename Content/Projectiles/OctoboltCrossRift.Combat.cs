@@ -143,7 +143,7 @@ public partial class OctoboltCrossRift
             Color col =
                 i % 3 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
             WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 Projectile.Center,
                 vel,
                 col,

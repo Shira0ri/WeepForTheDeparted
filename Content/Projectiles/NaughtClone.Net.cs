@@ -43,8 +43,8 @@ public partial class NaughtClone
         writer.WriteVector(syncCrossSlashEnd);
         writer.WriteVector(syncCrossSlashTargetCenter);
         writer.Write((byte)MarionetteTetherNPCs.Count);
-        foreach (int slot in MarionetteTetherNPCs)
-            WeepNpcRef.Of(slot).Write(writer);
+        foreach (WeepNpcRef tether in MarionetteTetherNPCs)
+            tether.Write(writer);
         writer.Write((byte)(DomainRed ? 1 : 0));
     }
 
@@ -68,8 +68,7 @@ public partial class NaughtClone
         Vector2 start = reader.ReadFiniteVector(),
             end = reader.ReadFiniteVector(),
             target = reader.ReadFiniteVector();
-        // Preserve wire consumption and the existing tether mutation even for rejected state.
-        ReadReplicaTethers(reader);
+        List<WeepNpcRef> tethers = ReadReplicaTethers(reader);
         byte red = reader.ReadByte();
         if (
             !accepted
@@ -85,6 +84,8 @@ public partial class NaughtClone
         )
             return;
 
+        replicaTethers.Clear();
+        replicaTethers.AddRange(tethers);
         SpawnSequence = sequence;
         CycleId = cycle;
         Age = age;
@@ -107,14 +108,15 @@ public partial class NaughtClone
         ApplyReceivedCrossSlash(cross, start, end, target);
     }
 
-    private void ReadReplicaTethers(BinaryReader reader)
+    private static List<WeepNpcRef> ReadReplicaTethers(BinaryReader reader)
     {
         byte count = reader.ReadByte();
         if (count > MaxMarionetteTethersPerClone)
             throw new InvalidDataException();
-        replicaTethers.Clear();
+        var tethers = new List<WeepNpcRef>(count);
         for (int i = 0; i < count; i++)
-            replicaTethers.Add(WeepNpcRef.Read(reader));
+            tethers.Add(WeepNpcRef.Read(reader));
+        return tethers;
     }
 
     private void ApplyReceivedFlags(byte flags)

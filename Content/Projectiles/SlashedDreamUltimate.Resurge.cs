@@ -95,7 +95,7 @@ public partial class SlashedDreamUltimate
             }
         );
 
-        SpawnImpactVisuals(Projectile.owner, cleaveCenter, true);
+        SpawnImpactVisuals(CasterProjectile.Slot(Projectile), cleaveCenter, true);
     }
 
     private void QueueResurgeTargets(
@@ -190,7 +190,7 @@ public partial class SlashedDreamUltimate
         {
             Vector2 vel = Main.rand.NextVector2Circular(8f, 8f);
             var dust = NaughtDustReflection.Spawn(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 target.Center,
                 DustID.CrimsonTorch,
                 vel,

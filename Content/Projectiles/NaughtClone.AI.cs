@@ -71,7 +71,7 @@ public partial class NaughtClone
             {
                 Vector2 pVel = Main.rand.NextVector2Circular(2.4f, 2.4f) - Vector2.UnitY * 0.8f;
                 WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                    Projectile.owner,
+                    CasterProjectile.Slot(Projectile),
                     Projectile.Center,
                     pVel,
                     new Color(245, 30, 55, 220),
@@ -106,7 +106,7 @@ public partial class NaughtClone
                 ? WeepOctoboltTuning.ElectricViolet
                 : WeepOctoboltTuning.HotLavender;
             WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 dustPos,
                 vel,
                 NaughtDomainAttackVisuals.Tint(col, DomainRed),
@@ -132,9 +132,7 @@ public partial class NaughtClone
             if (!WeepNet.Authority)
             {
                 MarionetteTetherNPCs.Clear();
-                foreach (WeepNpcRef tether in replicaTethers)
-                    if (tether.Resolve() is { } npc)
-                        MarionetteTetherNPCs.Add(npc.whoAmI);
+                MarionetteTetherNPCs.AddRange(replicaTethers);
                 if (IsMarionetteIndefinite)
                     Projectile.timeLeft = DefaultLifetime;
                 return;

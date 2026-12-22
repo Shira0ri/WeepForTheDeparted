@@ -210,7 +210,10 @@ public partial class OctoboltCrossRift : WeepProjectile
         timer++;
         if (WeepNet.Authority && timer == 1)
         {
-            domainRed = NaughtDomainAttackVisuals.Capture(Projectile.owner, Projectile.Center);
+            domainRed = NaughtDomainAttackVisuals.Capture(
+                CasterProjectile.Slot(Projectile),
+                Projectile.Center
+            );
             domainVisualReady = true;
             Projectile.netUpdate = true;
         }

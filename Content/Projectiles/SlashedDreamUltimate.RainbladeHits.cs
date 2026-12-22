@@ -60,7 +60,11 @@ public partial class SlashedDreamUltimate
                         }
                     }
 
-                    SpawnPreemptiveImpactVisuals(Projectile.owner, target.Center, angle);
+                    SpawnPreemptiveImpactVisuals(
+                        CasterProjectile.Slot(Projectile),
+                        target.Center,
+                        angle
+                    );
                     enemiesHit++;
                 }
             }
@@ -204,7 +208,7 @@ public partial class SlashedDreamUltimate
             int dustType = detonated > 0 ? DustID.CrimsonTorch : DustID.Shadowflame;
             Vector2 vel = Main.rand.NextVector2Circular(6f, 6f);
             var dust = NaughtDustReflection.Spawn(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 target.Center,
                 dustType,
                 vel,

@@ -107,7 +107,8 @@ public sealed partial class FleetingStepSystem : ModSystem
         projectileRevision;
     private static byte phase;
     private static int remaining;
-    private static bool naturallyExpired;
+    private static readonly bool[] activeLeases = new bool[Main.maxPlayers];
+    private static readonly bool[] expiredLeases = new bool[Main.maxPlayers];
     private static readonly List<Snapshot> outbound = new();
     private static readonly Dictionary<WeepProjectileRef, (Snapshot State, uint Queued)> pending =
         new();
@@ -115,7 +116,7 @@ public sealed partial class FleetingStepSystem : ModSystem
 
     internal static bool Frozen => phase == 1;
 
-    internal static void WindowExpired() => naturallyExpired = true;
+    internal static void WindowExpired(int player) => expiredLeases[player] = true;
 
     internal static void WindowStarted() => RefreshLease();
 
@@ -124,7 +125,8 @@ public sealed partial class FleetingStepSystem : ModSystem
         revision = lease = nextGeneration = projectileRevision = 0;
         phase = 0;
         remaining = 0;
-        naturallyExpired = false;
+        Array.Clear(activeLeases);
+        Array.Clear(expiredLeases);
         outbound.Clear();
         pending.Clear();
         finished.Clear();
@@ -135,13 +137,27 @@ public sealed partial class FleetingStepSystem : ModSystem
     private static void RefreshLease()
     {
         int maxRemaining = 0;
+        bool allExpired = true;
+        bool hadActiveLease = false;
+        for (int i = 0; i < activeLeases.Length; i++)
+        {
+            if (!activeLeases[i])
+                continue;
+            hadActiveLease = true;
+            allExpired &= expiredLeases[i];
+        }
+        Array.Clear(activeLeases);
         foreach (Player player in Main.ActivePlayers)
         {
             var naught = player.GetModPlayer<NaughtPlayer>();
             if (!player.dead && !player.ghost && naught.IsFleetingStepSlowActive)
+            {
+                activeLeases[player.whoAmI] = true;
                 maxRemaining = Math.Max(maxRemaining, naught.FleetingStepSlowTimer);
+            }
         }
 
+        Array.Clear(expiredLeases);
         if (maxRemaining > 0)
         {
             bool started = !Frozen;
@@ -152,15 +168,13 @@ public sealed partial class FleetingStepSystem : ModSystem
             remaining = maxRemaining;
             if (started || extended)
                 SendLease();
-            naturallyExpired = false;
             return;
         }
 
         if (!Frozen)
             return;
 
-        phase = naturallyExpired ? (byte)2 : (byte)0;
-        naturallyExpired = false;
+        phase = hadActiveLease && allExpired ? (byte)2 : (byte)0;
         remaining = 0;
         SendLease();
 

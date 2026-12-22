@@ -167,7 +167,7 @@ public partial class NaughtDash : WeepProjectile
                 ? WeepOctoboltTuning.ElectricViolet
                 : WeepOctoboltTuning.HotLavender;
             WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 Owner.MountedCenter,
                 sparkVel,
                 NaughtDomainAttackVisuals.Tint(sCol, domainRed),

@@ -138,7 +138,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     public override void OnKill(int timeLeft)
     {
-        ScreenBreakFinisherSystem.Cancel(Projectile.owner);
+        ScreenBreakFinisherSystem.Cancel(CasterProjectile.Slot(Projectile));
         hasPendingPreemptiveStrike = false;
         hasPendingStrike = false;
         preemptiveHitDone = false;
@@ -221,7 +221,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                         float ang = MathHelper.TwoPi * i / 10f;
                         Vector2 dir = ang.ToRotationVector2();
                         WeepParticles.SpawnNaught<VoidSparkPrt>(
-                            Projectile.owner,
+                            CasterProjectile.Slot(Projectile),
                             Owner.MountedCenter + dir * 8f,
                             dir * 3.5f,
                             new Color(255, 80, 120),

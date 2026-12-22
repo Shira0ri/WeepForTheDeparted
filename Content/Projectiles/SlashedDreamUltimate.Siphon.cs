@@ -65,7 +65,7 @@ public partial class SlashedDreamUltimate
                 {
                     Vector2 burstVel = Main.rand.NextVector2Circular(3.2f, 3.2f);
                     WeepParticles.SpawnNaught<VoidSparkPrt>(
-                        Projectile.owner,
+                        CasterProjectile.Slot(Projectile),
                         naughtPlayer.Player.MountedCenter + Main.rand.NextVector2Circular(8f, 12f),
                         burstVel,
                         new Color(255, 110, 145),
@@ -95,7 +95,7 @@ public partial class SlashedDreamUltimate
                 dir * Main.rand.NextFloat(5f, 10f) + Main.rand.NextVector2Circular(1.5f, 1.5f);
             Color col = i % 3 == 0 ? new Color(255, 95, 130) : new Color(235, 25, 65);
             WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 pos,
                 vel,
                 col,
@@ -108,7 +108,7 @@ public partial class SlashedDreamUltimate
             Vector2 pVel =
                 dir * Main.rand.NextFloat(3.5f, 7f) + Main.rand.NextVector2Circular(2f, 2f);
             WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 sourceCenter + Main.rand.NextVector2Circular(16f, 16f),
                 pVel,
                 new Color(245, 35, 75, 230),

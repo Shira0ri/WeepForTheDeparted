@@ -149,7 +149,7 @@ internal static class AcheronLightConeTests
 
     private static void AssertNear(float expected, float actual, string message)
     {
-        if (MathF.Abs(expected - actual) > 1e-4f)
+        if (!float.IsFinite(actual) || MathF.Abs(expected - actual) > 1e-4f)
             throw new InvalidOperationException($"{message} Expected {expected}, got {actual}.");
     }
 }

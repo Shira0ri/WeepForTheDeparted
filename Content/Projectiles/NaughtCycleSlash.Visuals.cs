@@ -2,6 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -43,7 +44,7 @@ public partial class NaughtCycleSlash
         Vector2 vel =
             -dir * Main.rand.NextFloat(2.0f, 4.4f) + Main.rand.NextVector2Circular(1.3f, 1.3f);
         WeepParticles.SpawnNaught<VoidSparkPrt>(
-            Projectile.owner,
+            CasterProjectile.Slot(Projectile),
             pos,
             vel,
             NaughtDomainAttackVisuals.Tint(col, domainRed),
@@ -139,7 +140,7 @@ public partial class NaughtCycleSlash
                 + Main.rand.NextVector2Circular(1.8f, 1.8f);
             Color col = i < 2 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
             WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 anchorWorld,
                 vel,
                 NaughtDomainAttackVisuals.Tint(col, domainRed),

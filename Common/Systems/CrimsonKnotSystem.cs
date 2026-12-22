@@ -127,11 +127,11 @@ public partial class CrimsonKnotSystem : ModSystem
     {
         for (int s = 0; s < clone.MarionetteTetherNPCs.Count; s++)
         {
-            int sourceId = clone.MarionetteTetherNPCs[s];
-            if ((uint)sourceId >= Main.maxNPCs)
+            NPC? sourceNpc = clone.MarionetteTetherNPCs[s].Resolve();
+            if (sourceNpc == null)
                 continue;
 
-            NPC sourceNpc = Main.npc[sourceId];
+            int sourceId = sourceNpc.whoAmI;
             if (
                 !sourceNpc.active
                 || sourceNpc.friendly
@@ -170,11 +170,9 @@ public partial class CrimsonKnotSystem : ModSystem
     {
         for (int t = 0; t < clone.MarionetteTetherNPCs.Count; t++)
         {
-            int targetId = clone.MarionetteTetherNPCs[t];
-            if (targetId == sourceId || (uint)targetId >= Main.maxNPCs)
+            NPC? targetNpc = clone.MarionetteTetherNPCs[t].Resolve();
+            if (targetNpc == null || targetNpc.whoAmI == sourceId)
                 continue;
-
-            NPC targetNpc = Main.npc[targetId];
             if (
                 !targetNpc.active
                 || targetNpc.friendly
@@ -222,12 +220,8 @@ public partial class CrimsonKnotSystem : ModSystem
 
             for (int t = 0; t < clone.MarionetteTetherNPCs.Count; t++)
             {
-                int tetherId = clone.MarionetteTetherNPCs[t];
-                if (
-                    (uint)tetherId < Main.maxNPCs
-                    && Main.npc[tetherId].active
-                    && Main.npc[tetherId].TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var kd)
-                )
+                NPC? tether = clone.MarionetteTetherNPCs[t].Resolve();
+                if (tether != null && tether.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var kd))
                 {
                     kd.MarionetteTetherCount++;
                     kd.MarionetteTetherAnchorSum += clone.Projectile.Center;

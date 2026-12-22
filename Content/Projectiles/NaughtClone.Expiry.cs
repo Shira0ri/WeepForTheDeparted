@@ -39,7 +39,7 @@ public partial class NaughtClone
                 Color col =
                     i == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
                 WeepParticles.SpawnNaught<VoidSparkPrt>(
-                    Projectile.owner,
+                    CasterProjectile.Slot(Projectile),
                     Projectile.Center,
                     vel,
                     NaughtDomainAttackVisuals.Tint(col, DomainRed),
@@ -87,7 +87,7 @@ public partial class NaughtClone
                 : new Color(195, 55, 255);
             WeepParticles
                 .SpawnNaught<DimensionalExplosionPrt>(
-                    Projectile.owner,
+                    CasterProjectile.Slot(Projectile),
                     Projectile.Center,
                     Vector2.Zero,
                     Color.White,
@@ -108,7 +108,7 @@ public partial class NaughtClone
                 ? WeepOctoboltTuning.ElectricViolet
                 : WeepOctoboltTuning.HotLavender;
             WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 Projectile.Center,
                 vel,
                 NaughtDomainAttackVisuals.Tint(col, DomainRed),
@@ -122,7 +122,7 @@ public partial class NaughtClone
             {
                 Vector2 pVel = Main.rand.NextVector2Circular(3.6f, 3.6f) - Vector2.UnitY * 1.0f;
                 WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                    Projectile.owner,
+                    CasterProjectile.Slot(Projectile),
                     Projectile.Center,
                     pVel,
                     new Color(245, 30, 55, 220),

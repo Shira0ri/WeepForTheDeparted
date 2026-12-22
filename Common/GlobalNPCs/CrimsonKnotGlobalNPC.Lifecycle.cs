@@ -198,6 +198,14 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     )
     {
         var survivors = new HashSet<int>();
+        var deadAnchorRef = new WeepNpcRef(
+            (ushort)deadAnchorId,
+            Main.npc[deadAnchorId].GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
+        );
+        var deadNpcRef = new WeepNpcRef(
+            (ushort)npc.whoAmI,
+            npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
+        );
         int cloneProjType = ModContent.ProjectileType<NaughtClone>();
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
@@ -207,22 +215,21 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 || p.type != cloneProjType
                 || p.ModProjectile is not NaughtClone clone
                 || !(
-                    clone.MarionetteTetherNPCs.Remove(deadAnchorId)
-                    || (npc.whoAmI != deadAnchorId && clone.MarionetteTetherNPCs.Remove(npc.whoAmI))
+                    (npc.whoAmI == deadAnchorId && clone.MarionetteTetherNPCs.Remove(deadAnchorRef))
+                    || (npc.whoAmI != deadAnchorId && clone.MarionetteTetherNPCs.Remove(deadNpcRef))
                 )
                 || clone.Owner != naughtPlayer?.Player
             )
                 continue;
 
-            foreach (int tetherId in clone.MarionetteTetherNPCs)
+            foreach (WeepNpcRef tether in clone.MarionetteTetherNPCs)
             {
                 if (
-                    (uint)tetherId < Main.maxNPCs
-                    && tetherId != deadAnchorId
-                    && tetherId != npc.whoAmI
-                    && Main.npc[tetherId].active
+                    tether.Resolve() is { } target
+                    && target.whoAmI != deadAnchorId
+                    && target.whoAmI != npc.whoAmI
                 )
-                    survivors.Add(tetherId);
+                    survivors.Add(target.whoAmI);
             }
         }
         return survivors;

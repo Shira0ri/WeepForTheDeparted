@@ -74,7 +74,11 @@ public partial class NihilityDomainSystem : ModSystem
         }
     }
 
-    public override void OnWorldUnload()
+    public override void ClearWorld() => ClearWorldSession();
+
+    public override void OnWorldUnload() => ClearWorldSession();
+
+    private static void ClearWorldSession()
     {
         if (Main.dedServ)
             return;
@@ -123,7 +127,7 @@ public partial class NihilityDomainSystem : ModSystem
 
         if (!Main.dedServ)
         {
-            OnWorldUnload();
+            ClearWorldSession();
             Main.OnPreDraw -= NihilityDomainRender.PreDraw;
             Main.OnPostDraw -= NihilityDomainRender.PostDraw;
             IL_Main.UpdateAudio -= ScaleWorldAudio;

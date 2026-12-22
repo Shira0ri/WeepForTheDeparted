@@ -79,7 +79,7 @@ public class NaughtSlashVisual : WeepProjectile
     )
     {
         Projectile.Center = center;
-        domainRed = NaughtDomainAttackVisuals.Capture(Projectile.owner, center);
+        domainRed = NaughtDomainAttackVisuals.Capture(CasterProjectile.Slot(Projectile), center);
         Projectile.rotation = angle;
         FlipDirection = direction;
         SlashRadius = radius;
@@ -310,7 +310,7 @@ public class NaughtSlashVisual : WeepProjectile
             Vector2 vel = Main.rand.NextVector2Circular(5f, 5f);
             Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
             WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 target.Center,
                 vel,
                 col,

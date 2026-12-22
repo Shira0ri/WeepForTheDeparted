@@ -141,7 +141,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                         );
                     }
 
-                    SpawnImpactVisuals(Projectile.owner, target.Center, true);
+                    SpawnImpactVisuals(CasterProjectile.Slot(Projectile), target.Center, true);
                 }
             }
         }

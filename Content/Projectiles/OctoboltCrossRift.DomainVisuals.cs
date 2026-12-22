@@ -3,6 +3,7 @@ using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -109,7 +110,7 @@ public partial class OctoboltCrossRift
                 (i & 1) == 0 ? NaughtDomainAttackTuning.WhiteHot : NaughtDomainAttackTuning.Crimson;
             WeepParticles
                 .SpawnNaught<VoidSparkPrt>(
-                    Projectile.owner,
+                    CasterProjectile.Slot(Projectile),
                     Projectile.Center,
                     angle.ToRotationVector2()
                         * Main.rand.NextFloat(

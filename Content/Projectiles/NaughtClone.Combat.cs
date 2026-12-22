@@ -16,8 +16,7 @@ public partial class NaughtClone : WeepProjectile
     {
         for (int i = MarionetteTetherNPCs.Count - 1; i >= 0; i--)
         {
-            int id = MarionetteTetherNPCs[i];
-            if (id < 0 || id >= Main.maxNPCs || !Main.npc[id].active)
+            if (MarionetteTetherNPCs[i].Resolve() == null)
             {
                 MarionetteTetherNPCs.RemoveAt(i);
             }
@@ -72,7 +71,7 @@ public partial class NaughtClone : WeepProjectile
         int limit = Math.Min(MaxMarionetteTethersPerClone, marionetteSortedCandidates.Count);
         for (int i = 0; i < limit; i++)
         {
-            MarionetteTetherNPCs.Add(marionetteSortedCandidates[i].AnchorId);
+            MarionetteTetherNPCs.Add(WeepNpcRef.Of(marionetteSortedCandidates[i].AnchorId));
         }
     }
 
@@ -269,7 +268,7 @@ public partial class NaughtClone : WeepProjectile
         for (int p = 0; !Main.dedServ && p < 6; p++)
         {
             WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                Projectile.owner,
+                CasterProjectile.Slot(Projectile),
                 centerPos,
                 Main.rand.NextVector2Circular(4f, 4f),
                 new Color(238, 26, 56),
