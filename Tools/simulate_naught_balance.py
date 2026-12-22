@@ -41,7 +41,7 @@ def load_solver(root):
     return module
 
 
-shb = load_solver(CHRYSOS_ROOT) if (CHRYSOS_ROOT / "tools" / "solve_heir_balance.py").is_file() else None
+shb = None
 
 
 def configure_paths(args):
@@ -51,10 +51,7 @@ def configure_paths(args):
     for name in ("target_dps_curve.csv", "stage_player_stats.csv"):
         if not (data / name).is_file():
             raise ValueError(f"Missing {data / name}; set --data-dir or WEEP_CLASS_SETUP_DATA to the directory containing both CSVs")
-    if shb is None or root != CHRYSOS_ROOT.resolve():
-        shb = load_solver(root)
-    elif not (root / "tools" / "solve_heir_balance.py").is_file():
-        raise ValueError(f"Missing solver in {root}; set --chrysoslib-dir or CHRYSOSLIB_DIR")
+    shb = load_solver(root)
     CHRYSOS_ROOT, CLASS_SETUP_DIR = root, data
     CURVE_CSV, STATS_CSV = data / "target_dps_curve.csv", data / "stage_player_stats.csv"
     shb.CLASS_SETUP_DIR, shb.CURVE_CSV, shb.STATS_CSV = data, CURVE_CSV, STATS_CSV

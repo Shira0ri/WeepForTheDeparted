@@ -11,12 +11,19 @@ import sys
 import unittest
 from pathlib import Path
 from unittest import mock
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import simulate_naught_balance as simulator
 
 
 class SimulatorContractTests(unittest.TestCase):
+    def setUp(self):
+        solver = SimpleNamespace(UNLOCK_ORDER=["Pre-Boss", "A2", "A4", "A6", "E1", "E2", "E3", "E4", "E5", "E6"], load_inputs=None)
+        self.solver_patch = mock.patch.object(simulator, "shb", solver)
+        self.solver_patch.start()
+        self.addCleanup(self.solver_patch.stop)
+
     def test_rail_rate_track_selection_and_assumptions_propagate(self):
         vanilla = {
             "Pre-Boss": ("vanilla", "Gearing up"), "A2": ("vanilla", "Pre-Skeletron"),
@@ -124,7 +131,7 @@ class SimulatorContractTests(unittest.TestCase):
                    mock.patch.object(simulator, "build_sim_profile", return_value=({}, [])),
                    mock.patch.object(simulator, "audit_rows", return_value=report))
         output = io.StringIO()
-        with patches[0], patches[1], patches[2], patches[3], patches[4], mock.patch("sys.stdout", output):
+        with patches[0], patches[1], patches[2], patches[3], patches[4], mock.patch.object(simulator, "configure_paths"), mock.patch("sys.stdout", output):
             with mock.patch.object(sys, "argv", ["sim", "--mode", "explore", "--json"]):
                 simulator.main()
             explored = json.loads(output.getvalue().splitlines()[0])
@@ -147,20 +154,28 @@ class SimulatorContractTests(unittest.TestCase):
 class SimulatorPathTests(unittest.TestCase):
     def test_relocated_data_and_solver_with_env_and_cli_precedence(self):
         tools = Path(__file__).resolve().parent
-        solver = tools.parent.parent / 'ChrysosLib' / 'tools' / 'solve_heir_balance.py'
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
+            relocated_tools = root / 'Weep' / 'Tools'
+            relocated_tools.mkdir(parents=True)
+            for name in ('simulate_naught_balance.py', 'naught_balance_validation.py'):
+                shutil.copyfile(tools / name, relocated_tools / name)
+            broken = root / 'ChrysosLib' / 'tools'
+            broken.mkdir(parents=True)
+            (broken / 'solve_heir_balance.py').write_text('raise RuntimeError("sibling loaded")', encoding='utf-8')
             data = root / 'relocated data'
             data.mkdir()
             (data / 'target_dps_curve.csv').write_text('era,stage\nvanilla,test\n', encoding='utf-8')
-            (data / 'stage_player_stats.csv').write_text(
-                'era,stage,cls,dmg_pct,dmg_true_melee,crit_pct,crit_dmg_pct,speed_m,armor_pen\n'
-                'vanilla,test,M,1,2,3,4,5,6\n', encoding='utf-8')
+            (data / 'stage_player_stats.csv').write_text('era,stage,cls\nvanilla,test,M\n', encoding='utf-8')
             shared = root / 'relocated library'
             (shared / 'tools').mkdir(parents=True)
-            shutil.copyfile(solver, shared / 'tools' / 'solve_heir_balance.py')
+            (shared / 'tools' / 'solve_heir_balance.py').write_text(
+                'import csv\ndef load_inputs():\n'
+                '    with open(CURVE_CSV, newline="") as f: curve=list(csv.DictReader(f))\n'
+                '    with open(STATS_CSV, newline="") as f: stats={(r["era"],r["stage"],r["cls"]):r for r in csv.DictReader(f)}\n'
+                '    return curve,stats\n', encoding='utf-8')
             env = os.environ.copy()
-            env.update(WEEP_CLASS_SETUP_DATA=str(data), CHRYSOSLIB_DIR=str(shared), PYTHONPATH=str(tools))
+            env.update(WEEP_CLASS_SETUP_DATA=str(data), CHRYSOSLIB_DIR=str(shared), PYTHONPATH=str(relocated_tools))
             check = (
                 'import simulate_naught_balance as s; '
                 'a=s.configure_parser().parse_args(); s.configure_paths(a); '
@@ -175,11 +190,13 @@ class SimulatorPathTests(unittest.TestCase):
             result = subprocess.run([sys.executable, '-c', check, '--data-dir', str(data),
                                      '--chrysoslib-dir', str(shared)], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
-            missing = subprocess.run([sys.executable, str(tools / 'simulate_naught_balance.py')],
+            help_result = subprocess.run([sys.executable, str(relocated_tools / 'simulate_naught_balance.py'), '--help'], env=env, capture_output=True, text=True)
+            self.assertEqual(help_result.returncode, 0, help_result.stderr)
+            missing = subprocess.run([sys.executable, str(relocated_tools / 'simulate_naught_balance.py')],
                                      env=env, capture_output=True, text=True)
             self.assertEqual(missing.returncode, 2)
             self.assertIn('--data-dir', missing.stderr)
-            missing_lib = subprocess.run([sys.executable, str(tools / 'simulate_naught_balance.py'),
+            missing_lib = subprocess.run([sys.executable, str(relocated_tools / 'simulate_naught_balance.py'),
                                           '--data-dir', str(data)], env=env, capture_output=True, text=True)
             self.assertEqual(missing_lib.returncode, 2)
             self.assertIn('--chrysoslib-dir', missing_lib.stderr)
