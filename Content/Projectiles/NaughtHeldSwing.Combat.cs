@@ -143,18 +143,7 @@ public partial class NaughtHeldSwing : WeepProjectile
     public override bool? CanHitNPC(NPC target)
     {
         ArgumentNullException.ThrowIfNull(target);
-        for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
-        {
-            ActiveSlash a = ActiveSlashes[i];
-            float lt = ComboAge - a.BirthAge;
-            if (
-                lt >= a.Def.DamageStart
-                && lt <= a.Def.DamageEnd
-                && !a.HitTargets.Contains(target.whoAmI)
-            )
-                return base.CanHitNPC(target);
-        }
-        return false;
+        return FindDamagingSlash(target) != null ? base.CanHitNPC(target) : false;
     }
 
     public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox)

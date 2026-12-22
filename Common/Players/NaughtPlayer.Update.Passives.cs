@@ -24,6 +24,12 @@ public partial class NaughtPlayer : ModPlayer
         if (!IsNaughtActive)
             return;
 
+        if (Main.netMode == NetmodeID.Server && prevStatLife > 0 && Player.statLife < prevStatLife)
+        {
+            ResetStillWaterOnDamage();
+            return;
+        }
+
         bool wasActive = StillWaterFocusTimer >= StillWaterFocusDuration;
         if (StillWaterFocusTimer < StillWaterFocusDuration)
             StillWaterFocusTimer++;

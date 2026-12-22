@@ -59,41 +59,7 @@ internal static partial class AcheronLedgerBuilder
                     WeepBalance.Active.DashCooldownTicks / 60f
                 ),
             RelatedEidolons = new[] { "E5", "E6" },
-            GetDescription = static _ =>
-            {
-                NaughtBalanceProfile b = WeepBalance.Active;
-                int d1 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[0]);
-                int d2 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[1]);
-                int d3 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[2]);
-                int d4 = AcheronCharmsCatalog.ToPercent(
-                    b.DashSlashDamageMults[b.DashSlashDamageMults.Length - 1]
-                );
-                string recastWin = AcheronCharmsCatalog.FormatSeconds(b.DashRecastWindowTicks);
-                string fuseSec = AcheronCharmsCatalog.FormatSeconds(b.CloneExpiryDelayTicks);
-                string cdSec = AcheronCharmsCatalog.FormatSeconds(b.DashCooldownTicks);
-                int splashPct = AcheronCharmsCatalog.ToPercent(b.OctoboltRiftSplashRatio);
-                int fullTotalPct = AcheronCharmsCatalog.ToPercent(4f * b.CycleSlashDamageMult);
-                int e5TotalPct = AcheronCharmsCatalog.ToPercent(4f * b.E5CycleSlashDamageMult);
-                return Language.GetTextValue(
-                    LedgerPrefix + "Traces.FlashStep.Description",
-                    b.DashMinDistPx / 16f,
-                    b.DashMaxDistPx / 16f,
-                    b.DashMaxCharges,
-                    "0.25",
-                    recastWin,
-                    cdSec,
-                    d1,
-                    d2,
-                    d3,
-                    d4,
-                    fuseSec,
-                    30,
-                    70,
-                    splashPct,
-                    fullTotalPct,
-                    e5TotalPct
-                );
-            },
+            GetDescription = FormatFlashStepDescription,
             GetLiveStatus = static p =>
             {
                 NaughtPlayer mp = p.GetModPlayer<NaughtPlayer>();
@@ -105,6 +71,47 @@ internal static partial class AcheronLedgerBuilder
                 );
             },
         };
+
+    private static string FormatFlashStepDescription(Player _)
+    {
+        NaughtBalanceProfile b = WeepBalance.Active;
+        int d1 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[0]);
+        int d2 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[1]);
+        int d3 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[2]);
+        int d4 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[^1]);
+        string recastWin = AcheronCharmsCatalog.FormatSeconds(b.DashRecastWindowTicks);
+        string fuseSec = AcheronCharmsCatalog.FormatSeconds(b.CloneExpiryDelayTicks);
+        string cdSec = AcheronCharmsCatalog.FormatSeconds(b.DashCooldownTicks);
+        int splashPct = AcheronCharmsCatalog.ToPercent(b.OctoboltRiftSplashRatio);
+        float tier3BaseTotal = 4f * b.CycleSlashDamageMult;
+        float tier3E5Total = 4f * b.E5CycleSlashDamageMult;
+        int baseCutPct = AcheronCharmsCatalog.ToPercent((0.30f * tier3BaseTotal) / 3f);
+        int primaryPct = AcheronCharmsCatalog.ToPercent(
+            0.70f * tier3BaseTotal * b.OctoboltRiftBurstMult
+        );
+        float combinedScale = 0.30f + 0.70f * b.OctoboltRiftBurstMult;
+        int fullTotalPct = AcheronCharmsCatalog.ToPercent(tier3BaseTotal * combinedScale);
+        int e5TotalPct = AcheronCharmsCatalog.ToPercent(tier3E5Total * combinedScale);
+        return Language.GetTextValue(
+            LedgerPrefix + "Traces.FlashStep.Description",
+            b.DashMinDistPx / 16f,
+            b.DashMaxDistPx / 16f,
+            b.DashMaxCharges,
+            "0.25",
+            recastWin,
+            cdSec,
+            d1,
+            d2,
+            d3,
+            d4,
+            fuseSec,
+            baseCutPct,
+            primaryPct,
+            splashPct,
+            fullTotalPct,
+            e5TotalPct
+        );
+    }
 
     private static ChrysosLedgerTraceNode BuildCrimsonKnotTrace() =>
         new()

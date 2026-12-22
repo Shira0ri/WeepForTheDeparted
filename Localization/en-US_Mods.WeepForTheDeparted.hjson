@@ -227,9 +227,9 @@ NihilityLedger: {
 
 			Passive Stats: Grants [c/F5D078:+{0}%] Melee Damage and [c/F5D078:+{1}%] Melee Crit Chance.
 
-			[c/C896FF:Mirage Fizzle:] Close-range Melee Critical Hits inside your True Melee Range inflict [c/C896FF:Mirage Fizzle] for [c/F5D078:{2}s].
+			[c/C896FF:Mirage Fizzle:] Direct melee swing Crits and True Melee Crits always inflict [c/C896FF:Mirage Fizzle] for [c/F5D078:{2}s] at any distance; other Melee Crits must hit inside your True Melee Range.
 
-			Steerer: Deal up to [c/F5D078:+{3}%] Final Melee Damage to targets with [c/C896FF:Mirage Fizzle]. Scales multiplicatively with distinct debuffs on the target (up to [c/F5D078:{4}]) and edge-to-edge proximity ([c/F5D078:100%] inside True Melee Range, decaying linearly to [c/F5D078:0%] at [c/F5D078:{5}x] range).
+			Steerer: Deal up to [c/F5D078:+{3}%] Final Melee Damage to targets with [c/C896FF:Mirage Fizzle]. Scales with distinct debuffs on the target (up to [c/F5D078:{4}]). Direct melee swings and True Melee hits always trigger at [c/F5D078:100%] effectiveness; other Melee hits scale with edge-to-edge proximity ([c/F5D078:100%] inside True Melee Range, decaying linearly to [c/F5D078:0%] at [c/F5D078:{5}x] range).
 			'''
 		StatusEquipped: Steerer Active
 		StatusUnequipped: Not Equipped
@@ -268,7 +268,7 @@ NihilityLedger: {
 				'''
 				Blink forward ([c/F5D078:{0:0.0}-{1:0.0} tiles]) up to [c/F5D078:{2}] times ([c/F5D078:{3}s] recast delay, [c/F5D078:{4}s] recast window, [c/F5D078:{5}s] CD from last charge).
 
-				Each dash slices enemies along your path ([c/F5D078:{6}%/{7}%/{8}%/{9}%] True Melee Damage) and leaves a [c/C896FF:Shadow Clone]. [c/F5D078:{10}s] after the final charge or recast expiry, the first clone chains through each clone ([c/F5D078:{11}%]) into an [c/C896FF:Octobolt Cross-Rift] ([c/F5D078:{12}%] primary, [c/F5D078:{13}%] Blast AoE; [c/F5D078:{14}%] total at 3+ clones, [c/F5D078:{15}%] at E5) and grants [c/F5D078:+1] [c/FF5672:Slashed Dream] and [c/F5D078:+1] [c/FF5672:Crimson Knot].
+				Each dash slices enemies along your path ([c/F5D078:{6}%/{7}%/{8}%/{9}%] True Melee Damage) and leaves a [c/C896FF:Shadow Clone]. [c/F5D078:{10}s] after the final charge or recast expiry, the first clone chains converging cuts across active clones (scaling with clone count; at 3+ clones, [c/F5D078:{11}%] per cut into an [c/C896FF:Octobolt Cross-Rift] for [c/F5D078:{12}%] primary and [c/F5D078:{13}%] Blast AoE — [c/F5D078:{14}%] combined, [c/F5D078:{15}%] at E5) and grants [c/F5D078:+1] [c/FF5672:Slashed Dream] and [c/F5D078:+1] [c/FF5672:Crimson Knot].
 				'''
 			LiveStatus: Flash Step: {0} · Active Clones: {1}
 		}

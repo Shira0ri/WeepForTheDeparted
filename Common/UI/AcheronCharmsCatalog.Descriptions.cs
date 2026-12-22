@@ -92,8 +92,8 @@ internal static partial class AcheronCharmsCatalog
         {
             "AbyssGrip" => Desc(
                 key,
-                ToPercent(p.AbyssGripPerDebuff),
-                ToPercent(p.AbyssGripPerDebuff) * p.AbyssGripMaxDebuffs,
+                FormatFloat(p.AbyssGripPerDebuff * 100f, "0.#"),
+                FormatFloat(p.AbyssGripPerDebuff * p.AbyssGripMaxDebuffs * 100f, "0.#"),
                 p.AbyssGripMaxDebuffs
             ),
             "BloodLotus" => Desc(

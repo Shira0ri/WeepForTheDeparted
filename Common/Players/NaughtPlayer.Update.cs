@@ -17,18 +17,15 @@ public partial class NaughtPlayer : ModPlayer
     public override void PostUpdate()
     {
         UpdateClientPresentation();
-        if (Main.netMode == NetmodeID.Server && rainleafRescueFloor > 0)
-        {
-            Player.statLife = Math.Max(Player.statLife, rainleafRescueFloor);
-            rainleafRescueFloor = 0;
-            SendVitals(1, 0);
-        }
 
         if (!WeepNet.Authority)
         {
             TickReplicaTimers();
             return;
         }
+
+        if (Main.netMode == NetmodeID.Server && prevStatLife > 0 && Player.statLife < prevStatLife)
+            e2CombatActivityTimer = E2CombatTimeoutTicks;
 
         UpdateCoreCooldowns();
         UpdateRainleafPhasing();

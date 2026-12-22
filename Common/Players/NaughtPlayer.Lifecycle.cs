@@ -12,8 +12,6 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer : ModPlayer
 {
-    private int rainleafRescueFloor;
-
     private void ResetCommonTransientTimers()
     {
         ultLockedSlot = -1;
@@ -188,26 +186,7 @@ public partial class NaughtPlayer : ModPlayer
     public override void OnHurt(Player.HurtInfo info)
     {
         if (info.Damage > 0)
-        {
             e2CombatActivityTimer = E2CombatTimeoutTicks;
-            if (Main.netMode == NetmodeID.Server)
-            {
-                ResetStillWaterOnDamage();
-                int after = Player.statLife - info.Damage;
-                if (
-                    !IsInUltimate
-                    && IsNaughtActive
-                    && HasRainleafPhasing
-                    && VoidPhasingCooldown <= 0
-                    && after <= GetRainleafThresholdHp()
-                )
-                {
-                    if (after <= 0)
-                        rainleafRescueFloor = GetRainleafThresholdHp();
-                    TriggerVoidPhasing();
-                }
-            }
-        }
     }
 
     public override bool PreKill(
