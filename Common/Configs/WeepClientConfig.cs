@@ -11,6 +11,9 @@ public class WeepClientConfig : ModConfig
     public static WeepClientConfig Instance => ModContent.GetInstance<WeepClientConfig>();
 
     [Header("Visuals")]
+    [DefaultValue(DomainVfxQuality.Full)]
+    public DomainVfxQuality DomainVfxQuality { get; set; } = DomainVfxQuality.Full;
+
     [DefaultValue(true)]
     public bool EnableRainbladeFlowerEffects { get; set; } = true;
 

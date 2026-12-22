@@ -14,6 +14,11 @@
             Link="Assets/Data/ScreenBreakShards.bin"
             CopyToOutputDirectory="PreserveNewest"
         />
+        <None
+            Include="../Assets/Data/ScreenBreakTextures.bin"
+            Link="Assets/Data/ScreenBreakTextures.bin"
+            CopyToOutputDirectory="PreserveNewest"
+        />
         <Compile
             Include="../*.cs;../Common/**/*.cs;../Content/**/*.cs"
             Link="Production/%(RecursiveDir)%(Filename)%(Extension)"

@@ -3,6 +3,7 @@ using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.GameContent;
 using Terraria.ID;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Content.Shaders;
@@ -38,6 +39,7 @@ public sealed partial class NaughtWaterReflectionSystem
         );
         try
         {
+            BindWaterTextures();
             batch.Draw(
                 _source,
                 new Rectangle(0, 0, Main.screenWidth, Main.screenHeight),
@@ -47,12 +49,43 @@ public sealed partial class NaughtWaterReflectionSystem
         finally
         {
             batch.End();
+            ClearWaterTextures();
             ChrysosRenderState.JanitorAfterPrimitives(Main.instance.GraphicsDevice);
         }
     }
 
+    internal static void BindWakeState(Effect shader) =>
+        shader
+            .Parameters["uWakeActive"]
+            ?.SetValue(DomainWaterWakeSystem.ActiveWakeTarget is null ? 0f : 1f);
+
+    internal static void BindWaterTextures()
+    {
+        GraphicsDevice device = Main.graphics.GraphicsDevice;
+        device.Textures[NihilityDomainVisualTuning.CapillarySamplerSlot] = ChrysosShaderLoader
+            .WaterCapillaryPack
+            ?.Value
+            ?? TextureAssets.MagicPixel.Value;
+        device.Textures[NihilityDomainVisualTuning.WakeSamplerSlot] =
+            DomainWaterWakeSystem.ActiveWakeTarget ?? TextureAssets.MagicPixel.Value;
+        device.SamplerStates[NihilityDomainVisualTuning.CapillarySamplerSlot] =
+            SamplerState.LinearWrap;
+        device.SamplerStates[NihilityDomainVisualTuning.WakeSamplerSlot] = SamplerState.LinearClamp;
+    }
+
+    internal static void ClearWaterTextures()
+    {
+        GraphicsDevice device = Main.graphics.GraphicsDevice;
+        device.Textures[NihilityDomainVisualTuning.CapillarySamplerSlot] = null;
+        device.Textures[NihilityDomainVisualTuning.WakeSamplerSlot] = null;
+        device.SamplerStates[NihilityDomainVisualTuning.CapillarySamplerSlot] =
+            SamplerState.LinearClamp;
+        device.SamplerStates[NihilityDomainVisualTuning.WakeSamplerSlot] = SamplerState.LinearClamp;
+    }
+
     private static void BindWaterParameters(Effect shader)
     {
+        BindWakeState(shader);
         Vector2 size = new(Main.screenWidth, Main.screenHeight);
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
         float surfaceY = NihilityDomainSystem.ProjectWaterlineUV(Main.screenPosition, size, matrix);
@@ -82,6 +115,7 @@ public sealed partial class NaughtWaterReflectionSystem
             ?.SetValue(MathHelper.Clamp(light, 0f, 1f) * NihilityDomainVisualTuning.CinematicLight);
 
         BindDomainMasks(shader, size, matrix);
+        UltWaterImpulse.BindToShader(shader, size, matrix);
     }
 
     private static void BindDomainMasks(Effect shader, Vector2 size, Matrix matrix)

@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
@@ -32,6 +33,10 @@ public class NihilityDomainShaderData : ScreenShaderData
                 ?.SetValue(ScreenBreakFinisherSystem.GetDomainBreakWeights());
             Main.graphics.GraphicsDevice.Textures[1] = ScreenBreakFinisherSystem.DomainBreakMask;
             Main.graphics.GraphicsDevice.SamplerStates[1] = SamplerState.LinearClamp;
+            Main.graphics.GraphicsDevice.Textures[2] = ChrysosShaderLoader
+                .WaterCapillaryPack
+                ?.Value;
+            Main.graphics.GraphicsDevice.SamplerStates[2] = SamplerState.LinearWrap;
             effect.Parameters["uScreenSize"]?.SetValue(screenSize);
             effect.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
             float currentOpacity =

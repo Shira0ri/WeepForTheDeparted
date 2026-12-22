@@ -77,7 +77,6 @@ public static class NihilityDomainRender
     {
         if (NihilityDomainSystem.WorldDarkenAmount >= 0.995f)
             return;
-
         DrawDomainRevealLayer(
             spriteBatch,
             foregroundWaterAlpha: NihilityDomainVisualTuning.ForegroundWaterOpacity,
@@ -106,10 +105,8 @@ public static class NihilityDomainRender
             )
         )
             return;
-
         var screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
-
         bool revealActive = held
             ? ScreenBreakFinisherSystem.HeldPartialDomain
             : NihilityDomainSystem.DomainRevealActive
@@ -146,10 +143,8 @@ public static class NihilityDomainRender
         bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
         if (Main.dedServ || (!held && NihilityDomainSystem.WorldDarkenAmount <= 0.005f))
             return;
-
         var screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
-
         bool ultWaveActive = held
             ? ScreenBreakFinisherSystem.HeldPartialDomain
             : NihilityDomainSystem.IsPartialDomain
@@ -295,7 +290,8 @@ public static class NihilityDomainRender
             rippleActive,
             audience
         );
-        Texture2D canvas = ChrysosShaderLoader.NoiseSoft01?.Value ?? TextureAssets.MagicPixel.Value;
+        Texture2D canvas = ChrysosShaderLoader.DomainPlasmaPack?.Value
+            ?? TextureAssets.MagicPixel.Value;
         if (preRendering)
         {
             PreRenderRay(sb, shader, canvas, screenSize, overTiles);
@@ -441,11 +437,13 @@ public static class NihilityDomainRender
         GraphicsDevice device = Main.graphics.GraphicsDevice;
         device.Textures[1] = ScreenBreakFinisherSystem.DomainBreakMask;
         device.SamplerStates[1] = SamplerState.LinearClamp;
+        NaughtWaterReflectionSystem.BindWaterTextures();
     }
 
     private static void ClearBreakMask()
     {
         GraphicsDevice device = Main.graphics.GraphicsDevice;
+        NaughtWaterReflectionSystem.ClearWaterTextures();
         device.Textures[1] = null;
         device.SamplerStates[1] = SamplerState.LinearClamp;
     }
@@ -462,6 +460,7 @@ public static class NihilityDomainRender
         (Vector2 Center, float Radius)? audience
     )
     {
+        NaughtWaterReflectionSystem.BindWakeState(shader);
         var (splitLine, splitParams) = ScreenBreakFinisherSystem.GetDomainSplit(screenSize);
         shader.Parameters["uSplitLine"]?.SetValue(splitLine);
         shader.Parameters["uSplitParams"]?.SetValue(splitParams);
@@ -495,5 +494,6 @@ public static class NihilityDomainRender
         shader.Parameters["uRippleActive"]?.SetValue(rippleActive ? 1.0f : 0.0f);
         shader.Parameters["uPurpleResonance"]?.SetValue(0f);
         shader.Parameters["uResWaveActive"]?.SetValue(0f);
+        UltWaterImpulse.BindToShader(shader, screenSize, Main.GameViewMatrix.TransformationMatrix);
     }
 }

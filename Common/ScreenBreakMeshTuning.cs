@@ -4,7 +4,7 @@ namespace WeepForTheDeparted.Common;
 
 internal static class ScreenBreakMeshTuning
 {
-    internal const int ShardCount = 33;
+    internal const int ShardCount = 60;
     internal const float SnapRate = 22f;
     internal const float SuckDuration = 1.15f;
     internal const float SuckDivisor = 0.95f;
@@ -56,9 +56,9 @@ internal static class ScreenBreakMeshTuning
     internal const float AfterglowPeakSec = 12.850f;
     internal const float AfterglowFadeStartSec = 13.44f;
     internal const float AfterglowFadeEndSec = 13.615f;
-    internal const float MeltStartSec = 13.630f;
+    internal const float MeltStartSec = 13.640f;
     internal const float MeltEndSec = 13.697f;
-    internal const float MeltScale = 0.82f;
+    internal const float MeltScale = 0.72f;
     internal const float HotRiseEndSec = 12.725f;
     internal const float HotCoolStartSec = 12.795f;
     internal const float HotCoolEndSec = 13.090f;
@@ -88,15 +88,16 @@ internal static class ScreenBreakMeshTuning
     internal const float BevelGainHot = 0.46f;
     internal const float BevelGainPulse = 0.16f;
     internal const float BevelGainMelt = 0.55f;
+    internal const float RidgeSurgeGain = 0.42f;
     internal const float SpecGainBase = 0.78f;
     internal const float SpecGainHot = 0.42f;
     internal const float SpecGainAfterglow = 0.16f;
     internal const float SpecGainMelt = 0.45f;
-    internal const float FrontSubsurface = 0.14f;
-    internal const float FrontSpecularScale = 0.06f;
+    internal const float FrontSubsurface = 0.05f;
+    internal const float FrontSpecularScale = 0.09f;
     internal static readonly Vector3 CoreLightPosition = new(0f, 0f, 12.8f);
-    internal static readonly Vector3 ObsidianTint = new(0.045f, 0.003f, 0.005f);
-    internal static readonly Vector3 SheenColor = new(0.92f, 0.94f, 0.98f);
-    internal static readonly Vector3 GlintColor = new(0.92f, 0.94f, 0.98f);
-    internal static readonly Vector3 CoreGlintColor = new(1.55f, 0.28f, 0.31f);
+    internal static readonly Vector3 ObsidianTint = new(0.022f, 0.002f, 0.004f);
+    internal static readonly Vector3 SheenColor = new(0.42f, 0.34f, 0.40f);
+    internal static readonly Vector3 GlintColor = new(2.65f, 2.25f, 2.45f);
+    internal static readonly Vector3 CoreGlintColor = new(0.85f, 0.10f, 0.16f);
 }

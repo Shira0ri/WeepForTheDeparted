@@ -5,6 +5,7 @@
 - **Balance/progression:** `Common/{WeepBalance,NaughtBalanceProfile,WeepLightConeTuning,WeepOctoboltTuning}.cs` own gameplay values; `Common/CrimsonKnotVisualTuning.cs` owns knot presentation timing, dimensions and colors.
 - **Sure-hit geometry/debug:** `Common/{Beat3HitTuning,NaughtSureHitDebugTuning}.cs` own rail geometry convention and client overlay presentation.
 - **Domain presentation:** [NihilityDomainVisualTuning.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/NihilityDomainVisualTuning.cs) owns scenery palette, ring shape, stellar lensing and reflected-water surface, material and illumination parameters.
+- **Domain atmosphere and wakes:** `Common/Visuals/DomainAtmosphereTuning.cs`, `Common/Visuals/DomainWaterWakeTuning.cs` own particle and water wake presentation settings.
 - **Screen-break mesh:** `Common/ScreenBreakMeshTuning.cs` owns 3D shard presentation parameters.
 - **Audio:** `Common/WeepAudioTuning.cs` owns authored local cue pitch, volume and escalation; `Common/Networking/WeepCueRouter*.cs` consumes them.
 - **Configuration/compatibility:** `Common/Configs/WeepConfig.cs`, `Common/WeepCompatibility.cs`, `Common/Systems/NihilityProgression.cs` select profiles, unlocks and compatibility behavior.

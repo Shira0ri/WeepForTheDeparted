@@ -1,9 +1,18 @@
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 
 namespace WeepForTheDeparted.Common;
 
 internal static class NihilityDomainVisualTuning
 {
+    internal static readonly ChrysosThresholdBloomParams CoreBloom = new(
+        0.88f,
+        0.035f,
+        0.45f,
+        1.1f,
+        Color.White,
+        0.5f
+    );
     internal static readonly Vector2 BlackHoleCenter = new(0.65f, HorizonY);
     internal const float HorizonY = 0.45f;
     internal static readonly Vector4 HorizonShape = new(0.265f, 48f, 15.5f, 0.5f);
@@ -19,6 +28,8 @@ internal static class NihilityDomainVisualTuning
     internal static readonly Vector4 WaterSurface = new(0.90f, 8f, 0.18f, 3f);
     internal static readonly Vector3 WaterUndulation = new(24f, 0.32f, 0.018f);
     internal static readonly Vector4 WaterRipple = new(460f, 0.60f, 0.0027f, 18f);
+    internal const int CapillarySamplerSlot = 2;
+    internal const int WakeSamplerSlot = 3;
     internal const float ForegroundWaterOpacity = 0.62f;
     internal const int ReflectionDownsample = 2;
     internal const float ReflectionOpacity = 0.42f;

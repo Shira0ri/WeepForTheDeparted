@@ -52,10 +52,10 @@ public partial class SlashedDreamUltimate
                 Main.screenPosition
                 + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
         Vector2 cleaveCenter = primaryTarget != null ? primaryTarget.Center : lockedCenter;
-        BeginSinglePlayerFracture(cleaveCenter, primaryTarget, resurgeAngle);
+        BeginSinglePlayerFracture(cleaveCenter, primaryTarget);
         SendImpact(10, 0, cleaveCenter, primaryTarget);
 
-        EmitResurgeSeam(cleaveCenter, resurgeAngle);
+        EmitResurgeSeam(lockedCenter, MathHelper.ToRadians(-11.5f));
 
         NaughtBalanceProfile profile = WeepBalance.Active;
         int baseDamage =
@@ -78,24 +78,25 @@ public partial class SlashedDreamUltimate
         }
     }
 
-    private void EmitResurgeSeam(Vector2 cleaveCenter, float resurgeAngle)
+    private void EmitResurgeSeam(Vector2 seamCenter, float seamAngle)
     {
-        // Monumental screen-splitting horizontal cleave seam held until sheathing snap
+        bool persistSeam = ScreenBreakFinisherSystem.IsClassicSheathEnabled();
+        // Monumental diagonal screen-splitting cleave centered on screen, handing off into Pre-Snap 2
         ActiveSeams.Add(
             new UltCleaveSeam3D
             {
-                WorldCenter = cleaveCenter,
-                Angle = resurgeAngle,
+                WorldCenter = seamCenter,
+                Angle = seamAngle,
                 HalfLength = Main.screenWidth * 0.95f,
                 HalfWidth = 52f,
                 Seed = 0.91f,
                 Age = 0,
-                MaxAge = 240,
-                PersistUntilSnap = true,
+                MaxAge = persistSeam ? 240 : 32,
+                PersistUntilSnap = persistSeam,
             }
         );
 
-        SpawnImpactVisuals(CasterProjectile.Slot(Projectile), cleaveCenter, true);
+        SpawnImpactVisuals(CasterProjectile.Slot(Projectile), seamCenter, true);
     }
 
     private void QueueResurgeTargets(

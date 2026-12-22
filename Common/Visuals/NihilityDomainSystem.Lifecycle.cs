@@ -25,7 +25,7 @@ public partial class NihilityDomainSystem : ModSystem
         if (Main.dedServ)
             return;
 
-        Main.OnPreDraw += NihilityDomainRender.PreDraw;
+        Main.OnPreDraw += PreDrawDomainFields;
         Main.OnPostDraw += NihilityDomainRender.PostDraw;
         IL_Main.UpdateAudio += ScaleWorldAudio;
         IL_ActiveSound.Update += ScaleAmbientSound;
@@ -74,6 +74,12 @@ public partial class NihilityDomainSystem : ModSystem
         }
     }
 
+    private static void PreDrawDomainFields(GameTime time)
+    {
+        DomainWaterWakeSystem.PreDraw(time);
+        NihilityDomainRender.PreDraw(time);
+    }
+
     public override void ClearWorld() => ClearWorldSession();
 
     public override void OnWorldUnload() => ClearWorldSession();
@@ -92,6 +98,7 @@ public partial class NihilityDomainSystem : ModSystem
         visibleCaster = -1;
         DomainStarSystem.Clear();
         NihilityDomainRender.ReleaseTargets();
+        ChrysosRenderTargetPool.Release(NihilityDomainBloom.ScratchOwner);
     }
 
     private static float ScaleVolume(float volume) =>
@@ -128,7 +135,7 @@ public partial class NihilityDomainSystem : ModSystem
         if (!Main.dedServ)
         {
             ClearWorldSession();
-            Main.OnPreDraw -= NihilityDomainRender.PreDraw;
+            Main.OnPreDraw -= PreDrawDomainFields;
             Main.OnPostDraw -= NihilityDomainRender.PostDraw;
             IL_Main.UpdateAudio -= ScaleWorldAudio;
             IL_ActiveSound.Update -= ScaleAmbientSound;
@@ -181,6 +188,11 @@ public partial class NihilityDomainSystem : ModSystem
                 return;
             }
 
+            if (
+                domainFilter?.IsActive() == true
+                && domainFilter.GetShader() is NihilityDomainShaderData
+            )
+                NihilityDomainBloom.Apply(in context);
             GraphicsDevice device = target.GraphicsDevice;
             RenderTargetBinding[] previousTargets = device.GetRenderTargets();
             Viewport previousViewport = device.Viewport;
@@ -305,8 +317,6 @@ public partial class NihilityDomainSystem : ModSystem
         if (ScreenBreakFinisherSystem.IsHoldingDomainFull())
             filterOpacity = 1f;
         UpdateDomainFilter(filterOpacity);
-        if (filterOpacity > 0.01f)
-            SpawnDomainAmbientDust();
     }
 
     private static void UpdateMusicAndFlashes()
@@ -334,56 +344,5 @@ public partial class NihilityDomainSystem : ModSystem
 
         NegativeFlash = NegativeFlash > 0.01f ? MathHelper.Lerp(NegativeFlash, 0f, 0.22f) : 0f;
         AnomalyPulse = AnomalyPulse > 0.01f ? MathHelper.Lerp(AnomalyPulse, 0f, 0.15f) : 0f;
-    }
-
-    private static void SpawnDomainAmbientDust()
-    {
-        // Spawn atmospheric falling red/silver rain and ash particles when fully open or opening
-        if (
-            !DomainClosingActive
-            && (!DomainRevealActive || DomainRevealProgress > 0.35f)
-            && Main.rand.NextBool(2)
-        )
-        {
-            Vector2 spawnPos =
-                Main.screenPosition + new Vector2(Main.rand.NextFloat(Main.screenWidth), -20f);
-            if (
-                Main.netMode != NetmodeID.MultiplayerClient
-                || DomainNet.IsNearby(spawnPos, DomainRevealOrigin)
-            )
-            {
-                var d = Dust.NewDustPerfect(
-                    spawnPos,
-                    DustID.CrimsonTorch,
-                    new Vector2(Main.rand.NextFloat(-2f, -1f), Main.rand.NextFloat(8f, 16f)),
-                    0,
-                    Color.Lerp(Color.Crimson, Color.White, Main.rand.NextFloat(0.3f)),
-                    Main.rand.NextFloat(0.8f, 1.4f)
-                );
-                d.noGravity = true;
-            }
-        }
-
-        // Spawn suction convergence particles collapsing into the player during the reverse closing wave
-        if (DomainClosingActive && Main.rand.NextBool(2) && DomainRevealRadius > 20f)
-        {
-            Vector2 dustOffset = Main.rand.NextVector2CircularEdge(
-                Math.Min(DomainRevealRadius * 0.85f, 900f),
-                Math.Min(DomainRevealRadius * 0.85f, 900f)
-            );
-            Vector2 dustPos = DomainRevealOrigin + dustOffset;
-            Vector2 dustVel =
-                (DomainRevealOrigin - dustPos).SafeNormalize(Vector2.Zero)
-                * Main.rand.NextFloat(8f, 16f);
-            var d = Dust.NewDustPerfect(
-                dustPos,
-                DustID.CrimsonTorch,
-                dustVel,
-                0,
-                Color.Lerp(Color.Crimson, Color.White, 0.35f),
-                Main.rand.NextFloat(0.9f, 1.4f)
-            );
-            d.noGravity = true;
-        }
     }
 }

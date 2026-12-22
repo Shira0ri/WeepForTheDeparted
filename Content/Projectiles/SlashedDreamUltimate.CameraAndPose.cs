@@ -11,6 +11,8 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate
 {
+    private ulong nextWaterWakeTick;
+
     private void SetBladeFromDirection(
         UltCoord3D hilt,
         UltCoord3D dir3D,
@@ -78,6 +80,16 @@ public partial class SlashedDreamUltimate
         Vector2 p0 = Ult3DProjection.Project(fromPos, SafeFrameOrigin, LockedFacingDir, out _);
         Vector2 p1 = Ult3DProjection.Project(toPos, SafeFrameOrigin, LockedFacingDir, out _);
         Vector2 velDir = (p1 - p0).SafeNormalize(new Vector2(VisualDrawDirection, 0f));
+        if (Main.GameUpdateCount >= nextWaterWakeTick)
+        {
+            nextWaterWakeTick = Main.GameUpdateCount + DomainWaterWakeTuning.UltimateSlashInterval;
+            DomainWaterWakeSystem.EnqueueSlashWake(
+                p0,
+                velDir,
+                DomainWaterWakeTuning.SlashStrength,
+                DomainWaterWakeTuning.SlashLength
+            );
+        }
 
         for (int i = 0; i < sprayCount; i++)
         {
@@ -115,6 +127,19 @@ public partial class SlashedDreamUltimate
     {
         if (Main.dedServ)
             return;
+        Vector2 world = Ult3DProjection.Project(
+            center3D,
+            SafeFrameOrigin,
+            LockedFacingDir,
+            out float perspective
+        );
+        DomainWaterWakeSystem.EnqueueConcentricRing(
+            world,
+            maxRadius * perspective,
+            opacity,
+            true,
+            doubleRing
+        );
         WaterRipples.Add(
             new UltWaterRipple3D
             {

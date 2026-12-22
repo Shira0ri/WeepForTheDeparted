@@ -15,6 +15,10 @@ public sealed partial class ScreenBreakFinisherSystem
     private static RenderTarget2D? grabRt;
     private static RenderTarget2D? workRt;
     private static RenderTarget2D? origRt;
+    private static RenderTarget2D? bloomHalfA;
+    private static RenderTarget2D? bloomHalfB;
+    private static RenderTarget2D? bloomQuarterA;
+    private static RenderTarget2D? bloomQuarterB;
     private static int captureWidth;
     private static int captureHeight;
     internal static bool OffscreenReady { get; set; }
@@ -192,35 +196,53 @@ public sealed partial class ScreenBreakFinisherSystem
         ref bool originalPopulated
     )
     {
-        Texture2D cavity = LoadTexture("ScreenBreakCavity");
         CopyToTarget(device, grabRt!, origRt!);
         originalPopulated = true;
+        if (progress < ScreenBreakFinisherTuning.CraterStart)
+        {
+            if (!RunPreBreakPasses(effect, finalTexture, device))
+                return false;
+            DrawBreakKinetics(device, finalTexture);
+            return true;
+        }
+        Texture2D cavity = LoadPackedTexture("ScreenBreakCavity");
         if (!RunRefractPass(effect, device) || !RunBasePass(effect, device, cavity))
             return false;
-        RenderTarget2D current = grabRt!;
-        if (preparedOffscreen)
+        bool renderedOffscreen = preparedOffscreen && RenderPreparedShards(origRt);
+        if (renderedOffscreen)
         {
-            if (!RunCompositePass(effect, device, cavity))
+            if (!RunCompositePass(effect, device))
                 return false;
-            current = workRt!;
         }
-        else if (progress >= ScreenBreakFinisherTuning.CraterStart)
-        {
-            CopyToTarget(device, grabRt!, workRt!);
-            current = workRt!;
-            if (
-                (
-                    Main.netMode != NetmodeID.MultiplayerClient
-                    || AudienceContainsScreen(new Vector2(captureWidth, captureHeight))
-                )
-            )
-                shardRenderer?.DrawDirect(
-                    ScreenBreakFinisherTuning.HdrEncodeScale,
-                    CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight))
-                );
-        }
-        return RunFinishPass(effect, device, current, finalTexture);
+        else
+            DrawDirectShardFallback(device);
+        if (
+            !RunCracksAndCollapsePass(effect, device, workRt!)
+            || !RunHdrBloomPasses(effect, device, grabRt!)
+            || !RunFilmicPass(effect, device, grabRt!, finalTexture)
+        )
+            return false;
+        DrawBreakKinetics(device, finalTexture);
+        return true;
     }
+
+    private static bool RunPreBreakPasses(
+        Effect effect,
+        RenderTarget2D? finalTexture,
+        GraphicsDevice device
+    ) =>
+        RunPass(
+            device,
+            effect,
+            grabRt!,
+            workRt!,
+            "Snap1PreBreak",
+            LoadPackedTexture("ScreenBreakSnap1Emit"),
+            LoadPackedTexture("ScreenBreakMasks"),
+            LoadPackedTexture("ScreenBreakCavity")
+        )
+        && RunHdrBloomPasses(effect, device, workRt!)
+        && RunFilmicPass(effect, device, workRt!, finalTexture);
 
     private static bool RunRefractPass(Effect effect, GraphicsDevice device) =>
         RunPass(
@@ -229,9 +251,9 @@ public sealed partial class ScreenBreakFinisherSystem
             grabRt!,
             workRt!,
             "RefractAndCavity",
-            LoadTexture("ScreenBreakInnerPanes"),
-            LoadTexture("ScreenBreakOuterWarp"),
-            LoadTexture("ScreenBreakOuterShade")
+            LoadPackedTexture("ScreenBreakInnerPanes"),
+            LoadPackedTexture("ScreenBreakOuterWarp"),
+            LoadPackedTexture("ScreenBreakOuterShade")
         );
 
     private static bool RunBasePass(Effect effect, GraphicsDevice device, Texture2D cavity) =>
@@ -242,116 +264,87 @@ public sealed partial class ScreenBreakFinisherSystem
             grabRt!,
             "TrenchesAndBase",
             cavity,
-            LoadTexture("ScreenBreakSnap1Emit"),
-            LoadTexture(
-                progress < ScreenBreakFinisherTuning.CraterStart
-                    ? "ScreenBreakMasks"
-                    : "ScreenBreakOuterTrench"
-            )
+            LoadPackedTexture("ScreenBreakSnap1Emit"),
+            LoadPackedTexture("ScreenBreakOuterTrench")
         );
 
-    private static bool RunCompositePass(Effect effect, GraphicsDevice device, Texture2D cavity)
+    private static bool RunCompositePass(Effect effect, GraphicsDevice device)
     {
         ChrysosPrismShardRenderer? renderer = shardRenderer;
         Texture2D? shards = renderer?.ShardTexture;
         Texture2D? bloom = renderer?.BloomTexture;
         return shards is not null
             && bloom is not null
-            && RunPass(device, effect, grabRt!, workRt!, "CompositeShards", shards, bloom, cavity);
+            && RunPass(device, effect, grabRt!, workRt!, "CompositeShards", shards, bloom, null);
     }
 
-    private static bool RunFinishPass(
+    private static bool RunCracksAndCollapsePass(
         Effect effect,
         GraphicsDevice device,
-        RenderTarget2D current,
-        RenderTarget2D? finalTexture
+        RenderTarget2D current
     ) =>
         RunPass(
             device,
             effect,
             current,
-            finalTexture,
-            "CracksAndFilmic",
-            LoadTexture("ScreenBreakCracks"),
-            Main.netMode == NetmodeID.MultiplayerClient ? origRt : null,
+            grabRt!,
+            "CracksAndCollapse",
+            LoadPackedTexture("ScreenBreakCracks"),
+            LoadPackedTexture("ScreenBreakSnap1Emit"),
             null
         );
 
-    private static bool EnsureCaptureTargets(GraphicsDevice device, int width, int height)
+    private static bool RunHdrBloomPasses(
+        Effect effect,
+        GraphicsDevice device,
+        RenderTarget2D source
+    )
     {
-        if (width <= 0 || height <= 0)
-            return false;
         if (
-            grabRt is { IsDisposed: false }
-            && workRt is { IsDisposed: false }
-            && origRt is { IsDisposed: false }
-            && captureWidth == width
-            && captureHeight == height
+            bloomHalfA is null
+            || bloomHalfB is null
+            || bloomQuarterA is null
+            || bloomQuarterB is null
         )
-            return true;
-        DisposeCaptureTargets();
-        try
-        {
-            try
-            {
-                grabRt = CreateCaptureTarget(device, width, height, SurfaceFormat.HalfVector4);
-                workRt = CreateWorkTarget(device, width, height, SurfaceFormat.HalfVector4);
-            }
-            catch (Exception exception)
-                when (exception
-                        is OutOfMemoryException
-                            or InvalidOperationException
-                            or ArgumentException
-                            or NotSupportedException
-                )
-            {
-                grabRt?.Dispose();
-                workRt?.Dispose();
-                grabRt = CreateCaptureTarget(device, width, height, SurfaceFormat.Color);
-                workRt = CreateWorkTarget(device, width, height, SurfaceFormat.Color);
-            }
-            origRt = new RenderTarget2D(
-                device,
-                width,
-                height,
-                false,
-                SurfaceFormat.Color,
-                DepthFormat.None,
-                0,
-                RenderTargetUsage.PreserveContents
-            );
-            captureWidth = width;
-            captureHeight = height;
-            return true;
-        }
-        catch (Exception exception)
-            when (exception
-                    is OutOfMemoryException
-                        or InvalidOperationException
-                        or ArgumentException
-                        or NotSupportedException
-            )
-        {
-            DisposeCaptureTargets();
             return false;
-        }
+        texelSizeParameter?.SetValue(new Vector2(1f / bloomHalfA.Width, 1f / bloomHalfA.Height));
+        if (
+            !RunPass(device, effect, source, bloomHalfA, "HdrBloomExtract", null, null, null)
+            || !RunPass(device, effect, bloomHalfA, bloomHalfB, "HdrBloomBlurH", null, null, null)
+            || !RunPass(device, effect, bloomHalfB, bloomHalfA, "HdrBloomBlurV", null, null, null)
+        )
+            return false;
+        texelSizeParameter?.SetValue(
+            new Vector2(1f / bloomQuarterA.Width, 1f / bloomQuarterA.Height)
+        );
+        return RunPass(device, effect, bloomHalfA, bloomQuarterB, "HdrBloomBlurH", null, null, null)
+            && RunPass(
+                device,
+                effect,
+                bloomQuarterB,
+                bloomQuarterA,
+                "HdrBloomBlurV",
+                null,
+                null,
+                null
+            );
     }
 
-    private static RenderTarget2D CreateCaptureTarget(
+    private static bool RunFilmicPass(
+        Effect effect,
         GraphicsDevice device,
-        int width,
-        int height,
-        SurfaceFormat format
+        RenderTarget2D source,
+        RenderTarget2D? finalTexture
     ) =>
-        new(
+        RunPass(
             device,
-            width,
-            height,
-            false,
-            format,
-            DepthFormat.None,
-            0,
-            RenderTargetUsage.PreserveContents
+            effect,
+            source,
+            finalTexture,
+            "FilmicTonemap",
+            bloomHalfA,
+            bloomQuarterA,
+            Main.netMode == NetmodeID.MultiplayerClient ? origRt : null
         );
 
     private static void CopyToTarget(
@@ -468,31 +461,29 @@ public sealed partial class ScreenBreakFinisherSystem
         float seconds = GetSnapSeconds(progress);
         timeParameter?.SetValue(seconds);
         meltParameter?.SetValue(
-            SmoothStep(
-                ScreenBreakMeshTuning.MeltStartSec,
-                ScreenBreakMeshTuning.MeltEndSec,
-                seconds
-            )
+            ScreenBreakMeshTuning.MeltScale
+                * SmoothStep(
+                    ScreenBreakMeshTuning.MeltStartSec,
+                    ScreenBreakMeshTuning.MeltEndSec,
+                    seconds
+                )
         );
         hotMixParameter?.SetValue(EvaluateHotMix(seconds));
         pulseParameter?.SetValue(EvaluateImpactPulse(seconds));
         tensionParameter?.SetValue(EvaluateBreath(seconds));
-        phase6Parameter?.SetValue(MathHelper.Clamp((progress - 0.82f) / 0.08f, 0f, 1f));
-        snapAdvanceParameter?.SetValue(MathHelper.Clamp(progress * 2f, 0f, 1f));
+        phase6Parameter?.SetValue(
+            SmoothStep(
+                ScreenBreakMeshTuning.CollapseStartSec,
+                ScreenBreakFinisherTuning.Snap2EndSec,
+                seconds
+            )
+        );
+        snapAdvanceParameter?.SetValue(
+            MathHelper.Clamp(progress / ScreenBreakFinisherTuning.CraterStart, 0f, 1f)
+        );
         softenParameter?.SetValue(envelope.SoftenFlashes ? 1f : 0f);
         audienceParameter?.SetValue(Main.netMode == NetmodeID.MultiplayerClient ? 1f : 0f);
         audienceCenterParameter?.SetValue(center);
         audienceRadiusParameter?.SetValue(radius);
-    }
-
-    private static void DisposeCaptureTargets()
-    {
-        grabRt?.Dispose();
-        workRt?.Dispose();
-        origRt?.Dispose();
-        grabRt = null;
-        workRt = null;
-        origRt = null;
-        captureWidth = captureHeight = 0;
     }
 }

@@ -1,7 +1,4 @@
-using System;
 using System.Runtime.InteropServices;
-using Microsoft.Xna.Framework;
-using Terraria;
 
 namespace WeepForTheDeparted.Common.Visuals;
 

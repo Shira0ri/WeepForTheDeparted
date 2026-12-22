@@ -35,6 +35,7 @@ public sealed class ShaderLoader : ModSystem
         OctoboltRift,
         UltGauge,
         ScreenBreakFinisher,
+        DomainWaterWake,
         Count,
     }
 
@@ -206,6 +207,8 @@ public sealed class ShaderLoader : ModSystem
     public static Effect? OctoboltRiftShader =>
         Get(Slot.OctoboltRift, "Content/Shaders/OctoboltRift");
     public static Effect? UltGaugeShader => Get(Slot.UltGauge, "Content/Shaders/UltGauge");
+    public static Effect? DomainWaterWakeShader =>
+        Get(Slot.DomainWaterWake, "Content/Shaders/DomainWaterWake");
     public static Effect? ScreenBreakFinisherShader =>
         Get(Slot.ScreenBreakFinisher, "Content/Shaders/ScreenBreakFinisher");
 }

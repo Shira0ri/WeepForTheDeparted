@@ -39,6 +39,9 @@ internal static class ScreenBreakFinisherTests
         CheckMeshResourceCleanup();
         CheckOffscreenReset();
         CheckShardClipTransform();
+        CheckCenteredDomainSplit();
+        CheckLosslessTexturePack();
+        CheckRidgeSurge();
     }
 
     private static void CheckPresentationEnvelope()
@@ -122,8 +125,8 @@ internal static class ScreenBreakFinisherTests
                 Vector2.Zero,
                 size,
                 Matrix.Identity
-            ) == new Vector2(.25f, .75f),
-            "focal clamp"
+            ) == new Vector2(.5f, .5f),
+            "focal always centered"
         );
         Check(
             ScreenBreakFinisherSystem.ClampFocal(
@@ -412,6 +415,74 @@ internal static class ScreenBreakFinisherTests
             recovered = recovered * cover + new Vector2(.5f);
             Check(Vector2.Distance(recovered, art) < .0001f, "clip transform inverts ScreenUV");
         }
+    }
+
+    private static void CheckCenteredDomainSplit()
+    {
+        bool prevDedServ = Terraria.Main.dedServ,
+            prevMenu = Terraria.Main.gameMenu;
+        try
+        {
+            Terraria.Main.dedServ = Terraria.Main.gameMenu = false;
+            Vector2 far = new(9000f, -4000f);
+            ScreenBreakFinisherSystem.Start(0, far, ushort.MaxValue, 0, MathF.PI);
+            ScreenBreakFinisherSystem.UpdateProgress(0, 0.6f, far, false);
+            var (line, splitParams) = ScreenBreakFinisherSystem.GetDomainSplit(new(1920, 1080));
+            Check(
+                line == new Vector4(0.5f, 0.5f, 1f, 0f)
+                    && MathF.Abs(splitParams.Y - 1f) < 0.0001f
+                    && splitParams.X > 0f,
+                "domain split stays centered and unrotated"
+            );
+            Check(
+                ScreenBreakFinisherSystem.GetDomainSplit(Vector2.Zero).Line == Vector4.Zero,
+                "zero viewport returns zero split"
+            );
+        }
+        finally
+        {
+            ScreenBreakFinisherSystem.ClearAll();
+            Terraria.Main.dedServ = prevDedServ;
+            Terraria.Main.gameMenu = prevMenu;
+        }
+    }
+
+    private static void CheckLosslessTexturePack()
+    {
+        string path = Path.Combine(
+            AppContext.BaseDirectory,
+            "Assets",
+            "Data",
+            "ScreenBreakTextures.bin"
+        );
+        byte[][] layers = ScreenBreakTexturePack.DecompressRaw(
+            File.ReadAllBytes(path),
+            out int width,
+            out int height
+        );
+        Check(
+            layers.Length == ScreenBreakTexturePack.ExpectedCount
+                && width == ScreenBreakTexturePack.ExpectedWidth
+                && height == ScreenBreakTexturePack.ExpectedHeight,
+            "CSBT dimensions and layer count"
+        );
+        int zeroAlphaRgbCount = 0;
+        byte[] cavity = layers[2];
+        for (int i = 0; i < cavity.Length; i += 4)
+        {
+            if (cavity[i + 3] == 0 && (cavity[i] != 0 || cavity[i + 1] != 0 || cavity[i + 2] != 0))
+                zeroAlphaRgbCount++;
+        }
+        Check(zeroAlphaRgbCount > 1000, "CSBT preserves RGB when A == 0");
+    }
+
+    private static void CheckRidgeSurge()
+    {
+        float before = ScreenBreakFinisherSystem.EvaluateRidgeSurge(
+            ScreenBreakMeshTuning.CollapseStartSec
+        );
+        float peak = ScreenBreakFinisherSystem.EvaluateRidgeSurge(ScreenBreakMeshTuning.MeltEndSec);
+        Check(MathF.Abs(before - 1f) < 0.0001f && peak > before, "ridge surge ramps in phase 6");
     }
 
     private static void Check(bool condition, string message)

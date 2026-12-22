@@ -1,6 +1,8 @@
 using System;
+using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -53,11 +55,59 @@ public partial class SlashedDreamUltimate
                 );
             ultimate.OnKill(0);
             VerifyMissingOwnerSwingRetirement(projectile);
+            VerifyReadyStanceAndWaterImpulses();
         }
         finally
         {
             Main.netMode = mode;
             Main.dedServ = server;
         }
+    }
+
+    private static void VerifyReadyStanceAndWaterImpulses()
+    {
+        var active = new UltWaterRipple3D
+        {
+            Center3D = new UltCoord3D(0f, WaterPlaneU, 0f),
+            MaxRadius = 120f,
+            Age = 4,
+            MaxAge = 24,
+            Opacity = 0.8f,
+        };
+        if (
+            !UltWaterImpulse.TryPackRipple(
+                active,
+                new Vector2(960f, 540f),
+                1,
+                new Vector2(1920f, 1080f),
+                Matrix.Identity,
+                out Vector4 packed
+            )
+            || packed.Z <= 0f
+            || packed.W <= 0f
+        )
+            throw new InvalidOperationException("Active water ripple failed to pack.");
+
+        var expired = active with { Age = active.MaxAge };
+        if (
+            UltWaterImpulse.TryPackRipple(
+                expired,
+                new Vector2(960f, 540f),
+                1,
+                new Vector2(1920f, 1080f),
+                Matrix.Identity,
+                out _
+            )
+        )
+            throw new InvalidOperationException("Expired water ripple should not pack.");
+
+        var projectile = new Projectile { active = true, owner = Main.maxPlayers };
+        var ultimate = (SlashedDreamUltimate)new SlashedDreamUltimate().NewInstance(projectile);
+        for (int i = 0; i < 30; i++)
+            ultimate.UpdateIdleZanshinStance(UltCoord3D.Zero);
+        if (ultimate.WaterRipples.Count != 0)
+            throw new InvalidOperationException(
+                "Ready stance should not spawn repeating water ripples."
+            );
     }
 }

@@ -126,17 +126,6 @@ public partial class SlashedDreamUltimate
 
     private void EmitReadyStanceAccents()
     {
-        if (readyStanceTicks % 24 == 10)
-        {
-            SpawnWaterRipple(
-                new UltCoord3D(PlayerPos3D.F, WaterPlaneU, PlayerPos3D.Z),
-                88f,
-                34,
-                0.45f,
-                doubleRing: false
-            );
-        }
-
         if (!Main.dedServ && readyStanceTicks % 5 == 0)
         {
             Vector2 tipWorld = Ult3DProjection.Project(

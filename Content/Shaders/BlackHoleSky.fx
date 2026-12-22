@@ -1,5 +1,8 @@
 sampler2D uImage0 : register(s0);
 sampler2D uBreakMask : register(s1);
+sampler2D uCapillary : register(s2);
+sampler2D uWake : register(s3);
+float uWakeActive;
 
 float uTime;
 float2 uResolution;
@@ -37,6 +40,56 @@ float3 uWaterUndulation;
 float4 uWaterRipple;
 // 0 = full background/over-tiles pass; >0 = foreground water pass over tiles below horizonY.
 float uForegroundWaterAlpha;
+// Active foot/slash/unsheath water impulses: xy = screen UV, z = radius (screen heights), w = amplitude.
+float4 uFootRipple0;
+float4 uFootRipple1;
+float4 uFootRipple2;
+float4 uFootRipple3;
+
+float2 EvalFootRipple(float2 coords, float aspect, float4 impulse)
+{
+    if (impulse.w <= 0.001)
+        return float2(0.0, 0.0);
+    float2 d = coords - impulse.xy;
+    d.x *= aspect;
+    // Squash vertically to match perspective horizontal water plane
+    d.y *= 2.4;
+    float dist = length(d);
+    float ringDist = dist - impulse.z;
+    float env = exp(-abs(ringDist) * 32.0) * impulse.w;
+    float wave = sin(ringDist * 95.0) * env;
+    float dirX = d.x / max(dist, 0.001);
+    return float2(wave * dirX, abs(wave));
+}
+
+float2 EvalFootRipples(float2 coords, float aspect)
+{
+    return EvalFootRipple(coords, aspect, uFootRipple0)
+         + EvalFootRipple(coords, aspect, uFootRipple1)
+         + EvalFootRipple(coords, aspect, uFootRipple2)
+         + EvalFootRipple(coords, aspect, uFootRipple3);
+}
+
+// Both water composites use identical screen-space field coordinates and optical response.
+// Logarithmic depth compresses capillary rows near the horizon; their spacing widens below.
+float4 WaterField(float2 uv, float depth)
+{
+    float rows = log2(1.0 + depth * 28.0) * 5.0;
+    float3 cap = tex2D(uCapillary, float2(uv.x * 3.0 + uTime * 0.015, rows - uTime * 0.04)).rgb;
+    float4 wake = tex2D(uWake, uv) * uWakeActive;
+    return float4((cap.rg - 0.5) * (1.5 + cap.b), 0.0, 0.0) + float4(wake.rg * 5.0, wake.b, wake.a);
+}
+
+// Slopes refract horizontally; wake shear is intentionally identical in both passes.
+float2 WaterOffset(float4 field, float depth)
+{
+    return float2(field.x * 0.009, field.y * 0.0015) * saturate(depth * 14.0);
+}
+
+float WaterAbsorption(float depth)
+{
+    return 0.70 * pow(saturate(1.0 - depth), 4.0);
+}
 
 // The line is in projected screen space; distances are measured in screen-height units.
 // A piecewise-linear fault offsets each lip without temporal shimmer.
@@ -63,15 +116,7 @@ float2 DomainSplit(float2 uv, float2 resolution)
 }
 float2 RefractBreak(float2 uv, float2 resolution)
 {
-    if (uBreakParams.w <= 0.001)
-        return uv;
-    float4 mask = BreakSample(uv, resolution);
-    float2 local = (mask.ba - 0.5) * (256.0 / 900.0);
-    float2 dir = uSplitLine.zw;
-    float2 displacement = float2(local.x * dir.x - local.y * dir.y,
-                                 local.x * dir.y + local.y * dir.x);
-    displacement.x *= resolution.y / resolution.x;
-    return saturate(uv + displacement * uBreakParams.z);
+    return uv;
 }
 
 // Polynomial smooth-min for seamless concave shoulder fillets on the Omega-arch.
@@ -111,16 +156,18 @@ float4 RaymarchSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
                     + sin(coords.x * uWaterRipple.w + uTime * uWaterUndulation.y);
     float fineResolved = 1.0 - smoothstep(1.0, 3.0, fwidth(finePhase));
     float fineWave = sin(finePhase) * fineResolved;
+    float aspect = uResolution.x / uResolution.y;
+    float2 footRipple = EvalFootRipples(coords, aspect) * waterFade;
     float waterRidge = pow(saturate(0.5 + 0.5 * fineWave), uWaterSurface.w)
-                     * fineResolved * waterFade;
+                     * fineResolved * waterFade + footRipple.y * 0.45;
     if (isReflection)
     {
-        uv.y = horizonY - waterDepth * uWaterSurface.x;
+        uv.y = horizonY - waterDepth * uWaterSurface.x + footRipple.y * 0.004;
         uv.x += waterDepth * (sin(broadPhase) * uWaterUndulation.z
-                           + fineWave * uWaterRipple.z * waterFade);
+                           + fineWave * uWaterRipple.z * waterFade)
+              + footRipple.x * 0.012;
     }
 
-    float aspect = uResolution.x / uResolution.y;
     float2 delta = uv - uCenter;
     delta.x *= aspect;
     float R = max(uHorizonShape.x, 0.001);
@@ -159,11 +206,18 @@ float4 RaymarchSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
         float torus = length(float2(radial - 2.25, q.y)) - 0.85;
         float density = saturate(-torus * 1.65) * (1.0 - captured);
         float azim = atan2(q.x, q.z);
-        float n = tex2Dlod(uImage0, float4(azim * 0.32 - t * 0.22, radial * 0.35 + q.y * 0.2, 0.0, 0.0)).r;
-        float doppler = 0.78 + 0.32 * saturate(-q.x / max(radial, 0.01) * 0.5 + 0.5);
-        float coreHot = pow(saturate(density * (0.65 + 0.75 * n)), 2.2);
-        emission += (colDeep * 0.55 + colGlow * (0.95 + 0.65 * n) + colCore * coreHot * 1.15)
-                  * density * doppler * 0.16;
+        // Polar orbital shear accelerates toward the hole. Green erodes the medium
+        // itself, not just its color, to break the torus into uneven wisps.
+        float2 polar = float2(azim * 0.15915494 - t * (0.08 + 0.20 / max(radial, 0.5)),
+                              radial * 0.35 + q.y * 0.2);
+        float2 plasma = tex2Dlod(uImage0, float4(polar, 0.0, 0.0)).rg;
+        density *= smoothstep(0.22, 0.72, density + plasma.g * 0.65 - 0.38);
+        float doppler = 0.60 + 0.65 * saturate(-q.x / max(radial, 0.01) * 0.5 + 0.5);
+        // Three linear-HDR temperature stops: mahogany, blood crimson, hot scarlet.
+        float heat = saturate((3.1 - radial) / 1.8);
+        float3 blackbody = lerp(float3(0.18, 0.012, 0.015), colGlow, smoothstep(0.0, 0.65, heat));
+        blackbody = lerp(blackbody, colCore * 2.2 + float3(0.8, 0.025, 0.035), smoothstep(0.60, 1.0, heat));
+        emission += blackbody * density * doppler * (0.55 + plasma.r) * 0.16;
     }
 
     float outsideCore = 1.0 - captured;
@@ -173,7 +227,6 @@ float4 RaymarchSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
     if (isReflection)
     {
         hdr *= 0.58;
-        hdr += float3(0.35, 0.015, 0.025) * waterRidge * saturate(uBreakParams.x + uBreakParams.y);
         float reflectedHighlight = max(hdr.r, max(hdr.g, hdr.b));
         hdr *= 1.0 + waterRidge * uWaterSurface.z * saturate(reflectedHighlight * 1.25);
     }
@@ -226,14 +279,36 @@ float4 AccentsSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : CO
     float photonDist = abs(edgeDist - R * 0.006);
     float photonCore = exp(-photonDist / (R * 0.0075)) * 1.95;
     float photonHalo = exp(-photonDist / (R * 0.032)) * 0.30;
-    float photonWeight = lerp(0.50, 1.0, smoothstep(0.15, -0.35, d.y / R));
-    float3 hdr = (colCore * photonCore + colSilver * photonHalo) * photonWeight * outsideCore;
+    // Approaching and receding limbs beam asymmetrically; blue-channel polar ink
+    // modulates the circumference without interrupting the geometric horizon.
+    float angle = atan2(d.y, d.x) * 0.15915494 + 0.5;
+    float crackle = tex2D(uImage0, float2(angle - uTime * 0.018, 0.37)).b;
+    float approaching = smoothstep(-0.45, 0.55, -d.x / R);
+    float photonWeight = lerp(0.045, 1.35, approaching) * lerp(0.55, 1.0, crackle);
+    float3 ringColor = lerp(float3(0.22, 0.005, 0.012), colCore, approaching);
+    float3 hdr = (ringColor * photonCore + colSilver * photonHalo) * photonWeight * outsideCore;
     if (isReflection)
         hdr *= 0.58;
 
-    // Crisp waterline seam gleam at horizonY.
-    float horizonSeam = exp(-abs(coords.y - horizonY) * 85.0) * 0.48;
-    hdr += colCore * horizonSeam;
+    // Foreground brush strokes cross the lower shadow, not the distant lensed crescent.
+    // RGB supplies streak modulation, eroded gaps and brittle dry-brush fibres.
+    float2 brushUV = float2(d.x / R * 0.55 - uTime * 0.035, d.y / R * 3.5);
+    float3 brush = tex2D(uImage0, brushUV).rgb;
+    float curve = d.y / R - (0.03 + 0.06 * (d.x / R) * (d.x / R));
+    float threads = exp(-abs(curve + (brush.r - 0.5) * 0.035) * 90.0)
+                  + exp(-abs(curve - 0.095) * 140.0) * 0.65;
+    float brushMask = smoothstep(0.28, 0.62, brush.g) * smoothstep(0.32, 0.75, brush.b)
+                    * (1.0 - smoothstep(0.75, 1.25, abs(d.x / R)));
+    hdr += uCrimson * threads * brushMask * 1.8;
+
+    // Horizon haze is broad and low contrast. A broken vertical reflection column
+    // is confined beneath the source rather than producing a full-screen flat line.
+    float depth = max(coords.y - horizonY, 0.0);
+    float mist = exp(-abs(coords.y - horizonY) * 16.0) * 0.075;
+    float columnNoise = tex2D(uImage0, float2(coords.x * 2.0, depth * 7.0 - uTime * 0.04)).b;
+    float column = exp(-abs(coords.x - uCenter.x) * 13.0 - depth * 4.0)
+                 * smoothstep(0.38, 0.78, columnNoise) * step(horizonY, coords.y);
+    hdr += colSilver * (mist + column * 0.18);
 
     float mask = uOpacity;
     float shockwave = 0.0;
@@ -243,7 +318,8 @@ float4 AccentsSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : CO
         rDelta.x *= aspect;
         float rDist = length(rDelta);
         float waveEdge = 1.0 - smoothstep(uRippleRadius - 0.02, uRippleRadius + 0.04, rDist);
-        shockwave = exp(-abs(rDist - uRippleRadius) * 50.0) * 1.8;
+        float breakQuiet = 1.0 - step(0.001, uBreakParams.w);
+        shockwave = exp(-abs(rDist - uRippleRadius) * 50.0) * 1.8 * breakQuiet;
         mask *= waveEdge;
     }
     if (uAudienceActive > 0.5)
@@ -257,7 +333,11 @@ float4 AccentsSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : CO
 
     float3 col = HdrToDisplay(hdr) * mask + float3(1.0, 0.94, 0.98) * (shockwave * uOpacity);
     col *= DomainSplit(coords, uResolution).x;
-    float alpha = saturate(max(max(col.r, col.g), col.b));
+    // Premultiplied black alpha absorbs the underlying raymarch around the shadow;
+    // the narrow emissive ring remains additive within the same composite.
+    float corona = exp(-max(edgeDist, 0.0) / (R * 0.17)) * outsideCore * 0.48;
+    corona *= mask * DomainSplit(coords, uResolution).x;
+    float alpha = saturate(max(max(max(col.r, col.g), col.b), corona));
     return float4(col, alpha);
 }
 
@@ -281,17 +361,19 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     // Evaluate derivatives outside the reflection branch for ps_3_0 / MojoShader safety.
     float fineResolved = 1.0 - smoothstep(1.0, 3.0, fwidth(finePhase));
     float fineWave = sin(finePhase) * fineResolved;
-    float waterRidge = pow(saturate(0.5 + 0.5 * fineWave), uWaterSurface.w)
-                     * fineResolved * waterFade;
-    if (isReflection)
-    {
-        uv.y = horizonY - waterDepth * uWaterSurface.x;
-        uv.x += waterDepth * (sin(broadPhase) * uWaterUndulation.z
-                           + fineWave * uWaterRipple.z * waterFade);
-    }
-
     // Aspect-correct vector from the lifted black hole center.
     float aspect = uResolution.x / uResolution.y;
+    float2 footRipple = EvalFootRipples(coords, aspect) * waterFade;
+    float waterRidge = pow(saturate(0.5 + 0.5 * fineWave), uWaterSurface.w)
+                     * fineResolved * waterFade + footRipple.y * 0.45;
+    if (isReflection)
+    {
+        uv.y = horizonY - waterDepth * uWaterSurface.x + footRipple.y * 0.004;
+        uv.x += waterDepth * (sin(broadPhase) * uWaterUndulation.z
+                           + fineWave * uWaterRipple.z * waterFade)
+              + footRipple.x * 0.012;
+    }
+
     float2 delta = uv - uCenter;
     delta.x *= aspect;
 
@@ -467,7 +549,8 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         float rDist = length(rDelta);
 
         float waveEdge = 1.0 - smoothstep(uRippleRadius - 0.02, uRippleRadius + 0.04, rDist);
-        float shockwave = exp(-abs(rDist - uRippleRadius) * 50.0) * 1.8;
+        float breakQuiet = 1.0 - step(0.001, uBreakParams.w);
+        float shockwave = exp(-abs(rDist - uRippleRadius) * 50.0) * 1.8 * breakQuiet;
 
         finalAlpha = saturate(finalAlpha * waveEdge + shockwave * 0.9);
         finalColor = saturate(finalColor * waveEdge + float3(1.0, 0.94, 0.98) * shockwave);
@@ -504,7 +587,22 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
 // Composite its premultiplied pixels below the horizon; draw the seam at full resolution.
 float4 ForegroundWaterPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
-    float4 ray = tex2D(uImage0, coords);
+    float depth = max(coords.y - uHorizonY, 0.0);
+    float4 field = WaterField(coords, depth);
+    float2 warped = saturate(coords + WaterOffset(field, depth));
+    // Three unconditional source taps make crest-only red/cyan separation and vertical
+    // anisotropic highlight smear without a texture read inside a dynamic branch.
+    float crest = saturate(field.z * length(field.xy) * 0.4);
+    float split = crest * 0.003;
+    float4 ray = tex2D(uImage0, warped);
+    float4 upper = tex2D(uImage0, saturate(warped + float2(split, 0.006)));
+    float4 lower = tex2D(uImage0, saturate(warped - float2(split, 0.006)));
+    ray.rgb = lerp(ray.rgb, max(ray.rgb, (upper.rgb + lower.rgb) * 0.5), 0.4);
+    ray.r = lerp(ray.r, upper.r, crest);
+    ray.gb = lerp(ray.gb, lower.gb, crest);
+    float ridge = saturate(field.z * (0.3 + length(field.xy))) * 0.22;
+    ray.rgb = ray.rgb * WaterAbsorption(depth) * float3(0.87, 0.93, 1.0)
+            * (1.0 - saturate(field.w)) + float3(1.0, 0.82, 0.86) * ridge * ray.a;
     float below = step(uHorizonY, coords.y);
     float seamGlow = exp(-abs(coords.y - uHorizonY) * 85.0) * 0.42;
     float aspect = uResolution.x / uResolution.y;

@@ -69,6 +69,11 @@ Configs: {
 		DisplayName: Weep for the Departed Client Config
 		Headers.Visuals: Visual Settings
 
+		DomainVfxQuality: {
+			Label: Domain VFX Quality
+			Tooltip: Controls the resolution of the Domain water wake field.
+		}
+
 		EnableRainbladeFlowerEffects: {
 			Label: Rainblade Flower & Lightning Effects
 			Tooltip: Draws the enemy-centered crimson flower, black lightning, and electric arcs on Rainblade ultimate impacts. Disable to restore the classic loose-petal burst.
@@ -578,18 +583,18 @@ NihilityInscriptions: {
 }
 
 InscriptionsUI: {
-    Tab: Inscriptions
-    Title: Nihility Inscriptions
-    SlotHeader: "{0} Inscriptions — {1}"
-    LockedHint: "Locked · {0}"
-    EquippedUnequip: "EQUIPPED · Click to Unequip"
-    Equipped: EQUIPPED
-    ClickEquip: Click to Equip
-    Unlocked: Unlocked
-    InspectorTag: "{0} INSCRIPTION"
-    InspectorLocked: "Locked — {0}"
-    InspectorEquipped: "Active in Loadout · Click card to unequip"
-    InspectorUnlocked: "Unlocked · Click card to equip"
-    EmptySocket: Empty Socket
-    SocketLocked: "{0} [Locked]"
+	Tab: Inscriptions
+	Title: Nihility Inscriptions
+	SlotHeader: "{0} Inscriptions — {1}"
+	LockedHint: Locked · {0}
+	EquippedUnequip: EQUIPPED · Click to Unequip
+	Equipped: EQUIPPED
+	ClickEquip: Click to Equip
+	Unlocked: Unlocked
+	InspectorTag: "{0} INSCRIPTION"
+	InspectorLocked: Locked — {0}
+	InspectorEquipped: Active in Loadout · Click card to unequip
+	InspectorUnlocked: Unlocked · Click card to equip
+	EmptySocket: Empty Socket
+	SocketLocked: "{0} [Locked]"
 }

@@ -29,7 +29,7 @@ public partial class SlashedDreamUltimate
     private uint seamGeneration;
     private Vector2 finisherFocal;
 
-    private void BeginSinglePlayerFracture(Vector2 position, NPC? target, float angle)
+    private void BeginSinglePlayerFracture(Vector2 position, NPC? target)
     {
         if (Main.netMode != NetmodeID.SinglePlayer || Owner == null)
             return;
@@ -39,7 +39,7 @@ public partial class SlashedDreamUltimate
             position,
             target == null ? ushort.MaxValue : (ushort)target.whoAmI,
             target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0,
-            angle
+            0f
         );
     }
 
@@ -85,13 +85,17 @@ public partial class SlashedDreamUltimate
             seamTarget = target == null ? ushort.MaxValue : (ushort)target.whoAmI;
             seamGeneration = target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0;
         }
+        Vector2 screenCenter =
+            Main.screenWidth > 0 && Main.screenHeight > 0
+                ? Main.screenPosition
+                    + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f)
+                : target?.Center ?? UltOrigin + new Vector2(LockedFacingDir * 160f, 0f);
         for (int i = 0; i < ActiveSeams.Count; i++)
         {
             var seam = ActiveSeams[i];
             if (!seam.PersistUntilSnap)
                 continue;
-            seam.WorldCenter = target?.Center
-                ?? UltOrigin + new Vector2(LockedFacingDir * 160f, 0f);
+            seam.WorldCenter = screenCenter;
             ActiveSeams[i] = seam;
         }
     }
@@ -128,7 +132,7 @@ public partial class SlashedDreamUltimate
         }
         else if (cue is 8 or 9 or 10)
         {
-            BeginCueFracture(cue, position, target, generation, angle);
+            BeginCueFracture(cue, position, target, generation);
             PresentCleaveImpact(cue, variant, position, target, generation, angle);
             PresentRainbladeFlowerCue(cue, variant, position, target, generation, impactSize);
         }
@@ -160,18 +164,12 @@ public partial class SlashedDreamUltimate
         }
     }
 
-    private void BeginCueFracture(
-        byte cue,
-        Vector2 position,
-        ushort target,
-        uint generation,
-        float angle
-    )
+    private void BeginCueFracture(byte cue, Vector2 position, ushort target, uint generation)
     {
         if (cue != 10 || Owner == null)
             return;
         finisherFocal = position;
-        ScreenBreakFinisherSystem.BeginFracture(Owner.whoAmI, position, target, generation, angle);
+        ScreenBreakFinisherSystem.BeginFracture(Owner.whoAmI, position, target, generation, 0f);
     }
 
     private void PresentRainbladeFlowerCue(
@@ -225,22 +223,29 @@ public partial class SlashedDreamUltimate
             9 => rainbladeHalfWidth,
             _ => 52f,
         };
+        bool persistResurgeSeam = cue == 10 && ScreenBreakFinisherSystem.IsClassicSheathEnabled();
+        Vector2 seamCenter =
+            cue == 10 && Main.screenWidth > 0 && Main.screenHeight > 0
+                ? Main.screenPosition
+                    + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f)
+                : position;
+        float seamAngle = cue == 10 ? MathHelper.ToRadians(-11.5f) : angle;
         int maxAge = cue switch
         {
             8 => 20,
             9 => 44,
-            _ => 240,
+            _ => persistResurgeSeam ? 240 : 32,
         };
         ActiveSeams.Add(
             new UltCleaveSeam3D
             {
-                WorldCenter = position,
-                Angle = angle,
+                WorldCenter = seamCenter,
+                Angle = seamAngle,
                 HalfLength = Main.screenWidth * halfLengthScale,
                 HalfWidth = halfWidth,
                 Seed = variant * 0.23f,
                 MaxAge = maxAge,
-                PersistUntilSnap = cue == 10,
+                PersistUntilSnap = persistResurgeSeam,
             }
         );
         if (cue == 8)

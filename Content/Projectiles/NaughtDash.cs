@@ -28,6 +28,7 @@ public partial class NaughtDash : WeepProjectile
     private Vector2 targetPos;
     private Vector2 dashDir;
     private bool initialized;
+    private bool wakeEmitted;
     private bool domainRed;
     private bool fleetingStepTriggeredThisDash;
     private int dashChargeIndex;
@@ -137,6 +138,8 @@ public partial class NaughtDash : WeepProjectile
             InitializeDash();
         }
 
+        EmitWake(Owner);
+
         // Evasion & invulnerability during flash step (capped linger so total i-frames match active balance profile)
         Owner.immune = true;
         Owner.immuneTime = Math.Max(Owner.immuneTime, WeepBalance.Active.DashLingerIFrames);
@@ -176,6 +179,19 @@ public partial class NaughtDash : WeepProjectile
         }
 
         Projectile.Center = Owner.MountedCenter;
+    }
+
+    private void EmitWake(Player owner)
+    {
+        if (Main.dedServ || wakeEmitted)
+            return;
+        wakeEmitted = true;
+        DomainWaterWakeSystem.EnqueueSlashWake(
+            owner.MountedCenter,
+            dashDir,
+            DomainWaterWakeTuning.SlashStrength,
+            Vector2.Distance(startPos, targetPos)
+        );
     }
 
     public override bool PreDraw(ref Color lightColor) => false;

@@ -1,215 +1,258 @@
-﻿"""Keyed fracture graph: sparse pressure claws, then dark-obsidian lightning rifts."""
+﻿"""Phase 1 crystalline fracture baker: 3-tier angular cracks + per-cell Voronoi glass refraction."""
 
+import math
 import numpy as np
 from . import config as cfg
 
-# Linear HDR palette: dark volcanic obsidian core, hyper-saturated blood-crimson
-# beveled rim (near-zero linear G/B), and surgical rose-white elbow speculars.
-OBSIDIAN_CORE = np.array([0.020, 0.003, 0.005], dtype=np.float32)
-BLOOD_RIM_HDR = np.array([2.40, 0.030, 0.045], dtype=np.float32)
-BLOOD_AURA_HDR = np.array([1.00, 0.030, 0.045], dtype=np.float32)
-ELBOW_SPEC_HDR = np.array([1.95, 0.78, 0.82], dtype=np.float32)
+_SLASH_ANGLE = math.radians(-11.5)
+_CUT_DX = math.cos(_SLASH_ANGLE)
+_CUT_DY = math.sin(_SLASH_ANGLE)
+_CUT_NX = -_CUT_DY
+_CUT_NY = _CUT_DX
 
-# Screen-space control knots in the 960x540 design frame: x, y, cut depth,
-# specular catch. Branches share their parent's elbow, not a polar origin.
-# Sign chooses the exposed bank; reach controls Phase 2 anticipation claws.
-FAULT_PATHS = (
-    (1, 0.55, [(316, 220, 9, 0.2), (279, 212, 7, 0.5), (218, 190, 5, 0.3), (191, 176, 6, 0.1), (161, 171, 11, 0.8), (120, 173, 4, 0.3), (83, 164, 6, 0.8), (11, 105, 0, 0.2)]),
-    (-1, 0, [(161, 171, 5, 0.2), (168, 164, 14, 1.0), (127, 104, 0, 0.1)]),
-    (1, 0, [(191, 176, 5, 0.1), (210, 167, 16, 1.0), (200, 155, 9, 0.8), (184, 113, 0, 0.3)]),
-    (-1, 0.48, [(316, 220, 8, 0.6), (291, 181, 7, 0.7), (267, 166, 4, 0.4), (249, 161, 2, 0.1), (236, 118, 9, 0.3), (85, -8, 0, 0.05)]),
-    (1, 0, [(236, 118, 6, 0.1), (249, 104, 15, 0.5), (269, 88, 7, 0.1), (230, -7, 0, 0.05)]),
-    (1, 0.47, [(314, 211, 9, 0.1), (310, 188, 5, 0.2), (317, 173, 7, 0.1), (305, 151, 4, 0.3), (321, 137, 6, 0.5), (320, 115, 3, 0.7), (326, 92, 2, 0.1), (308, 57, 0, 0.1)]),
-    (-1, 0, [(305, 151, 6, 0.2), (293, 146, 5, 0.5), (286, 133, 3, 0.1), (260, 123, 0, 0.05)]),
-    (-1, 0.42, [(320, 218, 8, 0.15), (347, 177, 6, 0.06), (345, 142, 5, 0.8), (350, 127, 9, 0.5), (354, 94, 5, 0.1), (347, 87, 4, 0.5), (339, -9, 0, 0.03)]),
-    (1, 0, [(350, 127, 3, 0.2), (342, 103, 7, 0.57), (313, 55, 9, 0.96), (303, 22, 3, 0.36), (291, -16, 0, 0.1)]),
-    (1, 0.35, [(345, 142, 7, 0.9), (357, 146, 14, 1.0), (417, 96, 4, 0.2), (431, 25, 0, 0.0)]),
-    (-1, 0, [(417, 96, 4, 0.15), (410, 131, 6, 0.1), (413, 166, 10, 1.0), (417, 166, 0, 0.1)]),
-    (-1, 0, [(417, 96, 6, 0.3), (457, 108, 9, 0.05), (480, 100, 5, 0.35), (505, 104, 7, 0.7), (578, 76, 0, 0.1)]),
-    (1, 0, [(374, 218, 6, 0.35), (435, 201, 5, 0.4), (427, 169, 6, 0.1), (464, 137, 2, 0.5), (485, 111, 0, 0.1)]),
-    (-1, 0, [(426, 224, 6, 0.15), (460, 222, 4, 0.9), (513, 235, 0, 0.2)]),
-    (-1, 0, [(251, 246, 7, 0.64), (235, 261, 10, 0.79), (202, 275, 4, 0.11), (178, 285, 9, 0.88), (171, 311, 5, 0.3), (153, 366, 2, 0.63), (140, 395, 0, 0.09)]),
-    (1, 0.45, [(286, 239, 6, 0.25), (278, 251, 12, 0.82), (238, 279, 7, 0.57), (250, 290, 12, 0.19), (254, 311, 13, 0.83), (240, 349, 6, 0.16), (223, 353, 9, 0.72), (208, 397, 3, 0.28), (207, 410, 12, 0.91), (171, 468, 0, 0.08)]),
-    (-1, 0, [(254, 311, 4, 0.14), (236, 322, 8, 0.66), (211, 320, 5, 0.44), (180, 357, 2, 0.08)]),
-    (1, 0, [(207, 410, 5, 0.45), (263, 383, 8, 0.65), (274, 370, 4, 0.26), (309, 369, 3, 0.53), (326, 347, 0, 0.2)]),
-    (1, 0, [(327, 230, 7, 0.53), (318, 245, 5, 0.12), (314, 281, 9, 0.69), (301, 291, 4, 0.32), (315, 318, 7, 0.68), (328, 344, 9, 0.2), (330, 382, 2, 0.1), (325, 423, 5, 0.89), (297, 483, 0, 0.05)]),
-    (-1, 0, [(356, 225, 6, 0.63), (369, 262, 4, 0.23), (360, 274, 10, 0.76), (379, 321, 2, 0.1), (381, 374, 3, 0.2), (372, 448, 0, 0.05)]),
-    (1, 0, [(379, 321, 6, 0.5), (403, 365, 5, 0.2), (412, 386, 4, 0.45), (427, 407, 2, 0.02), (467, 481, 0, 0.03)]),
-    (-1, 0.49, [(394, 219, 7, 0.62), (386, 250, 7, 0.17), (401, 256, 8, 0.77), (418, 294, 5, 0.05), (424, 315, 5, 0.7), (421, 355, 4, 0.4), (442, 387, 6, 0.1), (518, 423, 10, 0.47), (538, 433, 7, 1.0), (642, 491, 0, 0.03)]),
-    (1, 0, [(449, 230, 5, 0.15), (465, 270, 8, 0.2), (480, 323, 7, 0.5), (474, 338, 11, 1.0), (491, 387, 3, 0.15), (538, 433, 0, 0.8)]),
-    (-1, 0, [(474, 338, 7, 0.8), (528, 335, 3, 0.35), (601, 345, 0, 0.1)]),
-    (1, 0, [(474, 338, 3, 0.5), (507, 359, 2, 0.2), (573, 392, 0, 0.0)]),
-)
 
-# Primary spokes rooted directly along the diagonal fault (360-degree coverage).
-_PRIMARY_INDICES = frozenset({0, 3, 5, 7, 12, 13, 14, 15, 18, 19, 21, 22})
+def _border_feather(margin=14.0):
+    """Smoothly attenuate masks near the 960x540 art edge to prevent border clipping lines."""
+    fx = cfg.smoothstep(0.0, margin, cfg.XX_GRID) * cfg.smoothstep(cfg.W, cfg.W - margin, cfg.XX_GRID)
+    fy = cfg.smoothstep(0.0, margin, cfg.YY_GRID) * cfg.smoothstep(cfg.H, cfg.H - margin, cfg.YY_GRID)
+    return (fx * fy).astype(np.float32)
 
-def get_ring_shatter_schedule(t_sec):
-    return cfg.T_SNAP1_START <= t_sec < cfg.T_SNAP2_START, t_sec >= cfg.T_SNAP2_START
 
-def segments(path, margin):
-    """Evaluate a continuous, crooked signed cut with piecewise-linear nib pressure."""
-    pts = np.asarray(path, np.float32)
-    lengths = np.maximum(np.hypot(*np.diff(pts[:, :2], axis=0).T), 1e-5)
+def _build_angular_polyline(x0, y0, angle, length, n_segs, kink_amp, rng):
+    """Build a sharp, brittle polygonal crack with angular kinks (zero organic curves)."""
+    pts = [(float(x0), float(y0))]
+    cx, cy = float(x0), float(y0)
+    cur_ang = float(angle)
+    step = float(length) / max(n_segs, 1)
+    for k in range(n_segs):
+        seg_len = step * float(rng.uniform(0.75, 1.25))
+        if k > 0:
+            cur_ang += float(rng.uniform(-kink_amp, kink_amp))
+        cx += math.cos(cur_ang) * seg_len
+        cy += math.sin(cur_ang) * seg_len
+        pts.append((cx, cy))
+    return pts
+
+
+def _generate_crystalline_graph(seed=119):
+    """Generate 3-tier crystalline fracture polylines centered on (CX, CY) along -11.5 deg."""
+    rng = np.random.default_rng(seed)
+    cx, cy = float(cfg.CX), float(cfg.CY)
+    cracks = []
+
+    # Tier 1: Primary razor rift along the -11.5 deg diagonal cut (left & right wings from epicenter).
+    for sign in (-1.0, 1.0):
+        base_ang = _SLASH_ANGLE if sign > 0 else _SLASH_ANGLE + math.pi
+        pts = _build_angular_polyline(cx, cy, base_ang, 455.0, 8, 0.085, rng)
+        cracks.append((1, pts, 1.75, 2.8, 1.0, 1.0 if sign > 0 else -1.0))
+
+    # Tier 2: 14 sharp angular secondary fractures radiating from along the primary diagonal rift.
+    secondary_specs = (
+        (-135.0, -142.0, 290.0, 6), (-85.0, -112.0, 265.0, 6), (-38.0, -78.0, 245.0, 5),
+        (18.0, -48.0, 255.0, 5), (72.0, -24.0, 310.0, 6), (125.0, 8.0, 295.0, 6),
+        (-148.0, 152.0, 305.0, 6), (-92.0, 126.0, 270.0, 6), (-42.0, 96.0, 245.0, 5),
+        (12.0, 68.0, 255.0, 5), (68.0, 42.0, 290.0, 6), (128.0, 22.0, 310.0, 6),
+        (-12.0, -162.0, 260.0, 5), (14.0, 168.0, 265.0, 5),
+    )
+    secondary_pts = []
+    for along, ang_deg, length, n_segs in secondary_specs:
+        ox = cx + _CUT_DX * along + float(rng.uniform(-6.0, 6.0))
+        oy = cy + _CUT_DY * along + float(rng.uniform(-6.0, 6.0))
+        ang = math.radians(ang_deg + float(rng.uniform(-5.5, 5.5)))
+        pts = _build_angular_polyline(ox, oy, ang, length, n_segs, 0.24, rng)
+        side = 1.0 if rng.random() > 0.5 else -1.0
+        cracks.append((2, pts, 1.15, 1.9, 0.72, side))
+        secondary_pts.append((pts, ang))
+
+    # Tier 3: 24 faint sub-pixel hairline micro-fractures branching off Tier 2 stress elbows.
+    for pts, parent_ang in secondary_pts:
+        for branch_idx in (1, 2):
+            if branch_idx >= len(pts) - 1:
+                continue
+            bx, by = pts[branch_idx]
+            fork_sign = 1.0 if ((branch_idx + int(bx)) % 2 == 0) else -1.0
+            fork_ang = parent_ang + fork_sign * float(rng.uniform(0.38, 0.92))
+            fork_len = float(rng.uniform(52.0, 128.0))
+            m_pts = _build_angular_polyline(bx, by, fork_ang, fork_len, 3, 0.28, rng)
+            cracks.append((3, m_pts, 0.58, 0.95, 0.34, fork_sign))
+
+    return cracks
+
+
+def _rasterize_crack_tier(pts, root_hw, rim_w, intensity, lit_side, tier, body, rim, arrival, stress_core, rng):
+    """Rasterize a razor-sharp polygonal crack with aggressive tip tapering and crisp angular edges."""
+    arr = np.asarray(pts, dtype=np.float32)
+    diffs = np.diff(arr, axis=0)
+    lengths = np.maximum(np.hypot(diffs[:, 0], diffs[:, 1]), 1e-4)
     total_len = float(lengths.sum())
-    distance = 0.0
-    for a, b, length in zip(pts, pts[1:], lengths):
-        x0, y0 = np.maximum(0, np.minimum(a, b)[:2].astype(int) - margin)
-        x1, y1 = np.minimum([cfg.W, cfg.H], np.maximum(a, b)[:2].astype(int) + margin + 1)
-        tile = np.s_[y0:y1, x0:x1]
-        dx = cfg.XX_GRID[tile] - a[0]
-        dy = cfg.YY_GRID[tile] - a[1]
-        tx, ty = (b[:2] - a[:2]) / length
-        u = (dx * tx + dy * ty) / length
+    dist_acc = 0.0
+    base_delay = -0.18 if tier == 1 else (float(rng.uniform(0.05, 0.22)) if tier == 2 else float(rng.uniform(0.32, 0.56)))
+    tip_delay = 0.28 if tier == 1 else (float(rng.uniform(0.55, 0.82)) if tier == 2 else float(rng.uniform(0.74, 0.98)))
+    pad = int(math.ceil(root_hw + rim_w + 5.0))
+
+    for a, b, seg_len in zip(arr, arr[1:], lengths):
+        x0 = max(0, int(math.floor(min(a[0], b[0]))) - pad)
+        x1 = min(cfg.W, int(math.ceil(max(a[0], b[0]))) + pad + 1)
+        y0 = max(0, int(math.floor(min(a[1], b[1]))) - pad)
+        y1 = min(cfg.H, int(math.ceil(max(a[1], b[1]))) + pad + 1)
+        if x1 <= x0 or y1 <= y0:
+            dist_acc += float(seg_len)
+            continue
+
+        box = (slice(y0, y1), slice(x0, x1))
+        dx = cfg.XX_GRID[box] - a[0]
+        dy = cfg.YY_GRID[box] - a[1]
+        tx = (b[0] - a[0]) / seg_len
+        ty = (b[1] - a[1]) / seg_len
+        u = (dx * tx + dy * ty) / seg_len
+        valid = (u >= -0.01) & (u <= 1.01)
         t = np.clip(u, 0.0, 1.0)
-        depth = a[2] + (b[2] - a[2]) * t
-        hot = a[3] + (b[3] - a[3]) * t
-        # Sharp asymmetric lightning facets: primary off-center kink plus a crisp counter-jog.
-        k = 0.28 + 0.38 * ((a[0] * 0.0381 + a[1] * 0.179) % 1.0)
-        fold = np.minimum(t / k, (1.0 - t) / (1.0 - k))
-        nick = np.maximum(1.0 - np.abs(t - 0.67) * 10.5, 0.0)
-        drift = (fold - 0.52 * nick) * np.sin(a[0] + b[1]) * np.minimum(4.4, length * 0.082)
-        valid = (u >= -0.015) & (u <= 1.015)
-        yield tile, valid, dy * tx - dx * ty - drift, (distance + t * length) / total_len, depth, hot
-        distance += float(length)
+        s = (dist_acc + t * seg_len) / total_len
+        v = dy * tx - dx * ty
+        abs_v = np.abs(v)
+
+        # Aggressive tip taper: razor points that vanish completely at tips.
+        taper = np.clip((1.0 - s) ** (1.15 if tier == 1 else 1.45), 0.0, 1.0)
+        hw = root_hw * (0.18 + 0.82 * taper) * (1.0 - cfg.smoothstep(0.92, 1.0, s))
+        cut = cfg.smoothstep(hw + 0.45, np.maximum(0.05, hw - 0.35), abs_v) * valid * cfg.smoothstep(1.0, 0.90, s)
+
+        d = v * lit_side
+        rw = rim_w * (0.20 + 0.80 * taper)
+        pos_lip = (
+            cfg.smoothstep(hw - 0.20, hw + 0.35, d)
+            * cfg.smoothstep(hw + rw + 0.45, hw + 0.25, d)
+            * valid
+        )
+        neg_lip = (
+            cfg.smoothstep(hw - 0.20, hw + 0.28, -d)
+            * cfg.smoothstep(hw + rw * 0.42 + 0.35, hw + 0.18, -d)
+            * valid
+        )
+        rim_val = (pos_lip + 0.30 * neg_lip) * intensity * (0.30 + 0.70 * taper)
+
+        onset = base_delay + (tip_delay - base_delay) * s
+        foot = np.maximum(cut, rim_val)
+        prev = np.maximum(body[box], rim[box])
+        arrival[box] = np.where(foot > prev, onset, arrival[box])
+        np.maximum(body[box], cut, out=body[box])
+        np.maximum(rim[box], rim_val, out=rim[box])
+
+        if tier <= 2:
+            claw_gate = cfg.smoothstep(0.42, 0.18, s)
+            np.maximum(stress_core[box], cut * claw_gate, out=stress_core[box])
+
+        dist_acc += float(seg_len)
+
+
+def _prebake_phase1_voronoi_panes(seed=119):
+    """Partition the fractured central zone into irregular Voronoi glass cells with per-cell UV offsets and flat facet glints."""
+    rng = np.random.default_rng(seed + 71)
+    cx, cy = float(cfg.CX), float(cfg.CY)
+    seeds_x, seeds_y = [], []
+
+    # Ring of tight central cells + mid-ring cells + outer ring cells.
+    for ring_r, count, jit in ((58.0, 8, 16.0), (145.0, 12, 28.0), (265.0, 14, 42.0)):
+        for i in range(count):
+            ang = (math.tau * i / count) + float(rng.uniform(-0.18, 0.18))
+            rr = ring_r + float(rng.uniform(-jit, jit))
+            seeds_x.append(cx + math.cos(ang) * rr * 1.18)
+            seeds_y.append(cy + math.sin(ang) * rr * 0.92)
+
+    sx = np.asarray(seeds_x, dtype=np.float32)
+    sy = np.asarray(seeds_y, dtype=np.float32)
+    n_cells = len(sx)
+
+    # Slight angular domain warp for crisp polygonal facets (not smooth round Voronoi blobs).
+    dx_c = cfg.XX_GRID - cx
+    dy_c = cfg.YY_GRID - cy
+    s_perp = dx_c * _CUT_NX + dy_c * _CUT_NY
+    side_sign = np.where(s_perp >= 0.0, 1.0, -1.0).astype(np.float32)
+
+    best_d2 = np.full((cfg.H, cfg.W), 1e12, dtype=np.float32)
+    cell_id = np.zeros((cfg.H, cfg.W), dtype=np.int32)
+    for idx in range(n_cells):
+        # Keep Voronoi cells cleanly split across the primary diagonal cut.
+        seed_side = 1.0 if ((sx[idx] - cx) * _CUT_NX + (sy[idx] - cy) * _CUT_NY) >= 0.0 else -1.0
+        d2 = (cfg.XX_GRID - sx[idx]) ** 2 + (cfg.YY_GRID - sy[idx]) ** 2
+        d2 = np.where(side_sign == seed_side, d2, d2 + 1.0e8)
+        closer = d2 < best_d2
+        best_d2 = np.where(closer, d2, best_d2)
+        cell_id = np.where(closer, idx, cell_id)
+
+    pane_du = np.zeros((cfg.H, cfg.W), dtype=np.float32)
+    pane_dv = np.zeros((cfg.H, cfg.W), dtype=np.float32)
+    facet_glint = np.zeros((cfg.H, cfg.W), dtype=np.float32)
+
+    zone = (1.0 - cfg.smoothstep(0.65, 1.65, cfg.R_NORM_GRID)) * _border_feather(18.0)
+
+    for idx in range(n_cells):
+        mask = cell_id == idx
+        if not np.any(mask):
+            continue
+        xs = cfg.XX_GRID[mask]
+        ys = cfg.YY_GRID[mask]
+        mx = float(xs.mean())
+        my = float(ys.mean())
+        tx = float(rng.uniform(-16.0, 16.0))
+        ty = float(rng.uniform(-12.0, 12.0))
+        rot = math.radians(float(rng.uniform(-3.2, 3.2)))
+        cr, sr = math.cos(rot), math.sin(rot)
+        rx = xs - mx
+        ry = ys - my
+        pane_du[mask] = np.clip(tx + (cr - 1.0) * rx - sr * ry, -28.0, 28.0)
+        pane_dv[mask] = np.clip(ty + sr * rx + (cr - 1.0) * ry, -28.0, 28.0)
+
+        # ~32% of cells catch crisp flat-shaded specular glints; adjacent cells stay dark.
+        if rng.random() < 0.34:
+            ang = math.radians(float(rng.uniform(-145.0, -25.0)))
+            span = max(float(np.hypot(np.std(xs), np.std(ys))) * 2.2, 36.0)
+            grad = np.clip((rx * math.cos(ang) + ry * math.sin(ang)) / span, -1.0, 1.0)
+            facet_glint[mask] = (0.38 + 0.58 * cfg.smoothstep(-0.35, 0.85, grad)).astype(np.float32)
+        else:
+            facet_glint[mask] = float(rng.uniform(0.0, 0.08))
+
+    pane_du *= zone
+    pane_dv *= zone
+    facet_glint *= zone
+    return pane_du, pane_dv, facet_glint
+
 
 def prebake_snap1_spokes(seed=119):
     rng = np.random.default_rng(seed)
-    body, rim, crest, notch, buckle, stress, stress_core, arrival = np.zeros(
-        (8, cfg.H, cfg.W), np.float32
-    )
-    arrival.fill(2.0)
+    body = np.zeros((cfg.H, cfg.W), dtype=np.float32)
+    rim = np.zeros((cfg.H, cfg.W), dtype=np.float32)
+    stress_core = np.zeros((cfg.H, cfg.W), dtype=np.float32)
+    arrival = np.full((cfg.H, cfg.W), 1.5, dtype=np.float32)
 
-    for i, (side, reach, path) in enumerate(FAULT_PATHS):
-        primary = i in _PRIMARY_INDICES
-        scale = 1.0 if primary else 0.74
-        # 360-degree simultaneous lightning eruption: primary rifts already pierce
-        # the photon ring at 12.529s, while secondary forks whip out across 12.529-12.548s.
-        tip_delay = rng.uniform(0.06, 0.24) if primary else rng.uniform(0.32, 0.62)
-        base_delay = -0.34 if primary else rng.uniform(-0.04, 0.12)
+    cracks = _generate_crystalline_graph(seed)
+    for tier, pts, root_hw, rim_w, intensity, lit_side in cracks:
+        _rasterize_crack_tier(pts, root_hw, rim_w, intensity, lit_side, tier, body, rim, arrival, stress_core, rng)
 
-        for box, valid, v, s, w, hot in segments(path, 35):
-            # Angular stepped taper along the fracture (no soft sinusoidal drips).
-            jagged = 0.85 + 0.26 * np.abs(((s * 6.5 + i * 0.37) % 1.0) - 0.5) * 2.0
-            taper = (1.0 - s) ** 0.78
+    feather = _border_feather(14.0)
+    body *= feather
+    rim *= feather
+    stress_core *= feather
 
-            # Dark-obsidian carved interior: ~2.5-4.5px near the fault, tapering to ~1px at tips.
-            core_hw = (0.48 + (1.35 * taper + 0.055 * w) * scale) * jagged
-            core_hw = np.clip(core_hw, 0.45, 2.35)
-            cut = cfg.smoothstep(core_hw + 0.48, core_hw - 0.38, np.abs(v)) * valid
+    # Radial energy attenuation: blazing at epicenter, attenuating cleanly toward screen edges.
+    radial_energy = (1.0 - 0.72 * cfg.smoothstep(0.28, 1.55, cfg.R_NORM_GRID)).astype(np.float32)
+    obsidian_protect = 1.0 - 0.90 * body
+    tight_aura = cfg.gaussian_blur(rim, 1.8) * 0.45 * obsidian_protect
+    rim_emit = np.clip((rim * (1.0 - 0.82 * body) * 2.25 + tight_aura) * radial_energy, 0.0, 3.0).astype(np.float32)
 
-            # Signed distance into the exposed bevel bank (d > 0 is the bright cliff).
-            d = v * side
-
-            # Tight 2-4px linear HDR blood-crimson beveled rim strictly outside the obsidian core.
-            rim_w = (1.55 + 1.85 * taper + 0.075 * w) * scale
-            bevel_pos = (
-                cfg.smoothstep(core_hw - 0.30, core_hw + 0.42, d)
-                * cfg.smoothstep(core_hw + rim_w + 0.65, core_hw + rim_w * 0.30, d)
-                * valid
-            )
-            # Crisp narrow counter-lip on the shadowed side for 3D crack relief.
-            neg_w = 0.70 + 0.65 * taper
-            bevel_neg = (
-                cfg.smoothstep(core_hw - 0.28, core_hw + 0.32, -d)
-                * cfg.smoothstep(core_hw + neg_w + 0.45, core_hw + 0.20, -d)
-                * valid
-            )
-            rim_val = bevel_pos * (0.68 + 0.42 * hot) + bevel_neg * (0.24 + 0.14 * hot)
-
-            # Surgical rose-white specular glints strictly on the sharpest high-energy kink elbows.
-            kink_gate = cfg.smoothstep(0.70, 0.96, hot) * cfg.smoothstep(0.92, 0.12, s)
-            lip = (
-                cfg.smoothstep(core_hw - 0.15, core_hw + 0.32, d)
-                * cfg.smoothstep(core_hw + 1.45, core_hw + 0.38, d)
-                * valid
-            )
-            glint = kink_gate * lip
-
-            onset = base_delay + (tip_delay - base_delay) * s
-            if i == 17:
-                onset = 0.35 + 0.45 * s
-            elif i in (20, 23, 24):
-                onset = 0.10 + 0.55 * s
-
-            footprint = np.maximum(cut, rim_val)
-            prev_foot = np.maximum(body[box], rim[box])
-            arrival[box] = np.where(footprint > prev_foot, onset, arrival[box])
-
-            np.maximum(body[box], cut, out=body[box])
-            np.maximum(rim[box], rim_val, out=rim[box])
-            np.maximum(crest[box], glint, out=crest[box])
-
-            # Phase 2 anticipation claws: dark-cored jagged crimson fractures (no white cobwebs).
-            if reach:
-                claw_gate = cfg.smoothstep(reach, reach - 0.10, s)
-                np.maximum(stress_core[box], cut * claw_gate, out=stress_core[box])
-                np.maximum(stress[box], rim_val * claw_gate, out=stress[box])
-
-            # 360-degree photon-ring notching and local glass buckle where spokes pierce the ring.
-            if primary:
-                zone = cfg.smoothstep(0.46, 0.72, s) * valid
-                notch[box] = np.maximum(notch[box], zone * cfg.smoothstep(4.5, 1.0, np.abs(v)))
-                buckle[box] += zone * 5.0 * np.sign(d) * cfg.smoothstep(32.0, 4.0, np.abs(v))
-
-    # Propagate arrival smoothly into the tight rim halo without smearing out the core.
     support = np.maximum(body, rim)
-    near = cfg.gaussian_blur(support, 5)
-    field = cfg.gaussian_blur(support * arrival, 5) / np.maximum(near, 1e-4)
-    arrival = np.where(support > 0.01, arrival, np.where(near > 0.004, field, 2.0))
+    near = cfg.gaussian_blur(support, 4.0)
+    field = cfg.gaussian_blur(support * arrival, 4.0) / np.maximum(near, 1e-4)
+    arrival = np.where(support > 0.01, arrival, np.where(near > 0.004, field, 1.5))
 
-    # Tight crimson rim bloom only; strictly occluded over the obsidian interior so
-    # fractures stay dark-cored and razor-sharp (zero white plasma blob).
-    obsidian_protect = 1.0 - 0.92 * body
-    tight_aura = (cfg.gaussian_blur(rim, 2.6) * 0.72 + cfg.gaussian_blur(rim, 6.2) * 0.32) * obsidian_protect
-    rim_clean = rim * (1.0 - 0.85 * body)
-
-    emission = (
-        rim_clean[..., None] * BLOOD_RIM_HDR
-        + tight_aura[..., None] * BLOOD_AURA_HDR
-        + (crest * 0.88)[..., None] * ELBOW_SPEC_HDR
-    )
-
-    stress_aura = cfg.gaussian_blur(stress, 2.8) * 0.65 * (1.0 - 0.90 * stress_core)
-    stress = stress * (1.0 - 0.85 * stress_core) + stress_aura
+    pane_du, pane_dv, facet_glint = _prebake_phase1_voronoi_panes(seed)
 
     return dict(
-        ring_notch_mask=notch,
-        buckle=buckle,
         body=body,
-        emission=emission,
+        facet_glint=facet_glint,
+        pane_du=pane_du,
+        pane_dv=pane_dv,
+        rim_emit=rim_emit,
         arrival=arrival,
-        stress=stress,
         stress_core=stress_core,
+        cracks=cracks,
     )
-
-def render_snap1_layer(frame, t_sec, snap1_cache, sx, sy, moved):
-    if not cfg.T_P2_SPURS_START <= t_sec < cfg.T_SNAP2_START:
-        return frame
-
-    def sample(key):
-        return cfg.sample_if_moved(snap1_cache[key], sx, sy, moved)
-
-    if t_sec < cfg.T_SNAP1_START:
-        seed = cfg.smoothstep_f(cfg.T_P2_SPURS_START, cfg.T_P2_SPURS_PEAK, t_sec)
-        occ = np.clip(sample("stress_core") * seed, 0.0, 1.0)[..., None]
-        carved = frame * (1.0 - occ) + OBSIDIAN_CORE * occ
-        claw_rim = (sample("stress") * seed * 0.72)[..., None] * BLOOD_RIM_HDR
-        return carved + claw_rim
-
-    advance = cfg.smoothstep_f(12.529, 12.548, t_sec)
-    reveal = cfg.smoothstep(advance + 0.16, advance - 0.14, sample("arrival"))
-
-    # Carve dark-obsidian trenches directly through the background and photon ring.
-    occ = np.clip(sample("body") * reveal, 0.0, 1.0)[..., None]
-    carved = frame * (1.0 - occ) + OBSIDIAN_CORE * occ
-
-    # Add tight linear HDR blood-crimson beveled rims and pinpoint elbow glints.
-    light = sample("emission") * reveal[..., None]
-    peak_r = light[..., 0]
-    cap = 2.45 + 0.35 * cfg.smoothstep(2.4, 4.0, peak_r)
-    scale = np.minimum(1.0, cap / (peak_r + 1e-5))
-    light *= scale[..., None]
-
-    return carved + light
-

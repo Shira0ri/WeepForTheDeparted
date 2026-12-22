@@ -51,7 +51,7 @@ public sealed partial class ScreenBreakFinisherSystem
             if (shardGeometry is null || shardRenderer is null)
                 LoadShardGeometry();
             BuildShardFrame();
-            OffscreenReady = RenderPreparedShards();
+            OffscreenReady = CanRenderOffscreenShards();
         }
         catch (Exception exception)
             when (exception
@@ -210,6 +210,7 @@ public sealed partial class ScreenBreakFinisherSystem
                 seconds
             );
         float hot = EvaluateHotMix(seconds);
+        float ridgeSurge = EvaluateRidgeSurge(seconds);
         var (wall, bevel) = CreateWallAndBevel(hot);
         var (wallGain, bevelGain, specGain) = CreateLightingGains(
             pulse,
@@ -218,7 +219,8 @@ public sealed partial class ScreenBreakFinisherSystem
             hold,
             afterglow,
             melt,
-            hot
+            hot,
+            ridgeSurge
         );
         return new ChrysosPrismLightingParams(
             new Vector3(
@@ -335,6 +337,15 @@ public sealed partial class ScreenBreakFinisherSystem
         return (wall, bevel);
     }
 
+    internal static float EvaluateRidgeSurge(float seconds) =>
+        1f
+        + ScreenBreakMeshTuning.RidgeSurgeGain
+            * SmoothStep(
+                ScreenBreakMeshTuning.CollapseStartSec,
+                ScreenBreakMeshTuning.MeltEndSec,
+                seconds
+            );
+
     private static (float Wall, float Bevel, float Specular) CreateLightingGains(
         float pulse,
         float breath,
@@ -342,7 +353,8 @@ public sealed partial class ScreenBreakFinisherSystem
         float hold,
         float afterglow,
         float melt,
-        float hot
+        float hot,
+        float ridgeSurge
     ) =>
         (
             (
@@ -358,6 +370,7 @@ public sealed partial class ScreenBreakFinisherSystem
                 + ScreenBreakMeshTuning.BevelGainHot * hot
                 + ScreenBreakMeshTuning.BevelGainPulse * pulse
             )
+                * ridgeSurge
                 * hold
                 * (1f - ScreenBreakMeshTuning.BevelGainMelt * melt),
             (
@@ -372,17 +385,20 @@ public sealed partial class ScreenBreakFinisherSystem
     private static float SmoothStep(float start, float end, float value) =>
         MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp((value - start) / (end - start), 0f, 1f));
 
-    private static bool RenderPreparedShards()
+    private static bool CanRenderOffscreenShards()
     {
         if (shardRenderer is null || shardGeometry is null || aftermath)
             return false;
-        ChrysosVfxQuality quality = ModContent.GetInstance<ChrysosHudConfig>().VfxQuality;
-        return quality != ChrysosVfxQuality.Low
-            && shardRenderer.RenderOffscreen(
-                ScreenBreakFinisherTuning.HdrEncodeScale,
-                ScreenBreakFinisherTuning.BloomThreshold
-            );
+        return ModContent.GetInstance<ChrysosHudConfig>().VfxQuality != ChrysosVfxQuality.Low;
     }
+
+    internal static bool RenderPreparedShards(Texture2D? sceneTexture) =>
+        CanRenderOffscreenShards()
+        && shardRenderer!.RenderOffscreen(
+            ScreenBreakFinisherTuning.HdrEncodeScale,
+            ScreenBreakFinisherTuning.BloomThreshold,
+            sceneTexture
+        );
 
     internal static void SetShardGeometry(ChrysosPrismShardGeometry geometry)
     {

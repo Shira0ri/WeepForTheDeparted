@@ -17,9 +17,9 @@ except ImportError:  # pragma: no cover
 # ---------------------------------------------------------------------------
 W: int = 960
 H: int = 540
-# The slash lands above the reflected optical center.
-CX, CY = 340.0, 228.0
-RING_X, RING_Y = 334.0, 266.0
+# Centered on the 960x540 design frame so the cavity, 3D shards, and outer slabs are symmetric.
+CX, CY = 480.0, 270.0
+RING_X, RING_Y = 474.0, 308.0
 R_BH: float = H * 0.510
 HORIZON_Y: float = 288.0
 SEAM_ANG: float = math.radians(-11.5)

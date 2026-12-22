@@ -53,10 +53,7 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
         float progress = ScreenBreakFinisherSystem.Progress;
         if (progress <= 0f)
             return false;
-        var center = Vector2.Transform(
-            ScreenBreakFinisherSystem.FocalWorld - Main.screenPosition,
-            Main.GameViewMatrix.TransformationMatrix
-        );
+        var center = new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
         float collapse = MathHelper.Clamp(
             (progress - ScreenBreakFinisherTuning.CollapseStart)
                 / (

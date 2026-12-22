@@ -41,7 +41,6 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     private static int age;
     private static int stale;
     private static float progress;
-    private static float seamAngle;
     private static bool endCaptureRan;
     internal static Vector2 HeldDomainOrigin { get; private set; }
     internal static Vector2 HeldWaveOrigin { get; private set; }
@@ -90,7 +89,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         HeldAudienceRadius = NihilityDomainSystem.ActiveAudienceMaxRadius;
         HeldPartialDomain = NihilityDomainSystem.IsPartialDomain;
         focalWorld = focal;
-        seamAngle = float.IsFinite(angle) ? angle : 0f;
+        _ = angle;
         targetIndex = target;
         targetGeneration = generation;
         trackTarget = target < Main.maxNPCs;
@@ -130,8 +129,12 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             ScreenBreakFinisherTuning.DetonationRumbleTicks
         );
         ChrysosJuice.TriggerHitStop(ScreenBreakFinisherTuning.DetonationHitStopTicks);
+        Vector2 blurWorld =
+            Main.screenWidth > 0 && Main.screenHeight > 0
+                ? Main.screenPosition + new Vector2(Main.screenWidth, Main.screenHeight) * 0.5f
+                : focalWorld;
         ChrysosJuice.TriggerRadialBlur(
-            focalWorld,
+            blurWorld,
             ScreenBreakFinisherTuning.DetonationBlur,
             ScreenBreakFinisherTuning.DetonationBlurTicks
         );
@@ -162,21 +165,16 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     {
         if (!HasAnyDrawable() || aftermath || size.X <= 0f || size.Y <= 0f)
             return (Vector4.Zero, Vector2.Zero);
-        Matrix transform = Main.GameViewMatrix.TransformationMatrix;
-        Vector2 origin = Vector2.Transform(focalWorld - Main.screenPosition, transform) / size;
-        var direction = Vector2.TransformNormal(
-            new Vector2(MathF.Cos(seamAngle), MathF.Sin(seamAngle)),
-            transform
-        );
-        if (
-            !float.IsFinite(origin.X)
-            || !float.IsFinite(origin.Y)
-            || direction.LengthSquared() <= 0f
-        )
-            return (Vector4.Zero, Vector2.Zero);
-        direction.Normalize();
         float width = ScreenBreakFinisherTuning.SplitMaxHalfWidth * progress * progress;
-        return (new Vector4(origin.X, origin.Y, direction.X, direction.Y), new Vector2(width, 1f));
+        return (
+            new Vector4(
+                ScreenBreakFinisherTuning.FocalFallback,
+                ScreenBreakFinisherTuning.FocalFallback,
+                1f,
+                0f
+            ),
+            new Vector2(width, 1f)
+        );
     }
 
     internal static Vector4 GetDomainBreakWeights()
@@ -204,8 +202,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         return new Vector4(seam, crater, crater * ScreenBreakFinisherTuning.RefractionStrength, 1f);
     }
 
-    internal static Texture2D DomainBreakMask =>
-        ModContent.Request<Texture2D>("WeepForTheDeparted/Assets/Textures/ScreenBreakMasks").Value;
+    internal static Texture2D DomainBreakMask => LoadPackedTexture("ScreenBreakMasks");
 
     internal static bool IsPointInDomainTear(Vector2 screenPos, Vector2 screenSize)
     {
@@ -228,11 +225,10 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             return false;
         if (maskPixels is null)
         {
-            Texture2D texture = DomainBreakMask;
-            maskWidth = texture.Width;
-            maskHeight = texture.Height;
-            maskPixels = new Color[maskWidth * maskHeight];
-            texture.GetData(maskPixels);
+            ScreenBreakTexturePack pack = EnsureTexturePack();
+            maskWidth = pack.Width;
+            maskHeight = pack.Height;
+            maskPixels = pack.MaskPixels;
         }
         Color pixel = maskPixels[(int)(uv.Y * maskHeight) * maskWidth + (int)(uv.X * maskWidth)];
         float tear = MathF.Max(pixel.R * weights.X, pixel.G * weights.Y) / byte.MaxValue;
@@ -287,7 +283,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             );
             Shards[i] = new Shard
             {
-                Position = focalWorld,
+                Position = Vector2.Zero,
                 Velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * speed,
                 Size = MathHelper.Lerp(
                     ScreenBreakFinisherTuning.ShardMinSize,
@@ -364,7 +360,6 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         age = 0;
         stale = 0;
         progress = 0f;
-        seamAngle = 0f;
         Array.Clear(Shards);
     }
 
@@ -409,8 +404,15 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         RenderTarget2D? oldGrab = grabRt;
         RenderTarget2D? oldWork = workRt;
         RenderTarget2D? oldOrig = origRt;
+        RenderTarget2D? oldBloomHalfA = bloomHalfA;
+        RenderTarget2D? oldBloomHalfB = bloomHalfB;
+        RenderTarget2D? oldBloomQuarterA = bloomQuarterA;
+        RenderTarget2D? oldBloomQuarterB = bloomQuarterB;
+        ScreenBreakTexturePack? oldPack = texturePack;
         ChrysosPrismShardRenderer? oldRenderer = shardRenderer;
         grabRt = workRt = origRt = null;
+        bloomHalfA = bloomHalfB = bloomQuarterA = bloomQuarterB = null;
+        texturePack = null;
         captureWidth = captureHeight = 0;
         shardRenderer = null;
         shardGeometry = null;
@@ -420,6 +422,11 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             oldGrab?.Dispose();
             oldWork?.Dispose();
             oldOrig?.Dispose();
+            oldBloomHalfA?.Dispose();
+            oldBloomHalfB?.Dispose();
+            oldBloomQuarterA?.Dispose();
+            oldBloomQuarterB?.Dispose();
+            oldPack?.Dispose();
             oldRenderer?.Dispose();
         }
         if (!Main.dedServ)

@@ -27,7 +27,6 @@ public static partial class Ult3DRenderHandle
     private static readonly List<ChrysosVertex2D> farRibbonVertsScratch = new();
     private static readonly List<ChrysosVertex2D> nearRibbonVertsScratch = new();
     private static ChrysosVertex2D[] ribbonDrawBuffer = new ChrysosVertex2D[256];
-    private static readonly List<VertexPositionColorTexture> rippleVertsScratch = new();
 
     private static BlendState? additiveBlend;
     private static BlendState AdditiveBlend =>
@@ -66,7 +65,6 @@ public static partial class Ult3DRenderHandle
         cachedNoiseTex = null;
         farRibbonVertsScratch.Clear();
         nearRibbonVertsScratch.Clear();
-        rippleVertsScratch.Clear();
         sortedAfterimagesScratch.Clear();
         activeUltsScratch.Clear();
     }
@@ -256,18 +254,10 @@ public static partial class Ult3DRenderHandle
         int facing = ult.LockedFacingDir;
         float playerZ = ult.PlayerPos3D.Z;
 
-        Vector2 cameraDrift =
-            ult.Owner.TryGetModPlayer<NaughtPlayer>(out var np) && np.UltCameraLocked
-                ? (Main.screenPosition - np.UltBaseAnchorScreenPos)
-                : Vector2.Zero;
-
         gd.RasterizerState = RasterizerState.CullNone;
         gd.DepthStencilState = DepthStencilState.None;
 
-        // 1. Reflective Water Surface Ripples (projected on water plane with subtle depth parallax)
-        DrawWaterRipples(gd, ultQuad, transformMatrix, ult, origin, facing, cameraDrift);
-
-        // 2. Far Layer of 3D Slash Ribbons (behind player in Z)
+        // 1. Far Layer of 3D Slash Ribbons (behind player in Z)
         DrawSlashRibbonsSplit(
             gd,
             transformMatrix,

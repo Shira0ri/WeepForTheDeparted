@@ -1,6 +1,7 @@
 import math
 import random
 import struct
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -8,11 +9,35 @@ from PIL import Image, ImageDraw
 
 W, H = 960, 540
 OUTPUT_DIR = Path(__file__).resolve().parents[1] / 'Assets' / 'Textures'
+PACKED_TEXTURE_NAMES = (
+    'ScreenBreakMasks',
+    'ScreenBreakSnap1Emit',
+    'ScreenBreakCavity',
+    'ScreenBreakCracks',
+    'ScreenBreakInnerPanes',
+    'ScreenBreakOuterWarp',
+    'ScreenBreakOuterShade',
+    'ScreenBreakOuterTrench',
+)
 
 
-def _rgba8(channels):
+def _rgba8_bytes(channels):
     values = np.stack(channels, axis=-1)
-    return Image.fromarray(np.rint(np.clip(values, 0.0, 1.0) * 255.0).astype(np.uint8), mode='RGBA')
+    return np.rint(np.clip(values, 0.0, 1.0) * 255.0).astype(np.uint8)
+
+
+def _write_packed_textures(path, arrays):
+    if len(arrays) != len(PACKED_TEXTURE_NAMES):
+        raise ValueError('Expected 8 packed RGBA8 textures for CSBT')
+    raw = bytearray()
+    for arr in arrays:
+        if arr.shape != (H, W, 4) or arr.dtype != np.uint8:
+            raise ValueError(f'Invalid CSBT texture shape/dtype: {arr.shape} {arr.dtype}')
+        raw.extend(arr.tobytes())
+    compressed = zlib.compress(bytes(raw), level=6)
+    with path.open('wb') as stream:
+        stream.write(struct.pack('<4sIIII', b'CSBT', 1, len(arrays), W, H))
+        stream.write(compressed)
 
 
 def _encode_signed(values, extent):
@@ -23,15 +48,21 @@ def _write_shards(path, shards, anim_meta):
     if len(shards) != len(anim_meta):
         raise ValueError('Every CS3D shard must have animation metadata')
     with path.open('wb') as stream:
-        stream.write(struct.pack('<4sIIf', b'CS3D', 1, len(shards), 820.0))
+        stream.write(struct.pack('<4sIIf', b'CS3D', 2, len(shards), 820.0))
         for shard, metadata in zip(shards, anim_meta):
             vertices = shard['verts_local']
             tris = shard['tris']
             if len(vertices) > 65535 or len(tris) > 65535:
-                raise ValueError('Shard exceeds CS3D v1 uint16 limits')
+                raise ValueError('Shard exceeds CS3D v2 uint16 limits')
             stream.write(struct.pack('<i3f3f16fHH', shard['shard_id'], *shard['pivot'], *shard['base_rot'], *metadata, len(vertices), len(tris)))
-            for vertex, radial, depth in zip(vertices, shard['vert_radial'], shard['vert_depth_t']):
-                stream.write(struct.pack('<5f', *vertex, float(radial), float(depth)))
+            for vertex, radial, depth, uv, world_mask in zip(
+                vertices,
+                shard['vert_radial'],
+                shard['vert_depth_t'],
+                shard['vert_uv'],
+                shard['vert_world_mask'],
+            ):
+                stream.write(struct.pack('<8f', *vertex, float(radial), float(depth), float(uv[0]), float(uv[1]), float(world_mask)))
             for tri, face_type in zip(tris, shard['face_types']):
                 stream.write(struct.pack('<3HB', *map(int, tri), int(face_type)))
 
@@ -116,24 +147,27 @@ def generate(output_dir=OUTPUT_DIR):
     snap1 = prebake_snap1_spokes(seed=119)
     _, cavity_dark, underglow, rim_red, rim_spec = _prebake_cavity_and_underglow(cfg.CX, cfg.CY, cfg.R_BH)
 
-    _rgba8((snap1['body'], crater['shatter_mask'], np.clip((snap1['arrival'] + .35) / 2.35, 0, 1), snap1['stress_core'])).save(output_dir / 'ScreenBreakMasks.png')
-    _rgba8((snap1['emission'][:, :, 0] / 4, snap1['emission'][:, :, 1] / 4, snap1['stress'] / 2.5, crater['fault_occ'])).save(output_dir / 'ScreenBreakSnap1Emit.png')
-    _rgba8((cavity_dark, underglow / 2, rim_red / 2, rim_spec)).save(output_dir / 'ScreenBreakCavity.png')
-    _rgba8((crater['tear_occ'], crater['tear_wall_hdr'][:, :, 0] / 2.5, crater['tear_crest_mask'], crater['tear_glint_hdr'][:, :, 0])).save(output_dir / 'ScreenBreakCracks.png')
-    _rgba8((_encode_signed(crater['pane_du'], 24), _encode_signed(crater['pane_dv'], 24), crater['pane_sheen'] / .30, crater['pane_dark'] / .35)).save(output_dir / 'ScreenBreakInnerPanes.png')
     mirror_codes = np.zeros((cfg.H, cfg.W), dtype=np.float32)
     for code, pane in enumerate(slabs['mirror_ids'], start=4):
         mirror_codes[slabs['cell_id'] == pane] = code
     tier_codes = np.rint(np.clip(slabs['_meta_pack'][:, :, 1] + 1, 0, 3))
     categorical = np.where(mirror_codes > 0, mirror_codes, tier_codes)
-    _rgba8((_encode_signed(slabs['slab_du'], 48), _encode_signed(slabs['slab_dv'], 48), slabs['slab_pop_delay'] / .50, categorical / 6)).save(output_dir / 'ScreenBreakOuterWarp.png')
     angles = np.arctan2(slabs['slab_tilt_ny'], slabs['slab_tilt_nx'])
-    _rgba8((_encode_signed(slabs['slab_grad'], 1), _encode_signed(angles, math.pi), slabs['slab_red_catch'], slabs['outer_plate_mask'])).save(output_dir / 'ScreenBreakOuterShade.png')
-    _rgba8((slabs['trench_dark_rgba'][:, :, 3], slabs['trench_crimson_rgb'][:, :, 0] / 1.65, slabs['silver_edge_glint'], slabs['_meta_pack'][:, :, 3] / 3.2)).save(output_dir / 'ScreenBreakOuterTrench.png')
+    packed_textures = (
+        _rgba8_bytes((snap1['body'], snap1['facet_glint'], np.clip((snap1['arrival'] + .25) / 1.75, 0, 1), snap1['stress_core'])),
+        _rgba8_bytes((_encode_signed(snap1['pane_du'], 28), _encode_signed(snap1['pane_dv'], 28), snap1['rim_emit'] / 3.0, crater['fault_occ'])),
+        _rgba8_bytes((cavity_dark, underglow / 2, rim_red / 2, rim_spec)),
+        _rgba8_bytes((crater['tear_occ'], crater['tear_wall_hdr'][:, :, 0] / 2.5, crater['tear_crest_mask'], crater['tear_glint_hdr'][:, :, 0])),
+        _rgba8_bytes((_encode_signed(crater['pane_du'], 24), _encode_signed(crater['pane_dv'], 24), crater['pane_sheen'] / .30, crater['pane_dark'] / .35)),
+        _rgba8_bytes((_encode_signed(slabs['slab_du'], 48), _encode_signed(slabs['slab_dv'], 48), slabs['slab_pop_delay'] / .50, categorical / 6)),
+        _rgba8_bytes((_encode_signed(slabs['slab_grad'], 1), _encode_signed(angles, math.pi), slabs['slab_red_catch'], slabs['outer_plate_mask'])),
+        _rgba8_bytes((slabs['trench_dark_rgba'][:, :, 3], slabs['trench_crimson_rgb'][:, :, 0] / 1.65, slabs['silver_edge_glint'], slabs['_meta_pack'][:, :, 3] / 3.2)),
+    )
+    _write_packed_textures(data_dir / 'ScreenBreakTextures.bin', packed_textures)
     _write_shards(data_dir / 'ScreenBreakShards.bin', crater['shards'], crater['anim_meta'])
     _make_atlas().save(output_dir / 'ScreenBreakImpactAtlas.png')
     _make_vortex().save(output_dir / 'ScreenBreakVortex.png')
-    for obsolete in ('ScreenBreakSeamColor.png', 'ScreenBreakCraterColor.png'):
+    for obsolete in ('ScreenBreakSeamColor.png', 'ScreenBreakCraterColor.png', *(f'{name}.png' for name in PACKED_TEXTURE_NAMES)):
         (output_dir / obsolete).unlink(missing_ok=True)
 
 

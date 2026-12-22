@@ -39,8 +39,9 @@ def build_beveled_prism_mesh(
     tilt_ry: float = 0.0,
     pivot_xyz: tuple[float, float, float] | None = None,
     shard_id: int = 0,
+    world_mask: float = 0.0,
 ) -> dict:
-    """Build a 3D beveled obsidian-glass prism mesh in local shard coordinates."""
+    """Build a 3D beveled obsidian-glass prism mesh in local shard coordinates with CS3D v2 rest-pose UVs."""
     pts = np.asarray(poly_xy, dtype=np.float32)
     if pts.ndim != 2 or pts.shape[0] < 3 or pts.shape[1] != 2:
         piv = np.zeros(3, dtype=np.float32) if pivot_xyz is None else np.asarray(pivot_xyz, dtype=np.float32)
@@ -48,6 +49,8 @@ def build_beveled_prism_mesh(
             "verts_local": np.zeros((0, 3), dtype=np.float32),
             "tris": np.zeros((0, 3), dtype=np.int32),
             "face_types": np.zeros((0,), dtype=np.int8),
+            "vert_uv": np.zeros((0, 2), dtype=np.float32),
+            "vert_world_mask": np.zeros((0,), dtype=np.float32),
             "pivot": piv,
             "base_rot": np.array([tilt_rx, tilt_ry, 0.0], dtype=np.float32),
             "shard_id": int(shard_id),
@@ -146,12 +149,25 @@ def build_beveled_prism_mesh(
     vert_depth_t[1 + n : 1 + 2 * n] = 0.0
     vert_depth_t[1 + 2 * n :] = 1.0
 
+    # CS3D v2 rest-pose screen-space UVs so hero shards carry rigid cut-out chunks of the broken scene.
+    inv_z = FOCAL / np.maximum(verts[:, 2], 1e-3)
+    vert_uv = np.empty((1 + 3 * n, 2), dtype=np.float32)
+    vert_uv[:, 0] = np.clip(0.5 + (verts[:, 0] * inv_z) / float(cfg.W), 0.002, 0.998)
+    vert_uv[:, 1] = np.clip(0.5 + (verts[:, 1] * inv_z) / float(cfg.H), 0.002, 0.998)
+
+    vert_world_mask = np.zeros(1 + 3 * n, dtype=np.float32)
+    wm = float(np.clip(world_mask, 0.0, 1.0))
+    if wm > 0.0:
+        vert_world_mask[0 : 1 + n] = wm
+
     return {
         "verts_local": verts_local,
         "tris": tris,
         "face_types": face_types,
         "vert_radial": vert_radial,
         "vert_depth_t": vert_depth_t,
+        "vert_uv": vert_uv,
+        "vert_world_mask": vert_world_mask,
         "pivot": pivot,
         "base_rot": np.array([tilt_rx, tilt_ry, 0.0], dtype=np.float32),
         "shard_id": int(shard_id),

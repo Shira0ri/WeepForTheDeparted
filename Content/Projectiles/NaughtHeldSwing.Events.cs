@@ -36,6 +36,12 @@ public partial class NaughtHeldSwing
                 if (!a.SoundPlayed)
                 {
                     a.SoundPlayed = true;
+                    DomainWaterWakeSystem.EnqueueSlashWake(
+                        CenterOf(Owner, a),
+                        a.Aim.ToRotationVector2(),
+                        DomainWaterWakeTuning.SlashStrength,
+                        a.ReachPx
+                    );
                     PlayMelodicSlashSound(a.Beat);
                 }
                 if (a.Beat == 3 && !a.FinisherReleased)

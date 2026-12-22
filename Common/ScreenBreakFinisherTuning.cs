@@ -75,4 +75,23 @@ internal static class ScreenBreakFinisherTuning
     internal static readonly Color PreviewCore = new(255, 205, 215, 210);
     internal static readonly Color Ring = new(255, 190, 210, 230);
     internal static readonly Color Spoke = new(235, 40, 75, 210);
+    internal const float SlashAngleRad = -0.20071286f;
+    internal const int Phase1SparkCount = 14;
+    internal const int Phase2StreakCount = 26;
+    internal const int Phase2EmberCount = 32;
+    internal const float SparkSeedStep = 1.6180339f;
+    internal const float Phase1SparkSpan = 0.34f;
+    internal const float Phase1SparkLength = 26f;
+    internal const float Phase1SparkWidth = 1.4f;
+    internal const float Phase2StreakMinR = 0.10f;
+    internal const float Phase2StreakMaxR = 0.56f;
+    internal const float Phase2StreakMinLen = 34f;
+    internal const float Phase2StreakMaxLen = 118f;
+    internal const float Phase2StreakWidth = 1.5f;
+    internal const float Phase2EmberMinR = 0.06f;
+    internal const float Phase2EmberMaxR = 0.48f;
+    internal const float Phase2EmberSize = 3.2f;
+    internal static readonly Color KineticHotCore = new(255, 240, 246, 230);
+    internal static readonly Color KineticCrimson = new(235, 24, 48, 210);
+    internal static readonly Color KineticEmber = new(255, 115, 130, 220);
 }

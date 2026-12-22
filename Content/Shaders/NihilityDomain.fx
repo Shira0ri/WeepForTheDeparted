@@ -1,5 +1,10 @@
 sampler2D uImage0 : register(s0);
 sampler2D uBreakMask : register(s1);
+sampler2D uInkWash : register(s2);
+sampler2D uBloomMap : register(s3);
+float2 uVoidCenter;
+float uVoidRadius;
+float uBloomIntensity;
 
 float uTime;
 float uOpacity;
@@ -49,15 +54,7 @@ float2 DomainSplit(float2 uv, float2 resolution)
 }
 float2 RefractBreak(float2 uv, float2 resolution)
 {
-    if (uBreakParams.w <= 0.001)
-        return uv;
-    float4 mask = BreakSample(uv, resolution);
-    float2 local = (mask.ba - 0.5) * (256.0 / 900.0);
-    float2 dir = uSplitLine.zw;
-    float2 displacement = float2(local.x * dir.x - local.y * dir.y,
-                                 local.x * dir.y + local.y * dir.x);
-    displacement.x *= resolution.y / resolution.x;
-    return saturate(uv + displacement * uBreakParams.z);
+    return uv;
 }
 
 float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
@@ -91,12 +88,11 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
     float luma = dot(src, float3(0.299, 0.587, 0.114));
 
     // Clean high-contrast monochrome base
-    float contrastLuma = saturate((luma - 0.40) * 1.25 + 0.40);
+    float contrastLuma = saturate((luma - 0.42) * 1.48 + 0.40);
     bool fallbackGrade = uFallbackGrade > 0.5;
     if (fallbackGrade)
     {
-        float shadowWeight = (1.0 - luma) * (1.0 - luma);
-        contrastLuma = saturate(luma + 0.24 * sqrt(saturate(luma)) * shadowWeight);
+        contrastLuma = saturate((luma - 0.40) * 1.36 + 0.39);
     }
     float3 mono = contrastLuma.xxx;
 
@@ -132,14 +128,19 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
 
     // Authored violet pixels survive the grade; resonance recolors only isolated water layers.
     float3 boostedSrc = redBoostedSrc;
-    float3 mutedColor = lerp(mono, src * 0.95, 0.42);
+    // Neutral slate preserves only a slight cool cast; highlights remain incandescent white.
+    float3 mutedColor = mono * float3(0.94, 0.96, 1.0);
+    mutedColor = lerp(mutedColor, src, smoothstep(0.84, 0.98, min(src.r, min(src.g, src.b))));
 
     float3 domainGraded = lerp(mutedColor, boostedSrc, preserveMask * 0.98);
 
-    // Neutral domain vignette does not participate in water resonance.
+    // Sample blue-channel ink grain without branching: the radial envelope confines the
+    // wash to the edges, while the tiled grain breaks up the otherwise smooth oval.
+    float ink = tex2D(uInkWash, coords * uScreenSize / 512.0).b;
     float2 centerOffset = (uv - 0.5) * 1.25;
     float vignetteStrength = fallbackGrade ? 0.16 : 0.28;
-    float vignette = saturate(1.0 - dot(centerOffset, centerOffset) * vignetteStrength);
+    float edge = saturate(dot(centerOffset, centerOffset));
+    float vignette = saturate(1.0 - edge * vignetteStrength * lerp(0.75, 1.25, ink));
     domainGraded *= vignette;
 
     // Wave Masking: Tied directly to the expanding / contracting wave boundary!
@@ -152,9 +153,10 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
         rDelta.x *= aspect;
         float rDist = length(rDelta);
 
-        // 1.0 inside the wave, 0.0 ahead of the wave
+        // 1.0 inside the wave, 0.0 ahead of the wave; suppress white ring during Screen-Break Finisher
         float waveEdge = 1.0 - smoothstep(uRippleRadius - 0.02, uRippleRadius + 0.04, rDist);
-        shockwave = exp(-abs(rDist - uRippleRadius) * 55.0) * 1.6;
+        float breakQuiet = 1.0 - step(0.001, uBreakParams.w);
+        shockwave = exp(-abs(rDist - uRippleRadius) * 55.0) * 1.6 * breakQuiet;
 
         waveMask = saturate(uOpacity * waveEdge);
     }
@@ -177,10 +179,44 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
     return float4(lerp(original, finalColor, audience), 1.0);
 }
 
+// The scene is already graded by Filters.Scene. Add only the blurred hot cores;
+// distance uses screen-height units exactly as the sky's event horizon does.
+// The exclusion reaches zero throughout the singularity, and the split, reveal,
+// and audience masks prevent bloom from painting across domain boundaries.
+float4 PS_CoreBloom(float2 coords : TEXCOORD0) : COLOR0
+{
+    float3 scene = tex2D(uImage0, coords).rgb;
+    float3 bloom = tex2D(uBloomMap, coords).rgb;
+    float4 breakMask = BreakSample(coords, uScreenSize);
+    float split = 1.0 - saturate(max(breakMask.r * uBreakParams.x, breakMask.g * uBreakParams.y))
+        * step(0.001, uBreakParams.w);
+    float aspect = uScreenSize.x / uScreenSize.y;
+    float2 voidDelta = coords - uVoidCenter;
+    voidDelta.x *= aspect;
+    float outsideVoid = smoothstep(uVoidRadius, uVoidRadius * 1.08, length(voidDelta));
+    float2 rippleDelta = coords - uRippleCenter;
+    rippleDelta.x *= aspect;
+    float wave = 1.0 - smoothstep(uRippleRadius - 0.02, uRippleRadius + 0.04, length(rippleDelta));
+    wave = lerp(1.0, wave, step(0.5, uRippleActive));
+    float2 audienceDelta = coords - uAudienceCenter;
+    audienceDelta.x *= aspect;
+    float audience = 1.0 - smoothstep(uAudienceRadius - 2.0 / uScreenSize.y, uAudienceRadius, length(audienceDelta));
+    audience = lerp(1.0, audience, step(0.5, uAudienceActive));
+    return float4(scene + bloom * (uBloomIntensity * uOpacity * outsideVoid * split * wave * audience), 1.0);
+}
+
 technique Technique1
 {
     pass P0
     {
         PixelShader = compile ps_3_0 PS_NihilityDomain();
+    }
+}
+
+technique BloomComposite
+{
+    pass P0
+    {
+        PixelShader = compile ps_3_0 PS_CoreBloom();
     }
 }

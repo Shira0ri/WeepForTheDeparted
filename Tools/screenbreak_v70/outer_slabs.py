@@ -96,22 +96,18 @@ def prebake_outer_slabs(seed: int = 108) -> dict[str, object]:
         branch_dist[zone] = np.minimum(branch_dist[zone], np.abs(distance))
         id1[zone] = np.where(distance > 0, n_cells, id1[zone])
         n_cells += 1
-    # A long off-axis fragment cuts across the lower fan. Use its signed
-    # edge distance for BOTH the pane ID and trench so UVs end on the lip.
-    wedge = np.full_like(radius,-1e5)
-    points = [(686,333),(914,313),(1002,283),(1002,469),(810,391)]
-    for a,b in zip(points,points[1:]+points[:1]):
-        vx,vy = b[0]-a[0],b[1]-a[1]
-        wedge = np.maximum(wedge,((wx-a[0])*vy-(wy-a[1])*vx)/math.hypot(vx,vy))
-    # Outer chord children of sectors 11 and 9, then the crossing shard.
-    mirror_ids = (n + 6, n + 5, n_cells)
-    id1[wedge<0] = n_cells
-    n_cells += 1
-    cell_edge_dist = np.where(wedge<0,-wedge,np.minimum(wedge,cell_edge_dist))
-    branch_dist[wedge<0] = 1e5
+    # Irregular off-axis tempered-glass chord splits (no hardcoded off-center border wedge).
+    # Choose 3 outer chord children as grazing mirror-flash panes.
+    mirror_ids = (n + 6, n + 5, n + 2)
     edge_dist = np.minimum(cell_edge_dist, branch_dist)
-    outer_plate_mask = smoothstep(0.68, .92, R_NORM_GRID)
-    cell_id = np.where(R_NORM_GRID >= 0.68, id1, -1).astype(np.int32)
+    border_feather = (
+        smoothstep(0.0, 14.0, XX_GRID)
+        * smoothstep(float(W), float(W) - 14.0, XX_GRID)
+        * smoothstep(0.0, 14.0, YY_GRID)
+        * smoothstep(float(H), float(H) - 14.0, YY_GRID)
+    ).astype(np.float32)
+    outer_plate_mask = (smoothstep(0.66, 0.90, R_NORM_GRID) * border_feather).astype(np.float32)
+    cell_id = np.where(R_NORM_GRID >= 0.66, id1, -1).astype(np.int32)
 
     # Per-slab optical tilt, UV stair-stepping, planar gradient, pop delay & crater bounce
     slab_du = np.zeros((H, W), dtype=np.float32)
@@ -136,16 +132,15 @@ def prebake_outer_slabs(seed: int = 108) -> dict[str, object]:
         tier = -1 if cy_c < H * SLAB_UPPER_Y_FRAC else (2 if idx in (17, 26, 27, n_cells-1) else idx % 2)
         sgn_y = 1.0 if idx % 2 else -1.0
 
-        # Real per-slab UV offset (+/-12..34px) + slight rotation (+/-2.2..5.5 deg) to stair-step horizon
+        # Strong per-pane UV offset (+/-16..38px) + rotational jitter (+/-2.8..5.8 deg) for staggered glass fracture
         if tier >= 0:
-            tx = float(rng.uniform(12.0, 28.0)) * (1.0 if (idx % 2 == 0) else -1.0)
-            ty = float(rng.uniform(12.0, 25.0)) * sgn_y
-            rot_deg = float(rng.uniform(2.5, 5.2)) * sgn_y
+            tx = float(rng.uniform(16.0, 38.0)) * (1.0 if (idx % 2 == 0) else -1.0)
+            ty = float(rng.uniform(14.0, 32.0)) * sgn_y
+            rot_deg = float(rng.uniform(2.8, 5.8)) * sgn_y
         else:
-            # Upper-sky plates shift subtly and never pull bright lower horizon up into the sky
-            tx = float(rng.uniform(-16.0, 16.0))
-            ty = float(rng.uniform(-16.0, 4.0))
-            rot_deg = float(rng.uniform(-3.6, 3.6))
+            tx = float(rng.uniform(-24.0, 24.0))
+            ty = float(rng.uniform(-20.0, 8.0))
+            rot_deg = float(rng.uniform(-4.5, 4.5))
 
         if idx in mirror_ids:
             ty,rot_deg = ((9.,3.7),(-13.,-3.6),(-11.,-4.8))[mirror_ids.index(idx)]
@@ -197,14 +192,13 @@ def prebake_outer_slabs(seed: int = 108) -> dict[str, object]:
     slab_du *= outer_plate_mask
     slab_dv *= outer_plate_mask
 
-    # Crisp dark-obsidian trenches first (3px near R_BH tapering to 1.5px at corners)
-    r_taper = np.clip((R_NORM_GRID - 0.95) / 1.45, 0.0, 1.0)
-    primary_half_w = (3.85 * (1.0 - r_taper) + .80 * r_taper).astype(np.float32)
-    branch_half_w = (1.35 * (1.0 - r_taper) + 0.85 * r_taper).astype(np.float32)
+    # Crisp dark hairline seams (1.55px near R_BH tapering to 0.45px at corners)
+    r_taper = np.clip((R_NORM_GRID - 0.92) / 1.45, 0.0, 1.0)
+    primary_half_w = (1.55 * (1.0 - r_taper) + 0.45 * r_taper).astype(np.float32)
+    branch_half_w = (0.95 * (1.0 - r_taper) + 0.35 * r_taper).astype(np.float32)
 
-    primary_half_w = np.where(np.abs(wedge)<7,3.15,primary_half_w)
-    primary_core = (1.0 - smoothstep(primary_half_w * 0.55, primary_half_w, cell_edge_dist))
-    branch_core = (1.0 - smoothstep(branch_half_w * 0.50, branch_half_w, branch_dist)) * 0.88
+    primary_core = (1.0 - smoothstep(primary_half_w * 0.45, primary_half_w + 0.35, cell_edge_dist))
+    branch_core = (1.0 - smoothstep(branch_half_w * 0.45, branch_half_w + 0.30, branch_dist)) * 0.85
     trench_alpha = np.clip(np.maximum(primary_core, branch_core) * outer_plate_mask, 0.0, 1.0)
 
     trench_dark_rgba = np.zeros((H, W, 4), dtype=np.float32)
@@ -220,32 +214,20 @@ def prebake_outer_slabs(seed: int = 108) -> dict[str, object]:
     crater_lip = smoothstep(-0.15, 0.65, rad_dot)
     outer_lip = smoothstep(-0.15, 0.65, -rad_dot)
 
-    # Tight 1-2px arterial crimson beveled lip highlight (strong within 1.55 R_BH, subtle razor hairline beyond)
+    # Tight single-sided crimson lip strictly near crater; zero thick outer red tubes
     lip_band = (
-        smoothstep(primary_half_w * 0.45, primary_half_w * 0.95, edge_dist)
-        * (1.0 - smoothstep(primary_half_w * 0.95, primary_half_w + 2.3, edge_dist))
+        smoothstep(primary_half_w * 0.40, primary_half_w + 0.30, edge_dist)
+        * (1.0 - smoothstep(primary_half_w + 0.30, primary_half_w + 1.45, edge_dist))
     )
-    near_crater = 1.0 - smoothstep(1.02, 1.62, R_NORM_GRID)
-    far_hairline = (1.0 - smoothstep(1.50, 2.55, R_NORM_GRID)) * 0.24
+    near_crater = 1.0 - smoothstep(0.95, 1.48, R_NORM_GRID)
+    far_hairline = (1.0 - smoothstep(1.38, 2.25, R_NORM_GRID)) * 0.14
     crimson_lip_i = (
         lip_band
-        * (0.28 + 0.72 * crater_lip)
-        * (near_crater * .93 + far_hairline * .86)
+        * (0.12 + 0.88 * crater_lip)
+        * (near_crater * 0.85 + far_hairline * 0.60)
         * outer_plate_mask
     )
-    # Soft subtle crimson rim bleed strictly within 1.5 R_BH
-    inner_bleed = (
-        gaussian_blur(
-            (1.0 - smoothstep(primary_half_w * 0.6, primary_half_w + 2.4, cell_edge_dist))
-            * near_crater
-            * outer_plate_mask,
-            1.8,
-        )
-        * 0.14
-    )
-    crimson_lip_i = np.maximum(crimson_lip_i,.52*smoothstep(1.7,.42,np.abs(wedge-3.4)))
-    crimson_lip_i *= 1-.86*smoothstep(-10,-4,wedge)*smoothstep(0,-2,wedge)
-    trench_crimson_rgb = arterial_crimson_glow(np.clip(crimson_lip_i + inner_bleed, 0.0, 1.65))
+    trench_crimson_rgb = arterial_crimson_glow(np.clip(crimson_lip_i, 0.0, 1.35))
 
     # Crisp 1px silver edge glint on bright tilted slab bevels (and subtle steel glint on upper-sky edges)
     glint_band = (
@@ -260,7 +242,7 @@ def prebake_outer_slabs(seed: int = 108) -> dict[str, object]:
     ).astype(np.float32)
     silver_edge_glint = np.clip(
         glint_band
-        * (.07 + .56 * outer_lip)*(wedge>0)
+        * (0.07 + 0.56 * outer_lip)
         * slab_glint_wt
         * (0.28 + 0.72 * lower_y_gate)
         * outer_plate_mask,

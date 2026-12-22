@@ -25,6 +25,8 @@
 | Render scopes | `Common/Visuals/{WeepRenderScope,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive/SpriteBatch state scopes, quads, lines and circles |
 | Screen-break finisher | `Common/Visuals/ScreenBreak{Envelope,FinisherSystem*}.cs`, `Common/Visuals/WeepWorldRenderHub.cs` | Shared phase envelope, capture composition, 3D shard presentation and render lifecycle |
 | Domain/starfield | `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs` | Lifecycle (`ChrysosPostProcessSystem` AfterVanillaFilters pass) and scenery; `DomainStarSystem.Lensing.cs` owns halo-local star geometry |
+| Domain atmosphere and wakes | `Common/Visuals/DomainAtmosphereSystem.cs`, `Common/Visuals/DomainWaterWakeSystem.cs`, `Content/Shaders/DomainWaterWake.fx` | Client-local atmosphere particles and water wake field |
+| Domain bloom | `Common/Visuals/NihilityDomainBloom.cs` | Domain-masked bloom composition |
 | Player/Naught water | [NaughtWaterReflectionSystem.cs](file:///G:/GitRepos/WeepForTheDeparted/Common/Visuals/NaughtWaterReflectionSystem.cs) | Local-only capture, world-space waterline and rippled composition |
 | Afterimages/sheath | `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer}.cs` | Player trails and sheath layer |
 | Slash rendering | `Common/Visuals/{NaughtSlashArcRenderer*,NaughtSlashRenderSystem}.cs` | Arc geometry, pass routing and `NaughtSlashArcRenderer.Presets.cs` profiles |

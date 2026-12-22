@@ -1,0 +1,214 @@
+using System;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Terraria;
+using Terraria.ID;
+
+namespace WeepForTheDeparted.Common.Visuals;
+
+public sealed partial class ScreenBreakFinisherSystem
+{
+    private static void DrawDirectShardFallback(GraphicsDevice device)
+    {
+        CopyToTarget(device, grabRt!, workRt!);
+        if (
+            Main.netMode != NetmodeID.MultiplayerClient
+            || AudienceContainsScreen(new Vector2(captureWidth, captureHeight))
+        )
+            shardRenderer?.DrawDirect(
+                ScreenBreakFinisherTuning.HdrEncodeScale,
+                CreateShardClipTransform(new Vector2(captureWidth, captureHeight)),
+                captureWidth,
+                captureHeight,
+                origRt
+            );
+    }
+
+    private static void DrawBreakKinetics(GraphicsDevice device, RenderTarget2D? finalTexture)
+    {
+        Vector2 size = new(
+            finalTexture?.Width ?? Main.screenWidth,
+            finalTexture?.Height ?? Main.screenHeight
+        );
+        if (
+            size.X <= 0f
+            || size.Y <= 0f
+            || (Main.netMode == NetmodeID.MultiplayerClient && !AudienceContainsScreen(size))
+        )
+            return;
+
+        device.SetRenderTarget(finalTexture);
+        SpriteBatch batch = Main.spriteBatch;
+        batch.Begin(
+            SpriteSortMode.Deferred,
+            BlendState.Additive,
+            SamplerState.LinearClamp,
+            DepthStencilState.None,
+            RasterizerState.CullNone,
+            null,
+            Matrix.Identity
+        );
+        try
+        {
+            float soften = IsSoftenFlashesEnabled() ? 0.65f : 1f;
+            if (progress < ScreenBreakFinisherTuning.CraterStart)
+                DrawPhase1Sparks(batch, size, soften);
+            else if (progress < ScreenBreakFinisherTuning.CrimsonStart)
+                DrawPhase2Kinetics(batch, size, soften);
+        }
+        finally
+        {
+            batch.End();
+        }
+    }
+
+    private static void DrawPhase1Sparks(SpriteBatch batch, Vector2 size, float soften)
+    {
+        float u = MathHelper.Clamp(progress / ScreenBreakFinisherTuning.CraterStart, 0f, 1f);
+        float env = MathF.Sin(MathHelper.Clamp(u, 0f, 1f) * MathF.PI) * soften;
+        if (env <= 0.01f)
+            return;
+
+        Vector2 center = size * 0.5f;
+        float slashCos = MathF.Cos(ScreenBreakFinisherTuning.SlashAngleRad);
+        float slashSin = MathF.Sin(ScreenBreakFinisherTuning.SlashAngleRad);
+        Vector2 cutDir = new(slashCos, slashSin);
+        Vector2 cutNrm = new(-slashSin, slashCos);
+        float scale = size.Y;
+
+        for (int i = 0; i < ScreenBreakFinisherTuning.Phase1SparkCount; i++)
+        {
+            float h1 = Hash01(i * 1.37f + 0.19f);
+            float h2 = Hash01(i * 2.71f + 0.53f);
+            float h3 = Hash01(i * 4.13f + 0.87f);
+            float along = (h1 - 0.5f) * 2f * ScreenBreakFinisherTuning.Phase1SparkSpan * scale;
+            float perp = (h2 - 0.5f) * 0.06f * scale;
+            float travel = (u * (0.55f + 0.85f * h3)) * 0.14f * scale;
+            float dirAngle = ScreenBreakFinisherTuning.SlashAngleRad + (h3 - 0.5f) * 1.25f;
+            Vector2 dir = new(MathF.Cos(dirAngle), MathF.Sin(dirAngle));
+            if (along < 0f)
+                dir = -dir;
+            Vector2 start = center + cutDir * along + cutNrm * perp + dir * travel;
+            float len = ScreenBreakFinisherTuning.Phase1SparkLength * (0.45f + 0.85f * h2);
+            Color tint =
+                (
+                    i % 3 == 0
+                        ? ScreenBreakFinisherTuning.KineticHotCore
+                        : ScreenBreakFinisherTuning.KineticCrimson
+                ) * (env * (0.55f + 0.45f * h3));
+            Weep2DPrimitives.DrawLine(
+                batch,
+                start,
+                start + dir * len,
+                tint,
+                ScreenBreakFinisherTuning.Phase1SparkWidth
+            );
+        }
+    }
+
+    private static void DrawPhase2Kinetics(SpriteBatch batch, Vector2 size, float soften)
+    {
+        float t = MathHelper.Clamp(
+            (progress - ScreenBreakFinisherTuning.CraterStart)
+                / (ScreenBreakFinisherTuning.CrimsonStart - ScreenBreakFinisherTuning.CraterStart),
+            0f,
+            1f
+        );
+        float burst = (1f - MathF.Exp(-9f * t)) * (1f - SmoothStep(0.76f, 1f, t)) * soften;
+        if (burst <= 0.01f)
+            return;
+
+        Vector2 center = size * 0.5f;
+        float scale = size.Y;
+        DrawRadialStreaks(batch, center, scale, t, burst);
+        DrawRadialEmbers(batch, center, scale, t, burst);
+    }
+
+    private static void DrawRadialStreaks(
+        SpriteBatch batch,
+        Vector2 center,
+        float scale,
+        float t,
+        float burst
+    )
+    {
+        for (int i = 0; i < ScreenBreakFinisherTuning.Phase2StreakCount; i++)
+        {
+            float h1 = Hash01(i * ScreenBreakFinisherTuning.SparkSeedStep + 0.11f);
+            float h2 = Hash01(i * 2.39f + 0.47f);
+            float ang =
+                (MathF.Tau * i / ScreenBreakFinisherTuning.Phase2StreakCount) + (h1 - 0.5f) * 0.22f;
+            Vector2 dir = new(MathF.Cos(ang), MathF.Sin(ang));
+            float radius =
+                MathHelper.Lerp(
+                    ScreenBreakFinisherTuning.Phase2StreakMinR,
+                    ScreenBreakFinisherTuning.Phase2StreakMaxR,
+                    MathHelper.Clamp(h2 * 0.55f + t * (0.45f + 0.65f * h1), 0f, 1f)
+                ) * scale;
+            float len =
+                MathHelper.Lerp(
+                    ScreenBreakFinisherTuning.Phase2StreakMinLen,
+                    ScreenBreakFinisherTuning.Phase2StreakMaxLen,
+                    h1
+                ) * (0.65f + 0.45f * (1f - t));
+            Color tint =
+                (
+                    i % 4 == 0
+                        ? ScreenBreakFinisherTuning.KineticHotCore
+                        : ScreenBreakFinisherTuning.KineticCrimson
+                ) * (burst * (0.35f + 0.55f * (1f - t * 0.6f)));
+            Vector2 start = center + dir * radius;
+            Weep2DPrimitives.DrawLine(
+                batch,
+                start,
+                start + dir * len,
+                tint,
+                ScreenBreakFinisherTuning.Phase2StreakWidth * (0.7f + 0.5f * h2)
+            );
+        }
+    }
+
+    private static void DrawRadialEmbers(
+        SpriteBatch batch,
+        Vector2 center,
+        float scale,
+        float t,
+        float burst
+    )
+    {
+        for (int i = 0; i < ScreenBreakFinisherTuning.Phase2EmberCount; i++)
+        {
+            float h1 = Hash01(i * 3.17f + 0.29f);
+            float h2 = Hash01(i * 5.03f + 0.71f);
+            float ang = h1 * MathF.Tau;
+            Vector2 dir = new(MathF.Cos(ang), MathF.Sin(ang));
+            float radius =
+                MathHelper.Lerp(
+                    ScreenBreakFinisherTuning.Phase2EmberMinR,
+                    ScreenBreakFinisherTuning.Phase2EmberMaxR,
+                    MathHelper.Clamp(h2 * 0.45f + t * (0.60f + 0.55f * h1), 0f, 1f)
+                ) * scale;
+            Vector2 pos = center + dir * radius;
+            float emberLen = ScreenBreakFinisherTuning.Phase2EmberSize * (0.75f + 0.9f * h2);
+            Color tint =
+                (
+                    i % 3 == 0
+                        ? ScreenBreakFinisherTuning.KineticHotCore
+                        : ScreenBreakFinisherTuning.KineticEmber
+                ) * (burst * (0.45f + 0.55f * h1));
+            Weep2DPrimitives.DrawLine(
+                batch,
+                pos,
+                pos + dir * emberLen,
+                tint,
+                ScreenBreakFinisherTuning.Phase2EmberSize * 0.65f
+            );
+        }
+    }
+
+    private static float Hash01(float seed)
+    {
+        float v = MathF.Sin(seed * 127.1f + 311.7f) * 43758.5453f;
+        return v - MathF.Floor(v);
+    }
+}
