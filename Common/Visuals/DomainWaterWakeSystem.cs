@@ -233,13 +233,7 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
         )
             return;
         RenderTargetBinding[] previous = device.GetRenderTargets();
-        if (
-            Array.Exists(previous, static b =>
-                b.RenderTarget
-                    is RenderTarget2D { RenderTargetUsage: RenderTargetUsage.DiscardContents }
-                        or RenderTargetCube { RenderTargetUsage: RenderTargetUsage.DiscardContents }
-            )
-        )
+        if (ChrysosRenderState.HasDiscardTarget(previous))
             return;
         int divisor = DownsampleFor(WeepClientConfig.Instance.DomainVfxQuality);
         int width = Math.Max(1, Main.screenWidth / divisor);

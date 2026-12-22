@@ -29,13 +29,7 @@ public static partial class NihilityDomainRender
         )
             return;
         RenderTargetBinding[] previous = gd.GetRenderTargets();
-        if (
-            System.Array.Exists(previous, static binding =>
-                binding.RenderTarget
-                    is RenderTarget2D { RenderTargetUsage: RenderTargetUsage.DiscardContents }
-                        or RenderTargetCube { RenderTargetUsage: RenderTargetUsage.DiscardContents }
-            )
-        )
+        if (ChrysosRenderState.HasDiscardTarget(previous))
             return;
         var auxiliaryState = new DomainAuxiliaryState(gd);
         Viewport previousViewport = gd.Viewport;

@@ -29,6 +29,16 @@ public sealed partial class DomainWaterWakeSystem
             CheckPreserved();
             Reset();
             CheckReset();
+            var system = new DomainWaterWakeSystem();
+            Add(new Wake { Position = Vector2.One, Age = 1 });
+            system.OnWorldUnload();
+            CheckReset();
+            Add(new Wake { Position = Vector2.One, Age = 1 });
+            system.OnWorldLoad();
+            CheckReset();
+            Add(new Wake { Position = Vector2.One, Age = 1 });
+            system.ClearWorld();
+            CheckReset();
         }
         finally
         {
