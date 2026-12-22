@@ -77,6 +77,11 @@ public static partial class HeadlessTests
         Run(nameof(NaughtAttackSpeedTests.Run), NaughtAttackSpeedTests.Run);
         Run(nameof(Beat3HitGeometryTests.Run), Beat3HitGeometryTests.Run);
         Run(nameof(NaughtExWave.RunScratchLifetimeTests), NaughtExWave.RunScratchLifetimeTests);
+        Run(nameof(NaughtExWave.RunTargetGenerationTests), NaughtExWave.RunTargetGenerationTests);
+        Run(
+            nameof(SlashedDreamUltimate.RunCastIsolationTests),
+            SlashedDreamUltimate.RunCastIsolationTests
+        );
         Run(
             nameof(SlashedDreamUltimate.RunMissingOwnerRetirementTests),
             SlashedDreamUltimate.RunMissingOwnerRetirementTests

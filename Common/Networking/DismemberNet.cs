@@ -99,7 +99,15 @@ internal static partial class DismemberNet
     {
         if (Main.netMode == NetmodeID.SinglePlayer)
         {
-            NihilityDismember.TriggerGroup(npc, npc.Center, angle, duration, hold);
+            NihilityDismember.TriggerGroup(
+                npc,
+                npc.Center,
+                angle,
+                duration,
+                hold,
+                cast,
+                caster.Player.whoAmI
+            );
             return;
         }
         if (!WeepNet.Authority || cast == 0)

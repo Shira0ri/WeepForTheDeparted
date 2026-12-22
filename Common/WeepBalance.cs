@@ -356,6 +356,7 @@ public static class WeepBalance
     public const float SureHitOtherBeatReachMult = 1.10f;
     public const float SureHitNonFinalBeat3DamageMult = 1.40f;
     public const float ExFollowUpTriggerMaxDistPx = 2400f;
+    public const int SiphonMoveSpeedTicks = 480;
     public const int SureHitMiniCutMinTicks = 14;
     public const int SureHitMiniCutMaxTicks = 48;
     public const int SureHitMiniCutHoldTicks = 2;

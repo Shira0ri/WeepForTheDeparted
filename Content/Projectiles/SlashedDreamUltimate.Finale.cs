@@ -23,10 +23,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void ExecuteSheathingSnap(NaughtPlayer np)
     {
-        if (Main.netMode == NetmodeID.SinglePlayer)
-            NihilityDismember.SnapBackAll();
-        else
-            DismemberNet.EndCast(CastId);
+        DismemberNet.EndCast(CastId);
 
         ShatterPersistentSeams();
 

@@ -3,11 +3,45 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Dismember;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate
 {
+    internal static void RunCastIsolationTests()
+    {
+        int mode = Main.netMode;
+        bool dedicated = Main.dedServ;
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.dedServ = false;
+            var ultimate = (SlashedDreamUltimate)
+                new SlashedDreamUltimate().NewInstance(new Projectile { owner = Main.maxPlayers });
+            ultimate.CastId = 11;
+            NihilityDismember.Actors.Add(new SeveredActor { Slot = 1, CastId = 11 });
+            NihilityDismember.Actors.Add(new SeveredActor { Slot = 1, CastId = 12 });
+            NihilityDismember.Actors.Add(new SeveredActor { Slot = 1, CastId = 0 });
+            ultimate.OnKill(0);
+            if (
+                NihilityDismember.Actors.Count != 2
+                || NihilityDismember.Actors.Exists(actor => actor.CastId == 11)
+                || !NihilityDismember.Actors.Exists(actor => actor.CastId == 12)
+                || !NihilityDismember.Actors.Exists(actor => actor.CastId == 0)
+            )
+                throw new InvalidOperationException(
+                    "Ultimate cleanup affected another cast or mini-cut."
+                );
+        }
+        finally
+        {
+            NihilityDismember.SnapBackAll();
+            Main.netMode = mode;
+            Main.dedServ = dedicated;
+        }
+    }
+
     private static void VerifyMissingOwnerSwingRetirement(Projectile projectile)
     {
         var swing = (NaughtHeldSwing)new NaughtHeldSwing().NewInstance(projectile);

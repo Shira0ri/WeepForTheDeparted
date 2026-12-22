@@ -28,6 +28,7 @@ internal static class DomainAttackPayloadTests
                 writer.Write(100f);
                 writer.Write(0f);
                 writer.Write(0.5f);
+                writer.Write(0u);
             },
             1,
             0

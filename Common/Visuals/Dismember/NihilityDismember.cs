@@ -55,7 +55,13 @@ public partial class NihilityDismember : ModSystem
             if (actor.Slot != npcIndex)
                 continue;
 
-            if (actor.CastId != 0 && actor.CasterSlot == DomainNet.SelectedCaster)
+            if (
+                actor.CastId != 0
+                && (
+                    Main.netMode == NetmodeID.SinglePlayer
+                    || actor.CasterSlot == DomainNet.SelectedCaster
+                )
+            )
                 return actor;
 
             if (actor.CastId == 0 && miniCutFallback == null)
@@ -327,7 +333,9 @@ public partial class NihilityDismember : ModSystem
         Vector2 cutPointWorld,
         float cutAngle,
         int duration = DefaultDuration,
-        int holdFrames = DefaultHoldFrames
+        int holdFrames = DefaultHoldFrames,
+        uint cast = 0,
+        int caster = -1
     )
     {
         if (npc == null || !npc.active)
@@ -335,13 +343,13 @@ public partial class NihilityDismember : ModSystem
 
         CollectGroup(npc, groupBuffer);
         if (groupBuffer.Count <= 1)
-            return Trigger(npc, cutPointWorld, cutAngle, duration, holdFrames);
+            return Trigger(npc, cutPointWorld, cutAngle, duration, holdFrames, cast, caster);
 
         bool triggered = false;
         for (int i = 0; i < groupBuffer.Count; i++)
         {
             NPC part = groupBuffer[i];
-            triggered |= Trigger(part, part.Center, cutAngle, duration, holdFrames);
+            triggered |= Trigger(part, part.Center, cutAngle, duration, holdFrames, cast, caster);
         }
         groupBuffer.Clear();
         return triggered;

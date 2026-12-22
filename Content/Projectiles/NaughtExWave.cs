@@ -56,6 +56,7 @@ public partial class NaughtExWave : WeepProjectile
     internal DomainEligibilityParams DomainEligibilityParams { get; set; }
     internal bool DomainRed { get; set; }
 
+    private uint targetGeneration;
     private Vector2 slashOrigin;
     private float slashAimAngle;
     private Vector2 targetLastPos;
@@ -76,6 +77,7 @@ public partial class NaughtExWave : WeepProjectile
     {
         slashOrigin = origin;
         TargetNpcIndex = targetWhoAmI;
+        targetGeneration = WeepNpcRef.Of(targetWhoAmI).Generation;
         targetLastPos = targetCenter;
         Vector2 toTarget = targetCenter - origin;
         slashAimAngle =
@@ -101,6 +103,7 @@ public partial class NaughtExWave : WeepProjectile
         writer.Write(targetLastPos.X);
         writer.Write(targetLastPos.Y);
         writer.Write(seed);
+        writer.Write(targetGeneration);
     }
 
     internal override void ReadState(BinaryReader reader, bool accepted)
@@ -113,6 +116,7 @@ public partial class NaughtExWave : WeepProjectile
         float tx = reader.ReadSingle();
         float ty = reader.ReadSingle();
         float syncedSeed = reader.ReadSingle();
+        uint generation = reader.ReadUInt32();
         if (!accepted)
             return;
 
@@ -128,6 +132,7 @@ public partial class NaughtExWave : WeepProjectile
             targetLastPos = new Vector2(tx, ty);
         if (float.IsFinite(syncedSeed))
             seed = syncedSeed;
+        targetGeneration = generation;
         initialized = true;
     }
 
@@ -466,6 +471,18 @@ public partial class NaughtExWave : WeepProjectile
             return null;
 
         NPC npc = Main.npc[idx];
-        return npc.active && !npc.friendly ? npc : null;
+        return MatchesTarget(
+            npc,
+            targetGeneration,
+            npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
+        )
+            ? npc
+            : null;
     }
+
+    private static bool MatchesTarget(NPC npc, uint expectedGeneration, uint actualGeneration) =>
+        npc.active
+        && !npc.friendly
+        && expectedGeneration != 0
+        && expectedGeneration == actualGeneration;
 }

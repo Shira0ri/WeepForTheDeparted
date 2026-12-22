@@ -8,6 +8,33 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class NaughtExWave
 {
+    internal static void RunTargetGenerationTests()
+    {
+        var target = new NPC { active = true, whoAmI = 4 };
+        if (
+            !MatchesTarget(target, 5, 5)
+            || MatchesTarget(target, 5, 6)
+            || MatchesTarget(target, 0, 0)
+        )
+            throw new InvalidOperationException(
+                "EX target generation did not isolate a reused slot."
+            );
+
+        var wave = (NaughtExWave)new NaughtExWave().NewInstance(new Projectile());
+        wave.targetGeneration = 5;
+        using var stream = new System.IO.MemoryStream();
+        using var writer = new System.IO.BinaryWriter(stream);
+        wave.WriteState(writer);
+        stream.Position = 0;
+        var replica = (NaughtExWave)new NaughtExWave().NewInstance(new Projectile());
+        using var reader = new System.IO.BinaryReader(stream);
+        replica.ReadState(reader, accepted: true);
+        if (replica.targetGeneration != 5 || MatchesTarget(target, replica.targetGeneration, 6))
+            throw new InvalidOperationException(
+                "EX target generation did not survive replication."
+            );
+    }
+
     internal static void RunScratchLifetimeTests()
     {
         int savedMode = Main.netMode;

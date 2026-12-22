@@ -181,7 +181,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
         if (Main.netMode == NetmodeID.SinglePlayer)
             NihilityDomainSystem.TargetMusicSilence = 0f;
-        NihilityDismember.SnapBackAll();
+        DismemberNet.EndCast(CastId);
         if (Main.netMode == NetmodeID.SinglePlayer)
             NihilityDismember.ReassembleFactor = 0f;
         pendingResurgeHits.Clear();
@@ -209,7 +209,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
             if (naughtPlayer != null && naughtPlayer.HasDepartedSiphon)
             {
-                naughtPlayer.SiphonMoveSpeedTimer = 480;
+                naughtPlayer.SiphonMoveSpeedTimer = WeepBalance.SiphonMoveSpeedTicks;
                 if (!Main.dedServ && Owner.whoAmI == Main.myPlayer)
                 {
                     SoundEngine.PlaySound(
