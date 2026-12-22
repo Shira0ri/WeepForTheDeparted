@@ -78,7 +78,10 @@ public static partial class Ult3DRenderHandle
         for (int i = 0; i < ults.Count; i++)
         {
             SlashedDreamUltimate ult = ults[i];
-            if (ult.Projectile.active && WeepRenderScope.AllowsOwner(ult.Projectile.owner))
+            if (
+                ult.Projectile.active
+                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(ult.Projectile))
+            )
                 activeUltsScratch.Add(ult);
         }
     }

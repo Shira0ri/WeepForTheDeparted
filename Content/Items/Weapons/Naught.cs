@@ -247,24 +247,32 @@ public class Naught : ModItem
         string prefix,
         NaughtBalanceProfile b,
         bool shiftHeld
-    ) =>
-        shiftHeld
-            ? Language.GetTextValue(
-                prefix + "ExpandedMechanics",
-                b.DashMaxCharges,
-                AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[0]),
-                AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[1]),
-                AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[2]),
-                AcheronCharmsCatalog.ToPercent(
-                    b.DashSlashDamageMults[b.DashSlashDamageMults.Length - 1]
-                ),
-                AcheronCharmsCatalog.FormatSeconds(b.CloneExpiryDelayTicks),
-                AcheronCharmsCatalog.FormatSeconds(b.DashRecastWindowTicks),
-                30,
-                70,
-                AcheronCharmsCatalog.ToPercent(b.OctoboltRiftSplashRatio)
-            )
-            : Language.GetTextValue(prefix + "CompactMechanics", b.DashMaxCharges);
+    )
+    {
+        if (!shiftHeld)
+            return Language.GetTextValue(prefix + "CompactMechanics", b.DashMaxCharges);
+
+        float tier3BaseTotal = 4f * b.CycleSlashDamageMult;
+        int baseCutPct = AcheronCharmsCatalog.ToPercent((0.30f * tier3BaseTotal) / 3f);
+        int primaryPct = AcheronCharmsCatalog.ToPercent(
+            0.70f * tier3BaseTotal * b.OctoboltRiftBurstMult
+        );
+        return Language.GetTextValue(
+            prefix + "ExpandedMechanics",
+            b.DashMaxCharges,
+            AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[0]),
+            AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[1]),
+            AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[2]),
+            AcheronCharmsCatalog.ToPercent(
+                b.DashSlashDamageMults[b.DashSlashDamageMults.Length - 1]
+            ),
+            AcheronCharmsCatalog.FormatSeconds(b.CloneExpiryDelayTicks),
+            AcheronCharmsCatalog.FormatSeconds(b.DashRecastWindowTicks),
+            baseCutPct,
+            primaryPct,
+            AcheronCharmsCatalog.ToPercent(b.OctoboltRiftSplashRatio)
+        );
+    }
 
     public override void AddRecipes()
     {

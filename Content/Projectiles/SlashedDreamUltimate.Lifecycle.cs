@@ -108,7 +108,11 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     bool isBoss =
                         target.boss
                         || NPCID.Sets.ShouldBeCountedAsBoss[target.type]
-                        || (target.realLife >= 0 && Main.npc[target.realLife].boss);
+                        || (
+                            target.realLife >= 0
+                            && target.realLife < Main.maxNPCs
+                            && Main.npc[target.realLife].boss
+                        );
                     int priority = isBoss ? 2 : 0;
                     if (!isBoss && target.type != NPCID.TargetDummy)
                         priority = 1;

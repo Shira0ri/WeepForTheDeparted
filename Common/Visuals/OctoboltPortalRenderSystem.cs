@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Content.Projectiles;
 
@@ -34,7 +35,7 @@ public static class OctoboltPortalRenderSystem
             OctoboltCrossRift rift = rifts[i];
             if (
                 rift.Projectile.active
-                && WeepRenderScope.AllowsOwner(rift.Projectile.owner)
+                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(rift.Projectile))
                 && rift.IsPortalVisible
                 && rift.PortalBackgroundFactor > 0.01f
                 && IsWithinViewport(rift.Projectile.Center, rift.VisualHalfSize * 1.65f)
@@ -55,7 +56,7 @@ public static class OctoboltPortalRenderSystem
             OctoboltCrossRift rift = rifts[i];
             if (
                 rift.Projectile.active
-                && WeepRenderScope.AllowsOwner(rift.Projectile.owner)
+                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(rift.Projectile))
                 && rift.IsAnyVisualVisible
                 && IsWithinViewport(rift.Projectile.Center, rift.VisualHalfSize * 1.65f)
             )
@@ -70,7 +71,7 @@ public static class OctoboltPortalRenderSystem
             NaughtCycleSlash slash = slashes[i];
             if (
                 slash.Projectile.active
-                && WeepRenderScope.AllowsOwner(slash.Projectile.owner)
+                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(slash.Projectile))
                 && slash.IsSlashVfxVisible
             )
             {
@@ -107,7 +108,7 @@ public static class OctoboltPortalRenderSystem
                 OctoboltCrossRift rift = rifts[i];
                 if (
                     rift.Projectile.active
-                    && WeepRenderScope.AllowsOwner(rift.Projectile.owner)
+                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(rift.Projectile))
                     && rift.IsPortalVisible
                     && rift.PortalBackgroundFactor > 0.01f
                     && IsWithinViewport(rift.Projectile.Center, rift.VisualHalfSize * 1.65f)
@@ -137,7 +138,7 @@ public static class OctoboltPortalRenderSystem
                 NaughtCycleSlash slash = slashes[i];
                 if (
                     slash.Projectile.active
-                    && WeepRenderScope.AllowsOwner(slash.Projectile.owner)
+                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(slash.Projectile))
                     && slash.IsSlashVfxVisible
                 )
                 {
@@ -151,7 +152,7 @@ public static class OctoboltPortalRenderSystem
                 OctoboltCrossRift rift = rifts[i];
                 if (
                     rift.Projectile.active
-                    && WeepRenderScope.AllowsOwner(rift.Projectile.owner)
+                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(rift.Projectile))
                     && rift.IsAnyVisualVisible
                     && IsWithinViewport(rift.Projectile.Center, rift.VisualHalfSize * 1.65f)
                 )

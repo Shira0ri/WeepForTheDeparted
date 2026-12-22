@@ -18,7 +18,7 @@ Items: {
 			  The 4th strike triggers a long-range True Melee Sure-Hit in a focused forward cone (line of sight; always counts as a True Melee hit, or weapon hit in Vanilla, and triggers on-hit effects). Inside [c/FF5672:Nihility Domain], every strike becomes a wider omnidirectional Sure-Hit ignoring walls and aim.
 			[c/F5D078:Right-Click —] [c/C896FF:Flash Step] ([c/F5D078:{0}] Charges):
 			  Slices enemies along your path ([c/F5D078:{1}% / {2}% / {3}% / {4}%] damage) and leaves a [c/C896FF:Shadow Clone] at each step.
-			  [c/F5D078:{5}s] after spending all charges or when the [c/F5D078:{6}s] recast window ends, clones chain converging cuts ([c/F5D078:{7}%]) into an [c/C896FF:Octobolt Cross-Rift] ([c/F5D078:{8}%] primary, [c/F5D078:{9}%] Blast AoE).
+			  [c/F5D078:{5}s] after spending all charges or when the [c/F5D078:{6}s] recast window ends, clones chain converging cuts (at 3+ clones, [c/F5D078:{7}%] per cut) into an [c/C896FF:Octobolt Cross-Rift] ([c/F5D078:{8}%] primary, [c/F5D078:{9}%] Blast AoE).
 			'''
 		Controls:
 			'''

@@ -3,6 +3,7 @@ using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Shaders;
 using WeepForTheDeparted.Content.Visuals.Particles;
@@ -140,7 +141,7 @@ public sealed partial class NaughtWaterReflectionSystem
             for (int i = 0; i < Main.maxProjectiles; i++)
             {
                 Projectile projectile = Main.projectile[i];
-                if (!projectile.active || projectile.owner != Main.myPlayer)
+                if (!projectile.active || CasterProjectile.Slot(projectile) != Main.myPlayer)
                     continue;
                 if (
                     projectile.ModProjectile
