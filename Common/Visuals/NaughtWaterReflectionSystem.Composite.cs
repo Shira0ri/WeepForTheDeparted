@@ -27,6 +27,8 @@ public sealed partial class NaughtWaterReflectionSystem
             return;
 
         BindWaterParameters(shader);
+        GraphicsDevice device = Main.graphics.GraphicsDevice;
+        var auxiliaryState = new DomainAuxiliaryState(device);
         SpriteBatch batch = Main.spriteBatch;
         batch.Begin(
             SpriteSortMode.Immediate,
@@ -48,9 +50,15 @@ public sealed partial class NaughtWaterReflectionSystem
         }
         finally
         {
-            batch.End();
-            ClearWaterTextures();
-            ChrysosRenderState.JanitorAfterPrimitives(Main.instance.GraphicsDevice);
+            try
+            {
+                batch.End();
+                ChrysosRenderState.JanitorAfterPrimitives(device);
+            }
+            finally
+            {
+                auxiliaryState.Restore(device);
+            }
         }
     }
 
@@ -70,16 +78,6 @@ public sealed partial class NaughtWaterReflectionSystem
             DomainWaterWakeSystem.ActiveWakeTarget ?? TextureAssets.MagicPixel.Value;
         device.SamplerStates[NihilityDomainVisualTuning.CapillarySamplerSlot] =
             SamplerState.LinearWrap;
-        device.SamplerStates[NihilityDomainVisualTuning.WakeSamplerSlot] = SamplerState.LinearClamp;
-    }
-
-    internal static void ClearWaterTextures()
-    {
-        GraphicsDevice device = Main.graphics.GraphicsDevice;
-        device.Textures[NihilityDomainVisualTuning.CapillarySamplerSlot] = null;
-        device.Textures[NihilityDomainVisualTuning.WakeSamplerSlot] = null;
-        device.SamplerStates[NihilityDomainVisualTuning.CapillarySamplerSlot] =
-            SamplerState.LinearClamp;
         device.SamplerStates[NihilityDomainVisualTuning.WakeSamplerSlot] = SamplerState.LinearClamp;
     }
 

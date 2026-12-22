@@ -178,9 +178,27 @@ public partial class NihilityDomainSystem : ModSystem
         public int Order => 100;
 
         public bool HasWork() =>
-            !Main.gameMenu && (IsDomainActive || domainFilter?.IsActive() == true);
+            !Main.gameMenu
+            && (
+                IsDomainActive
+                || domainFilter?.IsActive() == true
+                || domainFilter?.GetShader()
+                    is NihilityDomainShaderData { AuxiliaryStatePending: true }
+            );
 
         public void Execute(in ChrysosPostProcessContext context)
+        {
+            try
+            {
+                ExecutePass(in context);
+            }
+            finally
+            {
+                (domainFilter?.GetShader() as NihilityDomainShaderData)?.RestoreAuxiliaryState();
+            }
+        }
+
+        private static void ExecutePass(in ChrysosPostProcessContext context)
         {
             if (context.FinalTarget is not { IsDisposed: false } target)
             {
@@ -211,7 +229,8 @@ public partial class NihilityDomainSystem : ModSystem
             }
         }
 
-        public void OnFrameEnd() { }
+        public void OnFrameEnd() =>
+            (domainFilter?.GetShader() as NihilityDomainShaderData)?.RestoreAuxiliaryState();
     }
 
     private static void DrawUngradedNpcsAfterCapture()

@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -86,6 +87,7 @@ public sealed class DomainAtmosphereSystem : ModSystem
 
     private static void UpdateParticles()
     {
+        bool suspendRain = NihilityDomainSystem.UltWaveActive || HasActiveUltimate();
         for (int i = 0; i < Particles.Length; i++)
         {
             ref Particle p = ref Particles[i];
@@ -96,14 +98,19 @@ public sealed class DomainAtmosphereSystem : ModSystem
                 p.Life = 0;
                 continue;
             }
-            float rate =
-                p.Rain && NihilityDomainSystem.UltWaveActive
-                    ? DomainAtmosphereTuning.SuspendedSpeed
-                    : 1f;
+            float rate = p.Rain && suspendRain ? DomainAtmosphereTuning.SuspendedSpeed : 1f;
             p.Position +=
                 p.Velocity * rate
                 + (Main.screenPosition - previousScreenPosition) * (1f - p.Parallax);
         }
+    }
+
+    private static bool HasActiveUltimate()
+    {
+        foreach (Projectile projectile in Main.ActiveProjectiles)
+            if (projectile.ModProjectile is SlashedDreamUltimate)
+                return true;
+        return false;
     }
 
     private static Vector2 ScreenToWorld(Vector2 screen) =>

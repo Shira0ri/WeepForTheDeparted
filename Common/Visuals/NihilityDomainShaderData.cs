@@ -16,10 +16,41 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 public class NihilityDomainShaderData : ScreenShaderData
 {
+    private DomainAuxiliaryState auxiliaryState;
+    private bool auxiliaryStatePending;
+
+    internal bool AuxiliaryStatePending => auxiliaryStatePending;
+
+    internal void RestoreAuxiliaryState()
+    {
+        if (!auxiliaryStatePending)
+            return;
+        auxiliaryStatePending = false;
+        auxiliaryState.RestoreFilterSlots(Main.graphics.GraphicsDevice);
+    }
+
     public NihilityDomainShaderData(Asset<Effect> shader, string passName)
         : base(shader, passName) { }
 
     public override void Apply()
+    {
+        if (!auxiliaryStatePending)
+        {
+            auxiliaryState = new DomainAuxiliaryState(Main.graphics.GraphicsDevice);
+            auxiliaryStatePending = true;
+        }
+        try
+        {
+            ApplyDomainShader();
+        }
+        catch
+        {
+            RestoreAuxiliaryState();
+            throw;
+        }
+    }
+
+    private void ApplyDomainShader()
     {
         Effect effect = Shader;
         if (effect != null)
