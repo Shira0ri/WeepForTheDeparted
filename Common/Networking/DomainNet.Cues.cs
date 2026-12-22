@@ -148,12 +148,23 @@ internal static partial class DomainNet
         switch (cueId)
         {
             case WeepCueId.RedOniMilestone:
-                if (caster.Player.whoAmI == Main.myPlayer && target < Main.maxNPCs && value > 0)
+                if (caster.Player.whoAmI == Main.myPlayer && value > 0)
+                {
+                    NPC? boss =
+                        target < Main.maxNPCs
+                        && Main.npc[target].active
+                        && targetGeneration != 0
+                        && Main.npc[target]
+                            .GetGlobalNPC<GlobalNPCs.CrimsonKnotGlobalNpc>()
+                            .SpawnGeneration == targetGeneration
+                            ? Main.npc[target]
+                            : null;
                     GlobalNPCs.CrimsonKnotGlobalNpc.TriggerMilestoneFeedback(
                         caster.Player,
-                        Main.npc[target],
+                        boss,
                         value
                     );
+                }
                 break;
             case WeepCueId.KnotTransferBeam:
                 if (

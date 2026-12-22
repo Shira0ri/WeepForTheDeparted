@@ -132,11 +132,7 @@ public partial class NaughtPlayer : ModPlayer
                 if (toAdd > 0)
                 {
                     CrimsonKnotGlobalNpc.AddKnot(target, toAdd, target.Center, this);
-                    CrimsonKnotTransferBeam.SpawnBeam(
-                        Player.GetSource_FromThis(),
-                        Player.MountedCenter,
-                        target.whoAmI
-                    );
+                    WeepCueRouter.EmitTransferBeam(this, Player.MountedCenter, target);
                     appliedKnots = true;
                 }
             }

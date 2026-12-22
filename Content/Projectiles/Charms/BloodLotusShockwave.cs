@@ -20,10 +20,14 @@ public partial class BloodLotusShockwave : WeepProjectile
     // Shared per-player / per-NPC hit timestamp (+1 so 0 strictly means "never hit")
     // preventing simultaneous Blood Lotus shockwaves from stacking damage on the same target.
     private static readonly uint[] lastGlobalHitTick = new uint[Main.maxPlayers * Main.maxNPCs];
+    private static readonly WeepNpcRef[] lastGlobalHitTarget = new WeepNpcRef[
+        Main.maxPlayers * Main.maxNPCs
+    ];
 
     public static void ResetGlobalHitCooldowns()
     {
         Array.Clear(lastGlobalHitTick, 0, lastGlobalHitTick.Length);
+        Array.Clear(lastGlobalHitTarget, 0, lastGlobalHitTarget.Length);
     }
 
     private float maxRadius = 184f;
@@ -70,7 +74,11 @@ public partial class BloodLotusShockwave : WeepProjectile
             return null;
 
         uint tickStamp = Main.GameUpdateCount + 1u;
-        uint lastTick = lastGlobalHitTick[ownerIdx * Main.maxNPCs + target.whoAmI];
+        int hitIndex = ownerIdx * Main.maxNPCs + target.whoAmI;
+        uint lastTick =
+            lastGlobalHitTarget[hitIndex] == WeepNpcRef.Of(target.whoAmI)
+                ? lastGlobalHitTick[hitIndex]
+                : 0;
         int cooldown = WeepBalance.Active.BloodLotusGlobalHitCooldownTicks;
         Player owner = Main.player[ownerIdx];
         if (owner != null && owner.active && owner.TryGetModPlayer<NaughtPlayer>(out var np))
@@ -218,7 +226,9 @@ public partial class BloodLotusShockwave : WeepProjectile
             && target.whoAmI < Main.maxNPCs
         )
         {
-            lastGlobalHitTick[ownerIdx * Main.maxNPCs + target.whoAmI] = Main.GameUpdateCount + 1u;
+            int hitIndex = ownerIdx * Main.maxNPCs + target.whoAmI;
+            lastGlobalHitTick[hitIndex] = Main.GameUpdateCount + 1u;
+            lastGlobalHitTarget[hitIndex] = WeepNpcRef.Of(target.whoAmI);
         }
 
         if (target == null)

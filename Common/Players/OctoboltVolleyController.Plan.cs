@@ -32,6 +32,7 @@ internal sealed partial class OctoboltVolleyController
 
         List<Vector2>? anchors = cycleVolley.CloneAnchors;
         List<int>? slots = cycleVolley.CloneSlots;
+        CaptureCloneIdentities(slots);
         List<byte>? poses = cycleVolley.ClonePoses;
         List<sbyte>? facings = cycleVolley.CloneFacings;
         int n = anchors?.Count ?? 0;
@@ -44,8 +45,8 @@ internal sealed partial class OctoboltVolleyController
         if (n <= 0 || anchors == null || slots == null)
             return AddFallbackCloneLeg(totalDamageBudget);
 
-        int perSlashDmg = totalDamageBudget > 0 ? Math.Max(1, totalDamageBudget / n) : 0;
-        int remDmg = totalDamageBudget > 0 ? Math.Max(0, totalDamageBudget - perSlashDmg * n) : 0;
+        int perSlashDmg = totalDamageBudget > 0 ? totalDamageBudget / n : 0;
+        int remDmg = totalDamageBudget > 0 ? totalDamageBudget % n : 0;
 
         byte flowTravelTicks = ScaleVolleyByteTicks(WeepOctoboltTuning.CollectorFlowTravelTicks);
         byte openSlashTicks = ScaleVolleyByteTicks(WeepOctoboltTuning.CollectorOpenSlashTicks);
@@ -77,13 +78,26 @@ internal sealed partial class OctoboltVolleyController
                     DstFacing = dstFacing,
                     IsFinalClone = isLast,
                     DealsDamage = dmg > 0,
-                    Damage = Math.Max(1, dmg),
+                    Damage = dmg,
                 }
             );
         }
 
         AssignSeparatedSeamAngles(cycleVolley.Legs);
         return ComputeVolleyDurationTicks(cycleVolley.Legs);
+    }
+
+    private void CaptureCloneIdentities(List<int>? slots)
+    {
+        cycleVolley.CloneIdentities ??= new Dictionary<int, (int Owner, int Identity)>();
+        cycleVolley.CloneIdentities.Clear();
+        if (slots != null)
+            foreach (int slot in slots)
+                if (slot >= 0 && slot < Main.maxProjectiles && Main.projectile[slot].active)
+                    cycleVolley.CloneIdentities[slot] = (
+                        Main.projectile[slot].owner,
+                        Main.projectile[slot].identity
+                    );
     }
 
     private int ComputeVolleyDurationTicks(List<CollectorLegPlan> legs)

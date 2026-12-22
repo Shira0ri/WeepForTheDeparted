@@ -20,7 +20,7 @@ public partial class NaughtPlayer : ModPlayer
     {
         pendingThunderBolts = 0;
         thunderBoltCooldown = 0;
-        thunderPrimaryTargetWhoAmI = -1;
+        thunderPrimaryTarget = default;
         thunderFallbackOrigin = Vector2.Zero;
         thunderDomainEligibility = DomainEligibilityParams.None;
     }
@@ -33,7 +33,7 @@ public partial class NaughtPlayer : ModPlayer
     {
         pendingThunderBolts = ThunderBoltTotalCount;
         thunderBoltCooldown = 0;
-        thunderPrimaryTargetWhoAmI = primaryTargetWhoAmI;
+        thunderPrimaryTarget = WeepNpcRef.Of(primaryTargetWhoAmI);
         thunderFallbackOrigin = fallbackOrigin;
         thunderDomainEligibility = eligibility;
         thunderBarrageId++;
@@ -83,12 +83,9 @@ public partial class NaughtPlayer : ModPlayer
 
     private NPC? ResolveThunderBoltTarget()
     {
-        if (thunderPrimaryTargetWhoAmI >= 0 && thunderPrimaryTargetWhoAmI < Main.maxNPCs)
-        {
-            NPC candidate = Main.npc[thunderPrimaryTargetWhoAmI];
-            if (IsValidThunderTarget(candidate))
-                return candidate;
-        }
+        NPC? primary = thunderPrimaryTarget.Resolve();
+        if (primary != null && IsValidThunderTarget(primary))
+            return primary;
 
         NPC? nearest = null;
         float bestDistSq = 1600f * 1600f;
@@ -105,7 +102,7 @@ public partial class NaughtPlayer : ModPlayer
             }
         }
 
-        thunderPrimaryTargetWhoAmI = nearest?.whoAmI ?? -1;
+        thunderPrimaryTarget = WeepNpcRef.Of(nearest?.whoAmI ?? -1);
         return nearest;
     }
 
@@ -205,14 +202,16 @@ public partial class NaughtPlayer : ModPlayer
         Vector2 searchOrigin,
         float maxDistance = 1800f,
         bool ignoreMaxedKnots = false,
-        bool ignoreInvulnerable = false
+        bool ignoreInvulnerable = false,
+        NPC? excludedAnchor = null
     ) =>
         FindPrioritizedEnemy(
             searchOrigin,
             maxDistance,
             ignoreMaxedKnots,
             ignoreInvulnerable,
-            dashHitCounts: null
+            dashHitCounts: null,
+            excludedAnchor: excludedAnchor
         );
 
     internal static NPC? FindPrioritizedEnemy(
@@ -220,7 +219,8 @@ public partial class NaughtPlayer : ModPlayer
         float maxDistance = 1800f,
         bool ignoreMaxedKnots = false,
         bool ignoreInvulnerable = false,
-        Dictionary<WeepNpcRef, int>? dashHitCounts = null
+        Dictionary<WeepNpcRef, int>? dashHitCounts = null,
+        NPC? excludedAnchor = null
     )
     {
         NPC? target = null;
@@ -240,6 +240,9 @@ public partial class NaughtPlayer : ModPlayer
                     out int priority
                 )
             )
+                continue;
+
+            if (knotAnchor != null && (knotAnchor == excludedAnchor || knotAnchor.life <= 0))
                 continue;
 
             if (Vector2.Distance(searchOrigin, other.Center) >= maxDistance)

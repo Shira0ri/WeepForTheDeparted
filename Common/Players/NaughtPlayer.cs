@@ -133,7 +133,7 @@ public partial class NaughtPlayer : ModPlayer
     public const int ThunderBoltIntervalTicks = 18; // 0.3s
     private int pendingThunderBolts;
     private int thunderBoltCooldown;
-    private int thunderPrimaryTargetWhoAmI = -1;
+    private WeepNpcRef thunderPrimaryTarget;
     private Vector2 thunderFallbackOrigin = Vector2.Zero;
     private int thunderBarrageId;
     internal int LastRewardedThunderBarrage { get; set; }

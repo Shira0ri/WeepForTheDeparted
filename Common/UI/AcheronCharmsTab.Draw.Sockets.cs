@@ -97,13 +97,13 @@ internal static partial class AcheronCharmsTab
             0.76f
         );
 
-        string eqLabel = "Empty Socket";
+        string eqLabel = Text("EmptySocket");
         if (hasEquipped)
             eqLabel = AcheronCharmsCatalog.TryFind(eqKey, out AcheronCharmDef def)
                 ? def.Title
                 : eqKey;
         if (hasEquipped && !eqUnlocked)
-            eqLabel += " [Locked]";
+            eqLabel = Text("SocketLocked", eqLabel);
 
         Color eqCol;
         if (!hasEquipped)

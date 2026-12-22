@@ -51,6 +51,8 @@ public static partial class HeadlessTests
         );
         Run(nameof(WeepCueRouter.RunAuthoredCueTests), WeepCueRouter.RunAuthoredCueTests);
         Run(nameof(RainbladeFlowerTests.Run), RainbladeFlowerTests.Run);
+        Run(nameof(NihilityDismember.RunShardCapTests), NihilityDismember.RunShardCapTests);
+        Run(nameof(DismemberNet.RunCutAgeTests), DismemberNet.RunCutAgeTests);
         RunCombatAndVisualSuites();
     }
 

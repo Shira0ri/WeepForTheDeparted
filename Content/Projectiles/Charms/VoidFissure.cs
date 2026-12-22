@@ -26,6 +26,7 @@ public partial class VoidFissure : WeepProjectile
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
     private static readonly uint[] lastPullTick = new uint[Main.maxNPCs];
+    private static readonly uint[] lastSlowTick = new uint[Main.maxNPCs];
     private static readonly uint[] lastDamageTick = new uint[Main.maxNPCs];
     private static readonly uint[] npcGenerations = new uint[Main.maxNPCs];
 
@@ -81,6 +82,7 @@ public partial class VoidFissure : WeepProjectile
     internal static void ClearCooldowns()
     {
         Array.Clear(lastPullTick);
+        Array.Clear(lastSlowTick);
         Array.Clear(lastDamageTick);
         Array.Clear(npcGenerations);
     }
@@ -217,7 +219,7 @@ public partial class VoidFissure : WeepProjectile
             if (npcGenerations[i] != generation)
             {
                 npcGenerations[i] = generation;
-                lastPullTick[i] = lastDamageTick[i] = 0;
+                lastPullTick[i] = lastSlowTick[i] = lastDamageTick[i] = 0;
             }
 
             bool isDummy = npc.type == NPCID.TargetDummy;
@@ -240,8 +242,9 @@ public partial class VoidFissure : WeepProjectile
                         npc.netUpdate = true;
                 }
 
-                if (closestDistSq <= dmgRadiusSq)
+                if (closestDistSq <= dmgRadiusSq && lastSlowTick[i] != currentTick + 1u)
                 {
+                    lastSlowTick[i] = currentTick + 1u;
                     ApplyMovementSlow(npc);
                 }
             }

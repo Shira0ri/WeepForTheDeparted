@@ -153,7 +153,7 @@ float4 PS_Arc(PSInput input) : COLOR0
     // Sweep reveal & leading crest glow
     float sweepPos = uSweep * 1.09 - 0.04;
     float reveal   = smoothstep(sweepPos + 0.014, sweepPos - 0.055, uRaw);
-    float crest    = exp(-pow((uRaw - sweepPos) / 0.05, 2.0)) * uFrontGlow;
+    float crest    = exp(-(((uRaw - sweepPos) / 0.05) * ((uRaw - sweepPos) / 0.05))) * uFrontGlow;
 
     // Dissolution: trailing edge first, outer razor last; start tip evaporates first
     float eField  = tex2D(noiseSamp, float2(u * 2.25 + uSeed * 2.9, vc * 0.86 + uSeed)).r * 0.65
@@ -199,7 +199,7 @@ float4 PS_Arc(PSInput input) : COLOR0
     col = lerp(col, lerp(uColEdge, uColDeep * 0.60, h), uColorShift * 0.85);
 
     // Analytical white-hot razor line
-    float razor = exp(-pow(h / (0.072 * (1.0 + widen * 1.5)), 2.0));
+    float razor = exp(-((h / (0.072 * (1.0 + widen * 1.5))) * (h / (0.072 * (1.0 + widen * 1.5)))));
     col += uColCore * razor * (1.15 + widen * 0.35) * (1.0 - uColorShift * 0.65);
 
     // Streaks, dissolve ember, sweep crest, pop flash

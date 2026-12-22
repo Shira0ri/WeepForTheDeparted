@@ -266,6 +266,20 @@ public partial class NaughtPlayer : ModPlayer
         if (!nativeProjectileHit && WeepCompatibility.IsNaughtDamageClass(damageType))
             TryApplyDomainShred(target, damageDone, sourceProj);
 
+        if (
+            WeepCompatibility.IsNaughtDamageClass(damageType)
+            && (
+                !nativeProjectileHit
+                || (
+                    Main.netMode == NetmodeID.Server
+                    && sourceProj?.ModProjectile is not NaughtHeldSwing { IsExecutingSureHit: true }
+                )
+            )
+        )
+            Player
+                .GetModPlayer<AcheronLightConePlayer>()
+                .ApplyAuthoritativeNaughtFizzle(target, hit, damageDone, sourceProj);
+
         bool previousDispatch = CritFeedbackSystem.DispatchingWeepHit;
         CritFeedbackSystem.DispatchingWeepHit = Main.dedServ;
         try

@@ -98,7 +98,7 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     float outerMask0 = smoothstep(bodyWidth0, bodyWidth0 - 0.28, absCy) * reveal0;
 
     // Razor-sharp white-hot core spine
-    float spine0 = exp(-pow(absCy / max(0.035, 0.14 * endTaper0 * (1.0 - erode0 * 0.65)), 2.0)) * reveal0;
+    float spine0 = exp(-((absCy / max(0.035, 0.14 * endTaper0 * (1.0 - erode0 * 0.65))) * (absCy / max(0.035, 0.14 * endTaper0 * (1.0 - erode0 * 0.65))))) * reveal0;
     float streak0 = saturate(beamBrush * 0.65 + beamNoise * 0.55) * outerMask0;
 
     float3 col0 = lerp(uColDark, uColDeep, saturate(outerMask0 * 1.2));
@@ -115,7 +115,7 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     float taper1 = pow(saturate(u), 0.55) * pow(saturate((1.0 - u) / 0.22 + 0.05), 0.45);
     float tear1 = 0.28 * (1.0 - u) * flowN1;
     float edge1 = smoothstep(0.92 * taper1 - tear1, 0.48 * taper1, absCy);
-    float core1 = exp(-pow(absCy / max(0.05, 0.22 * taper1), 2.0));
+    float core1 = exp(-((absCy / max(0.05, 0.22 * taper1)) * (absCy / max(0.05, 0.22 * taper1))));
     float fade1 = 1.0 - saturate(uProgress);
 
     float3 col1 = lerp(uColDark, uColDeep, edge1);
@@ -134,13 +134,13 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
 
     // Expanding shockwave ring + soft inner bloom
     float ringR = 0.15 + uProgress * 0.75;
-    float ring2 = exp(-pow((r2 - ringR) / 0.085, 2.0)) * (0.65 + polarNoise2 * 0.55);
+    float ring2 = exp(-(((r2 - ringR) / 0.085) * ((r2 - ringR) / 0.085))) * (0.65 + polarNoise2 * 0.55);
     float bloom2 = exp(-r2 * r2 * 5.5) * (1.0 - uProgress * 0.7);
 
     // Intersecting X-cut lens flare (45 deg & -45 deg)
     float dA = abs(p2.x + p2.y) * 0.7071;
     float dB = abs(p2.x - p2.y) * 0.7071;
-    float xCut = (exp(-pow(dA / 0.045, 2.0)) + exp(-pow(dB / 0.045, 2.0))) * smoothstep(0.95, 0.1, r2);
+    float xCut = (exp(-((dA / 0.045) * (dA / 0.045))) + exp(-((dB / 0.045) * (dB / 0.045)))) * smoothstep(0.95, 0.1, r2);
 
     float edgeGuard2 = 1.0 - smoothstep(0.88, 1.0, r2);
     float3 col2 = uColDeep * bloom2 + uColBright * (ring2 * 1.15) + uColHot * (xCut * 1.35 + bloom2 * 0.6);

@@ -86,7 +86,7 @@ public static partial class Ult3DRenderHandle
             if (alpha <= 0.01f)
                 continue;
 
-            gd.BlendState = BlendState.Additive;
+            gd.BlendState = AdditiveBlend;
             BuildBlade3DQuad(
                 bg.Hilt3D,
                 bg.Tip3D,
@@ -127,7 +127,7 @@ public static partial class Ult3DRenderHandle
         float auraAlpha = ult.BladeGlowIntensity * (1f - farFactor * 0.35f);
         if (auraAlpha > 0.02f)
         {
-            gd.BlendState = BlendState.Additive;
+            gd.BlendState = AdditiveBlend;
             Color auraCol =
                 Color.Lerp(
                     new Color(255, 28, 56, 0),

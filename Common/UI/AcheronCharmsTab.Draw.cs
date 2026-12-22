@@ -64,8 +64,11 @@ internal static partial class AcheronCharmsTab
             1f
         );
 
-        string slotHeader =
-            $"{AcheronCharmsCatalog.GetSlotName(_selectedSlot)} Inscriptions — {AcheronCharmsCatalog.GetSlotSubtitle(_selectedSlot)}";
+        string slotHeader = Text(
+            "SlotHeader",
+            AcheronCharmsCatalog.GetSlotName(_selectedSlot),
+            AcheronCharmsCatalog.GetSlotSubtitle(_selectedSlot)
+        );
         DrawClippedSingleLine(
             sb,
             font,
@@ -220,17 +223,17 @@ internal static partial class AcheronCharmsTab
     {
         if (!unlocked)
         {
-            badgeText = $"Locked · {NihilityProgression.GetCharmUnlockHint(key)}";
+            badgeText = Text("LockedHint", NihilityProgression.GetCharmUnlockHint(key));
             badgeCol = new Color(210, 110, 125) * alpha;
         }
         else if (equipped)
         {
-            badgeText = hovered ? "EQUIPPED · Click to Unequip" : "EQUIPPED";
+            badgeText = hovered ? Text("EquippedUnequip") : Text("Equipped");
             badgeCol = NihilityLedgerTheme.LacquerGold * alpha;
         }
         else
         {
-            badgeText = hovered ? "Click to Equip" : "Unlocked";
+            badgeText = hovered ? Text("ClickEquip") : Text("Unlocked");
             badgeCol =
                 (hovered ? NihilityLedgerTheme.AcheronScarlet : new Color(135, 225, 165)) * alpha;
         }

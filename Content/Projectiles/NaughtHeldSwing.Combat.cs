@@ -226,7 +226,7 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
-        if (Owner == null)
+        if (Owner == null || IsExecutingSureHit)
             return;
 
         ArgumentNullException.ThrowIfNull(target);

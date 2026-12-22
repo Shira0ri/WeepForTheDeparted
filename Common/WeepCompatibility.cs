@@ -11,7 +11,6 @@ namespace WeepForTheDeparted.Common;
 public static class WeepCompatibility
 {
     private static DamageClass? trueMeleeNoSpeedDamageClass;
-    private static Mod? calamityMod;
     private static bool initialized;
 
     private static void EnsureInitialized()
@@ -21,12 +20,11 @@ public static class WeepCompatibility
 
         initialized = true;
 
-        if (ModLoader.TryGetMod("CalamityMod", out Mod calamity))
-        {
-            calamityMod = calamity;
-            if (calamity.TryFind("TrueMeleeNoSpeedDamageClass", out DamageClass trueMeleeNoSpeed))
-                trueMeleeNoSpeedDamageClass = trueMeleeNoSpeed;
-        }
+        if (
+            ModLoader.TryGetMod("CalamityMod", out Mod calamity)
+            && calamity.TryFind("TrueMeleeNoSpeedDamageClass", out DamageClass trueMeleeNoSpeed)
+        )
+            trueMeleeNoSpeedDamageClass = trueMeleeNoSpeed;
     }
 
     /// <summary>
@@ -53,7 +51,6 @@ public static class WeepCompatibility
     {
         HasNotQuiteNitrate = false;
         initialized = false;
-        calamityMod = null;
         trueMeleeNoSpeedDamageClass = null;
     }
 
@@ -103,13 +100,11 @@ public static class WeepCompatibility
             return;
         }
 
-        // Do not apply Vanilla armor-pen fallback to Calamity enemies with active/unbreakable DR.
-        EnsureInitialized();
-        if (
-            calamityMod?.Call("GetDamageReduction", target) is float calDr
-            && float.IsFinite(calDr)
-            && calDr > 0f
-        )
+        float effectiveDr = ChrysosCombatModifierSystem.GetDamageReductionAfterTargetShred(
+            target,
+            out _
+        );
+        if (effectiveDr > 0f)
             return;
 
         float defense = Math.Max(0f, modifiers.Defense.ApplyTo(0f));

@@ -60,7 +60,7 @@ public partial class NaughtPlayer
         || (eligibility == DomainEligibilityParams.None && full && inside);
 
     internal DomainEligibilityParams GetAttackDomainEligibility(Projectile? source) =>
-        isInsideStrikeNPC && source != null && ReferenceEquals(source, strikeDomainSource)
+        isInsideStrikeNPC && ReferenceEquals(source, strikeDomainSource)
             ? strikeDomainEligibility
             : GetProjectileDomainEligibility(source);
 

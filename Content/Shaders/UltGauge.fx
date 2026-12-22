@@ -49,7 +49,7 @@ float4 PS_PetalFlash(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
 
     // Radial sweep band travelling from base (-0.15) past tip (1.15)
     float sweepCenter = lerp(-0.15, 1.15, uProgress);
-    float band = exp(-pow((radial - sweepCenter) / 0.24, 2.0));
+    float band = exp(-(((radial - sweepCenter) / 0.24) * ((radial - sweepCenter) / 0.24)));
 
     // Combine sharp rim ignition + soft outer bloom + interior sweep flash
     float rimGlow = innerRim * (0.65 + 1.35 * band);
@@ -136,7 +136,7 @@ float4 PS_VortexCore(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
     float3 midCol = lerp(voidBg, uTintColor * 0.72, horizon * (0.35 + 0.65 * swirl));
 
     // Glowing colored outer rim around the event horizon
-    float rim = exp(-pow((dist - 0.435) / 0.036, 2.0));
+    float rim = exp(-(((dist - 0.435) / 0.036) * ((dist - 0.435) / 0.036)));
     float rimFlicker = 0.85 + 0.15 * sin(uTime * 5.0 + angle * 3.0);
     float3 finalRgb = midCol + uHotColor * (rim * 1.15 * rimFlicker * uIntensity);
     finalRgb += uTintColor * (swirl * horizon * 0.42 * uIntensity);
@@ -195,7 +195,7 @@ float4 PS_DomainArc(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : CO
     // Crisp arc body + bright inner core + soft radial bloom
     float arcBody = (1.0 - smoothstep(0.023, 0.023 + aa, dRing)) * arcMask;
     float arcCore = (1.0 - smoothstep(0.0085, 0.0085 + aa, dRing)) * arcMask;
-    float arcGlow = exp(-pow(dRing / 0.046, 2.0)) * arcMask;
+    float arcGlow = exp(-((dRing / 0.046) * (dRing / 0.046))) * arcMask;
 
     // White-hot leading tip bead at the active depletion frontier
     float tipAngle = uProgress * TWO_PI;
@@ -203,7 +203,7 @@ float4 PS_DomainArc(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : CO
     float tipDist = length(delta - tipPos);
     float showTip = step(0.008, uProgress) * (1.0 - fullArc);
     float tipBead = (1.0 - smoothstep(0.021, 0.021 + aa, tipDist)) * showTip;
-    float tipGlow = exp(-pow(tipDist / 0.045, 2.0)) * showTip;
+    float tipGlow = exp(-((tipDist / 0.045) * (tipDist / 0.045))) * showTip;
 
     float3 arcCol = lerp(uTintColor, uHotColor, saturate(arcCore * 0.65 + lowBoost * 0.55));
     float fgA = saturate(max(arcBody, tipBead));

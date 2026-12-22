@@ -323,6 +323,7 @@ public sealed partial class ScreenBreakFinisherSystem
                     is OutOfMemoryException
                         or InvalidOperationException
                         or ArgumentException
+                        or NotSupportedException
             )
         {
             DisposeCaptureTargets();

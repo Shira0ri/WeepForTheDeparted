@@ -164,7 +164,7 @@ public static partial class Ult3DRenderHandle
 
         sb.Begin(
             SpriteSortMode.Deferred,
-            BlendState.Additive,
+            AdditiveBlend,
             SamplerState.LinearClamp,
             DepthStencilState.None,
             RasterizerState.CullNone,

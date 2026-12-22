@@ -47,7 +47,7 @@ public static partial class Ult3DRenderHandle
         if (ult.WaterRipples.Count == 0)
             return;
 
-        gd.BlendState = BlendState.Additive;
+        gd.BlendState = AdditiveBlend;
         gd.SamplerStates[0] = SamplerState.LinearClamp;
         ApplyUltQuadPass(
             ultQuad,

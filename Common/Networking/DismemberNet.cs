@@ -12,7 +12,7 @@ using WeepForTheDeparted.Common.Visuals.Dismember;
 
 namespace WeepForTheDeparted.Common.Networking;
 
-internal static class DismemberNet
+internal static partial class DismemberNet
 {
     private const int MaxMiniCutsPerTarget = 4;
     private const float DefaultMiniCutScale = 0.55f;
@@ -43,6 +43,7 @@ internal static class DismemberNet
             packet.Write(Cast);
             packet.Write(EventId);
             packet.Write(Birth);
+            packet.Write(Age);
             packet.Write(Target);
             packet.Write(Generation);
             packet.WriteVector(Point);
@@ -278,6 +279,7 @@ internal static class DismemberNet
             cast = reader.ReadUInt32(),
             id = reader.ReadUInt32(),
             birth = reader.ReadUInt32();
+        uint snapshotAge = reader.ReadUInt32();
         ushort slot = reader.ReadUInt16();
         uint generation = reader.ReadUInt32();
         Vector2 point = reader.ReadFiniteVector();
@@ -302,7 +304,7 @@ internal static class DismemberNet
         )
             return;
 
-        uint age = UltimateNet.EstimateAge(birth, caster);
+        uint age = cast == 0 ? snapshotAge : UltimateNet.EstimateAge(birth, caster);
         if (age < duration)
             cuts.Add(
                 new(

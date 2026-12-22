@@ -60,8 +60,10 @@ internal static partial class AcheronCharmsTab
             charm.Key,
             StringComparison.Ordinal
         );
-        string tag =
-            $"{AcheronCharmsCatalog.GetSlotName(charm.Slot).ToUpperInvariant()} INSCRIPTION";
+        string tag = Text(
+            "InspectorTag",
+            AcheronCharmsCatalog.GetSlotName(charm.Slot).ToUpperInvariant()
+        );
         Utils.DrawBorderStringFourWay(
             sb,
             font,
@@ -123,17 +125,17 @@ internal static partial class AcheronCharmsTab
     {
         if (!unlocked)
         {
-            statusLine = $"Locked — Defeat {NihilityProgression.GetCharmUnlockHint(key)}";
+            statusLine = Text("InspectorLocked", NihilityProgression.GetCharmUnlockHint(key));
             statusCol = new Color(220, 115, 130) * alpha;
         }
         else if (equipped)
         {
-            statusLine = "Active in Loadout · Click card to unequip";
+            statusLine = Text("InspectorEquipped");
             statusCol = NihilityLedgerTheme.LacquerGold * alpha;
         }
         else
         {
-            statusLine = "Unlocked · Click card to equip";
+            statusLine = Text("InspectorUnlocked");
             statusCol = new Color(135, 225, 165) * alpha;
         }
     }

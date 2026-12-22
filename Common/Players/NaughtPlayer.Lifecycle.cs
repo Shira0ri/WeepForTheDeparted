@@ -17,6 +17,7 @@ public partial class NaughtPlayer : ModPlayer
     private void ResetCommonTransientTimers()
     {
         ultLockedSlot = -1;
+        lastKnownNaughtItem = null;
         ResetUltVisualAndCameraState(immediateCamera: true);
         ClearPendingCycleVolley();
         LastCloneCycleFrame = -1;
@@ -150,7 +151,12 @@ public partial class NaughtPlayer : ModPlayer
             return;
         }
 
-        if (Main.netMode != NetmodeID.Server && HasRainleafPhasing && VoidPhasingCooldown <= 0)
+        if (
+            Main.netMode != NetmodeID.Server
+            && IsNaughtActive
+            && HasRainleafPhasing
+            && VoidPhasingCooldown <= 0
+        )
         {
             modifiers.ModifyHurtInfo += (ref Player.HurtInfo info) =>
             {
@@ -190,6 +196,7 @@ public partial class NaughtPlayer : ModPlayer
                 int after = Player.statLife - info.Damage;
                 if (
                     !IsInUltimate
+                    && IsNaughtActive
                     && HasRainleafPhasing
                     && VoidPhasingCooldown <= 0
                     && after <= GetRainleafThresholdHp()
@@ -223,7 +230,7 @@ public partial class NaughtPlayer : ModPlayer
             return false;
         }
 
-        if (HasRainleafPhasing && VoidPhasingCooldown <= 0)
+        if (IsNaughtActive && HasRainleafPhasing && VoidPhasingCooldown <= 0)
         {
             int thresholdHp = GetRainleafThresholdHp();
             if (Player.statLife < thresholdHp)

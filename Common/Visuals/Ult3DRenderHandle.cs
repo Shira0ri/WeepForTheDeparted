@@ -29,6 +29,16 @@ public static partial class Ult3DRenderHandle
     private static ChrysosVertex2D[] ribbonDrawBuffer = new ChrysosVertex2D[256];
     private static readonly List<VertexPositionColorTexture> rippleVertsScratch = new();
 
+    private static BlendState? additiveBlend;
+    private static BlendState AdditiveBlend =>
+        additiveBlend ??= new BlendState
+        {
+            ColorSourceBlend = Blend.One,
+            ColorDestinationBlend = Blend.One,
+            AlphaSourceBlend = Blend.One,
+            AlphaDestinationBlend = Blend.One,
+        };
+
     private static Texture2D? cachedUltBladeTex;
     private static Texture2D? cachedSheathTex;
     private static Texture2D? cachedHiltTex;
@@ -45,6 +55,10 @@ public static partial class Ult3DRenderHandle
     internal static void DisposeAllResources()
     {
         ResetSessionHealth();
+        BlendState? oldBlend = additiveBlend;
+        additiveBlend = null;
+        if (oldBlend is not null)
+            Main.QueueMainThreadAction(oldBlend.Dispose);
         cachedUltBladeTex = null;
         cachedSheathTex = null;
         cachedHiltTex = null;

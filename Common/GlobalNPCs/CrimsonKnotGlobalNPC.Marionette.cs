@@ -295,13 +295,14 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         return newlyCrossed;
     }
 
-    public static void TriggerMilestoneFeedback(Player player, NPC bossAnchor, int dreamGain)
+    public static void TriggerMilestoneFeedback(Player player, NPC? bossAnchor, int dreamGain)
     {
-        ArgumentNullException.ThrowIfNull(bossAnchor);
         if (player == null || !player.active)
             return;
         if (Main.netMode == NetmodeID.Server)
         {
+            if (bossAnchor == null)
+                return;
             WeepCueRouter.Emit(
                 player.GetModPlayer<NaughtPlayer>(),
                 WeepCueId.RedOniMilestone,

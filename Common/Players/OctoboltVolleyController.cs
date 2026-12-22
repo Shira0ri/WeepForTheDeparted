@@ -18,6 +18,7 @@ internal sealed partial class OctoboltVolleyController
     {
         public List<Vector2>? CloneAnchors;
         public List<int>? CloneSlots;
+        public Dictionary<int, (int Owner, int Identity)>? CloneIdentities;
         public List<byte>? ClonePoses;
         public List<sbyte>? CloneFacings;
         public List<CollectorLegPlan>? Legs;
@@ -33,7 +34,7 @@ internal sealed partial class OctoboltVolleyController
         public int BaseCutsRemaining;
         public int BonusCutsRemaining;
         public int Cooldown;
-        public int TargetWhoAmI;
+        public WeepNpcRef TargetRef;
         public Vector2 FallbackTargetCenter;
         public Vector2 RewardOrigin;
         public int BaseCutDamage;
@@ -153,6 +154,7 @@ internal sealed partial class OctoboltVolleyController
     {
         cycleVolley.CloneAnchors?.Clear();
         cycleVolley.CloneSlots?.Clear();
+        cycleVolley.CloneIdentities?.Clear();
         cycleVolley.ClonePoses?.Clear();
         cycleVolley.CloneFacings?.Clear();
         cycleVolley.Legs?.Clear();
@@ -168,7 +170,7 @@ internal sealed partial class OctoboltVolleyController
         cycleVolley.BaseCutsRemaining = 0;
         cycleVolley.BonusCutsRemaining = 0;
         cycleVolley.Cooldown = 0;
-        cycleVolley.TargetWhoAmI = -1;
+        cycleVolley.TargetRef = default;
         cycleVolley.FallbackTargetCenter = Vector2.Zero;
         cycleVolley.RewardOrigin = Vector2.Zero;
         cycleVolley.BaseCutDamage = 0;
@@ -412,25 +414,25 @@ internal sealed partial class OctoboltVolleyController
         if (!WeepNet.Authority || !cycleVolley.HasWork)
             return;
 
-        int remainingCuts = cycleVolley.BaseCutsRemaining + cycleVolley.BonusCutsRemaining;
-        if (remainingCuts > 0)
+        int totalFlushDmg = 0;
+        if (cycleVolley.Legs != null)
+            for (int i = cycleVolley.LegIndex; i < cycleVolley.Legs.Count; i++)
+                if (cycleVolley.Legs[i].DealsDamage)
+                    totalFlushDmg += cycleVolley.Legs[i].Damage;
+        if (totalFlushDmg > 0)
         {
             NPC? target = ResolveVolleyTarget();
             if (target != null)
             {
                 int hitDir = target.Center.X >= Player.MountedCenter.X ? 1 : -1;
-                int totalFlushDmg =
-                    cycleVolley.BaseCutsRemaining * cycleVolley.BaseCutDamage
-                    + cycleVolley.BonusCutsRemaining * cycleVolley.BonusCutDamage;
-                if (totalFlushDmg > 0)
-                    owner.StrikeNPC(
-                        target,
-                        totalFlushDmg,
-                        hitDir,
-                        crit: null,
-                        knockBack: 3.5f,
-                        isUltimate: false
-                    );
+                owner.StrikeNPC(
+                    target,
+                    totalFlushDmg,
+                    hitDir,
+                    crit: null,
+                    knockBack: 3.5f,
+                    isUltimate: false
+                );
             }
 
             cycleVolley.BaseCutsRemaining = 0;

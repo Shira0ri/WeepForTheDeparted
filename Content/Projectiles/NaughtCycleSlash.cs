@@ -169,24 +169,14 @@ public partial class NaughtCycleSlash : WeepProjectile
 
     private NPC? ResolveTarget()
     {
-        if (Main.netMode != NetmodeID.SinglePlayer)
-            return targetRef.Resolve();
-
-        if (TargetWhoAmI >= 0 && TargetWhoAmI < Main.maxNPCs)
-        {
-            NPC npc = Main.npc[TargetWhoAmI];
-            if (IsValidTarget(npc))
-                return npc;
-        }
-        return null;
-    }
-
-    private static bool IsValidTarget(NPC npc)
-    {
-        if (npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC || npc.life <= 0)
-            return false;
-
-        return npc.type == NPCID.TargetDummy || !npc.dontTakeDamage;
+        NPC? npc = targetRef.Resolve();
+        return
+            npc != null
+            && !npc.friendly
+            && !npc.isLikeATownNPC
+            && (npc.type == NPCID.TargetDummy || !npc.dontTakeDamage)
+            ? npc
+            : null;
     }
 
     public override void AI()

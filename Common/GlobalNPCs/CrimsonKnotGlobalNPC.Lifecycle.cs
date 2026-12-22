@@ -260,7 +260,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         NPC? singleTarget = NaughtPlayer.FindHighestHpEnemy(
             npc.Center,
             1800f,
-            ignoreMaxedKnots: true
+            ignoreMaxedKnots: true,
+            excludedAnchor: ResolveKnotAnchor(npc) ?? npc
         );
         if (singleTarget != null && singleTarget.whoAmI != npc.whoAmI)
         {

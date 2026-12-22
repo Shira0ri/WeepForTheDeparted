@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Players;
@@ -184,12 +185,20 @@ internal sealed partial class OctoboltVolleyController
         return flags;
     }
 
+    private bool IsOriginalClone(int slot) =>
+        cycleVolley.CloneIdentities != null
+        && cycleVolley.CloneIdentities.TryGetValue(slot, out var original)
+        && Main.projectile[slot].active
+        && Main.projectile[slot].owner == original.Owner
+        && Main.projectile[slot].identity == original.Identity
+        && CasterProjectile.Slot(Main.projectile[slot]) == Player.whoAmI;
+
     private void LaunchCloneSlotNow(int slot)
     {
         if (
             slot < 0
             || slot >= Main.maxProjectiles
-            || !Main.projectile[slot].active
+            || !IsOriginalClone(slot)
             || Main.projectile[slot].ModProjectile is not NaughtClone liveClone
         )
             return;
@@ -203,7 +212,7 @@ internal sealed partial class OctoboltVolleyController
         if (
             slot < 0
             || slot >= Main.maxProjectiles
-            || !Main.projectile[slot].active
+            || !IsOriginalClone(slot)
             || Main.projectile[slot].ModProjectile is not NaughtClone liveClone
         )
             return;
@@ -223,7 +232,7 @@ internal sealed partial class OctoboltVolleyController
             if (
                 slot >= 0
                 && slot < Main.maxProjectiles
-                && Main.projectile[slot].active
+                && IsOriginalClone(slot)
                 && Main.projectile[slot].ModProjectile is NaughtClone liveClone
                 && !liveClone.IsMarionetteIndefinite
                 && !liveClone.IsBeingCollected
@@ -266,12 +275,9 @@ internal sealed partial class OctoboltVolleyController
 
     private NPC? ResolveVolleyTarget()
     {
-        if (cycleVolley.TargetWhoAmI >= 0 && cycleVolley.TargetWhoAmI < Main.maxNPCs)
-        {
-            NPC candidate = Main.npc[cycleVolley.TargetWhoAmI];
-            if (NaughtPlayer.IsValidCycleSlashTarget(candidate))
-                return candidate;
-        }
+        NPC? candidate = cycleVolley.TargetRef.Resolve();
+        if (candidate != null && NaughtPlayer.IsValidCycleSlashTarget(candidate))
+            return candidate;
 
         Vector2 searchOrigin =
             cycleVolley.RewardOrigin != Vector2.Zero
@@ -279,7 +285,7 @@ internal sealed partial class OctoboltVolleyController
                 : Player.MountedCenter;
         NPC? found = owner.FindCycleSlashTarget(searchOrigin, cycleVolley.DashHitCounts)
             ?? owner.FindCycleSlashTarget(Player.MountedCenter, cycleVolley.DashHitCounts);
-        cycleVolley.TargetWhoAmI = found?.whoAmI ?? -1;
+        cycleVolley.TargetRef = WeepNpcRef.Of(found?.whoAmI ?? -1);
         return found;
     }
 }

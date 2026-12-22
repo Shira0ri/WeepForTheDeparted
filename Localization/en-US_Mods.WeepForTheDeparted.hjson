@@ -576,3 +576,20 @@ NihilityInscriptions: {
 			'''
 	}
 }
+
+InscriptionsUI: {
+    Tab: Inscriptions
+    Title: Nihility Inscriptions
+    SlotHeader: "{0} Inscriptions — {1}"
+    LockedHint: "Locked · {0}"
+    EquippedUnequip: "EQUIPPED · Click to Unequip"
+    Equipped: EQUIPPED
+    ClickEquip: Click to Equip
+    Unlocked: Unlocked
+    InspectorTag: "{0} INSCRIPTION"
+    InspectorLocked: "Locked — Defeat {0}"
+    InspectorEquipped: "Active in Loadout · Click card to unequip"
+    InspectorUnlocked: "Unlocked · Click card to equip"
+    EmptySocket: Empty Socket
+    SocketLocked: "{0} [Locked]"
+}

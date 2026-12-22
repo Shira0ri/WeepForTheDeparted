@@ -79,12 +79,12 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
     float silver = (category == 3.0 ? 1.0 : 0.0) * lower;
     float tilt_ang = (shade.g * 2.0 - 1.0) * 3.14159265;
     float red_catch = shade.b;
-    float specSweep = exp(-pow((tilt_ang + 0.25 - 0.3 * sin(uTime * 2.0)) / 0.34, 2.0));
+    float specSweep = exp(-(((tilt_ang + 0.25 - 0.3 * sin(uTime * 2.0)) / 0.34) * ((tilt_ang + 0.25 - 0.3 * sin(uTime * 2.0)) / 0.34)));
     float3 slab = reflected * lerp(0.48, 0.76, lower) + charcoal;
     slab += float3(0.93, 0.95, 0.98) * silver * (0.08 + 0.18 * specSweep * uTension);
-    float flash0 = exp(-0.5 * pow((uTime - 12.73) / 0.14, 2.0));
-    float flash1 = exp(-0.5 * pow((uTime - 12.83) / 0.10, 2.0));
-    float flash2 = exp(-0.5 * pow((uTime - 13.16) / 0.15, 2.0));
+    float flash0 = exp(-0.5 * (((uTime - 12.73) / 0.14) * ((uTime - 12.73) / 0.14)));
+    float flash1 = exp(-0.5 * (((uTime - 12.83) / 0.10) * ((uTime - 12.83) / 0.10)));
+    float flash2 = exp(-0.5 * (((uTime - 13.16) / 0.15) * ((uTime - 13.16) / 0.15)));
     float flash = (category == 4.0 ? 0.32 * flash0 : 0.0) + (category == 5.0 ? 0.42 * flash1 : 0.0) + (category == 6.0 ? 0.49 * flash2 : 0.0);
     slab += float3(1.0, 0.95, 0.97) * flash + float3(1.0, 0.04, 0.06) * red_catch * plate * 0.22;
     float slabProtect = 1.0 - 0.75 * smoothstep(0.78, 1.12, luma);

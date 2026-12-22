@@ -3,6 +3,7 @@ using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Buffs;
 using WeepForTheDeparted.Content.Projectiles;
 
@@ -73,7 +74,9 @@ public class AcheronLightConePlayer : ModPlayer
             target,
             hit,
             damageDone,
-            bypassProximity: ShouldBypassProximityForProjectile(proj)
+            bypassProximity: ShouldBypassProximityForProjectile(proj),
+            authoritative: WeepNet.Authority
+                && proj?.ModProjectile is NaughtHeldSwing { IsExecutingSureHit: true }
         );
     }
 
@@ -117,12 +120,13 @@ public class AcheronLightConePlayer : ModPlayer
         NPC target,
         NPC.HitInfo hit,
         int damageDone,
-        bool bypassProximity
+        bool bypassProximity,
+        bool authoritative = false
     )
     {
         ArgumentNullException.ThrowIfNull(target);
         if (
-            Player.whoAmI != Main.myPlayer
+            (!authoritative && Player.whoAmI != Main.myPlayer)
             || !Equipped
             || TrueDamageHelper.IsDealingTrueDamage
             || !hit.Crit
@@ -149,6 +153,20 @@ public class AcheronLightConePlayer : ModPlayer
             WeepLightConeTuning.FizzleDurationTicks
         );
     }
+
+    internal void ApplyAuthoritativeNaughtFizzle(
+        NPC target,
+        NPC.HitInfo hit,
+        int damageDone,
+        Projectile? source
+    ) =>
+        TryApplyMirageFizzle(
+            target,
+            hit,
+            damageDone,
+            bypassProximity: source == null || ShouldBypassProximityForProjectile(source),
+            authoritative: true
+        );
 
     internal static bool ShouldBypassProjectileProximity(
         bool isSureHit,

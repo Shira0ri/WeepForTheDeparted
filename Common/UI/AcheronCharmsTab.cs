@@ -7,6 +7,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
+using Terraria.Localization;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 
@@ -14,6 +15,9 @@ namespace WeepForTheDeparted.Common.UI;
 
 internal static partial class AcheronCharmsTab
 {
+    private static string Text(string key, params object[] args) =>
+        Language.GetTextValue("Mods.WeepForTheDeparted.InscriptionsUI." + key, args);
+
     private const int SocketBarHeight = 68;
     private const int SectionGap = 12;
     private const int CardHeight = 96;
@@ -33,9 +37,9 @@ internal static partial class AcheronCharmsTab
         return new ChrysosLedgerCustomTab
         {
             Id = "inscriptions",
-            Label = "Inscriptions",
+            Label = Text("Tab"),
             IconGlyph = "V",
-            ScreenTitle = "Nihility Inscriptions",
+            ScreenTitle = Text("Title"),
             Draw = Draw,
             HandleClick = HandleClick,
             HandleScroll = HandleScroll,

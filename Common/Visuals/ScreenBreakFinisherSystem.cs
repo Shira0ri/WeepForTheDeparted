@@ -368,11 +368,11 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         Array.Clear(Shards);
     }
 
-    public override void ClearWorld() => ClearAll();
+    public override void ClearWorld() => ResetResources();
 
     public override void OnWorldLoad() => ClearAll();
 
-    public override void OnWorldUnload() => ClearAll();
+    public override void OnWorldUnload() => ResetResources();
 
     public override void Load()
     {

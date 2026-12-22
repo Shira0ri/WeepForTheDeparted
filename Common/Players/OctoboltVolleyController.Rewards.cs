@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
 using WeepForTheDeparted.Common.GlobalNPCs;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Players;
@@ -66,7 +67,7 @@ internal sealed partial class OctoboltVolleyController
         cycleVolley.PendingAbsorbSlot = -1;
         cycleVolley.PendingAbsorbTimer = 0;
         // Defer target lock until startDelay expires so final-dash hits are included.
-        cycleVolley.TargetWhoAmI = startDelay > 0 ? -1 : (target?.whoAmI ?? -1);
+        cycleVolley.TargetRef = WeepNpcRef.Of(startDelay > 0 ? -1 : (target?.whoAmI ?? -1));
         cycleVolley.FallbackTargetCenter = target?.Center ?? rewardOrigin;
         cycleVolley.RewardOrigin = rewardOrigin;
         cycleVolley.BaseCutDamage = Math.Max(1, owner.GetNaughtDashDamage(baseCutMult));
@@ -106,11 +107,7 @@ internal sealed partial class OctoboltVolleyController
         {
             int knotStacks = 1 + (owner.HasNamelessDecoy ? 1 : 0);
             CrimsonKnotGlobalNpc.AddKnot(knotTarget, knotStacks, knotTarget.Center, owner);
-            CrimsonKnotTransferBeam.SpawnBeam(
-                Player.GetSource_FromThis(),
-                origin,
-                knotTarget.whoAmI
-            );
+            WeepCueRouter.EmitTransferBeam(owner, origin, knotTarget);
         }
 
         SoundEngine.PlaySound(SoundID.Item29 with { Volume = 0.65f, Pitch = 0.35f }, origin);

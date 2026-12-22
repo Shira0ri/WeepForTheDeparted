@@ -141,7 +141,8 @@ public partial class NaughtPlayer : ModPlayer
         }
 
         if (
-            HasRainleafPhasing
+            IsNaughtActive
+            && HasRainleafPhasing
             && VoidPhasingCooldown <= 0
             && VoidPhasingTimer <= 0
             && !IsInUltimate

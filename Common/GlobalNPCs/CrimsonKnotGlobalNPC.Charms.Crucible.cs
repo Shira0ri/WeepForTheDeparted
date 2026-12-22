@@ -79,10 +79,11 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         float accumulatedDot = anchorData.CrucibleAccumulatedDot;
         bool wasExposed = hasDebuff || anchorData.CrucibleExposedThisCycle;
         int otherDebuffs = NaughtPlayer.CountUniqueDebuffsAcrossTarget(anchor, crucibleDebuffType);
-        ClearCrucibleOnAnchorAndSegments(anchor, crucibleDebuffType);
-
         if (!wasExposed && accumulatedDot <= 0f)
+        {
+            ClearCrucibleOnAnchorAndSegments(anchor, crucibleDebuffType);
             return;
+        }
 
         int finalBurst = ComputeCrucibleBurstDamage(
             anchor,
@@ -93,12 +94,16 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             floorPerDebuff
         );
         if (finalBurst <= 0)
+        {
+            ClearCrucibleOnAnchorAndSegments(anchor, crucibleDebuffType);
             return;
+        }
 
         NPC? hitTarget = FindBestDamageableSegment(anchor, Main.screenPosition);
         if (hitTarget == null)
             return;
 
+        ClearCrucibleOnAnchorAndSegments(anchor, crucibleDebuffType);
         int dealt = StrikeCrucibleDetonation(naughtPlayer, hitTarget, finalBurst);
         if (dealt > 0 && !Main.dedServ)
             SpawnCrucibleDetonationFx(hitTarget.Center, finalBurst, maxCap, ref playedAudio);

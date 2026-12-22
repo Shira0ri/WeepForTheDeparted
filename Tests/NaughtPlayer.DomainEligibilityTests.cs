@@ -37,8 +37,11 @@ public partial class NaughtPlayer
         )
             throw new InvalidOperationException("Strike eligibility escaped its source.");
         player.strikeDomainSource = null;
+        if (player.GetAttackDomainEligibility(null) != DomainEligibilityParams.Full)
+            throw new InvalidOperationException("Null-source strike lost scoped eligibility.");
+        player.isInsideStrikeNPC = false;
         if (player.GetAttackDomainEligibility(null) != DomainEligibilityParams.None)
-            throw new InvalidOperationException("Null item source inherited scoped eligibility.");
+            throw new InvalidOperationException("Eligibility escaped its strike context.");
         VerifyDescendantPayload();
         player.QueueThunderCoreBarrage(-1, Vector2.One, DomainEligibilityParams.Partial);
         if (player.thunderDomainEligibility != DomainEligibilityParams.Partial)

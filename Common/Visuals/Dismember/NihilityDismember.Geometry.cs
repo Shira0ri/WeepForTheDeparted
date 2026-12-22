@@ -125,8 +125,10 @@ public partial class NihilityDismember
         for (int i = 0; i < actor.Shards.Count; i++)
         {
             SeverShard shard = actor.Shards[i];
-            if (nextShardsScratch.Count >= MaxShardCount)
+            if (nextShardsScratch.Count + actor.Shards.Count - i >= MaxShardCount)
             {
+                shard.PlaneSigns.Add(0);
+                shard.AngularRates.Add(0f);
                 nextShardsScratch.Add(shard);
                 continue;
             }
