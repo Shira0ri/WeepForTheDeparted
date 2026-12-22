@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Utilities;
@@ -124,6 +124,8 @@ public static partial class HeadlessTests
     private static void VerifyReset(Action reset)
     {
         NihilityDismember.Actors.Add(new SeveredActor { Slot = 1, CastId = 2 });
+        // Reset releases target owners by key, so no GPU resource is needed here.
+        NihilityDismember.Targets.Add((1, 2), null!);
         NihilityDismember.ReassembleFactor = 0.75f;
         reset();
         if (

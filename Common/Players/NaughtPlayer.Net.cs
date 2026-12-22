@@ -194,9 +194,9 @@ public partial class NaughtPlayer
             return;
 
         lastLoadoutTick = WeepNet.Tick;
-        acceptedLoadout = sequence;
         if (!IsInUltimate)
         {
+            acceptedLoadout = sequence;
             static byte Unlocked(int slot, byte index) =>
                 index == 0 || NihilityProgression.IsCharmUnlocked(CharmOrder[slot][index])
                     ? index

@@ -214,40 +214,44 @@ public partial class NihilityDomainSystem : ModSystem
                 null,
                 Main.GameViewMatrix.TransformationMatrix
             );
-
-            var screenRect = new Rectangle(
-                (int)Main.screenPosition.X - 100,
-                (int)Main.screenPosition.Y - 100,
-                Main.screenWidth + 200,
-                Main.screenHeight + 200
-            );
-
-            for (int i = 0; i < Main.maxNPCs; i++)
+            try
             {
-                NPC npc = Main.npc[i];
-                if (
-                    npc.active
-                    && !npc.friendly
-                    && !npc.isLikeATownNPC
-                    && npc.Hitbox.Intersects(screenRect)
-                    && (
-                        Main.netMode == NetmodeID.SinglePlayer
-                        || DomainNet.IsNearby(npc.Center, DomainRevealOrigin)
-                    )
-                )
+                var screenRect = new Rectangle(
+                    (int)Main.screenPosition.X - 100,
+                    (int)Main.screenPosition.Y - 100,
+                    Main.screenWidth + 200,
+                    Main.screenHeight + 200
+                );
+
+                for (int i = 0; i < Main.maxNPCs; i++)
                 {
-                    // Do not redraw whole intact NPC over active dismemberment slices!
-                    if (NihilityDismemberNpc.CanTakeOverDraw(npc))
-                        continue;
+                    NPC npc = Main.npc[i];
+                    if (
+                        npc.active
+                        && !npc.friendly
+                        && !npc.isLikeATownNPC
+                        && npc.Hitbox.Intersects(screenRect)
+                        && (
+                            Main.netMode == NetmodeID.SinglePlayer
+                            || DomainNet.IsNearby(npc.Center, DomainRevealOrigin)
+                        )
+                    )
+                    {
+                        // Do not redraw whole intact NPC over active dismemberment slices!
+                        if (NihilityDismemberNpc.CanTakeOverDraw(npc))
+                            continue;
 
-                    if (IsPartialDomain && !IsPositionInsideDomain(npc.Center))
-                        continue;
+                        if (IsPartialDomain && !IsPositionInsideDomain(npc.Center))
+                            continue;
 
-                    Main.instance.DrawNPCDirect(sb, npc, false, Main.screenPosition);
+                        Main.instance.DrawNPCDirect(sb, npc, false, Main.screenPosition);
+                    }
                 }
             }
-
-            sb.End();
+            finally
+            {
+                sb.End();
+            }
         }
     }
 

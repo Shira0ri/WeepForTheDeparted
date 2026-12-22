@@ -38,6 +38,12 @@ internal static partial class DismemberNet
         internal void Send(int toWho)
         {
             using ModPacket packet = WeepNet.Packet(WeepPacketType.DismemberCut);
+            WritePayload(packet);
+            packet.Send(toWho);
+        }
+
+        internal void WritePayload(BinaryWriter packet)
+        {
             packet.Write(Caster);
             packet.Write(Session);
             packet.Write(Cast);
@@ -51,7 +57,6 @@ internal static partial class DismemberNet
             packet.Write(Duration);
             packet.Write(Hold);
             packet.Write(Scale);
-            packet.Send(toWho);
         }
     }
 
@@ -304,6 +309,9 @@ internal static partial class DismemberNet
         )
             return;
 
+        // Tick is each process's GameUpdateCount, not a synchronized clock. Mini-cuts
+        // have no matching ultimate state from which to estimate transit time; retain
+        // the sender's snapshot age rather than subtract unrelated clock values.
         uint age = cast == 0 ? snapshotAge : UltimateNet.EstimateAge(birth, caster);
         if (age < duration)
             cuts.Add(

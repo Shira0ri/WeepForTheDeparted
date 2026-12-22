@@ -34,26 +34,28 @@ internal static partial class DismemberNet
         VerifySnapshotAge(0, duration);
         VerifySnapshotAge(duration - 1, duration);
         VerifySnapshotAge(duration, duration);
+        VerifySnapshotAge(uint.MaxValue, duration);
     }
 
     private static void VerifySnapshotAge(uint age, ushort duration)
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
-        writer.Write((byte)0);
-        writer.Write(1u);
-        writer.Write(0u);
-        writer.Write(1u);
-        writer.Write(123456789u);
-        writer.Write(age);
-        writer.Write((ushort)0);
-        writer.Write(1u);
-        writer.Write(0f);
-        writer.Write(0f);
-        writer.Write(0f);
-        writer.Write(duration);
-        writer.Write((ushort)0);
-        writer.Write(1f);
+        Cut sent = new(
+            0,
+            17,
+            0,
+            23,
+            unchecked(WeepNet.Tick - age),
+            3,
+            29,
+            new Vector2(1.25f, -2.5f),
+            0.75f,
+            duration,
+            2,
+            1.5f
+        );
+        sent.WritePayload(writer);
         writer.Flush();
         stream.Position = 0;
         using var reader = new BinaryReader(stream);
@@ -61,7 +63,7 @@ internal static partial class DismemberNet
         try
         {
             Receive(reader);
-            if (cuts.Count != (age < duration ? 1 : 0) || (cuts.Count > 0 && cuts[0].Age != age))
+            if (cuts.Count != (age < duration ? 1 : 0) || (cuts.Count > 0 && cuts[0] != sent))
                 throw new InvalidOperationException("Mini-cut snapshot age was not preserved.");
         }
         finally
