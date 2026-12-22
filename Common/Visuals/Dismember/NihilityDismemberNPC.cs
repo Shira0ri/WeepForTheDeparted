@@ -47,16 +47,22 @@ public sealed class NihilityDismemberNpc : GlobalNPC
             return false;
 
         spriteBatch.End();
-        RenderShards(actor, rt, fx);
-        spriteBatch.Begin(
-            SpriteSortMode.Deferred,
-            BlendState.AlphaBlend,
-            Main.DefaultSamplerState,
-            DepthStencilState.None,
-            Main.Rasterizer,
-            null,
-            Main.GameViewMatrix.TransformationMatrix
-        );
+        try
+        {
+            RenderShards(actor, rt, fx);
+        }
+        finally
+        {
+            spriteBatch.Begin(
+                SpriteSortMode.Deferred,
+                BlendState.AlphaBlend,
+                Main.DefaultSamplerState,
+                DepthStencilState.None,
+                Main.Rasterizer,
+                null,
+                Main.GameViewMatrix.TransformationMatrix
+            );
+        }
         return true;
     }
 
@@ -99,34 +105,43 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         gd.BlendState = BlendState.AlphaBlend;
         gd.RasterizerState = RasterizerState.CullNone;
         gd.DepthStencilState = DepthStencilState.None;
-
-        BuildShardTriangles(actor);
-
-        int batchSize = SyncBatchBuffers(fx);
-        int vertCount = shardVerts.Count;
-        if (vertCount >= 3 && actor.Planes.Count > 0 && batchSize > 0)
+        try
         {
-            if (drawVertBuffer.Length < vertCount)
-                drawVertBuffer = new VertexPositionColorTexture[vertCount];
-            shardVerts.CopyTo(drawVertBuffer);
+            BuildShardTriangles(actor);
 
-            BindSharedUniforms(actor, rt, fx);
-            int primCount = vertCount / 3;
-
-            for (int offset = 0; offset < actor.Planes.Count; offset += batchSize)
+            int batchSize = SyncBatchBuffers(fx);
+            int vertCount = shardVerts.Count;
+            if (vertCount >= 3 && actor.Planes.Count > 0 && batchSize > 0)
             {
-                BindPlaneBatch(actor, fx, offset, batchSize);
-                foreach (EffectPass pass in fx.CurrentTechnique.Passes)
+                if (drawVertBuffer.Length < vertCount)
+                    drawVertBuffer = new VertexPositionColorTexture[vertCount];
+                shardVerts.CopyTo(drawVertBuffer);
+
+                BindSharedUniforms(actor, rt, fx);
+                int primCount = vertCount / 3;
+
+                for (int offset = 0; offset < actor.Planes.Count; offset += batchSize)
                 {
-                    pass.Apply();
-                    gd.DrawUserPrimitives(PrimitiveType.TriangleList, drawVertBuffer, 0, primCount);
+                    BindPlaneBatch(actor, fx, offset, batchSize);
+                    foreach (EffectPass pass in fx.CurrentTechnique.Passes)
+                    {
+                        pass.Apply();
+                        gd.DrawUserPrimitives(
+                            PrimitiveType.TriangleList,
+                            drawVertBuffer,
+                            0,
+                            primCount
+                        );
+                    }
                 }
             }
         }
-
-        gd.BlendState = prevBlend;
-        gd.RasterizerState = prevRaster;
-        gd.DepthStencilState = prevDepth;
+        finally
+        {
+            gd.BlendState = prevBlend;
+            gd.RasterizerState = prevRaster;
+            gd.DepthStencilState = prevDepth;
+        }
     }
 
     private static int SyncBatchBuffers(Effect fx)

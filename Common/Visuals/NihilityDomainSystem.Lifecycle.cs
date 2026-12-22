@@ -183,6 +183,8 @@ public partial class NihilityDomainSystem : ModSystem
 
             GraphicsDevice device = target.GraphicsDevice;
             RenderTargetBinding[] previousTargets = device.GetRenderTargets();
+            Viewport previousViewport = device.Viewport;
+            Rectangle previousScissor = device.ScissorRectangle;
             try
             {
                 if (previousTargets.Length != 1 || previousTargets[0].RenderTarget != target)
@@ -192,6 +194,8 @@ public partial class NihilityDomainSystem : ModSystem
             finally
             {
                 ChrysosRenderState.RestoreRenderTargetsIfChanged(device, previousTargets);
+                device.Viewport = previousViewport;
+                device.ScissorRectangle = previousScissor;
             }
         }
 
