@@ -227,6 +227,8 @@ public partial class NaughtHeldSwing
     {
         int hitDir = npc.Center.X >= owner.MountedCenter.X ? 1 : -1;
         NPC.HitModifiers modifiers = npc.GetIncomingStrikeModifiers(Projectile.DamageType, hitDir);
+        modifiers.ArmorPenetration +=
+            owner.GetTotalArmorPenetration(Projectile.DamageType) + Projectile.ArmorPenetration;
         IsExecutingSureHit = true;
         try
         {
@@ -247,6 +249,8 @@ public partial class NaughtHeldSwing
             );
 
             Projectile.localNPCImmunity[npc.whoAmI] = Projectile.localNPCHitCooldown;
+            if (Main.netMode == NetmodeID.Server)
+                npc.PlayerInteraction(owner.whoAmI);
             int damageDone = npc.StrikeNPC(hit);
 
             NPCLoader.OnHitByProjectile(npc, Projectile, hit, damageDone);
