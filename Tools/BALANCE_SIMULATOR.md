@@ -2,6 +2,8 @@
 
 Run from the repository root. The tool compares current table DPS against ClassSetupData target curves; it does not retune production values.
 
+By default, CSVs are read from `g:\GitRepos\ClassSetupData` and the solver from the sibling `ChrysosLib` checkout. Set `WEEP_CLASS_SETUP_DATA` and `CHRYSOSLIB_DIR` to relocate them, or pass `--data-dir PATH` and `--chrysoslib-dir PATH`; CLI flags take precedence over environment variables. The data directory must contain `target_dps_curve.csv` and `stage_player_stats.csv`; the ChrysosLib directory must contain `tools/solve_heir_balance.py`.
+
 ```powershell
 python Tools/simulate_naught_balance.py
 python Tools/simulate_naught_balance.py --mode validate --strict

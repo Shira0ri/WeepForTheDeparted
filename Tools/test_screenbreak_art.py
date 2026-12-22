@@ -2,6 +2,7 @@ import hashlib
 import struct
 import tempfile
 import unittest
+import warnings
 import zlib
 from pathlib import Path
 
@@ -44,6 +45,23 @@ class ScreenBreakArtTests(unittest.TestCase):
 
     def image_data(self, name):
         return self.packed[name]
+
+    def test_default_snap1_prebake_has_only_finite_channels_and_no_runtime_warnings(self):
+        from screenbreak_v70.snap1_spokes import prebake_snap1_spokes
+
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter('always', RuntimeWarning)
+            snap = prebake_snap1_spokes()
+        self.assertFalse([warning for warning in caught if issubclass(warning.category, RuntimeWarning)])
+        for name, channel in snap.items():
+            if isinstance(channel, np.ndarray):
+                with self.subTest(channel=name):
+                    self.assertTrue(np.all(np.isfinite(channel)))
+
+    def test_quantization_rejects_nonfinite_channels(self):
+        for value in (np.nan, np.inf, -np.inf):
+            with self.subTest(value=value), self.assertRaisesRegex(ValueError, 'nonfinite'):
+                art._rgba8_bytes((np.array([[value]]),))
 
     def test_all_packed_texture_shapes_and_ranges(self):
         for name in TEXTURES:

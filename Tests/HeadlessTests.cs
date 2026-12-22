@@ -30,6 +30,10 @@ public static partial class HeadlessTests
             nameof(NihilityDismemberRender.RunCaptureAdmissionTests),
             NihilityDismemberRender.RunCaptureAdmissionTests
         );
+        Run(
+            nameof(DomainWaterWakeSystem.RunWakeLifecycleTests),
+            DomainWaterWakeSystem.RunWakeLifecycleTests
+        );
         Run(nameof(DomainStarSystem.RunAuthoredStarTests), DomainStarSystem.RunAuthoredStarTests);
         Run(nameof(DomainStarSystem.RunStarLensingTests), DomainStarSystem.RunStarLensingTests);
         Run(nameof(NaughtReflectionTests.Run), NaughtReflectionTests.Run);

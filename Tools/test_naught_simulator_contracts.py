@@ -3,6 +3,10 @@
 import copy
 import io
 import json
+import os
+import shutil
+import subprocess
+import tempfile
 import sys
 import unittest
 from pathlib import Path
@@ -138,6 +142,47 @@ class SimulatorContractTests(unittest.TestCase):
                 with self.assertRaises(SystemExit) as ignored_output:
                     simulator.main()
                 self.assertEqual(ignored_output.exception.code, 2)
+
+
+class SimulatorPathTests(unittest.TestCase):
+    def test_relocated_data_and_solver_with_env_and_cli_precedence(self):
+        tools = Path(__file__).resolve().parent
+        solver = tools.parent.parent / 'ChrysosLib' / 'tools' / 'solve_heir_balance.py'
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            data = root / 'relocated data'
+            data.mkdir()
+            (data / 'target_dps_curve.csv').write_text('era,stage\nvanilla,test\n', encoding='utf-8')
+            (data / 'stage_player_stats.csv').write_text(
+                'era,stage,cls,dmg_pct,dmg_true_melee,crit_pct,crit_dmg_pct,speed_m,armor_pen\n'
+                'vanilla,test,M,1,2,3,4,5,6\n', encoding='utf-8')
+            shared = root / 'relocated library'
+            (shared / 'tools').mkdir(parents=True)
+            shutil.copyfile(solver, shared / 'tools' / 'solve_heir_balance.py')
+            env = os.environ.copy()
+            env.update(WEEP_CLASS_SETUP_DATA=str(data), CHRYSOSLIB_DIR=str(shared), PYTHONPATH=str(tools))
+            check = (
+                'import simulate_naught_balance as s; '
+                'a=s.configure_parser().parse_args(); s.configure_paths(a); '
+                'c,t=s.shb.load_inputs(); '
+                'assert c[0]["stage"] == "test"; '
+                'assert ("vanilla", "test", "M") in t; '
+                'assert s.CURVE_CSV == s.shb.CURVE_CSV'
+            )
+            result = subprocess.run([sys.executable, '-c', check], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            env.update(WEEP_CLASS_SETUP_DATA=str(root / 'missing-data'), CHRYSOSLIB_DIR=str(root / 'missing-lib'))
+            result = subprocess.run([sys.executable, '-c', check, '--data-dir', str(data),
+                                     '--chrysoslib-dir', str(shared)], env=env, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            missing = subprocess.run([sys.executable, str(tools / 'simulate_naught_balance.py')],
+                                     env=env, capture_output=True, text=True)
+            self.assertEqual(missing.returncode, 2)
+            self.assertIn('--data-dir', missing.stderr)
+            missing_lib = subprocess.run([sys.executable, str(tools / 'simulate_naught_balance.py'),
+                                          '--data-dir', str(data)], env=env, capture_output=True, text=True)
+            self.assertEqual(missing_lib.returncode, 2)
+            self.assertIn('--chrysoslib-dir', missing_lib.stderr)
 
 
 if __name__ == "__main__":

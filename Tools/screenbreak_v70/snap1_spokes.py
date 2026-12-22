@@ -112,7 +112,7 @@ def _rasterize_crack_tier(pts, root_hw, rim_w, intensity, lit_side, tier, body, 
         abs_v = np.abs(v)
 
         # Aggressive tip taper: razor points that vanish completely at tips.
-        taper = np.clip((1.0 - s) ** (1.15 if tier == 1 else 1.45), 0.0, 1.0)
+        taper = np.clip(np.maximum(1.0 - s, 0.0) ** (1.15 if tier == 1 else 1.45), 0.0, 1.0)
         hw = root_hw * (0.18 + 0.82 * taper) * (1.0 - cfg.smoothstep(0.92, 1.0, s))
         cut = cfg.smoothstep(hw + 0.45, np.maximum(0.05, hw - 0.35), abs_v) * valid * cfg.smoothstep(1.0, 0.90, s)
 

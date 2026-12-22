@@ -66,24 +66,40 @@ public static partial class Ult3DRenderHandle
         float progress
     )
     {
-        float sweep = Ult3DProjection.EaseOutCubic(MathHelper.Clamp(seam.Age / 3f, 0f, 1f));
-        float flash = MathHelper.Clamp(1f - seam.Age / 5f, 0f, 1f);
+        float sweep = Ult3DProjection.EaseOutCubic(
+            MathHelper.Clamp(seam.Age / UltRenderTuning.SeamSweepFrames, 0f, 1f)
+        );
+        float flash = MathHelper.Clamp(1f - seam.Age / UltRenderTuning.SeamFlashFrames, 0f, 1f);
         float erode = seam.PersistUntilSnap
-            ? MathHelper.Clamp((progress - 0.55f) * 0.45f, 0f, 0.25f)
-            : Math.Max(0f, (progress - 0.35f) * 1.45f);
+            ? MathHelper.Clamp(
+                (progress - UltRenderTuning.PersistentErodeStart)
+                    * UltRenderTuning.PersistentErodeRate,
+                0f,
+                UltRenderTuning.PersistentErodeMax
+            )
+            : Math.Max(
+                0f,
+                (progress - UltRenderTuning.SeamErodeStart) * UltRenderTuning.SeamErodeRate
+            );
         float opacity = seam.PersistUntilSnap
-            ? MathHelper.Lerp(1.0f, 0.62f, MathHelper.Clamp(seam.Age / 28f, 0f, 1f))
+            ? MathHelper.Lerp(
+                1.0f,
+                UltRenderTuning.PersistentOpacity,
+                MathHelper.Clamp(seam.Age / UltRenderTuning.PersistentOpacityFrames, 0f, 1f)
+            )
             : (1f - progress * progress);
 
         Vector2 dir = seam.Angle.ToRotationVector2();
         Vector2 perp = new(-dir.Y, dir.X);
         float widthScale = seam.PersistUntilSnap
             ? MathHelper.Lerp(
-                1.15f,
-                0.38f,
-                Ult3DProjection.EaseOutCubic(MathHelper.Clamp(seam.Age / 22f, 0f, 1f))
+                UltRenderTuning.PersistentWidthStart,
+                UltRenderTuning.PersistentWidthEnd,
+                Ult3DProjection.EaseOutCubic(
+                    MathHelper.Clamp(seam.Age / UltRenderTuning.PersistentWidthFrames, 0f, 1f)
+                )
             )
-            : MathHelper.Lerp(1.0f, 0.28f, progress);
+            : MathHelper.Lerp(1.0f, UltRenderTuning.SeamWidthEnd, progress);
 
         Vector2 start = seam.WorldCenter - dir * seam.HalfLength;
         Vector2 end = seam.WorldCenter + dir * seam.HalfLength;
@@ -91,6 +107,17 @@ public static partial class Ult3DRenderHandle
 
         ApplySeamShaderParams(fx, seam, progress, sweep, flash, erode, opacity);
 
+        PopulateSeamQuad(start, end, halfPerp);
+
+        foreach (EffectPass pass in fx.CurrentTechnique.Passes)
+        {
+            pass.Apply();
+            gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, seamQuadScratch, 0, 2);
+        }
+    }
+
+    private static void PopulateSeamQuad(Vector2 start, Vector2 end, Vector2 halfPerp)
+    {
         seamQuadScratch[0] = new ChrysosVertex2D(
             start - halfPerp,
             Color.White,
@@ -111,12 +138,6 @@ public static partial class Ult3DRenderHandle
             Color.White,
             new Vector3(1f, 1f, 1f)
         );
-
-        foreach (EffectPass pass in fx.CurrentTechnique.Passes)
-        {
-            pass.Apply();
-            gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, seamQuadScratch, 0, 2);
-        }
     }
 
     private static void ApplySeamShaderParams(
@@ -135,20 +156,30 @@ public static partial class Ult3DRenderHandle
         fx.Parameters["uTailErode"]?.SetValue(0f);
         fx.Parameters["uFlash"]?.SetValue(flash);
         fx.Parameters["uFlowPhase"]?.SetValue(0f);
-        fx.Parameters["uColorShift"]?.SetValue(seam.PersistUntilSnap ? 0.12f : 0.25f * progress);
+        fx.Parameters["uColorShift"]
+            ?.SetValue(
+                seam.PersistUntilSnap
+                    ? UltRenderTuning.PersistentColorShift
+                    : UltRenderTuning.SeamColorShift * progress
+            );
         fx.Parameters["uOpacity"]?.SetValue(opacity);
         fx.Parameters["uSeed"]?.SetValue(seam.Seed);
-        fx.Parameters["uThick"]?.SetValue(seam.PersistUntilSnap ? 0.56f : 0.46f);
-        fx.Parameters["uFrontGlow"]?.SetValue(1.1f);
-        fx.Parameters["uRazorTailWiden"]?.SetValue(0.35f);
-        Vector3 seamHot = new(1.25f, 1.15f, 1.18f);
+        fx.Parameters["uThick"]
+            ?.SetValue(
+                seam.PersistUntilSnap
+                    ? UltRenderTuning.PersistentThickness
+                    : UltRenderTuning.SeamThickness
+            );
+        fx.Parameters["uFrontGlow"]?.SetValue(UltRenderTuning.SeamFrontGlow);
+        fx.Parameters["uRazorTailWiden"]?.SetValue(UltRenderTuning.SeamTailWiden);
+        Vector3 seamHot = UltRenderTuning.SeamHot;
         fx.Parameters["uColHot"]?.SetValue(seamHot);
         fx.Parameters["uColBright"]
-            ?.SetValue(new Vector3(1.05f, 0.14f, 0.26f) * NihilityDomainSystem.FallbackRed);
+            ?.SetValue(UltRenderTuning.SeamBright * NihilityDomainSystem.FallbackRed);
         fx.Parameters["uColDeep"]
-            ?.SetValue(new Vector3(0.70f, 0.03f, 0.14f) * NihilityDomainSystem.FallbackRed);
+            ?.SetValue(UltRenderTuning.SeamDeep * NihilityDomainSystem.FallbackRed);
         fx.Parameters["uColDark"]
-            ?.SetValue(new Vector3(0.18f, 0.01f, 0.04f) * NihilityDomainSystem.FallbackRed);
+            ?.SetValue(UltRenderTuning.SeamDark * NihilityDomainSystem.FallbackRed);
         fx.Parameters["uColGlint"]?.SetValue(seamHot);
     }
 
@@ -172,23 +203,28 @@ public static partial class Ult3DRenderHandle
             WeepRenderScope.WorldTransform
         );
 
-        for (int i = 0; i < ult.ActiveGleams.Count; i++)
+        try
         {
-            UltGleamFlash3D g = ult.ActiveGleams[i];
-            if (g.Alpha <= 0.002f)
-                continue;
+            for (int i = 0; i < ult.ActiveGleams.Count; i++)
+            {
+                UltGleamFlash3D g = ult.ActiveGleams[i];
+                if (g.Alpha <= 0.002f)
+                    continue;
 
-            Vector2 screenPos = g.WorldPos - Main.screenPosition;
-            float a = g.Alpha;
-            float sc = g.Scale;
+                Vector2 screenPos = g.WorldPos - Main.screenPosition;
+                float a = g.Alpha;
+                float sc = g.Scale;
 
-            if (glowTex != null)
-                DrawGleamGlow(sb, glowTex, screenPos, a, sc);
-            if (flareTex != null)
-                DrawGleamFlare(sb, flareTex, screenPos, a, sc, g.AxisAngle);
+                if (glowTex != null)
+                    DrawGleamGlow(sb, glowTex, screenPos, a, sc);
+                if (flareTex != null)
+                    DrawGleamFlare(sb, flareTex, screenPos, a, sc, g.AxisAngle);
+            }
         }
-
-        sb.End();
+        finally
+        {
+            sb.End();
+        }
     }
 
     private static void DrawGleamGlow(

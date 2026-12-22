@@ -13,7 +13,7 @@ internal static class NihilityDomainBloom
 
     internal static void Apply(in ChrysosPostProcessContext context)
     {
-        if (WeepClientConfig.Instance.DomainVfxQuality != DomainVfxQuality.Full)
+        if (!IsEnabled(WeepClientConfig.Instance.DomainVfxQuality))
             return;
         Effect? effect = ShaderLoader.NihilityDomainShaderAsset?.Value;
         if (effect == null || ChrysosShaderLoader.ThresholdBloomShader?.Value == null)
@@ -55,6 +55,8 @@ internal static class NihilityDomainBloom
             }
         }
     }
+
+    internal static bool IsEnabled(DomainVfxQuality quality) => quality == DomainVfxQuality.Full;
 
     private static void Composite(
         in ChrysosPostProcessContext context,

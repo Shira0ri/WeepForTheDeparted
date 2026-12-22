@@ -397,6 +397,7 @@ public sealed partial class ScreenBreakFinisherSystem
         EffectTechnique? selected = effect.Techniques[technique];
         if (selected is null)
             return false;
+        using var techniqueScope = new ChrysosEffectTechniqueScope(effect);
         device.SetRenderTarget(target);
         device.Clear(Color.Transparent);
         effect.CurrentTechnique = selected;

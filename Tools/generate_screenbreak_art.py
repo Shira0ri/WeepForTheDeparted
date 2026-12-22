@@ -23,6 +23,8 @@ PACKED_TEXTURE_NAMES = (
 
 def _rgba8_bytes(channels):
     values = np.stack(channels, axis=-1)
+    if not np.all(np.isfinite(values)):
+        raise ValueError('Cannot quantize nonfinite texture channels')
     return np.rint(np.clip(values, 0.0, 1.0) * 255.0).astype(np.uint8)
 
 

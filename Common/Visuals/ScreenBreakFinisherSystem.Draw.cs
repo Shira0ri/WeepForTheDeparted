@@ -257,6 +257,7 @@ public sealed partial class ScreenBreakFinisherSystem
         EffectTechnique? technique = effect.Techniques[techniqueName];
         if (technique is null)
             return;
+        using var techniqueScope = new ChrysosEffectTechniqueScope(effect);
         effect.CurrentTechnique = technique;
         batch.Begin(
             SpriteSortMode.Immediate,

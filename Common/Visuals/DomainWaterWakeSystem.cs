@@ -12,7 +12,7 @@ using WeepForTheDeparted.Content.Shaders;
 namespace WeepForTheDeparted.Common.Visuals;
 
 [Autoload(Side = ModSide.Client)]
-public sealed class DomainWaterWakeSystem : ModSystem
+public sealed partial class DomainWaterWakeSystem : ModSystem
 {
     private const string Owner = "Weep.DomainWaterWake";
     private static readonly List<Wake> Wakes = new();
@@ -115,7 +115,7 @@ public sealed class DomainWaterWakeSystem : ModSystem
 
     public override void OnWorldUnload() => Reset();
 
-    private static void ResolutionChanged(Vector2 size) => Reset();
+    private static void ResolutionChanged(Vector2 size) => ReleaseRenderTarget();
 
     private static void Reset()
     {
@@ -123,6 +123,11 @@ public sealed class DomainWaterWakeSystem : ModSystem
         rainTimer = stepTimer = 0;
         wasGrounded = false;
         previousVerticalSpeed = 0f;
+        ReleaseRenderTarget();
+    }
+
+    private static void ReleaseRenderTarget()
+    {
         target = null;
         ChrysosRenderTargetPool.Release(Owner);
     }
@@ -236,14 +241,11 @@ public sealed class DomainWaterWakeSystem : ModSystem
             )
         )
             return;
-        int divisor =
-            WeepClientConfig.Instance.DomainVfxQuality == DomainVfxQuality.Full
-                ? DomainWaterWakeTuning.FullDownsample
-                : DomainWaterWakeTuning.ReducedDownsample;
+        int divisor = DownsampleFor(WeepClientConfig.Instance.DomainVfxQuality);
         int width = Math.Max(1, Main.screenWidth / divisor);
         int height = Math.Max(1, Main.screenHeight / divisor);
         if (target != null && (target.Width != width || target.Height != height))
-            Reset();
+            ReleaseRenderTarget();
         target = ChrysosRenderTargetPool
             .Request(
                 Owner,
@@ -257,6 +259,11 @@ public sealed class DomainWaterWakeSystem : ModSystem
             return;
         DrawField(device, shader, previous);
     }
+
+    internal static int DownsampleFor(DomainVfxQuality quality) =>
+        quality == DomainVfxQuality.Full
+            ? DomainWaterWakeTuning.FullDownsample
+            : DomainWaterWakeTuning.ReducedDownsample;
 
     private static void DrawField(
         GraphicsDevice device,
@@ -300,19 +307,54 @@ public sealed class DomainWaterWakeSystem : ModSystem
         }
         finally
         {
-            if (began)
-                batch.End();
-            ChrysosRenderState.RestoreRenderTargetsIfChanged(device, previous);
-            device.Viewport = viewport;
-            device.ScissorRectangle = scissor;
-            device.BlendState = oldBlend;
-            device.DepthStencilState = oldDepth;
-            device.RasterizerState = oldRaster;
-            device.Textures[0] = oldTexture;
-            device.SamplerStates[0] = oldSampler;
-            device.SetVertexBuffers(vertices);
-            device.Indices = indices;
+            try
+            {
+                if (began)
+                    batch.End();
+            }
+            finally
+            {
+                RestoreFieldState(
+                    device,
+                    previous,
+                    viewport,
+                    scissor,
+                    oldBlend,
+                    oldDepth,
+                    oldRaster,
+                    oldTexture,
+                    oldSampler,
+                    vertices,
+                    indices
+                );
+            }
         }
+    }
+
+    private static void RestoreFieldState(
+        GraphicsDevice device,
+        RenderTargetBinding[] previous,
+        Viewport viewport,
+        Rectangle scissor,
+        BlendState oldBlend,
+        DepthStencilState oldDepth,
+        RasterizerState oldRaster,
+        Texture oldTexture,
+        SamplerState oldSampler,
+        VertexBufferBinding[] vertices,
+        IndexBuffer indices
+    )
+    {
+        ChrysosRenderState.RestoreRenderTargetsIfChanged(device, previous);
+        device.Viewport = viewport;
+        device.ScissorRectangle = scissor;
+        device.BlendState = oldBlend;
+        device.DepthStencilState = oldDepth;
+        device.RasterizerState = oldRaster;
+        device.Textures[0] = oldTexture;
+        device.SamplerStates[0] = oldSampler;
+        device.SetVertexBuffers(vertices);
+        device.Indices = indices;
     }
 
     private static void DrawWake(Effect shader, Wake wake)

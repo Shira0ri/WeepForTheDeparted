@@ -154,6 +154,8 @@ public static partial class Ult3DRenderHandle
         DepthStencilState origDepth = graphicsDevice.DepthStencilState;
         SamplerState origSampler = graphicsDevice.SamplerStates[0];
         Texture origTexture0 = graphicsDevice.Textures[0];
+        Texture origTexture1 = graphicsDevice.Textures[1];
+        SamplerState origSampler1 = graphicsDevice.SamplerStates[1];
 
         try
         {
@@ -178,6 +180,8 @@ public static partial class Ult3DRenderHandle
         }
         finally
         {
+            graphicsDevice.Textures[1] = origTexture1;
+            graphicsDevice.SamplerStates[1] = origSampler1;
             graphicsDevice.Textures[0] = origTexture0;
             graphicsDevice.BlendState = origBlend;
             graphicsDevice.RasterizerState = origRaster;
@@ -207,6 +211,8 @@ public static partial class Ult3DRenderHandle
         DepthStencilState origDepth = graphicsDevice.DepthStencilState;
         SamplerState origSampler = graphicsDevice.SamplerStates[0];
         Texture origTexture0 = graphicsDevice.Textures[0];
+        Texture origTexture1 = graphicsDevice.Textures[1];
+        SamplerState origSampler1 = graphicsDevice.SamplerStates[1];
 
         try
         {
@@ -231,6 +237,8 @@ public static partial class Ult3DRenderHandle
         }
         finally
         {
+            graphicsDevice.Textures[1] = origTexture1;
+            graphicsDevice.SamplerStates[1] = origSampler1;
             graphicsDevice.Textures[0] = origTexture0;
             graphicsDevice.BlendState = origBlend;
             graphicsDevice.RasterizerState = origRaster;

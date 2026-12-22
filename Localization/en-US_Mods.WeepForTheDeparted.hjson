@@ -71,7 +71,7 @@ Configs: {
 
 		DomainVfxQuality: {
 			Label: Domain VFX Quality
-			Tooltip: Controls the resolution of the Domain water wake field.
+			Tooltip: Controls the resolution of the Domain water wake field. Domain bloom is enabled only at Full quality.
 		}
 
 		EnableRainbladeFlowerEffects: {

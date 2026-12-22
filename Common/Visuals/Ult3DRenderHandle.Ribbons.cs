@@ -92,7 +92,7 @@ public static partial class Ult3DRenderHandle
         float playerZ
     )
     {
-        const int Samples = 34;
+        const int Samples = UltRenderTuning.RibbonSamples;
 
         farRibbonVertsScratch.Clear();
         nearRibbonVertsScratch.Clear();
@@ -166,7 +166,7 @@ public static partial class Ult3DRenderHandle
         UltCoord3D outer3D = rib.Center3D + radialDir * radius;
         outer3D.Z += rib.ZBiasEnd * u;
 
-        float innerRadius = Math.Max(10f, radius - width);
+        float innerRadius = Math.Max(UltRenderTuning.MinRibbonRadius, radius - width);
         UltCoord3D inner3D = rib.Center3D + radialDir * innerRadius;
         inner3D.Z += rib.ZBiasEnd * u;
 
@@ -175,7 +175,7 @@ public static partial class Ult3DRenderHandle
 
         // Keep visible ribbon thickness even if a slice turns momentarily edge-on
         Vector2 delta = inner2D - outer2D;
-        float minPx = width * perspOut * 0.32f;
+        float minPx = width * perspOut * UltRenderTuning.MinRibbonWidth;
         if (delta.LengthSquared() < minPx * minPx)
         {
             Vector2 center2D = Ult3DProjection.Project(rib.Center3D, origin, facing, out _);
@@ -196,24 +196,38 @@ public static partial class Ult3DRenderHandle
     {
         float sweepT = MathHelper.Clamp(rib.Age / (float)Math.Max(1, rib.SweepFrames), 0f, 1f);
         float sweep = Ult3DProjection.EaseOutCubic(sweepT);
-        float erode = Math.Max(0f, (progress - 0.36f) / 0.64f);
-        float tailErode = progress * (rib.IsPreemptive ? 0.90f : 0.68f);
+        float erode = Math.Max(
+            0f,
+            (progress - UltRenderTuning.RibbonErodeStart) / UltRenderTuning.RibbonErodeSpan
+        );
+        float tailErode =
+            progress
+            * (rib.IsPreemptive ? UltRenderTuning.PreemptiveTailErode : UltRenderTuning.TailErode);
         float flash = rib.IsPreemptive
             ? 0f
             : MathHelper.Clamp(
-                MathF.Sin(MathHelper.Clamp(sweepT * 1.15f, 0f, 1f) * MathHelper.Pi) * 0.90f,
+                MathF.Sin(
+                    MathHelper.Clamp(sweepT * UltRenderTuning.RibbonFlashSpeed, 0f, 1f)
+                        * MathHelper.Pi
+                ) * UltRenderTuning.RibbonFlashStrength,
                 0f,
                 1f
             );
-        float farDarken = drawNearHalf ? 0f : MathHelper.Clamp(0.22f + rib.DepthDimBias, 0f, 0.45f);
-        float palDim = drawNearHalf ? 1.0f : 0.78f;
+        float farDarken = drawNearHalf
+            ? 0f
+            : MathHelper.Clamp(
+                UltRenderTuning.FarDarken + rib.DepthDimBias,
+                0f,
+                UltRenderTuning.MaxFarDarken
+            );
+        float palDim = drawNearHalf ? 1.0f : UltRenderTuning.FarPaletteDim;
 
         fx.Parameters["uMode"]?.SetValue(1f); // Linear/ribbon UV mode along sampled 3D strip
         fx.Parameters["uSweep"]?.SetValue(sweep);
         fx.Parameters["uErode"]?.SetValue(erode);
         fx.Parameters["uTailErode"]?.SetValue(tailErode);
         fx.Parameters["uFlash"]?.SetValue(flash);
-        fx.Parameters["uFlowPhase"]?.SetValue(progress * 0.45f);
+        fx.Parameters["uFlowPhase"]?.SetValue(progress * UltRenderTuning.RibbonFlowPhase);
         fx.Parameters["uColorShift"]?.SetValue(farDarken);
         fx.Parameters["uOpacity"]?.SetValue(opacity);
         fx.Parameters["uSeed"]?.SetValue(rib.Seed);
@@ -227,56 +241,58 @@ public static partial class Ult3DRenderHandle
     {
         if (rib.IsPreemptive)
         {
-            Vector3 hot = new Vector3(0.95f, 0.72f, 0.80f) * palDim;
+            Vector3 hot = UltRenderTuning.PreemptiveRibbonHot * palDim;
             fx.Parameters["uColHot"]?.SetValue(hot);
             fx.Parameters["uColBright"]
                 ?.SetValue(
-                    new Vector3(0.88f, 0.14f, 0.30f) * palDim * NihilityDomainSystem.FallbackRed
+                    UltRenderTuning.PreemptiveRibbonBright
+                        * palDim
+                        * NihilityDomainSystem.FallbackRed
                 );
             fx.Parameters["uColDeep"]
                 ?.SetValue(
-                    new Vector3(0.48f, 0.04f, 0.18f) * palDim * NihilityDomainSystem.FallbackRed
+                    UltRenderTuning.PreemptiveRibbonDeep * palDim * NihilityDomainSystem.FallbackRed
                 );
             fx.Parameters["uColDark"]
                 ?.SetValue(
-                    new Vector3(0.14f, 0.01f, 0.05f) * palDim * NihilityDomainSystem.FallbackRed
+                    UltRenderTuning.PreemptiveRibbonDark * palDim * NihilityDomainSystem.FallbackRed
                 );
             fx.Parameters["uColGlint"]?.SetValue(hot);
         }
         else if (rib.IsResurge)
         {
-            Vector3 hot = new Vector3(1.15f, 1.04f, 1.08f) * palDim;
+            Vector3 hot = UltRenderTuning.ResurgeRibbonHot * palDim;
             fx.Parameters["uColHot"]?.SetValue(hot);
             fx.Parameters["uColBright"]
                 ?.SetValue(
-                    new Vector3(1.08f, 0.16f, 0.28f) * palDim * NihilityDomainSystem.FallbackRed
+                    UltRenderTuning.ResurgeRibbonBright * palDim * NihilityDomainSystem.FallbackRed
                 );
             fx.Parameters["uColDeep"]
                 ?.SetValue(
-                    new Vector3(0.76f, 0.04f, 0.16f) * palDim * NihilityDomainSystem.FallbackRed
+                    UltRenderTuning.ResurgeRibbonDeep * palDim * NihilityDomainSystem.FallbackRed
                 );
             fx.Parameters["uColDark"]
                 ?.SetValue(
-                    new Vector3(0.22f, 0.01f, 0.04f) * palDim * NihilityDomainSystem.FallbackRed
+                    UltRenderTuning.ResurgeRibbonDark * palDim * NihilityDomainSystem.FallbackRed
                 );
             fx.Parameters["uColGlint"]?.SetValue(hot);
         }
         else
         {
-            Vector3 hot = new(1.02f, 0.94f, 0.96f);
+            Vector3 hot = UltRenderTuning.StandardRibbonHot;
             hot *= palDim;
             fx.Parameters["uColHot"]?.SetValue(hot);
             fx.Parameters["uColBright"]
                 ?.SetValue(
-                    new Vector3(1.00f, 0.12f, 0.25f) * palDim * NihilityDomainSystem.FallbackRed
+                    UltRenderTuning.StandardRibbonBright * palDim * NihilityDomainSystem.FallbackRed
                 );
             fx.Parameters["uColDeep"]
                 ?.SetValue(
-                    new Vector3(0.70f, 0.04f, 0.14f) * palDim * NihilityDomainSystem.FallbackRed
+                    UltRenderTuning.StandardRibbonDeep * palDim * NihilityDomainSystem.FallbackRed
                 );
             fx.Parameters["uColDark"]
                 ?.SetValue(
-                    new Vector3(0.20f, 0.01f, 0.04f) * palDim * NihilityDomainSystem.FallbackRed
+                    UltRenderTuning.StandardRibbonDark * palDim * NihilityDomainSystem.FallbackRed
                 );
             fx.Parameters["uColGlint"]?.SetValue(hot);
         }

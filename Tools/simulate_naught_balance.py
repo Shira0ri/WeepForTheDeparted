@@ -14,8 +14,10 @@ Usage:
 import argparse
 import csv
 import hashlib
+import importlib.util
 import json
 import math
+import os
 import re
 import sys
 from itertools import product
@@ -29,8 +31,33 @@ CLASS_SETUP_DIR = Path(r"g:\GitRepos\ClassSetupData")
 CURVE_CSV = CLASS_SETUP_DIR / "target_dps_curve.csv"
 STATS_CSV = CLASS_SETUP_DIR / "stage_player_stats.csv"
 
-sys.path.insert(0, str(CHRYSOS_ROOT / "tools"))
-import solve_heir_balance as shb  # noqa: E402
+def load_solver(root):
+    solver_path = root / "tools" / "solve_heir_balance.py"
+    if not solver_path.is_file():
+        raise ValueError(f"Missing solver {solver_path}; set --chrysoslib-dir or CHRYSOSLIB_DIR to a ChrysosLib checkout")
+    spec = importlib.util.spec_from_file_location("weep_solve_heir_balance", solver_path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+shb = load_solver(CHRYSOS_ROOT) if (CHRYSOS_ROOT / "tools" / "solve_heir_balance.py").is_file() else None
+
+
+def configure_paths(args):
+    global CHRYSOS_ROOT, CLASS_SETUP_DIR, CURVE_CSV, STATS_CSV, shb
+    root = Path(args.chrysoslib_dir).expanduser().resolve()
+    data = Path(args.data_dir).expanduser().resolve()
+    for name in ("target_dps_curve.csv", "stage_player_stats.csv"):
+        if not (data / name).is_file():
+            raise ValueError(f"Missing {data / name}; set --data-dir or WEEP_CLASS_SETUP_DATA to the directory containing both CSVs")
+    if shb is None or root != CHRYSOS_ROOT.resolve():
+        shb = load_solver(root)
+    elif not (root / "tools" / "solve_heir_balance.py").is_file():
+        raise ValueError(f"Missing solver in {root}; set --chrysoslib-dir or CHRYSOSLIB_DIR")
+    CHRYSOS_ROOT, CLASS_SETUP_DIR = root, data
+    CURVE_CSV, STATS_CSV = data / "target_dps_curve.csv", data / "stage_player_stats.csv"
+    shb.CLASS_SETUP_DIR, shb.CURVE_CSV, shb.STATS_CSV = data, CURVE_CSV, STATS_CSV
 
 SIM_TICKS = 180 * 60  # 180 seconds at 60 TPS
 DASH_DURATION = 7
@@ -811,6 +838,8 @@ def parse_csv_floats(raw, label):
 
 def configure_parser():
     ap = argparse.ArgumentParser(description="Explore or validate Naught balance against target-DPS bands.")
+    ap.add_argument("--data-dir", default=os.environ.get("WEEP_CLASS_SETUP_DATA", str(Path(r"g:\GitRepos\ClassSetupData"))))
+    ap.add_argument("--chrysoslib-dir", default=os.environ.get("CHRYSOSLIB_DIR", str(WEEP_ROOT.parent / "ChrysosLib")))
     ap.add_argument("--mode", choices=("explore", "validate"), default="explore")
     ap.add_argument("--scenario", choices=("basekit", "starter_charms", "charmed"), default="charmed")
     ap.add_argument("--track", choices=("vanilla", "calamity"), default="calamity")
@@ -840,6 +869,7 @@ def configure_parser():
 def main():
     args = configure_parser().parse_args()
     try:
+        configure_paths(args)
         run(args)
     except (ValueError, OSError, KeyError, IndexError) as error:
         print(f"error: {error}", file=sys.stderr)

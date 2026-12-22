@@ -287,6 +287,7 @@ public static partial class NihilityDomainRender
         bool overTiles
     )
     {
+        using var techniqueScope = new ChrysosEffectTechniqueScope(shader);
         ConfigureBlackHoleParams(
             shader,
             screenSize,
