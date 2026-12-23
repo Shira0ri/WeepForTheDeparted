@@ -135,28 +135,23 @@ float4 PS_Snap1PreBreak(float2 uv : TEXCOORD0) : COLOR0
     float3 facetTint = lerp(float3(1.05, 0.20, 0.28), float3(1.45, 1.32, 1.38), smoothstep(0.45, 0.92, masks.g));
     sceneRgb += facetTint * (facet * 0.26 * (0.45 + 0.55 * sin(u * 9.0 + rCenter * 6.0) * 0.5 + 0.25));
 
-    // Carve razor-sharp 3-tier angular crystalline crack trenches + central epicenter void pinch.
+    // Carve razor-sharp 3-tier angular crystalline crack trenches.
     float clawSeed = smoothstep(0.18, 0.48, u);
     float crackOcc = saturate(max(masks.a * clawSeed * 0.85, masks.r * reveal));
     float epicenterVoid = cavity.r * smoothstep(0.68, 0.96, u) * smoothstep(0.32, 0.08, rCenter);
     float totalOcc = saturate(max(crackOcc, epicenterVoid));
     sceneRgb = lerp(sceneRgb, float3(0.008, 0.001, 0.003), totalOcc);
 
-    // Tight blazing anamorphic slash flare along the -11.5 deg diagonal axis.
-    float flashEnv = (1.0 - smoothstep(0.04, 0.34, u)) * 1.15 + smoothstep(0.04, 0.20, u) * (1.0 - smoothstep(0.62, 0.88, u)) * 0.42;
-    float streakX = exp(-abs(sAlong) * 1.45);
-    float flareWing = exp(-absPerp / 0.032) * streakX * flashEnv;
-    float flareCore = exp(-absPerp / 0.0045) * streakX * flashEnv;
-    sceneRgb += HotCrimsonRamp(flareWing * 1.25) + float3(3.40, 2.90, 3.05) * (flareCore * 1.35);
+    // A pixel-width incision, fading quickly without a screen-filling flare.
+    float seamPixels = absPerp * max(uScreenSize.y, 1.0);
+    float seamGlint = (1.0 - smoothstep(1.0, 3.0, seamPixels))
+                    * exp(-abs(sAlong) * 1.45) * (1.0 - smoothstep(0.05, 0.30, u));
+    sceneRgb += float3(1.8, 0.55, 0.60) * seamGlint;
 
     // 3-tier angular crystalline crack radiance (epicenter-concentrated via luminance-mapped hot crimson ramp).
     float radialAtten = 1.0 - 0.65 * smoothstep(0.30, 1.05, rCenter);
     float rimEnergy = emit.b * 3.0 * reveal * radialAtten;
     sceneRgb += HotCrimsonRamp(rimEnergy * 0.85);
-
-    // Incandescent epicenter intersection flash building into Phase 2 shatter.
-    float epiHot = exp(-rCenter * rCenter * 28.0) * (0.35 + 0.85 * smoothstep(0.45, 0.96, u));
-    sceneRgb += HotCrimsonRamp(epiHot * 1.35);
 
     return float4(max(sceneRgb, 0.0), 1.0);
 }
@@ -244,7 +239,7 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
     return float4(max(sceneRgb, 0.0), 1.0);
 }
 
-// Phase 2 Pass 2: Pitch-black abyssal void cavity, focused epicenter glow, discontinuous rift rim (BEFORE foreground shards!),
+// Phase 2 Pass 2: Discontinuous rift rim (BEFORE foreground shards!),
 // and crisp dark hairline outer seams with single-sided grazing glass highlights.
 float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
 {
@@ -256,18 +251,13 @@ float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
     float4 trench = tex2D(uFourth, art) * inside;
 
     float holdDecay = 1.0 - 0.22 * smoothstep(12.729, 13.520, uTime);
-    float surgeRamp = smoothstep(12.562, 12.729, uTime);
     float afterglow = smoothstep(12.650, 12.850, uTime) * (1.0 - smoothstep(13.44, 13.615, uTime));
     float ridgeSurge = 1.0 + 0.38 * smoothstep(13.575, 13.697, uTime);
 
-    // Pitch-black abyssal void cavity + razor Phase 1->2 fault bridge
+    // Restore abyssal cavity and the fracture bridge before rendering the rim.
     float cavOcc = saturate(cavity.r * (1.0 - 0.72 * uMelt));
     float faultOcc = saturate(emit.a * 0.70 * (1.0 - 0.55 * uMelt));
     scene.rgb = lerp(scene.rgb, float3(0.006, 0.001, 0.002), max(cavOcc, faultOcc));
-
-    // Focused epicenter crimson glow inside the abyssal void (zero muddy red-on-red outer wash)
-    float ruby = cavity.g * 2.0 * (0.48 + 0.24 * surgeRamp + 0.14 * uPulse) * holdDecay * (1.0 - 0.35 * uMelt);
-    scene.rgb += HotCrimsonRamp(ruby * 0.72);
 
     // Discontinuous, noise-modulated, variable-width rift rim drawn BEFORE 3D shards so foreground shards occlude it!
     float hot = saturate(uHotMix);
@@ -323,7 +313,7 @@ float4 PS_CompositeShards(float2 uv : TEXCOORD0) : COLOR0
     return float4(max(scene.rgb, 0.0), 1.0);
 }
 
-// Phase 2 Pass 4: Crisp hairline tempered-glass cracks + red-channel shoulder + Phase 6 collapse torus/blowout.
+// Phase 2 Pass 4: Crisp hairline tempered-glass cracks and red-channel shoulder.
 float4 PS_CracksAndCollapse(float2 uv : TEXCOORD0) : COLOR0
 {
     float2 art = ScreenUV(uv);
@@ -360,27 +350,6 @@ float4 PS_CracksAndCollapse(float2 uv : TEXCOORD0) : COLOR0
         scene.rgb += float3(1.08, 0.032, 0.048) * (crack.g * 2.15 * tearMask * tearGain);
         scene.rgb += dynRimSpec * (crack.b * tearMask * tearCrestGain);
         scene.rgb += float3(0.94, 0.96, 1.00) * (crack.a * tearMask * glintGain);
-
-        // Phase 6 Collapse: contracting hollow torus + cavity radiance + blowout into ImpactAtlas
-        float cOnset = smoothstep(13.575, 13.593, uTime);
-        if (cOnset > 0.001)
-        {
-            float cProg = saturate((uTime - 13.575) / (13.700 - 13.575));
-            float radiusH = lerp(0.629, 0.220, cProg);
-            float coreW = lerp(2.0, 30.0, cProg * cProg) / 540.0;
-            float haloW = lerp(14.0, 52.0, cProg) / 540.0;
-            float innerGlow = smoothstep(13.615, 13.697, uTime) * 0.85;
-            float blowout = smoothstep(13.682, 13.700, uTime);
-
-            float ringDist = abs(rH - radiusH);
-            float ringCore = exp(-pow(ringDist / max(coreW, 0.002), 2.0)) * cOnset;
-            float ringHalo = exp(-pow(ringDist / max(haloW, 0.01), 2.0)) * cOnset;
-            float cavFill = exp(-pow(rH / max(radiusH * 0.95, 0.05), 2.0)) * innerGlow;
-            float singCore = exp(-pow(rH / 0.185, 2.0)) * blowout;
-
-            scene.rgb += float3(1.22, 0.038, 0.052) * (ringHalo * 1.45 + cavFill * 2.10);
-            scene.rgb += float3(3.40, 2.65, 2.80) * (ringCore * 1.35 + singCore * 2.40);
-        }
     }
     return float4(max(scene.rgb, 0.0), 1.0);
 }
@@ -471,10 +440,8 @@ float4 FinishOverlay(float4 color, float2 uv)
 
 float4 PS_Aftermath(float2 uv : TEXCOORD0) : COLOR0
 {
-    float3 vortex = tex2D(uPrimary, uv).rgb;
-    float smoke = tex2D(uSecondary, uv + float2(uTime * 0.003, 0.0)).r;
-    float alpha = (1.0 - smoothstep(0.68, 1.0, uProgress)) * 0.84;
-    return FinishOverlay(float4(lerp(vortex, float3(0.75, 0.74, 0.74), smoothstep(0.16, 0.68, uProgress) * smoke) * alpha, alpha), uv);
+    // The snapshot shards carry the aftermath; leave their gaps fully transparent.
+    return float4(0.0, 0.0, 0.0, 0.0);
 }
 
 float4 PS_ImpactAtlas(float2 uv : TEXCOORD0) : COLOR0

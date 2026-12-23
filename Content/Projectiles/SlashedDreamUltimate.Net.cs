@@ -145,7 +145,6 @@ public partial class SlashedDreamUltimate
 
         LockCaster(naught);
         UpdateUltMusic();
-        TrackLiveSeam();
         UpdateFinisherProgress();
         bool inHitstop = hitstopFrames > 0;
         if (inHitstop && !seedPose)

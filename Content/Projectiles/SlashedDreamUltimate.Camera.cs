@@ -31,7 +31,12 @@ public partial class SlashedDreamUltimate
         if (np == null || !np.UltCameraLocked || np.Player.whoAmI != Main.myPlayer || Main.dedServ)
             return;
 
-        Vector2 halfScreen = new(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
+        if (isSheathing)
+        {
+            np.HoldUltCamera();
+            return;
+        }
+
         Vector2 baseAnchorScreen = ComputeCombatAnchorScreenPos();
         np.UpdateUltBaseAnchor(baseAnchorScreen);
 
@@ -58,24 +63,6 @@ public partial class SlashedDreamUltimate
                 desiredZoom: MathHelper.Lerp(1.00f, 1.06f, ease),
                 zoomStiffness: 5.0f,
                 desiredVignette: MathHelper.Lerp(0.18f, 0.36f, ease)
-            );
-            return;
-        }
-
-        if (isSheathing)
-        {
-            float returnEase = Ult3DProjection.EaseOutCubic(
-                MathHelper.Clamp(sheathTimer / (SheathSlideDuration * 0.85f), 0f, 1f)
-            );
-            Vector2 restScreen = NaughtPlayer.ClampScreenPosition(
-                UltOrigin - halfScreen + softFollow * (1f - returnEase)
-            );
-            np.SetUltCameraTarget(
-                restScreen,
-                posStiffness: MathHelper.Lerp(5.8f, 8.2f, returnEase),
-                desiredZoom: 1.00f,
-                zoomStiffness: 6.5f,
-                desiredVignette: 0.0f
             );
             return;
         }

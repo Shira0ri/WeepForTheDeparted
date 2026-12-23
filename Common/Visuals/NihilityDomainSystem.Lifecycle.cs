@@ -135,6 +135,7 @@ public partial class NihilityDomainSystem : ModSystem
         if (!Main.dedServ)
         {
             ClearWorldSession();
+            DomainStarSystem.DisposeGlow();
             Main.OnPreDraw -= PreDrawDomainFields;
             Main.OnPostDraw -= NihilityDomainRender.PostDraw;
             IL_Main.UpdateAudio -= ScaleWorldAudio;

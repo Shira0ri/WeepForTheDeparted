@@ -399,7 +399,17 @@ internal static partial class AcheronUltOrbRenderer
                 segFrac <= domainFrac
                     ? AcheronUltOrbTuning.DomainArcCrimson
                     : AcheronUltOrbTuning.DomainArcTrackDark;
-            sb.Draw(pixel, pos, null, col, 0f, new Vector2(0.5f), dotSize, SpriteEffects.None, 0f);
+            sb.Draw(
+                pixel,
+                pos,
+                new Rectangle(0, 0, 1, 1),
+                col,
+                0f,
+                new Vector2(0.5f),
+                dotSize,
+                SpriteEffects.None,
+                0f
+            );
         }
     }
 

@@ -21,6 +21,7 @@ public partial class NaughtPlayer
     public float UltCameraZoom { get; private set; } = 1f;
     public float UltCameraVignetteIntensity { get; private set; }
 
+    private bool ultCameraHeld;
     private Vector2 ultBaseAnchorScreenPos;
     private Vector2 ultCamCurrentScreenPos;
     private Vector2 ultCamDesiredScreenPos;
@@ -96,6 +97,7 @@ public partial class NaughtPlayer
             );
         Ult3DRenderHandle.ResetSessionHealth();
         UltCameraLocked = true;
+        ultCameraHeld = false;
         ultBaseAnchorScreenPos = ClampScreenPosition(baseAnchorScreenPos);
         ultCamCurrentScreenPos = ClampScreenPosition(initialScreenPos);
         ultCamDesiredScreenPos = ultBaseAnchorScreenPos;
@@ -127,6 +129,20 @@ public partial class NaughtPlayer
         ultCamDesiredVignette = MathHelper.Clamp(desiredVignette, 0f, 1f);
     }
 
+    public void HoldUltCamera()
+    {
+        if (ultCameraHeld)
+            return;
+
+        ultCameraHeld = true;
+        ultCamCurrentScreenPos = ClampScreenPosition(ultCamCurrentScreenPos + UltCameraRecoil);
+        ultCamDesiredScreenPos = ultCamCurrentScreenPos;
+        ultCamVelocity = Vector2.Zero;
+        UltCameraRecoil = Vector2.Zero;
+        ultCamDesiredZoom = UltCameraZoom;
+        ultCamZoomVel = 0f;
+    }
+
     public void UpdateUltBaseAnchor(Vector2 baseAnchorScreenPos)
     {
         ultBaseAnchorScreenPos = ClampScreenPosition(baseAnchorScreenPos);
@@ -134,6 +150,8 @@ public partial class NaughtPlayer
 
     public void PunchUltCameraZoom(float zoomVelocityKick, float immediateDelta = 0f)
     {
+        if (ultCameraHeld)
+            return;
         UltCameraZoom = MathHelper.Clamp(UltCameraZoom + immediateDelta, 0.94f, 1.10f);
         ultCamZoomVel += zoomVelocityKick;
     }
@@ -145,6 +163,8 @@ public partial class NaughtPlayer
 
     public void AddUltCameraRecoil(Vector2 impulse)
     {
+        if (ultCameraHeld)
+            return;
         UltCameraRecoil += impulse;
         if (UltCameraRecoil.LengthSquared() > 34f * 34f)
         {
@@ -190,6 +210,7 @@ public partial class NaughtPlayer
 
     public void ReleaseUltCamera(bool immediate = false)
     {
+        ultCameraHeld = false;
         if (UltCameraLocked && !Main.dedServ && Player.whoAmI == Main.myPlayer)
             ChrysosJuice.TriggerLetterbox(0f, 0, 0, 0);
         if (immediate || !UltCameraLocked)

@@ -1,17 +1,28 @@
 using System;
+using System.Runtime.InteropServices;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using Terraria.GameContent;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
 [Autoload(Side = ModSide.Client)]
-public sealed class DomainAtmosphereSystem : ModSystem
+public sealed partial class DomainAtmosphereSystem : ModSystem
 {
+    private enum ParticleKind
+    {
+        Rain,
+        Ash,
+        Fog,
+        Spray,
+        Splash,
+        ImpactRing,
+    }
+
+    [StructLayout(LayoutKind.Auto)]
     private struct Particle
     {
         internal Vector2 Position;
@@ -21,12 +32,16 @@ public sealed class DomainAtmosphereSystem : ModSystem
         internal float Width;
         internal float Alpha;
         internal float Parallax;
-        internal int Age;
+        internal float Age;
         internal int Life;
-        internal bool Rain;
+        internal ParticleKind Kind;
+        internal float Bleed;
     }
 
     private static readonly Particle[] Particles = new Particle[DomainAtmosphereTuning.Capacity];
+    private static Texture2D? streakTexture;
+    private static Texture2D? fogTexture;
+    private static Texture2D? ringTexture;
     private static int cursor;
     private static int timer;
     private static Vector2 previousScreenPosition;
@@ -43,6 +58,21 @@ public sealed class DomainAtmosphereSystem : ModSystem
     {
         ChrysosWorldRenderSystem.UnregisterWorldPass(ChrysosWorldRenderPass.AfterDust, Draw);
         Reset();
+        DisposeTextures();
+    }
+
+    private static void DisposeTextures()
+    {
+        Texture2D? streak = streakTexture;
+        Texture2D? fog = fogTexture;
+        Texture2D? ring = ringTexture;
+        streakTexture = fogTexture = ringTexture = null;
+        Main.QueueMainThreadAction(() =>
+        {
+            streak?.Dispose();
+            fog?.Dispose();
+            ring?.Dispose();
+        });
     }
 
     public override void ClearWorld() => Reset();
@@ -73,12 +103,16 @@ public sealed class DomainAtmosphereSystem : ModSystem
         if (Main.gamePaused)
             return;
         if (timer == 0)
+        {
             previousScreenPosition = Main.screenPosition;
+            SeedAtmosphere();
+        }
         timer++;
         UpdateParticles();
         previousScreenPosition = Main.screenPosition;
         if (timer % DomainAtmosphereTuning.RainInterval == 0)
-            SpawnRain();
+            for (int i = 0; i < DomainAtmosphereTuning.RainSpawnCount; i++)
+                SpawnRain(false);
         if (timer % DomainAtmosphereTuning.AshInterval == 0)
             SpawnAsh();
         if (timer % DomainAtmosphereTuning.FogInterval == 0)
@@ -93,15 +127,25 @@ public sealed class DomainAtmosphereSystem : ModSystem
             ref Particle p = ref Particles[i];
             if (p.Life == 0)
                 continue;
-            if (++p.Age >= p.Life)
+            float rate =
+                IsRainEffect(p.Kind) && suspendRain ? DomainAtmosphereTuning.SuspendedSpeed : 1f;
+            p.Age += rate;
+            if (p.Age >= p.Life)
             {
                 p.Life = 0;
                 continue;
             }
-            float rate = p.Rain && suspendRain ? DomainAtmosphereTuning.SuspendedSpeed : 1f;
-            p.Position +=
-                p.Velocity * rate
+            if (p.Kind == ParticleKind.Spray)
+                p.Velocity *= DomainAtmosphereTuning.SprayDrag;
+            Vector2 next =
+                p.Position
+                + p.Velocity * rate
                 + (Main.screenPosition - previousScreenPosition) * (1f - p.Parallax);
+            if (p.Kind == ParticleKind.Rain && TryRainImpact(ref p, next))
+                continue;
+            p.Position = next;
+            if (p.Kind == ParticleKind.Splash)
+                p.Velocity.Y += DomainAtmosphereTuning.SplashGravity * rate;
         }
     }
 
@@ -124,21 +168,42 @@ public sealed class DomainAtmosphereSystem : ModSystem
             Main.GameViewMatrix.TransformationMatrix
         ) * Main.screenHeight;
 
-    private static void SpawnRain()
+    private static void SeedAtmosphere()
     {
-        Vector2 pos = ScreenToWorld(new Vector2(Main.rand.NextFloat(Main.screenWidth), 0f));
+        for (int i = 0; i < DomainAtmosphereTuning.InitialRainCount; i++)
+            SpawnRain(true);
+        for (int i = 0; i < DomainAtmosphereTuning.InitialFogCount; i++)
+        {
+            SpawnFog();
+            int index = (cursor + Particles.Length - 1) % Particles.Length;
+            Particles[index].Age = Main.rand.Next(Particles[index].Life);
+        }
+    }
+
+    private static void SpawnRain(bool seeded)
+    {
+        Vector2 pos = ScreenToWorld(
+            new Vector2(
+                Main.rand.NextFloat(Main.screenWidth),
+                seeded
+                    ? Main.rand.NextFloat(MathHelper.Clamp(Horizon(), 0f, Main.screenHeight))
+                    : 0f
+            )
+        );
+        if (NihilityDomainSystem.HasWaterline && pos.Y >= NihilityDomainSystem.WaterlineWorldY)
+            return;
         Add(
             pos,
             new Vector2(DomainAtmosphereTuning.RainDrift, DomainAtmosphereTuning.RainSpeed),
-            Main.rand.NextBool(DomainAtmosphereTuning.CrimsonChance)
-                ? DomainAtmosphereTuning.Crimson
-                : DomainAtmosphereTuning.Silver,
+            DomainAtmosphereTuning.Silver,
             DomainAtmosphereTuning.RainLength,
-            DomainAtmosphereTuning.Width,
+            DomainAtmosphereTuning.RainWidth,
             DomainAtmosphereTuning.RainAlpha,
             DomainAtmosphereTuning.RainLife,
-            true
+            ParticleKind.Rain
         );
+        int index = (cursor + Particles.Length - 1) % Particles.Length;
+        TryRainImpact(ref Particles[index], Particles[index].Position);
     }
 
     private static void SpawnAsh()
@@ -169,7 +234,7 @@ public sealed class DomainAtmosphereSystem : ModSystem
             DomainAtmosphereTuning.Width,
             DomainAtmosphereTuning.AshAlpha,
             DomainAtmosphereTuning.AshLife,
-            false
+            ParticleKind.Ash
         );
     }
 
@@ -188,16 +253,23 @@ public sealed class DomainAtmosphereSystem : ModSystem
         Add(
             pos,
             new Vector2(DomainAtmosphereTuning.FogSpeed, 0f),
-            DomainAtmosphereTuning.Silver,
+            Main.rand.NextBool(DomainAtmosphereTuning.CrimsonChance)
+                ? DomainAtmosphereTuning.FogCrimson
+                : DomainAtmosphereTuning.Ash,
             DomainAtmosphereTuning.FogLength,
             DomainAtmosphereTuning.FogThickness,
             DomainAtmosphereTuning.FogAlpha,
             DomainAtmosphereTuning.FogLife,
-            false
+            ParticleKind.Fog
         );
     }
 
-    internal static void EnqueueSlash(Vector2 position, Vector2 direction, float length)
+    internal static void EnqueueSlash(
+        Vector2 position,
+        Vector2 direction,
+        float length,
+        float strength
+    )
     {
         if (Main.dedServ || !HasWork())
             return;
@@ -217,12 +289,15 @@ public sealed class DomainAtmosphereSystem : ModSystem
                         * Main.rand.NextFloat(-length, length)
                         * DomainAtmosphereTuning.SprayPositionScale,
                 velocity,
-                DomainAtmosphereTuning.Silver,
+                Main.rand.NextBool()
+                    ? DomainAtmosphereTuning.Crimson
+                    : DomainAtmosphereTuning.Silver,
                 DomainAtmosphereTuning.SprayLength,
-                DomainAtmosphereTuning.Width,
+                DomainAtmosphereTuning.SprayWidth,
                 DomainAtmosphereTuning.SprayAlpha,
                 DomainAtmosphereTuning.SprayLife,
-                false
+                ParticleKind.Spray,
+                strength
             );
         }
     }
@@ -235,7 +310,8 @@ public sealed class DomainAtmosphereSystem : ModSystem
         float width,
         float alpha,
         int life,
-        bool rain
+        ParticleKind kind,
+        float bleed = 0f
     )
     {
         Particles[cursor] = new Particle
@@ -243,24 +319,47 @@ public sealed class DomainAtmosphereSystem : ModSystem
             Position = position,
             Velocity = velocity,
             Color = color,
-            Length = length,
-            Width = width,
+            Length =
+                length
+                * Main.rand.NextFloat(
+                    DomainAtmosphereTuning.SizeMin,
+                    DomainAtmosphereTuning.SizeMax
+                ),
+            Width =
+                width
+                * Main.rand.NextFloat(
+                    DomainAtmosphereTuning.SizeMin,
+                    DomainAtmosphereTuning.SizeMax
+                ),
             Alpha = alpha,
             Life = life,
-            Rain = rain,
+            Kind = kind,
+            Bleed = bleed,
             Parallax = Main.rand.NextFloat(
                 DomainAtmosphereTuning.ParallaxMin,
                 DomainAtmosphereTuning.ParallaxMax
             ),
         };
+        if (
+            kind == ParticleKind.Rain
+            && Particles[cursor].Parallax >= DomainAtmosphereTuning.ForegroundParallax
+        )
+            Particles[cursor].Color = DomainAtmosphereTuning.RainCrimson;
         cursor = (cursor + 1) % Particles.Length;
     }
 
     private static void Draw(SpriteBatch batch, GraphicsDevice device)
     {
+        EnsureTextures(device);
+        DrawParticles(batch, false);
+        DrawParticles(batch, true);
+    }
+
+    private static void DrawParticles(SpriteBatch batch, bool luminous)
+    {
         batch.Begin(
             SpriteSortMode.Deferred,
-            BlendState.AlphaBlend,
+            luminous ? BlendState.Additive : BlendState.AlphaBlend,
             SamplerState.LinearClamp,
             DepthStencilState.None,
             RasterizerState.CullNone,
@@ -270,30 +369,116 @@ public sealed class DomainAtmosphereSystem : ModSystem
         try
         {
             foreach (Particle p in Particles)
-            {
-                if (p.Life == 0 || !NihilityDomainSystem.IsPositionInActiveDomain(p.Position))
-                    continue;
-                float fade = Math.Min(
-                    1f,
-                    Math.Min(p.Age, p.Life - p.Age) / DomainAtmosphereTuning.FadeTicks
-                );
-                Vector2 direction = p.Velocity.SafeNormalize(Vector2.UnitX);
-                batch.Draw(
-                    TextureAssets.MagicPixel.Value,
-                    p.Position - Main.screenPosition,
-                    null,
-                    p.Color * (p.Alpha * fade * NihilityDomainSystem.DomainIntensity),
-                    direction.ToRotation(),
-                    Vector2.Zero,
-                    new Vector2(p.Length * p.Parallax, p.Width),
-                    SpriteEffects.None,
-                    0f
-                );
-            }
+                if (
+                    p.Life != 0
+                    && (
+                        p.Kind == ParticleKind.Rain
+                        || p.Kind == ParticleKind.Spray
+                        || p.Kind == ParticleKind.Splash
+                        || p.Kind == ParticleKind.ImpactRing
+                    ) == luminous
+                    && NihilityDomainSystem.IsPositionInActiveDomain(p.Position)
+                )
+                    DrawParticle(batch, p);
         }
         finally
         {
             batch.End();
         }
+    }
+
+    private static void DrawParticle(SpriteBatch batch, Particle p)
+    {
+        if (p.Kind == ParticleKind.ImpactRing)
+        {
+            DrawImpactRing(batch, p);
+            return;
+        }
+        float progress = p.Age / p.Life;
+        float fade =
+            p.Kind == ParticleKind.Fog
+                ? MathF.Sin(progress * MathF.PI)
+                : Math.Min(1f, Math.Min(p.Age, p.Life - p.Age) / DomainAtmosphereTuning.FadeTicks);
+        Texture2D texture = p.Kind == ParticleKind.Fog ? fogTexture! : streakTexture!;
+        float rotation =
+            p.Kind == ParticleKind.Fog ? 0f : p.Velocity.SafeNormalize(Vector2.UnitX).ToRotation();
+        float width =
+            p.Width
+            * (
+                p.Kind == ParticleKind.Spray
+                    ? 1f - progress * DomainAtmosphereTuning.SprayTaper
+                    : 1f
+            );
+        Vector2 scale = new(p.Length * p.Parallax / texture.Width, width / texture.Height);
+        Vector2 origin = new(texture.Width * 0.5f, texture.Height * 0.5f);
+        float alpha = p.Alpha * fade * NihilityDomainSystem.DomainIntensity;
+        if (p.Kind == ParticleKind.Spray && p.Bleed >= DomainAtmosphereTuning.BleedThreshold)
+            batch.Draw(
+                texture,
+                p.Position - Main.screenPosition,
+                null,
+                DomainAtmosphereTuning.FogCrimson * (alpha * DomainAtmosphereTuning.BleedAlpha),
+                rotation,
+                origin,
+                scale * DomainAtmosphereTuning.BleedScale,
+                SpriteEffects.None,
+                0f
+            );
+        batch.Draw(
+            texture,
+            p.Position - Main.screenPosition,
+            null,
+            p.Color * alpha,
+            rotation,
+            origin,
+            scale,
+            SpriteEffects.None,
+            0f
+        );
+    }
+
+    private static void EnsureTextures(GraphicsDevice device)
+    {
+        ringTexture ??= CreateRingTexture(device);
+        streakTexture ??= CreateTexture(device, false);
+        fogTexture ??= CreateTexture(device, true);
+    }
+
+    private static Texture2D CreateTexture(GraphicsDevice device, bool fog)
+    {
+        int width = DomainAtmosphereTuning.TextureWidth;
+        int height = DomainAtmosphereTuning.TextureHeight;
+        var pixels = new Color[width * height];
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                float u = (x + 0.5f) / width;
+                float v = (y + 0.5f) / height * 2f - 1f;
+                float alpha = fog
+                    ? MathF.Max(
+                        0f,
+                        MathF.Exp(
+                            -DomainAtmosphereTuning.FogFalloff
+                                * ((u * 2f - 1f) * (u * 2f - 1f) + v * v)
+                        ) - DomainAtmosphereTuning.FogEdge
+                    )
+                    : MathF.Pow(u, DomainAtmosphereTuning.StreakTailPower)
+                        * MathF.Max(
+                            0f,
+                            1f
+                                - MathF.Abs(v)
+                                    / MathF.Max(
+                                        DomainAtmosphereTuning.StreakTipFloor,
+                                        1f - u * DomainAtmosphereTuning.StreakTipTaper
+                                    )
+                        )
+                        * MathF.Min(1f, (1f - u) * DomainAtmosphereTuning.StreakHeadFalloff);
+                pixels[y * width + x] = Color.White * alpha;
+            }
+        }
+        Texture2D texture = new(device, width, height);
+        texture.SetData(pixels);
+        return texture;
     }
 }

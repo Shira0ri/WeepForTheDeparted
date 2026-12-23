@@ -43,7 +43,7 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
     {
         if (!CanEnqueue(worldPos) || strength <= 0f || length <= 0f)
             return;
-        DomainAtmosphereSystem.EnqueueSlash(worldPos, dir, length);
+        DomainAtmosphereSystem.EnqueueSlash(worldPos, dir, length, strength);
         Add(
             new Wake
             {
@@ -150,7 +150,13 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
                 Wakes[i] = wake;
         }
         UpdateFootsteps();
-        UpdateRain();
+        AdvanceRainTimer();
+    }
+
+    private static void AdvanceRainTimer()
+    {
+        if (rainTimer > 0)
+            rainTimer--;
     }
 
     private static void UpdateFootsteps()
@@ -195,26 +201,13 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
         previousVerticalSpeed = player.velocity.Y;
     }
 
-    private static void UpdateRain()
+    internal static void EnqueueRainDrop(Vector2 position)
     {
-        if (++rainTimer < DomainWaterWakeTuning.RainInterval)
+        if (rainTimer > 0 || !CanEnqueue(position))
             return;
-        rainTimer = 0;
-        float horizon = NihilityDomainSystem.ProjectWaterlineUV(
-            Main.screenPosition,
-            new Vector2(Main.screenWidth, Main.screenHeight),
-            Main.GameViewMatrix.TransformationMatrix
-        );
-        float y = MathHelper.Clamp(horizon, 0f, 1f);
-        Vector2 screen = new(
-            Main.rand.NextFloat(Main.screenWidth),
-            Main.rand.NextFloat(y * Main.screenHeight, Main.screenHeight)
-        );
-        Vector2 world =
-            Vector2.Transform(screen, Matrix.Invert(Main.GameViewMatrix.TransformationMatrix))
-            + Main.screenPosition;
+        rainTimer = DomainWaterWakeTuning.RainInterval;
         EnqueueConcentricRing(
-            world,
+            position,
             DomainWaterWakeTuning.RainRadius,
             DomainWaterWakeTuning.RainStrength,
             true

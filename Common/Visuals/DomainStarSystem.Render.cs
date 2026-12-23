@@ -2,12 +2,20 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using Terraria.GameContent;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
 public static partial class DomainStarSystem
 {
+    private static Texture2D? starGlow;
+
+    internal static void DisposeGlow()
+    {
+        Texture2D? texture = starGlow;
+        starGlow = null;
+        Main.QueueMainThreadAction(() => texture?.Dispose());
+    }
+
     public static void Draw(
         SpriteBatch sb,
         Vector2 screenSize,
@@ -27,9 +35,7 @@ public static partial class DomainStarSystem
         if (!initialized)
             EnsureInitialized();
 
-        Texture2D pixel = TextureAssets.MagicPixel.Value;
-        if (pixel == null)
-            return;
+        Texture2D pixel = GetStarGlow();
 
         DrawStars(
             sb,
@@ -266,31 +272,65 @@ public static partial class DomainStarSystem
         Color col
     )
     {
-        // Soft outer bloom
-        int bloomSize = (int)(size * 3.5f + 1f);
-        sb.Draw(
+        DrawStarLayer(
+            sb,
             pixel,
-            pos - new Vector2(bloomSize * 0.5f, bloomSize * 0.5f),
-            new Rectangle(0, 0, bloomSize, bloomSize),
-            col * 0.22f
+            pos,
+            size * DomainStarTuning.BloomScale,
+            col * DomainStarTuning.BloomOpacity
         );
+        DrawStarLayer(
+            sb,
+            pixel,
+            pos,
+            size * DomainStarTuning.HaloScale,
+            col * DomainStarTuning.HaloOpacity
+        );
+        DrawStarLayer(sb, pixel, pos, size, Color.White * (col.A / byte.MaxValue));
+    }
 
-        // Medium halo
-        int haloSize = (int)(size * 2f + 1f);
+    private static void DrawStarLayer(
+        SpriteBatch sb,
+        Texture2D texture,
+        Vector2 position,
+        float size,
+        Color color
+    )
+    {
         sb.Draw(
-            pixel,
-            pos - new Vector2(haloSize * 0.5f, haloSize * 0.5f),
-            new Rectangle(0, 0, haloSize, haloSize),
-            col * 0.45f
+            texture,
+            position,
+            null,
+            color,
+            0f,
+            new Vector2(texture.Width, texture.Height) * 0.5f,
+            size / texture.Width,
+            SpriteEffects.None,
+            0f
         );
+    }
 
-        // Crisp white-hot pinprick center
-        int coreSize = Math.Max(1, (int)size);
-        sb.Draw(
-            pixel,
-            pos - new Vector2(coreSize * 0.5f, coreSize * 0.5f),
-            new Rectangle(0, 0, coreSize, coreSize),
-            Color.White * (col.A / 255f)
-        );
+    private static Texture2D GetStarGlow()
+    {
+        if (starGlow is { IsDisposed: false })
+            return starGlow;
+        int size = DomainStarTuning.GlowTextureSize;
+        var pixels = new Color[size * size];
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f) / size - 0.5f;
+                float dy = (y + 0.5f) / size - 0.5f;
+                float m = Math.Max(
+                    0f,
+                    1f - MathF.Sqrt(dx * dx + dy * dy) * DomainStarTuning.GlowRadiusScale
+                );
+                pixels[y * size + x] = Color.White * (m * m * m);
+            }
+        }
+        starGlow = new Texture2D(Main.graphics.GraphicsDevice, size, size);
+        starGlow.SetData(pixels);
+        return starGlow;
     }
 }

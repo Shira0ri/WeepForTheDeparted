@@ -183,13 +183,13 @@ float4 RaymarchSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
     float3 colDeep = lerp(uCrimson * 0.58 + float3(0.03, 0.01, 0.005), float3(0.24, 0.05, 0.68), resMask);
     float3 baseVoid = uFallbackGrade > 0.5 ? float3(0.022, 0.012, 0.016) : float3(0.006, 0.004, 0.005);
 
-    // 3D curved-ray march with Rodrigues pitch tilt & ray-start jitter.
+    // 3D curved-ray march with Rodrigues pitch tilt and midpoint sampling.
     float3 tiltAxis = float3(1.0, 0.0, 0.0);
-    float pitch = 0.22;
+    float pitch = 0.08;
     float3 p = Rotate3D(float3(rayXY, -5.2), tiltAxis, pitch);
     float3 dir = Rotate3D(float3(0.0, 0.0, 1.0), tiltAxis, pitch);
-    float jitter = frac(sin(dot(float3(uv, t), float3(12.9898, 78.233, 51.9852))) * 43758.5453);
-    p += dir * (jitter * 0.34);
+    // Fixed midpoint sampling avoids per-pixel temporal salt-and-pepper jitter.
+    p += dir * 0.17;
 
     float captured = 0.0;
     float3 emission = 0.0;
@@ -206,17 +206,17 @@ float4 RaymarchSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
         float torus = length(float2(radial - 2.25, q.y)) - 0.85;
         float density = saturate(-torus * 1.65) * (1.0 - captured);
         float azim = atan2(q.x, q.z);
-        // Polar orbital shear accelerates toward the hole. Green erodes the medium
-        // itself, not just its color, to break the torus into uneven wisps.
+        // Keplerian orbital shear: inner plasma advances faster than outer plasma.
         float2 polar = float2(azim * 0.15915494 - t * (0.08 + 0.20 / max(radial, 0.5)),
                               radial * 0.35 + q.y * 0.2);
         float2 plasma = tex2Dlod(uImage0, float4(polar, 0.0, 0.0)).rg;
         density *= smoothstep(0.22, 0.72, density + plasma.g * 0.65 - 0.38);
         float doppler = 0.60 + 0.65 * saturate(-q.x / max(radial, 0.01) * 0.5 + 0.5);
-        // Three linear-HDR temperature stops: mahogany, blood crimson, hot scarlet.
+        // Three saturated temperature stops; only the innermost plasma reaches hot scarlet.
         float heat = saturate((3.1 - radial) / 1.8);
-        float3 blackbody = lerp(float3(0.18, 0.012, 0.015), colGlow, smoothstep(0.0, 0.65, heat));
-        blackbody = lerp(blackbody, colCore * 2.2 + float3(0.8, 0.025, 0.035), smoothstep(0.60, 1.0, heat));
+        float3 blackbody = lerp(float3(0.18, 0.012, 0.008), float3(1.0, 0.035, 0.025), smoothstep(0.0, 0.65, heat));
+        blackbody = lerp(blackbody, float3(1.8, 0.24, 0.10), smoothstep(0.78, 1.0, heat));
+        blackbody = lerp(blackbody, blackbody * float3(0.75, 0.65, 1.25), resMask);
         emission += blackbody * density * doppler * (0.55 + plasma.r) * 0.16;
     }
 
@@ -289,17 +289,6 @@ float4 AccentsSkyPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : CO
     float3 hdr = (ringColor * photonCore + colSilver * photonHalo) * photonWeight * outsideCore;
     if (isReflection)
         hdr *= 0.58;
-
-    // Foreground brush strokes cross the lower shadow, not the distant lensed crescent.
-    // RGB supplies streak modulation, eroded gaps and brittle dry-brush fibres.
-    float2 brushUV = float2(d.x / R * 0.55 - uTime * 0.035, d.y / R * 3.5);
-    float3 brush = tex2D(uImage0, brushUV).rgb;
-    float curve = d.y / R - (0.03 + 0.06 * (d.x / R) * (d.x / R));
-    float threads = exp(-abs(curve + (brush.r - 0.5) * 0.035) * 90.0)
-                  + exp(-abs(curve - 0.095) * 140.0) * 0.65;
-    float brushMask = smoothstep(0.28, 0.62, brush.g) * smoothstep(0.32, 0.75, brush.b)
-                    * (1.0 - smoothstep(0.75, 1.25, abs(d.x / R)));
-    hdr += uCrimson * threads * brushMask * 1.8;
 
     // Horizon haze is broad and low contrast. A broken vertical reflection column
     // is confined beneath the source rather than producing a full-screen flat line.
@@ -428,32 +417,35 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float omegaDist = abs(omegaSdf);
     float upperVis = smoothstep(R * 0.16, -R * 0.02, d.y) * smoothstep(R * 3.6, R * 1.5, abs(d.x));
 
-    // Seam-free arc coordinate: 0 on left, PI/2 at top, PI on right.
+    // The upper semicircle has a continuous angle through the apex; the linear
+    // term extends its tangent smoothly into the horizontal disk shoulders.
     float archAngle = atan2(max(-d.y, 0.0), -d.x);
     float arcCoord = archAngle * 1.45 + (d.x / R) * 0.60;
+    float normalCoord = omegaSdf / R;
+    float warp = tex2D(uImage0, float2(arcCoord * 0.20 + t * 0.08, normalCoord * 0.35 + 0.17)).g - 0.5;
+    float warpedNormal = normalCoord + warp * 0.16;
+    // More frequency across the curve than along it makes filaments tangential.
+    float flowSlow = tex2D(uImage0, float2(arcCoord * 0.30 + t * 0.12, warpedNormal * 2.2)).r;
+    float flowFast = tex2D(uImage0, float2(arcCoord * 0.43 + t * 0.21, warpedNormal * 3.1 + 0.37)).r;
+    float coreFlow = tex2D(uImage0, float2(arcCoord * 0.25 + t * 0.10, warp * 0.22 + 0.61)).r;
+    float tipFade = smoothstep(-3.6, -1.9, d.x / R);
+    float width = lerp(0.006, 0.013, coreFlow) * lerp(0.45, 1.0, tipFade);
+    // A smooth asymmetric Gaussian puts the hot ridge just inside the grazing edge.
+    // The outer side has a wider shoulder, without a derivative break at the ridge.
+    float coreOffset = normalCoord + 0.003;
+    float outerSide = smoothstep(-0.012, 0.012, coreOffset);
+    float coreWidth = width * lerp(0.65, 1.65, outerSide);
+    float coreRatio = coreOffset / max(coreWidth, 0.0001);
+    float archCore = exp(-coreRatio * coreRatio) * (1.35 + 1.1 * coreFlow) * tipFade * upperVis;
 
-    // Two-speed silky tangential light surges racing smoothly RIGHT -> LEFT along the arch.
-    float flowSlow = tex2D(uImage0, float2(arcCoord * 0.65 + t * 0.36, omegaSdf / R * 0.45)).r;
-    float flowFast = tex2D(uImage0, float2(arcCoord * 1.15 + t * 0.68, omegaSdf / R * 0.60 + 0.37)).r;
-    float surgeWave = pow(saturate(0.5 + 0.5 * sin(arcCoord * 2.6 + t * 2.20 + flowSlow * 1.6)), 3.0);
-    float microStreak = pow(saturate(0.5 + 0.5 * sin(arcCoord * 5.8 + t * 3.80 + flowFast * 1.8)), 4.0);
-
-    // Sleek razor-thin companion hairline hugging closely outside the main arch (zero radial wobble).
-    float companionDist = abs(omegaSdf - R * 0.038);
-    float companionCore = exp(-companionDist / (R * 0.0075)) * (0.28 + 0.90 * flowFast + 0.80 * microStreak);
-
-    // 3-lobe optical exponential bloom: white-hot core infused with rich crimson body & wide bloom.
-    float coreMod = 0.78 + 0.44 * flowSlow + 0.72 * surgeWave;
-    float haloMod = 0.62 + 0.55 * flowFast + 0.68 * surgeWave;
-    float archCore = (exp(-omegaDist / (R * 0.012)) * 2.10 * coreMod + companionCore * 0.85) * upperVis;
-    float archMid = exp(-omegaDist / (R * 0.036)) * (0.48 + 0.52 * surgeWave + 0.34 * microStreak) * upperVis;
-    float archTight = exp(-omegaDist / (R * 0.092)) * 0.95 * haloMod * upperVis;
-    float archWide = exp(-omegaDist / (R * 0.30)) * (0.32 + 0.20 * flowSlow) * upperVis;
-
-    // Keep event horizon pitch-black; let soft bloom gently kiss the wide dark gap.
-    float gapAtten = lerp(0.28, 1.0, smoothstep(R * 1.02, R * 1.24, dist));
-    hdr += (colCore * archCore + colGlow * (archCore * 0.35 + archMid * 0.85 + archTight) + colSilver * (archMid * 0.40) + colDeep * archWide)
-         * outsideCore * gapAtten;
+    // One Cauchy body with a continuously blended exponential tail avoids shell borders.
+    float bloomDistance = omegaDist / (R * 0.10);
+    float bloom = 1.0 / (1.0 + bloomDistance * bloomDistance);
+    float tail = exp(-omegaDist / (R * 0.40));
+    float opticalBloom = (bloom * 1.05 + tail * 0.30) * (0.72 + 0.20 * flowSlow + 0.16 * flowFast) * upperVis;
+    float gapAtten = lerp(0.28, 1.0, smoothstep(R * 0.98, R * 1.42, dist));
+    hdr += (colCore * archCore + colGlow * (archCore * 0.35 + opticalBloom)
+          + colDeep * opticalBloom * 0.38) * outsideCore * gapAtten;
 
     // 3) Lower lensed crescent arc + faint concentric inner hairline.
     //    Underside of far disk bent beneath shadow: also flows RIGHT -> LEFT (clockwise along bottom).
@@ -469,48 +461,44 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float lowerHair = exp(-abs(dist - (lowerR - R * 0.055)) / (R * 0.006)) * 0.42 * lowerMod * bottomFocus;
     hdr += (colCore * (lowerCore + lowerHair) + colGlow * lowerGlow) * outsideCore;
 
-    // 4) Silky velocity-sheared accretion disk: flows LEFT -> RIGHT across the front of the shadow.
+    // 4) Silky velocity-sheared accretion disk (LEFT -> RIGHT)
     float frontMask = smoothstep(-R * 0.05, R * 0.14, d.y);
     float diskVis = lerp(outsideCore, 1.0, frontMask);
 
-    // High-frequency horizontal velocity streaks (prevents large blotchy clouds from NoiseSoft01).
-    float shearX = d.x / R * 0.38 - t * 0.14;
-    float shearY = d.y / R * 8.5;
-    float streakA = tex2D(uImage0, float2(shearX * 1.25, shearY + sin(d.x / R * 1.8) * 0.18)).r;
-    float streakB = tex2D(uImage0, float2(shearX * 2.40 - t * 0.18, shearY * 1.85 + 0.41)).r;
-    float fineThread = pow(saturate(0.5 + 0.5 * sin(d.y / R * 58.0 + streakA * 4.2)), 2.2);
+    float invR = 1.0 / max(R, 0.0001);
+    float shearX = d.x * invR * 0.32 - t * 0.14;
+    float shearY = d.y * invR;
+    // Low-frequency 2D warp bends both texture octaves instead of imposing parallel sine rows.
+    float diskWarp = tex2D(uImage0, float2(shearX * 0.43, shearY * 0.55 + t * 0.04)).g - 0.5;
+    float warpedShear = shearY + diskWarp * 0.18;
+    float streakA = tex2D(uImage0, float2(shearX, warpedShear * 2.5)).r;
+    float streakB = tex2D(uImage0, float2(shearX * 1.6 - t * 0.08, warpedShear * 4.1 + 0.41)).r;
+    float fineThread = saturate(streakA * 0.58 + streakB * 0.42);
     float darkLanes = lerp(0.18, 1.0, smoothstep(0.24, 0.68, streakB));
 
-    float diskYEnv = exp(-abs(d.y - R * 0.07) / (R * 0.24));
-    float diskXEnv = smoothstep(R * 4.2, R * 0.9, abs(d.x));
-    // Open up slightly beneath the center so the lower shadow & bottom crescent remain crisp.
+    float3 diskEnvExp = exp(float3(
+        -abs(d.y - R * 0.07) / (R * 0.24),
+        -abs(d.y - R * 0.01) / (R * 0.020),
+        -abs(d.y - R * 0.02) / (R * 0.025)));
     float beneathFade = 1.0 - 0.58 * smoothstep(R * 0.18, R * 0.65, d.y) * smoothstep(R * 1.4, 0.0, abs(d.x));
-    float wispySheet = diskYEnv * diskXEnv * beneathFade * (0.26 + 0.68 * streakA + 0.48 * fineThread) * darkLanes * diskVis;
+    float wispySheet = diskEnvExp.x * smoothstep(R * 4.2, R * 0.9, abs(d.x)) * beneathFade
+                     * (0.26 + 0.68 * streakA + 0.48 * fineThread) * darkLanes * diskVis;
+    float fastStreak = pow(saturate(0.5 + 0.5 * sin(d.x * invR * 6.5 - t * 3.2 + streakA * 3.0)), 4.0)
+                     * diskEnvExp.z * smoothstep(R * 2.3, R * 0.2, abs(d.x)) * frontMask;
+    float frontCore = (diskEnvExp.y * smoothstep(R * 3.4, R * 0.6, abs(d.x)) * (1.05 + 0.45 * streakA) + fastStreak * 0.95) * diskVis;
 
-    // Incandescent front-crossing band + fast foreground luminous streaks sweeping LEFT -> RIGHT.
-    float frontBandY = exp(-abs(d.y - R * 0.01) / (R * 0.036));
-    float frontBandX = smoothstep(R * 3.4, R * 0.6, abs(d.x));
-    float fastStreak = pow(saturate(0.5 + 0.5 * sin(d.x / R * 6.5 - t * 3.2 + streakA * 3.0)), 4.0)
-                     * exp(-abs(d.y - R * 0.02) / (R * 0.025))
-                     * smoothstep(R * 2.3, R * 0.2, abs(d.x)) * frontMask;
-    float frontCore = (frontBandY * frontBandX * (1.05 + 0.45 * streakA) + fastStreak * 0.95) * diskVis;
-
-    // Luminous shoulder hotspots where the Omega fillets merge into the horizontal disk.
     float2 shL = d - float2(-R * 1.65, R * 0.01);
     float2 shR = d - float2( R * 1.65, R * 0.01);
-    float shSpot = (exp(-length(shL * float2(0.55, 2.2)) / (R * 0.28))
-                  + exp(-length(shR * float2(0.55, 2.2)) / (R * 0.28))) * 1.35;
+    float shSpot = exp(-length(shL * float2(0.70, 2.5)) / (R * 0.18)) * 1.10
+                 + exp(-length(shR * float2(0.70, 2.5)) / (R * 0.18)) * 0.55;
 
-    // Rich crimson plasma body laced with razor-thin white-hot threads & crimson-infused front core.
     float whiteStream = saturate(fineThread * 0.48 + smoothstep(0.58, 0.84, streakA) * 0.36);
     float3 wispyCol = lerp(colDeep * 1.15 + colGlow * 0.95, colCore * 0.95, whiteStream * 0.42);
     float3 diskHdr = wispyCol * (wispySheet * 1.12)
                    + colGlow * (frontCore * 1.30 + shSpot * 1.15)
-                   + colCore * (frontCore * 1.05 + shSpot * 0.72 + fastStreak * 0.95);
+                   + colCore * (frontCore * 1.05 + shSpot * 0.30 + fastStreak * 0.95);
 
-    // Only occlude background/void behind the front disk — NEVER cut a dark notch out of the
-    // arch's own optical bloom at the left/right shoulders!
-    float diskOcclude = smoothstep(uDiskOcclusion.x * 2.4, uDiskOcclusion.y * 1.8, wispySheet + frontCore * 0.7) * frontMask;
+    float diskOcclude = smoothstep(0.06, 0.55, wispySheet + frontCore * 0.7) * frontMask;
     float shadowOcclude = diskOcclude * (1.0 - outsideCore * 0.92);
     hdr = hdr * (1.0 - shadowOcclude * 0.85) + diskHdr;
 
@@ -532,13 +520,15 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     {
         hdr *= 0.58;
         float horizonSeam = exp(-abs(coords.y - horizonY) * 85.0) * 0.42;
-        hdr += colCore * horizonSeam;
+        hdr += float3(0.62, 0.62, 0.62) * horizonSeam;
         float reflectedHighlight = max(hdr.r, max(hdr.g, hdr.b));
         hdr *= 1.0 + waterRidge * uWaterSurface.z * saturate(reflectedHighlight * 1.25);
     }
 
     hdr += float3(0.86, 0.52, 1.28) * resShock;
     float3 finalColor = HdrToDisplay(hdr);
+    float ign = frac(52.9829189 * frac(dot(coords * uResolution, float2(0.06711056, 0.00583715))));
+    finalColor = saturate(finalColor + (ign - 0.5) * (1.5 / 255.0));
     float finalAlpha = uOpacity;
 
     // Expanding Reflection Wave Masking (when the blade is drawn / Domain opens or closes).
@@ -617,9 +607,13 @@ float4 ForegroundWaterPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0)
     float seamAlpha = seamGlow * mask;
     float waterWeight = below * saturate(uForegroundWaterAlpha + seamGlow);
     float4 water = ray * waterWeight;
-    float3 seamColor = HdrToDisplay(float3(1.0, 0.91, 0.92)) * seamAlpha;
-    return float4(water.rgb * (1.0 - seamAlpha) + seamColor,
-                  water.a * (1.0 - seamAlpha) + seamAlpha) * DomainSplit(coords, uResolution).x;
+    float3 seamColor = HdrToDisplay(float3(0.62, 0.62, 0.62)) * seamAlpha;
+    float3 finalColor = water.rgb * (1.0 - seamAlpha) + seamColor;
+    float finalAlpha = water.a * (1.0 - seamAlpha) + seamAlpha;
+    // The source is already display-mapped and premultiplied; scale noise by coverage.
+    float ign = frac(52.9829189 * frac(dot(coords * uResolution, float2(0.06711056, 0.00583715))));
+    finalColor = saturate(finalColor + (ign - 0.5) * (1.5 / 255.0) * finalAlpha);
+    return float4(finalColor, finalAlpha) * DomainSplit(coords, uResolution).x;
 }
 
 technique ForegroundWaterTech

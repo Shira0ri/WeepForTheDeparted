@@ -377,9 +377,9 @@ public sealed partial class ScreenBreakFinisherSystem
                 ScreenBreakFinisherTuning.ShardRimWidth
             );
         }
-        Weep2DPrimitives.DrawLine(batch, tip, left, rim, ScreenBreakFinisherTuning.ShardRimWidth);
-        Weep2DPrimitives.DrawLine(batch, left, right, rim, ScreenBreakFinisherTuning.ShardRimWidth);
-        Weep2DPrimitives.DrawLine(batch, right, tip, rim, ScreenBreakFinisherTuning.ShardRimWidth);
+        DrawGlassEdge(batch, tip, left, right, rim);
+        DrawGlassEdge(batch, left, right, tip, rim);
+        DrawGlassEdge(batch, right, tip, left, rim);
     }
 
     private static void DrawFallbackAfterCapture(

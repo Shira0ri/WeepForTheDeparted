@@ -222,7 +222,7 @@ public static partial class NihilityDomainRender
         spriteBatch.Begin(
             SpriteSortMode.Deferred,
             BlendState.Additive,
-            SamplerState.PointClamp,
+            SamplerState.LinearClamp,
             DepthStencilState.None,
             RasterizerState.CullNone,
             null,
@@ -293,8 +293,7 @@ public static partial class NihilityDomainRender
             rippleActive,
             audience
         );
-        Texture2D canvas = ChrysosShaderLoader.DomainPlasmaPack?.Value
-            ?? TextureAssets.MagicPixel.Value;
+        Texture2D canvas = ChrysosShaderLoader.NoiseSoft01?.Value ?? TextureAssets.MagicPixel.Value;
         if (preRendering)
         {
             PreRenderRay(sb, shader, canvas, screenSize, overTiles);
@@ -310,20 +309,11 @@ public static partial class NihilityDomainRender
         {
             shader.CurrentTechnique = shader.Techniques["Technique1"];
             DrawFullscreenPass(sb, shader, canvas, (int)screenSize.X, (int)screenSize.Y);
-            return;
         }
-        shader.CurrentTechnique = shader.Techniques["AccentsTech"];
-        DrawFullscreenPass(sb, shader, canvas, (int)screenSize.X, (int)screenSize.Y);
     }
 
-    private static (int Width, int Height) RaySize(Vector2 screenSize)
-    {
-        float scale = ChrysosBlackHoleLensingSystem.GetRaymarchScale();
-        return (
-            System.Math.Max(1, (int)(screenSize.X * scale)),
-            System.Math.Max(1, (int)(screenSize.Y * scale))
-        );
-    }
+    private static (int Width, int Height) RaySize(Vector2 screenSize) =>
+        (System.Math.Max(1, (int)screenSize.X), System.Math.Max(1, (int)screenSize.Y));
 
     private static void PreRenderRay(
         SpriteBatch sb,
@@ -347,7 +337,7 @@ public static partial class NihilityDomainRender
         GraphicsDevice gd = Main.instance.GraphicsDevice;
         gd.SetRenderTarget(target);
         gd.Clear(Color.Transparent);
-        shader.CurrentTechnique = shader.Techniques["RaymarchTech"];
+        shader.CurrentTechnique = shader.Techniques["Technique1"];
         DrawFullscreenPass(sb, shader, canvas, rayW, rayH);
         if (overTiles)
         {

@@ -25,8 +25,6 @@ public partial class SlashedDreamUltimate
         );
     }
 
-    private ushort seamTarget = ushort.MaxValue;
-    private uint seamGeneration;
     private Vector2 finisherFocal;
 
     private void BeginSinglePlayerFracture(Vector2 position, NPC? target)
@@ -73,33 +71,6 @@ public partial class SlashedDreamUltimate
             );
     }
 
-    private void TrackLiveSeam()
-    {
-        NPC? target = seamTarget < Main.maxNPCs ? Main.npc[seamTarget] : null;
-        if (
-            target is not { active: true, life: > 0 }
-            || target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration != seamGeneration
-        )
-        {
-            target = FindPrimaryTarget();
-            seamTarget = target == null ? ushort.MaxValue : (ushort)target.whoAmI;
-            seamGeneration = target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0;
-        }
-        Vector2 screenCenter =
-            Main.screenWidth > 0 && Main.screenHeight > 0
-                ? Main.screenPosition
-                    + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f)
-                : target?.Center ?? UltOrigin + new Vector2(LockedFacingDir * 160f, 0f);
-        for (int i = 0; i < ActiveSeams.Count; i++)
-        {
-            var seam = ActiveSeams[i];
-            if (!seam.PersistUntilSnap)
-                continue;
-            seam.WorldCenter = screenCenter;
-            ActiveSeams[i] = seam;
-        }
-    }
-
     internal void PresentImpact(
         byte cue,
         byte variant,
@@ -133,7 +104,7 @@ public partial class SlashedDreamUltimate
         else if (cue is 8 or 9 or 10)
         {
             BeginCueFracture(cue, position, target, generation);
-            PresentCleaveImpact(cue, variant, position, target, generation, angle);
+            PresentCleaveImpact(cue, variant, position, target, angle);
             PresentRainbladeFlowerCue(cue, variant, position, target, generation, impactSize);
         }
 
@@ -201,15 +172,9 @@ public partial class SlashedDreamUltimate
         byte variant,
         Vector2 position,
         ushort target,
-        uint generation,
         float angle
     )
     {
-        if (cue == 10)
-        {
-            seamTarget = target;
-            seamGeneration = generation;
-        }
         float halfLengthScale = cue switch
         {
             8 => 0.42f,
