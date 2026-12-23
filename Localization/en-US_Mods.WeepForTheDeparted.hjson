@@ -9,21 +9,31 @@ Items: {
 			'''
 		CompactMechanics:
 			'''
-			[c/F5D078:Left-Click:] 4-hit True Melee combo; the 4th strike delivers a long-range True Melee Sure-Hit in a focused forward cone.
-			[c/F5D078:Right-Click:] [c/C896FF:Flash Step] ([c/F5D078:{0}] charges) leaves [c/C896FF:Shadow Clones] that detonate in an [c/C896FF:Octobolt Cross-Rift].
+			[c/F5D078:Left-Click:] 4-hit True Melee combo; the 4th strike delivers a long-range
+			  True Melee Sure-Hit in a focused forward cone.
+			[c/F5D078:Right-Click:] [c/C896FF:Flash Step] ([c/F5D078:{0}] charges) leaves [c/C896FF:Shadow Clones]
+			  that detonate in an [c/C896FF:Octobolt Cross-Rift].
 			'''
 		ExpandedMechanics:
 			'''
 			[c/F5D078:Left-Click:] 4-hit True Melee combo.
-			  The 4th strike triggers a long-range True Melee Sure-Hit in a focused forward cone (line of sight; always counts as a True Melee hit, or weapon hit in Vanilla, and triggers on-hit effects). Inside [c/FF5672:Nihility Domain], every strike becomes a wider omnidirectional Sure-Hit ignoring walls and aim.
+			  The 4th strike triggers a long-range True Melee Sure-Hit in a focused forward
+			  cone (line of sight; always counts as a True Melee hit, or weapon hit in
+			  Vanilla, and triggers on-hit effects). Inside [c/FF5672:Nihility Domain], every strike
+			  becomes a wider omnidirectional Sure-Hit ignoring walls and aim.
 			[c/F5D078:Right-Click —] [c/C896FF:Flash Step] ([c/F5D078:{0}] Charges):
-			  Slices enemies along your path ([c/F5D078:{1}% / {2}% / {3}% / {4}%] damage) and leaves a [c/C896FF:Shadow Clone] at each step.
-			  [c/F5D078:{5}s] after spending all charges or when the [c/F5D078:{6}s] recast window ends, clones chain converging cuts (at 3+ clones, [c/F5D078:{7}%] per cut) into an [c/C896FF:Octobolt Cross-Rift] ([c/F5D078:{8}%] primary, [c/F5D078:{9}%] Blast AoE).
+			  Slices enemies along your path ([c/F5D078:{1}% / {2}% / {3}% / {4}%] damage)
+			  and leaves a [c/C896FF:Shadow Clone] at each step.
+			  [c/F5D078:{5}s] after spending all charges or when the [c/F5D078:{6}s] recast window ends,
+			  clones chain converging cuts (at 3+ clones, [c/F5D078:{7}%] per cut) into an
+			  [c/C896FF:Octobolt Cross-Rift] ([c/F5D078:{8}%] primary, [c/F5D078:{9}%] Blast AoE).
 			'''
 		Controls:
 			'''
-			[[c/F5D078:{0}]]: Open [c/FF5672:Nihility Domain] ([c/F5D078:{1}s] field · [c/FF5672:Crimson Nihility] [c/F5D078:{2}%] DR / [c/F5D078:{3}%] Def shred · [c/F5D078:{4}s] CD).
-			[[c/F5D078:{5}]]: Cast [c/FF5672:Slashed Dream Cries in Red] at [c/F5D078:{6}/{6}] [c/FF5672:Slashed Dream] (opens a Partial Domain outside [[c/F5D078:{0}]]).
+			[[c/F5D078:{0}]]: Open [c/FF5672:Nihility Domain] ([c/F5D078:{1}s] field · [c/FF5672:Crimson Nihility]
+			  [c/F5D078:{2}%] DR / [c/F5D078:{3}%] Def shred · [c/F5D078:{4}s] CD).
+			[[c/F5D078:{5}]]: Cast [c/FF5672:Slashed Dream Cries in Red] at [c/F5D078:{6}/{6}] [c/FF5672:Slashed Dream]
+			  (opens a Partial Domain outside [[c/F5D078:{0}]]).
 			'''
 		Scaling: Profile: [c/F5D078:{0}] · Stage: [c/F5D078:{1}] · Base Damage: [c/F5D078:{2} (+{3})] · Bonus Crit: [c/F5D078:+{4}%]
 		ShiftHint: "[c/B8A8C8:Hold Shift for full mechanics]"
@@ -40,10 +50,26 @@ Items: {
 		Flavor: '''[c/B8A8C8:"Memory fades like rain on a quiet shore, leaving only the weight of the blade."]'''
 		TierHeader: Scales across Pre-Hardmode / Hardmode / Post-Moon Lord.
 		PassiveCompact: +{0} Melee Damage · +{1} Melee Crit Chance.
-		MirageCompact: Melee Crits inflict [c/C896FF:Mirage Fizzle] ([c/F5D078:{0}s]), increasing Final Melee Damage up to +{1}.
+		MirageCompact:
+			'''
+			Melee Crits inflict [c/C896FF:Mirage Fizzle] ([c/F5D078:{0}s]), increasing Final Melee
+			  Damage up to +{1}.
+			'''
 		PassiveExpanded: Passive: +{0} Melee Damage · +{1} Melee Crit Chance.
-		MirageExpanded: "[c/C896FF:Mirage Fizzle:] Direct melee swing Crits and True Melee Crits always inflict [c/C896FF:Mirage Fizzle] for [c/F5D078:{0}s] at any distance; other Melee Crits must hit inside your True Melee Range."
-		SteererExpanded: Steerer: Deal up to +{0} Final Melee Damage to targets with [c/C896FF:Mirage Fizzle]. Scales with distinct debuffs on the target (up to [c/F5D078:{1}]). Direct melee swings and True Melee hits always trigger at [c/F5D078:100%] effectiveness; other Melee hits scale with close-range proximity ([c/F5D078:100%] inside True Melee Range, decaying linearly to [c/F5D078:0%] at [c/F5D078:{2}x] distance).
+		MirageExpanded:
+			'''
+			[c/C896FF:Mirage Fizzle:] Direct melee swing Crits and True Melee Crits always inflict
+			  [c/C896FF:Mirage Fizzle] for [c/F5D078:{0}s] at any distance; other Melee Crits must hit
+			  inside your True Melee Range.
+			'''
+		SteererExpanded:
+			'''
+			Steerer: Deal up to +{0} Final Melee Damage to targets with [c/C896FF:Mirage Fizzle].
+			  Scales with distinct debuffs on the target (up to [c/F5D078:{1}]). Direct melee swings
+			  and True Melee hits always trigger at [c/F5D078:100%] effectiveness; other Melee hits
+			  scale with close-range proximity ([c/F5D078:100%] inside True Melee Range, decaying
+			  linearly to [c/F5D078:0%] at [c/F5D078:{2}x] distance).
+			'''
 		RangeReadout: True Melee Range: [c/F5D078:{0}px] ([c/F5D078:{1}x] weapon size · falls off to [c/F5D078:{2}px])
 		ShiftHint: "[c/B8A8C8:Hold Shift for full mechanics]"
 	}
@@ -111,6 +137,20 @@ Configs: {
 		Vanilla: {
 			Label: Vanilla
 			Tooltip: Uses the Vanilla Terraria balance profile across all progression stages.
+		}
+	}
+
+	DomainVfxQuality: {
+		Tooltip: ""
+
+		Full: {
+			Label: Full
+			Tooltip: ""
+		}
+
+		Reduced: {
+			Label: Reduced
+			Tooltip: ""
 		}
 	}
 }
