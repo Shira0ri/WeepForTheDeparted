@@ -175,6 +175,11 @@ internal static partial class NaughtSlashArcRenderer
     private static readonly Vector3 VioletDeep = new(0.44f, 0.04f, 0.72f);
     private static readonly Vector3 VioletEdge = new(0.10f, 0.015f, 0.18f);
 
+    private static readonly Vector3 CrimsonCore = new(1.48f, 1.28f, 1.36f);
+    private static readonly Vector3 CrimsonMid = new(1.18f, 0.16f, 0.72f);
+    private static readonly Vector3 CrimsonDeep = new(0.50f, 0.03f, 0.52f);
+    private static readonly Vector3 CrimsonEdge = new(0.12f, 0.012f, 0.16f);
+
     public static NaughtSlashArcDef BuildBeatDef(
         int beat,
         float aim,
@@ -216,10 +221,10 @@ internal static partial class NaughtSlashArcRenderer
             BrushInk = p.InkMix,
             DryBrush = p.DryMix,
             SplitTail = p.SplitMix,
-            ColCore = p.UseFinisherPalette ? NaughtDomainAttackTuning.Hot : VioletCore,
-            ColMid = p.UseFinisherPalette ? NaughtDomainAttackTuning.Bright : VioletMid,
-            ColDeep = p.UseFinisherPalette ? NaughtDomainAttackTuning.Deep : VioletDeep,
-            ColEdge = p.UseFinisherPalette ? NaughtDomainAttackTuning.Dark : VioletEdge,
+            ColCore = p.UseFinisherPalette ? CrimsonCore : VioletCore,
+            ColMid = p.UseFinisherPalette ? CrimsonMid : VioletMid,
+            ColDeep = p.UseFinisherPalette ? CrimsonDeep : VioletDeep,
+            ColEdge = p.UseFinisherPalette ? CrimsonEdge : VioletEdge,
         };
     }
 }
