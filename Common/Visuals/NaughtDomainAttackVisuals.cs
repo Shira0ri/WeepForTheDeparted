@@ -15,8 +15,8 @@ internal static class NaughtDomainAttackVisuals
         && DomainNet.ContainsFull(owner, position)
         && CasterProjectile.Find<SlashedDreamUltimate>(owner) == null;
 
-    internal static string BladeTexturePath(int owner, Vector2 position, bool forceRed = false) =>
-        forceRed || (owner >= 0 && owner < Main.maxPlayers && DomainNet.Contains(owner, position))
+    internal static string BladeTexturePath(int owner, Vector2 position) =>
+        owner >= 0 && owner < Main.maxPlayers && DomainNet.Contains(owner, position)
             ? "WeepForTheDeparted/Content/Items/Weapons/NaughtUltBlade"
             : "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";
 
