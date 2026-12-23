@@ -22,10 +22,17 @@ float4 PetalPS(float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR0
     float hot = (1.0 - smoothstep(0.0, 0.025, field)) * coverage * active;
     float glowFade = 1.0 - smoothstep(0.0, 0.30, uDissolve);
     float alpha = texel.a * coverage * lerp(1.0, glowFade, uGlowPass);
-    float3 body = texel.rgb * (0.88 + 0.20 * fbm);
+    // Narrow anisotropic streaks scroll outward; the broad pulse follows them.
+    float vein = pow(saturate(1.0 - abs(b - 0.65) * 3.5), 5.0);
+    float wave = 0.5 + 0.5 * sin(p.x * 18.0 - uTime * 3.0);
+    float3 body = texel.rgb * (0.88 + 0.20 * fbm + 0.07 * wave);
+    body += float3(0.28, 0.008, 0.016) * vein * texel.a;
     body = lerp(body, float3(0.75, 0.035, 0.018) * texel.a, lip * 0.85);
     body = lerp(body, float3(1.0, 0.75, 0.62) * texel.a, hot);
     body = lerp(body, float3(1.0, 0.4, 0.3) * texel.a, uPlasma);
-    return float4(body * coverage * lerp(1.0, glowFade, uGlowPass), alpha);
+    // FNA Additive uses source alpha: unpremultiply the glow once so the
+    // sampled alpha, dissolve coverage and fade are applied exactly once.
+    float3 glow = texel.rgb / max(texel.a, 0.0001);
+    return float4(lerp(body * coverage, glow, uGlowPass), alpha);
 }
 technique RainbladePetal { pass P0 { PixelShader = compile ps_3_0 PetalPS(); } }

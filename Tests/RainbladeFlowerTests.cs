@@ -14,6 +14,7 @@ internal static class RainbladeFlowerTests
         CheckDiameterClampAndSpan();
         CheckVariantTuning();
         CheckSymmetry();
+        CheckPetalDepth();
         CheckImpactAdmission();
         CheckReleaseAndCorePhases();
         CheckCoreReplacementFootprint();
@@ -59,6 +60,23 @@ internal static class RainbladeFlowerTests
             )
                 throw new InvalidOperationException("Petal silhouettes differ across spokes.");
         }
+    }
+
+    private static void CheckPetalDepth()
+    {
+        bool[] seen = new bool[RainbladeFlowerTuning.PetalAngles.Length];
+        foreach (int index in RainbladeFlowerTuning.PetalOrder)
+        {
+            if (index < 0 || index >= seen.Length || seen[index])
+                throw new InvalidOperationException("Petal depth order is not a permutation.");
+            seen[index] = true;
+        }
+        if (RainbladeFlowerTuning.PetalOrder.Length != seen.Length)
+            throw new InvalidOperationException("Expected two back and three front petals.");
+        CheckNear(RainbladeFlowerTuning.BackPetalCount, 2f);
+        CheckNear(RainbladeFlowerTuning.BackPetalScale, 0.93f);
+        CheckNear(RainbladeFlowerTuning.BackPetalValue, 0.80f);
+        CheckNear(RainbladeFlowerTuning.BackPetalGlow, 0.72f);
     }
 
     private static void CheckImpactAdmission()

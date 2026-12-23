@@ -32,6 +32,10 @@ internal static class RainbladeFlowerTuning
     internal const float CoreHaloScale = 1.45f;
     internal const float PlaneCompression = 0.94f;
     internal const float PetalDepthShade = 0.08f;
+    internal const int BackPetalCount = 2;
+    internal const float BackPetalScale = 0.93f;
+    internal const float BackPetalValue = 0.80f;
+    internal const float BackPetalGlow = 0.72f;
     internal const float BackingScale = 1.8f;
     internal const float SeamIntensity = 0.4f;
     internal const int ShredInterval = 3;
