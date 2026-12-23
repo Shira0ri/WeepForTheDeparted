@@ -18,6 +18,7 @@ internal struct SeverPlane
     public int HoldTicks;
     public int Duration;
     public float Scale;
+    public float SeamIntensity;
     public bool IsMiniCut;
 
     public readonly float EffectiveScale => Scale > 0f ? Scale : 1f;

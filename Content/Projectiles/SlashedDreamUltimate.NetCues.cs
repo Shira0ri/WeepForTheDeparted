@@ -105,7 +105,15 @@ public partial class SlashedDreamUltimate
         {
             BeginCueFracture(cue, position, target, generation);
             PresentCleaveImpact(cue, variant, position, target, angle);
-            PresentRainbladeFlowerCue(cue, variant, position, target, generation, impactSize);
+            PresentRainbladeFlowerCue(
+                cue,
+                variant,
+                position,
+                target,
+                generation,
+                impactSize,
+                angle
+            );
         }
 
         NihilityDomainSystem.AnomalyPulse = cue switch
@@ -122,17 +130,20 @@ public partial class SlashedDreamUltimate
             _ => 0f,
         };
         if (cameraFeedback && Owner.whoAmI == Main.myPlayer)
+            PresentImpactCamera(cue);
+    }
+
+    private void PresentImpactCamera(byte cue)
+    {
+        NaughtPlayer naught = Owner!.GetModPlayer<NaughtPlayer>();
+        naught.AddUltCameraRecoil(new Vector2(LockedFacingDir * (cue == 8 ? 4.5f : 14f), 2f));
+        float zoomPunch = cue switch
         {
-            NaughtPlayer naught = Owner.GetModPlayer<NaughtPlayer>();
-            naught.AddUltCameraRecoil(new Vector2(LockedFacingDir * (cue == 8 ? 4.5f : 14f), 2f));
-            float zoomPunch = cue switch
-            {
-                10 => -0.56f,
-                8 => -0.08f,
-                _ => -0.28f,
-            };
-            naught.PunchUltCameraZoom(zoomPunch);
-        }
+            10 => -0.56f,
+            8 => -0.08f,
+            _ => -0.28f,
+        };
+        naught.PunchUltCameraZoom(zoomPunch);
     }
 
     private void BeginCueFracture(byte cue, Vector2 position, ushort target, uint generation)
@@ -149,7 +160,8 @@ public partial class SlashedDreamUltimate
         Vector2 position,
         ushort target,
         uint generation,
-        Vector2 impactSize
+        Vector2 impactSize,
+        float angle
     )
     {
         if (Owner == null)
@@ -162,6 +174,7 @@ public partial class SlashedDreamUltimate
             target,
             generation,
             impactSize,
+            angle,
             IsFastUltimateEnabled ? ScaleUltTicks(5, minTicks: 1) / 5f : 1f,
             IsFastUltimateEnabled ? ScaleUltTicks(36, minTicks: 2) / 36f : 1f
         );

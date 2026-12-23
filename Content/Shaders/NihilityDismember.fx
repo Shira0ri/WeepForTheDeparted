@@ -12,7 +12,7 @@
 float4x4 uMatrix;
 float2 uSnapDims;
 float4 uCutGeom[MAX_SEVER_PLANES];   // xy = plane origin (center-relative px), zw = unit normal
-float4 uCutStyle[MAX_SEVER_PLANES];  // x = glow intensity, y = falloff half-width px
+float4 uCutStyle[MAX_SEVER_PLANES];  // x = glow energy, y = falloff half-width px, z = seam intensity
 int uActiveCuts;
 float uBasePass;                     // 1.0 = draw chilled body + cuts; 0.0 = extra cut-glow batch only
 float uColdDesat;                    // 0..1 desaturation factor
@@ -71,10 +71,12 @@ float4 PS_Sever(PSInput input) : COLOR0
     {
         float dist   = abs(dot(pxLocal - uCutGeom[i].xy, uCutGeom[i].zw));
         float radius = max(uCutStyle[i].y, 0.001);
-        float energy = uCutStyle[i].x;
+        float intensity = saturate(uCutStyle[i].z);
+        float energy = uCutStyle[i].x * intensity;
         float ratio  = dist / radius;
         float aura   = exp(-ratio * ratio * 1.15) * energy;
-        float core   = exp(-ratio * ratio * 4.20) * energy;
+        // Dimmed cuts suppress the white core more than the crimson rim.
+        float core   = exp(-ratio * ratio * 4.20) * energy * intensity;
         peakAura = max(peakAura, aura);
         peakCore = max(peakCore, core);
     }

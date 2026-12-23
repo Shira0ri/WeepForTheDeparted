@@ -13,6 +13,7 @@ internal static class RainbladeFlowerTests
     {
         CheckDiameterClampAndSpan();
         CheckVariantTuning();
+        CheckSymmetry();
         CheckImpactAdmission();
         CheckReleaseAndCorePhases();
         CheckCoreReplacementFootprint();
@@ -38,6 +39,25 @@ internal static class RainbladeFlowerTests
             CheckNear(RainbladeFlowerTuning.DiameterScale(variant), 1f);
             CheckNear(RainbladeFlowerTuning.RevealScale(variant), 1f);
             CheckNear(RainbladeFlowerTuning.HoldScale(variant), 1f);
+        }
+    }
+
+    private static void CheckSymmetry()
+    {
+        for (int i = 0; i < RainbladeFlowerTuning.PetalAngles.Length; i++)
+        {
+            int next = (i + 1) % RainbladeFlowerTuning.PetalAngles.Length;
+            float spacing = MathHelper.WrapAngle(
+                RainbladeFlowerTuning.PetalAngles[next] - RainbladeFlowerTuning.PetalAngles[i]
+            );
+            CheckNear(spacing, MathHelper.TwoPi / RainbladeFlowerTuning.PetalAngles.Length);
+            CheckNear(RainbladeFlowerTuning.PetalLengths[i], 1f);
+            CheckNear(RainbladeFlowerTuning.PetalWidths[i], 1f);
+            if (
+                RainbladeFlowerTuning.PetalVariants[i] != RainbladeFlowerTuning.PetalVariants[0]
+                || RainbladeFlowerTuning.PetalFlip[i] != RainbladeFlowerTuning.PetalFlip[0]
+            )
+                throw new InvalidOperationException("Petal silhouettes differ across spokes.");
         }
     }
 
@@ -234,11 +254,7 @@ internal static class RainbladeFlowerTests
         int tendrilForks = 0;
         foreach (var strand in aura.Tendrils)
         {
-            if (
-                strand.Kinks.Length != RainbladeFlowerTuning.TendrilSegments + 1
-                || strand.Erosion.Length != RainbladeFlowerTuning.TendrilSegments
-            )
-                throw new InvalidOperationException("Invalid black lightning geometry.");
+            CheckTendrilGeometry(strand);
             if (strand.ForkSegment == -1)
                 continue;
             tendrilForks++;
@@ -272,12 +288,32 @@ internal static class RainbladeFlowerTests
                 throw new InvalidOperationException("Invalid bolt fork.");
         }
         if (
-            tendrilForks < RainbladeFlowerTuning.ForkMinCount
-            || tendrilForks > RainbladeFlowerTuning.ForkMaxCount
+            tendrilForks != aura.Tendrils.Length
             || boltForks < RainbladeFlowerTuning.ForkMinCount
             || boltForks > RainbladeFlowerTuning.ForkMaxCount
         )
             throw new InvalidOperationException("Invalid fork count.");
+    }
+
+    private static void CheckTendrilGeometry(RainbladeFlowerSystem.AuraStrand strand)
+    {
+        if (
+            strand.Kinks.Length != RainbladeFlowerTuning.TendrilSegments + 1
+            || strand.Steps.Length != RainbladeFlowerTuning.TendrilSegments + 1
+        )
+            throw new InvalidOperationException("Invalid black lightning geometry.");
+        CheckNear(strand.Steps[0], 0f);
+        CheckNear(strand.Steps[^1], 1f);
+        bool irregular = false;
+        for (int i = 1; i < strand.Steps.Length; i++)
+        {
+            float step = strand.Steps[i] - strand.Steps[i - 1];
+            if (step <= 0f)
+                throw new InvalidOperationException("Tendril steps are not increasing.");
+            irregular |= MathF.Abs(step - 1f / RainbladeFlowerTuning.TendrilSegments) > 0.001f;
+        }
+        if (!irregular)
+            throw new InvalidOperationException("Tendril steps are evenly spaced.");
     }
 
     private static void CheckNear(float actual, float expected)

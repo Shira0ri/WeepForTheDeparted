@@ -30,7 +30,8 @@ internal static partial class DismemberNet
         float Angle,
         ushort Duration,
         ushort Hold,
-        float Scale
+        float Scale,
+        float SeamIntensity
     )
     {
         internal uint Age => unchecked(WeepNet.Tick - Birth);
@@ -57,6 +58,7 @@ internal static partial class DismemberNet
             packet.Write(Duration);
             packet.Write(Hold);
             packet.Write(Scale);
+            packet.Write(SeamIntensity);
         }
     }
 
@@ -94,7 +96,8 @@ internal static partial class DismemberNet
         NPC npc,
         float angle,
         int duration,
-        int hold
+        int hold,
+        float seamIntensity = 1f
     )
     {
         if (Main.netMode == NetmodeID.SinglePlayer)
@@ -106,7 +109,8 @@ internal static partial class DismemberNet
                 duration,
                 hold,
                 cast,
-                caster.Player.whoAmI
+                caster.Player.whoAmI,
+                seamIntensity
             );
             return;
         }
@@ -131,7 +135,8 @@ internal static partial class DismemberNet
                 angle,
                 (ushort)duration,
                 (ushort)hold,
-                1f
+                1f,
+                seamIntensity
             );
             cuts.Add(cut);
             cut.Send(-1);
@@ -182,7 +187,8 @@ internal static partial class DismemberNet
             angle,
             clampedDuration,
             clampedHold,
-            safeScale
+            safeScale,
+            1f
         );
         cuts.Add(cut);
         TrimMiniCutsForTarget(cut.Target);
@@ -281,7 +287,8 @@ internal static partial class DismemberNet
             cut.Cast,
             cut.Caster,
             cut.Generation,
-            age
+            age,
+            cut.SeamIntensity
         );
     }
 
@@ -300,6 +307,7 @@ internal static partial class DismemberNet
         ushort duration = reader.ReadUInt16(),
             hold = reader.ReadUInt16();
         float scale = reader.ReadSingle();
+        float seamIntensity = reader.ReadSingle();
         if (
             !WeepNet.Complete(reader)
             || caster >= Main.maxPlayers
@@ -308,6 +316,8 @@ internal static partial class DismemberNet
             || session == 0
             || id == 0
             || !float.IsFinite(angle)
+            || !float.IsFinite(seamIntensity)
+            || seamIntensity is < 0f or > 1f
             || !float.IsFinite(scale)
             || scale is <= 0f or > 4f
             || duration is < 1 or > 600
@@ -335,7 +345,8 @@ internal static partial class DismemberNet
                     angle,
                     duration,
                     hold,
-                    scale
+                    scale,
+                    seamIntensity
                 )
             );
     }

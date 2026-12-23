@@ -24,6 +24,7 @@ internal static partial class DismemberNet
                 0f,
                 duration,
                 0,
+                1f,
                 1f
             );
             if (cut.Age != age || (cut.Age < cut.Duration) != (age < duration))
@@ -53,7 +54,8 @@ internal static partial class DismemberNet
             0.75f,
             duration,
             2,
-            1.5f
+            1.5f,
+            0.4f
         );
         sent.WritePayload(writer);
         writer.Flush();

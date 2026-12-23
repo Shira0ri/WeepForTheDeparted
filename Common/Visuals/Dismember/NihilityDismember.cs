@@ -81,7 +81,8 @@ public partial class NihilityDismember : ModSystem
         uint cast = 0,
         int caster = -1,
         uint generation = 0,
-        int age = 0
+        int age = 0,
+        float seamIntensity = 1f
     )
     {
         if (Main.dedServ || npc == null || !npc.active)
@@ -115,7 +116,7 @@ public partial class NihilityDismember : ModSystem
             }
         }
 
-        AppendPlane(actor, cutPointWorld, cutAngle, holdFrames);
+        AppendPlane(actor, cutPointWorld, cutAngle, holdFrames, seamIntensity: seamIntensity);
         BackdateLastPlane(actor, age);
         return true;
     }
@@ -335,7 +336,8 @@ public partial class NihilityDismember : ModSystem
         int duration = DefaultDuration,
         int holdFrames = DefaultHoldFrames,
         uint cast = 0,
-        int caster = -1
+        int caster = -1,
+        float seamIntensity = 1f
     )
     {
         if (npc == null || !npc.active)
@@ -343,13 +345,31 @@ public partial class NihilityDismember : ModSystem
 
         CollectGroup(npc, groupBuffer);
         if (groupBuffer.Count <= 1)
-            return Trigger(npc, cutPointWorld, cutAngle, duration, holdFrames, cast, caster);
+            return Trigger(
+                npc,
+                cutPointWorld,
+                cutAngle,
+                duration,
+                holdFrames,
+                cast,
+                caster,
+                seamIntensity: seamIntensity
+            );
 
         bool triggered = false;
         for (int i = 0; i < groupBuffer.Count; i++)
         {
             NPC part = groupBuffer[i];
-            triggered |= Trigger(part, part.Center, cutAngle, duration, holdFrames, cast, caster);
+            triggered |= Trigger(
+                part,
+                part.Center,
+                cutAngle,
+                duration,
+                holdFrames,
+                cast,
+                caster,
+                seamIntensity: seamIntensity
+            );
         }
         groupBuffer.Clear();
         return triggered;

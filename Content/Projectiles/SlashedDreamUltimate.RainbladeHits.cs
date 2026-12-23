@@ -201,23 +201,15 @@ public partial class SlashedDreamUltimate
             naughtPlayer != null
             && (Main.netMode == NetmodeID.SinglePlayer || cutRoots.Add(root.whoAmI))
         )
-            DismemberNet.TriggerGroup(naughtPlayer, CastId, target, angle, 240, 14);
-
-        for (int d = 0; d < 12 + detonated * 6; d++)
-        {
-            int dustType = detonated > 0 ? DustID.CrimsonTorch : DustID.Shadowflame;
-            Vector2 vel = Main.rand.NextVector2Circular(6f, 6f);
-            var dust = NaughtDustReflection.Spawn(
-                CasterProjectile.Slot(Projectile),
-                target.Center,
-                dustType,
-                vel,
-                100,
-                default,
-                1.5f
+            DismemberNet.TriggerGroup(
+                naughtPlayer,
+                CastId,
+                target,
+                angle,
+                240,
+                14,
+                RainbladeFlowerTuning.SeamIntensity
             );
-            dust.noGravity = true;
-        }
 
         enemiesHit++;
     }

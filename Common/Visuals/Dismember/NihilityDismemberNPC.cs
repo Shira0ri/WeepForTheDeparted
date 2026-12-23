@@ -207,7 +207,7 @@ public sealed class NihilityDismemberNpc : GlobalNPC
             planeStyleBuf[i] = new Vector4(
                 ComputeGlowEnergy(actor, plane),
                 ComputeGlowRadius(actor, plane),
-                0f,
+                plane.SeamIntensity,
                 0f
             );
         }

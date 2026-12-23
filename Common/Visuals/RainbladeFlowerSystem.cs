@@ -22,6 +22,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         internal float BreakupAt;
         internal float RevealAt;
         internal float Diameter;
+        internal float SlashAngle;
         internal bool HasTarget;
         internal bool CoreActive = true;
         internal AuraData Aura = null!;
@@ -50,6 +51,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
             SparkStartScale,
             SparkEndScale;
         internal float[] Kinks = Array.Empty<float>();
+        internal float[] Steps = Array.Empty<float>();
         internal float[] Erosion = Array.Empty<float>();
         internal float[] ForkKinks = Array.Empty<float>();
     }
@@ -163,18 +165,8 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
 
     private static void ConfigureTendrilForks(AuraRandom random, AuraStrand[] strands)
     {
-        int[] order = new int[strands.Length];
-        for (int i = 0; i < order.Length; i++)
-            order[i] = i;
-        Shuffle(random, order);
-        int count = RandomInt(
-            random,
-            RainbladeFlowerTuning.ForkMinCount,
-            RainbladeFlowerTuning.ForkMaxCount
-        );
-        for (int i = 0; i < count; i++)
+        foreach (AuraStrand strand in strands)
         {
-            AuraStrand strand = strands[order[i]];
             strand.ForkSegment = RandomInt(
                 random,
                 RainbladeFlowerTuning.TendrilForkMinSegment,
@@ -204,11 +196,12 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         float[] kinks = new float[segments + 1];
         for (int i = 1; i < segments; i++)
             kinks[i] =
-                Range(
+                kinks[i - 1] * RainbladeFlowerTuning.TendrilKinkMemory
+                + Range(
                     random,
                     RainbladeFlowerTuning.TendrilMinKink,
                     RainbladeFlowerTuning.TendrilMaxKink
-                ) * (i % 2 == 0 ? 1f : -1f);
+                ) * RandomSign(random);
         return kinks;
     }
 
@@ -228,11 +221,31 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
                 RainbladeFlowerTuning.TendrilMaxWidth
             ),
             Kinks = CreateTendrilKinks(random, RainbladeFlowerTuning.TendrilSegments),
-            Erosion = new float[RainbladeFlowerTuning.TendrilSegments],
+            Steps = CreateTendrilSteps(random),
+            Curve = Range(
+                random,
+                -RainbladeFlowerTuning.TendrilCurveDrift,
+                RainbladeFlowerTuning.TendrilCurveDrift
+            ),
         };
-        for (int i = 0; i < strand.Erosion.Length; i++)
-            strand.Erosion[i] = random.Next();
         return strand;
+    }
+
+    private static float[] CreateTendrilSteps(AuraRandom random)
+    {
+        float[] steps = new float[RainbladeFlowerTuning.TendrilSegments + 1];
+        for (int i = 1; i < steps.Length; i++)
+            steps[i] =
+                steps[i - 1]
+                + Range(
+                    random,
+                    RainbladeFlowerTuning.TendrilMinStep,
+                    RainbladeFlowerTuning.TendrilMaxStep
+                );
+        float total = steps[^1];
+        for (int i = 1; i < steps.Length; i++)
+            steps[i] /= total;
+        return steps;
     }
 
     private static readonly List<Flower> Flowers = new(8);
@@ -331,6 +344,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         ushort target,
         uint generation,
         Vector2 size,
+        float slashAngle,
         float revealSpeedScale,
         float holdSpeedScale
     )
@@ -343,6 +357,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
                 target,
                 generation,
                 size,
+                slashAngle,
                 revealSpeedScale,
                 holdSpeedScale
             );
@@ -355,6 +370,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         ushort target,
         uint generation,
         Vector2 size,
+        float slashAngle,
         float revealSpeedScale,
         float holdSpeedScale
     )
@@ -371,6 +387,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
                 Generation = generation,
                 HasTarget = true,
                 Diameter = diameter,
+                SlashAngle = slashAngle,
                 RevealAt =
                     RainbladeFlowerTuning.RevealSeconds
                     * RainbladeFlowerTuning.RevealScale(variant)
@@ -416,6 +433,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
             Flower flower = Flowers[i];
             FollowTarget(flower);
             flower.Age += 1f / 60f;
+            ShedPetal(flower);
             float lifetime =
                 flower.BreakupAt
                 + Math.Max(

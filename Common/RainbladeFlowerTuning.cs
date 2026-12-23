@@ -30,7 +30,34 @@ internal static class RainbladeFlowerTuning
     internal const float PetalTextureRootY = 64f;
     internal const float CoreRevealSeconds = 0.025f;
     internal const float CoreHaloScale = 1.45f;
-    internal const float CoreGlowRise = 1.8f;
+    internal const float PlaneCompression = 0.94f;
+    internal const float PetalDepthShade = 0.08f;
+    internal const float BackingScale = 1.8f;
+    internal const float SeamIntensity = 0.4f;
+    internal const int ShredInterval = 3;
+    internal const int ShredLifetime = 28;
+    internal const float ShredSpeed = 2.5f;
+    internal const float ShredDrift = 1.2f;
+    internal const float ShredScale = 0.42f;
+    internal const float ShredDrag = 0.96f;
+    internal const float ShredSpin = 0.09f;
+    internal const float ShredWidth = 0.18f;
+    internal const float ShredLength = 0.65f;
+    internal static readonly Color ShredColor = new(120, 7, 17, 220);
+    internal const float ReleaseCurl = 0.15f;
+    internal const float ReleasePinch = 0.65f;
+    internal const float ReleaseWind = 0.10f;
+    internal const float TendrilExitStart = 0.93f;
+    internal const float TendrilWhipAngle = 0.20f;
+    internal const float TendrilWhipReach = 0.25f;
+    internal const float TendrilKinkMemory = 0.45f;
+    internal const float TendrilMinStep = 0.55f;
+    internal const float TendrilMaxStep = 1.45f;
+    internal const float TendrilCurveDrift = 0.10f;
+    internal const float InkWispScale = 0.24f;
+    internal const float InkWispWidth = 0.08f;
+    internal const float InkWispLength = 0.9f;
+    internal static readonly Color InkWispColor = new(5, 1, 3, 180);
     internal const float Rainblade1DiameterScale = 1f;
     internal const float Rainblade2DiameterScale = 1f;
     internal const float Rainblade3DiameterScale = 1f;
@@ -101,8 +128,6 @@ internal static class RainbladeFlowerTuning
     internal const float TendrilSproutEnd = 0.16f;
     internal const float TendrilFadeStart = 0.85f,
         InkFadeStart = 0.90f;
-    internal const float TendrilErosionStart = 0.62f,
-        TendrilErosionEnd = 0.96f;
     internal const float ForkWidth = 0.55f;
     internal const float BloomWidth = 1.8f,
         BloomOpacity = 0.38f;
@@ -156,10 +181,10 @@ internal static class RainbladeFlowerTuning
         MathHelper.ToRadians(162f),
     };
     internal static readonly int[] PetalOrder = { 0, 1, 4, 2, 3 };
-    internal static readonly int[] PetalVariants = { 0, 0, 1, 2, 1 };
-    internal static readonly bool[] PetalFlip = { false, true, false, false, true };
-    internal static readonly float[] PetalLengths = { 1.00f, 1.00f, 0.98f, 1.04f, 0.98f };
-    internal static readonly float[] PetalWidths = { 1.00f, 1.00f, 0.98f, 1.02f, 0.98f };
+    internal static readonly int[] PetalVariants = { 0, 0, 0, 0, 0 };
+    internal static readonly bool[] PetalFlip = { false, false, false, false, false };
+    internal static readonly float[] PetalLengths = { 1f, 1f, 1f, 1f, 1f };
+    internal static readonly float[] PetalWidths = { 1f, 1f, 1f, 1f, 1f };
 
     internal static float DiameterScale(byte variant) =>
         variant switch

@@ -19,6 +19,7 @@ public sealed partial class RainbladeFlowerSystem
     {
         if (!IsEnabled() || Main.dedServ || Flowers.Count == 0)
             return;
+        DrawBacking(batch);
         DrawAuraPass(batch, BlendState.Additive, AuraPass.BackGlow);
         DrawAuraPass(batch, BlendState.AlphaBlend, AuraPass.Ink);
         DrawPetalPass(batch, device, BlendState.AlphaBlend, false);
@@ -39,13 +40,74 @@ public sealed partial class RainbladeFlowerSystem
         Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
         if (noise == null)
             effect = null;
+        try
+        {
+            foreach (Flower flower in Flowers.Where(CanPresent))
+            {
+                Vector2 center = flower.Center - Main.screenPosition;
+                Matrix plane =
+                    Matrix.CreateTranslation(-center.X, -center.Y, 0f)
+                    * Matrix.CreateRotationZ(-flower.SlashAngle)
+                    * Matrix.CreateScale(1f, RainbladeFlowerTuning.PlaneCompression, 1f)
+                    * Matrix.CreateRotationZ(flower.SlashAngle)
+                    * Matrix.CreateTranslation(center.X, center.Y, 0f);
+                batch.Begin(
+                    SpriteSortMode.Immediate,
+                    blend,
+                    Main.DefaultSamplerState,
+                    DepthStencilState.None,
+                    Main.Rasterizer,
+                    effect,
+                    plane * Main.GameViewMatrix.TransformationMatrix
+                );
+                try
+                {
+                    float reveal = MathHelper.Clamp(flower.Age / flower.RevealAt, 0f, 1f);
+                    float release = MathHelper.Clamp(
+                        (flower.Age - flower.BreakupAt) / RainbladeFlowerTuning.PetalTailSeconds,
+                        0f,
+                        1f
+                    );
+                    if (effect != null && noise != null)
+                    {
+                        ShaderLoader.ConfigureRainbladePetal(
+                            effect,
+                            1f - reveal,
+                            release,
+                            Main.GlobalTimeWrappedHourly,
+                            glow
+                        );
+                        device.Textures[1] = noise;
+                        device.SamplerStates[1] = SamplerState.LinearWrap;
+                        effect.CurrentTechnique.Passes[0].Apply();
+                    }
+                    DrawFlower(batch, flower, glow, false);
+                }
+                finally
+                {
+                    batch.End();
+                }
+            }
+        }
+        finally
+        {
+            device.Textures[1] = null;
+            device.SamplerStates[1] = SamplerState.LinearClamp;
+        }
+    }
+
+    private static void DrawBacking(SpriteBatch batch)
+    {
+        Texture2D texture = ModContent
+            .Request<Texture2D>("WeepForTheDeparted/Assets/Textures/RainbladeVoidHalo")
+            .Value;
         batch.Begin(
-            SpriteSortMode.Immediate,
-            blend,
+            SpriteSortMode.Deferred,
+            BlendState.AlphaBlend,
             Main.DefaultSamplerState,
             DepthStencilState.None,
             Main.Rasterizer,
-            effect,
+            null,
             Main.GameViewMatrix.TransformationMatrix
         );
         try
@@ -58,27 +120,23 @@ public sealed partial class RainbladeFlowerSystem
                     0f,
                     1f
                 );
-                if (effect != null && noise != null)
-                {
-                    ShaderLoader.ConfigureRainbladePetal(
-                        effect,
-                        1f - reveal,
-                        release,
-                        Main.GlobalTimeWrappedHourly,
-                        glow
-                    );
-                    device.Textures[1] = noise;
-                    device.SamplerStates[1] = SamplerState.LinearWrap;
-                    effect.CurrentTechnique.Passes[0].Apply();
-                }
-                DrawFlower(batch, flower, glow, false);
+                float scale = flower.Diameter * RainbladeFlowerTuning.BackingScale / texture.Width;
+                batch.Draw(
+                    texture,
+                    flower.Center - Main.screenPosition,
+                    null,
+                    Color.White * (reveal * (1f - release)),
+                    0f,
+                    texture.Size() * 0.5f,
+                    scale,
+                    SpriteEffects.None,
+                    0f
+                );
             }
         }
         finally
         {
             batch.End();
-            device.Textures[1] = null;
-            device.SamplerStates[1] = SamplerState.LinearClamp;
         }
     }
 
@@ -125,7 +183,8 @@ public sealed partial class RainbladeFlowerSystem
                 hold,
                 release,
                 glow,
-                flower.Aura.FlowerTilt
+                flower.Aura.FlowerTilt,
+                flower.SlashAngle
             );
         if (coreOnly)
             DrawCore(batch, center, flower, glow);
@@ -139,7 +198,8 @@ public sealed partial class RainbladeFlowerSystem
         float hold,
         float release,
         bool glow,
-        float tilt
+        float tilt,
+        float slashAngle
     )
     {
         Texture2D texture = ModContent
@@ -152,22 +212,34 @@ public sealed partial class RainbladeFlowerSystem
         foreach (int i in RainbladeFlowerTuning.PetalOrder)
         {
             Vector2 axis = (RainbladeFlowerTuning.PetalAngles[i] + tilt).ToRotationVector2();
-            Vector2 origin = center + axis * radius * ReleaseDistance(release);
+            Vector2 tangent = new(-axis.Y, axis.X);
+            Vector2 origin =
+                center
+                + radius
+                    * (
+                        axis * ReleaseDistance(release)
+                        + tangent * RainbladeFlowerTuning.ReleaseWind * release
+                    );
             float length =
                 radius * BloomScale(reveal, hold) * RainbladeFlowerTuning.PetalLengths[i];
             float width =
                 radius
                 * RainbladeFlowerTuning.PetalWidthScale
                 * RainbladeFlowerTuning.PetalWidths[i]
-                * BloomScale(reveal, hold);
+                * BloomScale(reveal, hold)
+                * (1f - RainbladeFlowerTuning.ReleasePinch * release);
             DrawPetal(
                 batch,
                 texture,
                 origin,
-                axis.ToRotation() - RainbladeFlowerTuning.SettleRadians * hold,
+                axis.ToRotation()
+                    - RainbladeFlowerTuning.SettleRadians * hold
+                    + RainbladeFlowerTuning.ReleaseCurl * release,
                 length,
                 width,
-                1f,
+                1f
+                    - RainbladeFlowerTuning.PetalDepthShade
+                        * (1f - MathF.Sin(axis.ToRotation() - slashAngle)),
                 i
             );
         }
@@ -232,7 +304,7 @@ public sealed partial class RainbladeFlowerSystem
         );
         float factor = CoreDiamondFactor(release);
         float opacity = glow ? CoreFadeFactor(release) : factor;
-        float sizeFactor = glow ? 1f + release * RainbladeFlowerTuning.CoreGlowRise : factor;
+        float sizeFactor = factor;
         Texture2D texture = ModContent
             .Request<Texture2D>(
                 glow
@@ -266,25 +338,31 @@ public sealed partial class RainbladeFlowerSystem
         int index
     )
     {
-        float s = (float)index / RainbladeFlowerTuning.TendrilSegments;
-        float distance = MathHelper.Lerp(
-            TendrilRoot(u),
-            strand.Reach
-                * (
-                    RainbladeFlowerTuning.TendrilExpand
-                    + RainbladeFlowerTuning.TendrilExpandRise * u
-                ),
-            s
-        );
+        float s = strand.Steps[index];
+        float exit = Smooth(RainbladeFlowerTuning.TendrilExitStart, 1f, u);
+        float distance =
+            MathHelper.Lerp(
+                TendrilRoot(u),
+                strand.Reach
+                    * (
+                        RainbladeFlowerTuning.TendrilExpand
+                        + RainbladeFlowerTuning.TendrilExpandRise * u
+                    ),
+                s
+            )
+            + exit * RainbladeFlowerTuning.TendrilWhipReach * s;
         float side =
             (
                 strand.Kinks[index]
+                + strand.Curve * MathF.Sin(MathHelper.Pi * s)
                 + MathF.Sin(
                     u * RainbladeFlowerTuning.TendrilTremorSpeed
                         + index * RainbladeFlowerTuning.TendrilTremorStep
                 ) * RainbladeFlowerTuning.TendrilTremor
             ) * MathF.Sin(MathHelper.Pi * s);
-        Vector2 axis = strand.Angle.ToRotationVector2();
+        Vector2 axis = (
+            strand.Angle + exit * RainbladeFlowerTuning.TendrilWhipAngle * s
+        ).ToRotationVector2();
         return center + (axis * distance + new Vector2(-axis.Y, axis.X) * side) * radius;
     }
 
@@ -307,21 +385,6 @@ public sealed partial class RainbladeFlowerSystem
                 ) * RainbladeFlowerTuning.TendrilTremor
             ) * MathF.Sin(MathHelper.Pi * s);
         return root + (axis * strand.ForkLength * s + new Vector2(-axis.Y, axis.X) * side) * radius;
-    }
-
-    private static bool TendrilSegmentVisible(float u, AuraStrand strand, int index)
-    {
-        float s = (float)index / RainbladeFlowerTuning.TendrilSegments;
-        float erosion = MathHelper.Clamp(
-            (u - RainbladeFlowerTuning.TendrilErosionStart)
-                / (
-                    RainbladeFlowerTuning.TendrilErosionEnd
-                    - RainbladeFlowerTuning.TendrilErosionStart
-                ),
-            0f,
-            1f
-        );
-        return erosion <= strand.Erosion[index] + RainbladeFlowerTuning.ErosionPositionBias * s;
     }
 
     private static void DrawTendril(
@@ -350,10 +413,13 @@ public sealed partial class RainbladeFlowerSystem
     {
         for (int i = 0; i < RainbladeFlowerTuning.TendrilSegments; i++)
         {
-            if (!TendrilSegmentVisible(u, strand, i))
-                continue;
-            float s = (float)i / RainbladeFlowerTuning.TendrilSegments;
-            float width = radius * strand.Width * (1f - RainbladeFlowerTuning.TendrilTipTaper * s);
+            float s = strand.Steps[i];
+            float width =
+                radius
+                * strand.Width
+                * (1f - s)
+                * (1f - s)
+                * (1f - Smooth(RainbladeFlowerTuning.TendrilExitStart, 1f, u));
             DrawTendrilLine(
                 batch,
                 TendrilPoint(center, radius, u, strand, i),

@@ -84,7 +84,8 @@ public partial class NihilityDismember
         int holdFrames,
         int durationTicks = 0,
         float scale = 1f,
-        bool isMiniCut = false
+        bool isMiniCut = false,
+        float seamIntensity = 1f
     )
     {
         if (actor.SnapshotWidth <= 0 || actor.Planes.Count >= MaxPlanesPerActor)
@@ -112,6 +113,7 @@ public partial class NihilityDismember
             Duration = durationTicks,
             Scale = scale,
             IsMiniCut = isMiniCut,
+            SeamIntensity = seamIntensity,
         };
 
         if (!isMiniCut)
