@@ -13,7 +13,11 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer
 {
+    private const uint InputSequenceJumpLimit = 120;
+    private const uint InputResyncIdleTicks = 60;
     private byte blockedHeld;
+    private uint lastInputResyncTick;
+    private bool hasInputResync;
 
     private static bool IsLocalWorldInputBlocked =>
         !Main.dedServ && ChrysosUltInputSystem.IsWorldInputBlocked();
@@ -100,6 +104,22 @@ public partial class NaughtPlayer
 
     internal void SendWeaponInput(bool dash) => SendInput(dash ? (byte)8 : (byte)4);
 
+    internal uint NextInputSequence()
+    {
+        inputSequence = inputSequence == uint.MaxValue ? 1u : inputSequence + 1u;
+        return inputSequence;
+    }
+
+    internal bool ShouldForceInputResync(uint now)
+    {
+        if (hasInputResync && unchecked(now - lastInputResyncTick) < 30)
+            return false;
+
+        hasInputResync = true;
+        lastInputResyncTick = now;
+        return true;
+    }
+
     private void SendInput(byte edges)
     {
         if (
@@ -114,7 +134,7 @@ public partial class NaughtPlayer
         localHeld = held;
 
         using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.ActionInput);
-        packet.Write(++inputSequence);
+        packet.Write(NextInputSequence());
         packet.Write((byte)(localHeld | edges));
         Vector2 aim = Main.MouseWorld;
         packet.WriteVector(aim);
@@ -135,6 +155,22 @@ public partial class NaughtPlayer
     }
 
     internal void ConfirmDashController() => dashPreview = null;
+
+    internal void RebaseInputSequenceFromAck(uint inputAck)
+    {
+        if (inputAck == 0)
+            return;
+
+        bool tooFarAhead =
+            WeepNet.Newer(inputSequence, inputAck)
+            && unchecked(inputSequence - inputAck) > InputSequenceJumpLimit;
+        bool behindServer = WeepNet.Newer(inputAck, inputSequence);
+        if (!tooFarAhead && !behindServer)
+            return;
+
+        inputSequence = inputAck;
+        dashPreview = null;
+    }
 
     private void PredictDash()
     {
@@ -170,17 +206,25 @@ public partial class NaughtPlayer
         uint sequence = r.ReadUInt32();
         byte buttons = r.ReadByte();
         Vector2 aim = r.ReadFiniteVector();
+        if (!WeepNet.Complete(r) || buttons > 63 || !WeepNet.Newer(sequence, acceptedInput))
+            return;
+
         if (
-            !WeepNet.Complete(r)
-            || buttons > 63
-            || !WeepNet.Newer(sequence, acceptedInput)
-            || (acceptedInput != 0 && unchecked(sequence - acceptedInput) > 120)
-            || (
-                lastInputTick == WeepNet.Tick
-                && acceptedInput != 0
-                && (buttons & 60) == 0
-                && (buttons & 3) == (remoteButtons & 3)
-            )
+            acceptedInput != 0
+            && unchecked(sequence - acceptedInput) > InputSequenceJumpLimit
+            && unchecked(WeepNet.Tick - lastInputTick) < InputResyncIdleTicks
+        )
+        {
+            if (Main.netMode == NetmodeID.Server && ShouldForceInputResync(WeepNet.Tick))
+                PublishState(Player.whoAmI, force: true);
+            return;
+        }
+
+        if (
+            lastInputTick == WeepNet.Tick
+            && acceptedInput != 0
+            && (buttons & 60) == 0
+            && (buttons & 3) == (remoteButtons & 3)
         )
             return;
 

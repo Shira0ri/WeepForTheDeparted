@@ -6,6 +6,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Systems;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -28,7 +29,8 @@ public partial class NaughtPlayer
         DashRecastWindow = 12,
         DomainCooldown = 13,
         DomainHold = 14,
-        Count = 15,
+        FleetingStepSlow = 15,
+        Count = 16,
     }
 
     private static bool IsCountUpTimer(SyncTimer timer) =>
@@ -51,6 +53,7 @@ public partial class NaughtPlayer
             Timer(DashRecastWindow),
             Timer(DomainCooldown),
             Timer(DomainHoldTimer),
+            Timer(FleetingStepSlowTimer),
         ];
 
     private static ushort Timer(int value) => (ushort)Math.Clamp(value, 0, ushort.MaxValue);
@@ -148,7 +151,10 @@ public partial class NaughtPlayer
         naught.NetworkSession = session;
         naught.stateRevision = revision;
         if (naught.Player.whoAmI == Main.myPlayer)
+        {
             naught.loadoutAcknowledgement = loadoutAck;
+            naught.RebaseInputSequenceFromAck(inputAck);
+        }
         naught.replicaUltimate = (flags & 2) != 0;
         naught.ApplyLoadout(loadout);
         naught.SlashedDream = dream;
@@ -194,6 +200,7 @@ public partial class NaughtPlayer
         DashRecastWindow = timers[(int)SyncTimer.DashRecastWindow];
         DomainCooldown = timers[(int)SyncTimer.DomainCooldown];
         DomainHoldTimer = timers[(int)SyncTimer.DomainHold];
+        FleetingStepSlowTimer = timers[(int)SyncTimer.FleetingStepSlow];
     }
 
     private void TickReplicaTimers()
@@ -224,6 +231,10 @@ public partial class NaughtPlayer
             SiphonMoveSpeedTimer--;
         if (e2CombatActivityTimer > 0)
             e2CombatActivityTimer--;
+        if (!Player.active || Player.dead || Player.ghost || !HasFleetingStep)
+            FleetingStepSlowTimer = 0;
+        else if (FleetingStepSlowTimer > 0 && !NihilityTimeStopSystem.IsFrozen)
+            FleetingStepSlowTimer--;
         StillWaterFocusTimer =
             HasStillWater && IsNaughtActive
                 ? Math.Min(StillWaterFocusTimer + 1, StillWaterFocusDuration)

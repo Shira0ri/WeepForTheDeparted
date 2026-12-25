@@ -2,7 +2,6 @@ using System;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
@@ -111,31 +110,12 @@ public partial class NaughtPlayer : ModPlayer
         {
             VoidPhasingTimer--;
             Player.immuneNoBlink = true;
-
-            if (!Main.dedServ && VoidPhasingTimer % 4 == 0)
-                SpawnVoidPhasingSpark();
         }
 
         if (ChrysosDebug.NoPassiveCooldowns)
             VoidPhasingCooldown = 0;
         else if (VoidPhasingCooldown > 0 && !NihilityTimeStopSystem.IsFrozen)
-        {
             VoidPhasingCooldown--;
-            if (
-                VoidPhasingCooldown == 0
-                && HasRainleafPhasing
-                && Player.whoAmI == Main.myPlayer
-                && !Main.dedServ
-            )
-                SoundEngine.PlaySound(
-                    SoundID.MaxMana with
-                    {
-                        Pitch = 0.25f,
-                        Volume = 0.65f,
-                    },
-                    Player.Center
-                );
-        }
 
         if (
             IsNaughtActive
@@ -202,22 +182,6 @@ public partial class NaughtPlayer : ModPlayer
             return;
 
         EmancipatorCritBuffTimer--;
-        if (!Main.dedServ && Player.whoAmI == Main.myPlayer && EmancipatorCritBuffTimer % 10 == 0)
-        {
-            Vector2 offset = Main.rand.NextVector2Circular(26f, 34f);
-            var vel = new Vector2(
-                Main.rand.NextFloat(-0.4f, 0.4f),
-                Main.rand.NextFloat(-1.4f, -0.5f)
-            );
-            Color col = Main.rand.NextBool() ? new Color(255, 45, 75) : new Color(255, 195, 75);
-            WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Player.whoAmI,
-                Player.MountedCenter + offset,
-                vel,
-                col,
-                0.58f
-            );
-        }
     }
 
     private void UpdateSiphonMoveSpeedTimer()
@@ -232,26 +196,6 @@ public partial class NaughtPlayer : ModPlayer
             return;
 
         SiphonMoveSpeedTimer--;
-        if (
-            !Main.dedServ
-            && Player.whoAmI == Main.myPlayer
-            && Player.velocity.LengthSquared() > 4f
-            && SiphonMoveSpeedTimer % 5 == 0
-        )
-        {
-            Vector2 offset = Main.rand.NextVector2Circular(12f, 16f);
-            Vector2 vel = -Player.velocity * 0.2f + Main.rand.NextVector2Circular(0.6f, 0.6f);
-            Color col = Main.rand.NextBool()
-                ? new Color(255, 75, 115, 220)
-                : new Color(235, 30, 65, 210);
-            WeepParticles.SpawnNaught<VoidSparkPrt>(
-                Player.whoAmI,
-                Player.MountedCenter + offset,
-                vel,
-                col,
-                0.65f
-            );
-        }
     }
 
     private void UpdateFleetingStepTimer()
@@ -267,24 +211,5 @@ public partial class NaughtPlayer : ModPlayer
 
         if (--FleetingStepSlowTimer == 0)
             GlobalProjectiles.FleetingStepSystem.WindowExpired(Player.whoAmI);
-
-        if (!Main.dedServ && Player.whoAmI == Main.myPlayer && FleetingStepSlowTimer % 8 == 0)
-        {
-            Vector2 offset = Main.rand.NextVector2Circular(34f, 38f);
-            var vel = new Vector2(
-                Main.rand.NextFloat(-0.6f, 0.6f),
-                Main.rand.NextFloat(-1.2f, -0.3f)
-            );
-            Color col = Main.rand.NextBool()
-                ? new Color(238, 26, 56, 220)
-                : new Color(185, 45, 255, 210);
-            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                Player.whoAmI,
-                Player.MountedCenter + offset,
-                vel,
-                col,
-                0.65f
-            );
-        }
     }
 }

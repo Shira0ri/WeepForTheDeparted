@@ -102,7 +102,7 @@ public sealed partial class FleetingStepSystem
                 return;
         }
 
-        if (!WeepNet.Complete(r) || WeepNet.Newer(packetLease, lease))
+        if (!WeepNet.Complete(r) || WeepNet.Newer(lease, packetLease))
             return;
 
         foreach (Snapshot snapshot in entries)

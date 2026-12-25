@@ -23,8 +23,7 @@ public sealed partial class CasterProjectile : GlobalProjectile
 
     public override bool InstancePerEntity => true;
 
-    internal static bool IsWeep(ModProjectile projectile) =>
-        projectile is WeepProjectile or CrimsonKnotTransferBeam;
+    internal static bool IsWeep(ModProjectile projectile) => projectile is WeepProjectile;
 
     public override bool AppliesToEntity(Projectile projectile, bool lateInstantiation)
     {
@@ -130,8 +129,8 @@ public sealed partial class CasterProjectile : GlobalProjectile
         if (
             Main.netMode != NetmodeID.SinglePlayer
             && projectile.TryGetGlobalProjectile(out CasterProjectile state)
-            && player?.GetModPlayer<NaughtPlayer>() is { NetworkSession: > 0 } naught
-            && !naught.MatchesSession(state.casterSession)
+            && player?.GetModPlayer<NaughtPlayer>() is { } naught
+            && !naught.MatchesActiveSession(state.casterSession)
         )
             return null;
 

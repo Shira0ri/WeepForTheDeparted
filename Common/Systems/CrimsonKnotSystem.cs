@@ -38,6 +38,14 @@ public partial class CrimsonKnotSystem : ModSystem
     {
         BloodLotusShockwave.ResetGlobalHitCooldowns();
         VoidFissure.ClearCooldowns();
+        CrimsonKnotTransferBeam.ClearClientBeams();
+    }
+
+    internal static void OnPlayerDisconnect(uint session)
+    {
+        if (session == 0)
+            return;
+        ModContent.GetInstance<CrimsonKnotSystem>()?.vanillaEoWMilestones.Remove(session);
     }
 
     public override void ClearWorld()
@@ -48,7 +56,7 @@ public partial class CrimsonKnotSystem : ModSystem
         ClearProjectileCooldowns();
     }
 
-    public override void OnWorldUnload() => ClearProjectileCooldowns();
+    public override void OnWorldUnload() => ClearWorld();
 
     public override void Unload() => ClearWorld();
 
@@ -91,8 +99,12 @@ public partial class CrimsonKnotSystem : ModSystem
                 npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().MarkNetChanges(npc);
         }
 
-        if (!Main.dedServ && Main.LocalPlayer is { active: true, dead: false } listener)
-            UpdateCrucibleVisualHeatAndParticles(listener.GetModPlayer<NaughtPlayer>());
+        if (!Main.dedServ)
+        {
+            CrimsonKnotTransferBeam.UpdateClientBeams();
+            if (Main.LocalPlayer is { active: true, dead: false } listener)
+                UpdateCrucibleVisualHeatAndParticles(listener.GetModPlayer<NaughtPlayer>());
+        }
     }
 
     private static bool IsInternalWeepDebuff(int buffType)

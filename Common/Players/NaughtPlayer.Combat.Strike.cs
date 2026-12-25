@@ -197,6 +197,7 @@ public partial class NaughtPlayer : ModPlayer
     )
     {
         modifiers.ArmorPenetration += sourceProj.ArmorPenetration;
+        int savedCrit = sourceProj.CritChance;
         if (sourceProj.CritChance <= 0)
             sourceProj.CritChance = GetNaughtCritChance();
         if (e1Applies)
@@ -213,8 +214,7 @@ public partial class NaughtPlayer : ModPlayer
         }
         finally
         {
-            if (e1Applies)
-                sourceProj.CritChance -= e1Bonus;
+            sourceProj.CritChance = savedCrit;
         }
     }
 
@@ -287,7 +287,7 @@ public partial class NaughtPlayer : ModPlayer
             PlayerLoader.OnHitNPC(Player, target, in hit, damageDone);
         }
 
-        if (sourceProj?.ModProjectile is not NaughtExWave)
+        if (!nativeProjectileHit && sourceProj?.ModProjectile is not NaughtExWave)
             CrimsonKnotGlobalNpc.TryTriggerExFollowUpFromHit(
                 target,
                 Player,

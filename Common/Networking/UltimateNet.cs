@@ -168,7 +168,7 @@ internal static class UltimateNet
             || state.Cast != ultimate.CastId
             || !WeepNet.Newer(state.Revision, replicaRevision)
             || ultimate.Owner?.GetModPlayer<NaughtPlayer>() is not { } caster
-            || (caster.NetworkSession != 0 && !caster.MatchesSession(state.Session))
+            || !caster.MatchesActiveSession(state.Session)
         )
             return false;
 

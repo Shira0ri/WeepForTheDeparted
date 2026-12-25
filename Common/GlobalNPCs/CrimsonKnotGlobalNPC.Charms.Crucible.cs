@@ -99,7 +99,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             return;
         }
 
-        NPC? hitTarget = FindBestDamageableSegment(anchor, Main.screenPosition);
+        NPC? hitTarget =
+            Main.netMode == NetmodeID.Server
+                ? FindClosestDamageableSegment(anchor, naughtPlayer.Player.MountedCenter)
+                : FindBestDamageableSegment(anchor, Main.screenPosition);
         if (hitTarget == null)
             return;
 

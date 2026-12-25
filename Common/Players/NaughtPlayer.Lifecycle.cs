@@ -5,7 +5,10 @@ using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.GlobalNPCs;
+using WeepForTheDeparted.Common.GlobalProjectiles;
 using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Players;
@@ -18,6 +21,12 @@ public partial class NaughtPlayer : ModPlayer
         lastKnownNaughtItem = null;
         ResetUltVisualAndCameraState(immediateCamera: true);
         ClearPendingCycleVolley();
+        ClearPendingThunderBarrage();
+        DashBlinkHideTicks = 0;
+        lastCycleSlashAngle = null;
+        prevClientVoidPhasingTimer = 0;
+        prevClientVoidPhasingCooldown = 0;
+        prevClientStillWaterReady = false;
         LastCloneCycleFrame = -1;
         DashCooldown = 0;
         DashCharges = WeepBalance.Active.DashMaxCharges;
@@ -87,6 +96,9 @@ public partial class NaughtPlayer : ModPlayer
     {
         if (WeepNet.Authority)
             DomainNet.Remove(this);
+        FleetingStepSystem.OnPlayerDisconnect(Player.whoAmI);
+        CrimsonKnotSystem.OnPlayerDisconnect(NetworkSession);
+        CrimsonKnotGlobalNpc.OnPlayerDisconnect(this, NetworkSession, DebuffSession);
         ResetNetworkState();
         preferredLoadout = null;
         SlashedDream = OverflowDream = 0;
@@ -150,7 +162,7 @@ public partial class NaughtPlayer : ModPlayer
         }
 
         if (
-            Main.netMode != NetmodeID.Server
+            Main.netMode == NetmodeID.SinglePlayer
             && IsNaughtActive
             && HasRainleafPhasing
             && VoidPhasingCooldown <= 0
@@ -216,9 +228,12 @@ public partial class NaughtPlayer : ModPlayer
             {
                 Player.statLife = thresholdHp;
             }
-            TriggerVoidPhasing();
-            if (Main.netMode == NetmodeID.Server)
-                SendVitals(1, 0);
+            if (WeepNet.Authority)
+            {
+                TriggerVoidPhasing();
+                if (Main.netMode == NetmodeID.Server)
+                    SendVitals(1, 0);
+            }
             return false;
         }
 

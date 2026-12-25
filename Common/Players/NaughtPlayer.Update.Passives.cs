@@ -1,13 +1,11 @@
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -30,40 +28,8 @@ public partial class NaughtPlayer : ModPlayer
             return;
         }
 
-        bool wasActive = StillWaterFocusTimer >= StillWaterFocusDuration;
         if (StillWaterFocusTimer < StillWaterFocusDuration)
             StillWaterFocusTimer++;
-
-        if (
-            !wasActive
-            && StillWaterFocusTimer >= StillWaterFocusDuration
-            && Player.whoAmI == Main.myPlayer
-            && !Main.dedServ
-            && !IsInUltimate
-        )
-        {
-            SoundEngine.PlaySound(
-                SoundID.Item29 with
-                {
-                    Pitch = 0.45f,
-                    Volume = 0.55f,
-                },
-                Player.Center
-            );
-            for (int i = 0; i < 12; i++)
-            {
-                float ang = MathHelper.TwoPi * i / 12f;
-                Vector2 dir = ang.ToRotationVector2();
-                Color col = i % 2 == 0 ? new Color(150, 230, 255) : new Color(210, 175, 255);
-                WeepParticles.SpawnNaught<VoidSparkPrt>(
-                    Player.whoAmI,
-                    Player.MountedCenter + dir * 10f,
-                    dir * 3.2f,
-                    col,
-                    0.70f
-                );
-            }
-        }
     }
 
     private void UpdateMarionetteCycle()
@@ -160,21 +126,8 @@ public partial class NaughtPlayer : ModPlayer
                     Player.MountedCenter,
                     value: 1
                 );
-                if (!Main.dedServ)
-                {
-                    for (int i = 0; i < 6; i++)
-                    {
-                        Vector2 dir = Main.rand.NextVector2CircularEdge(1f, 1f);
-                        Color col = i % 2 == 0 ? new Color(185, 65, 255) : new Color(245, 35, 75);
-                        WeepParticles.SpawnNaught<VoidSparkPrt>(
-                            Player.whoAmI,
-                            Player.MountedCenter + dir * 10f,
-                            dir * Main.rand.NextFloat(1.8f, 3.8f),
-                            col,
-                            0.72f
-                        );
-                    }
-                }
+                if (Main.netMode == NetmodeID.SinglePlayer)
+                    SpawnPassiveDreamSparks(Player.whoAmI, Player.MountedCenter);
             }
         }
         else

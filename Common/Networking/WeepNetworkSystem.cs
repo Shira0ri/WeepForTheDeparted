@@ -28,28 +28,6 @@ public sealed class WeepNetworkSystem : ModSystem
 
     public override void OnWorldUnload() => ClearWorld();
 
-    public override bool HijackSendData(
-        int whoAmI,
-        int msgType,
-        int remoteClient,
-        int ignoreClient,
-        Terraria.Localization.NetworkText text,
-        int number,
-        float number2,
-        float number3,
-        float number4,
-        int number5,
-        int number6,
-        int number7
-    )
-    {
-        if (Main.netMode != NetmodeID.MultiplayerClient)
-            return false;
-        return msgType == MessageID.SyncProjectile
-            && (uint)number < Main.maxProjectiles
-            && Main.projectile[number].ModProjectile is Content.Projectiles.CrimsonKnotTransferBeam;
-    }
-
     public override void PostUpdateEverything()
     {
         DomainNet.Update();
@@ -75,6 +53,7 @@ public sealed class WeepNetworkSystem : ModSystem
                 {
                     foreach (Player player in Main.ActivePlayers)
                         player.GetModPlayer<NaughtPlayer>().SyncPlayer(slot, -1, false);
+                    Main.player[slot].GetModPlayer<NaughtPlayer>().HandleServerPlayerJoin();
                     FleetingStepSystem.SendJoinState(slot);
                     DismemberNet.SendJoinState(slot);
                 }

@@ -46,7 +46,7 @@
 | Ultimate choreography | `Content/Projectiles/{SlashedDreamUltimate*,UltimateChoreographyDriver,Ultimate*Output,UltimateReplicaTiming}.cs` | Authority, admission/unsheath/replica seams, state machine, poses and finale |
 | Ultimate phase splits | `Content/Projectiles/SlashedDreamUltimate.{Rainblade1Phases,Rainblade2Phases,Rainblade3Phases,StygianResurgePhases}.cs` | Extracted rainblade and resurge phase orchestration |
 | Ultimate support splits | `Content/Projectiles/SlashedDreamUltimate.{Camera,RainbladeHits,Resurge,Siphon,Stance}.cs` | Camera, shared hit processing, resurge combat, siphon and stance |
-| Charm projectiles | `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs` | Charm attacks; `Charms/VoidFissure.Targets.cs` isolates target collection |
+| Charm projectiles | `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs` | Charm attacks (`Charms/VoidFissure.Targets.cs` isolates target collection); `CrimsonKnotTransferBeam.cs` is a static client-beam VFX helper |
 | Shaders | `Content/Shaders/{ShaderLoader.cs,*.fx}` | Shader bindings and effect sources |
 | Particles | `Content/Visuals/Particles/{WeepParticle*,*PRT}.cs` | `WeepParticle` replaces `IWeepSpawnSync`; spawn/cache plumbing and `*Prt` types (filenames retain `PRT`) |
 | HUD/ledger | `Common/UI/{AcheronChrysosRegistration,AcheronUltOrb*,AcheronLedgerBuilder*,AcheronCharmsCatalog*,AcheronCharmsTab*}.cs` | Non-Heir registration, custom ultimate orb, descriptors and inscriptions |

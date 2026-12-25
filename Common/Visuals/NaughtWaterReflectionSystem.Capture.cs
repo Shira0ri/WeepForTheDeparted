@@ -152,13 +152,7 @@ public sealed partial class NaughtWaterReflectionSystem
                     continue;
                 if (
                     projectile.ModProjectile
-                    is not (
-                        NaughtClone
-                        or NaughtCycleSlash
-                        or NaughtDashTrail
-                        or NaughtExWave
-                        or CrimsonKnotTransferBeam
-                    )
+                    is not (NaughtClone or NaughtCycleSlash or NaughtDashTrail or NaughtExWave)
                 )
                     continue;
                 Color light = Lighting.GetColor(projectile.Center.ToTileCoordinates());

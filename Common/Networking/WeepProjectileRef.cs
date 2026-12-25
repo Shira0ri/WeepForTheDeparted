@@ -1,10 +1,7 @@
-using System;
 using System.IO;
 using System.Runtime.InteropServices;
-using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Common.GlobalNPCs;
 
 namespace WeepForTheDeparted.Common.Networking;
 
@@ -26,15 +23,43 @@ internal readonly record struct WeepProjectileRef(
                 CasterProjectile.Generation(projectile)
             );
 
+    internal static bool MatchesGeneration(uint expected, uint actual) =>
+        expected != 0 && expected == actual;
+
     internal Projectile? ResolveActive()
     {
+        if (Identity < 0 || Generation == 0)
+            return null;
+
         foreach (Projectile projectile in Main.ActiveProjectiles)
             if (
                 projectile.owner == Owner
                 && projectile.identity == Identity
                 && projectile.type == Type
+                && MatchesGeneration(Generation, CasterProjectile.Generation(projectile))
             )
                 return projectile;
+        return null;
+    }
+
+    internal Projectile? ResolveMatchingIdentity()
+    {
+        if (Identity < 0 || Generation == 0)
+            return null;
+
+        foreach (Projectile projectile in Main.ActiveProjectiles)
+        {
+            if (
+                projectile.owner != Owner
+                || projectile.identity != Identity
+                || projectile.type != Type
+            )
+                continue;
+
+            uint casterGeneration = CasterProjectile.Generation(projectile);
+            if (casterGeneration == 0 || casterGeneration == Generation)
+                return projectile;
+        }
         return null;
     }
 

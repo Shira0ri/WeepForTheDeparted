@@ -117,21 +117,25 @@ public partial class NaughtExWave : WeepProjectile
         float ty = reader.ReadSingle();
         float syncedSeed = reader.ReadSingle();
         uint generation = reader.ReadUInt32();
-        if (!accepted)
+        if (
+            !accepted
+            || red > 1
+            || phase > PhaseSplit
+            || !float.IsFinite(ox)
+            || !float.IsFinite(oy)
+            || !float.IsFinite(aim)
+            || !float.IsFinite(tx)
+            || !float.IsFinite(ty)
+            || !float.IsFinite(syncedSeed)
+        )
             return;
 
-        if (red <= 1)
-            DomainRed = red != 0;
-        if (phase <= PhaseSplit)
-            Phase = phase;
-        if (float.IsFinite(ox) && float.IsFinite(oy))
-            slashOrigin = new Vector2(ox, oy);
-        if (float.IsFinite(aim))
-            slashAimAngle = aim;
-        if (float.IsFinite(tx) && float.IsFinite(ty))
-            targetLastPos = new Vector2(tx, ty);
-        if (float.IsFinite(syncedSeed))
-            seed = syncedSeed;
+        DomainRed = red != 0;
+        Phase = phase;
+        slashOrigin = new Vector2(ox, oy);
+        slashAimAngle = aim;
+        targetLastPos = new Vector2(tx, ty);
+        seed = syncedSeed;
         targetGeneration = generation;
         initialized = true;
     }
@@ -270,54 +274,56 @@ public partial class NaughtExWave : WeepProjectile
 
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         NaughtBalanceProfile profile = WeepBalance.Active;
+        List<NPC> targets;
         try
         {
             CollectValidSplitTargets(profile.ExFollowUpRiftRadiusPx);
             if (candidateScratch.Count == 0)
                 return;
-
-            int aoeDamage = naughtPlayer.GetNaughtDamage(profile.ExFollowUpAoeMult);
-            int hitCount = 0;
-            NPC? bestKnotTarget = null;
-            int bestKnots = -1;
-            bool bestIsBoss = false;
-            int bestLifeMax = -1;
-            float bestDistSq = float.MaxValue;
-
-            for (int i = 0; i < candidateScratch.Count; i++)
-            {
-                NPC target = candidateScratch[i];
-                if (!TryApplySplitAoeHit(owner, naughtPlayer, target, aoeDamage, i))
-                    continue;
-
-                hitCount++;
-                if (target.active)
-                    UpdateHighestKnotCandidate(
-                        target,
-                        ref bestKnotTarget,
-                        ref bestKnots,
-                        ref bestIsBoss,
-                        ref bestLifeMax,
-                        ref bestDistSq
-                    );
-            }
-
-            if (hitCount > 0)
-            {
-                naughtPlayer.AddSlashedDream(1);
-                if (bestKnotTarget != null && bestKnotTarget.active)
-                    CrimsonKnotGlobalNpc.AddKnot(
-                        bestKnotTarget,
-                        1,
-                        bestKnotTarget.Center,
-                        naughtPlayer
-                    );
-            }
+            targets = new List<NPC>(candidateScratch);
         }
         finally
         {
             candidateScratch.Clear();
             seenAnchorScratch.Clear();
+        }
+
+        int aoeDamage = naughtPlayer.GetNaughtDamage(profile.ExFollowUpAoeMult);
+        int hitCount = 0;
+        NPC? bestKnotTarget = null;
+        int bestKnots = -1;
+        bool bestIsBoss = false;
+        int bestLifeMax = -1;
+        float bestDistSq = float.MaxValue;
+
+        for (int i = 0; i < targets.Count; i++)
+        {
+            NPC target = targets[i];
+            if (!TryApplySplitAoeHit(owner, naughtPlayer, target, aoeDamage, i))
+                continue;
+
+            hitCount++;
+            if (target.active)
+                UpdateHighestKnotCandidate(
+                    target,
+                    ref bestKnotTarget,
+                    ref bestKnots,
+                    ref bestIsBoss,
+                    ref bestLifeMax,
+                    ref bestDistSq
+                );
+        }
+
+        if (hitCount > 0)
+        {
+            naughtPlayer.AddSlashedDream(1);
+            if (bestKnotTarget != null && bestKnotTarget.active)
+                CrimsonKnotGlobalNpc.AddKnot(
+                    bestKnotTarget,
+                    1,
+                    bestKnotTarget.Center,
+                    naughtPlayer
+                );
         }
     }
 

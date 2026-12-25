@@ -153,43 +153,18 @@ public partial class NaughtPlayer : ModPlayer
 
     private void TriggerVoidPhasing()
     {
+        if (!WeepNet.Authority)
+            return;
+
         VoidPhasingTimer = VoidPhasingDuration;
         VoidPhasingCooldown = ChrysosDebug.PassiveCooldown(VoidPhasingCooldownDuration);
         AddSlashedDream(WeepBalance.Active.RainleafDreamGrant);
         WeepCueRouter.Emit(this, WeepCueId.DreamGain, Player.Center, variant: 1);
-        if (!Main.dedServ && Main.netMode == NetmodeID.MultiplayerClient)
-            WeepCueRouter.PlayCue(WeepCueId.DreamGain, Player.Center, variant: 1);
 
-        if (!Main.dedServ)
+        if (Main.netMode == NetmodeID.SinglePlayer && !Main.dedServ)
         {
-            for (int i = 0; i < 16; i++)
-            {
-                float ang = MathHelper.TwoPi * i / 16f + Main.rand.NextFloat(-0.12f, 0.12f);
-                Vector2 dir = ang.ToRotationVector2();
-                Color sparkCol = i % 2 == 0 ? new Color(185, 95, 255) : new Color(255, 65, 110);
-                WeepParticles.SpawnNaught<VoidSparkPrt>(
-                    Player.whoAmI,
-                    Player.MountedCenter + dir * 10f,
-                    dir * Main.rand.NextFloat(3.5f, 7.5f),
-                    sparkCol,
-                    0.9f
-                );
-            }
-
-            for (int i = 0; i < 8; i++)
-            {
-                Vector2 vel = Main.rand.NextVector2Circular(3.2f, 3.2f) + new Vector2(0f, -1.0f);
-                Color petalCol = Main.rand.NextBool()
-                    ? new Color(210, 120, 255, 225)
-                    : new Color(245, 45, 85, 225);
-                WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                    Player.whoAmI,
-                    Player.MountedCenter + Main.rand.NextVector2Circular(16f, 22f),
-                    vel,
-                    petalCol,
-                    0.75f
-                );
-            }
+            prevClientVoidPhasingTimer = VoidPhasingTimer;
+            SpawnVoidPhasingBurst();
         }
     }
 

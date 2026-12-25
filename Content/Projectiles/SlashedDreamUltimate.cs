@@ -221,6 +221,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         // Strictly lock projectile scale to 1.0f so external accessories/modifiers cannot scale the ultimate sword
         Projectile.scale = 1f;
+        if (Projectile.timeLeft < 120)
+            Projectile.timeLeft = 120;
 
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
         if (!WeepNet.Authority)

@@ -165,8 +165,11 @@ internal static class DomainAttackPayloadTests
         new WeepProjectileRef(0, -1, 0, 0).Write(writer);
         writer.Write((byte)(red ? 4 : 0));
         writer.Write((ushort)18);
+        writer.Write((ushort)18);
         writer.Write(130f);
         writer.Write(2.8f);
+        for (int i = 0; i < 12; i++)
+            writer.Write(0.5f);
     }
 
     private static void WriteFinale(BinaryWriter writer, bool red) =>

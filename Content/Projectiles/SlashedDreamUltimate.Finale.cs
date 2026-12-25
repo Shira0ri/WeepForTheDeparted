@@ -152,7 +152,14 @@ public partial class SlashedDreamUltimate : WeepProjectile
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
             Projectile p = Main.projectile[i];
-            if (p.active && CasterProjectile.Slot(p) == np.Player.whoAmI && p.type == cloneType)
+            if (
+                p.active
+                && CasterProjectile.Slot(p) == np.Player.whoAmI
+                && p.type == cloneType
+                && p.ModProjectile is NaughtClone clone
+                && !clone.SyncDissipating
+                && !clone.IsBeingCollected
+            )
             {
                 int fIdx = CasterProjectile.Spawn(
                     np.Player.GetSource_FromThis(),
@@ -246,6 +253,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 && CasterProjectile.Slot(p) == Owner.whoAmI
                 && p.type == cloneType
                 && p.ModProjectile is NaughtClone clone
+                && !clone.SyncDissipating
+                && !clone.IsBeingCollected
             )
             {
                 syncClones.Add(clone);

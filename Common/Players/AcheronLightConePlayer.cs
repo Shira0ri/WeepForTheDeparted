@@ -196,13 +196,18 @@ public class AcheronLightConePlayer : ModPlayer
         )
             return 1f;
 
-        return MathF.Max(WeepLightConeTuning.MinWeaponScale, player.GetAdjustedItemScale(held));
+        float rawScale = player.GetAdjustedItemScale(held);
+        return float.IsFinite(rawScale)
+            ? MathF.Max(WeepLightConeTuning.MinWeaponScale, rawScale)
+            : 1f;
     }
 
     internal static float ComputeSweetSpotRadiusPx(float baseRadiusPx, float rawWeaponScale)
     {
-        float effectiveScale = MathF.Max(WeepLightConeTuning.MinWeaponScale, rawWeaponScale);
-        return MathF.Max(1f, baseRadiusPx) * effectiveScale;
+        float safeBase = float.IsFinite(baseRadiusPx) ? MathF.Max(1f, baseRadiusPx) : 1f;
+        float safeRawScale = float.IsFinite(rawWeaponScale) ? rawWeaponScale : 1f;
+        float effectiveScale = MathF.Max(WeepLightConeTuning.MinWeaponScale, safeRawScale);
+        return safeBase * effectiveScale;
     }
 
     internal static float ComputeEdgeDistancePx(Vector2 playerCenter, Rectangle targetHitbox)
@@ -213,7 +218,11 @@ public class AcheronLightConePlayer : ModPlayer
 
     internal static float ComputeProximityFactor(float edgeDistancePx, float sweetSpotRadiusPx)
     {
-        if (sweetSpotRadiusPx <= 0f)
+        if (
+            !float.IsFinite(edgeDistancePx)
+            || !float.IsFinite(sweetSpotRadiusPx)
+            || sweetSpotRadiusPx <= 0f
+        )
             return 0f;
         if (edgeDistancePx <= sweetSpotRadiusPx)
             return 1f;
@@ -290,7 +299,12 @@ public class AcheronLightConePlayer : ModPlayer
         for (int i = 0; i < NPC.maxBuffs; i++)
         {
             int buffType = npc.buffType[i];
-            if (buffType <= 0 || npc.buffTime[i] <= 0 || !Main.debuff[buffType])
+            if (
+                buffType <= 0
+                || buffType >= Main.debuff.Length
+                || npc.buffTime[i] <= 0
+                || !Main.debuff[buffType]
+            )
                 continue;
 
             bool alreadySeen = false;

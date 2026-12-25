@@ -17,10 +17,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 {
     public void UpdateFromSystem(NPC npc)
     {
-        if (npc == null || !npc.active || LastUpdatedFrame == (int)Main.GameUpdateCount)
+        if (npc == null || !npc.active || LastUpdatedFrame == Main.GameUpdateCount)
             return;
 
-        LastUpdatedFrame = (int)Main.GameUpdateCount;
+        LastUpdatedFrame = Main.GameUpdateCount;
         if (PopTimer > 0)
             PopTimer--;
         if (WitheredRiverFallbackTimer > 0 && !NihilityTimeStopSystem.IsFrozen)
@@ -36,7 +36,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         PruneExpiredMarionetteDebuffs(npc);
 
         if (!Main.dedServ)
+        {
+            UpdateKnotVisualState(npc);
             SpawnAmbientDebuffDust(npc, hasWitheredRiver);
+        }
 
         if (WeepNet.Authority)
             SyncCrucibleState(npc);
@@ -151,11 +154,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     private void ResetTransientDebuffState()
     {
-        CrucibleAccumulatedDot = 0f;
-        CrucibleOverlapCount = 0;
-        CrucibleExposedThisCycle = false;
-        CrucibleDisplayedChargeRatio = 0f;
-        CrucibleOwnerWhoAmI = -1;
+        ClearCrucibleState();
         WitheredRiverFallbackTimer = 0;
         WitheredRiverVisualFade = 0f;
         WitheredRiverApplyFlash = 0f;

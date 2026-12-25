@@ -231,7 +231,7 @@ public partial class BloodLotusShockwave : WeepProjectile
             lastGlobalHitTarget[hitIndex] = WeepNpcRef.Of(target.whoAmI);
         }
 
-        if (target == null)
+        if (target == null || Main.dedServ)
             return;
 
         for (int i = 0; i < 4; i++)

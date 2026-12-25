@@ -42,7 +42,9 @@ public partial class MirageWeftThread : WeepProjectile
 
     private readonly List<NaughtClone> activeClones = new List<NaughtClone>(16);
     private readonly List<ThreadSegment> segments = new List<ThreadSegment>(16);
-    private readonly List<WeepProjectileRef> chain = new(6);
+    private const int MaxChainLength = 6;
+    internal readonly List<WeepProjectileRef> chain = new(MaxChainLength);
+    private readonly List<WeepProjectileRef> pendingChain = new(MaxChainLength);
     private Rectangle segmentBounds;
 
     // Reusable strip buffers to avoid per-frame allocations
@@ -132,15 +134,21 @@ public partial class MirageWeftThread : WeepProjectile
     internal override void ReadState(BinaryReader reader, bool accepted)
     {
         int count = reader.ReadByte();
-        if (count > 6)
-            throw new InvalidDataException();
-        if (accepted)
-            chain.Clear();
+        if (count > MaxChainLength)
+            throw new InvalidDataException($"Oversized MirageWeftThread chain count ({count}).");
+
+        pendingChain.Clear();
         for (int i = 0; i < count; i++)
         {
             var clone = WeepProjectileRef.Read(reader);
             if (accepted)
-                chain.Add(clone);
+                pendingChain.Add(clone);
+        }
+
+        if (accepted)
+        {
+            chain.Clear();
+            chain.AddRange(pendingChain);
         }
     }
 

@@ -22,8 +22,6 @@ namespace WeepForTheDeparted.Content.Projectiles;
 /// </summary>
 public partial class OctoboltCrossRift : WeepProjectile
 {
-    private static readonly HashSet<int> splashAnchorsScratch = new(16);
-
     public override string Texture => "ChrysosLib/Assets/Textures/NoiseSoft01";
 
     public Player? Owner => CasterProjectile.GetCaster(Projectile);

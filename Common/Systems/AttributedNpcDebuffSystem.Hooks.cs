@@ -158,7 +158,11 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
             return after;
 
         int extendedDuration = (int)
-            MathF.Round(after * WeepBalance.Active.WitheredRiverBossDurationMult);
+            Math.Clamp(
+                Math.Round((double)after * WeepBalance.Active.WitheredRiverBossDurationMult),
+                0d,
+                int.MaxValue
+            );
         target.buffTime[index] = Math.Max(target.buffTime[index], extendedDuration - elapsed);
         return extendedDuration;
     }

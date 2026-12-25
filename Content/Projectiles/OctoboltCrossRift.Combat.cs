@@ -40,14 +40,14 @@ public partial class OctoboltCrossRift
             return;
 
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
-        splashAnchorsScratch.Clear();
+        var hitAnchors = new HashSet<int>();
 
-        StrikePrimaryRiftTarget(primary, naughtPlayer);
+        StrikePrimaryRiftTarget(primary, naughtPlayer, hitAnchors);
 
         if (splashDamage <= 0)
             return;
 
-        StrikeRiftArea(naughtPlayer, splashDamage, Projectile.knockBack * 0.6f);
+        StrikeRiftArea(naughtPlayer, splashDamage, Projectile.knockBack * 0.6f, hitAnchors);
     }
 
     private bool ShouldTickLingeringDamage()
@@ -74,11 +74,15 @@ public partial class OctoboltCrossRift
 
         int tickDamage = Math.Max(1, (int)MathF.Round(Projectile.damage * ratio));
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
-        splashAnchorsScratch.Clear();
-        StrikeRiftArea(naughtPlayer, tickDamage, knockBack: 0f);
+        StrikeRiftArea(naughtPlayer, tickDamage, knockBack: 0f, new HashSet<int>());
     }
 
-    private void StrikeRiftArea(NaughtPlayer naughtPlayer, int damage, float knockBack)
+    private void StrikeRiftArea(
+        NaughtPlayer naughtPlayer,
+        int damage,
+        float knockBack,
+        HashSet<int> hitAnchors
+    )
     {
         float radiusSq = riftRadius * riftRadius;
         for (int i = 0; i < Main.maxNPCs; i++)
@@ -97,7 +101,7 @@ public partial class OctoboltCrossRift
 
             NPC? anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(npc);
             int anchorId = anchor != null ? anchor.whoAmI : npc.whoAmI;
-            if (!splashAnchorsScratch.Add(anchorId))
+            if (!hitAnchors.Add(anchorId))
                 continue;
 
             int hitDir = npc.Center.X >= Projectile.Center.X ? 1 : -1;
@@ -167,14 +171,18 @@ public partial class OctoboltCrossRift
         return npc.type == NPCID.TargetDummy || !npc.dontTakeDamage;
     }
 
-    private void StrikePrimaryRiftTarget(NPC? primary, NaughtPlayer naughtPlayer)
+    private void StrikePrimaryRiftTarget(
+        NPC? primary,
+        NaughtPlayer naughtPlayer,
+        HashSet<int> hitAnchors
+    )
     {
         if (primary != null && IsValidRiftTarget(primary))
         {
             NPC? primaryAnchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(primary);
             if (primaryAnchor != null)
-                splashAnchorsScratch.Add(primaryAnchor.whoAmI);
-            splashAnchorsScratch.Add(primary.whoAmI);
+                hitAnchors.Add(primaryAnchor.whoAmI);
+            hitAnchors.Add(primary.whoAmI);
 
             int hitDir = primary.Center.X >= naughtPlayer.Player.MountedCenter.X ? 1 : -1;
             naughtPlayer.StrikeNPC(

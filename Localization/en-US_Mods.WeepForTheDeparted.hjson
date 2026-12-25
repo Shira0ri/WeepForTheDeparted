@@ -162,7 +162,6 @@ Projectiles: {
 	NaughtClone.DisplayName: Shadow Clone
 	NaughtDash.DisplayName: Flash Step
 	NaughtDashTrail.DisplayName: Flash Step Trail
-	CrimsonKnotTransferBeam.DisplayName: Crimson Knot Tether
 	SlashedDreamUltimate.DisplayName: Slashed Dream Cries in Red
 	BloodBlossomNeedle.DisplayName: Blood Blossom Needle
 	BloodLotusShockwave.DisplayName: Blood Lotus Shockwave
@@ -638,4 +637,8 @@ InscriptionsUI: {
 	InspectorUnlocked: Unlocked · Click card to equip
 	EmptySocket: Empty Socket
 	SocketLocked: "{0} [Locked]"
+}
+
+Conditions: {
+	SinglePlayerOnly: Only craftable in Single Player
 }

@@ -46,7 +46,7 @@
 - **Rainblade flower:** `Common/RainbladeFlowerTuning.cs` owns bloom reveal, breakup, petal-tail, core lifetime and target-scaled geometry.
 - **Ultimate phase splits:** `Content/Projectiles/SlashedDreamUltimate.{Rainblade1Phases,Rainblade2Phases,Rainblade3Phases,StygianResurgePhases}.cs` isolates phase orchestration.
 - **Ultimate support splits:** `Content/Projectiles/SlashedDreamUltimate.{Camera,RainbladeHits,Resurge,Siphon,Stance}.cs` isolates camera, shared hits, resurge, siphon and stance behavior.
-- **Charm projectiles:** `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs`; `Content/Projectiles/Charms/VoidFissure.Targets.cs` isolates target collection.
+- **Charm projectiles:** `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs`; `Content/Projectiles/Charms/VoidFissure.Targets.cs` isolates target collection, and `CrimsonKnotTransferBeam.cs` is a static client-beam VFX helper.
 - **Particle plumbing:** `Content/Visuals/Particles/WeepParticle*.cs` owns the particle base, spawn configuration and asset caching.
 - **Particles:** `Content/Visuals/Particles/*PRT.cs` locates lifetime/easing consumers; `CrimsonBloomPrt`, `CrimsonPetalPrt`, `DimensionalExplosionPrt` and `VoidSparkPrt` retain `PRT` filenames.
 - **Ledger:** `Common/UI/{AcheronLedgerBuilder*,AcheronCharmsCatalog*,AcheronCharmsTab*}.cs` locates descriptors, catalog data and tab behavior.

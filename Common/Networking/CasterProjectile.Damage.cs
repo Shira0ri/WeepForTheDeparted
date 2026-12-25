@@ -9,8 +9,28 @@ namespace WeepForTheDeparted.Common.Networking;
 
 public sealed partial class CasterProjectile : GlobalProjectile
 {
+    [ThreadStatic]
+    private static Projectile? evaluatingCanDamageProjectile;
+
     public override bool? CanDamage(Projectile projectile) =>
-        Main.netMode == NetmodeID.SinglePlayer ? null : false;
+        Main.netMode == NetmodeID.SinglePlayer
+        || ReferenceEquals(projectile, evaluatingCanDamageProjectile)
+            ? null
+            : false;
+
+    private static bool CanServerProjectileDamage(Projectile projectile)
+    {
+        Projectile? previous = evaluatingCanDamageProjectile;
+        evaluatingCanDamageProjectile = projectile;
+        try
+        {
+            return ProjectileLoader.CanDamage(projectile) != false;
+        }
+        finally
+        {
+            evaluatingCanDamageProjectile = previous;
+        }
+    }
 
     public override void PostAI(Projectile projectile)
     {
@@ -20,7 +40,7 @@ public sealed partial class CasterProjectile : GlobalProjectile
             || !projectile.active
             || !projectile.friendly
             || projectile.damage <= 0
-            || projectile.ModProjectile.CanDamage() == false
+            || !CanServerProjectileDamage(projectile)
             || GetCaster(projectile) is not { } player
         )
             return;

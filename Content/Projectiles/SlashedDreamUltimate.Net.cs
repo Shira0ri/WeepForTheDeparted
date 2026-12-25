@@ -175,16 +175,9 @@ public partial class SlashedDreamUltimate
         {
             prePhaseEndTick = 0;
             if (swingType == 2)
-                coilEndTick = Math.Max(3, (int)MathF.Round(swingDuration * 0.24f));
+                PartitionRainblade3Timing(swingDuration, out coilEndTick, out blurEndTick);
             else
-                coilEndTick = Math.Max(4, (int)MathF.Round(swingDuration * 0.40f));
-            blurEndTick =
-                swingType == 2
-                    ? Math.Max(
-                        coilEndTick + 2,
-                        Math.Min(swingDuration - 5, (int)MathF.Round(swingDuration * 0.34f))
-                    )
-                    : coilEndTick + 2;
+                PartitionResurgeTiming(swingDuration, out coilEndTick, out blurEndTick);
         }
     }
 

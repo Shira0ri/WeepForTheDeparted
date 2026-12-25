@@ -23,6 +23,20 @@ public sealed class FleetingStepProjectile : GlobalProjectile
     internal sbyte Direction;
     internal bool Controlled => Phase is 1 or 2;
 
+    public override void SetDefaults(Projectile entity)
+    {
+        Generation = 0;
+        Revision = 0;
+        SnapshotTick = 0;
+        Phase = 0;
+        Position = Vector2.Zero;
+        Velocity = Vector2.Zero;
+        Lifetime = 0;
+        Rotation = 0f;
+        Frame = 0;
+        Direction = 0;
+    }
+
     internal void Apply(Projectile projectile)
     {
         projectile.position = Position;

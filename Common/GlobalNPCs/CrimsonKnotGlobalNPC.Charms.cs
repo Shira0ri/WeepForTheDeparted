@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
@@ -31,12 +32,20 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             return;
 
         lastCrucibleOverlapFrame = Main.GameUpdateCount;
+        int crucibleDebuffType = ModContent.BuffType<ShadowCrucibleDebuff>();
         CollectCrucibleClones();
-        if (crucibleActiveClones.Count == 0)
+        bool hasActiveClones = crucibleActiveClones.Count > 0;
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC n = Main.npc[i];
+            if (n.active && n.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var kd))
+                ClearCruciblePerFrameState(kd, preserveLiveOwners: n.HasBuff(crucibleDebuffType));
+        }
+
+        if (!hasActiveClones)
             return;
 
         float radiusSq = NaughtClone.CrucibleRadius * NaughtClone.CrucibleRadius;
-        int crucibleDebuffType = ModContent.BuffType<ShadowCrucibleDebuff>();
         for (int c = 0; c < crucibleActiveClones.Count; c++)
             AccumulateCrucibleOverlapsForClone(
                 crucibleActiveClones[c],
@@ -45,16 +54,22 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             );
     }
 
+    internal static void ClearCruciblePerFrameState(
+        CrimsonKnotGlobalNpc data,
+        bool preserveLiveOwners = false,
+        Func<Player, NaughtPlayer?>? resolveOwner = null
+    )
+    {
+        data.CrucibleOverlapCount = 0;
+        if (preserveLiveOwners)
+            data.PruneInvalidCrucibleOwners(resolveOwner);
+        else
+            data.crucibleOwners.Clear();
+    }
+
     private static void CollectCrucibleClones()
     {
         crucibleActiveClones.Clear();
-        for (int i = 0; i < Main.maxNPCs; i++)
-        {
-            NPC n = Main.npc[i];
-            if (n.active && n.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var kd))
-                kd.CrucibleOverlapCount = 0;
-        }
-
         int cloneProjType = ModContent.ProjectileType<NaughtClone>();
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
@@ -63,7 +78,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 continue;
 
             Player? owner = clone.Owner;
-            if (owner == null || !owner.active || owner.dead)
+            if (owner == null || !IsEligibleCruciblePlayer(owner))
                 continue;
 
             var ownerNaught = owner.GetModPlayer<NaughtPlayer>();
@@ -114,8 +129,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             )
                 continue;
 
+            anchorData.crucibleOwners.Add(ownerWhoAmI);
             if (
                 anchorData.CrucibleOverlapCount == 0
+                || anchorData.CrucibleOwnerWhoAmI < 0
                 || ownerWhoAmI < anchorData.CrucibleOwnerWhoAmI
             )
                 anchorData.CrucibleOwnerWhoAmI = ownerWhoAmI;
@@ -139,6 +156,46 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         }
     }
 
+    internal static bool IsEligibleCruciblePlayer(Player? player) =>
+        player is { active: true, dead: false, ghost: false };
+
+    private static bool TryGetValidCrucibleOwner(
+        int slot,
+        out NaughtPlayer? naughtPlayer,
+        Func<Player, NaughtPlayer?>? resolveOwner = null
+    )
+    {
+        if ((uint)slot < Main.maxPlayers && IsEligibleCruciblePlayer(Main.player[slot]))
+        {
+            Player player = Main.player[slot];
+            NaughtPlayer? candidate = null;
+            if (resolveOwner != null)
+                candidate = resolveOwner(player);
+            else if (player.TryGetModPlayer(out NaughtPlayer resolved))
+                candidate = resolved;
+
+            if (candidate is { HasShadowCrucible: true })
+            {
+                naughtPlayer = candidate;
+                return true;
+            }
+        }
+
+        naughtPlayer = null;
+        return false;
+    }
+
+    private void PruneInvalidCrucibleOwners(Func<Player, NaughtPlayer?>? resolveOwner = null)
+    {
+        crucibleOwners.RemoveWhere(slot => !TryGetValidCrucibleOwner(slot, out _, resolveOwner));
+    }
+
+    private int FindLowestValidCrucibleOwner()
+    {
+        PruneInvalidCrucibleOwners();
+        return crucibleOwners.Count == 0 ? -1 : crucibleOwners.Min();
+    }
+
     private void SyncCrucibleState(NPC npc)
     {
         NPC? anchor = ResolveKnotAnchor(npc);
@@ -148,16 +205,26 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         int crucibleDebuffType = ModContent.BuffType<ShadowCrucibleDebuff>();
         bool hasDebuff = npc.HasBuff(crucibleDebuffType);
 
-        NaughtPlayer? naughtPlayer =
-            (uint)CrucibleOwnerWhoAmI < Main.maxPlayers
-            && Main.player[CrucibleOwnerWhoAmI] is { active: true } owner
-                ? owner.GetModPlayer<NaughtPlayer>()
-                : null;
+        bool hasValidOwner = TryGetValidCrucibleOwner(
+            CrucibleOwnerWhoAmI,
+            out NaughtPlayer? naughtPlayer
+        );
         if (
             Main.netMode != NetmodeID.MultiplayerClient
-            && naughtPlayer != null
-            && !naughtPlayer.HasShadowCrucible
+            && !hasValidOwner
+            && (CrucibleOwnerWhoAmI >= 0 || crucibleOwners.Count > 0)
         )
+        {
+            CrucibleOwnerWhoAmI = FindLowestValidCrucibleOwner();
+            hasValidOwner = TryGetValidCrucibleOwner(CrucibleOwnerWhoAmI, out naughtPlayer);
+            if (!hasValidOwner)
+            {
+                ClearCrucibleOnAnchorAndSegments(npc, crucibleDebuffType);
+                return;
+            }
+        }
+
+        if (Main.netMode != NetmodeID.MultiplayerClient && naughtPlayer == null && hasDebuff)
         {
             ClearCrucibleOnAnchorAndSegments(npc, crucibleDebuffType);
             return;
@@ -165,14 +232,11 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
         if (!hasDebuff && CrucibleOverlapCount == 0)
         {
-            CrucibleAccumulatedDot = 0f;
-            CrucibleExposedThisCycle = false;
-            CrucibleDisplayedChargeRatio = 0f;
-            CrucibleOwnerWhoAmI = -1;
+            ClearCrucibleState();
             return;
         }
 
-        if (hasDebuff && naughtPlayer != null && naughtPlayer.HasShadowCrucible)
+        if (hasDebuff && hasValidOwner && naughtPlayer != null)
         {
             var profile = WeepBalance.Active;
             int maxCap = Math.Max(
@@ -191,25 +255,24 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         }
     }
 
-    public static void ClearCrucibleOnAnchorAndSegments(NPC anchor, int crucibleDebuffType)
+    internal void ClearCrucibleState()
     {
-        if (anchor == null)
-            return;
+        CrucibleAccumulatedDot = 0f;
+        CrucibleOverlapCount = 0;
+        CrucibleExposedThisCycle = false;
+        CrucibleDisplayedChargeRatio = 0f;
+        CrucibleOwnerWhoAmI = -1;
+        crucibleOwners.Clear();
+    }
 
-        if (anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData))
-        {
-            anchorData.CrucibleAccumulatedDot = 0f;
-            anchorData.CrucibleOverlapCount = 0;
-            anchorData.CrucibleExposedThisCycle = false;
-            anchorData.CrucibleDisplayedChargeRatio = 0f;
-            anchorData.CrucibleOwnerWhoAmI = -1;
-        }
+    internal static void ClearCrucibleBuffsOnAnchorAndSegments(NPC anchor, int crucibleDebuffType)
+    {
+        if (crucibleDebuffType <= 0)
+            return;
 
         int anchorIdx = anchor.FindBuffIndex(crucibleDebuffType);
         if (anchorIdx >= 0)
-        {
             anchor.DelBuff(anchorIdx);
-        }
 
         for (int i = 0; i < Main.maxNPCs; i++)
         {
@@ -218,11 +281,20 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             {
                 int segIdx = seg.FindBuffIndex(crucibleDebuffType);
                 if (segIdx >= 0)
-                {
                     seg.DelBuff(segIdx);
-                }
             }
         }
+    }
+
+    public static void ClearCrucibleOnAnchorAndSegments(NPC anchor, int crucibleDebuffType)
+    {
+        if (anchor == null)
+            return;
+
+        if (anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData))
+            anchorData.ClearCrucibleState();
+
+        ClearCrucibleBuffsOnAnchorAndSegments(anchor, crucibleDebuffType);
     }
 
     public override void UpdateLifeRegen(NPC npc, ref int damage)

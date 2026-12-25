@@ -1,0 +1,324 @@
+using System;
+using System.IO;
+using Terraria;
+using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Content.Projectiles.Charms;
+
+namespace WeepForTheDeparted.Content.Projectiles;
+
+public partial class NaughtClone
+{
+    private sealed class NonSeekableReadStream : Stream
+    {
+        private readonly MemoryStream inner;
+
+        public NonSeekableReadStream(byte[] data) =>
+            inner = new MemoryStream(data, writable: false);
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush() => throw new NotSupportedException();
+
+        public override int Read(byte[] buffer, int offset, int count) =>
+            inner.Read(buffer, offset, count);
+
+        public override long Seek(long offset, SeekOrigin origin) =>
+            throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) =>
+            throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+                inner.Dispose();
+            base.Dispose(disposing);
+        }
+    }
+
+    internal static void RunWave4ClonePacketTests()
+    {
+        VerifyRuptureFlashFlagRoundTrip();
+        VerifyOversizedClonePayload();
+        VerifyOversizedWeftPayload();
+    }
+
+    private static byte[] BuildOversizedClonePayload(
+        int count,
+        bool writeRefs,
+        bool writeRed,
+        bool writeSentinel
+    )
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        WriteHeaderThroughTarget(writer);
+        writer.Write((byte)count);
+        if (writeRefs)
+        {
+            for (int i = 0; i < count; i++)
+                new WeepNpcRef((ushort)i, (uint)(i + 1)).Write(writer);
+        }
+        if (writeRed)
+            writer.Write((byte)1);
+        if (writeSentinel)
+            writer.Write((byte)0x5A);
+        return stream.ToArray();
+    }
+
+    private static void VerifyRuptureFlashFlagRoundTrip()
+    {
+        var proj = new Projectile { identity = 2 };
+        var src = (NaughtClone)new NaughtClone().NewInstance(proj);
+        src.SpawnSequence = 2;
+        src.snapshotDirection = 1;
+        src.snapshotGravDir = 1;
+        src.syncEmitRuptureFlash = true;
+
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        src.WriteState(writer);
+        stream.Position = 0;
+
+        var dst = (NaughtClone)new NaughtClone().NewInstance(new Projectile { identity = 2 });
+        using var reader = new BinaryReader(stream);
+        dst.ReadState(reader, accepted: true);
+        if (!dst.syncEmitRuptureFlash)
+            throw new InvalidOperationException(
+                "Clone rupture flash flag was lost during replication."
+            );
+    }
+
+    private static void VerifyOversizedClonePayload()
+    {
+        var dst = (NaughtClone)new NaughtClone().NewInstance(new Projectile { identity = 2 });
+        var sentinelTether = new WeepNpcRef(7, 99u);
+        dst.replicaTethers.Add(sentinelTether);
+        byte[] badCloneBytes = BuildOversizedClonePayload(
+            MaxMarionetteTethersPerClone + 5,
+            writeRefs: false,
+            writeRed: false,
+            writeSentinel: false
+        );
+        ExpectInvalidData(
+            () =>
+            {
+                using var r = new BinaryReader(new MemoryStream(badCloneBytes));
+                dst.ReadState(r, accepted: true);
+            },
+            "NaughtClone truncated oversized payload did not throw InvalidDataException."
+        );
+        AssertSingleTether(dst, sentinelTether, "truncated oversized payload");
+        ExpectInvalidData(
+            () =>
+            {
+                using var r = new BinaryReader(new NonSeekableReadStream(badCloneBytes));
+                dst.ReadState(r, accepted: true);
+            },
+            "NaughtClone non-seekable oversized payload did not throw InvalidDataException."
+        );
+        AssertSingleTether(dst, sentinelTether, "non-seekable oversized payload");
+
+        int oversizeClone = MaxMarionetteTethersPerClone + 2;
+        byte[] missingRedBytes = BuildOversizedClonePayload(
+            oversizeClone,
+            writeRefs: true,
+            writeRed: false,
+            writeSentinel: false
+        );
+        ExpectInvalidData(
+            () =>
+            {
+                using var r = new BinaryReader(new MemoryStream(missingRedBytes));
+                dst.ReadState(r, accepted: true);
+            },
+            "NaughtClone oversized payload missing trailing byte did not throw InvalidDataException."
+        );
+        AssertSingleTether(dst, sentinelTether, "oversized payload missing trailing byte");
+
+        byte[] fullCloneBytes = BuildOversizedClonePayload(
+            oversizeClone,
+            writeRefs: true,
+            writeRed: true,
+            writeSentinel: true
+        );
+        int expectedCloneStopPos = fullCloneBytes.Length - (oversizeClone * 6 + 2);
+        using var fullCloneStream = new MemoryStream(fullCloneBytes);
+        dst.DomainRed = false;
+        ExpectInvalidData(
+            () =>
+            {
+                using var fullCloneReader = new BinaryReader(
+                    fullCloneStream,
+                    System.Text.Encoding.UTF8,
+                    leaveOpen: true
+                );
+                dst.ReadState(fullCloneReader, accepted: true);
+            },
+            "NaughtClone seekable full oversized payload did not throw InvalidDataException."
+        );
+        if (fullCloneStream.Position != expectedCloneStopPos || dst.DomainRed)
+            throw new InvalidOperationException(
+                "NaughtClone oversized payload drained residual bytes or applied DomainRed."
+            );
+        AssertSingleTether(dst, sentinelTether, "seekable full oversized payload");
+
+        ExpectInvalidData(
+            () =>
+            {
+                using var r = new BinaryReader(new NonSeekableReadStream(fullCloneBytes));
+                dst.ReadState(r, accepted: true);
+            },
+            "NaughtClone non-seekable full oversized payload did not throw InvalidDataException."
+        );
+        AssertSingleTether(dst, sentinelTether, "non-seekable full oversized payload");
+    }
+
+    private static void VerifyOversizedWeftPayload()
+    {
+        var weft = (MirageWeftThread)new MirageWeftThread().NewInstance(new Projectile());
+        var sentinelRef = new WeepProjectileRef(1, 42, 7, 13u);
+        weft.chain.Add(sentinelRef);
+        ExpectInvalidData(
+            () =>
+            {
+                using var r = new BinaryReader(new MemoryStream(new byte[] { 20 }));
+                weft.ReadState(r, accepted: true);
+            },
+            "MirageWeftThread truncated oversized payload did not throw InvalidDataException."
+        );
+        AssertSingleChainRef(weft, sentinelRef, "truncated oversized payload");
+        ExpectInvalidData(
+            () =>
+            {
+                using var r = new BinaryReader(new NonSeekableReadStream(new byte[] { 20 }));
+                weft.ReadState(r, accepted: true);
+            },
+            "MirageWeftThread non-seekable oversized payload did not throw InvalidDataException."
+        );
+        AssertSingleChainRef(weft, sentinelRef, "non-seekable oversized payload");
+
+        using var fullWeftStream = new MemoryStream();
+        using var fullWeftWriter = new BinaryWriter(fullWeftStream);
+        fullWeftWriter.Write((byte)8);
+        for (int i = 0; i < 8; i++)
+            new WeepProjectileRef(0, i, 1, (uint)(i + 1)).Write(fullWeftWriter);
+        fullWeftWriter.Write((byte)0xA5);
+        byte[] fullWeftBytes = fullWeftStream.ToArray();
+        fullWeftStream.Position = 0;
+        ExpectInvalidData(
+            () =>
+            {
+                using var fullWeftReader = new BinaryReader(
+                    fullWeftStream,
+                    System.Text.Encoding.UTF8,
+                    leaveOpen: true
+                );
+                weft.ReadState(fullWeftReader, accepted: true);
+            },
+            "MirageWeftThread seekable full oversized payload did not throw InvalidDataException."
+        );
+        if (fullWeftStream.Position != 1)
+            throw new InvalidOperationException(
+                "MirageWeftThread oversized payload drained residual bytes."
+            );
+        AssertSingleChainRef(weft, sentinelRef, "seekable full oversized payload");
+
+        ExpectInvalidData(
+            () =>
+            {
+                using var r = new BinaryReader(new NonSeekableReadStream(fullWeftBytes));
+                weft.ReadState(r, accepted: true);
+            },
+            "MirageWeftThread non-seekable full oversized payload did not throw InvalidDataException."
+        );
+        AssertSingleChainRef(weft, sentinelRef, "non-seekable full oversized payload");
+
+        using var truncWeftStream = new MemoryStream();
+        using var truncWeftWriter = new BinaryWriter(truncWeftStream);
+        truncWeftWriter.Write((byte)3);
+        new WeepProjectileRef(2, 9, 5, 11u).Write(truncWeftWriter);
+        byte[] truncWeftBytes = truncWeftStream.ToArray();
+        ExpectEndOfStream(
+            () =>
+            {
+                using var r = new BinaryReader(new MemoryStream(truncWeftBytes));
+                weft.ReadState(r, accepted: true);
+            },
+            "MirageWeftThread valid-count truncated payload did not throw EndOfStreamException."
+        );
+        AssertSingleChainRef(weft, sentinelRef, "valid-count truncated payload");
+    }
+
+    private static void AssertSingleTether(NaughtClone clone, WeepNpcRef expected, string scenario)
+    {
+        if (clone.replicaTethers.Count != 1 || clone.replicaTethers[0] != expected)
+            throw new InvalidOperationException(
+                $"NaughtClone mutated replicaTethers on {scenario}."
+            );
+    }
+
+    private static void AssertSingleChainRef(
+        MirageWeftThread weft,
+        WeepProjectileRef expected,
+        string scenario
+    )
+    {
+        if (weft.chain.Count != 1 || weft.chain[0] != expected)
+            throw new InvalidOperationException($"MirageWeftThread mutated chain on {scenario}.");
+    }
+
+    private static void ExpectEndOfStream(Action action, string message)
+    {
+        try
+        {
+            action();
+        }
+        catch (EndOfStreamException)
+        {
+            return;
+        }
+        throw new InvalidOperationException(message);
+    }
+
+    private static void ExpectInvalidData(Action action, string message)
+    {
+        try
+        {
+            action();
+        }
+        catch (InvalidDataException)
+        {
+            return;
+        }
+        throw new InvalidOperationException(message);
+    }
+
+    private static void WriteHeaderThroughTarget(BinaryWriter writer)
+    {
+        writer.Write(1u);
+        writer.Write(1u);
+        writer.Write(0);
+        writer.Write((byte)0);
+        writer.Write((sbyte)1);
+        writer.Write((sbyte)1);
+        for (int i = 0; i < 5; i++)
+            writer.Write(0f);
+        for (int i = 0; i < 8; i++)
+            writer.Write(0);
+        for (int i = 0; i < 4; i++)
+            writer.Write((byte)0);
+        for (int i = 0; i < 6; i++)
+            writer.Write(0f);
+    }
+}

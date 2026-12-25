@@ -132,6 +132,39 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
     }
 
+    private void PartitionRainblade3Timing(int duration, out int coilEnd, out int blurEnd)
+    {
+        if (IsFastUltimateEnabled)
+        {
+            coilEnd = Math.Clamp((int)MathF.Round(duration * 0.24f), 1, Math.Max(1, duration - 2));
+            blurEnd = Math.Clamp(
+                (int)MathF.Round(duration * 0.34f),
+                coilEnd + 1,
+                Math.Max(coilEnd + 1, duration - 1)
+            );
+            return;
+        }
+
+        coilEnd = Math.Max(3, (int)MathF.Round(duration * 0.24f));
+        blurEnd = Math.Max(coilEnd + 2, Math.Min(duration - 5, (int)MathF.Round(duration * 0.34f)));
+    }
+
+    private void PartitionResurgeTiming(int duration, out int coilEnd, out int blurEnd)
+    {
+        if (IsFastUltimateEnabled)
+        {
+            coilEnd = Math.Clamp((int)MathF.Round(duration * 0.40f), 1, Math.Max(1, duration - 2));
+            blurEnd = Math.Min(
+                Math.Max(coilEnd + 1, duration - 1),
+                coilEnd + Math.Max(1, ScaleUltTicks(2, minTicks: 1))
+            );
+            return;
+        }
+
+        coilEnd = Math.Max(4, (int)MathF.Round(duration * 0.40f));
+        blurEnd = coilEnd + 2;
+    }
+
     private void MirrorRainbladeWithClones()
     {
         if (Owner == null)
@@ -148,6 +181,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 && p.type == cloneType
                 && p.ModProjectile is NaughtClone clone
                 && !clone.SyncDissipating
+                && !clone.IsBeingCollected
             )
                 syncClones.Add(clone);
         }
@@ -242,23 +276,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         );
 
         prePhaseEndTick = 0;
-        if (fastUlt)
-        {
-            coilEndTick = Math.Clamp((int)MathF.Round(duration * 0.24f), 1, duration - 2);
-            blurEndTick = Math.Clamp(
-                (int)MathF.Round(duration * 0.34f),
-                coilEndTick + 1,
-                duration - 1
-            );
-        }
-        else
-        {
-            coilEndTick = Math.Max(3, (int)MathF.Round(duration * 0.24f));
-            blurEndTick = Math.Max(
-                coilEndTick + 2,
-                Math.Min(duration - 5, (int)MathF.Round(duration * 0.34f))
-            );
-        }
+        PartitionRainblade3Timing(duration, out coilEndTick, out blurEndTick);
         int impactDelay = ComputeImpactDelay(duration, blurEndTick);
         float angle = MathHelper.ToRadians(34f);
 
@@ -288,19 +306,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             minTicks: fastUlt ? 4 : 14
         );
         prePhaseEndTick = 0;
-        if (fastUlt)
-        {
-            coilEndTick = Math.Clamp((int)MathF.Round(duration * 0.40f), 1, duration - 2);
-            blurEndTick = Math.Min(
-                duration - 1,
-                coilEndTick + Math.Max(1, ScaleUltTicks(2, minTicks: 1))
-            );
-        }
-        else
-        {
-            coilEndTick = Math.Max(4, (int)MathF.Round(duration * 0.40f));
-            blurEndTick = coilEndTick + 2;
-        }
+        PartitionResurgeTiming(duration, out coilEndTick, out blurEndTick);
         int impactDelay = ComputeImpactDelay(duration, blurEndTick);
         float angle = MathHelper.Pi;
 

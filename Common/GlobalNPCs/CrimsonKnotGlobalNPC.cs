@@ -9,6 +9,7 @@ using Terraria.ModLoader.IO;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Content.Buffs;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -39,13 +40,103 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         crucibleActiveClones.Clear();
         marionetteShareCounts.Clear();
         uniqueDebuffScratch.Clear();
+        witherShaderActive = false;
+        witherShaderNpcIndex = -1;
+        savedWitherBatch = null;
+    }
+
+    internal static void OnPlayerDisconnect(
+        NaughtPlayer player,
+        uint networkSession,
+        uint debuffSession
+    )
+    {
+        int slot = player.Player.whoAmI;
+        foreach (NPC npc in Main.ActiveNPCs)
+        {
+            if (!npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var data))
+                continue;
+
+            if (networkSession != 0)
+                data.redOniBySession.Remove(networkSession);
+            if (ReferenceEquals(data.contributor, player))
+            {
+                data.contributor = null;
+                data.contributorSession = 0;
+            }
+            HandleCrucibleOwnerDisconnect(npc, data, slot);
+            if (data.debuffOwners.Count > 0)
+                PruneDebuffOwners(data.debuffOwners, player, debuffSession);
+        }
+    }
+
+    internal static void HandleCrucibleOwnerDisconnect(NPC npc, CrimsonKnotGlobalNpc data, int slot)
+    {
+        data.crucibleOwners.Remove(slot);
+        if (data.CrucibleOwnerWhoAmI == slot)
+        {
+            data.CrucibleOwnerWhoAmI = data.FindLowestValidCrucibleOwner();
+            if (data.CrucibleOwnerWhoAmI < 0)
+            {
+                if (WeepNet.Authority)
+                    ClearCrucibleOnAnchorAndSegments(
+                        npc,
+                        ModContent.BuffType<ShadowCrucibleDebuff>()
+                    );
+                else
+                    data.ClearCrucibleState();
+            }
+        }
+    }
+
+    private static void PruneDebuffOwners(
+        Dictionary<int, (NaughtPlayer Source, uint Session)> owners,
+        NaughtPlayer player,
+        uint debuffSession
+    )
+    {
+        uniqueDebuffScratch.Clear();
+        foreach (var (buffType, entry) in owners)
+            if (ReferenceEquals(entry.Source, player) && entry.Session == debuffSession)
+                uniqueDebuffScratch.Add(buffType);
+        foreach (int buffType in uniqueDebuffScratch)
+            owners.Remove(buffType);
+        uniqueDebuffScratch.Clear();
+    }
+
+    internal void ResetEntityState()
+    {
+        netRevision = 0;
+        syncedStacks = syncedTethers = syncedFallback = syncedOverlap = 0;
+        syncedOwner = -1;
+        syncedCharge = 0f;
+        contributor = null;
+        contributorSession = 0;
+        redOniBySession.Clear();
+        CrimsonKnotStacks = 0;
+        PopTimer = 0;
+        LastUpdatedFrame = ulong.MaxValue;
+        MarionetteSharedDebuffs.Clear();
+        MarionetteTetherCount = 0;
+        MarionetteTetherAnchorSum = Vector2.Zero;
+        CrucibleOverlapCount = 0;
+        CrucibleOwnerWhoAmI = -1;
+        CrucibleAccumulatedDot = 0f;
+        CrucibleExposedThisCycle = false;
+        CrucibleDisplayedChargeRatio = 0f;
+        crucibleOwners.Clear();
+        HighestObservedHpRatio = 0f;
+        WitheredRiverFallbackTimer = 0;
+        WitheredRiverVisualFade = 0f;
+        WitheredRiverApplyFlash = 0f;
+        debuffOwners.Clear();
+        ResetKnotVisualState();
     }
 
     public override void SetDefaults(NPC npc)
     {
-        if (WeepNet.Authority)
-            SpawnGeneration = ++nextGeneration;
-        ResetKnotVisualState();
+        ResetEntityState();
+        SpawnGeneration = WeepNet.Authority ? ++nextGeneration : 0;
     }
 
     internal void MarkNetChanges(NPC npc)
@@ -138,9 +229,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         WitheredRiverFallbackTimer = fallback;
         CrucibleOverlapCount = overlap;
         CrucibleOwnerWhoAmI =
-            owner != null && (owner.NetworkSession == 0 || owner.MatchesSession(session))
-                ? owner.Player.whoAmI
-                : -1;
+            owner != null && owner.MatchesActiveSession(session) ? owner.Player.whoAmI : -1;
         CrucibleDisplayedChargeRatio = charge;
     }
 
@@ -156,7 +245,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     internal int PopTimer;
     public const int MaxPopTimer = 16;
 
-    internal int LastUpdatedFrame = -1;
+    internal ulong LastUpdatedFrame = ulong.MaxValue;
 
     // Shadow Marionette 1-hop debuff sharing, tether count, and leash centroid tracking
     internal readonly HashSet<int> MarionetteSharedDebuffs = new HashSet<int>();
@@ -169,6 +258,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     internal float CrucibleAccumulatedDot;
     internal bool CrucibleExposedThisCycle;
     internal float CrucibleDisplayedChargeRatio;
+    private readonly HashSet<int> crucibleOwners = new();
 
     private static uint lastCrucibleOverlapFrame = uint.MaxValue;
     private static readonly HashSet<int> crucibleTouchedAnchors = new HashSet<int>();

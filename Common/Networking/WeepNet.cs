@@ -12,6 +12,10 @@ namespace WeepForTheDeparted.Common.Networking;
 
 internal static class WeepNet
 {
+    private const int MalformedLogCooldownTicks = 300;
+    private static uint lastMalformedLogTick;
+    private static bool hasLoggedMalformed;
+
     internal static bool Authority => Main.netMode != NetmodeID.MultiplayerClient;
     internal static uint Tick => Main.GameUpdateCount;
 
@@ -94,7 +98,20 @@ internal static class WeepNet
         }
         catch (Exception error) when (error is IOException or InvalidDataException)
         {
-            // Discard malformed frames before committing any state.
+            if (
+                Main.netMode != NetmodeID.SinglePlayer
+                && (
+                    !hasLoggedMalformed
+                    || unchecked(Tick - lastMalformedLogTick) >= MalformedLogCooldownTicks
+                )
+            )
+            {
+                hasLoggedMalformed = true;
+                lastMalformedLogTick = Tick;
+                ModContent
+                    .GetInstance<WeepForTheDepartedMod>()
+                    ?.Logger.Warn("Discarded malformed WeepNet packet.", error);
+            }
         }
     }
 
@@ -148,7 +165,15 @@ internal static class WeepNet
 
     internal static void SendDebuff(NaughtPlayer receiver, NPC anchor, int debuff, int gain)
     {
-        if (Main.netMode != NetmodeID.Server)
+        if (
+            Main.netMode != NetmodeID.Server
+            || receiver?.Player is not { active: true } player
+            || (uint)player.whoAmI >= Main.maxPlayers
+            || anchor is not { active: true }
+            || (uint)anchor.whoAmI >= Main.maxNPCs
+            || debuff <= 0
+            || debuff >= Main.debuff.Length
+        )
             return;
 
         receiver.EnsureSession();
@@ -157,8 +182,8 @@ internal static class WeepNet
         packet.Write((ushort)anchor.whoAmI);
         packet.Write(anchor.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration);
         packet.Write((ushort)debuff);
-        packet.Write((byte)gain);
-        packet.Send(receiver.Player.whoAmI);
+        packet.Write((byte)Math.Clamp(gain, 0, 1));
+        packet.Send(player.whoAmI);
     }
 
     private static void ReceiveDebuff(BinaryReader reader)

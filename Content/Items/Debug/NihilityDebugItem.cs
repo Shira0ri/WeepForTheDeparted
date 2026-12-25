@@ -72,6 +72,13 @@ public class NihilityDebugItem : ModItem
 
     public override void AddRecipes()
     {
-        CreateRecipe().AddIngredient(ItemID.DirtBlock, 1).Register();
+        CreateRecipe()
+            .AddIngredient(ItemID.DirtBlock, 1)
+            .AddCondition(
+                new Condition("Mods.WeepForTheDeparted.Conditions.SinglePlayerOnly", static () =>
+                    Main.netMode == NetmodeID.SinglePlayer
+                )
+            )
+            .Register();
     }
 }

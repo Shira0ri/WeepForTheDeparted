@@ -102,8 +102,7 @@ public partial class NaughtClone : WeepProjectile
             variant: (byte)slashStage
         );
 
-        if (Main.myPlayer == Owner.whoAmI)
-            SpawnMirrorRainbladeArc(slashStage, dir);
+        SpawnMirrorRainbladeArc(slashStage, dir);
 
         int hitDir = Math.Sign(dir.X);
         for (int i = 0; i < Main.maxNPCs; i++)

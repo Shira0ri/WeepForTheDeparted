@@ -1,132 +1,142 @@
 using System;
-using ChrysosLib.Rendering;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.GameContent;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public class CrimsonKnotTransferBeam : ModProjectile
+public static class CrimsonKnotTransferBeam
 {
-    public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
-
     public const int BeamDuration = 22;
+    private const int MaxClientBeams = 64;
 
-    private Vector2 startPos;
-    private bool initialized;
-
-    public override void SetDefaults()
+    [StructLayout(LayoutKind.Auto)]
+    private struct ClientBeam
     {
-        Projectile.width = 16;
-        Projectile.height = 16;
-        Projectile.aiStyle = -1;
-        Projectile.friendly = false;
-        Projectile.hostile = false;
-        Projectile.tileCollide = false;
-        Projectile.ignoreWater = true;
-        Projectile.penetrate = -1;
-        Projectile.timeLeft = BeamDuration;
+        public Vector2 StartPos;
+        public WeepNpcRef TargetRef;
+        public int TimeLeft;
     }
+
+    private static readonly List<ClientBeam> clientBeams = new();
+
+    internal static void ClearClientBeams() => clientBeams.Clear();
 
     public static void SpawnBeam(IEntitySource source, Vector2 fromPos, int targetWhoAmI)
     {
+        _ = source;
         if (Main.dedServ || Main.netMode == NetmodeID.Server)
             return;
 
-        int idx = Projectile.NewProjectile(
-            source,
-            fromPos,
-            Vector2.Zero,
-            ModContent.ProjectileType<CrimsonKnotTransferBeam>(),
-            0,
-            0f,
-            Main.myPlayer,
-            targetWhoAmI
+        if ((uint)targetWhoAmI >= Main.maxNPCs || !Main.npc[targetWhoAmI].active)
+            return;
+
+        if (clientBeams.Count >= MaxClientBeams)
+            clientBeams.RemoveAt(0);
+
+        clientBeams.Add(
+            new ClientBeam
+            {
+                StartPos = fromPos,
+                TargetRef = WeepNpcRef.Of(targetWhoAmI),
+                TimeLeft = BeamDuration,
+            }
         );
-        if (
-            idx >= 0
-            && idx < Main.maxProjectiles
-            && Main.projectile[idx].ModProjectile is CrimsonKnotTransferBeam beam
+    }
+
+    internal static void UpdateClientBeams()
+    {
+        if (Main.dedServ || clientBeams.Count == 0)
+            return;
+
+        for (int i = clientBeams.Count - 1; i >= 0; i--)
+        {
+            ClientBeam beam = clientBeams[i];
+            beam.TimeLeft--;
+            NPC? target = beam.TargetRef.Resolve();
+            if (beam.TimeLeft <= 0 || target == null)
+            {
+                clientBeams.RemoveAt(i);
+                continue;
+            }
+
+            if (Main.rand.NextBool(2))
+            {
+                Vector2 targetPos = target.Center;
+                float progress = Main.rand.NextFloat(0.1f, 0.95f);
+                var particlePos = Vector2.Lerp(beam.StartPos, targetPos, progress);
+                Vector2 vel =
+                    (targetPos - beam.StartPos).SafeNormalize(Vector2.UnitX)
+                    * Main.rand.NextFloat(3f, 7f);
+                Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+                WeepParticles.Spawn<VoidSparkPrt>(particlePos, vel, col, 0.85f);
+            }
+
+            clientBeams[i] = beam;
+        }
+    }
+
+    internal static void DrawClientBeams(SpriteBatch spriteBatch, Vector2 screenPos)
+    {
+        if (Main.dedServ || clientBeams.Count == 0)
+            return;
+
+        Texture2D? pixel = TextureAssets.MagicPixel.Value;
+        if (pixel == null)
+            return;
+
+        var origin = new Vector2(0f, 0.5f);
+        using (
+            WeepSpriteBatchScope.Begin(
+                spriteBatch,
+                SpriteSortMode.Deferred,
+                BlendState.Additive,
+                SamplerState.LinearClamp,
+                transform: Main.GameViewMatrix.TransformationMatrix
+            )
         )
         {
-            beam.startPos = fromPos;
-            beam.initialized = true;
+            for (int i = 0; i < clientBeams.Count; i++)
+            {
+                ClientBeam beam = clientBeams[i];
+                NPC? target = beam.TargetRef.Resolve();
+                if (target == null)
+                    continue;
+
+                Vector2 diff = target.Center - beam.StartPos;
+                float length = diff.Length();
+                if (length < 2f)
+                    continue;
+
+                float lifeRatio = beam.TimeLeft / (float)BeamDuration;
+                float alpha = MathHelper.Clamp(
+                    (float)Math.Sin(lifeRatio * MathHelper.Pi) * 1.25f,
+                    0f,
+                    1f
+                );
+                DrawBeamLines(
+                    spriteBatch,
+                    pixel,
+                    beam.StartPos - screenPos,
+                    origin,
+                    length,
+                    diff.ToRotation(),
+                    alpha
+                );
+            }
         }
     }
 
-    public override void AI()
-    {
-        if (!initialized)
-        {
-            initialized = true;
-            startPos = Projectile.Center;
-        }
-
-        int targetIdx = (int)Projectile.ai[0];
-        if (targetIdx < 0 || targetIdx >= Main.maxNPCs || !Main.npc[targetIdx].active)
-        {
-            Projectile.Kill();
-            return;
-        }
-
-        NPC target = Main.npc[targetIdx];
-        Vector2 targetPos = target.Center;
-
-        // Particles traveling along the tether from source to target
-        if (!Main.dedServ && Main.rand.NextBool(2))
-        {
-            float progress = Main.rand.NextFloat(0.1f, 0.95f);
-            var particlePos = Vector2.Lerp(startPos, targetPos, progress);
-            Vector2 vel =
-                (targetPos - startPos).SafeNormalize(Vector2.UnitX) * Main.rand.NextFloat(3f, 7f);
-            Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-            WeepParticles.SpawnNaught<VoidSparkPrt>(
-                CasterProjectile.Slot(Projectile),
-                particlePos,
-                vel,
-                col,
-                0.85f
-            );
-        }
-    }
-
-    public override bool PreDraw(ref Color lightColor)
-    {
-        int targetIdx = (int)Projectile.ai[0];
-        if (targetIdx < 0 || targetIdx >= Main.maxNPCs || !Main.npc[targetIdx].active)
-            return false;
-
-        NPC target = Main.npc[targetIdx];
-        Vector2 targetPos = target.Center;
-        Vector2 diff = targetPos - startPos;
-        float length = diff.Length();
-        if (length < 2f)
-            return false;
-
-        float rotation = diff.ToRotation();
-        Texture2D pixel = TextureAssets.MagicPixel.Value;
-        if (pixel == null)
-            return false;
-
-        // Fade in fast, fade out towards end
-        float lifeRatio = Projectile.timeLeft / (float)BeamDuration;
-        float alpha = MathHelper.Clamp((float)Math.Sin(lifeRatio * MathHelper.Pi) * 1.25f, 0f, 1f);
-
-        Vector2 screenStart = startPos - Main.screenPosition;
-        var origin = new Vector2(0f, 0.5f);
-
-        DrawBeam(pixel, screenStart, origin, length, rotation, alpha);
-        return false;
-    }
-
-    private static void DrawBeam(
+    private static void DrawBeamLines(
+        SpriteBatch spriteBatch,
         Texture2D pixel,
         Vector2 screenStart,
         Vector2 origin,
@@ -135,54 +145,43 @@ public class CrimsonKnotTransferBeam : ModProjectile
         float alpha
     )
     {
-        using (
-            WeepSpriteBatchScope.Begin(
-                Main.spriteBatch,
-                SpriteSortMode.Deferred,
-                BlendState.Additive,
-                SamplerState.LinearClamp,
-                transform: WeepRenderScope.WorldTransform
-            )
-        )
-        {
-            Color crimsonGlow = new Color(245, 25, 80) * (alpha * 0.70f);
-            Main.spriteBatch.Draw(
-                pixel,
-                screenStart,
-                new Rectangle(0, 0, 1, 1),
-                crimsonGlow,
-                rotation,
-                origin,
-                new Vector2(length, 10f),
-                SpriteEffects.None,
-                0f
-            );
+        Color crimsonGlow = new Color(245, 25, 80) * (alpha * 0.70f);
+        spriteBatch.Draw(
+            pixel,
+            screenStart,
+            new Rectangle(0, 0, 1, 1),
+            crimsonGlow,
+            rotation,
+            origin,
+            new Vector2(length, 10f),
+            SpriteEffects.None,
+            0f
+        );
 
-            Color violetLine = new Color(175, 45, 240) * (alpha * 0.85f);
-            Main.spriteBatch.Draw(
-                pixel,
-                screenStart,
-                new Rectangle(0, 0, 1, 1),
-                violetLine,
-                rotation,
-                origin,
-                new Vector2(length, 5f),
-                SpriteEffects.None,
-                0f
-            );
+        Color violetLine = new Color(175, 45, 240) * (alpha * 0.85f);
+        spriteBatch.Draw(
+            pixel,
+            screenStart,
+            new Rectangle(0, 0, 1, 1),
+            violetLine,
+            rotation,
+            origin,
+            new Vector2(length, 5f),
+            SpriteEffects.None,
+            0f
+        );
 
-            Color whiteCore = new Color(255, 240, 255) * alpha;
-            Main.spriteBatch.Draw(
-                pixel,
-                screenStart,
-                new Rectangle(0, 0, 1, 1),
-                whiteCore,
-                rotation,
-                origin,
-                new Vector2(length, 2f),
-                SpriteEffects.None,
-                0f
-            );
-        }
+        Color whiteCore = new Color(255, 240, 255) * alpha;
+        spriteBatch.Draw(
+            pixel,
+            screenStart,
+            new Rectangle(0, 0, 1, 1),
+            whiteCore,
+            rotation,
+            origin,
+            new Vector2(length, 2f),
+            SpriteEffects.None,
+            0f
+        );
     }
 }

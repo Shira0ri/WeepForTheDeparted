@@ -153,9 +153,14 @@ public class NaughtSlashVisual : WeepProjectile
     {
         parentRef.Write(writer);
         writer.Write((byte)((AnchorToOwner ? 1 : 0) | (VisualOnly ? 2 : 0) | (domainRed ? 4 : 0)));
-        writer.Write((ushort)MaxTime);
+        writer.Write((ushort)Math.Clamp(MaxTime, 1, ushort.MaxValue));
+        writer.Write((ushort)Math.Clamp(Projectile.timeLeft, 0, ushort.MaxValue));
         writer.Write(SlashRadius);
         writer.Write(SlashSpan);
+        WriteColor(writer, ColHot);
+        WriteColor(writer, ColBright);
+        WriteColor(writer, ColDeep);
+        WriteColor(writer, ColDark);
     }
 
     internal override void ReadState(BinaryReader reader, bool accepted)
@@ -163,16 +168,24 @@ public class NaughtSlashVisual : WeepProjectile
         var parent = WeepProjectileRef.Read(reader);
         byte flags = reader.ReadByte();
         ushort lifetime = reader.ReadUInt16();
+        ushort timeLeft = reader.ReadUInt16();
         float radius = reader.ReadSingle();
         float span = reader.ReadSingle();
+        bool hotValid = TryReadColor(reader, out Vector3 hot);
+        bool brightValid = TryReadColor(reader, out Vector3 bright);
+        bool deepValid = TryReadColor(reader, out Vector3 deep);
+        bool darkValid = TryReadColor(reader, out Vector3 dark);
+        bool colorsValid = hotValid && brightValid && deepValid && darkValid;
         if (
             !accepted
             || flags > 7
             || lifetime == 0
+            || timeLeft == 0
             || !float.IsFinite(radius)
             || radius <= 0f
             || !float.IsFinite(span)
             || span <= 0f
+            || !colorsValid
         )
             return;
 
@@ -181,9 +194,32 @@ public class NaughtSlashVisual : WeepProjectile
         VisualOnly = (flags & 2) != 0;
         domainRed = (flags & 4) != 0;
         MaxTime = lifetime;
+        Projectile.timeLeft = Math.Min(timeLeft, lifetime);
         SlashRadius = radius;
         SlashSpan = span;
+        ColHot = hot;
+        ColBright = bright;
+        ColDeep = deep;
+        ColDark = dark;
         Projectile.rotation = Projectile.ai[2];
+    }
+
+    private static void WriteColor(BinaryWriter writer, Vector3 color)
+    {
+        writer.Write(color.X);
+        writer.Write(color.Y);
+        writer.Write(color.Z);
+    }
+
+    private static bool TryReadColor(BinaryReader reader, out Vector3 color)
+    {
+        color = new Vector3(reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
+        return float.IsFinite(color.X)
+            && float.IsFinite(color.Y)
+            && float.IsFinite(color.Z)
+            && color.X >= 0f
+            && color.Y >= 0f
+            && color.Z >= 0f;
     }
 
     public override void AI()

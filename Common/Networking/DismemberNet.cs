@@ -15,6 +15,8 @@ namespace WeepForTheDeparted.Common.Networking;
 internal static partial class DismemberNet
 {
     private const int MaxMiniCutsPerTarget = 4;
+    private const int MaxCutDurationTicks = 600;
+    private static readonly int MaxServerCuts = Main.maxNPCs * 16;
     private const float DefaultMiniCutScale = 0.55f;
 
     [StructLayout(LayoutKind.Auto)]
@@ -118,10 +120,15 @@ internal static partial class DismemberNet
             return;
 
         caster.EnsureSession();
+        ushort clampedDuration = (ushort)Math.Clamp(duration, 1, MaxCutDurationTicks);
+        ushort clampedHold = (ushort)Math.Clamp(hold, 0, clampedDuration);
         List<NPC> group = new();
         NihilityDismember.CollectGroup(npc, group);
         foreach (NPC member in group)
         {
+            if (cuts.Count >= MaxServerCuts)
+                break;
+
             uint generation = member.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration;
             Cut cut = new(
                 (byte)caster.Player.whoAmI,
@@ -133,8 +140,8 @@ internal static partial class DismemberNet
                 generation,
                 member.Center,
                 angle,
-                (ushort)duration,
-                (ushort)hold,
+                clampedDuration,
+                clampedHold,
                 1f,
                 seamIntensity
             );
@@ -171,7 +178,7 @@ internal static partial class DismemberNet
         NaughtPlayer caster = owner.GetModPlayer<NaughtPlayer>();
         caster.EnsureSession();
 
-        ushort clampedDuration = (ushort)Math.Clamp(durationTicks, 1, 600);
+        ushort clampedDuration = (ushort)Math.Clamp(durationTicks, 1, MaxCutDurationTicks);
         ushort clampedHold = (ushort)Math.Clamp(holdTicks, 0, clampedDuration);
         uint generation = target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration;
 
@@ -190,6 +197,10 @@ internal static partial class DismemberNet
             safeScale,
             1f
         );
+        if (cuts.Count >= MaxServerCuts)
+            TrimMiniCutsForTarget(cut.Target);
+        if (cuts.Count >= MaxServerCuts)
+            return;
         cuts.Add(cut);
         TrimMiniCutsForTarget(cut.Target);
         cut.Send(-1);
@@ -320,9 +331,9 @@ internal static partial class DismemberNet
             || seamIntensity is < 0f or > 1f
             || !float.IsFinite(scale)
             || scale is <= 0f or > 4f
-            || duration is < 1 or > 600
+            || duration is < 1 or > MaxCutDurationTicks
             || hold > duration
-            || cuts.Count >= Main.maxNPCs * 16
+            || cuts.Count >= MaxServerCuts
             || cuts.Exists(cut => cut.EventId == id)
         )
             return;

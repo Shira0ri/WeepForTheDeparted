@@ -22,12 +22,21 @@ public class WeepForTheDepartedMod : Mod
         WeepNet.Handle(reader, whoAmI);
     }
 
+    internal static bool IsValidDebuffRemaining(
+        int actualRemainingTicks,
+        int newRemainingTicks,
+        bool usedFallback
+    ) =>
+        usedFallback
+            ? actualRemainingTicks <= newRemainingTicks
+            : actualRemainingTicks == newRemainingTicks;
+
     public override object Call(params object[] args)
     {
         if (args is ["BeginIncomingPeelV2"])
             return true;
         if (args is ["GetIncomingPeelV2", NPC target])
-            return CrimsonKnotGlobalNpc.HasWitheredRiverDebuff(target)
+            return target is { active: true } && CrimsonKnotGlobalNpc.HasWitheredRiverDebuff(target)
                 ? WeepBalance.Active.WitheredRiverDrPeel
                 : 0f;
 
@@ -45,9 +54,12 @@ public class WeepForTheDepartedMod : Mod
                 ]
             || !AttributedNpcDebuffSystem.IsBalefireBind(buffType)
             || !CrimsonKnotGlobalNpc.IsDebuffTarget(root)
-            || (
-                !usedFallback
-                && AttributedNpcDebuffSystem.ReadRemaining(root, buffType) != newRemainingTicks
+            || previousRemainingTicks < 0
+            || newRemainingTicks <= previousRemainingTicks
+            || !IsValidDebuffRemaining(
+                AttributedNpcDebuffSystem.ReadRemaining(root, buffType),
+                newRemainingTicks,
+                usedFallback
             )
         )
             return false;

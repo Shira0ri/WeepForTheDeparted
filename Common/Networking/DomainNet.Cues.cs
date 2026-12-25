@@ -2,9 +2,7 @@ using System;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Content.Projectiles;
 using static WeepForTheDeparted.Common.DomainWaveTuning;
@@ -87,7 +85,7 @@ internal static partial class DomainNet
             !WeepNet.Complete(reader)
             || Main.dedServ
             || caster == null
-            || (caster.NetworkSession != 0 && !caster.MatchesSession(session))
+            || !caster.MatchesActiveSession(session)
             || !WeepNet.Newer(id, lastCue)
             || !Enum.IsDefined(cueId)
         )
@@ -164,6 +162,7 @@ internal static partial class DomainNet
                 if (
                     target < Main.maxNPCs
                     && Main.npc[target].active
+                    && targetGeneration != 0
                     && Main.npc[target]
                         .GetGlobalNPC<GlobalNPCs.CrimsonKnotGlobalNpc>()
                         .SpawnGeneration == targetGeneration
@@ -173,6 +172,10 @@ internal static partial class DomainNet
                         position,
                         target
                     );
+                break;
+            case WeepCueId.PassiveDreamTick:
+                WeepCueRouter.PlayCue(cueId, position, variant);
+                NaughtPlayer.SpawnPassiveDreamSparks(slot, position);
                 break;
             default:
                 WeepCueRouter.PlayCue(cueId, position, variant);

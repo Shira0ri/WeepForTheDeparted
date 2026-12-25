@@ -7,13 +7,17 @@ using WeepForTheDeparted.Common.Systems;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
-public sealed class NihilityTimeStopNpc : GlobalNPC
+public sealed partial class NihilityTimeStopNpc : GlobalNPC
 {
     public override bool InstancePerEntity => true;
 
     private TimeStopSnapshot snapshot;
 
     internal bool IsSuspended => snapshot.Active;
+
+    public override void SetDefaults(NPC entity) => snapshot = default;
+
+    public override void OnKill(NPC npc) => snapshot = default;
 
     internal void Hold(NPC npc, bool compensateUpdateTick = true)
     {
@@ -95,12 +99,13 @@ public sealed class NihilityTimeStopNpc : GlobalNPC
     }
 
     public override bool CanHitPlayer(NPC npc, Player target, ref int cooldownSlot) =>
-        !NihilityTimeStopSystem.IsFrozen && base.CanHitPlayer(npc, target, ref cooldownSlot);
+        (Main.netMode != NetmodeID.SinglePlayer || !NihilityTimeStopSystem.IsFrozen)
+        && base.CanHitPlayer(npc, target, ref cooldownSlot);
 
     public override void UpdateLifeRegen(NPC npc, ref int damage)
     {
         ArgumentNullException.ThrowIfNull(npc);
-        if (!NihilityTimeStopSystem.IsFrozen)
+        if (Main.netMode != NetmodeID.SinglePlayer || !NihilityTimeStopSystem.IsFrozen)
             return;
 
         npc.lifeRegen = 0;

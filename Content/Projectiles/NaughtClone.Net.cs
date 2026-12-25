@@ -26,6 +26,7 @@ public partial class NaughtClone
                 | (CrucibleHasBurningTarget ? 16 : 0)
                 | (AwaitingChainEnd ? 32 : 0)
                 | (IsBeingCollected ? 64 : 0)
+                | (syncEmitRuptureFlash ? 128 : 0)
             )
         );
         writer.Write((sbyte)snapshotDirection);
@@ -73,7 +74,6 @@ public partial class NaughtClone
         if (
             !accepted
             || age < 0
-            || flags > 127
             || red > 1
             || facing is not (-1 or 1)
             || gravity is not (-1 or 1)
@@ -112,7 +112,8 @@ public partial class NaughtClone
     {
         byte count = reader.ReadByte();
         if (count > MaxMarionetteTethersPerClone)
-            throw new InvalidDataException();
+            throw new InvalidDataException($"Oversized NaughtClone tether count ({count}).");
+
         var tethers = new List<WeepNpcRef>(count);
         for (int i = 0; i < count; i++)
             tethers.Add(WeepNpcRef.Read(reader));
@@ -131,6 +132,7 @@ public partial class NaughtClone
         if (nextCollected && !IsBeingCollected)
             collectPopTimer = WeepOctoboltTuning.CloneCollectionPopTicks;
         IsBeingCollected = nextCollected;
+        syncEmitRuptureFlash = (flags & 128) != 0;
     }
 
     private void ApplyReceivedCrossSlash(byte cross, Vector2 start, Vector2 end, Vector2 target)
@@ -139,7 +141,6 @@ public partial class NaughtClone
         syncCrossSlashStart = start;
         syncCrossSlashEnd = end;
         syncCrossSlashTargetCenter = target;
-        syncEmitRuptureFlash = cross > 0 && SpawnSequence % 2 == 1;
         syncShaderSeed = (Projectile.identity % 17) * 0.19f;
     }
 

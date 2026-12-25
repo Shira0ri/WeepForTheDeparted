@@ -253,10 +253,10 @@ public partial class NaughtHeldSwing
                 npc.PlayerInteraction(owner.whoAmI);
             int damageDone = npc.StrikeNPC(hit);
 
+            ProjectileLoader.OnHitNPC(Projectile, npc, hit, damageDone);
             NPCLoader.OnHitByProjectile(npc, Projectile, hit, damageDone);
             PlayerLoader.OnHitNPCWithProj(owner, Projectile, npc, hit, damageDone);
             HandleBeatStrikeOnHit(slash, npc, hit, damageDone);
-            ProjectileLoader.OnHitNPC(Projectile, npc, hit, damageDone);
 
             SendSureHitStrikeToClients(npc, hit);
         }
@@ -286,7 +286,7 @@ public partial class NaughtHeldSwing
 
     private static void SendSureHitStrikeToClients(NPC npc, NPC.HitInfo hit)
     {
-        if (Main.netMode is NetmodeID.Server or NetmodeID.MultiplayerClient)
+        if (Main.netMode == NetmodeID.Server)
             NetMessage.SendStrikeNPC(npc, in hit);
     }
 

@@ -92,6 +92,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         return true;
     }
 
+    private static ChrysosSpriteBatchSnapshot? savedWitherBatch;
+
     private static void ApplyWitherBodyShader(
         NPC npc,
         SpriteBatch spriteBatch,
@@ -122,7 +124,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         shader.Parameters["uFlash"]?.SetValue(witherFlash);
         shader.Parameters["uSeed"]?.SetValue(witherSeed);
 
-        spriteBatch.End();
+        var snapshot = ChrysosSpriteBatchSnapshot.Capture(spriteBatch);
+        savedWitherBatch = snapshot;
+        if (snapshot.BeginCalled)
+            spriteBatch.End();
         spriteBatch.Begin(
             SpriteSortMode.Immediate,
             BlendState.AlphaBlend,
@@ -130,7 +135,9 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             DepthStencilState.None,
             Main.Rasterizer,
             null,
-            Main.GameViewMatrix.TransformationMatrix
+            snapshot.BeginCalled
+                ? snapshot.TransformMatrix
+                : Main.GameViewMatrix.TransformationMatrix
         );
 
         EffectTechnique? bodyTech = shader.Techniques["TechWitherBody"];
@@ -171,17 +178,56 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
         witherShaderActive = false;
         witherShaderNpcIndex = -1;
+        ChrysosSpriteBatchSnapshot? previous = savedWitherBatch;
+        savedWitherBatch = null;
 
         spriteBatch.End();
-        spriteBatch.Begin(
-            SpriteSortMode.Deferred,
-            BlendState.AlphaBlend,
-            Main.DefaultSamplerState,
-            DepthStencilState.None,
-            Main.Rasterizer,
-            null,
-            Main.GameViewMatrix.TransformationMatrix
-        );
+        if (previous is { BeginCalled: true } snapshot)
+            snapshot.Restore(spriteBatch);
+        else
+            spriteBatch.Begin(
+                SpriteSortMode.Deferred,
+                BlendState.AlphaBlend,
+                Main.DefaultSamplerState,
+                DepthStencilState.None,
+                Main.Rasterizer,
+                null,
+                Main.GameViewMatrix.TransformationMatrix
+            );
+    }
+
+    private static NPC? FindClosestDamageableSegment(NPC? anchor, Vector2 origin)
+    {
+        if (anchor == null)
+            return null;
+
+        NPC? best = null;
+        float bestDistSq = float.MaxValue;
+        if (anchor.active && (!anchor.dontTakeDamage || anchor.type == NPCID.TargetDummy))
+        {
+            best = anchor;
+            bestDistSq = Vector2.DistanceSquared(anchor.Center, origin);
+        }
+
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC seg = Main.npc[i];
+            if (
+                !seg.active
+                || seg.realLife != anchor.whoAmI
+                || (seg.dontTakeDamage && seg.type != NPCID.TargetDummy)
+            )
+                continue;
+
+            float dSq = Vector2.DistanceSquared(seg.Center, origin);
+            if (dSq < bestDistSq)
+            {
+                bestDistSq = dSq;
+                best = seg;
+            }
+        }
+
+        return best;
     }
 
     private static NPC FindBestVisibleSegment(NPC anchor, Vector2 screenPos)

@@ -39,28 +39,33 @@ public partial class SlashedDreamUltimate
         {
             siphonHealedHpInUlt += healNow;
             int before = naughtPlayer.Player.statLife;
+            int actualHeal;
             if (Main.netMode == NetmodeID.Server)
             {
                 naughtPlayer.Player.statLife = Math.Min(
                     naughtPlayer.Player.statLifeMax2,
                     before + healNow
                 );
-                naughtPlayer.SendVitals(2, naughtPlayer.Player.statLife - before);
+                actualHeal = naughtPlayer.Player.statLife - before;
+                if (actualHeal > 0)
+                    naughtPlayer.SendVitals(2, actualHeal);
             }
             else
-                naughtPlayer.Player.Heal(healNow);
-
-            if (!Main.dedServ)
             {
-                if (!Main.dedServ)
-                    SoundEngine.PlaySound(
-                        SoundID.Item4 with
-                        {
-                            Pitch = 0.55f,
-                            Volume = 0.55f,
-                        },
-                        naughtPlayer.Player.Center
-                    );
+                naughtPlayer.Player.Heal(healNow);
+                actualHeal = naughtPlayer.Player.statLife - before;
+            }
+
+            if (actualHeal > 0 && !Main.dedServ)
+            {
+                SoundEngine.PlaySound(
+                    SoundID.Item4 with
+                    {
+                        Pitch = 0.55f,
+                        Volume = 0.55f,
+                    },
+                    naughtPlayer.Player.Center
+                );
                 for (int i = 0; i < 6; i++)
                 {
                     Vector2 burstVel = Main.rand.NextVector2Circular(3.2f, 3.2f);

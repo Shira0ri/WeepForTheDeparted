@@ -76,7 +76,6 @@ public sealed class NihilityTimeStopSystem : ModSystem
             ModContent.ProjectileType<NaughtDashTrail>(),
             ModContent.ProjectileType<NaughtClone>(),
             ModContent.ProjectileType<OctoboltCrossRift>(),
-            ModContent.ProjectileType<CrimsonKnotTransferBeam>(),
             ModContent.ProjectileType<MirageWeftThread>(),
             ModContent.ProjectileType<BloodLotusShockwave>(),
         ];

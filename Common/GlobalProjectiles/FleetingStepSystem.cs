@@ -65,27 +65,45 @@ public sealed partial class FleetingStepSystem : ModSystem
                 tick
             );
 
+        internal bool ShouldApply(FleetingStepProjectile state, uint lastGen)
+        {
+            if (state.Generation == 0)
+            {
+                if (Phase is 0 or 3)
+                    return false;
+
+                return lastGen == 0 || WeepNet.Newer(Ref.Generation, lastGen);
+            }
+
+            return state.Generation != Ref.Generation
+                ? WeepNet.Newer(Ref.Generation, state.Generation)
+                : WeepNet.Newer(Revision, state.Revision)
+                    || (Revision == state.Revision && WeepNet.Newer(Tick, state.SnapshotTick));
+        }
+
         internal bool TryApply()
         {
-            Projectile? projectile = Ref.ResolveActive();
+            Projectile? projectile = Ref.ResolveMatchingIdentity();
             if (projectile == null)
                 return Phase is 0 or 3;
 
             FleetingStepProjectile state = projectile.GetGlobalProjectile<FleetingStepProjectile>();
-            if (
-                state.Generation != 0
-                && (
-                    state.Generation != Ref.Generation
-                        ? !WeepNet.Newer(Ref.Generation, state.Generation)
-                        : !WeepNet.Newer(Revision, state.Revision)
-                            && (
-                                Revision != state.Revision
-                                || !WeepNet.Newer(Tick, state.SnapshotTick)
-                            )
-                )
-            )
+            var identityKey = (Ref.Owner, Ref.Identity, Ref.Type);
+            lastKnownGeneration.TryGetValue(identityKey, out uint lastGen);
+            if (!ShouldApply(state, lastGen))
                 return true;
 
+            if (
+                latestObservedGeneration == 0
+                || WeepNet.Newer(Ref.Generation, latestObservedGeneration)
+            )
+                latestObservedGeneration = Ref.Generation;
+            if (
+                !lastKnownGeneration.ContainsKey(identityKey)
+                && lastKnownGeneration.Count >= MaxTrackedGenerations
+            )
+                PruneLastKnownGenerations();
+            lastKnownGeneration[identityKey] = Ref.Generation;
             state.Generation = Ref.Generation;
             state.Revision = Revision;
             state.SnapshotTick = Tick;
@@ -104,35 +122,144 @@ public sealed partial class FleetingStepSystem : ModSystem
     private static uint revision,
         lease,
         nextGeneration,
+        latestObservedGeneration,
         projectileRevision;
     private static byte phase;
     private static int remaining;
     private static readonly bool[] activeLeases = new bool[Main.maxPlayers];
     private static readonly bool[] expiredLeases = new bool[Main.maxPlayers];
     private static readonly List<Snapshot> outbound = new();
+    private static readonly int MaxTrackedGenerations = Main.maxProjectiles * 2;
     private static readonly Dictionary<WeepProjectileRef, (Snapshot State, uint Queued)> pending =
         new();
+    private static readonly Dictionary<
+        (byte Owner, int Identity, int Type),
+        uint
+    > lastKnownGeneration = new();
+    private static readonly HashSet<(byte Owner, int Identity, int Type)> activeKeysScratch = new();
+    private static readonly List<(
+        (byte Owner, int Identity, int Type) Key,
+        uint Gen
+    )> pruneScratch = new();
     private static readonly List<WeepProjectileRef> finished = new();
+
+    internal static void CollectActiveKeys(HashSet<(byte Owner, int Identity, int Type)> activeKeys)
+    {
+        if (Main.projectile != null)
+        {
+            int limit = Math.Min(Main.projectile.Length, Main.maxProjectiles);
+            for (int i = 0; i < limit; i++)
+            {
+                Projectile? p = Main.projectile[i];
+                if (
+                    p is { active: true }
+                    && p.TryGetGlobalProjectile(out FleetingStepProjectile pState)
+                    && pState.Generation != 0
+                )
+                    activeKeys.Add(((byte)p.owner, p.identity, p.type));
+            }
+        }
+        foreach (WeepProjectileRef pendingRef in pending.Keys)
+            activeKeys.Add((pendingRef.Owner, pendingRef.Identity, pendingRef.Type));
+    }
+
+    internal static void PruneLastKnownGenerations()
+    {
+        activeKeysScratch.Clear();
+        CollectActiveKeys(activeKeysScratch);
+        PruneLastKnownGenerationsCore(activeKeysScratch);
+        activeKeysScratch.Clear();
+    }
+
+    internal static void PruneLastKnownGenerationsCore(
+        HashSet<(byte Owner, int Identity, int Type)> activeKeys
+    )
+    {
+        pruneScratch.Clear();
+        foreach (var (key, gen) in lastKnownGeneration)
+        {
+            if (!activeKeys.Contains(key))
+                pruneScratch.Add((key, gen));
+        }
+
+        uint anchor = latestObservedGeneration != 0 ? latestObservedGeneration : nextGeneration;
+        int targetCount = Math.Max(0, MaxTrackedGenerations - 1);
+        if (pruneScratch.Count > 0)
+        {
+            pruneScratch.Sort(
+                (a, b) =>
+                {
+                    uint ageA = unchecked(anchor - a.Gen);
+                    uint ageB = unchecked(anchor - b.Gen);
+                    return ageB.CompareTo(ageA);
+                }
+            );
+            int removeTarget = Math.Min(
+                pruneScratch.Count,
+                Math.Max(lastKnownGeneration.Count - targetCount, pruneScratch.Count / 4)
+            );
+            for (int i = 0; i < removeTarget; i++)
+                lastKnownGeneration.Remove(pruneScratch[i].Key);
+        }
+
+        if (lastKnownGeneration.Count >= MaxTrackedGenerations)
+        {
+            (byte Owner, int Identity, int Type) oldestKey = default;
+            uint oldestAge = 0;
+            bool found = false;
+            foreach (var (key, gen) in lastKnownGeneration)
+            {
+                uint age = unchecked(anchor - gen);
+                if (!found || age > oldestAge)
+                {
+                    oldestKey = key;
+                    oldestAge = age;
+                    found = true;
+                }
+            }
+            if (found)
+                lastKnownGeneration.Remove(oldestKey);
+        }
+
+        pruneScratch.Clear();
+    }
 
     internal static bool Frozen => phase == 1;
 
-    internal static void WindowExpired(int player) => expiredLeases[player] = true;
+    internal static void WindowExpired(int player)
+    {
+        if ((uint)player < expiredLeases.Length)
+            expiredLeases[player] = true;
+    }
+
+    internal static void OnPlayerDisconnect(int player)
+    {
+        if ((uint)player >= activeLeases.Length)
+            return;
+        activeLeases[player] = false;
+        expiredLeases[player] = false;
+    }
 
     internal static void WindowStarted() => RefreshLease();
 
     public override void ClearWorld()
     {
-        revision = lease = nextGeneration = projectileRevision = 0;
+        revision = lease = nextGeneration = latestObservedGeneration = projectileRevision = 0;
         phase = 0;
         remaining = 0;
         Array.Clear(activeLeases);
         Array.Clear(expiredLeases);
         outbound.Clear();
         pending.Clear();
+        lastKnownGeneration.Clear();
+        activeKeysScratch.Clear();
+        pruneScratch.Clear();
         finished.Clear();
     }
 
     public override void OnWorldUnload() => ClearWorld();
+
+    public override void Unload() => ClearWorld();
 
     private static void RefreshLease()
     {

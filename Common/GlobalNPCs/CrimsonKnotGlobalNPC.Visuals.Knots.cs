@@ -70,6 +70,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                     presentedUltimate,
                     primaryAnchor
                 );
+            CrimsonKnotTransferBeam.DrawClientBeams(spriteBatch, screenPos);
         }
         finally
         {
@@ -119,8 +120,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         bool hasWithered =
             knotData.WitheredRiverVisualFade > 0.02f || HasWitheredRiverDebuff(anchor);
         bool hasKnot = knotData.CrimsonKnotStacks > 0;
-        if (!hasKnot)
-            knotData.ResetKnotVisualState();
         if (!hasMarionette && !hasCrucible && !hasWithered && !hasKnot)
             return;
 
@@ -227,17 +226,17 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
         CrimsonKnotGlobalNpc knotData = anchor.GetGlobalNPC<CrimsonKnotGlobalNpc>();
         if (knotData.CrimsonKnotStacks <= 0)
-        {
-            knotData.ResetKnotVisualState();
             return;
-        }
 
         KnotVisualMode mode = KnotVisualPolicy.ResolveMode(presentedUltimate, isPresentedPrimary);
-        TrackKnotVisualFeedback(knotData, mode, knotData.CrimsonKnotStacks, presentedUltimate);
         string texturePath = KnotVisualPolicy.GetTexturePath(mode);
-        Texture2D knotTex = ModContent
-            .Request<Texture2D>(texturePath, AssetRequestMode.ImmediateLoad)
-            .Value;
+        Asset<Texture2D> knotAsset = ModContent.Request<Texture2D>(
+            texturePath,
+            AssetRequestMode.AsyncLoad
+        );
+        if (!knotAsset.IsLoaded)
+            return;
+        Texture2D knotTex = knotAsset.Value;
         Vector2 drawPos = ComputeKnotDrawPosition(npc, screenPos, out bool isBoss);
         float scale = ComputeKnotDrawScale(knotTex, isBoss);
         float pulse = KnotVisualPolicy.Pulse(
@@ -250,6 +249,24 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         );
         DrawKnotSprite(spriteBatch, knotTex, drawPos, scale, pulse, flash, mode);
         DrawKnotStackCount(spriteBatch, drawPos, knotData.CrimsonKnotStacks, mode, pulse);
+    }
+
+    private void UpdateKnotVisualState(NPC npc)
+    {
+        NPC? anchor = ResolveKnotAnchor(npc);
+        if (anchor == null || anchor.whoAmI != npc.whoAmI)
+            return;
+
+        if (CrimsonKnotStacks <= 0)
+        {
+            ResetKnotVisualState();
+            return;
+        }
+
+        NPC? primaryAnchor = ResolvePresentedPrimaryAnchor(out bool presentedUltimate);
+        bool isPresentedPrimary = primaryAnchor != null && primaryAnchor.whoAmI == anchor.whoAmI;
+        KnotVisualMode mode = KnotVisualPolicy.ResolveMode(presentedUltimate, isPresentedPrimary);
+        TrackKnotVisualFeedback(this, mode, CrimsonKnotStacks, presentedUltimate);
     }
 
     private static void TrackKnotVisualFeedback(

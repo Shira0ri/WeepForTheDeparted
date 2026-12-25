@@ -164,7 +164,12 @@ internal static partial class DomainNet
         if (Main.netMode == NetmodeID.SinglePlayer)
             return true;
 
-        var inverse = Matrix.Invert(Main.GameViewMatrix.TransformationMatrix);
+        Matrix transform = Main.GameViewMatrix.TransformationMatrix;
+        float determinant = transform.Determinant();
+        if (!float.IsFinite(determinant) || MathF.Abs(determinant) < 1e-6f)
+            return false;
+
+        var inverse = Matrix.Invert(transform);
         return IsNearby(Main.screenPosition + Vector2.Transform(Vector2.Zero, inverse), origin)
             && IsNearby(
                 Main.screenPosition + Vector2.Transform(new Vector2(Main.screenWidth, 0), inverse),
@@ -300,7 +305,9 @@ internal static partial class DomainNet
         field.WaveStartRadius = field.Wave == 0 ? field.Radius : field.WaveRadius;
         field.StartRadius = field.WaveStartRadius;
         field.Phase = field.Wave = 3;
-        field.PhaseDuration = field.WaveDuration = checked((ushort)durationTicks);
+        ushort clampedDuration = (ushort)
+            Math.Clamp(durationTicks, 1, BaseUltWaveCloseDurationTicks);
+        field.PhaseDuration = field.WaveDuration = clampedDuration;
         field.Start = field.WaveStart = unchecked(WeepNet.Tick - 1);
         field.CloseCenter = field.WaveOrigin = origin;
         WeepCueRouter.Emit(caster, WeepCueId.DomainClose, origin);
@@ -309,14 +316,22 @@ internal static partial class DomainNet
 
     internal static void SetWave(NaughtPlayer caster, byte phase, Vector2 origin, int durationTicks)
     {
-        if (!WeepNet.Authority || fields[caster.Player.whoAmI] is not { } field)
+        if (
+            !WeepNet.Authority
+            || fields[caster.Player.whoAmI] is not { Phase: > 0 } field
+            || !caster.MatchesActiveSession(field.Session)
+        )
             return;
 
         field.WaveStartRadius = phase == 3 ? field.WaveRadius : 0f;
         field.WaveStart = WeepNet.Tick;
         field.WaveOrigin = origin;
         field.Wave = phase;
-        field.WaveDuration = phase is 1 or 3 ? checked((ushort)durationTicks) : (ushort)0;
+        ushort maxDuration =
+            phase == 1 ? BaseUltWaveOpenDurationTicks : BaseUltWaveCloseDurationTicks;
+        field.WaveDuration = phase is 1 or 3
+            ? (ushort)Math.Clamp(durationTicks, 1, maxDuration)
+            : (ushort)0;
         Send(caster.Player.whoAmI);
     }
 
@@ -358,7 +373,7 @@ internal static partial class DomainNet
             float distance = Vector2.DistanceSquared(listener.Center, field.AudienceOrigin(i));
             if (
                 (Main.netMode != NetmodeID.SinglePlayer && distance > RangeSquared)
-                || (naught.NetworkSession != 0 && !naught.MatchesSession(field.Session))
+                || !naught.MatchesActiveSession(field.Session)
             )
                 continue;
 
