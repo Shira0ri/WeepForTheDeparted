@@ -25,7 +25,7 @@ public static partial class NihilityDomainRender
         if (
             Main.dedServ
             || Main.gameMenu
-            || Main.graphics?.GraphicsDevice is not { IsDisposed: false } gd
+            || !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd)
         )
             return;
         RenderTargetBinding[] previous = gd.GetRenderTargets();
@@ -334,7 +334,8 @@ public static partial class NihilityDomainRender
             .Target;
         if (target is null)
             return;
-        GraphicsDevice gd = Main.instance.GraphicsDevice;
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+            return;
         gd.SetRenderTarget(target);
         gd.Clear(Color.Transparent);
         shader.CurrentTechnique = shader.Techniques["Technique1"];
@@ -369,9 +370,10 @@ public static partial class NihilityDomainRender
         )
             return false;
 
-        var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(
-            Main.graphics.GraphicsDevice
-        );
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+            return false;
+
+        var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(gd);
         sb.Begin(
             SpriteSortMode.Immediate,
             BlendState.AlphaBlend,
@@ -399,7 +401,7 @@ public static partial class NihilityDomainRender
             }
             finally
             {
-                auxiliaryState.Restore(Main.graphics.GraphicsDevice, 1, 2, 3);
+                auxiliaryState.Restore(gd, 1, 2, 3);
             }
         }
         return true;
@@ -413,9 +415,10 @@ public static partial class NihilityDomainRender
         int height
     )
     {
-        var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(
-            Main.graphics.GraphicsDevice
-        );
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+            return;
+
+        var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(gd);
         sb.Begin(
             SpriteSortMode.Immediate,
             BlendState.AlphaBlend,
@@ -438,14 +441,15 @@ public static partial class NihilityDomainRender
             }
             finally
             {
-                auxiliaryState.Restore(Main.graphics.GraphicsDevice, 1, 2, 3);
+                auxiliaryState.Restore(gd, 1, 2, 3);
             }
         }
     }
 
     private static void BindBreakMask()
     {
-        GraphicsDevice device = Main.graphics.GraphicsDevice;
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device))
+            return;
         device.Textures[1] = ScreenBreakFinisherSystem.DomainBreakMask;
         device.SamplerStates[1] = SamplerState.LinearClamp;
         NaughtWaterReflectionSystem.BindWaterTextures();

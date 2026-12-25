@@ -237,7 +237,7 @@ internal static partial class AcheronCharmsTab
         public ScissorGuard(SpriteBatch? sb, Rectangle uiRect)
         {
             _sb = sb;
-            _gd = Main.graphics?.GraphicsDevice;
+            ChrysosRenderState.TryGetGraphicsDevice(out _gd);
             if (sb == null || _gd == null)
             {
                 _prevScissor = Rectangle.Empty;

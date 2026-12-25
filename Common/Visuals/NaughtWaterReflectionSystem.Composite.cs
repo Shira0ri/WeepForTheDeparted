@@ -27,7 +27,8 @@ public sealed partial class NaughtWaterReflectionSystem
             return;
 
         BindWaterParameters(shader);
-        GraphicsDevice device = Main.graphics.GraphicsDevice;
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device))
+            return;
         var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(device);
         SpriteBatch batch = Main.spriteBatch;
         batch.Begin(
@@ -69,7 +70,8 @@ public sealed partial class NaughtWaterReflectionSystem
 
     internal static void BindWaterTextures()
     {
-        GraphicsDevice device = Main.graphics.GraphicsDevice;
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device))
+            return;
         device.Textures[NihilityDomainVisualTuning.CapillarySamplerSlot] = ChrysosShaderLoader
             .WaterCapillaryPack
             ?.Value

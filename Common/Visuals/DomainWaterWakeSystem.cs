@@ -221,7 +221,7 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
             || !NihilityDomainSystem.IsDomainActive
             || Main.screenWidth <= 0
             || Main.screenHeight <= 0
-            || Main.graphics?.GraphicsDevice is not { IsDisposed: false } device
+            || !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device)
             || ShaderLoader.DomainWaterWakeShader is not { } shader
         )
             return;

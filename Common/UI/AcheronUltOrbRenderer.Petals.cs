@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -247,7 +248,8 @@ internal static partial class AcheronUltOrbRenderer
 
         BindReadyEnergyParameters(shader, ringEnergyWeight, overflow, time);
 
-        GraphicsDevice gd = Main.graphics.GraphicsDevice;
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+            return;
         Texture? prevTex1 = gd.Textures[1];
         SamplerState? prevSampler1 = gd.SamplerStates[1];
         try

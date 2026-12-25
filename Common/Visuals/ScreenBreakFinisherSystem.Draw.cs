@@ -59,7 +59,8 @@ public sealed partial class ScreenBreakFinisherSystem
         {
             if (!endCaptureRan)
             {
-                DrawAfterDust(Main.spriteBatch, Main.graphics.GraphicsDevice);
+                if (ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+                    DrawAfterDust(Main.spriteBatch, gd);
                 if (
                     Envelope.ShowCrater
                     && (
@@ -90,7 +91,8 @@ public sealed partial class ScreenBreakFinisherSystem
         SpriteBatch batch = Main.spriteBatch;
         if (Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size))
             DrawForeground(batch);
-        DrawShader(batch, Main.graphics.GraphicsDevice, effect, focus, size);
+        if (ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? shaderGd))
+            DrawShader(batch, shaderGd, effect, focus, size);
     }
 
     internal static bool ShouldUseSnapshot(ChrysosVfxQuality quality, bool fullCoverage) =>

@@ -79,6 +79,7 @@ Configs: {
 	WeepConfig: {
 		DisplayName: Weep for the Departed Config
 		Headers.GameplayBalance: Gameplay Balance Settings
+		HostOnlyReject: Only the server host can change Weep for the Departed Config.
 
 		BalanceMode: {
 			Label: Balance Mode

@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -32,10 +33,13 @@ public static partial class DomainStarSystem
         if (Main.dedServ || domainOpacity <= 0.01f || (!drawSky && !drawReflections))
             return;
 
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+            return;
+
         if (!initialized)
             EnsureInitialized();
 
-        Texture2D pixel = GetStarGlow();
+        Texture2D pixel = GetStarGlow(gd);
 
         DrawStars(
             sb,
@@ -310,7 +314,7 @@ public static partial class DomainStarSystem
         );
     }
 
-    private static Texture2D GetStarGlow()
+    private static Texture2D GetStarGlow(GraphicsDevice gd)
     {
         if (starGlow is { IsDisposed: false })
             return starGlow;
@@ -329,7 +333,7 @@ public static partial class DomainStarSystem
                 pixels[y * size + x] = Color.White * (m * m * m);
             }
         }
-        starGlow = new Texture2D(Main.graphics.GraphicsDevice, size, size);
+        starGlow = new Texture2D(gd, size, size);
         starGlow.SetData(pixels);
         return starGlow;
     }

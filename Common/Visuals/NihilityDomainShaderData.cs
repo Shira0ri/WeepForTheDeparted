@@ -27,7 +27,8 @@ public class NihilityDomainShaderData : ScreenShaderData
             return;
         auxiliaryStatePending = false;
         auxiliaryState = null;
-        snapshot.Restore(Main.graphics.GraphicsDevice, 1, 2);
+        if (ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+            snapshot.Restore(gd, 1, 2);
     }
 
     public NihilityDomainShaderData(Asset<Effect> shader, string passName)
@@ -35,11 +36,12 @@ public class NihilityDomainShaderData : ScreenShaderData
 
     public override void Apply()
     {
-        if (!auxiliaryStatePending)
+        if (
+            !auxiliaryStatePending
+            && ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd)
+        )
         {
-            auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(
-                Main.graphics.GraphicsDevice
-            );
+            auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(gd);
             auxiliaryStatePending = true;
         }
         try
@@ -65,12 +67,13 @@ public class NihilityDomainShaderData : ScreenShaderData
             effect
                 .Parameters["uBreakParams"]
                 ?.SetValue(ScreenBreakFinisherSystem.GetDomainBreakWeights());
-            Main.graphics.GraphicsDevice.Textures[1] = ScreenBreakFinisherSystem.DomainBreakMask;
-            Main.graphics.GraphicsDevice.SamplerStates[1] = SamplerState.LinearClamp;
-            Main.graphics.GraphicsDevice.Textures[2] = ChrysosShaderLoader
-                .WaterCapillaryPack
-                ?.Value;
-            Main.graphics.GraphicsDevice.SamplerStates[2] = SamplerState.LinearWrap;
+            if (ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+            {
+                gd.Textures[1] = ScreenBreakFinisherSystem.DomainBreakMask;
+                gd.SamplerStates[1] = SamplerState.LinearClamp;
+                gd.Textures[2] = ChrysosShaderLoader.WaterCapillaryPack?.Value;
+                gd.SamplerStates[2] = SamplerState.LinearWrap;
+            }
             effect.Parameters["uScreenSize"]?.SetValue(screenSize);
             effect.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
             float currentOpacity =

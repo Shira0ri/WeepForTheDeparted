@@ -1,4 +1,6 @@
 using System.ComponentModel;
+using ChrysosLib;
+using Terraria.Localization;
 using Terraria.ModLoader;
 using Terraria.ModLoader.Config;
 
@@ -20,4 +22,15 @@ public class WeepConfig : ModConfig
 
     [DefaultValue(false)]
     public bool UnlockAllInscriptions { get; set; } = false;
+
+    public override bool AcceptClientChanges(
+        ModConfig pendingConfig,
+        int whoAmI,
+        ref NetworkText message
+    ) =>
+        ChrysosConfigAuth.AcceptHostOnlyChanges(
+            whoAmI,
+            "Mods.WeepForTheDeparted.Configs.WeepConfig.HostOnlyReject",
+            ref message
+        );
 }

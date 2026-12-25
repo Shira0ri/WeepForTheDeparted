@@ -57,8 +57,7 @@ internal ref struct WeepPrimitiveScope
         if (Main.dedServ || sb is null)
             return default;
 
-        GraphicsDevice? gd = Main.graphics?.GraphicsDevice;
-        if (gd is null)
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
             return default;
 
         var snap = ChrysosSpriteBatchSnapshot.Capture(sb);

@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.ModLoader;
@@ -40,7 +41,11 @@ public sealed partial class ScreenBreakFinisherSystem
         if (texturePack is not null)
             return texturePack;
         Mod mod = ModContent.GetInstance<ScreenBreakFinisherSystem>().Mod;
-        texturePack = ScreenBreakTexturePack.Load(mod, Main.graphics.GraphicsDevice);
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+            throw new InvalidOperationException(
+                "GraphicsDevice unavailable when loading ScreenBreakTexturePack."
+            );
+        texturePack = ScreenBreakTexturePack.Load(mod, gd);
         return texturePack;
     }
 

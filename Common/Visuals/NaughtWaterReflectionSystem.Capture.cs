@@ -18,8 +18,11 @@ public sealed partial class NaughtWaterReflectionSystem
         _captured = false;
         if (!CanReflect || ShaderLoader.WaterReflectionShader == null)
             return;
-        GraphicsDevice device = Main.instance.GraphicsDevice;
-        if (device.IsDisposed || Main.screenWidth <= 0 || Main.screenHeight <= 0)
+        if (
+            !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device)
+            || Main.screenWidth <= 0
+            || Main.screenHeight <= 0
+        )
             return;
 
         RenderTargetBinding[] previousTargets = device.GetRenderTargets();

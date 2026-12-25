@@ -41,8 +41,12 @@ public sealed partial class ScreenBreakFinisherSystem
             orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
             return;
         }
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device))
+        {
+            orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
+            return;
+        }
         endCaptureRan = true;
-        GraphicsDevice device = Main.graphics.GraphicsDevice;
         using var previousState = new ChrysosGraphicsDeviceScope(
             device,
             restoreScissorRectangle: true,

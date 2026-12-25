@@ -61,8 +61,11 @@ internal static partial class OctoboltVfxRenderer
                 return default;
 
             SpriteBatch? sb = Main.spriteBatch;
-            GraphicsDevice? dev = Main.graphics?.GraphicsDevice;
-            if (sb == null || dev == null || GetRiftNoiseTexture() == null)
+            if (
+                sb == null
+                || !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? dev)
+                || GetRiftNoiseTexture() == null
+            )
                 return default;
 
             var snap = ChrysosSpriteBatchSnapshot.Capture(sb);

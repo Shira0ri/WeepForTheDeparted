@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -97,7 +98,8 @@ public sealed class NihilityDismemberNpc : GlobalNPC
 
     private static void RenderShards(SeveredActor actor, RenderTarget2D rt, Effect fx)
     {
-        GraphicsDevice gd = Main.instance.GraphicsDevice;
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+            return;
         BlendState prevBlend = gd.BlendState;
         RasterizerState prevRaster = gd.RasterizerState;
         DepthStencilState prevDepth = gd.DepthStencilState;
