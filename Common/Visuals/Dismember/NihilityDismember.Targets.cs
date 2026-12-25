@@ -45,7 +45,13 @@ public partial class NihilityDismember
         {
             if (
                 Targets.TryGetValue(actor.TargetKey, out RenderTarget2D? cached)
-                && (cached.Width != actor.SnapshotWidth || cached.Height != actor.SnapshotHeight)
+                && (
+                    cached == null
+                    || cached.IsDisposed
+                    || cached.IsContentLost
+                    || cached.Width != actor.SnapshotWidth
+                    || cached.Height != actor.SnapshotHeight
+                )
             )
                 RemoveAndReleaseTarget(actor.TargetKey);
 
@@ -58,9 +64,12 @@ public partial class NihilityDismember
                     RenderTargetUsage.PreserveContents
                 )
                 .Target;
-            if (target is not null)
+            if (target is { IsDisposed: false, IsContentLost: false })
+            {
                 Targets[actor.TargetKey] = target;
-            return target;
+                return target;
+            }
+            return null;
         }
         catch (Exception ex)
             when (ex
@@ -84,8 +93,14 @@ public partial class NihilityDismember
             if (
                 !actor.HasSnapshot
                 || !Targets.TryGetValue(actor.TargetKey, out RenderTarget2D? previous)
+                || previous == null
+                || previous.IsDisposed
+                || previous.IsContentLost
             )
+            {
+                actor.HasSnapshot = false;
                 continue;
+            }
             RenderTarget2D? current = AcquireTarget(actor);
             if (!ReferenceEquals(previous, current))
                 actor.HasSnapshot = false;

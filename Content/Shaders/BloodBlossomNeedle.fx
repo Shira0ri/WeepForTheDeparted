@@ -52,8 +52,8 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
 
     // Tapered needle & wake profile:
     // Grows smoothly from tail, peaks at needle shoulder (u ~ 0.78), tapers to razor tip at u = 1.0
-    float tailGrow = pow(saturate(u / 0.78), 0.72);
-    float tipTaper = pow(saturate((1.0 - u) / 0.22), 0.55);
+    float tailGrow = pow(max(saturate(u / 0.78), 1e-4), 0.72);
+    float tipTaper = pow(max(saturate((1.0 - u) / 0.22), 1e-4), 0.55);
     float profile = lerp(tailGrow, tipTaper, step(0.78, u));
 
     // Two-octave noise-scrolled plasma / petal wisps along trail

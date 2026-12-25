@@ -1,5 +1,4 @@
 using System;
-using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -16,8 +15,16 @@ public sealed partial class RainbladeFlowerSystem
         FrontGlow,
     }
 
-    internal static float AuraProgress(float age, float breakupAt) =>
-        MathHelper.Clamp(age / (breakupAt * RainbladeFlowerTuning.AuraLifeScale), 0f, 1f);
+    internal static float AuraProgress(float age, float breakupAt)
+    {
+        float safeBreakup =
+            float.IsFinite(breakupAt) && breakupAt > 0f
+                ? MathF.Max(0.01f, breakupAt)
+                : RainbladeFlowerTuning.BreakupSeconds;
+        return float.IsFinite(age)
+            ? MathHelper.Clamp(age / (safeBreakup * RainbladeFlowerTuning.AuraLifeScale), 0f, 1f)
+            : 0f;
+    }
 
     private static float Smooth(float start, float end, float value) =>
         MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp((value - start) / (end - start), 0f, 1f));
@@ -178,8 +185,12 @@ public sealed partial class RainbladeFlowerSystem
         );
         try
         {
-            foreach (Flower flower in Flowers.Where(CanPresent))
-                DrawAura(batch, flower, pass);
+            for (int i = 0; i < Flowers.Count; i++)
+            {
+                Flower flower = Flowers[i];
+                if (CanPresent(flower))
+                    DrawAura(batch, flower, pass);
+            }
         }
         finally
         {
@@ -189,7 +200,8 @@ public sealed partial class RainbladeFlowerSystem
 
     private static void DrawAura(SpriteBatch batch, Flower flower, AuraPass pass)
     {
-        float bloom = MathHelper.Clamp(flower.Age / flower.RevealAt, 0f, 1f);
+        float revealAt = MathF.Max(1e-3f, flower.RevealAt);
+        float bloom = MathHelper.Clamp(flower.Age / revealAt, 0f, 1f);
         Vector2 center = flower.Center - Main.screenPosition;
         float radius = PetalRadius(flower.Diameter);
         if (bloom < 1f)

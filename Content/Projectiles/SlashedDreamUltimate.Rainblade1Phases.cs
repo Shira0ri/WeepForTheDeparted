@@ -47,7 +47,7 @@ public partial class SlashedDreamUltimate
 
     private void SpawnRainblade1Ribbon(UltCoord3D realApexPos)
     {
-        if (!realRibbonSpawned)
+        if (!Main.dedServ && !realRibbonSpawned)
         {
             realRibbonSpawned = true;
             ActiveRibbons.Add(
@@ -190,7 +190,7 @@ public partial class SlashedDreamUltimate
         EmitDashEchoes(prevPos, PlayerPos3D, count: 2, starkLead: false, initialAlpha: 0.44f);
         EmitWaterSprayAlongPath(prevPos, PlayerPos3D, 2);
 
-        if (!preRibbonSpawned)
+        if (!Main.dedServ && !preRibbonSpawned)
         {
             preRibbonSpawned = true;
             ActiveRibbons.Add(

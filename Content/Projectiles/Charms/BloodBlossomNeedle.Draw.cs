@@ -21,9 +21,10 @@ public partial class BloodBlossomNeedle
             return false;
 
         Effect? fx = ShaderLoader.BloodBlossomNeedleShader;
-        Texture2D? noise = ChrysosShaderLoader.NoiseSoft01?.Value;
-
-        if (fx != null && noise != null)
+        if (
+            fx is { IsDisposed: false }
+            && WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.NoiseSoft01, out Texture2D? noise)
+        )
         {
             DrawShaderRibbon(fx, noise, lifeFade);
         }
@@ -65,7 +66,8 @@ public partial class BloodBlossomNeedle
 
     private void DrawFallbackNeedle(float lifeFade)
     {
-        Texture2D pixel = TextureAssets.MagicPixel.Value;
+        if (TextureAssets.MagicPixel is not { IsLoaded: true, Value: { IsDisposed: false } pixel })
+            return;
         Vector2 drawPos = Projectile.Center - Main.screenPosition;
         var needleSize = new Vector2(28f, 3f);
         Color col = new Color(255, 230, 240) * lifeFade;

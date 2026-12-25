@@ -22,13 +22,25 @@ internal static partial class NaughtSlashArcRenderer
         out DepthStencilState prevDepth
     )
     {
+        if (device is not { IsDisposed: false })
+        {
+            fx = null;
+            prevBlend = BlendState.AlphaBlend;
+            prevRaster = RasterizerState.CullNone;
+            prevDepth = DepthStencilState.None;
+            return false;
+        }
+
         fx = ShaderLoader.NaughtSlashArcShader;
-        Texture2D? brush = ChrysosShaderLoader.SlashBrush01?.Value;
-        Texture2D? noise = ChrysosShaderLoader.NoiseSoft01?.Value;
         prevBlend = device.BlendState;
         prevRaster = device.RasterizerState;
         prevDepth = device.DepthStencilState;
-        if (fx == null || fx.IsDisposed || brush == null || noise == null)
+        if (
+            fx == null
+            || fx.IsDisposed
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashBrush01, out Texture2D? brush)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.NoiseSoft01, out Texture2D? noise)
+        )
             return false;
 
         device.BlendState = BlendState.AlphaBlend;
@@ -49,6 +61,10 @@ internal static partial class NaughtSlashArcRenderer
         DepthStencilState prevDepth
     )
     {
+        if (device is not { IsDisposed: false })
+            return;
+
+        ChrysosRenderState.JanitorAfterPrimitives(device);
         device.BlendState = prevBlend;
         device.RasterizerState = prevRaster;
         device.DepthStencilState = prevDepth;

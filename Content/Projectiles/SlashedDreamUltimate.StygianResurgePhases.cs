@@ -45,29 +45,32 @@ public partial class SlashedDreamUltimate
 
         if (c >= 0.70f || (IsFastUltimateEnabled && swingTimer >= coilEndTick - 1))
         {
-            Vector2 hiltWorld = Ult3DProjection.Project(
-                Hilt3D,
-                SafeFrameOrigin,
-                LockedFacingDir,
-                out float persp
-            );
-            Vector2 tipWorld = Ult3DProjection.Project(
-                Tip3D,
-                SafeFrameOrigin,
-                LockedFacingDir,
-                out _
-            );
-            float gProg = c >= 0.70f ? (c - 0.70f) / 0.30f : 0.5f;
-            float gAlpha = MathF.Sin(gProg * MathHelper.Pi);
-            ActiveGleams.Add(
-                new UltGleamFlash3D
-                {
-                    WorldPos = Vector2.Lerp(hiltWorld, tipWorld, 0.35f),
-                    AxisAngle = (tipWorld - hiltWorld).ToRotation(),
-                    Alpha = gAlpha * 0.95f,
-                    Scale = persp * 0.85f,
-                }
-            );
+            if (!Main.dedServ)
+            {
+                Vector2 hiltWorld = Ult3DProjection.Project(
+                    Hilt3D,
+                    SafeFrameOrigin,
+                    LockedFacingDir,
+                    out float persp
+                );
+                Vector2 tipWorld = Ult3DProjection.Project(
+                    Tip3D,
+                    SafeFrameOrigin,
+                    LockedFacingDir,
+                    out _
+                );
+                float gProg = c >= 0.70f ? (c - 0.70f) / 0.30f : 0.5f;
+                float gAlpha = MathF.Sin(gProg * MathHelper.Pi);
+                ActiveGleams.Add(
+                    new UltGleamFlash3D
+                    {
+                        WorldPos = Vector2.Lerp(hiltWorld, tipWorld, 0.35f),
+                        AxisAngle = (tipWorld - hiltWorld).ToRotation(),
+                        Alpha = gAlpha * 0.95f,
+                        Scale = persp * 0.85f,
+                    }
+                );
+            }
             if (!resurgeWindupFlashSpawned)
             {
                 resurgeWindupFlashSpawned = true;
@@ -130,7 +133,7 @@ public partial class SlashedDreamUltimate
 
     private void SpawnResurgeRibbon(UltCoord3D windupPoisedPos, UltCoord3D flashEndLeftPos)
     {
-        if (!realRibbonSpawned)
+        if (!Main.dedServ && !realRibbonSpawned)
         {
             realRibbonSpawned = true;
             ActiveRibbons.Add(

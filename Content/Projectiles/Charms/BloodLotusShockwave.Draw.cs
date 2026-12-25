@@ -5,6 +5,7 @@ using ReLogic.Content;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Shaders;
 
@@ -12,7 +13,15 @@ namespace WeepForTheDeparted.Content.Projectiles.Charms;
 
 public partial class BloodLotusShockwave
 {
-    private Asset<Texture2D>? cachedLotusAsset;
+    private static Asset<Texture2D>? cachedLotusAsset;
+
+    public override void Load()
+    {
+        if (!Main.dedServ)
+            cachedLotusAsset = ModContent.Request<Texture2D>(Texture);
+    }
+
+    public override void Unload() => cachedLotusAsset = null;
 
     public override bool PreDraw(ref Color lightColor)
     {
@@ -51,8 +60,10 @@ public partial class BloodLotusShockwave
     )
     {
         Effect? fx = ShaderLoader.BloodLotusShader;
-        Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
-        if (fx == null || noise == null)
+        if (
+            fx is not { IsDisposed: false }
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+        )
             return false;
 
         using var scope = WeepPrimitiveScope.Begin(sb);
@@ -80,9 +91,10 @@ public partial class BloodLotusShockwave
 
     private void DrawHighResLotusBloom(SpriteBatch sb, Vector2 screenCenter, float progress)
     {
-        cachedLotusAsset ??= ModContent.Request<Texture2D>(Texture, AssetRequestMode.ImmediateLoad);
-        Texture2D? lotusTex = cachedLotusAsset.Value;
-        if (lotusTex == null)
+        if (
+            cachedLotusAsset is not { IsLoaded: true, Value: { IsDisposed: false } lotusTex }
+            || lotusTex.Width <= 0
+        )
             return;
 
         float fadeIn = MathHelper.Clamp(progress / 0.12f, 0f, 1f);
@@ -96,14 +108,14 @@ public partial class BloodLotusShockwave
         float rot = baseRotation + progress * 0.22f;
 
         Effect? knotShader = ShaderLoader.CrimsonKnotShader;
-        if (knotShader != null)
+        if (knotShader is { IsDisposed: false })
         {
-            knotShader.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-            knotShader
-                .Parameters["uTexSize"]
-                ?.SetValue(new Vector2(lotusTex.Width, lotusTex.Height));
-            knotShader.Parameters["uEdgeSharpness"]?.SetValue(0.32f);
-            knotShader.Parameters["uSheenIntensity"]?.SetValue(0.30f);
+            float flash = progress < 0.25f ? (1f - progress / 0.25f) * 0.45f : 0f;
+            ShaderLoader.ConfigureCrimsonKnotShader(knotShader, 0.30f, flash, KnotVisualMode.Red);
+        }
+        else
+        {
+            knotShader = null;
         }
 
         using (
@@ -118,7 +130,7 @@ public partial class BloodLotusShockwave
         {
             if (!scope.IsValid)
                 return;
-            var tint = new Color(255, 255, 255, (int)(lotusAlpha * 255f));
+            Color tint = Color.White * lotusAlpha;
             sb.Draw(lotusTex, screenCenter, null, tint, rot, origin, scale, SpriteEffects.None, 0f);
         }
 
@@ -128,10 +140,12 @@ public partial class BloodLotusShockwave
     private void DrawFallbackRing(SpriteBatch sb, Vector2 screenCenter, float progress)
     {
         float alpha = (1f - progress) * 0.85f;
-        if (alpha <= 0.01f)
+        if (
+            alpha <= 0.01f
+            || TextureAssets.MagicPixel
+                is not { IsLoaded: true, Value: { IsDisposed: false } pixel }
+        )
             return;
-
-        Texture2D pixel = TextureAssets.MagicPixel.Value;
         int segments = 72;
         Color ringColor = new Color(238, 26, 56) * alpha;
 
@@ -170,7 +184,7 @@ public partial class BloodLotusShockwave
         if (progress < 0.65f)
         {
             Effect? bloomShader = ShaderLoader.FlowerBloomShader;
-            if (bloomShader != null)
+            if (bloomShader is { IsDisposed: false })
             {
                 float bloomProgress = MathHelper.Clamp(progress / 0.65f, 0f, 1f);
                 float rimAlpha = (1f - bloomProgress) * 0.50f;

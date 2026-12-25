@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using ChrysosLib.Rendering;
 using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -79,7 +80,7 @@ internal static partial class AcheronUltOrbRenderer
         Texture2D? emblemTexture
     )
     {
-        if (Main.dedServ || player is null || !player.active)
+        if (Main.dedServ || sb is not { IsDisposed: false } || player is null || !player.active)
             return;
 
         NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
@@ -104,12 +105,18 @@ internal static partial class AcheronUltOrbRenderer
         float vortexDrawDim = scaledRadius * AcheronUltOrbTuning.VortexDiameterToOrbRadius;
         float arcDrawDim = scaledRadius * AcheronUltOrbTuning.DomainArcDiameterToOrbRadius;
 
+        var snap = ChrysosSpriteBatchSnapshot.Capture(sb);
+        bool batchOpen = snap.BeginCalled;
         try
         {
             Effect? shader = ShaderLoader.UltGaugeShader;
-            DrawVortexCore(sb, shader, _coreNoise?.Value, ctx.Center, vortexDrawDim, time);
+            if (shader is { IsDisposed: true })
+                shader = null;
+            Texture2D? coreNoise = TryGetTex(_coreNoise);
+            DrawVortexCore(sb, ref batchOpen, shader, coreNoise, ctx.Center, vortexDrawDim, time);
             DrawAllPetalLayers(
                 sb,
+                ref batchOpen,
                 shader,
                 ctx.Center,
                 ringDrawDim,
@@ -120,6 +127,7 @@ internal static partial class AcheronUltOrbRenderer
             );
             DrawDomainDurationArc(
                 sb,
+                ref batchOpen,
                 shader,
                 ctx.Center,
                 arcDrawDim,
@@ -130,10 +138,45 @@ internal static partial class AcheronUltOrbRenderer
         }
         finally
         {
-            RestoreUiSpriteBatch(sb);
+            if (!sb.IsDisposed)
+            {
+                if (batchOpen)
+                    sb.End();
+                snap.Restore(sb);
+            }
         }
 
-        DrawCenterEmblem(sb, emblemTexture, ctx.Center, scaledRadius, time);
+        if (snap.BeginCalled && !sb.IsDisposed)
+            DrawCenterEmblem(sb, emblemTexture, ctx.Center, scaledRadius, time);
+    }
+
+    private static Texture2D? TryGetTex(Asset<Texture2D>? asset) =>
+        asset is { IsLoaded: true, Value: { IsDisposed: false } tex } ? tex : null;
+
+    private static void SwitchUiBatch(
+        SpriteBatch sb,
+        ref bool batchOpen,
+        SpriteSortMode sortMode,
+        BlendState blend,
+        SamplerState sampler,
+        Effect? effect
+    )
+    {
+        if (batchOpen)
+        {
+            sb.End();
+            batchOpen = false;
+        }
+        sb.Begin(
+            sortMode,
+            blend,
+            sampler,
+            DepthStencilState.None,
+            RasterizerState.CullNone,
+            effect,
+            Main.UIScaleMatrix
+        );
+        batchOpen = true;
     }
 
     private static (float Fraction, float LowTimeWeight) ComputeDomainArcState(
@@ -245,6 +288,7 @@ internal static partial class AcheronUltOrbRenderer
 
     private static void DrawVortexCore(
         SpriteBatch sb,
+        ref bool batchOpen,
         Effect? shader,
         Texture2D? coreNoise,
         Vector2 center,
@@ -252,9 +296,9 @@ internal static partial class AcheronUltOrbRenderer
         float time
     )
     {
-        if (shader is null || coreNoise is null)
+        if (shader is not { IsDisposed: false } || coreNoise is not { IsDisposed: false })
         {
-            DrawVortexFallback(sb, center, vortexDrawDim);
+            DrawVortexFallback(sb, ref batchOpen, center, vortexDrawDim);
             return;
         }
 
@@ -279,6 +323,7 @@ internal static partial class AcheronUltOrbRenderer
             _domainCoreBlend
         );
 
+        using var techScope = new ChrysosEffectTechniqueScope(shader);
         if (shader.Techniques["VortexCore"] is { } vortexTech)
             shader.CurrentTechnique = vortexTech;
 
@@ -290,15 +335,13 @@ internal static partial class AcheronUltOrbRenderer
         shader.Parameters["uTintColor"]?.SetValue(midCol.ToVector3());
         shader.Parameters["uHotColor"]?.SetValue(rimCol.ToVector3());
 
-        sb.End();
-        sb.Begin(
+        SwitchUiBatch(
+            sb,
+            ref batchOpen,
             SpriteSortMode.Immediate,
             BlendState.AlphaBlend,
             SamplerState.LinearWrap,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            shader,
-            Main.UIScaleMatrix
+            shader
         );
 
         Rectangle vortexRect = new(
@@ -310,8 +353,28 @@ internal static partial class AcheronUltOrbRenderer
         sb.Draw(coreNoise, vortexRect, Color.White);
     }
 
-    private static void DrawVortexFallback(SpriteBatch sb, Vector2 center, float vortexDrawDim)
+    private static void DrawVortexFallback(
+        SpriteBatch sb,
+        ref bool batchOpen,
+        Vector2 center,
+        float vortexDrawDim
+    )
     {
+        if (TextureAssets.MagicPixel is not { IsLoaded: true, Value: { IsDisposed: false } pixel })
+            return;
+
+        if (!batchOpen)
+        {
+            SwitchUiBatch(
+                sb,
+                ref batchOpen,
+                SpriteSortMode.Deferred,
+                BlendState.AlphaBlend,
+                SamplerState.LinearClamp,
+                null
+            );
+        }
+
         var fallbackBg = Color.Lerp(new Color(24, 14, 46), new Color(62, 10, 26), _domainCoreBlend);
         Rectangle fallbackRect = new(
             (int)(center.X - (vortexDrawDim * 0.45f)),
@@ -319,11 +382,12 @@ internal static partial class AcheronUltOrbRenderer
             (int)(vortexDrawDim * 0.9f),
             (int)(vortexDrawDim * 0.9f)
         );
-        sb.Draw(TextureAssets.MagicPixel.Value, fallbackRect, fallbackBg * 0.92f);
+        sb.Draw(pixel, fallbackRect, fallbackBg * 0.92f);
     }
 
     private static void DrawDomainDurationArc(
         SpriteBatch sb,
+        ref bool batchOpen,
         Effect? shader,
         Vector2 center,
         float arcDrawDim,
@@ -332,15 +396,23 @@ internal static partial class AcheronUltOrbRenderer
         float time
     )
     {
-        if (domainFrac <= 0f)
+        if (
+            domainFrac <= 0f
+            || TextureAssets.MagicPixel
+                is not { IsLoaded: true, Value: { IsDisposed: false } pixel }
+        )
             return;
 
-        if (shader?.Techniques["DomainArc"] is not { } arcTech)
+        if (
+            shader is not { IsDisposed: false }
+            || shader.Techniques["DomainArc"] is not { } arcTech
+        )
         {
-            DrawDomainArcFallback(sb, center, arcDrawDim, domainFrac);
+            DrawDomainArcFallback(sb, ref batchOpen, pixel, center, arcDrawDim, domainFrac);
             return;
         }
 
+        using var techScope = new ChrysosEffectTechniqueScope(shader);
         shader.CurrentTechnique = arcTech;
         shader.Parameters["uTime"]?.SetValue(time);
         shader.Parameters["uProgress"]?.SetValue(domainFrac);
@@ -348,15 +420,13 @@ internal static partial class AcheronUltOrbRenderer
         shader.Parameters["uTintColor"]?.SetValue(AcheronUltOrbTuning.DomainArcCrimson.ToVector3());
         shader.Parameters["uHotColor"]?.SetValue(AcheronUltOrbTuning.DomainArcHot.ToVector3());
 
-        sb.End();
-        sb.Begin(
+        SwitchUiBatch(
+            sb,
+            ref batchOpen,
             SpriteSortMode.Immediate,
             BlendState.AlphaBlend,
             SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            shader,
-            Main.UIScaleMatrix
+            shader
         );
 
         Rectangle arcRect = new(
@@ -365,28 +435,27 @@ internal static partial class AcheronUltOrbRenderer
             (int)MathF.Round(arcDrawDim),
             (int)MathF.Round(arcDrawDim)
         );
-        sb.Draw(TextureAssets.MagicPixel.Value, arcRect, Color.White);
+        sb.Draw(pixel, arcRect, Color.White);
     }
 
     private static void DrawDomainArcFallback(
         SpriteBatch sb,
+        ref bool batchOpen,
+        Texture2D pixel,
         Vector2 center,
         float arcDrawDim,
         float domainFrac
     )
     {
-        sb.End();
-        sb.Begin(
+        SwitchUiBatch(
+            sb,
+            ref batchOpen,
             SpriteSortMode.Deferred,
             BlendState.AlphaBlend,
             SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            null,
-            Main.UIScaleMatrix
+            null
         );
 
-        Texture2D pixel = TextureAssets.MagicPixel.Value;
         float radius = arcDrawDim * AcheronUltOrbTuning.DomainArcFallbackRadiusRatio;
         float dotSize = AcheronUltOrbTuning.DomainArcFallbackDotSize;
         int segments = AcheronUltOrbTuning.DomainArcFallbackSegments;
@@ -421,7 +490,7 @@ internal static partial class AcheronUltOrbRenderer
         float time
     )
     {
-        if (emblem is null)
+        if (emblem is not { IsDisposed: false })
             return;
 
         float pulse =
@@ -455,20 +524,6 @@ internal static partial class AcheronUltOrbRenderer
             scale,
             SpriteEffects.None,
             0f
-        );
-    }
-
-    private static void RestoreUiSpriteBatch(SpriteBatch sb)
-    {
-        sb.End();
-        sb.Begin(
-            SpriteSortMode.Deferred,
-            BlendState.AlphaBlend,
-            SamplerState.AnisotropicClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            null,
-            Main.UIScaleMatrix
         );
     }
 }

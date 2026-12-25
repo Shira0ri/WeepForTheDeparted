@@ -97,11 +97,15 @@ public partial class NaughtHeldSwing
     {
         float maxRange = inDomain ? WeepBalance.SureHitDomainRangePx : WeepBalance.SureHitRangePx;
         float maxRangeSq = maxRange * maxRange;
+        float zoomX = Math.Max(0.25f, MathF.Abs(Main.GameViewMatrix.Zoom.X));
+        float zoomY = Math.Max(0.25f, MathF.Abs(Main.GameViewMatrix.Zoom.Y));
+        float viewW = Main.screenWidth / zoomX;
+        float viewH = Main.screenHeight / zoomY;
         Rectangle viewport = new(
-            (int)Main.screenPosition.X,
-            (int)Main.screenPosition.Y,
-            (int)(Main.screenWidth / Main.GameViewMatrix.Zoom.X),
-            (int)(Main.screenHeight / Main.GameViewMatrix.Zoom.Y)
+            (int)(Main.screenPosition.X + (Main.screenWidth - viewW) * 0.5f),
+            (int)(Main.screenPosition.Y + (Main.screenHeight - viewH) * 0.5f),
+            (int)viewW,
+            (int)viewH
         );
 
         foreach (NPC npc in Main.ActiveNPCs)

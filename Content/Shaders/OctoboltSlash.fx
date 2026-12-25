@@ -84,8 +84,8 @@ float4 StarGlintPS(PSInput input) : COLOR0
     // Concave razor-blade spike widths tapering cleanly to needle points
     float reachH = 0.94;
     float reachV = 0.76;
-    float wH = (0.045 * pow(saturate(1.0 - abs(pr.x) / reachH), 1.8) + 0.003) * pinch;
-    float wV = (0.040 * pow(saturate(1.0 - abs(pr.y) / reachV), 1.8) + 0.003) * pinch;
+    float wH = (0.045 * pow(max(saturate(1.0 - abs(pr.x) / reachH), 1e-4), 1.8) + 0.003) * pinch;
+    float wV = (0.040 * pow(max(saturate(1.0 - abs(pr.y) / reachV), 1e-4), 1.8) + 0.003) * pinch;
 
     float capH = 1.0 - smoothstep(reachH - 0.08, reachH, abs(pr.x));
     float capV = 1.0 - smoothstep(reachV - 0.08, reachV, abs(pr.y));
@@ -173,7 +173,7 @@ float4 CrescentArcPS(PSInput input) : COLOR0
     // Foreshorten perpendicular axis for tilted 3D oval collector ring (uEllipseY < 1)
     float2 pe = float2(p.x, p.y / max(uEllipseY, 0.25));
     float r = length(pe);
-    float theta = atan2(pe.y, pe.x);
+    float theta = atan2(pe.y, (abs(pe.x) + abs(pe.y) < 1e-5) ? 1e-5 : pe.x);
 
     float halfSpan = max(uArcSpan * 0.5, 0.05);
     float angNorm = theta / halfSpan;
@@ -181,7 +181,7 @@ float4 CrescentArcPS(PSInput input) : COLOR0
 
     // Sharp scythe horn taper toward both ends
     float arcU = saturate(angNorm * 0.5 + 0.5);
-    float tipTaper = pow(saturate(sin(arcU * PI)), 0.78);
+    float tipTaper = pow(max(saturate(sin(arcU * PI)), 1e-4), 0.78);
 
     float n = tex2D(noiseSamp, float2(arcU * 3.1 - uTime * 1.6 + uSeed, r * 1.3 + uSeed * 0.4)).r;
 
@@ -248,9 +248,9 @@ float4 DomainSingularityPS(PSInput input) : COLOR0
     float coreVis = smoothstep(0.006, 0.028, uThick) * saturate(uOpacity);
 
     // 1) Primary blazing crimson-white shockwave ring expanding from coreR -> 0.90
-    float ease1 = 1.0 - pow(saturate(1.0 - uProgress), 3.3);
+    float ease1 = 1.0 - pow(max(saturate(1.0 - uProgress), 1e-4), 3.3);
     float ringR1 = lerp(max(coreR, 0.14), 0.90, ease1);
-    float ringFade1 = pow(saturate(1.0 - uProgress), 1.4);
+    float ringFade1 = pow(max(saturate(1.0 - uProgress), 1e-4), 1.4);
     float dRing1 = r - ringR1;
     float wCrimson1 = lerp(0.056, 0.018, uProgress);
     float wWhite1 = lerp(0.013, 0.0055, uProgress);
@@ -259,9 +259,9 @@ float4 DomainSingularityPS(PSInput input) : COLOR0
 
     // 2) Delayed trailing crimson echo ring
     float p2 = saturate((uProgress - 0.06) / 0.94);
-    float ease2 = 1.0 - pow(1.0 - p2, 3.0);
+    float ease2 = 1.0 - pow(max(1.0 - p2, 1e-4), 3.0);
     float ringR2 = lerp(max(coreR, 0.12), 0.68, ease2);
-    float ringFade2 = pow(1.0 - p2, 1.55) * smoothstep(0.06, 0.13, uProgress);
+    float ringFade2 = pow(max(1.0 - p2, 1e-4), 1.55) * smoothstep(0.06, 0.13, uProgress);
     float dRing2 = r - ringR2;
     float wEcho = lerp(0.022, 0.009, p2);
     float ringEcho = exp(-(dRing2 * dRing2) / (wEcho * wEcho)) * ringFade2 * 0.68;
@@ -294,7 +294,7 @@ float4 DomainSingularityPS(PSInput input) : COLOR0
         float3 q = rp / float3(1.0, 0.20, 1.0);
         float torus = length(float2(length(q.xz) - 2.15, q.y)) - 0.72;
         float dens = saturate(-torus * 1.85) * (1.0 - captured);
-        float fil = 0.62 + 0.38 * sin(atan2(q.x, q.z) * 6.0 + length(q.xz) * 4.5 - uTime * 3.0 + uSeed);
+        float fil = 0.62 + 0.38 * sin(atan2(q.x, (abs(q.x) + abs(q.z) < 1e-5) ? 1e-5 : q.z) * 6.0 + length(q.xz) * 4.5 - uTime * 3.0 + uSeed);
         torusRgb += lerp(uColDeep, uColBright, fil) * (dens * fil * 0.16) + uColHot * (dens * dens * 0.08);
         torusDens += dens * 0.14;
     }
@@ -319,7 +319,7 @@ float4 DomainSingularityPS(PSInput input) : COLOR0
     // 6) Crisp tilted accretion flare streak crossing IN FRONT of the black void core
     float diskLen = max(coreR * (3.6 + 2.6 * uFlash), 0.02);
     float xFrac = saturate(abs(d.x) / diskLen);
-    float xTaper = pow(saturate(1.0 - xFrac), 1.35) * (1.0 - smoothstep(0.86, 1.0, xFrac));
+    float xTaper = pow(max(saturate(1.0 - xFrac), 1e-4), 1.35) * (1.0 - smoothstep(0.86, 1.0, xFrac));
     float yOuterW = max(0.004, (0.020 + 0.028 * uFlash) * (0.18 + 0.82 * xTaper));
     float yCoreW = max(0.002, yOuterW * 0.34);
     float diskOuter = exp(-(d.y * d.y) / (yOuterW * yOuterW)) * xTaper * coreVis;

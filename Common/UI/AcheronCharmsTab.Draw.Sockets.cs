@@ -20,8 +20,11 @@ internal static partial class AcheronCharmsTab
         float alpha
     )
     {
-        DynamicSpriteFont font = FontAssets.MouseText.Value;
-        if (font == null)
+        if (
+            layout.SocketBar.Width <= 0
+            || layout.SocketBar.Height <= 0
+            || FontAssets.MouseText is not { IsLoaded: true, Value: { } font }
+        )
             return;
 
         for (int slot = 0; slot < 3; slot++)
@@ -39,9 +42,12 @@ internal static partial class AcheronCharmsTab
     )
     {
         Rectangle rect = layout.GetSocketRect(slot);
+        if (rect.Width <= 0 || rect.Height <= 0)
+            return;
+
         bool selected = slot == _selectedSlot;
         bool hovered = rect.Contains(mouse);
-        string eqKey = mp.EquippedCharms[slot];
+        string eqKey = GetEquippedCharm(mp, slot);
         bool hasEquipped = !string.IsNullOrEmpty(eqKey);
         bool eqUnlocked = hasEquipped && NihilityProgression.IsCharmUnlocked(eqKey);
 
@@ -85,16 +91,15 @@ internal static partial class AcheronCharmsTab
             $"{AcheronCharmsCatalog.GetSlotRoman(slot)} · {AcheronCharmsCatalog.GetSlotName(slot).ToUpperInvariant()}";
         Color headerCol =
             (selected ? NihilityLedgerTheme.LacquerGold : NihilityLedgerTheme.TextDim) * alpha;
-        Utils.DrawBorderStringFourWay(
+        DrawClippedSingleLine(
             sb,
             font,
             header,
-            rect.X + 12,
-            rect.Y + 8,
+            new Vector2(rect.X + 12, rect.Y + 8),
+            rect.Width - 24,
+            0.76f,
             headerCol,
-            Color.Black * alpha,
-            Vector2.Zero,
-            0.76f
+            rect.Bottom
         );
 
         string eqLabel = Text("EmptySocket");
@@ -119,7 +124,8 @@ internal static partial class AcheronCharmsTab
             new Vector2(rect.X + 12, rect.Y + 33),
             rect.Width - 38,
             0.78f,
-            eqCol
+            eqCol,
+            rect.Bottom
         );
     }
 
@@ -131,6 +137,8 @@ internal static partial class AcheronCharmsTab
         float alpha
     )
     {
+        if (clearRect.Width <= 0 || clearRect.Height <= 0)
+            return;
         Color clearBg =
             (
                 clearRect.Contains(mouse)

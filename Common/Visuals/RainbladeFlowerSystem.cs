@@ -248,6 +248,8 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
 
     private static readonly List<Flower> Flowers = new(8);
 
+    public override void Load() => LoadDrawAssets();
+
     internal static bool IsEnabled() =>
         WeepClientConfig.Instance?.EnableRainbladeFlowerEffects ?? true;
 
@@ -255,7 +257,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         ShouldCreate(cue, target, IsEnabled());
 
     internal static bool ShouldCreate(byte cue, ushort target, bool enabled) =>
-        enabled && cue == 9 && target < Main.maxNPCs;
+        !Main.dedServ && enabled && cue == 9 && target < Main.maxNPCs;
 
     internal static float ClampDiameter(Vector2 size) =>
         MathHelper.Clamp(
@@ -361,6 +363,35 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
             );
     }
 
+    internal static (float RevealAt, float BreakupAt) ComputeFlowerDurations(
+        byte variant,
+        float revealSpeedScale,
+        float holdSpeedScale
+    )
+    {
+        float safeRevealScale =
+            float.IsFinite(revealSpeedScale) && revealSpeedScale > 0f
+                ? MathF.Max(0.01f, revealSpeedScale)
+                : 1f;
+        float safeHoldScale =
+            float.IsFinite(holdSpeedScale) && holdSpeedScale > 0f
+                ? MathF.Max(0.01f, holdSpeedScale)
+                : 1f;
+        float revealAt = MathF.Max(
+            1e-3f,
+            RainbladeFlowerTuning.RevealSeconds
+                * RainbladeFlowerTuning.RevealScale(variant)
+                * safeRevealScale
+        );
+        float breakupAt = MathF.Max(
+            1e-3f,
+            RainbladeFlowerTuning.BreakupSeconds
+                * RainbladeFlowerTuning.HoldScale(variant)
+                * safeHoldScale
+        );
+        return (revealAt, breakupAt);
+    }
+
     private static void Spawn(
         int owner,
         byte variant,
@@ -374,6 +405,11 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
     )
     {
         float diameter = ClampDiameter(size) * RainbladeFlowerTuning.DiameterScale(variant);
+        (float revealAt, float breakupAt) = ComputeFlowerDurations(
+            variant,
+            revealSpeedScale,
+            holdSpeedScale
+        );
         ReplaceOverlappingCores(center, diameter);
         Flowers.Add(
             new Flower
@@ -386,14 +422,8 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
                 HasTarget = true,
                 Diameter = diameter,
                 SlashAngle = slashAngle,
-                RevealAt =
-                    RainbladeFlowerTuning.RevealSeconds
-                    * RainbladeFlowerTuning.RevealScale(variant)
-                    * revealSpeedScale,
-                BreakupAt =
-                    RainbladeFlowerTuning.BreakupSeconds
-                    * RainbladeFlowerTuning.HoldScale(variant)
-                    * holdSpeedScale,
+                RevealAt = revealAt,
+                BreakupAt = breakupAt,
             }
         );
     }
@@ -476,5 +506,9 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
 
     public override void OnWorldUnload() => Flowers.Clear();
 
-    public override void Unload() => Flowers.Clear();
+    public override void Unload()
+    {
+        Flowers.Clear();
+        UnloadDrawAssets();
+    }
 }

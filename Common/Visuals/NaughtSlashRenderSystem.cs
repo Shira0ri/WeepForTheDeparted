@@ -40,7 +40,15 @@ internal static class NaughtSlashRenderSystem
         int maxRemainFrames = -1
     )
     {
-        if (Main.dedServ || currentAge >= def.Life)
+        if (
+            Main.dedServ
+            || !float.IsFinite(currentAge)
+            || !float.IsFinite(speedMult)
+            || !float.IsFinite(def.Life)
+            || !float.IsFinite(frozenCenter.X)
+            || !float.IsFinite(frozenCenter.Y)
+            || currentAge >= def.Life
+        )
             return;
 
         float age = MathF.Max(0f, currentAge);
@@ -164,29 +172,25 @@ internal static class NaughtSlashRenderSystem
         if (!anyFarBlade)
             return;
 
-        sb.Begin(
+        using var scope = WeepSpriteBatchScope.Begin(
+            sb,
             SpriteSortMode.Deferred,
             BlendState.AlphaBlend,
             SamplerState.PointClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
             null,
-            WeepRenderScope.WorldTransform
+            WeepRenderScope.WorldTransform,
+            RasterizerState.CullNone
         );
-        try
+        if (!scope.IsValid)
+            return;
+
+        for (int i = 0; i < swings.Count; i++)
         {
-            for (int i = 0; i < swings.Count; i++)
-            {
-                if (
-                    swings[i].Projectile.active
-                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
-                )
-                    swings[i].DrawBladeLayer(sb, nearSide: false);
-            }
-        }
-        finally
-        {
-            sb.End();
+            if (
+                swings[i].Projectile.active
+                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
+            )
+                swings[i].DrawBladeLayer(sb, nearSide: false);
         }
     }
 
@@ -256,34 +260,30 @@ internal static class NaughtSlashRenderSystem
         if (swings.Count == 0)
             return;
 
-        sb.Begin(
+        using var scope = WeepSpriteBatchScope.Begin(
+            sb,
             SpriteSortMode.Deferred,
             BlendState.AlphaBlend,
             SamplerState.PointClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
             null,
-            WeepRenderScope.WorldTransform
+            WeepRenderScope.WorldTransform,
+            RasterizerState.CullNone
         );
-        try
+        if (!scope.IsValid)
+            return;
+
+        for (int i = 0; i < swings.Count; i++)
         {
-            for (int i = 0; i < swings.Count; i++)
-            {
-                if (
-                    swings[i].Projectile.active
-                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
-                )
-                    swings[i].DrawBladeLayer(sb, nearSide: true);
-                if (
-                    swings[i].Projectile.active
-                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
-                )
-                    swings[i].DrawSureHitDebug(sb);
-            }
-        }
-        finally
-        {
-            sb.End();
+            if (
+                swings[i].Projectile.active
+                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
+            )
+                swings[i].DrawBladeLayer(sb, nearSide: true);
+            if (
+                swings[i].Projectile.active
+                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
+            )
+                swings[i].DrawSureHitDebug(sb);
         }
     }
 }

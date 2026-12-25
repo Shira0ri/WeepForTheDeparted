@@ -1,8 +1,8 @@
 using System;
-using System.Linq;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Content;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
@@ -12,12 +12,64 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 public sealed partial class RainbladeFlowerSystem
 {
-    internal static bool HasAnyDrawable() =>
-        IsEnabled() && !Main.gameMenu && !Main.dedServ && Flowers.Any(CanPresent);
+    private static Asset<Texture2D>? voidHaloAsset;
+    private static Asset<Texture2D>? petalAsset;
+    private static Asset<Texture2D>? petalGlowAsset;
+    private static Asset<Texture2D>? coreAsset;
+    private static Asset<Texture2D>? coreGlowAsset;
+
+    private static void LoadDrawAssets()
+    {
+        if (Main.dedServ)
+            return;
+
+        voidHaloAsset = ModContent.Request<Texture2D>(
+            "WeepForTheDeparted/Assets/Textures/RainbladeVoidHalo"
+        );
+        petalAsset = ModContent.Request<Texture2D>(
+            "WeepForTheDeparted/Assets/Textures/RainbladePetal"
+        );
+        petalGlowAsset = ModContent.Request<Texture2D>(
+            "WeepForTheDeparted/Assets/Textures/RainbladePetalGlow"
+        );
+        coreAsset = ModContent.Request<Texture2D>(
+            "WeepForTheDeparted/Assets/Textures/RainbladeCore"
+        );
+        coreGlowAsset = ModContent.Request<Texture2D>(
+            "WeepForTheDeparted/Assets/Textures/RainbladeCoreGlow"
+        );
+    }
+
+    private static void UnloadDrawAssets()
+    {
+        voidHaloAsset = null;
+        petalAsset = null;
+        petalGlowAsset = null;
+        coreAsset = null;
+        coreGlowAsset = null;
+    }
+
+    internal static bool HasAnyDrawable()
+    {
+        if (!IsEnabled() || Main.gameMenu || Main.dedServ)
+            return false;
+        for (int i = 0; i < Flowers.Count; i++)
+        {
+            if (CanPresent(Flowers[i]))
+                return true;
+        }
+        return false;
+    }
 
     internal static void DrawAfterDust(SpriteBatch batch, GraphicsDevice device)
     {
-        if (!IsEnabled() || Main.dedServ || Flowers.Count == 0)
+        if (
+            !IsEnabled()
+            || Main.dedServ
+            || Flowers.Count == 0
+            || batch is not { IsDisposed: false }
+            || device is not { IsDisposed: false }
+        )
             return;
         DrawBacking(batch);
         DrawAuraPass(batch, BlendState.Additive, AuraPass.BackGlow);
@@ -37,13 +89,18 @@ public sealed partial class RainbladeFlowerSystem
     )
     {
         Effect? effect = ShaderLoader.RainbladePetalShader;
-        Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
-        if (noise == null)
+        if (
+            !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+            || effect is not { IsDisposed: false }
+        )
             effect = null;
         try
         {
-            foreach (Flower flower in Flowers.Where(CanPresent))
+            for (int i = 0; i < Flowers.Count; i++)
             {
+                Flower flower = Flowers[i];
+                if (!CanPresent(flower))
+                    continue;
                 Vector2 center = flower.Center - Main.screenPosition;
                 Matrix plane =
                     Matrix.CreateTranslation(-center.X, -center.Y, 0f)
@@ -62,7 +119,8 @@ public sealed partial class RainbladeFlowerSystem
                 );
                 try
                 {
-                    float reveal = MathHelper.Clamp(flower.Age / flower.RevealAt, 0f, 1f);
+                    float revealAt = MathF.Max(1e-3f, flower.RevealAt);
+                    float reveal = MathHelper.Clamp(flower.Age / revealAt, 0f, 1f);
                     float release = MathHelper.Clamp(
                         (flower.Age - flower.BreakupAt) / RainbladeFlowerTuning.PetalTailSeconds,
                         0f,
@@ -79,7 +137,6 @@ public sealed partial class RainbladeFlowerSystem
                         );
                         device.Textures[1] = noise;
                         device.SamplerStates[1] = SamplerState.LinearWrap;
-                        effect.CurrentTechnique.Passes[0].Apply();
                     }
                     DrawFlower(batch, flower, glow, false);
                 }
@@ -91,16 +148,21 @@ public sealed partial class RainbladeFlowerSystem
         }
         finally
         {
-            device.Textures[1] = null;
-            device.SamplerStates[1] = SamplerState.LinearClamp;
+            if (!device.IsDisposed)
+            {
+                device.Textures[1] = null;
+                device.SamplerStates[1] = SamplerState.LinearClamp;
+            }
         }
     }
 
     private static void DrawBacking(SpriteBatch batch)
     {
-        Texture2D texture = ModContent
-            .Request<Texture2D>("WeepForTheDeparted/Assets/Textures/RainbladeVoidHalo")
-            .Value;
+        if (voidHaloAsset is not { IsLoaded: true, Value: { IsDisposed: false } texture })
+            return;
+        if (texture.Width <= 0)
+            return;
+
         batch.Begin(
             SpriteSortMode.Deferred,
             BlendState.AlphaBlend,
@@ -112,9 +174,13 @@ public sealed partial class RainbladeFlowerSystem
         );
         try
         {
-            foreach (Flower flower in Flowers.Where(CanPresent))
+            for (int i = 0; i < Flowers.Count; i++)
             {
-                float reveal = MathHelper.Clamp(flower.Age / flower.RevealAt, 0f, 1f);
+                Flower flower = Flowers[i];
+                if (!CanPresent(flower))
+                    continue;
+                float revealAt = MathF.Max(1e-3f, flower.RevealAt);
+                float reveal = MathHelper.Clamp(flower.Age / revealAt, 0f, 1f);
                 float release = MathHelper.Clamp(
                     (flower.Age - flower.BreakupAt) / RainbladeFlowerTuning.PetalTailSeconds,
                     0f,
@@ -153,8 +219,12 @@ public sealed partial class RainbladeFlowerSystem
         );
         try
         {
-            foreach (Flower flower in Flowers.Where(CanPresent))
-                DrawFlower(batch, flower, glow, coreOnly);
+            for (int i = 0; i < Flowers.Count; i++)
+            {
+                Flower flower = Flowers[i];
+                if (CanPresent(flower))
+                    DrawFlower(batch, flower, glow, coreOnly);
+            }
         }
         finally
         {
@@ -166,8 +236,10 @@ public sealed partial class RainbladeFlowerSystem
 
     private static void DrawFlower(SpriteBatch batch, Flower flower, bool glow, bool coreOnly)
     {
-        float reveal = MathHelper.Clamp(flower.Age / flower.RevealAt, 0f, 1f);
-        float hold = MathHelper.Clamp(flower.Age / flower.BreakupAt, 0f, 1f);
+        float revealAt = MathF.Max(1e-3f, flower.RevealAt);
+        float breakupAt = MathF.Max(1e-3f, flower.BreakupAt);
+        float reveal = MathHelper.Clamp(flower.Age / revealAt, 0f, 1f);
+        float hold = MathHelper.Clamp(flower.Age / breakupAt, 0f, 1f);
         float release = MathHelper.Clamp(
             (flower.Age - flower.BreakupAt) / RainbladeFlowerTuning.PetalTailSeconds,
             0f,
@@ -202,13 +274,9 @@ public sealed partial class RainbladeFlowerSystem
         float slashAngle
     )
     {
-        Texture2D texture = ModContent
-            .Request<Texture2D>(
-                glow
-                    ? "WeepForTheDeparted/Assets/Textures/RainbladePetalGlow"
-                    : "WeepForTheDeparted/Assets/Textures/RainbladePetal"
-            )
-            .Value;
+        var asset = glow ? petalGlowAsset : petalAsset;
+        if (asset is not { IsLoaded: true, Value: { IsDisposed: false } texture })
+            return;
         for (int order = 0; order < RainbladeFlowerTuning.PetalOrder.Length; order++)
         {
             int i = RainbladeFlowerTuning.PetalOrder[order];
@@ -317,13 +385,9 @@ public sealed partial class RainbladeFlowerSystem
         float factor = CoreDiamondFactor(release);
         float opacity = glow ? CoreFadeFactor(release) : factor;
         float sizeFactor = factor;
-        Texture2D texture = ModContent
-            .Request<Texture2D>(
-                glow
-                    ? "WeepForTheDeparted/Assets/Textures/RainbladeCoreGlow"
-                    : "WeepForTheDeparted/Assets/Textures/RainbladeCore"
-            )
-            .Value;
+        var asset = glow ? coreGlowAsset : coreAsset;
+        if (asset is not { IsLoaded: true, Value: { IsDisposed: false } texture })
+            return;
         float size =
             flower.Diameter
             * RainbladeFlowerTuning.CoreRadiusScale

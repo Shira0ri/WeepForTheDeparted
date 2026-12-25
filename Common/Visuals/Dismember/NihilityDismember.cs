@@ -85,7 +85,15 @@ public partial class NihilityDismember : ModSystem
         float seamIntensity = 1f
     )
     {
-        if (Main.dedServ || npc == null || !npc.active)
+        if (
+            Main.dedServ
+            || npc == null
+            || !npc.active
+            || !float.IsFinite(cutPointWorld.X)
+            || !float.IsFinite(cutPointWorld.Y)
+            || !float.IsFinite(cutAngle)
+            || !float.IsFinite(seamIntensity)
+        )
             return false;
 
         bool trackLive =
@@ -129,7 +137,13 @@ public partial class NihilityDismember : ModSystem
         float scale = DefaultMiniCutScale
     )
     {
-        if (Main.dedServ || npc is null || !npc.active || durationTicks <= 0)
+        if (
+            Main.dedServ
+            || npc is null
+            || !npc.active
+            || durationTicks <= 0
+            || !float.IsFinite(cutAngle)
+        )
             return false;
 
         int clampedHold = Math.Clamp(holdTicks, 0, durationTicks);
@@ -340,7 +354,14 @@ public partial class NihilityDismember : ModSystem
         float seamIntensity = 1f
     )
     {
-        if (npc == null || !npc.active)
+        if (
+            npc == null
+            || !npc.active
+            || !float.IsFinite(cutPointWorld.X)
+            || !float.IsFinite(cutPointWorld.Y)
+            || !float.IsFinite(cutAngle)
+            || !float.IsFinite(seamIntensity)
+        )
             return false;
 
         CollectGroup(npc, groupBuffer);

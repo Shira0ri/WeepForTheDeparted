@@ -34,30 +34,44 @@ public partial class NaughtHeldSwing : WeepProjectile
         public bool DomainRed;
     }
 
+    private const string NaughtBladePath = "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";
+    private const string NaughtUltBladePath =
+        "WeepForTheDeparted/Content/Items/Weapons/NaughtUltBlade";
+
+    private static Asset<Texture2D>? naughtBladeAsset;
+    private static Asset<Texture2D>? naughtUltBladeAsset;
+
     private readonly SmearSlice[] smearRing = new SmearSlice[RingCapacity];
     private int ringCursor;
-    private Texture2D? bladeSprite;
-    private string? bladeSpritePath;
+
+    public override void Load()
+    {
+        if (Main.dedServ)
+            return;
+
+        naughtBladeAsset = ModContent.Request<Texture2D>(NaughtBladePath);
+        naughtUltBladeAsset = ModContent.Request<Texture2D>(NaughtUltBladePath);
+    }
+
+    public override void Unload()
+    {
+        naughtBladeAsset = null;
+        naughtUltBladeAsset = null;
+    }
 
     internal bool NeedsFarBladeDraw =>
         (bladeOpacity > 0.01f && 1f - FrontLayerWeight(bladeDepth) > 0.02f) || HasLiveSmears();
 
-    private Texture2D FetchBladeTexture()
+    private Texture2D? FetchBladeTexture()
     {
         string path = NaughtDomainAttackVisuals.BladeTexturePath(
             CasterProjectile.Slot(Projectile),
             Owner?.MountedCenter ?? Projectile.Center
         );
-        if (
-            bladeSprite is null
-            || bladeSprite.IsDisposed
-            || !string.Equals(bladeSpritePath, path, StringComparison.Ordinal)
-        )
-        {
-            bladeSprite = ModContent.Request<Texture2D>(path, AssetRequestMode.ImmediateLoad).Value;
-            bladeSpritePath = path;
-        }
-        return bladeSprite;
+        Asset<Texture2D>? asset = string.Equals(path, NaughtUltBladePath, StringComparison.Ordinal)
+            ? naughtUltBladeAsset
+            : naughtBladeAsset;
+        return asset is { IsLoaded: true, Value: { IsDisposed: false } tex } ? tex : null;
     }
 
     private static float MeasureSpriteBladeSpan(Texture2D tex)
@@ -146,8 +160,8 @@ public partial class NaughtHeldSwing : WeepProjectile
         if (Owner == null)
             return;
 
-        Texture2D tex = FetchBladeTexture();
-        if (tex == null)
+        Texture2D? tex = FetchBladeTexture();
+        if (tex is null)
             return;
 
         DrawSmearFan(sb, tex, nearSide);

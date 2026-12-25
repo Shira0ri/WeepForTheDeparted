@@ -15,28 +15,32 @@ public sealed class WeepParticleAssetCache : ModSystem
     private static Asset<Texture2D>? crimsonFlowerBloom;
 
     internal static Texture2D? DriftingPetal =>
-        (driftingPetal ??= RequestTex("WeepForTheDeparted/Content/Visuals/DriftingPetal"))?.Value;
+        driftingPetal is { IsLoaded: true, Value: { IsDisposed: false } tex } ? tex : null;
 
     internal static Texture2D? DimensionalExplosion =>
-        (
-            dimensionalExplosion ??= RequestTex(
-                "WeepForTheDeparted/Content/Visuals/DimensionalExplosion"
-            )
-        )?.Value;
+        dimensionalExplosion is { IsLoaded: true, Value: { IsDisposed: false } tex } ? tex : null;
 
     internal static Texture2D? CrimsonFlowerBloom =>
-        (
-            crimsonFlowerBloom ??= RequestTex(
-                "WeepForTheDeparted/Content/Visuals/CrimsonFlowerBloom"
-            )
-        )?.Value;
+        crimsonFlowerBloom is { IsLoaded: true, Value: { IsDisposed: false } tex } ? tex : null;
+
+    public override void Load()
+    {
+        if (Main.dedServ)
+            return;
+
+        driftingPetal = RequestTex("WeepForTheDeparted/Content/Visuals/DriftingPetal");
+        dimensionalExplosion = RequestTex(
+            "WeepForTheDeparted/Content/Visuals/DimensionalExplosion"
+        );
+        crimsonFlowerBloom = RequestTex("WeepForTheDeparted/Content/Visuals/CrimsonFlowerBloom");
+    }
 
     private static Asset<Texture2D>? RequestTex(string path)
     {
         if (Main.dedServ || !ModContent.HasAsset(path))
             return null;
 
-        return ModContent.Request<Texture2D>(path, AssetRequestMode.ImmediateLoad);
+        return ModContent.Request<Texture2D>(path);
     }
 
     public override void Unload()

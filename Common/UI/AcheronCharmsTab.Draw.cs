@@ -26,7 +26,13 @@ internal static partial class AcheronCharmsTab
         float alpha
     )
     {
-        if (player == null || !player.active || alpha <= 0.01f)
+        if (
+            player == null
+            || !player.active
+            || alpha <= 0.01f
+            || bodyRect.Width <= 0
+            || bodyRect.Height <= 0
+        )
             return;
 
         NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
@@ -52,8 +58,11 @@ internal static partial class AcheronCharmsTab
         float alpha
     )
     {
-        DynamicSpriteFont font = FontAssets.MouseText.Value;
-        if (font == null)
+        if (
+            layout.GridPanel.Width <= 0
+            || layout.GridPanel.Height <= 0
+            || FontAssets.MouseText is not { IsLoaded: true, Value: { } font }
+        )
             return;
 
         NihilityLedgerTheme.DrawBeveledBox(
@@ -76,11 +85,17 @@ internal static partial class AcheronCharmsTab
             new Vector2(layout.GridPanel.X + 12, layout.GridPanel.Y + 9),
             layout.GridPanel.Width - 24,
             0.76f,
-            NihilityLedgerTheme.LacquerGold * alpha
+            NihilityLedgerTheme.LacquerGold * alpha,
+            layout.GridPanel.Bottom
         );
+
+        if (layout.GridViewport.Width <= 0 || layout.GridViewport.Height <= 0)
+            return;
 
         using (BeginScissor(sb, layout.GridViewport))
         {
+            if (layout.CardWidth <= 0)
+                return;
             for (int i = 0; i < _slotCharms.Count; i++)
             {
                 Rectangle cardRect = layout.GetCardRect(i, _gridScroll);
@@ -118,7 +133,7 @@ internal static partial class AcheronCharmsTab
     {
         bool unlocked = NihilityProgression.IsCharmUnlocked(charm.Key);
         bool equipped = string.Equals(
-            mp.EquippedCharms[charm.Slot],
+            GetEquippedCharm(mp, charm.Slot),
             charm.Key,
             StringComparison.Ordinal
         );

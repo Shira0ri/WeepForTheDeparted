@@ -13,9 +13,11 @@ public partial class NaughtClone
     private void DrawSyncCrossSlashShaderEffects()
     {
         Effect? fx = ShaderLoader.SyncCrossSlashShader;
-        Texture2D? brush = ChrysosShaderLoader.SlashBrush01?.Value;
-        Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
-        if (fx == null || brush == null || noise == null)
+        if (
+            fx is not { IsDisposed: false }
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashBrush01, out Texture2D? brush)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+        )
             return;
 
         float progress =

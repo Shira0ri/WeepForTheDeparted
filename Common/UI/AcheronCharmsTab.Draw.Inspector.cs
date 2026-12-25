@@ -14,6 +14,23 @@ namespace WeepForTheDeparted.Common.UI;
 
 internal static partial class AcheronCharmsTab
 {
+    private static DynamicSpriteFont? _cachedWrapFont;
+    private static string? _cachedWrapKey;
+    private static int _cachedWrapWidth;
+    private static string? _cachedDescSource;
+    private static string? _cachedLoreSource;
+
+    private static void ResetWrapCache()
+    {
+        _cachedWrapFont = null;
+        _cachedWrapKey = null;
+        _cachedWrapWidth = 0;
+        _cachedDescSource = null;
+        _cachedLoreSource = null;
+        _descWrapScratch.Clear();
+        _loreWrapScratch.Clear();
+    }
+
     private static void DrawInspectorPanel(
         SpriteBatch sb,
         NaughtPlayer mp,
@@ -22,8 +39,12 @@ internal static partial class AcheronCharmsTab
         float alpha
     )
     {
-        DynamicSpriteFont font = FontAssets.MouseText.Value;
-        if (font == null || string.IsNullOrEmpty(charm.Key))
+        if (
+            layout.InspectorPanel.Width <= 0
+            || layout.InspectorPanel.Height <= 0
+            || FontAssets.MouseText is not { IsLoaded: true, Value: { } font }
+            || string.IsNullOrEmpty(charm.Key)
+        )
             return;
 
         NihilityLedgerTheme.DrawBeveledBox(
@@ -35,11 +56,15 @@ internal static partial class AcheronCharmsTab
         );
 
         int x = layout.InspectorPanel.X + 14;
-        int maxW = layout.InspectorPanel.Width - 28;
+        int maxW = Math.Max(0, layout.InspectorPanel.Width - 28);
         DrawInspectorHeader(sb, font, mp, in layout, charm, x, maxW, alpha);
         DrawInspectorBody(sb, font, in layout, charm, x, maxW, alpha);
 
-        if (_inspectorMaxScroll > 0.5f)
+        if (
+            _inspectorMaxScroll > 0.5f
+            && layout.InspectorBody.Width > 0
+            && layout.InspectorBody.Height > 0
+        )
             DrawScrollbar(sb, layout.InspectorBody, _inspectorScroll, _inspectorMaxScroll, alpha);
     }
 
@@ -54,9 +79,12 @@ internal static partial class AcheronCharmsTab
         float alpha
     )
     {
+        if (layout.InspectorPanel.Height < 36 || maxW <= 8)
+            return;
+
         bool unlocked = NihilityProgression.IsCharmUnlocked(charm.Key);
         bool equipped = string.Equals(
-            mp.EquippedCharms[charm.Slot],
+            GetEquippedCharm(mp, charm.Slot),
             charm.Key,
             StringComparison.Ordinal
         );
@@ -64,16 +92,15 @@ internal static partial class AcheronCharmsTab
             "InspectorTag",
             AcheronCharmsCatalog.GetSlotName(charm.Slot).ToUpperInvariant()
         );
-        Utils.DrawBorderStringFourWay(
+        DrawClippedSingleLine(
             sb,
             font,
             tag,
-            x,
-            layout.InspectorPanel.Y + 12,
+            new Vector2(x, layout.InspectorPanel.Y + 12),
+            maxW,
+            0.68f,
             NihilityLedgerTheme.AcheronScarlet * alpha,
-            Color.Black * alpha,
-            Vector2.Zero,
-            0.68f
+            layout.InspectorPanel.Bottom
         );
 
         DrawClippedSingleLine(
@@ -83,7 +110,8 @@ internal static partial class AcheronCharmsTab
             new Vector2(x, layout.InspectorPanel.Y + 32),
             maxW,
             0.90f,
-            NihilityLedgerTheme.PaperWhite * alpha
+            NihilityLedgerTheme.PaperWhite * alpha,
+            layout.InspectorPanel.Bottom
         );
         DrawClippedSingleLine(
             sb,
@@ -92,7 +120,8 @@ internal static partial class AcheronCharmsTab
             new Vector2(x, layout.InspectorPanel.Y + 58),
             maxW,
             0.68f,
-            NihilityLedgerTheme.TextDim * alpha
+            NihilityLedgerTheme.TextDim * alpha,
+            layout.InspectorPanel.Bottom
         );
 
         ResolveInspectorStatus(
@@ -110,7 +139,8 @@ internal static partial class AcheronCharmsTab
             new Vector2(x, layout.InspectorPanel.Y + 80),
             maxW,
             0.68f,
-            statusCol
+            statusCol,
+            layout.InspectorPanel.Bottom
         );
     }
 
@@ -150,27 +180,51 @@ internal static partial class AcheronCharmsTab
         float alpha
     )
     {
+        if (layout.InspectorBody.Width <= 0 || layout.InspectorBody.Height <= 0 || maxW <= 16)
+        {
+            _inspectorMaxScroll = 0f;
+            _inspectorScroll = 0f;
+            return;
+        }
+
         const float textScale = 0.74f;
         const float loreScale = 0.68f;
         float lineH = font.LineSpacing * textScale;
         float loreH = font.LineSpacing * loreScale;
 
-        WrapRichText(
-            font,
-            AcheronCharmsCatalog.GetDescription(charm.Key),
-            maxW - 8,
-            textScale,
-            NihilityLedgerTheme.PaperWhite,
-            _descWrapScratch
-        );
-        WrapRichText(
-            font,
-            charm.Lore,
-            maxW - 8,
-            loreScale,
-            NihilityLedgerTheme.TextDim,
-            _loreWrapScratch
-        );
+        int wrapWidth = Math.Max(40, maxW - 8);
+        string descText = AcheronCharmsCatalog.GetDescription(charm.Key);
+        string loreText = charm.Lore;
+        if (
+            !ReferenceEquals(_cachedWrapFont, font)
+            || _cachedWrapWidth != wrapWidth
+            || !string.Equals(_cachedWrapKey, charm.Key, StringComparison.Ordinal)
+            || !string.Equals(_cachedDescSource, descText, StringComparison.Ordinal)
+            || !string.Equals(_cachedLoreSource, loreText, StringComparison.Ordinal)
+        )
+        {
+            WrapRichText(
+                font,
+                descText,
+                wrapWidth,
+                textScale,
+                NihilityLedgerTheme.PaperWhite,
+                _descWrapScratch
+            );
+            WrapRichText(
+                font,
+                loreText,
+                wrapWidth,
+                loreScale,
+                NihilityLedgerTheme.TextDim,
+                _loreWrapScratch
+            );
+            _cachedWrapFont = font;
+            _cachedWrapKey = charm.Key;
+            _cachedWrapWidth = wrapWidth;
+            _cachedDescSource = descText;
+            _cachedLoreSource = loreText;
+        }
         float totalH = _descWrapScratch.Count * lineH + 14f + _loreWrapScratch.Count * loreH + 8f;
 
         _inspectorMaxScroll = Math.Max(0f, totalH - layout.InspectorBody.Height);
@@ -292,8 +346,12 @@ internal static partial class AcheronCharmsTab
         float alpha
     )
     {
-        Texture2D pixel = TextureAssets.MagicPixel.Value;
-        if (pixel == null || viewport.Height <= 8)
+        if (
+            viewport.Width <= 4
+            || viewport.Height <= 8
+            || TextureAssets.MagicPixel
+                is not { IsLoaded: true, Value: { IsDisposed: false } pixel }
+        )
             return;
 
         int trackX = viewport.Right - 4;
@@ -304,8 +362,8 @@ internal static partial class AcheronCharmsTab
         );
 
         float ratio = viewport.Height / (viewport.Height + maxScroll);
-        int thumbH = Math.Max(22, (int)(viewport.Height * ratio));
-        float progress = maxScroll > 0f ? scroll / maxScroll : 0f;
+        int thumbH = Math.Min(viewport.Height, Math.Max(22, (int)(viewport.Height * ratio)));
+        float progress = maxScroll > 0f ? MathHelper.Clamp(scroll / maxScroll, 0f, 1f) : 0f;
         int thumbY = viewport.Y + (int)((viewport.Height - thumbH) * progress);
         sb.Draw(
             pixel,
@@ -321,16 +379,21 @@ internal static partial class AcheronCharmsTab
         Vector2 pos,
         float maxWidth,
         float scale,
-        Color color
+        Color color,
+        int? panelBottom = null
     )
     {
-        if (string.IsNullOrEmpty(text))
+        if (string.IsNullOrEmpty(text) || maxWidth <= 8f)
+            return;
+        if (panelBottom.HasValue && pos.Y + font.LineSpacing * scale > panelBottom.Value - 4)
             return;
 
         string output = text;
-        if (font.MeasureString(output).X * scale > maxWidth && maxWidth > 20f)
+        if (font.MeasureString(output).X * scale > maxWidth)
         {
-            while (output.Length > 3 && font.MeasureString(output + "...").X * scale > maxWidth)
+            if (font.MeasureString("...").X * scale > maxWidth)
+                return;
+            while (output.Length > 0 && font.MeasureString(output + "...").X * scale > maxWidth)
                 output = output[..^1];
             output += "...";
         }
@@ -379,7 +442,7 @@ internal static partial class AcheronCharmsTab
                 baseColor,
                 font,
                 unscaledMaxWidth,
-                40
+                200
             );
             for (int l = 0; l < wrapped.Count; l++)
             {

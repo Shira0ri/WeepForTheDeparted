@@ -241,10 +241,11 @@ public partial class NaughtExWave
 
     private void DrawOverheadSlashArc(int facing)
     {
-        Effect? fx = ChrysosShaderLoader.SlashShader?.Value;
-        Texture2D? brush = ChrysosShaderLoader.SlashBrush01?.Value;
-        Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
-        if (fx == null || brush == null || noise == null)
+        if (
+            !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashShader, out Effect? fx)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashBrush01, out Texture2D? brush)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+        )
             return;
 
         using var scope = WeepPrimitiveScope.Begin(Main.spriteBatch);
@@ -280,10 +281,11 @@ public partial class NaughtExWave
 
     private void DrawForwardWave()
     {
-        Effect? fx = ChrysosShaderLoader.SlashShader?.Value;
-        Texture2D? brush = ChrysosShaderLoader.SlashBrush01?.Value;
-        Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
-        if (fx == null || brush == null || noise == null)
+        if (
+            !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashShader, out Effect? fx)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashBrush01, out Texture2D? brush)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+        )
             return;
 
         float lifeNorm = MathHelper.Clamp(age / (float)WaveMaxTicks, 0f, 1f);
@@ -369,6 +371,19 @@ public partial class NaughtExWave
         }
     }
 
+    internal static float ComputeSplitCollapseProgress(
+        int splitTimer,
+        int splitDurationTicks,
+        float holdTicks
+    )
+    {
+        if (splitTimer <= holdTicks)
+            return 0f;
+
+        float denom = MathF.Max(1f, splitDurationTicks - holdTicks);
+        return MathHelper.Clamp((splitTimer - holdTicks) / denom, 0f, 1f);
+    }
+
     private void ComputeSplitSingularityEnvelope(
         out float progress,
         out float coreNormRadius,
@@ -389,14 +404,7 @@ public partial class NaughtExWave
         );
 
         float holdTicks = NaughtDomainAttackTuning.FinaleSingularityHoldTicks;
-        float collapseP =
-            splitTimer <= holdTicks
-                ? 0f
-                : MathHelper.Clamp(
-                    (splitTimer - holdTicks) / (SplitDurationTicks - holdTicks),
-                    0f,
-                    1f
-                );
+        float collapseP = ComputeSplitCollapseProgress(splitTimer, SplitDurationTicks, holdTicks);
         float collapseScale =
             1f
             - MathF.Pow(collapseP, NaughtDomainAttackTuning.FinaleSingularityCollapsePower)

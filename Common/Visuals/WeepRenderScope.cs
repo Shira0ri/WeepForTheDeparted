@@ -1,7 +1,9 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Content;
 using Terraria;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -10,6 +12,19 @@ internal static partial class WeepRenderScope
 {
     private static readonly VertexPositionColorTexture[] QuadScratch =
         new VertexPositionColorTexture[4];
+
+    public static bool TryGetLoaded<T>(Asset<T>? asset, [NotNullWhen(true)] out T? value)
+        where T : GraphicsResource
+    {
+        if (asset is { IsLoaded: true } && asset.Value is { IsDisposed: false } loaded)
+        {
+            value = loaded;
+            return true;
+        }
+
+        value = null;
+        return false;
+    }
 
     public static Matrix BuildWorldViewProjection(GraphicsDevice gd, float zRange = 4000f) =>
         Matrix.CreateTranslation(-Main.screenPosition.X, -Main.screenPosition.Y, 0f)

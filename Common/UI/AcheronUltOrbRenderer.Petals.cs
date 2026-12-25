@@ -10,6 +10,7 @@ internal static partial class AcheronUltOrbRenderer
 {
     private static void DrawAllPetalLayers(
         SpriteBatch sb,
+        ref bool batchOpen,
         Effect? shader,
         Vector2 center,
         float ringDrawDim,
@@ -19,8 +20,8 @@ internal static partial class AcheronUltOrbRenderer
         float time
     )
     {
-        DrawBasePetalsAndCrimsonRing(sb, center, ringDrawDim, stacks, recastLocked);
-        DrawPetalFlashPass(sb, shader, _petalMask?.Value, center, ringDrawDim);
+        DrawBasePetalsAndCrimsonRing(sb, ref batchOpen, center, ringDrawDim, stacks, recastLocked);
+        DrawPetalFlashPass(sb, ref batchOpen, shader, TryGetTex(_petalMask), center, ringDrawDim);
 
         float ringEnergyWeight = MathF.Max(_readyBlend, _ultBlend);
         if (ringEnergyWeight <= 0.01f)
@@ -28,9 +29,10 @@ internal static partial class AcheronUltOrbRenderer
 
         DrawReadyEnergyShader(
             sb,
+            ref batchOpen,
             shader,
-            _ringFullMask?.Value,
-            _coreNoise?.Value,
+            TryGetTex(_ringFullMask),
+            TryGetTex(_coreNoise),
             center,
             ringDrawDim,
             ringEnergyWeight,
@@ -39,7 +41,8 @@ internal static partial class AcheronUltOrbRenderer
         );
         DrawRingFullGlow(
             sb,
-            _ringFullGlow?.Value,
+            ref batchOpen,
+            TryGetTex(_ringFullGlow),
             center,
             ringDrawDim,
             ringEnergyWeight,
@@ -50,30 +53,31 @@ internal static partial class AcheronUltOrbRenderer
 
     private static void DrawBasePetalsAndCrimsonRing(
         SpriteBatch sb,
+        ref bool batchOpen,
         Vector2 center,
         float ringDrawDim,
         int stacks,
         bool recastLocked
     )
     {
-        sb.End();
-        sb.Begin(
+        SwitchUiBatch(
+            sb,
+            ref batchOpen,
             SpriteSortMode.Deferred,
             BlendState.AlphaBlend,
             SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            null,
-            Main.UIScaleMatrix
+            null
         );
 
         float nonUltWeight = 1f - _ultBlend;
-        Texture2D? petalEmpty = _petalEmpty?.Value;
-        Texture2D? petalFilled = _petalFilled?.Value;
+        Texture2D? petalEmpty = TryGetTex(_petalEmpty);
+        Texture2D? petalFilled = TryGetTex(_petalFilled);
         if (nonUltWeight > 0.01f && petalEmpty is not null && petalFilled is not null)
         {
-            float petalScale = ringDrawDim / MathF.Max(1f, petalFilled.Width);
-            Vector2 origin = petalFilled.Size() * 0.5f;
+            float emptyScale = ringDrawDim / MathF.Max(1f, petalEmpty.Width);
+            Vector2 emptyOrigin = petalEmpty.Size() * 0.5f;
+            float filledScale = ringDrawDim / MathF.Max(1f, petalFilled.Width);
+            Vector2 filledOrigin = petalFilled.Size() * 0.5f;
             Color filledTint =
                 recastLocked && stacks >= AcheronUltOrbTuning.PetalCount
                     ? AcheronUltOrbTuning.RecastLockedPetalTint * nonUltWeight
@@ -90,15 +94,15 @@ internal static partial class AcheronUltOrbRenderer
                     null,
                     filled ? filledTint : emptyTint,
                     rot,
-                    origin,
-                    petalScale,
+                    filled ? filledOrigin : emptyOrigin,
+                    filled ? filledScale : emptyScale,
                     SpriteEffects.None,
                     0f
                 );
             }
         }
 
-        if (_ultBlend > 0.01f && _ringFullBase?.Value is { } ringBase)
+        if (_ultBlend > 0.01f && TryGetTex(_ringFullBase) is { } ringBase)
         {
             float ringScale = ringDrawDim / MathF.Max(1f, ringBase.Width);
             sb.Draw(
@@ -117,22 +121,23 @@ internal static partial class AcheronUltOrbRenderer
 
     private static void DrawPetalFlashPass(
         SpriteBatch sb,
+        ref bool batchOpen,
         Effect? shader,
         Texture2D? petalMask,
         Vector2 center,
         float ringDrawDim
     )
     {
-        if (petalMask is null || !HasActivePetalFlash())
+        if (petalMask is not { IsDisposed: false } || !HasActivePetalFlash())
             return;
 
         float scale = ringDrawDim / MathF.Max(1f, petalMask.Width);
         Vector2 origin = petalMask.Size() * 0.5f;
 
-        if (shader is not null)
-            DrawPetalFlashShader(sb, shader, petalMask, center, origin, scale);
+        if (shader is { IsDisposed: false })
+            DrawPetalFlashShader(sb, ref batchOpen, shader, petalMask, center, origin, scale);
         else
-            DrawPetalFlashFallback(sb, petalMask, center, origin, scale);
+            DrawPetalFlashFallback(sb, ref batchOpen, petalMask, center, origin, scale);
     }
 
     private static bool HasActivePetalFlash()
@@ -148,6 +153,7 @@ internal static partial class AcheronUltOrbRenderer
 
     private static void DrawPetalFlashShader(
         SpriteBatch sb,
+        ref bool batchOpen,
         Effect shader,
         Texture2D petalMask,
         Vector2 center,
@@ -155,6 +161,7 @@ internal static partial class AcheronUltOrbRenderer
         float scale
     )
     {
+        using var techScope = new ChrysosEffectTechniqueScope(shader);
         if (shader.Techniques["PetalFlash"] is { } flashTech)
             shader.CurrentTechnique = flashTech;
 
@@ -168,15 +175,13 @@ internal static partial class AcheronUltOrbRenderer
                 continue;
 
             shader.Parameters["uProgress"]?.SetValue(1f - _slotFlashTimer[i]);
-            sb.End();
-            sb.Begin(
+            SwitchUiBatch(
+                sb,
+                ref batchOpen,
                 SpriteSortMode.Immediate,
                 BlendState.Additive,
                 SamplerState.LinearClamp,
-                DepthStencilState.None,
-                RasterizerState.CullNone,
-                shader,
-                Main.UIScaleMatrix
+                shader
             );
             float rot = i * (MathHelper.TwoPi / AcheronUltOrbTuning.PetalCount);
             sb.Draw(
@@ -195,21 +200,20 @@ internal static partial class AcheronUltOrbRenderer
 
     private static void DrawPetalFlashFallback(
         SpriteBatch sb,
+        ref bool batchOpen,
         Texture2D petalMask,
         Vector2 center,
         Vector2 origin,
         float scale
     )
     {
-        sb.End();
-        sb.Begin(
+        SwitchUiBatch(
+            sb,
+            ref batchOpen,
             SpriteSortMode.Immediate,
             BlendState.Additive,
             SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            null,
-            Main.UIScaleMatrix
+            null
         );
         for (int i = 0; i < AcheronUltOrbTuning.PetalCount; i++)
         {
@@ -233,6 +237,7 @@ internal static partial class AcheronUltOrbRenderer
 
     private static void DrawReadyEnergyShader(
         SpriteBatch sb,
+        ref bool batchOpen,
         Effect? shader,
         Texture2D? ringMask,
         Texture2D? coreNoise,
@@ -243,13 +248,19 @@ internal static partial class AcheronUltOrbRenderer
         float time
     )
     {
-        if (shader is null || ringMask is null || coreNoise is null)
+        if (
+            shader is not { IsDisposed: false }
+            || ringMask is not { IsDisposed: false }
+            || coreNoise is not { IsDisposed: false }
+        )
             return;
 
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd) || gd.IsDisposed)
+            return;
+
+        using var techScope = new ChrysosEffectTechniqueScope(shader);
         BindReadyEnergyParameters(shader, ringEnergyWeight, overflow, time);
 
-        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
-            return;
         Texture? prevTex1 = gd.Textures[1];
         SamplerState? prevSampler1 = gd.SamplerStates[1];
         try
@@ -257,15 +268,13 @@ internal static partial class AcheronUltOrbRenderer
             gd.Textures[1] = coreNoise;
             gd.SamplerStates[1] = SamplerState.LinearWrap;
 
-            sb.End();
-            sb.Begin(
+            SwitchUiBatch(
+                sb,
+                ref batchOpen,
                 SpriteSortMode.Immediate,
                 BlendState.Additive,
                 SamplerState.LinearClamp,
-                DepthStencilState.None,
-                RasterizerState.CullNone,
-                shader,
-                Main.UIScaleMatrix
+                shader
             );
 
             float maskScale = ringDrawDim / MathF.Max(1f, ringMask.Width);
@@ -283,9 +292,12 @@ internal static partial class AcheronUltOrbRenderer
         }
         finally
         {
-            gd.Textures[1] = prevTex1;
-            if (prevSampler1 is not null)
-                gd.SamplerStates[1] = prevSampler1;
+            if (!gd.IsDisposed)
+            {
+                gd.Textures[1] = prevTex1;
+                if (prevSampler1 is not null)
+                    gd.SamplerStates[1] = prevSampler1;
+            }
         }
     }
 
@@ -324,6 +336,7 @@ internal static partial class AcheronUltOrbRenderer
 
     private static void DrawRingFullGlow(
         SpriteBatch sb,
+        ref bool batchOpen,
         Texture2D? ringGlow,
         Vector2 center,
         float ringDrawDim,
@@ -332,7 +345,7 @@ internal static partial class AcheronUltOrbRenderer
         float time
     )
     {
-        if (ringGlow is null)
+        if (ringGlow is not { IsDisposed: false })
             return;
 
         float overflowBoost = 1f + (overflow * AcheronUltOrbTuning.OverflowGlowBoostPerStack);
@@ -362,15 +375,13 @@ internal static partial class AcheronUltOrbRenderer
         float glowAlpha = MathF.Min(maxGlowAlpha, ringEnergyWeight * breath * overflowBoost);
         float glowScale = ringDrawDim / MathF.Max(1f, ringGlow.Width);
 
-        sb.End();
-        sb.Begin(
+        SwitchUiBatch(
+            sb,
+            ref batchOpen,
             SpriteSortMode.Immediate,
             BlendState.Additive,
             SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            null,
-            Main.UIScaleMatrix
+            null
         );
         sb.Draw(
             ringGlow,

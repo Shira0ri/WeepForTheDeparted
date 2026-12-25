@@ -10,6 +10,18 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 public class NaughtSheathLayer : PlayerDrawLayer
 {
+    private const string SheathTexturePath =
+        "WeepForTheDeparted/Content/Items/Weapons/NaughtSheath";
+    private static Asset<Texture2D>? sheathAsset;
+
+    public override void Load()
+    {
+        if (!Main.dedServ)
+            sheathAsset = ModContent.Request<Texture2D>(SheathTexturePath);
+    }
+
+    public override void Unload() => sheathAsset = null;
+
     public override Position GetDefaultPosition() => new BeforeParent(PlayerDrawLayers.ArmOverItem);
 
     public override bool GetDefaultVisibility(PlayerDrawSet drawInfo) =>
@@ -17,15 +29,13 @@ public class NaughtSheathLayer : PlayerDrawLayer
 
     protected override void Draw(ref PlayerDrawSet drawInfo)
     {
-        Player player = drawInfo.drawPlayer;
-        Texture2D sheathTex = ModContent
-            .Request<Texture2D>(
-                "WeepForTheDeparted/Content/Items/Weapons/NaughtSheath",
-                AssetRequestMode.ImmediateLoad
-            )
-            .Value;
-        if (sheathTex == null)
+        if (
+            Main.dedServ
+            || sheathAsset is not { IsLoaded: true, Value: { IsDisposed: false } sheathTex }
+        )
             return;
+
+        Player player = drawInfo.drawPlayer;
 
         // In NaughtSheath.png (180x180):
         // Tsuba / guard center is at (45f, 138f)
@@ -36,8 +46,9 @@ public class NaughtSheathLayer : PlayerDrawLayer
         int facing = player.direction < 0 ? -1 : 1;
         int grav = player.gravDir < 0f ? -1 : 1;
 
-        // Position anchored at the player's hip / beltline (matching clone)
-        var hipOffset = new Vector2(facing > 0 ? 8f : 12f, 25f * grav);
+        // Position anchored at the player's hip / beltline (matching clone, mirrored within hitbox when gravity-flipped)
+        float hipY = grav > 0 ? 25f : player.height - 25f;
+        var hipOffset = new Vector2(facing > 0 ? 8f : 12f, hipY);
         Vector2 drawPos =
             drawInfo.Position
             - Main.screenPosition

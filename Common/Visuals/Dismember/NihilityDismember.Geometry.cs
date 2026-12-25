@@ -88,7 +88,14 @@ public partial class NihilityDismember
         float seamIntensity = 1f
     )
     {
-        if (actor.SnapshotWidth <= 0 || actor.Planes.Count >= MaxPlanesPerActor)
+        if (
+            actor.SnapshotWidth <= 0
+            || actor.Planes.Count >= MaxPlanesPerActor
+            || !float.IsFinite(cutWorld.X)
+            || !float.IsFinite(cutWorld.Y)
+            || !float.IsFinite(angle)
+            || !float.IsFinite(seamIntensity)
+        )
             return;
 
         Vector2 local = cutWorld - actor.WorldPivot;
@@ -204,7 +211,11 @@ public partial class NihilityDismember
                 dst.Add(p0);
 
             if ((d0 >= 0f) != (d1 >= 0f))
-                dst.Add(Vector2.Lerp(p0, p1, d0 / (d0 - d1)));
+            {
+                float denom = d0 - d1;
+                if (MathF.Abs(denom) > 1e-6f)
+                    dst.Add(Vector2.Lerp(p0, p1, Math.Clamp(d0 / denom, 0f, 1f)));
+            }
         }
     }
 

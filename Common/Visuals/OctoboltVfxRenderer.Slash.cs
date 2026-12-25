@@ -21,12 +21,25 @@ internal static partial class OctoboltVfxRenderer
         )
         {
             Effect? fx = ShaderLoader.OctoboltSlashShader;
-            Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
-            if (!IsValid || device == null || fx == null || noise == null || opacity <= 0.01f)
+            if (
+                !IsValid
+                || ended
+                || device is not { IsDisposed: false }
+                || fx is not { IsDisposed: false }
+                || !WeepRenderScope.TryGetLoaded(
+                    ChrysosShaderLoader.RiftNoise,
+                    out Texture2D? noise
+                )
+                || opacity <= 0.01f
+            )
                 return;
 
+            if (fx.Techniques["StarGlintTech"] is not { } tech)
+                return;
+
+            using var techScope = new ChrysosEffectTechniqueScope(fx);
+            fx.CurrentTechnique = tech;
             SetSlashCommon(fx, noise, progress, 1f, opacity, seed, angle, 0f, 0f, 1f, 1f);
-            fx.CurrentTechnique = fx.Techniques["StarGlintTech"];
             DrawCenteredQuad(device, fx, worldCenter, halfSize);
         }
 
@@ -41,24 +54,31 @@ internal static partial class OctoboltVfxRenderer
         )
         {
             Effect? fx = ShaderLoader.OctoboltSlashShader;
-            Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
             Vector2 span = worldEnd - worldStart;
             float lenSq = span.LengthSquared();
             if (
                 !IsValid
-                || device == null
-                || fx == null
-                || noise == null
+                || ended
+                || device is not { IsDisposed: false }
+                || fx is not { IsDisposed: false }
+                || !WeepRenderScope.TryGetLoaded(
+                    ChrysosShaderLoader.RiftNoise,
+                    out Texture2D? noise
+                )
                 || opacity <= 0.01f
                 || lenSq < 16f
             )
                 return;
 
+            if (fx.Techniques["RazorBeamTech"] is not { } tech)
+                return;
+
             Vector2 dir = span / MathF.Sqrt(lenSq);
             Vector2 perp = new Vector2(-dir.Y, dir.X) * halfWidth;
 
+            using var techScope = new ChrysosEffectTechniqueScope(fx);
+            fx.CurrentTechnique = tech;
             SetSlashCommon(fx, noise, progress, flash, opacity, seed, 0f, 0f, 0f, 1f, 1f);
-            fx.CurrentTechnique = fx.Techniques["RazorBeamTech"];
 
             quadScratch[0] = new VertexPositionColorTexture(
                 new Vector3(worldStart - perp, 0f),
@@ -98,17 +118,25 @@ internal static partial class OctoboltVfxRenderer
         )
         {
             Effect? fx = ShaderLoader.OctoboltSlashShader;
-            Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
             if (
                 !IsValid
-                || device == null
-                || fx == null
-                || noise == null
+                || ended
+                || device is not { IsDisposed: false }
+                || fx is not { IsDisposed: false }
+                || !WeepRenderScope.TryGetLoaded(
+                    ChrysosShaderLoader.RiftNoise,
+                    out Texture2D? noise
+                )
                 || opacity <= 0.01f
                 || radius <= 2f
             )
                 return;
 
+            if (fx.Techniques["CrescentArcTech"] is not { } tech)
+                return;
+
+            using var techScope = new ChrysosEffectTechniqueScope(fx);
+            fx.CurrentTechnique = tech;
             SetSlashCommon(
                 fx,
                 noise,
@@ -122,7 +150,6 @@ internal static partial class OctoboltVfxRenderer
                 flip,
                 ellipseY
             );
-            fx.CurrentTechnique = fx.Techniques["CrescentArcTech"];
             DrawCenteredQuad(device, fx, worldCenter, radius);
         }
 
@@ -136,15 +163,19 @@ internal static partial class OctoboltVfxRenderer
             float seed
         )
         {
-            Effect? fx = ChrysosShaderLoader.SlashShader?.Value;
-            Texture2D? brushTex = ChrysosShaderLoader.SlashBrush01?.Value;
-            Texture2D? noiseTex = ChrysosShaderLoader.RiftNoise?.Value;
             if (
                 !IsValid
-                || device == null
-                || fx == null
-                || brushTex == null
-                || noiseTex == null
+                || ended
+                || device is not { IsDisposed: false }
+                || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashShader, out Effect? fx)
+                || !WeepRenderScope.TryGetLoaded(
+                    ChrysosShaderLoader.SlashBrush01,
+                    out Texture2D? brushTex
+                )
+                || !WeepRenderScope.TryGetLoaded(
+                    ChrysosShaderLoader.RiftNoise,
+                    out Texture2D? noiseTex
+                )
                 || snapFade <= 0.01f
                 || halfLength <= 2f
             )

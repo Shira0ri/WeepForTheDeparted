@@ -67,11 +67,8 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     p /= max(uOpen, 0.01);
 
     float r = length(p);
-    if (r > 1.15)
-        return float4(0, 0, 0, 0);
-
     float2 dir = p / max(r, 1e-4);
-    float theta = atan2(p.y, p.x);
+    float theta = atan2(p.y, (abs(p.x) + abs(p.y) < 1e-5) ? 1e-5 : p.x);
 
     // Polar swirl UV distortion for jagged rift rim & plasma halo
     float swirlAngle = (1.0 - saturate(r)) * 3.4 + uTime * 1.55 + uSeed;
@@ -83,6 +80,9 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     float2 noiseUV2 = float2(-swirlDir.y, swirlDir.x) * 0.34 + 0.5 + float2(r * 0.30 - uTime * 0.16, uSeed * 0.71);
     float n1 = tex2D(noiseSamp, noiseUV1).r;
     float n2 = tex2D(noiseSamp, noiseUV2).r;
+
+    if (r > 1.15)
+        return float4(0, 0, 0, 0);
 
     // Jagged dimensional tear boundary
     float harmonic = 0.035 * cos(5.0 * theta + uTime * 1.8 + uSeed * 6.28)
@@ -118,7 +118,7 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
         float3 q = rp / float3(1.0, 0.24, 1.0);
         float torus = length(float2(length(q.xz) - 1.95, q.y)) - 0.68;
         float dens = saturate(-torus * 1.9) * (1.0 - captured);
-        float fil = 0.60 + 0.40 * sin(atan2(q.x, q.z) * 5.0 + length(q.xz) * 4.2 - uTime * 2.6 + uSeed);
+        float fil = 0.60 + 0.40 * sin(atan2(q.x, (abs(q.x) + abs(q.z) < 1e-5) ? 1e-5 : q.z) * 5.0 + length(q.xz) * 4.2 - uTime * 2.6 + uSeed);
         rayEmission += lerp(colVoidViolet, colCrimson, saturate(fil * 0.7)) * (dens * fil * 0.13);
     }
 

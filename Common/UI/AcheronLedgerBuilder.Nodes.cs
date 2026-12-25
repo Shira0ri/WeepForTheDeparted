@@ -97,7 +97,7 @@ internal static partial class AcheronLedgerBuilder
             b.DashMinDistPx / 16f,
             b.DashMaxDistPx / 16f,
             b.DashMaxCharges,
-            "0.25",
+            AcheronCharmsCatalog.FormatSeconds(b.DashRecastCooldownTicks),
             recastWin,
             cdSec,
             d1,
@@ -292,7 +292,7 @@ internal static partial class AcheronLedgerBuilder
                 Badge = "EX",
                 Crest = "EX",
                 Title = Language.GetTextValue(LedgerPrefix + "Eidolons.EX.Title"),
-                UnlockBossName = "Moon Lord",
+                UnlockBossName = NihilityProgression.GetEidolonUnlockHint(6),
                 IsUnlocked = static () => NihilityProgression.IsEidolonUnlocked(6),
                 GetDescription = static _ =>
                 {

@@ -147,8 +147,14 @@ public partial class MirageWeftThread
         if (Owner == null)
             return;
 
-        Texture2D? glowTex = TextureAssets.Extra[ExtrasID.ThePerfectGlow]?.Value;
-        Texture2D? flareTex = TextureAssets.Extra[ExtrasID.SharpTears]?.Value;
+        _ = WeepRenderScope.TryGetLoaded(
+            TextureAssets.Extra[ExtrasID.ThePerfectGlow],
+            out Texture2D? glowTex
+        );
+        _ = WeepRenderScope.TryGetLoaded(
+            TextureAssets.Extra[ExtrasID.SharpTears],
+            out Texture2D? flareTex
+        );
         if (glowTex == null && flareTex == null)
             return;
 

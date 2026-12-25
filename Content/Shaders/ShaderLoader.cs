@@ -20,7 +20,6 @@ public sealed class ShaderLoader : ModSystem
         Dismember,
         FlowerBloom,
         RainbladePetal,
-        SheathFlash,
         CrimsonKnot,
         BloodLotus,
         BloodBlossomNeedle,
@@ -86,8 +85,11 @@ public sealed class ShaderLoader : ModSystem
         return slots[index];
     }
 
-    private static Effect? Get(Slot slot, string relativePath) =>
-        GetAsset(slot, relativePath)?.Value;
+    private static Effect? Get(Slot slot, string relativePath)
+    {
+        Asset<Effect>? asset = GetAsset(slot, relativePath);
+        return asset is { IsLoaded: true, Value: { IsDisposed: false } fx } ? fx : null;
+    }
 
     public override void Unload()
     {
@@ -155,7 +157,6 @@ public sealed class ShaderLoader : ModSystem
         petalGlowPass?.SetValue(glowPass ? 1f : 0f);
     }
 
-    public static Effect? SheathFlashShader => Get(Slot.SheathFlash, "Content/Shaders/SheathFlash");
     public static Effect? CrimsonKnotShader => Get(Slot.CrimsonKnot, "Content/Shaders/CrimsonKnot");
 
     internal static void ConfigureCrimsonKnotShader(

@@ -37,7 +37,7 @@ public partial class SlashedDreamUltimate
 
     private void SpawnRainblade3Ribbon(UltCoord3D crashLowPos)
     {
-        if (!realRibbonSpawned)
+        if (!Main.dedServ && !realRibbonSpawned)
         {
             realRibbonSpawned = true;
             ActiveRibbons.Add(

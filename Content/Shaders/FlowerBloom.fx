@@ -13,7 +13,6 @@ float4 PS_FlowerBloom(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : 
 
     float2 delta = uv - 0.5;
     float dist = length(delta);
-    float angle = atan2(delta.y, delta.x);
 
     // Organic unraveling / blooming threshold
     float unfoldThreshold = uProgress * 1.35;
@@ -26,9 +25,9 @@ float4 PS_FlowerBloom(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : 
     float diff = (unfoldThreshold + 0.05) - burnDist;
     float hotRim = smoothstep(0.0, 0.06, diff) * (1.0 - smoothstep(0.06, 0.16, diff));
 
-    // Petal color grading
-    float3 baseCrimson = float3(0.98, 0.08, 0.18);
-    float3 darkVelvet = float3(0.40, 0.02, 0.06);
+    // Petal color grading (driven by uBloomColor with white-hot core preserved)
+    float3 baseCrimson = uBloomColor;
+    float3 darkVelvet = uBloomColor * float3(0.41, 0.25, 0.33);
     float3 whiteHot = float3(1.8, 1.4, 1.2);
 
     // Color from core to tips

@@ -57,7 +57,7 @@ public partial class NaughtCycleSlash
 
     public override bool PreDraw(ref Color lightColor)
     {
-        if (!IsSlashVfxVisible)
+        if (Main.dedServ || !IsSlashVfxVisible)
             return false;
 
         GetSegmentWorldPoints(out Vector2 wStart, out _, out Vector2 wEnd);

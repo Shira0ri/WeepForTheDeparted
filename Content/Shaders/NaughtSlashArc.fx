@@ -102,13 +102,13 @@ float4 PS_Arc(PSInput input) : COLOR0
     // Mirrored polar arc coordinates (branch cut sits outside uArcSpan)
     float2 p   = float2(p0.x, p0.y * uFlip);
     float r    = length(p);
-    float phi  = atan2(p.y, p.x);
+    float phi  = atan2(p.y, (abs(p.x) + abs(p.y) < 1e-5) ? 1e-5 : p.x);
     float uRaw = phi / max(uArcSpan, 1e-3) + 0.5;
     float u    = saturate(uRaw);
 
     // Asymmetric crescent thickness envelope peaking toward finishing tip
     float bell     = sin(pow(max(u, 1e-4), 1.80) * PI);
-    float bandRaw  = uBandThick * pow(max(bell, 0.0), 0.72);
+    float bandRaw  = uBandThick * pow(max(bell, 1e-4), 0.72);
     float bandGate = step(0.004, bandRaw);
     float bandW    = max(bandRaw, 1e-4);
 

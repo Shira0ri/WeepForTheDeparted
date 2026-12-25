@@ -25,8 +25,16 @@ internal static partial class OctoboltVfxRenderer
         );
     }
 
-    private static Texture2D? GetRiftNoiseTexture() =>
-        ChrysosShaderLoader.NoiseSoft01?.Value ?? ChrysosShaderLoader.RiftNoise?.Value;
+    private static Texture2D? GetRiftNoiseTexture()
+    {
+        if (
+            ChrysosShaderLoader.NoiseSoft01 is { IsLoaded: true, Value: { IsDisposed: false } soft }
+        )
+            return soft;
+        if (ChrysosShaderLoader.RiftNoise is { IsLoaded: true, Value: { IsDisposed: false } rift })
+            return rift;
+        return null;
+    }
 
     internal partial struct PassScope
     {
@@ -41,9 +49,21 @@ internal static partial class OctoboltVfxRenderer
         {
             Effect? fx = ShaderLoader.OctoboltRiftShader;
             Texture2D? noise = GetRiftNoiseTexture();
-            if (!IsValid || device == null || fx == null || noise == null || opacity <= 0.01f)
+            if (
+                !IsValid
+                || ended
+                || device is not { IsDisposed: false }
+                || fx is not { IsDisposed: false }
+                || noise == null
+                || opacity <= 0.01f
+            )
                 return;
 
+            if (fx.Techniques["ImpactShatterTech"] is not { } tech)
+                return;
+
+            using var techScope = new ChrysosEffectTechniqueScope(fx);
+            fx.CurrentTechnique = tech;
             device.BlendState = BlendState.AlphaBlend;
             device.Textures[0] = noise;
             device.SamplerStates[0] = SamplerState.LinearWrap;
@@ -58,7 +78,6 @@ internal static partial class OctoboltVfxRenderer
                 Vector4.Zero,
                 Vector2.Zero
             );
-            fx.CurrentTechnique = fx.Techniques["ImpactShatterTech"];
             DrawCenteredQuad(device, fx, worldCenter, halfSize);
         }
 
@@ -74,14 +93,25 @@ internal static partial class OctoboltVfxRenderer
         {
             Effect? fx = ShaderLoader.OctoboltRiftShader;
             Texture2D? noise = GetRiftNoiseTexture();
-            if (!IsValid || device == null || fx == null || noise == null || opacity <= 0.01f)
+            if (
+                !IsValid
+                || ended
+                || device is not { IsDisposed: false }
+                || fx is not { IsDisposed: false }
+                || noise == null
+                || opacity <= 0.01f
+            )
                 return;
 
+            if (fx.Techniques["MiniDomainPortalTech"] is not { } tech)
+                return;
+
+            using var techScope = new ChrysosEffectTechniqueScope(fx);
+            fx.CurrentTechnique = tech;
             device.BlendState = opacity >= 0.99f ? BlendState.Opaque : BlendState.AlphaBlend;
             device.Textures[0] = noise;
             device.SamplerStates[0] = SamplerState.LinearWrap;
             SetRiftCommon(fx, noise, ViewProjection, 0f, opacity, seed, tilt, phase, parallax);
-            fx.CurrentTechnique = fx.Techniques["MiniDomainPortalTech"];
             DrawCenteredQuad(device, fx, worldCenter, halfSize);
         }
 
@@ -100,23 +130,27 @@ internal static partial class OctoboltVfxRenderer
             Texture2D? noise = GetRiftNoiseTexture();
             if (
                 !IsValid
-                || device == null
-                || fx == null
+                || ended
+                || device is not { IsDisposed: false }
+                || fx is not { IsDisposed: false }
                 || noise == null
                 || opacity <= 0.01f
                 || triangleCount <= 0
             )
                 return;
 
+            string techName = shardPass < 0.5f ? "PortalShardSkyTech" : "PortalShardCrystalTech";
+            if (fx.Techniques[techName] is not { } tech)
+                return;
+
+            using var techScope = new ChrysosEffectTechniqueScope(fx);
+            fx.CurrentTechnique = tech;
             bool useOpaque =
                 shardPass < 0.5f && opacity >= 0.99f && phase.W <= 0.01f && phase.Y < 0.45f;
             device.BlendState = useOpaque ? BlendState.Opaque : BlendState.AlphaBlend;
             device.Textures[0] = noise;
             device.SamplerStates[0] = SamplerState.LinearWrap;
             SetRiftCommon(fx, noise, ViewProjection, 0f, opacity, seed, tilt, phase, parallax);
-            fx.CurrentTechnique = fx.Techniques[
-                shardPass < 0.5f ? "PortalShardSkyTech" : "PortalShardCrystalTech"
-            ];
             foreach (EffectPass pass in fx.CurrentTechnique.Passes)
             {
                 pass.Apply();
@@ -135,14 +169,25 @@ internal static partial class OctoboltVfxRenderer
         {
             Effect? fx = ShaderLoader.OctoboltRiftShader;
             Texture2D? noise = GetRiftNoiseTexture();
-            if (!IsValid || device == null || fx == null || noise == null || opacity <= 0.01f)
+            if (
+                !IsValid
+                || ended
+                || device is not { IsDisposed: false }
+                || fx is not { IsDisposed: false }
+                || noise == null
+                || opacity <= 0.01f
+            )
                 return;
 
+            if (fx.Techniques["CrossRiftOverlayTech"] is not { } tech)
+                return;
+
+            using var techScope = new ChrysosEffectTechniqueScope(fx);
+            fx.CurrentTechnique = tech;
             device.BlendState = BlendState.AlphaBlend;
             device.Textures[0] = noise;
             device.SamplerStates[0] = SamplerState.LinearWrap;
             SetRiftCommon(fx, noise, ViewProjection, 0f, opacity, seed, tilt, phase, Vector2.Zero);
-            fx.CurrentTechnique = fx.Techniques["CrossRiftOverlayTech"];
             DrawCenteredQuad(device, fx, worldCenter, halfSize);
         }
 
@@ -159,9 +204,21 @@ internal static partial class OctoboltVfxRenderer
         {
             Effect? fx = ShaderLoader.OctoboltSlashShader;
             Texture2D? noise = GetRiftNoiseTexture();
-            if (!IsValid || device == null || fx == null || noise == null || halfSize <= 2f)
+            if (
+                !IsValid
+                || ended
+                || device is not { IsDisposed: false }
+                || fx is not { IsDisposed: false }
+                || noise == null
+                || halfSize <= 2f
+            )
                 return;
 
+            if (fx.Techniques["DomainSingularityTech"] is not { } tech)
+                return;
+
+            using var techScope = new ChrysosEffectTechniqueScope(fx);
+            fx.CurrentTechnique = tech;
             device.BlendState = BlendState.AlphaBlend;
             SetSlashCommon(
                 fx,
@@ -176,7 +233,6 @@ internal static partial class OctoboltVfxRenderer
                 1f,
                 1f
             );
-            fx.CurrentTechnique = fx.Techniques["DomainSingularityTech"];
             DrawCenteredQuad(device, fx, worldCenter, halfSize);
         }
 
@@ -184,9 +240,21 @@ internal static partial class OctoboltVfxRenderer
         {
             Effect? fx = ShaderLoader.OctoboltRiftShader;
             Texture2D? noise = GetRiftNoiseTexture();
-            if (!IsValid || device == null || fx == null || noise == null || opacity <= 0.01f)
+            if (
+                !IsValid
+                || ended
+                || device is not { IsDisposed: false }
+                || fx is not { IsDisposed: false }
+                || noise == null
+                || opacity <= 0.01f
+            )
                 return;
 
+            if (fx.Techniques["VignetteTech"] is not { } tech)
+                return;
+
+            using var techScope = new ChrysosEffectTechniqueScope(fx);
+            fx.CurrentTechnique = tech;
             device.BlendState = BlendState.AlphaBlend;
             device.Textures[0] = noise;
             device.SamplerStates[0] = SamplerState.LinearWrap;
@@ -201,7 +269,6 @@ internal static partial class OctoboltVfxRenderer
                 Vector4.Zero,
                 Vector2.Zero
             );
-            fx.CurrentTechnique = fx.Techniques["VignetteTech"];
 
             quadScratch[0] = new VertexPositionColorTexture(
                 new Vector3(-1f, 1f, 0f),

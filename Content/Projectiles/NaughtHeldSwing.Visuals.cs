@@ -123,7 +123,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         float sweepDir = ResolveSweepDirection(Owner, in active.Def, active.Aim, active.Facing);
         bladeFlipVertically = sweepDir < 0f;
 
-        Texture2D bladeTex = FetchBladeTexture();
+        Texture2D? bladeTex = FetchBladeTexture();
         float spriteLen = bladeTex != null ? MeasureSpriteBladeSpan(bladeTex) : 176f;
         bladeScale = active.ReachPx / spriteLen;
 

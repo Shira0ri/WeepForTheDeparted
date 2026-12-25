@@ -15,16 +15,14 @@ public sealed partial class NihilityAfterimageRenderer : ModSystem
     private enum GhostPassMode : byte
     {
         None = 0,
-        FlatTint = 1,
-        UltProjected = 2,
-        OctoboltClone = 3,
+        UltProjected = 1,
+        OctoboltClone = 2,
     }
 
     [StructLayout(LayoutKind.Auto)]
     private struct GhostPassState
     {
         public GhostPassMode Mode;
-        public Color FlatTint;
         public Vector2 TargetScreen;
         public Vector2 OffsetScreen;
         public float ScaleX;
@@ -41,23 +39,58 @@ public sealed partial class NihilityAfterimageRenderer : ModSystem
 
     private static Player? mannequin;
     private static GhostPassState activePass;
+    private static int lastSyncOwner = -1;
+    private static uint lastSyncTick;
 
     public override void OnModUnload()
     {
         mannequin = null;
         activePass = default;
+        lastSyncOwner = -1;
+        lastSyncTick = 0;
     }
 
     public override void OnWorldUnload() => OnModUnload();
 
-    private static void CloneItemSlots(Item[] src, Item[] dst)
+    private static bool SyncItemSlots(Item[] src, Item[] dst)
     {
         if (src == null || dst == null)
-            return;
+            return false;
 
+        bool changed = false;
         int count = src.Length < dst.Length ? src.Length : dst.Length;
         for (int i = 0; i < count; i++)
-            dst[i] = src[i]?.Clone() ?? new Item();
+        {
+            Item? s = src[i];
+            Item? d = dst[i];
+            if (s is null || s.IsAir)
+            {
+                if (d is null)
+                {
+                    dst[i] = new Item();
+                }
+                else if (!d.IsAir)
+                {
+                    d.TurnToAir();
+                    changed = true;
+                }
+                continue;
+            }
+
+            if (
+                d is null
+                || d.IsAir
+                || d.type != s.type
+                || d.netID != s.netID
+                || d.dye != s.dye
+                || d.prefix != s.prefix
+            )
+            {
+                dst[i] = s.Clone();
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     public static void SyncAppearance(Player owner)
@@ -65,14 +98,29 @@ public sealed partial class NihilityAfterimageRenderer : ModSystem
         if (owner == null || Main.dedServ)
             return;
 
+        bool freshMannequin = mannequin is null;
         mannequin ??= new Player();
         mannequin.isDisplayDollOrInanimate = true;
-        mannequin.CopyVisuals(owner);
 
-        CloneItemSlots(owner.armor, mannequin.armor);
-        CloneItemSlots(owner.dye, mannequin.dye);
-        CloneItemSlots(owner.miscEquips, mannequin.miscEquips);
-        CloneItemSlots(owner.miscDyes, mannequin.miscDyes);
+        bool c0 = SyncItemSlots(owner.armor, mannequin.armor);
+        bool c1 = SyncItemSlots(owner.dye, mannequin.dye);
+        bool c2 = SyncItemSlots(owner.miscEquips, mannequin.miscEquips);
+        bool c3 = SyncItemSlots(owner.miscDyes, mannequin.miscDyes);
+        bool slotsChanged = c0 || c1 || c2 || c3;
+
+        if (
+            !freshMannequin
+            && !slotsChanged
+            && !Main.gamePaused
+            && lastSyncOwner == owner.whoAmI
+            && lastSyncTick == Main.GameUpdateCount
+        )
+            return;
+
+        lastSyncOwner = owner.whoAmI;
+        lastSyncTick = Main.GameUpdateCount;
+
+        mannequin.CopyVisuals(owner);
 
         mannequin.head = owner.head;
         mannequin.body = owner.body;
@@ -118,46 +166,6 @@ public sealed partial class NihilityAfterimageRenderer : ModSystem
         mannequin.itemTime = 0;
         mannequin.compositeFrontArm = default;
         mannequin.compositeBackArm = default;
-    }
-
-    public static void RenderClone(
-        Vector2 position,
-        Color tint,
-        int direction,
-        Rectangle bodyFrame,
-        Rectangle legFrame,
-        float fullRotation = 0f,
-        Vector2 fullRotationOrigin = default,
-        float gravDir = 1f
-    )
-    {
-        if (mannequin == null || Main.dedServ)
-            return;
-
-        ConfigurePose(
-            position,
-            direction,
-            gravDir,
-            bodyFrame,
-            legFrame,
-            fullRotation,
-            fullRotationOrigin
-        );
-        activePass = new GhostPassState { Mode = GhostPassMode.FlatTint, FlatTint = tint };
-        try
-        {
-            Main.PlayerRenderer.DrawPlayer(
-                Main.Camera,
-                mannequin,
-                mannequin.position,
-                mannequin.fullRotation,
-                mannequin.fullRotationOrigin
-            );
-        }
-        finally
-        {
-            activePass = default;
-        }
     }
 
     internal static void RenderUltGhost(
@@ -272,24 +280,6 @@ public sealed partial class NihilityAfterimageRenderer : ModSystem
         if (activePass.Mode == GhostPassMode.OctoboltClone)
         {
             ApplyOctoboltDrawSet(ref drawInfo);
-            return;
-        }
-
-        if (activePass.Mode != GhostPassMode.FlatTint)
-            return;
-
-        Color tint = activePass.FlatTint;
-        float alpha = tint.A / 255f;
-        for (int i = 0; i < drawInfo.DrawDataCache.Count; i++)
-        {
-            DrawData entry = drawInfo.DrawDataCache[i];
-            Color c = entry.color;
-            byte r = (byte)MathHelper.Clamp(c.R * 0.70f + tint.R * 0.30f, 0, 255);
-            byte g = (byte)MathHelper.Clamp(c.G * 0.65f + tint.G * 0.35f, 0, 255);
-            byte b = (byte)MathHelper.Clamp(c.B * 0.80f + tint.B * 0.20f, 0, 255);
-            byte a = (byte)MathHelper.Clamp(c.A * alpha, 0, 255);
-            entry.color = new Color(r, g, b, a) * alpha;
-            drawInfo.DrawDataCache[i] = entry;
         }
     }
 }

@@ -143,19 +143,19 @@ float4 ScorchPS(PSInput input) : COLOR0
     // Flatten into an impact ellipse
     p.y *= 2.3;
     float r = length(p);
+    float noise = tex2D(noiseSamp, input.TexCoords * 1.8 + float2(uSeed, uTime * 0.25)).r;
     if (r > 1.0)
         return float4(0, 0, 0, 0);
 
-    float noise = tex2D(noiseSamp, input.TexCoords * 1.8 + float2(uSeed, uTime * 0.25)).r;
     float ring = saturate(1.0 - r * (0.88 + 0.22 * noise));
 
     float flash = 1.0 - smoothstep(0.0, 0.22, uAge);
     float decay = smoothstep(0.32, 1.0, uAge);
 
     float3 col = lerp(uColCrimson, uColViolet, saturate(r * 0.9 + decay * 0.5));
-    col = lerp(col, uColHot, saturate(pow(ring, 4.5) * (1.0 - decay) + flash * 0.65));
+    col = lerp(col, uColHot, saturate(pow(max(ring, 1e-4), 4.5) * (1.0 - decay) + flash * 0.65));
 
-    float alpha = pow(ring, 2.0) * uOpacity * (1.0 - decay * 0.88) * input.Color.a;
+    float alpha = pow(max(ring, 1e-4), 2.0) * uOpacity * (1.0 - decay * 0.88) * input.Color.a;
     return float4(col * alpha, alpha);
 }
 

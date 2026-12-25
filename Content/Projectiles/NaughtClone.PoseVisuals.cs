@@ -11,6 +11,18 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class NaughtClone
 {
+    private const string SheathTexturePath =
+        "WeepForTheDeparted/Content/Items/Weapons/NaughtSheath";
+    private static Asset<Texture2D>? sheathAsset;
+
+    public override void Load()
+    {
+        if (!Main.dedServ)
+            sheathAsset = ModContent.Request<Texture2D>(SheathTexturePath);
+    }
+
+    public override void Unload() => sheathAsset = null;
+
     private void DrawCloneSilhouette(float visibility)
     {
         if (Owner == null)
@@ -175,13 +187,10 @@ public partial class NaughtClone
 
     private void DrawSheathAtHip(float opacity)
     {
-        Texture2D sheathTex = ModContent
-            .Request<Texture2D>(
-                "WeepForTheDeparted/Content/Items/Weapons/NaughtSheath",
-                AssetRequestMode.ImmediateLoad
-            )
-            .Value;
-        if (sheathTex == null)
+        if (
+            Main.dedServ
+            || sheathAsset is not { IsLoaded: true, Value: { IsDisposed: false } sheathTex }
+        )
             return;
 
         // In NaughtSheath.png (180x180):
@@ -190,25 +199,33 @@ public partial class NaughtClone
         // Pommel is at (7f, 164f)
         var origin = new Vector2(45f, 138f);
 
-        // Position anchored at the clone's hip/beltline
+        int facing = snapshotDirection < 0 ? -1 : 1;
+        int grav = snapshotGravDir < 0f ? -1 : 1;
+        int bodyH = Owner is { active: true } ? Owner.height : 42;
+        float hipY = grav > 0 ? 26f : bodyH - 26f;
+
+        // Position anchored at the clone's hip/beltline (mirrored vertically when gravity-flipped)
         Vector2 drawPos = Projectile.position + snapshotDrawOffset;
-        Vector2 hipPos =
-            drawPos + new Vector2(snapshotDirection > 0 ? 12f : 20f, 26f) - Main.screenPosition;
+        Vector2 hipPos = drawPos + new Vector2(facing > 0 ? 12f : 20f, hipY) - Main.screenPosition;
 
         // When facing right: 191.5 degrees rotates the scabbard to point down-backwards (+150 deg)
         // and the hilt forward towards the hand (-30 deg).
-        // When facing left: flip horizontally and negate rotation for exact symmetry.
-        float rotation = MathHelper.ToRadians(191.5f);
+        // Mirror horizontally/vertically for facing and gravity.
+        float rotation = MathHelper.ToRadians(191.5f) * facing * grav;
         SpriteEffects effects = SpriteEffects.None;
 
-        if (snapshotDirection < 0)
+        if (facing < 0)
         {
-            effects = SpriteEffects.FlipHorizontally;
+            effects |= SpriteEffects.FlipHorizontally;
             origin.X = sheathTex.Width - origin.X;
-            rotation = -rotation;
+        }
+        if (grav < 0)
+        {
+            effects |= SpriteEffects.FlipVertically;
+            origin.Y = sheathTex.Height - origin.Y;
         }
 
-        Color sheathGhostColor = new Color(150, 105, 240, (byte)(255 * opacity)) * 0.85f;
+        Color sheathGhostColor = new Color(150, 105, 240) * (opacity * 0.85f);
         Main.EntitySpriteDraw(
             sheathTex,
             hipPos,

@@ -92,7 +92,7 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     float beamBrush = tex2D(brushSamp, float2(u * 1.8 - uTime * 0.6 + uSeed * 0.3, uv.y)).r;
 
     // Sharp diamond taper along u (pointed at both ends, widest in middle)
-    float endTaper0 = pow(saturate(sin(u * PI)), 0.42);
+    float endTaper0 = pow(max(saturate(sin(u * PI)), 1e-4), 0.42);
     float reveal0 = smoothstep(u - 0.08, u + 0.02, sweep0);
     float bodyWidth0 = (0.85 - erode0 * 0.55 - (1.0 - beamNoise) * 0.22) * endTaper0;
     float outerMask0 = smoothstep(bodyWidth0, bodyWidth0 - 0.28, absCy) * reveal0;
@@ -112,7 +112,7 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     float2 warpUV1 = float2(u * 1.6 - uTime * 0.9 + uSeed, cy * 0.35 + uSeed * 1.3);
     float warpN1 = tex2D(noiseSamp, warpUV1).r - 0.5;
     float flowN1 = tex2D(noiseSamp, float2(u * 3.0 - uTime * 2.1 + uSeed * 0.5, cy * 0.5 + warpN1 * 0.35)).r;
-    float taper1 = pow(saturate(u), 0.55) * pow(saturate((1.0 - u) / 0.22 + 0.05), 0.45);
+    float taper1 = pow(max(saturate(u), 1e-4), 0.55) * pow(max(saturate((1.0 - u) / 0.22 + 0.05), 1e-4), 0.45);
     float tear1 = 0.28 * (1.0 - u) * flowN1;
     float edge1 = smoothstep(0.92 * taper1 - tear1, 0.48 * taper1, absCy);
     float core1 = exp(-((absCy / max(0.05, 0.22 * taper1)) * (absCy / max(0.05, 0.22 * taper1))));
@@ -128,7 +128,7 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     // ------------------------------------------------------------------------
     float2 p2 = (uv - 0.5) * 2.0;
     float r2 = length(p2);
-    float ang2 = atan2(p2.y, p2.x);
+    float ang2 = atan2(p2.y, (abs(p2.x) + abs(p2.y) < 1e-5) ? 1e-5 : p2.x);
     float polarU2 = ang2 / TWO_PI + 0.5;
     float polarNoise2 = tex2D(noiseSamp, float2(polarU2 * 3.0 + uSeed, r2 * 1.4 - uProgress * 1.6)).r;
 

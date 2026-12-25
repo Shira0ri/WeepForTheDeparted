@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
@@ -13,6 +14,8 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer
 {
+    internal static IReadOnlyList<string[]> CharmOrderTable => CharmOrder;
+
     private static readonly string[][] CharmOrder =
     [
         ["", "RedOni", "NamelessDecoy", "FleetingStep", "MirageWeft", "Rainleaf", "StillWater"],

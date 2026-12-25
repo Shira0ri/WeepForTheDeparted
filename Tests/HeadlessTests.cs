@@ -20,6 +20,7 @@ public static partial class HeadlessTests
         Run(nameof(NaughtPlayer.RunModalInputTests), NaughtPlayer.RunModalInputTests);
         Run(nameof(Wave4RegressionTests.Run), Wave4RegressionTests.Run);
         Run(nameof(Wave5RegressionTests.Run), Wave5RegressionTests.Run);
+        Run(nameof(Wave6RegressionTests.Run), Wave6RegressionTests.Run);
         Run(
             nameof(NaughtPlayer.RunRemoteInputTransitionTests),
             NaughtPlayer.RunRemoteInputTransitionTests

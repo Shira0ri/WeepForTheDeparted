@@ -13,6 +13,9 @@ public partial class VoidFissure
 {
     public override bool PreDraw(ref Color lightColor)
     {
+        if (Main.dedServ)
+            return false;
+
         Vector2 drawCenter = initialized ? anchorCenter : Projectile.Center;
 
         float openIn = age == 0 ? 0.24f : MathHelper.Clamp(age / 18f, 0f, 1f);
@@ -59,8 +62,10 @@ public partial class VoidFissure
     )
     {
         Effect? fx = ShaderLoader.VoidHorizonShader;
-        Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
-        if (fx == null || noise == null)
+        if (
+            fx is not { IsDisposed: false }
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+        )
             return false;
 
         using var scope = WeepPrimitiveScope.Begin(sb);

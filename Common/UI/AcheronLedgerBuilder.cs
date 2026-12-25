@@ -21,7 +21,9 @@ internal static partial class AcheronLedgerBuilder
     private const string LedgerPrefix = "Mods.WeepForTheDeparted.NihilityLedger.";
     private static Item? _previewWeapon;
 
-    public static void Unload() => _previewWeapon = null;
+    internal static void ResetSessionState() => _previewWeapon = null;
+
+    public static void Unload() => ResetSessionState();
 
     public static ChrysosLedgerDescriptor BuildDescriptor(Func<Texture2D?> getEmblemTexture)
     {
@@ -184,7 +186,10 @@ internal static partial class AcheronLedgerBuilder
             ),
             Stat(
                 "Stats.BalanceProfile",
-                static _ => WeepCompatibility.IsCalamityBalanceActive ? "Calamity" : "Vanilla",
+                static _ =>
+                    Language.GetTextValue(
+                        $"Mods.WeepForTheDeparted.Configs.BalanceProfileOption.{(WeepCompatibility.IsCalamityBalanceActive ? "Calamity" : "Vanilla")}.Label"
+                    ),
                 new Color(180, 210, 255)
             ),
             Stat(

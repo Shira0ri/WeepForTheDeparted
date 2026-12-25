@@ -37,6 +37,9 @@ public sealed class NihilityDismemberNpc : GlobalNPC
     {
         ArgumentNullException.ThrowIfNull(npc);
         ArgumentNullException.ThrowIfNull(spriteBatch);
+        if (Main.dedServ)
+            return false;
+
         if (
             !TryResolveRenderState(
                 npc,
@@ -47,23 +50,11 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         )
             return false;
 
-        spriteBatch.End();
-        try
-        {
-            RenderShards(actor, rt, fx);
-        }
-        finally
-        {
-            spriteBatch.Begin(
-                SpriteSortMode.Deferred,
-                BlendState.AlphaBlend,
-                Main.DefaultSamplerState,
-                DepthStencilState.None,
-                Main.Rasterizer,
-                null,
-                Main.GameViewMatrix.TransformationMatrix
-            );
-        }
+        using var scope = WeepPrimitiveScope.Begin(spriteBatch, zRange: 1f);
+        if (!scope.IsValid || scope.Device is null)
+            return false;
+
+        RenderShards(scope.Device, scope.ViewProjection, actor, rt, fx);
         return true;
     }
 
@@ -89,60 +80,44 @@ public sealed class NihilityDismemberNpc : GlobalNPC
             !NihilityDismember.Targets.TryGetValue(actor.TargetKey, out rt)
             || rt == null
             || rt.IsDisposed
+            || rt.IsContentLost
         )
             return false;
 
         fx = ShaderLoader.DismemberShader;
-        return fx != null;
+        return fx is { IsDisposed: false };
     }
 
-    private static void RenderShards(SeveredActor actor, RenderTarget2D rt, Effect fx)
+    private static void RenderShards(
+        GraphicsDevice gd,
+        Matrix viewProjection,
+        SeveredActor actor,
+        RenderTarget2D rt,
+        Effect fx
+    )
     {
-        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
-            return;
-        BlendState prevBlend = gd.BlendState;
-        RasterizerState prevRaster = gd.RasterizerState;
-        DepthStencilState prevDepth = gd.DepthStencilState;
+        BuildShardTriangles(actor);
 
-        gd.BlendState = BlendState.AlphaBlend;
-        gd.RasterizerState = RasterizerState.CullNone;
-        gd.DepthStencilState = DepthStencilState.None;
-        try
+        int batchSize = SyncBatchBuffers(fx);
+        int vertCount = shardVerts.Count;
+        if (vertCount >= 3 && actor.Planes.Count > 0 && batchSize > 0)
         {
-            BuildShardTriangles(actor);
+            if (drawVertBuffer.Length < vertCount)
+                drawVertBuffer = new VertexPositionColorTexture[vertCount];
+            shardVerts.CopyTo(drawVertBuffer);
 
-            int batchSize = SyncBatchBuffers(fx);
-            int vertCount = shardVerts.Count;
-            if (vertCount >= 3 && actor.Planes.Count > 0 && batchSize > 0)
+            BindSharedUniforms(viewProjection, actor, rt, fx);
+            int primCount = vertCount / 3;
+
+            for (int offset = 0; offset < actor.Planes.Count; offset += batchSize)
             {
-                if (drawVertBuffer.Length < vertCount)
-                    drawVertBuffer = new VertexPositionColorTexture[vertCount];
-                shardVerts.CopyTo(drawVertBuffer);
-
-                BindSharedUniforms(actor, rt, fx);
-                int primCount = vertCount / 3;
-
-                for (int offset = 0; offset < actor.Planes.Count; offset += batchSize)
+                BindPlaneBatch(actor, fx, offset, batchSize);
+                foreach (EffectPass pass in fx.CurrentTechnique.Passes)
                 {
-                    BindPlaneBatch(actor, fx, offset, batchSize);
-                    foreach (EffectPass pass in fx.CurrentTechnique.Passes)
-                    {
-                        pass.Apply();
-                        gd.DrawUserPrimitives(
-                            PrimitiveType.TriangleList,
-                            drawVertBuffer,
-                            0,
-                            primCount
-                        );
-                    }
+                    pass.Apply();
+                    gd.DrawUserPrimitives(PrimitiveType.TriangleList, drawVertBuffer, 0, primCount);
                 }
             }
-        }
-        finally
-        {
-            gd.BlendState = prevBlend;
-            gd.RasterizerState = prevRaster;
-            gd.DepthStencilState = prevDepth;
         }
     }
 
@@ -162,20 +137,13 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         return cap;
     }
 
-    private static void BindSharedUniforms(SeveredActor actor, RenderTarget2D rt, Effect fx)
+    private static void BindSharedUniforms(
+        Matrix viewProjection,
+        SeveredActor actor,
+        RenderTarget2D rt,
+        Effect fx
+    )
     {
-        Matrix wvp =
-            Matrix.CreateTranslation(-Main.screenPosition.X, -Main.screenPosition.Y, 0f)
-            * Main.GameViewMatrix.TransformationMatrix
-            * Matrix.CreateOrthographicOffCenter(
-                0f,
-                Main.screenWidth,
-                Main.screenHeight,
-                0f,
-                -1f,
-                1f
-            );
-
         bool pureMiniCut = actor.IsPureMiniCut;
         float chillProgress = pureMiniCut
             ? 0f
@@ -184,7 +152,7 @@ public sealed class NihilityDismemberNpc : GlobalNPC
                 actor.Planes[0].HoldTicks
             );
 
-        fx.Parameters["uMatrix"]?.SetValue(wvp);
+        fx.Parameters["uMatrix"]?.SetValue(viewProjection);
         fx.Parameters["uSnapDims"]
             ?.SetValue(new Vector2(actor.SnapshotWidth, actor.SnapshotHeight));
         fx.Parameters["uColdDesat"]?.SetValue(0.35f * chillProgress);

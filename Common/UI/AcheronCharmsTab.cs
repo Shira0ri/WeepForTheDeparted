@@ -46,7 +46,7 @@ internal static partial class AcheronCharmsTab
         };
     }
 
-    public static void Unload()
+    internal static void ResetSessionState()
     {
         _selectedSlot = 0;
         _focusedCharmKey = null;
@@ -55,8 +55,47 @@ internal static partial class AcheronCharmsTab
         _inspectorScroll = 0f;
         _inspectorMaxScroll = 0f;
         _slotCharms.Clear();
-        _descWrapScratch.Clear();
-        _loreWrapScratch.Clear();
+        ResetWrapCache();
+    }
+
+    public static void Unload()
+    {
+        ResetSessionState();
+        RasterizerState? raster = _scissorRaster;
+        _scissorRaster = null;
+        if (!Main.dedServ && raster is { IsDisposed: false })
+        {
+            Main.QueueMainThreadAction(() =>
+            {
+                if (!raster.IsDisposed)
+                    raster.Dispose();
+            });
+        }
+    }
+
+    private static string GetEquippedCharm(NaughtPlayer? mp, int slot) =>
+        mp?.EquippedCharms != null && (uint)slot < (uint)mp.EquippedCharms.Length
+            ? mp.EquippedCharms[slot] ?? string.Empty
+            : string.Empty;
+
+    private static bool CanInteract(
+        Player? player,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out NaughtPlayer? mp
+    )
+    {
+        mp = null;
+        if (
+            Main.dedServ
+            || player is not { active: true, dead: false }
+            || player.whoAmI != Main.myPlayer
+            || Main.drawingPlayerChat
+            || Main.editSign
+            || Main.editChest
+        )
+            return false;
+
+        mp = player.GetModPlayer<NaughtPlayer>();
+        return !mp.IsInUltimate;
     }
 
     private static void PopulateSlotCharms(int slot)
@@ -108,10 +147,7 @@ internal static partial class AcheronCharmsTab
             }
         }
 
-        string? equipped =
-            mp?.EquippedCharms != null && _selectedSlot < mp.EquippedCharms.Length
-                ? mp.EquippedCharms[_selectedSlot]
-                : null;
+        string equipped = GetEquippedCharm(mp, _selectedSlot);
         if (!string.IsNullOrEmpty(equipped))
         {
             for (int i = 0; i < _slotCharms.Count; i++)
@@ -126,10 +162,9 @@ internal static partial class AcheronCharmsTab
 
     private static void HandleClick(Player player, Rectangle bodyRect, Point mouse)
     {
-        if (player == null || !player.active)
+        if (!CanInteract(player, out NaughtPlayer? mp))
             return;
 
-        NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
         TabLayout layout = new(bodyRect);
         PopulateSlotCharms(_selectedSlot);
 
@@ -144,7 +179,7 @@ internal static partial class AcheronCharmsTab
         for (int slot = 0; slot < 3; slot++)
         {
             if (
-                !string.IsNullOrEmpty(mp.EquippedCharms[slot])
+                !string.IsNullOrEmpty(GetEquippedCharm(mp, slot))
                 && layout.GetSocketClearRect(slot).Contains(mouse)
             )
             {
@@ -186,8 +221,11 @@ internal static partial class AcheronCharmsTab
                 return;
             }
 
+            if ((uint)charm.Slot >= 3)
+                return;
+
             bool alreadyEquipped = string.Equals(
-                mp.EquippedCharms[charm.Slot],
+                GetEquippedCharm(mp, charm.Slot),
                 charm.Key,
                 StringComparison.Ordinal
             );
@@ -205,6 +243,9 @@ internal static partial class AcheronCharmsTab
 
     private static void HandleScroll(Player player, Rectangle bodyRect, Point mouse, int wheelDelta)
     {
+        if (!CanInteract(player, out _))
+            return;
+
         TabLayout layout = new(bodyRect);
         float delta = -(wheelDelta / 120f) * 34f;
 
@@ -218,11 +259,21 @@ internal static partial class AcheronCharmsTab
             _gridScroll = MathHelper.Clamp(_gridScroll + delta, 0f, _gridMaxScroll);
     }
 
-    private static readonly RasterizerState ScissorRaster = new()
+    private static RasterizerState? _scissorRaster;
+
+    private static RasterizerState GetScissorRaster()
     {
-        CullMode = CullMode.None,
-        ScissorTestEnable = true,
-    };
+        if (_scissorRaster is not { IsDisposed: false })
+        {
+            _scissorRaster = new RasterizerState
+            {
+                CullMode = CullMode.None,
+                ScissorTestEnable = true,
+            };
+        }
+
+        return _scissorRaster;
+    }
 
     private static ScissorGuard BeginScissor(SpriteBatch sb, Rectangle uiRect) => new(sb, uiRect);
 
@@ -237,8 +288,15 @@ internal static partial class AcheronCharmsTab
         public ScissorGuard(SpriteBatch? sb, Rectangle uiRect)
         {
             _sb = sb;
-            ChrysosRenderState.TryGetGraphicsDevice(out _gd);
-            if (sb == null || _gd == null)
+            _gd = null;
+            if (
+                Main.dedServ
+                || sb is not { IsDisposed: false }
+                || uiRect.Width <= 0
+                || uiRect.Height <= 0
+                || !ChrysosRenderState.TryGetGraphicsDevice(out _gd)
+                || _gd.IsDisposed
+            )
             {
                 _prevScissor = Rectangle.Empty;
                 _snap = default;
@@ -257,7 +315,7 @@ internal static partial class AcheronCharmsTab
                 BlendState.AlphaBlend,
                 SamplerState.PointClamp,
                 DepthStencilState.None,
-                ScissorRaster,
+                GetScissorRaster(),
                 null,
                 Main.UIScaleMatrix
             );
@@ -266,12 +324,15 @@ internal static partial class AcheronCharmsTab
 
         public void Dispose()
         {
-            if (!_active || _sb == null || _gd == null)
+            if (!_active)
                 return;
 
-            _sb.End();
-            _gd.ScissorRectangle = _prevScissor;
-            _snap.Restore(_sb);
+            if (_sb is { IsDisposed: false })
+                _sb.End();
+            if (_gd is { IsDisposed: false })
+                _gd.ScissorRectangle = _prevScissor;
+            if (_sb is { IsDisposed: false })
+                _snap.Restore(_sb);
         }
     }
 }

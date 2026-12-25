@@ -11,22 +11,18 @@ internal static class CrimsonKnotDrawAdapter
         if (Main.gameMenu || Main.dedServ)
             return;
 
-        spriteBatch.Begin(
+        using var scope = WeepSpriteBatchScope.Begin(
+            spriteBatch,
             SpriteSortMode.Deferred,
             BlendState.AlphaBlend,
             Main.DefaultSamplerState,
-            DepthStencilState.None,
-            Main.Rasterizer,
             null,
-            Main.GameViewMatrix.TransformationMatrix
+            Main.GameViewMatrix.TransformationMatrix,
+            Main.Rasterizer
         );
-        try
-        {
-            CrimsonKnotGlobalNpc.DrawAllKnots(spriteBatch, Main.screenPosition);
-        }
-        finally
-        {
-            spriteBatch.End();
-        }
+        if (!scope.IsValid)
+            return;
+
+        CrimsonKnotGlobalNpc.DrawAllKnots(spriteBatch, Main.screenPosition);
     }
 }

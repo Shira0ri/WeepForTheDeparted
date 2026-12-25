@@ -223,14 +223,23 @@ public class ThunderCoreBolt : WeepProjectile
     private bool DrawShaderLightning(float age)
     {
         Effect? fx = ShaderLoader.ThunderCoreShader;
-        Texture2D? noise = ChrysosShaderLoader.RiftNoise?.Value;
+        if (
+            fx is not { IsDisposed: false }
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+        )
+            return false;
 
-        if (fx == null || noise == null)
+        if (
+            fx.Techniques["BoltTech"] is not { } boltTech
+            || fx.Techniques["ScorchTech"] is not { } scorchTech
+        )
             return false;
 
         using var scope = WeepPrimitiveScope.Begin(Main.spriteBatch);
         if (!scope.IsValid || scope.Device is null)
             return false;
+
+        using var techScope = new ChrysosEffectTechniqueScope(fx);
 
         fx.Parameters["transformMatrix"]?.SetValue(scope.ViewProjection);
         fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
@@ -250,7 +259,7 @@ public class ThunderCoreBolt : WeepProjectile
                 ? Vector2.Normalize(new Vector2(-axis.Y, axis.X)) * BoltHalfWidth
                 : new Vector2(BoltHalfWidth, 0f);
 
-        fx.CurrentTechnique = fx.Techniques["BoltTech"];
+        fx.CurrentTechnique = boltTech;
         WeepRenderScope.DrawQuad(
             scope.Device,
             fx,
@@ -260,7 +269,7 @@ public class ThunderCoreBolt : WeepProjectile
             TargetPos + perp
         );
 
-        fx.CurrentTechnique = fx.Techniques["ScorchTech"];
+        fx.CurrentTechnique = scorchTech;
         WeepRenderScope.DrawCenteredQuad(
             scope.Device,
             fx,

@@ -49,9 +49,18 @@ public class AcheronChrysosRegistration : ModSystem
         );
     }
 
-    public override void OnWorldUnload() => AcheronUltOrbRenderer.ResetRuntimeState();
+    public override void OnWorldUnload() => ResetUiSessionState();
 
-    public override void ClearWorld() => AcheronUltOrbRenderer.ResetRuntimeState();
+    public override void ClearWorld() => ResetUiSessionState();
+
+    private static void ResetUiSessionState()
+    {
+        AcheronUltOrbRenderer.ResetRuntimeState();
+        if (Main.dedServ)
+            return;
+        AcheronCharmsTab.ResetSessionState();
+        AcheronLedgerBuilder.ResetSessionState();
+    }
 
     internal static string ResolveKey(ModKeybind? keybind, string fallback) =>
         keybind != null ? RT.ResolveKeybind(keybind, fallback) : fallback;

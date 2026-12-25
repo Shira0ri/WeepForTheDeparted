@@ -217,7 +217,8 @@ internal static partial class NaughtSlashArcRenderer
 
     private static float BandThicknessFraction(float u, float baseThick)
     {
-        float env = MathF.Sin(MathF.Pow(u, 1.80f) * MathF.PI);
+        float clampedU = Math.Clamp(u, 0f, 1f);
+        float env = MathF.Sin(MathF.Pow(clampedU, 1.80f) * MathF.PI);
         return baseThick * MathF.Pow(MathF.Max(env, 1e-4f), 0.72f);
     }
 

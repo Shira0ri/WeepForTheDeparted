@@ -85,7 +85,7 @@ public class NaughtDashTrail : WeepProjectile
 
     public override bool PreDraw(ref Color lightColor)
     {
-        if (!initialized)
+        if (Main.dedServ || !initialized)
             return false;
 
         Vector2 diff = endPos - startPos;

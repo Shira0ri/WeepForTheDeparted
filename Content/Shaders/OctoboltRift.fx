@@ -192,7 +192,7 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float finePhase = waterDepth * 240.0 - uTime * 0.60 + sin(pSky.x * 18.0 + uTime * 0.32);
     float fineResolved = 1.0 - smoothstep(1.0, 3.0, fwidth(finePhase));
     float fineWave = sin(finePhase) * fineResolved;
-    float waterRidge = pow(saturate(0.5 + 0.5 * fineWave), 3.0) * fineResolved * waterFade;
+    float waterRidge = pow(max(saturate(0.5 + 0.5 * fineWave), 1e-4), 3.0) * fineResolved * waterFade;
     float rippleX = waterDepth * (sin(broadPhase) * 0.018 + fineWave * 0.0027 * waterFade);
 
     // Mirror Y across horizonY below the waterline so black hole, accretion disk & stars reflect cleanly
@@ -233,12 +233,13 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float omegaDist = abs(omegaSdf);
     float upperVis = smoothstep(R * 0.16, -R * 0.02, d.y) * smoothstep(R * 3.6, R * 1.5, abs(d.x));
 
-    float archAngle = atan2(max(-d.y, 0.0), -d.x);
+    float2 safeArch = (abs(d.x) + abs(d.y) < 1e-5) ? float2(1e-5, 0.0) : d;
+    float archAngle = atan2(max(-safeArch.y, 0.0), -safeArch.x);
     float arcCoord = archAngle * 1.45 + (d.x * invR) * 0.60;
     float flowSlow = tex2D(noiseSamp, float2(arcCoord * 0.65 + uTime * 0.36 + uSeed, omegaSdf * invR * 0.45)).r;
     float flowFast = tex2D(noiseSamp, float2(arcCoord * 1.15 + uTime * 0.68 + uSeed, omegaSdf * invR * 0.60 + 0.37)).r;
-    float surgeWave = pow(saturate(0.5 + 0.5 * sin(arcCoord * 2.6 + uTime * 2.20 + flowSlow * 1.6)), 3.0);
-    float microStreak = pow(saturate(0.5 + 0.5 * sin(arcCoord * 5.8 + uTime * 3.80 + flowFast * 1.8)), 4.0);
+    float surgeWave = pow(max(saturate(0.5 + 0.5 * sin(arcCoord * 2.6 + uTime * 2.20 + flowSlow * 1.6)), 1e-4), 3.0);
+    float microStreak = pow(max(saturate(0.5 + 0.5 * sin(arcCoord * 5.8 + uTime * 3.80 + flowFast * 1.8)), 1e-4), 4.0);
 
     float companionCore = exp(-abs(omegaSdf - R * 0.038) / (R * 0.0075)) * (0.28 + 0.90 * flowFast + 0.80 * microStreak);
     float4 archExp = exp(-omegaDist / (R * float4(0.012, 0.036, 0.092, 0.30)));
@@ -254,10 +255,10 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     // 3) Lower lensed crescent arc + faint inner hairline (also RIGHT -> LEFT)
     float lowerR = R * 1.30;
     float lowerDist = abs(dist - lowerR);
-    float bottomFocus = pow(saturate(d.y / max(dist, 0.0001)), 4.2);
-    float lowerAngle = atan2(max(d.y, 0.0), -d.x);
+    float bottomFocus = pow(max(saturate(d.y / max(dist, 0.0001)), 1e-4), 4.2);
+    float lowerAngle = atan2(max(d.y, 0.0), -safeArch.x);
     float lowerFlow = tex2D(noiseSamp, float2(lowerAngle * 0.36 + uTime * 0.24 + uSeed, lowerDist * invR * 0.30 + 0.71)).r;
-    float lowerSurge = pow(saturate(0.5 + 0.5 * sin(lowerAngle * 4.2 + uTime * 2.85 + lowerFlow * 2.0)), 3.0);
+    float lowerSurge = pow(max(saturate(0.5 + 0.5 * sin(lowerAngle * 4.2 + uTime * 2.85 + lowerFlow * 2.0)), 1e-4), 3.0);
     float lowerMod = 0.55 + 0.55 * lowerFlow + 0.85 * lowerSurge;
     float3 lowerExp = exp(float3(-lowerDist / (R * 0.012), -lowerDist / (R * 0.055), -abs(dist - (lowerR - R * 0.055)) / (R * 0.006)));
     hdr += (colCore * ((lowerExp.x * 1.35 + lowerExp.z * 0.42) * lowerMod)
@@ -271,7 +272,7 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float shearY = d.y * invR * 8.5;
     float streakA = tex2D(noiseSamp, float2(shearX * 1.25, shearY + sin(d.x * invR * 1.8) * 0.18)).r;
     float streakB = tex2D(noiseSamp, float2(shearX * 2.40 - uTime * 0.18, shearY * 1.85 + 0.41)).r;
-    float fineThread = pow(saturate(0.5 + 0.5 * sin(d.y * invR * 58.0 + streakA * 4.2)), 2.2);
+    float fineThread = pow(max(saturate(0.5 + 0.5 * sin(d.y * invR * 58.0 + streakA * 4.2)), 1e-4), 2.2);
     float darkLanes = lerp(0.18, 1.0, smoothstep(0.24, 0.68, streakB));
 
     float3 diskEnvExp = exp(float3(
@@ -281,7 +282,7 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float beneathFade = 1.0 - 0.58 * smoothstep(R * 0.18, R * 0.65, d.y) * smoothstep(R * 1.4, 0.0, abs(d.x));
     float wispySheet = diskEnvExp.x * smoothstep(R * 4.2, R * 0.9, abs(d.x)) * beneathFade
                      * (0.26 + 0.68 * streakA + 0.48 * fineThread) * darkLanes * diskVis;
-    float fastStreak = pow(saturate(0.5 + 0.5 * sin(d.x * invR * 6.5 - uTime * 3.2 + streakA * 3.0)), 4.0)
+    float fastStreak = pow(max(saturate(0.5 + 0.5 * sin(d.x * invR * 6.5 - uTime * 3.2 + streakA * 3.0)), 1e-4), 4.0)
                      * diskEnvExp.z * smoothstep(R * 2.3, R * 0.2, abs(d.x)) * frontMask;
     float frontCore = (diskEnvExp.y * smoothstep(R * 3.4, R * 0.6, abs(d.x)) * (1.05 + 0.45 * streakA) + fastStreak * 0.95) * diskVis;
 
@@ -375,12 +376,12 @@ float4 ImpactShatterPS(PSInput input) : COLOR0
     float r = length(p);
     float radialFade = 1.0 - smoothstep(0.68, 0.99, r);
 
-    float theta = atan2(p.y, p.x);
+    float theta = atan2(p.y, (abs(p.x) + abs(p.y) < 1e-5) ? 1e-5 : p.x);
     float nAng = tex2D(noiseSamp, float2(theta * 0.42 + uSeed, r * 0.28 + uSeed * 0.7)).r;
 
     // Phase 1 (0..0.38): Explosive white-lavender 8-point starburst flash
     float burstMask = 1.0 - smoothstep(0.22, 0.42, uProgress);
-    float starRay = pow(abs(cos(theta * 4.0)), 12.0);
+    float starRay = pow(max(abs(cos(theta * 4.0)), 1e-4), 12.0);
     float burstShape = 1.0 - smoothstep(0.22 + starRay * 0.62, 0.30 + starRay * 0.66, r);
     float burstCore = 1.0 - smoothstep(0.14, 0.28, r);
     float3 burstCol = lerp(uColBright * 1.20, uColHot * 1.35, saturate(burstCore + starRay * 0.55));
@@ -475,15 +476,15 @@ float4 MiniDomainPortalPS(PSInput input) : COLOR0
     float pinchCollapse = lerp(0.06, 1.0, closeEnv);
 
     float sdf = EvalShatteredCrossSdf(p, openScale, pinchCollapse);
-    // Razor-crisp 1.3px derivative-scaled anti-aliased edge; clip() discards exterior for BlendState.Opaque
+    // Razor-crisp 1.3px derivative-scaled anti-aliased edge; evaluate derivatives/tex2D before clip()
     float aa = max(fwidth(sdf), 0.0015);
     float insideTear = saturate(0.5 - sdf / (aa * 1.3));
-    clip(insideTear * outerMask - 0.5);
-
     float orbScale = lerp(0.35, 1.0, saturate(openEnv)) * lerp(0.18, 1.0, closeEnv);
     float3 cosmosRgb = EvalDomainWindow(p0, orbScale);
     float3 recursiveGlow = EvalRecursiveTear(p, sdf, openScale);
     cosmosRgb = saturate(cosmosRgb + recursiveGlow);
+
+    clip(insideTear * outerMask - 0.5);
 
     float finalAlpha = saturate(uOpacity * input.Color.a);
     return float4(cosmosRgb * finalAlpha, finalAlpha);
@@ -514,11 +515,10 @@ float4 PortalShardSkyPS(PSInput input) : COLOR0
     // Outer ~3.0px carries the dark-ink reality shadow rim (uniformly clamped per shard with zero corner seam!)
     float shadowW = min(3.0, maxAltPx * 0.16);
 
-    // Start the opaque Domain cosmos window right beneath the white crack lip (zero gap!)
+    // Start the opaque Domain cosmos window right beneath the white crack lip (evaluate EvalDomainWindow before clip)
     float windowMask = smoothstep(shadowW - 0.65, shadowW + 0.45, pxFromEdge);
-    clip(windowMask - 0.5);
-
     float3 skyRgb = EvalDomainWindow(input.TexCoords, orbScale);
+    clip(windowMask - 0.5);
 
     float outAlpha = saturate((1.0 - domainBlend) * uOpacity * input.Color.a);
     return float4(skyRgb * outAlpha, outAlpha);
@@ -627,7 +627,7 @@ float4 CrossRiftOverlayPS(PSInput input) : COLOR0
 
     // 3. Expanding violet shockwave ring on rip-open (ticks 6..26)
     float shockActive = step(0.001, shockProg) * (1.0 - step(0.999, shockProg));
-    float shockEase = 1.0 - pow(saturate(1.0 - shockProg), 2.4);
+    float shockEase = 1.0 - pow(max(saturate(1.0 - shockProg), 1e-4), 2.4);
     float shockR = lerp(0.24, 0.97, shockEase) + (nShock - 0.5) * 0.030;
     float shockDist = abs(r - shockR);
     float shockFade = (1.0 - smoothstep(0.35, 1.0, shockProg)) * smoothstep(0.0, 0.08, shockProg) * shockActive;

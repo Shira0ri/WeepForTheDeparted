@@ -52,8 +52,6 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
 {
     float2 p = (input.TexCoords - 0.5) * 2.0;
     float r = length(p);
-    if (r > 1.0)
-        return float4(0, 0, 0, 0);
 
     // Seamless polar direction without raw atan2 discontinuities in noise sampling
     float2 dir = p / max(r, 1e-4);
@@ -64,13 +62,13 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     float noise = lerp(n1, n2, 0.5);
 
     // Integer-harmonic angular coordinates (C-infinity seamless across -PI/+PI)
-    float theta = atan2(p.y, p.x);
+    float theta = atan2(p.y, (abs(p.x) + abs(p.y) < 1e-5) ? 1e-5 : p.x);
     float aOuter = theta + uRotation;
     float aInner = theta - uRotation * 1.35 + PI / 8.0;
 
     // 8-petal outer lotus & 8-petal counter-rotating inner lotus silhouette
-    float cos8Outer = 0.5 + 0.5 * cos(8.0 * aOuter);
-    float cos8Inner = 0.5 + 0.5 * cos(8.0 * aInner);
+    float cos8Outer = max(0.5 + 0.5 * cos(8.0 * aOuter), 1e-4);
+    float cos8Inner = max(0.5 + 0.5 * cos(8.0 * aInner), 1e-4);
     float outerPetalShape = pow(cos8Outer, 2.2);
     float innerPetalShape = pow(cos8Inner, 3.0);
 
