@@ -34,18 +34,23 @@ public partial class CrimsonKnotSystem : ModSystem
         );
     }
 
+    private static void ClearProjectileCooldowns()
+    {
+        BloodLotusShockwave.ResetGlobalHitCooldowns();
+        VoidFissure.ClearCooldowns();
+    }
+
     public override void ClearWorld()
     {
         vanillaEoWPeakTotalLife = 0;
         vanillaEoWMilestones.Clear();
         DebuffTick = 0;
-        BloodLotusShockwave.ResetGlobalHitCooldowns();
+        ClearProjectileCooldowns();
     }
 
-    public override void OnWorldUnload()
-    {
-        BloodLotusShockwave.ResetGlobalHitCooldowns();
-    }
+    public override void OnWorldUnload() => ClearProjectileCooldowns();
+
+    public override void Unload() => ClearWorld();
 
     public override void PreUpdateEntities()
     {

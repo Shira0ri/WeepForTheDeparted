@@ -134,11 +134,7 @@ public partial class NaughtPlayer : ModPlayer
             noPlayerInteraction: noPlayerInteraction
         );
         if (Main.netMode == NetmodeID.Server)
-        {
-            if (damageDone > 0 && hit.Crit)
-                CritFeedbackSystem.Send(this, target);
             NetMessage.SendStrikeNPC(target, in hit);
-        }
 
         if (damageDone > 0)
             DispatchStrikeOnHit(
@@ -280,24 +276,15 @@ public partial class NaughtPlayer : ModPlayer
                 .GetModPlayer<AcheronLightConePlayer>()
                 .ApplyAuthoritativeNaughtFizzle(target, hit, damageDone, sourceProj);
 
-        bool previousDispatch = CritFeedbackSystem.DispatchingWeepHit;
-        CritFeedbackSystem.DispatchingWeepHit = Main.dedServ;
-        try
+        if (nativeProjectileHit)
         {
-            if (nativeProjectileHit)
-            {
-                ProjectileLoader.OnHitNPC(sourceProj, target, hit, damageDone);
-                NPCLoader.OnHitByProjectile(target, sourceProj, hit, damageDone);
-                PlayerLoader.OnHitNPCWithProj(Player, sourceProj, target, in hit, damageDone);
-            }
-            else
-            {
-                PlayerLoader.OnHitNPC(Player, target, in hit, damageDone);
-            }
+            ProjectileLoader.OnHitNPC(sourceProj, target, hit, damageDone);
+            NPCLoader.OnHitByProjectile(target, sourceProj, hit, damageDone);
+            PlayerLoader.OnHitNPCWithProj(Player, sourceProj, target, in hit, damageDone);
         }
-        finally
+        else
         {
-            CritFeedbackSystem.DispatchingWeepHit = previousDispatch;
+            PlayerLoader.OnHitNPC(Player, target, in hit, damageDone);
         }
 
         if (sourceProj?.ModProjectile is not NaughtExWave)

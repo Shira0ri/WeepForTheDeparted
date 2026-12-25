@@ -138,14 +138,14 @@ public partial class NaughtPlayer : ModPlayer
     internal float PickNextCycleSlashAngle()
     {
         float angle;
-        if (lastCycleSlashAngle < -900f)
+        if (lastCycleSlashAngle is { } previousAngle)
         {
-            angle = Main.rand.NextFloat(-MathHelper.Pi, MathHelper.Pi);
+            float step = Main.rand.NextFloat(0.95f, 1.85f) * (Main.rand.NextBool() ? 1f : -1f);
+            angle = MathHelper.WrapAngle(previousAngle + step);
         }
         else
         {
-            float step = Main.rand.NextFloat(0.95f, 1.85f) * (Main.rand.NextBool() ? 1f : -1f);
-            angle = MathHelper.WrapAngle(lastCycleSlashAngle + step);
+            angle = Main.rand.NextFloat(-MathHelper.Pi, MathHelper.Pi);
         }
 
         lastCycleSlashAngle = angle;

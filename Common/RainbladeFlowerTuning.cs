@@ -72,12 +72,6 @@ internal static class RainbladeFlowerTuning
     internal const float Rainblade2HoldScale = 1f;
     internal const float Rainblade3HoldScale = 1f;
     internal const float AuraLifeScale = 1.08f;
-    internal const uint AuraSeedFallback = 0x9E3779B9u;
-    internal const int AuraShiftA = 13,
-        AuraShiftB = 17,
-        AuraShiftC = 5;
-    internal const float AuraRandomScale = 1f / 16777216f;
-    internal const int AuraRandomDiscardBits = 8;
     internal const int TendrilMinCount = 4,
         TendrilMaxCount = 6,
         BoltMinCount = 5,
@@ -92,11 +86,6 @@ internal static class RainbladeFlowerTuning
         TendrilForkMaxSegment = 7,
         BoltSegments = 12;
     internal const int NeedleCount = 8;
-    internal const uint HashSeed = 0x9E3779B9u,
-        HashMulA = 0x85EBCA6Bu,
-        HashMulB = 0xC2B2AE35u;
-    internal const int HashShiftA = 16,
-        HashShiftB = 13;
     internal static readonly float FlowerTiltMax = MathHelper.ToRadians(12f);
     internal static readonly float BoltJitter = MathHelper.ToRadians(22f);
     internal static readonly float NeedleJitter = MathHelper.ToRadians(14f);

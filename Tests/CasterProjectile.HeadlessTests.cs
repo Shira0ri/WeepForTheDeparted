@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using Terraria;
@@ -28,6 +29,28 @@ public sealed partial class CasterProjectile
         var instance = (T)template.NewInstance(projectile);
         if (readOwner(instance) != null)
             throw new InvalidOperationException($"{typeof(T).Name} substituted a missing caster.");
+    }
+
+    internal static void RunPacketFramingTests()
+    {
+        byte[] first = WeepNet.EncodeFrame(new byte[] { 1, 4, 42 });
+        byte[] second = WeepNet.EncodeFrame(new byte[] { 1, 5, 9, 8 });
+        using var stream = new MemoryStream(first.Concat(second).ToArray());
+        using var reader = new BinaryReader(stream);
+        if (
+            !WeepNet.TryReadFrame(reader, out byte[] firstPayload)
+            || !firstPayload.SequenceEqual(new byte[] { 1, 4, 42 })
+            || !WeepNet.TryReadFrame(reader, out byte[] secondPayload)
+            || !secondPayload.SequenceEqual(new byte[] { 1, 5, 9, 8 })
+            || WeepNet.TryReadFrame(reader, out _)
+        )
+            throw new InvalidOperationException(
+                "Length-prefixed packet framing lost its boundary."
+            );
+
+        using var invalid = new BinaryReader(new MemoryStream(new byte[] { 1, 0 }));
+        if (WeepNet.TryReadFrame(invalid, out _))
+            throw new InvalidOperationException("Invalid packet length was accepted.");
     }
 
     internal static void RunCasterContractTests()

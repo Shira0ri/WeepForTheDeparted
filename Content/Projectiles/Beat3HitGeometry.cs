@@ -37,17 +37,14 @@ internal static class Beat3HitGeometry
 
         aimDir /= MathF.Sqrt(aimLengthSquared);
         Vector2 normal = new(-aimDir.Y, aimDir.X);
-        float halfExtent = maxRangePx * Beat3HitTuning.RailHalfExtentFactor;
+        float halfExtent = maxRangePx * 0.5f;
         RailShape rail = new(origin + aimDir * halfExtent, aimDir, normal, halfExtent, halfWidthPx);
         Vector2 targetCenter = new(
-            targetHitbox.X + targetHitbox.Width * Beat3HitTuning.RailHalfExtentFactor,
-            targetHitbox.Y + targetHitbox.Height * Beat3HitTuning.RailHalfExtentFactor
+            targetHitbox.X + targetHitbox.Width * 0.5f,
+            targetHitbox.Y + targetHitbox.Height * 0.5f
         );
         Vector2 centerDelta = targetCenter - rail.Center;
-        Vector2 targetHalfSize = new(
-            targetHitbox.Width * Beat3HitTuning.RailHalfExtentFactor,
-            targetHitbox.Height * Beat3HitTuning.RailHalfExtentFactor
-        );
+        Vector2 targetHalfSize = new(targetHitbox.Width * 0.5f, targetHitbox.Height * 0.5f);
 
         return OverlapsOnAxis(centerDelta, targetHalfSize, rail.Aim, rail)
             && OverlapsOnAxis(centerDelta, targetHalfSize, rail.Normal, rail)

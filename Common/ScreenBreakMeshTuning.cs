@@ -39,7 +39,6 @@ internal static class ScreenBreakMeshTuning
     internal const float ImpactFullSec = 12.595f;
     internal const float ImpactPeakSec = 12.700f;
     internal const float ImpactSigmaSec = 0.085f;
-    internal const float ImpactHalf = 0.5f;
     internal const float HoldStartSec = 12.867f;
     internal const float BreathRiseSec = 0.06f;
     internal const float CollapseStartSec = 13.575f;

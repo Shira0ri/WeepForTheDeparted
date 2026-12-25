@@ -109,16 +109,7 @@ public sealed partial class CasterProjectile : GlobalProjectile
             }
         }
 
-        int previousEnd = WeepNet.FrameEnd;
-        WeepNet.FrameEnd = start + length;
-        try
-        {
-            orig(buffer, start, length, out messageType);
-        }
-        finally
-        {
-            WeepNet.FrameEnd = previousEnd;
-        }
+        orig(buffer, start, length, out messageType);
     }
 
     internal static int Slot(Projectile projectile)

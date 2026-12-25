@@ -13,7 +13,7 @@ trim_trailing_whitespace = true
 csharp_style_namespace_declarations = file_scoped:warning
 csharp_style_var_for_built_in_types = false:suggestion
 csharp_style_var_when_type_is_apparent = true:warning
-csharp_style_prefer_braces = true:warning
+csharp_style_prefer_braces = when_multiline:warning
 dotnet_style_readonly_field = true:warning
 csharp_prefer_simple_using_statement = true:warning
 
@@ -31,39 +31,6 @@ dotnet_naming_style.prefix_underscore_camel_case.capitalization = camel_case
 # Allow underscores in test method names (e.g., Method_Scenario_Expected)
 [*Tests/**/*.cs]
 dotnet_diagnostic.CA1707.severity = none
-
-# Existing S2696 allowance, narrowed from every C# file to framework-owned state seams.
-# Spawn/session hooks advance process-wide generation identities.
-[Common/GlobalNPCs/CrimsonKnotGlobalNPC.cs]
-dotnet_diagnostic.S2696.severity = none
-[Common/Players/NaughtPlayer.Net.cs]
-dotnet_diagnostic.S2696.severity = none
-[Common/Systems/DebuffNpcIncarnation.cs]
-dotnet_diagnostic.S2696.severity = none
-
-# tML lifecycle/update hooks own shared leases, native compatibility hooks and caches.
-[Common/GlobalProjectiles/FleetingStepSystem.cs]
-dotnet_diagnostic.S2696.severity = none
-[Common/Networking/CritFeedbackSystem.cs]
-dotnet_diagnostic.S2696.severity = none
-[Common/Systems/AttributedNpcDebuffSystem.cs]
-dotnet_diagnostic.S2696.severity = none
-[Common/Systems/NihilityTimeStopSystem.cs]
-dotnet_diagnostic.S2696.severity = none
-[Common/UI/AcheronChrysosRegistration.cs]
-dotnet_diagnostic.S2696.severity = none
-[Common/Visuals/NihilityAfterimageRenderer.cs]
-dotnet_diagnostic.S2696.severity = none
-[Common/Visuals/NihilityDomainSystem.Lifecycle.cs]
-dotnet_diagnostic.S2696.severity = none
-[Content/Visuals/Particles/WeepParticleAssetCache.cs]
-dotnet_diagnostic.S2696.severity = none
-
-# Required vanilla callback protocols mutate Main.screenPosition and DelegateMethods.tilecut_0.
-[Common/Players/NaughtPlayer.Camera.cs]
-dotnet_diagnostic.S2696.severity = none
-[Content/Projectiles/NaughtSlashVisual.cs]
-dotnet_diagnostic.S2696.severity = none
 
 # Public fields are the established tML ModConfig UI convention.
 [*Config.cs]

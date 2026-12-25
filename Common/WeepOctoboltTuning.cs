@@ -97,11 +97,7 @@ internal static class WeepOctoboltTuning
         float d = direction >= 0 ? 1f : -1f;
         float g = gravDir >= 0f ? 1f : -1f;
         int idx = variant % ClonePoseCount;
-        return idx < 3 ? GetPrimaryClonePose(idx, d, g) : GetSecondaryClonePose(idx, d, g);
-    }
-
-    private static OctoboltClonePosePreset GetPrimaryClonePose(int idx, float d, float g) =>
-        idx switch
+        return idx switch
         {
             // 0: Low crouch-draw stance
             0 => new(
@@ -134,7 +130,7 @@ internal static class WeepOctoboltTuning
                 64f
             ),
             // 2: High forward blitz lunge stance
-            _ => new(
+            2 => new(
                 5,
                 14,
                 -d * 1.48f * g,
@@ -148,11 +144,6 @@ internal static class WeepOctoboltTuning
                 -0.08f * d,
                 68f
             ),
-        };
-
-    private static OctoboltClonePosePreset GetSecondaryClonePose(int idx, float d, float g) =>
-        idx switch
-        {
             // 3: Low sweeping backhand stance
             3 => new(
                 3,
@@ -199,4 +190,5 @@ internal static class WeepOctoboltTuning
                 66f
             ),
         };
+    }
 }

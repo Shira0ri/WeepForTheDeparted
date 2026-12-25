@@ -34,7 +34,12 @@ public sealed partial class NaughtWaterReflectionSystem
         if (_source is null)
             return;
 
-        var previousState = new ReflectionDeviceState(device);
+        using var previousState = new ChrysosGraphicsDeviceScope(
+            device,
+            restoreScissorRectangle: true,
+            restoreVertexBuffers: true,
+            restoreIndexBuffer: true
+        );
         using var capture = new WeepRenderScope.ReflectionCaptureScope(
             new Vector2(
                 (float)_source.Width / Main.screenWidth,
@@ -58,7 +63,6 @@ public sealed partial class NaughtWaterReflectionSystem
                 device.SetRenderTargets(previousTargets);
             else
                 device.SetRenderTarget(null);
-            previousState.Restore(device);
         }
     }
 

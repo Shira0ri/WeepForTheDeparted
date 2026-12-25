@@ -31,7 +31,6 @@ internal enum WeepCueId : byte
     CycleSlashHit = 23,
     ThunderCoreStrike = 24,
     DreamGain = 25,
-    CritFeedback = 28,
     UltKatanaVariant = 29,
     PassiveDreamTick = 31,
     CycleSlashWhoosh = 32,

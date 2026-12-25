@@ -71,6 +71,7 @@ public static partial class HeadlessTests
         Run(nameof(KnotVisualPolicyTests.Run), KnotVisualPolicyTests.Run);
         Run(nameof(DebuffRewardPolicyTests.Run), DebuffRewardPolicyTests.Run);
         Run(nameof(NihilityAfterimageRenderer.RunRimTests), NihilityAfterimageRenderer.RunRimTests);
+        Run(nameof(CasterProjectile.RunPacketFramingTests), CasterProjectile.RunPacketFramingTests);
         Run(
             nameof(CasterProjectile.RunCasterContractTests),
             CasterProjectile.RunCasterContractTests

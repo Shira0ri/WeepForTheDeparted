@@ -38,7 +38,7 @@ internal static partial class DismemberNet
 
         internal void Send(int toWho)
         {
-            using ModPacket packet = WeepNet.Packet(WeepPacketType.DismemberCut);
+            using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.DismemberCut);
             WritePayload(packet);
             packet.Send(toWho);
         }

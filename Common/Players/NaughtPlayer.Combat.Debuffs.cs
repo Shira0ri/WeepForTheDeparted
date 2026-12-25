@@ -279,8 +279,7 @@ public partial class NaughtPlayer : ModPlayer
         float witheredPeel = CrimsonKnotGlobalNpc.HasWitheredRiverDebuff(target)
             ? profile.WitheredRiverDrPeel
             : 0f;
-        float bridgePeel = ConsumeBladeIncomingPeel(target);
-        float priorPeel = bridgePeel >= 0f ? bridgePeel : witheredPeel;
+        float priorPeel = ConsumeBladeIncomingPeel(target) ?? witheredPeel;
         WeepCompatibility.ApplyProportionalDrBypass(
             Player,
             target,

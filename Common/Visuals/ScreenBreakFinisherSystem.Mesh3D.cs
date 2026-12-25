@@ -17,8 +17,6 @@ public sealed partial class ScreenBreakFinisherSystem
 
     private static void LoadShardGeometry()
     {
-        if (Main.dedServ)
-            return;
         if (shardGeometry is null)
         {
             SetShardGeometry(
@@ -251,7 +249,7 @@ public sealed partial class ScreenBreakFinisherSystem
             seconds
         )
         * MathF.Exp(
-            -ScreenBreakMeshTuning.ImpactHalf
+            -0.5f
                 * MathF.Pow(
                     (seconds - ScreenBreakMeshTuning.ImpactPeakSec)
                         / ScreenBreakMeshTuning.ImpactSigmaSec,

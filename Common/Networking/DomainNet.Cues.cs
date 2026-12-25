@@ -53,7 +53,7 @@ internal static partial class DomainNet
             return;
 
         caster.EnsureSession();
-        using ModPacket packet = WeepNet.Packet(WeepPacketType.PresentationCue);
+        using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.PresentationCue);
         caster.WritePlayerRef(packet);
         packet.Write(cast);
         packet.Write(++eventId);
@@ -94,12 +94,6 @@ internal static partial class DomainNet
             return;
 
         lastCue = id;
-        if (cueId == WeepCueId.CritFeedback)
-        {
-            CritFeedbackSystem.Receive(target, targetGeneration, value);
-            return;
-        }
-
         Select();
         if (Main.LocalPlayer is not { active: true } listener)
             return;
@@ -208,7 +202,7 @@ internal static partial class DomainNet
         if (Main.netMode != NetmodeID.Server || fields[slot] is not { } field)
             return;
 
-        using ModPacket packet = WeepNet.Packet(WeepPacketType.DomainState);
+        using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.DomainState);
         WriteState(packet, slot, field, ++field.Revision, WeepNet.Tick);
         packet.Send(toWho);
     }

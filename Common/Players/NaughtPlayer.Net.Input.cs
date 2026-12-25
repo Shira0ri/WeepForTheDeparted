@@ -113,7 +113,7 @@ public partial class NaughtPlayer
         AdmitLocalInput(IsLocalWorldInputBlocked, SamplePhysicalHeld(), ref held, ref edges);
         localHeld = held;
 
-        using ModPacket packet = WeepNet.Packet(WeepPacketType.ActionInput);
+        using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.ActionInput);
         packet.Write(++inputSequence);
         packet.Write((byte)(localHeld | edges));
         Vector2 aim = Main.MouseWorld;

@@ -73,6 +73,7 @@ public partial class NaughtClone
             )
             {
                 count++;
+                clone.SuppressCycleOnKill = true;
             }
         }
         return count;

@@ -12,20 +12,42 @@ namespace WeepForTheDeparted.Common.Networking;
 
 internal static class WeepNet
 {
-    [ThreadStatic]
-    internal static int FrameEnd;
-
     internal static bool Authority => Main.netMode != NetmodeID.MultiplayerClient;
     internal static uint Tick => Main.GameUpdateCount;
 
     internal static bool Newer(uint value, uint previous) => unchecked((int)(value - previous)) > 0;
 
-    internal static ModPacket Packet(WeepPacketType type)
+    internal static WeepNetPacket Packet(WeepPacketType type) => new(type);
+
+    internal static byte[] EncodeFrame(ReadOnlySpan<byte> payload)
     {
-        ModPacket packet = ModContent.GetInstance<WeepForTheDepartedMod>().GetPacket();
-        packet.Write((byte)1);
-        packet.Write((byte)type);
-        return packet;
+        if (payload.Length is < 2 or > 8192)
+            throw new InvalidDataException();
+        byte[] frame = new byte[payload.Length + sizeof(ushort)];
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(
+            frame,
+            (ushort)payload.Length
+        );
+        payload.CopyTo(frame.AsSpan(sizeof(ushort)));
+        return frame;
+    }
+
+    internal static bool TryReadFrame(BinaryReader transport, out byte[] payload)
+    {
+        payload = Array.Empty<byte>();
+        ushort size;
+        try
+        {
+            size = transport.ReadUInt16();
+        }
+        catch (EndOfStreamException)
+        {
+            return false;
+        }
+        if (size is < 2 or > 8192)
+            return false;
+        payload = transport.ReadBytes(size);
+        return payload.Length == size;
     }
 
     internal static void WriteVector(this BinaryWriter writer, Vector2 value)
@@ -58,12 +80,7 @@ internal static class WeepNet
     {
         try
         {
-            // tModLoader passes the shared MessageBuffer reader, so its Length is not this frame's length.
-            long size = FrameEnd - transport.BaseStream.Position;
-            if (size < 2 || size > 8192)
-                return;
-            byte[] bytes = transport.ReadBytes((int)size);
-            if (bytes.Length != size)
+            if (!TryReadFrame(transport, out byte[] bytes))
                 return;
             using BinaryReader reader = new(new MemoryStream(bytes, writable: false));
             if (reader.ReadByte() != 1)
@@ -135,7 +152,7 @@ internal static class WeepNet
             return;
 
         receiver.EnsureSession();
-        using ModPacket packet = Packet(WeepPacketType.AlliedDebuff);
+        using WeepNetPacket packet = Packet(WeepPacketType.AlliedDebuff);
         receiver.WritePlayerRef(packet);
         packet.Write((ushort)anchor.whoAmI);
         packet.Write(anchor.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration);

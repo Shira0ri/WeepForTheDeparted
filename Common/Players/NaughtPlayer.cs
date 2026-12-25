@@ -210,7 +210,7 @@ public partial class NaughtPlayer : ModPlayer
     public const int CycleSlashIntervalTicks = WeepOctoboltTuning.CollectorFlowTravelTicks;
 
     internal int LastCloneCycleFrame = -1;
-    private float lastCycleSlashAngle = -999f;
+    private float? lastCycleSlashAngle;
 
     public override void SaveData(TagCompound tag)
     {

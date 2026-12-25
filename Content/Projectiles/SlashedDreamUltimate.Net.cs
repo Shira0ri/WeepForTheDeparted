@@ -69,7 +69,7 @@ public partial class SlashedDreamUltimate
         )
             return;
 
-        using ModPacket packet = WeepNet.Packet(WeepPacketType.UltimateState);
+        using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.UltimateState);
         caster.WritePlayerRef(packet);
         packet.Write(CastId);
         packet.Write(++netRevision);

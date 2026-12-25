@@ -175,7 +175,7 @@ public partial class NaughtPlayer
         if (lastLoadoutSend == now && lastSentLoadout == payload)
             return;
 
-        using ModPacket packet = WeepNet.Packet(WeepPacketType.LoadoutRequest);
+        using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.LoadoutRequest);
         packet.Write(++loadoutSequence);
         lastLoadoutSend = now;
         lastSentLoadout = payload;
@@ -253,7 +253,7 @@ public partial class NaughtPlayer
             return;
 
         EnsureSession();
-        using ModPacket packet = WeepNet.Packet(WeepPacketType.PlayerVitals);
+        using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.PlayerVitals);
         WritePlayerRef(packet);
         packet.Write(++vitalsRevision);
         packet.Write(WeepNet.Tick);

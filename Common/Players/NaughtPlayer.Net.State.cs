@@ -92,7 +92,7 @@ public partial class NaughtPlayer
         if (!force && !dirty && (!ticking || unchecked(tick - lastStateTick) < 60))
             return;
 
-        using ModPacket packet = WeepNet.Packet(WeepPacketType.PlayerState);
+        using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.PlayerState);
         WritePlayerRef(packet);
         packet.Write(++stateRevision);
         packet.Write(tick);

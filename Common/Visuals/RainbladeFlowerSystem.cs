@@ -64,7 +64,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         Vector2 center
     )
     {
-        uint hash = RainbladeFlowerTuning.HashSeed;
+        uint hash = 0x9E3779B9u;
         hash = MixSeed(hash, unchecked((uint)owner));
         hash = MixSeed(hash, variant);
         hash = MixSeed(hash, target);
@@ -78,12 +78,12 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
     {
         unchecked
         {
-            hash ^= value + RainbladeFlowerTuning.HashSeed;
-            hash ^= hash >> RainbladeFlowerTuning.HashShiftA;
-            hash *= RainbladeFlowerTuning.HashMulA;
-            hash ^= hash >> RainbladeFlowerTuning.HashShiftB;
-            hash *= RainbladeFlowerTuning.HashMulB;
-            return hash ^ (hash >> RainbladeFlowerTuning.HashShiftA);
+            hash ^= value + 0x9E3779B9u;
+            hash ^= hash >> 16;
+            hash *= 0x85EBCA6Bu;
+            hash ^= hash >> 13;
+            hash *= 0xC2B2AE35u;
+            return hash ^ (hash >> 16);
         }
     }
 
@@ -91,16 +91,14 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
     {
         private uint state;
 
-        internal AuraRandom(int seed) =>
-            state = seed == 0 ? RainbladeFlowerTuning.AuraSeedFallback : unchecked((uint)seed);
+        internal AuraRandom(int seed) => state = seed == 0 ? 0x9E3779B9u : unchecked((uint)seed);
 
         internal float Next()
         {
-            state ^= state << RainbladeFlowerTuning.AuraShiftA;
-            state ^= state >> RainbladeFlowerTuning.AuraShiftB;
-            state ^= state << RainbladeFlowerTuning.AuraShiftC;
-            return (state >> RainbladeFlowerTuning.AuraRandomDiscardBits)
-                * RainbladeFlowerTuning.AuraRandomScale;
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            return (state >> 8) * (1f / 16777216f);
         }
     }
 

@@ -23,50 +23,6 @@ public sealed partial class ScreenBreakFinisherSystem
     private static int captureHeight;
     internal static bool OffscreenReady { get; set; }
 
-    private readonly record struct CaptureGraphicsState(
-        BlendState Blend,
-        DepthStencilState Depth,
-        RasterizerState Rasterizer,
-        Texture?[] Textures,
-        SamplerState[] Samplers,
-        Viewport Viewport,
-        Rectangle Scissor
-    )
-    {
-        internal static CaptureGraphicsState Capture(GraphicsDevice device)
-        {
-            var textures = CaptureTextures;
-            var samplers = CaptureSamplers;
-            for (int i = 0; i < 4; i++)
-            {
-                textures[i] = device.Textures[i];
-                samplers[i] = device.SamplerStates[i];
-            }
-            return new CaptureGraphicsState(
-                device.BlendState,
-                device.DepthStencilState,
-                device.RasterizerState,
-                textures,
-                samplers,
-                device.Viewport,
-                device.ScissorRectangle
-            );
-        }
-
-        internal void Restore(GraphicsDevice device)
-        {
-            device.BlendState = Blend;
-            device.DepthStencilState = Depth;
-            device.RasterizerState = Rasterizer;
-            for (int i = 0; i < 4; i++)
-            {
-                device.Textures[i] = Textures[i];
-                device.SamplerStates[i] = Samplers[i];
-                Textures[i] = null;
-            }
-        }
-    }
-
     private static void EndCaptureScreenBreak(
         On_FilterManager.orig_EndCapture orig,
         FilterManager self,
@@ -87,7 +43,11 @@ public sealed partial class ScreenBreakFinisherSystem
         }
         endCaptureRan = true;
         GraphicsDevice device = Main.graphics.GraphicsDevice;
-        var previousState = CaptureGraphicsState.Capture(device);
+        using var previousState = new ChrysosGraphicsDeviceScope(
+            device,
+            restoreScissorRectangle: true,
+            restoreRenderTargets: false
+        );
         bool origInvoked = false;
         try
         {
@@ -130,10 +90,10 @@ public sealed partial class ScreenBreakFinisherSystem
         }
         finally
         {
-            previousState.Restore(device);
+            previousState.Dispose();
             device.SetRenderTarget(finalTexture);
             device.Viewport = previousState.Viewport;
-            device.ScissorRectangle = previousState.Scissor;
+            device.ScissorRectangle = previousState.ScissorRectangle;
         }
     }
 

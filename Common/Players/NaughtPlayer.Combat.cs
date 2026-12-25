@@ -34,10 +34,10 @@ public partial class NaughtPlayer : ModPlayer
         return default;
     }
 
-    private static float ConsumeBladeIncomingPeel(NPC target)
+    private static float? ConsumeBladeIncomingPeel(NPC target)
     {
         if (!ModLoader.TryGetMod("NowIAmBecomeBlade", out Mod blade))
-            return -1f;
+            return null;
         try
         {
             if (
@@ -52,7 +52,7 @@ public partial class NaughtPlayer : ModPlayer
         {
             // Optional cross-mod call; ignore incompatible Blade mod versions.
         }
-        return -1f;
+        return null;
     }
 
     /// <summary>

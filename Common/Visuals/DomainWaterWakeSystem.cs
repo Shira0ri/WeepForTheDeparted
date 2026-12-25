@@ -244,7 +244,7 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
             .Target;
         if (target == null)
             return;
-        DrawField(device, shader, previous);
+        DrawField(device, shader);
     }
 
     internal static int DownsampleFor(DomainVfxQuality quality) =>
@@ -252,21 +252,14 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
             ? DomainWaterWakeTuning.FullDownsample
             : DomainWaterWakeTuning.ReducedDownsample;
 
-    private static void DrawField(
-        GraphicsDevice device,
-        Effect shader,
-        RenderTargetBinding[] previous
-    )
+    private static void DrawField(GraphicsDevice device, Effect shader)
     {
-        Viewport viewport = device.Viewport;
-        Rectangle scissor = device.ScissorRectangle;
-        BlendState oldBlend = device.BlendState;
-        DepthStencilState oldDepth = device.DepthStencilState;
-        RasterizerState oldRaster = device.RasterizerState;
-        Texture oldTexture = device.Textures[0];
-        SamplerState oldSampler = device.SamplerStates[0];
-        VertexBufferBinding[] vertices = device.GetVertexBuffers();
-        IndexBuffer indices = device.Indices;
+        using var deviceScope = new ChrysosGraphicsDeviceScope(
+            device,
+            restoreScissorRectangle: true,
+            restoreVertexBuffers: true,
+            restoreIndexBuffer: true
+        );
         batch ??= new SpriteBatch(device);
         additive ??= new BlendState
         {
@@ -301,47 +294,9 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
             }
             finally
             {
-                RestoreFieldState(
-                    device,
-                    previous,
-                    viewport,
-                    scissor,
-                    oldBlend,
-                    oldDepth,
-                    oldRaster,
-                    oldTexture,
-                    oldSampler,
-                    vertices,
-                    indices
-                );
+                deviceScope.Dispose();
             }
         }
-    }
-
-    private static void RestoreFieldState(
-        GraphicsDevice device,
-        RenderTargetBinding[] previous,
-        Viewport viewport,
-        Rectangle scissor,
-        BlendState oldBlend,
-        DepthStencilState oldDepth,
-        RasterizerState oldRaster,
-        Texture oldTexture,
-        SamplerState oldSampler,
-        VertexBufferBinding[] vertices,
-        IndexBuffer indices
-    )
-    {
-        ChrysosRenderState.RestoreRenderTargetsIfChanged(device, previous);
-        device.Viewport = viewport;
-        device.ScissorRectangle = scissor;
-        device.BlendState = oldBlend;
-        device.DepthStencilState = oldDepth;
-        device.RasterizerState = oldRaster;
-        device.Textures[0] = oldTexture;
-        device.SamplerStates[0] = oldSampler;
-        device.SetVertexBuffers(vertices);
-        device.Indices = indices;
     }
 
     private static void DrawWake(Effect shader, Wake wake)

@@ -22,19 +22,14 @@ public sealed class WeepEntityChainSystem : ModSystem
 
     public override void Load()
     {
-        if (Main.dedServ)
-            return;
         On_Main.DrawNPCs += DrawNpcs;
         On_Main.DrawPlayers_AfterProjectiles += DrawPlayers;
     }
 
     public override void Unload()
     {
-        if (!Main.dedServ)
-        {
-            On_Main.DrawNPCs -= DrawNpcs;
-            On_Main.DrawPlayers_AfterProjectiles -= DrawPlayers;
-        }
+        On_Main.DrawNPCs -= DrawNpcs;
+        On_Main.DrawPlayers_AfterProjectiles -= DrawPlayers;
         Reset();
     }
 
@@ -55,7 +50,7 @@ public sealed class WeepEntityChainSystem : ModSystem
     {
         Npcs.Clear();
         playerQueued = false;
-        if (Main.dedServ || Main.gameMenu || ShaderLoader.EntityChainShader is not Effect shader)
+        if (Main.gameMenu || ShaderLoader.EntityChainShader is not Effect shader)
             return;
         Player player = Main.LocalPlayer;
         if (

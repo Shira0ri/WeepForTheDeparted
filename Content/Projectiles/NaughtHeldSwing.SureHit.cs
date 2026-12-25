@@ -254,20 +254,11 @@ public partial class NaughtHeldSwing
             int damageDone = npc.StrikeNPC(hit);
 
             NPCLoader.OnHitByProjectile(npc, Projectile, hit, damageDone);
-            bool previousDispatch = CritFeedbackSystem.DispatchingWeepHit;
-            CritFeedbackSystem.DispatchingWeepHit = Main.dedServ;
-            try
-            {
-                PlayerLoader.OnHitNPCWithProj(owner, Projectile, npc, hit, damageDone);
-            }
-            finally
-            {
-                CritFeedbackSystem.DispatchingWeepHit = previousDispatch;
-            }
+            PlayerLoader.OnHitNPCWithProj(owner, Projectile, npc, hit, damageDone);
             HandleBeatStrikeOnHit(slash, npc, hit, damageDone);
             ProjectileLoader.OnHitNPC(Projectile, npc, hit, damageDone);
 
-            SendSureHitStrikeToClients(owner, npc, hit, damageDone);
+            SendSureHitStrikeToClients(npc, hit);
         }
         finally
         {
@@ -293,23 +284,10 @@ public partial class NaughtHeldSwing
         modifiers.FinalDamage *= 1f + knotStacks * WeepBalance.SureHitRailKnotBonusPerStack;
     }
 
-    private static void SendSureHitStrikeToClients(
-        Player owner,
-        NPC npc,
-        NPC.HitInfo hit,
-        int damageDone
-    )
+    private static void SendSureHitStrikeToClients(NPC npc, NPC.HitInfo hit)
     {
-        if (Main.netMode == NetmodeID.Server)
-        {
-            if (damageDone > 0 && hit.Crit)
-                CritFeedbackSystem.Send(owner.GetModPlayer<NaughtPlayer>(), npc);
+        if (Main.netMode is NetmodeID.Server or NetmodeID.MultiplayerClient)
             NetMessage.SendStrikeNPC(npc, in hit);
-        }
-        else if (Main.netMode == NetmodeID.MultiplayerClient)
-        {
-            NetMessage.SendStrikeNPC(npc, in hit);
-        }
     }
 
     private void TriggerSureHitMiniCut(

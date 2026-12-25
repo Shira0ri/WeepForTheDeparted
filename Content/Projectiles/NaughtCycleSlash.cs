@@ -52,7 +52,7 @@ public partial class NaughtCycleSlash : WeepProjectile
         set => Projectile.ai[0] = value;
     }
 
-    public float Escalate => MathHelper.Clamp(MathF.Abs(Projectile.ai[2]) - 0.01f, 0f, 1f);
+    public float Escalate => MathHelper.Clamp(MathF.Abs(Projectile.ai[2]), 0f, 1f);
     private float SeamAngle => Projectile.ai[1];
 
     private bool StartWorldFixed => (legFlags & FlagStartWorldFixed) != 0;
@@ -101,7 +101,7 @@ public partial class NaughtCycleSlash : WeepProjectile
             return null;
 
         float angle = seamAngle ?? (endWorld - startWorld).ToRotation();
-        float packedAi2 = 0.01f + MathHelper.Clamp(escalate, 0f, 1f);
+        float packedAi2 = MathHelper.Clamp(escalate, 0f, 1f);
         int clampedLinger = Math.Clamp(lingerDuration, 12, 220);
 
         int idx = CasterProjectile.Spawn(

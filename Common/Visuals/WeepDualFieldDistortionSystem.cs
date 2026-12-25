@@ -33,12 +33,6 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
             case BloodLotusShockwave:
                 radius = projectile.width * WeepDistortionTuning.Half;
                 break;
-            case OctoboltCrossRift rift when rift.IsAnyVisualVisible:
-                radius = rift.VisualHalfSize * WeepDistortionTuning.RiftRadiusScale;
-                break;
-            case NaughtCycleSlash:
-                radius = WeepDistortionTuning.SlashRadius;
-                break;
             default:
                 return false;
         }

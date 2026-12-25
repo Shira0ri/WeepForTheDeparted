@@ -159,7 +159,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
                 )
         );
 
-    internal static bool HasAnyDrawable() => activeOwner >= 0 && !Main.dedServ && !Main.gameMenu;
+    internal static bool HasAnyDrawable() => activeOwner >= 0 && !Main.gameMenu;
 
     internal static (Vector4 Line, Vector2 Params) GetDomainSplit(Vector2 size)
     {
@@ -247,8 +247,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         new(progress, focalWorld, aftermath, fast, IsSoftenFlashesEnabled());
 
     private static bool CanPresent(int owner) =>
-        !Main.dedServ
-        && owner >= 0
+        owner >= 0
         && owner < Main.maxPlayers
         && Main.player[owner] is { active: true } player
         && DomainNet.CanPresent(player);
@@ -371,8 +370,6 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
 
     public override void Load()
     {
-        if (Main.dedServ)
-            return;
         Main.OnPreDraw += PrepareShardFrame;
         Main.OnPostDraw += DrawAfterShards;
         On_FilterManager.EndCapture += EndCaptureScreenBreak;
@@ -386,13 +383,10 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
 
     public override void Unload()
     {
-        if (!Main.dedServ)
-        {
-            Main.OnPreDraw -= PrepareShardFrame;
-            Main.OnPostDraw -= DrawAfterShards;
-            On_FilterManager.EndCapture -= EndCaptureScreenBreak;
-            On_FilterManager.CanCapture -= CanCaptureScreenBreak;
-        }
+        Main.OnPreDraw -= PrepareShardFrame;
+        Main.OnPostDraw -= DrawAfterShards;
+        On_FilterManager.EndCapture -= EndCaptureScreenBreak;
+        On_FilterManager.CanCapture -= CanCaptureScreenBreak;
         ResetResources();
     }
 

@@ -15,7 +15,7 @@ public sealed partial class FleetingStepSystem
         if (Main.netMode != NetmodeID.Server)
             return;
 
-        using ModPacket packet = WeepNet.Packet(WeepPacketType.FleetingStepState);
+        using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.FleetingStepState);
         packet.Write(++revision);
         packet.Write(WeepNet.Tick);
         packet.Write(lease);
@@ -33,7 +33,7 @@ public sealed partial class FleetingStepSystem
         for (int first = 0; first < entries.Count; first += 128)
         {
             int count = Math.Min(128, entries.Count - first);
-            using ModPacket packet = WeepNet.Packet(WeepPacketType.FleetingProjectileState);
+            using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.FleetingProjectileState);
             packet.Write(epoch);
             packet.Write(WeepNet.Tick);
             packet.Write(lease);

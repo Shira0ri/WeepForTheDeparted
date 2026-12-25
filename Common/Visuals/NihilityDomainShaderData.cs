@@ -16,17 +16,18 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 public class NihilityDomainShaderData : ScreenShaderData
 {
-    private DomainAuxiliaryState auxiliaryState;
+    private ChrysosTextureSlotSnapshot? auxiliaryState;
     private bool auxiliaryStatePending;
 
     internal bool AuxiliaryStatePending => auxiliaryStatePending;
 
     internal void RestoreAuxiliaryState()
     {
-        if (!auxiliaryStatePending)
+        if (!auxiliaryStatePending || auxiliaryState is not { } snapshot)
             return;
         auxiliaryStatePending = false;
-        auxiliaryState.RestoreFilterSlots(Main.graphics.GraphicsDevice);
+        auxiliaryState = null;
+        snapshot.Restore(Main.graphics.GraphicsDevice, 1, 2);
     }
 
     public NihilityDomainShaderData(Asset<Effect> shader, string passName)
@@ -36,7 +37,9 @@ public class NihilityDomainShaderData : ScreenShaderData
     {
         if (!auxiliaryStatePending)
         {
-            auxiliaryState = new DomainAuxiliaryState(Main.graphics.GraphicsDevice);
+            auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(
+                Main.graphics.GraphicsDevice
+            );
             auxiliaryStatePending = true;
         }
         try

@@ -28,7 +28,7 @@ public sealed partial class NaughtWaterReflectionSystem
 
         BindWaterParameters(shader);
         GraphicsDevice device = Main.graphics.GraphicsDevice;
-        var auxiliaryState = new DomainAuxiliaryState(device);
+        var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(device);
         SpriteBatch batch = Main.spriteBatch;
         batch.Begin(
             SpriteSortMode.Immediate,
@@ -57,7 +57,7 @@ public sealed partial class NaughtWaterReflectionSystem
             }
             finally
             {
-                auxiliaryState.Restore(device);
+                auxiliaryState.Restore(device, 1, 2, 3);
             }
         }
     }

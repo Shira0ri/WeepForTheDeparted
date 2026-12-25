@@ -208,6 +208,7 @@ public partial class VoidFissure : WeepProjectile
         float pullRadiusSq = PullRadius * PullRadius;
         float dmgRadiusSq = damageRadius * damageRadius;
         uint currentTick = Main.GameUpdateCount;
+        uint tickStamp = currentTick + 1u;
 
         for (int i = 0; canStrike && i < Main.maxNPCs; i++)
         {
@@ -234,17 +235,17 @@ public partial class VoidFissure : WeepProjectile
             if (centerDistSq <= pullRadiusSq && IsValidCrowdControlTarget(npc))
             {
                 // Prevent multiple overlapping portals from multiplying pull velocity
-                if (lastPullTick[i] != currentTick)
+                if (lastPullTick[i] != tickStamp)
                 {
-                    lastPullTick[i] = currentTick;
+                    lastPullTick[i] = tickStamp;
                     ApplyVortexPull(npc, (float)Math.Sqrt(centerDistSq));
                     if (Main.netMode == NetmodeID.Server && currentTick % 10 == 0)
                         npc.netUpdate = true;
                 }
 
-                if (closestDistSq <= dmgRadiusSq && lastSlowTick[i] != currentTick + 1u)
+                if (closestDistSq <= dmgRadiusSq && lastSlowTick[i] != tickStamp)
                 {
-                    lastSlowTick[i] = currentTick + 1u;
+                    lastSlowTick[i] = tickStamp;
                     ApplyMovementSlow(npc);
                 }
             }
@@ -253,10 +254,10 @@ public partial class VoidFissure : WeepProjectile
             if (
                 canStrike
                 && closestDistSq <= dmgRadiusSq
-                && (lastDamageTick[i] == 0 || currentTick - lastDamageTick[i] >= HitCooldownTicks)
+                && (lastDamageTick[i] == 0 || tickStamp - lastDamageTick[i] >= HitCooldownTicks)
             )
             {
-                lastDamageTick[i] = currentTick;
+                lastDamageTick[i] = tickStamp;
                 StrikePortalTarget(npc, naughtPlayer, closestPoint);
             }
         }

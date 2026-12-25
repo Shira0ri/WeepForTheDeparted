@@ -271,7 +271,7 @@ public sealed partial class DomainAtmosphereSystem : ModSystem
         float strength
     )
     {
-        if (Main.dedServ || !HasWork())
+        if (!HasWork())
             return;
         direction = direction.SafeNormalize(Vector2.UnitX);
         for (int i = 0; i < DomainAtmosphereTuning.SprayCount; i++)

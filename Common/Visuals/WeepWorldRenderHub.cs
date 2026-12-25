@@ -31,9 +31,6 @@ public sealed class WeepWorldRenderHub : ModSystem
 
     public override void Load()
     {
-        if (Main.dedServ)
-            return;
-
         RegisterTilePasses();
         RegisterPlayerAndInfernoPasses();
     }
@@ -44,8 +41,7 @@ public sealed class WeepWorldRenderHub : ModSystem
             ChrysosWorldRenderPass.BeforeTiles,
             NihilityDomainRender.DrawBeforeTiles,
             isActive: static () =>
-                !Main.dedServ
-                && (
+                (
                     ScreenBreakFinisherSystem.IsHoldingDomainFull()
                     || (
                         NihilityDomainSystem.IsDomainActive
@@ -59,8 +55,7 @@ public sealed class WeepWorldRenderHub : ModSystem
             ChrysosWorldRenderPass.NPCsOverTiles,
             NihilityDismemberRender.CapturePendingActors,
             isActive: static () =>
-                !Main.dedServ
-                && !Main.gameMenu
+                !Main.gameMenu
                 && (NihilityDismember.Targets.Count > 0 || NihilityDismember.Actors.Count > 0),
             weight: 0f
         );
@@ -69,8 +64,7 @@ public sealed class WeepWorldRenderHub : ModSystem
             ChrysosWorldRenderPass.NPCsOverTiles,
             NihilityDomainRender.DrawNPCsOverTiles,
             isActive: static () =>
-                !Main.dedServ
-                && (
+                (
                     ScreenBreakFinisherSystem.IsHoldingDomainFull()
                     || NihilityDomainSystem.WorldDarkenAmount > 0.005f
                 ),
@@ -80,8 +74,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,
             OctoboltPortalRenderSystem.DrawMiniDomainPortals,
-            isActive: static () =>
-                !Main.dedServ && OctoboltPortalRenderSystem.HasAnyPortalBackground(),
+            isActive: static () => OctoboltPortalRenderSystem.HasAnyPortalBackground(),
             weight: 1.15f
         );
     }
@@ -98,15 +91,14 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
             OctoboltPortalRenderSystem.DrawRiftForegrounds,
-            isActive: static () =>
-                !Main.dedServ && OctoboltPortalRenderSystem.HasAnyForegroundRift(),
+            isActive: static () => OctoboltPortalRenderSystem.HasAnyForegroundRift(),
             weight: 1.20f
         );
 
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
             Ult3DRenderHandle.DrawBeforePlayers,
-            isActive: static () => !Main.gameMenu && !Main.dedServ && ActiveUltsScratch.Count > 0,
+            isActive: static () => !Main.gameMenu && ActiveUltsScratch.Count > 0,
             weight: 1.2f
         );
     }
@@ -132,22 +124,21 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
             Ult3DRenderHandle.DrawAfterPlayers,
-            isActive: static () => !Main.gameMenu && !Main.dedServ && ActiveUltsScratch.Count > 0,
+            isActive: static () => !Main.gameMenu && ActiveUltsScratch.Count > 0,
             weight: 1.2f
         );
 
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
             OctoboltPortalRenderSystem.DrawCasterImpactVignette,
-            isActive: static () =>
-                !Main.dedServ && OctoboltPortalRenderSystem.GetLocalVignetteAlpha() > 0.01f,
+            isActive: static () => OctoboltPortalRenderSystem.GetLocalVignetteAlpha() > 0.01f,
             weight: 2.5f
         );
 
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforeInfernoRings,
             CrimsonKnotDrawAdapter.Draw,
-            isActive: static () => !Main.gameMenu && !Main.dedServ,
+            isActive: static () => !Main.gameMenu,
             weight: 2.0f
         );
 
@@ -248,17 +239,11 @@ public sealed class WeepWorldRenderHub : ModSystem
 
     public override void PostUpdateProjectiles()
     {
-        if (Main.dedServ)
-            return;
-
         NaughtSlashRenderSystem.UpdateLingering();
     }
 
     public override void PostUpdateEverything()
     {
-        if (Main.dedServ)
-            return;
-
         if (Main.gameMenu)
         {
             ClearBuckets();

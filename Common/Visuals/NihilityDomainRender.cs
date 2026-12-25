@@ -31,7 +31,7 @@ public static partial class NihilityDomainRender
         RenderTargetBinding[] previous = gd.GetRenderTargets();
         if (ChrysosRenderState.HasDiscardTarget(previous))
             return;
-        var auxiliaryState = new DomainAuxiliaryState(gd);
+        var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(gd);
         Viewport previousViewport = gd.Viewport;
         Rectangle previousScissor = gd.ScissorRectangle;
         preRendering = true;
@@ -52,7 +52,7 @@ public static partial class NihilityDomainRender
             }
             finally
             {
-                auxiliaryState.Restore(gd);
+                auxiliaryState.Restore(gd, 1, 2, 3);
             }
         }
     }
@@ -369,7 +369,9 @@ public static partial class NihilityDomainRender
         )
             return false;
 
-        var auxiliaryState = new DomainAuxiliaryState(Main.graphics.GraphicsDevice);
+        var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(
+            Main.graphics.GraphicsDevice
+        );
         sb.Begin(
             SpriteSortMode.Immediate,
             BlendState.AlphaBlend,
@@ -397,7 +399,7 @@ public static partial class NihilityDomainRender
             }
             finally
             {
-                auxiliaryState.Restore(Main.graphics.GraphicsDevice);
+                auxiliaryState.Restore(Main.graphics.GraphicsDevice, 1, 2, 3);
             }
         }
         return true;
@@ -411,7 +413,9 @@ public static partial class NihilityDomainRender
         int height
     )
     {
-        var auxiliaryState = new DomainAuxiliaryState(Main.graphics.GraphicsDevice);
+        var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(
+            Main.graphics.GraphicsDevice
+        );
         sb.Begin(
             SpriteSortMode.Immediate,
             BlendState.AlphaBlend,
@@ -434,7 +438,7 @@ public static partial class NihilityDomainRender
             }
             finally
             {
-                auxiliaryState.Restore(Main.graphics.GraphicsDevice);
+                auxiliaryState.Restore(Main.graphics.GraphicsDevice, 1, 2, 3);
             }
         }
     }
