@@ -40,52 +40,52 @@ public partial class SlashedDreamUltimate
 
     private void EmitResurgeWindupGleam(float c)
     {
-        if (Owner == null)
+        if (
+            Owner == null
+            || (c < 0.70f && !(IsFastUltimateEnabled && swingTimer >= coilEndTick - 1))
+        )
             return;
 
-        if (c >= 0.70f || (IsFastUltimateEnabled && swingTimer >= coilEndTick - 1))
+        if (!Main.dedServ)
         {
-            if (!Main.dedServ)
-            {
-                Vector2 hiltWorld = Ult3DProjection.Project(
-                    Hilt3D,
-                    SafeFrameOrigin,
-                    LockedFacingDir,
-                    out float persp
-                );
-                Vector2 tipWorld = Ult3DProjection.Project(
-                    Tip3D,
-                    SafeFrameOrigin,
-                    LockedFacingDir,
-                    out _
-                );
-                float gProg = c >= 0.70f ? (c - 0.70f) / 0.30f : 0.5f;
-                float gAlpha = MathF.Sin(gProg * MathHelper.Pi);
-                ActiveGleams.Add(
-                    new UltGleamFlash3D
+            Vector2 hiltWorld = Ult3DProjection.Project(
+                Hilt3D,
+                SafeFrameOrigin,
+                LockedFacingDir,
+                out float persp
+            );
+            Vector2 tipWorld = Ult3DProjection.Project(
+                Tip3D,
+                SafeFrameOrigin,
+                LockedFacingDir,
+                out _
+            );
+            float gProg = c >= 0.70f ? (c - 0.70f) / 0.30f : 0.5f;
+            float gAlpha = MathF.Sin(gProg * MathHelper.Pi);
+            ActiveGleams.Add(
+                new UltGleamFlash3D
+                {
+                    WorldPos = Vector2.Lerp(hiltWorld, tipWorld, 0.35f),
+                    AxisAngle = (tipWorld - hiltWorld).ToRotation(),
+                    Alpha = gAlpha * 0.95f,
+                    Scale = persp * 0.85f,
+                }
+            );
+        }
+        if (!resurgeWindupFlashSpawned)
+        {
+            resurgeWindupFlashSpawned = true;
+            if (Main.netMode == NetmodeID.SinglePlayer)
+                SoundEngine.PlaySound(
+                    SoundID.Item29 with
                     {
-                        WorldPos = Vector2.Lerp(hiltWorld, tipWorld, 0.35f),
-                        AxisAngle = (tipWorld - hiltWorld).ToRotation(),
-                        Alpha = gAlpha * 0.95f,
-                        Scale = persp * 0.85f,
-                    }
+                        Pitch = 0.65f,
+                        Volume = 0.65f,
+                    },
+                    Owner.Center
                 );
-            }
-            if (!resurgeWindupFlashSpawned)
-            {
-                resurgeWindupFlashSpawned = true;
-                if (Main.netMode == NetmodeID.SinglePlayer)
-                    SoundEngine.PlaySound(
-                        SoundID.Item29 with
-                        {
-                            Pitch = 0.65f,
-                            Volume = 0.65f,
-                        },
-                        Owner.Center
-                    );
-                else if (Main.netMode == NetmodeID.Server)
-                    Cue(29, 2);
-            }
+            else if (Main.netMode == NetmodeID.Server)
+                Cue(29, 2);
         }
     }
 
