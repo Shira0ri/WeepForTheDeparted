@@ -44,11 +44,81 @@ public static partial class Ult3DRenderHandle
     private static Texture2D? cachedBrushTex;
     private static Texture2D? cachedNoiseTex;
 
+    private static int renderErrorCooldown;
+    private static int consecutiveRenderErrors;
+    private static long lastCooldownDecrementTick = -1;
+    private static long beforePassSucceededTick = -1;
+    private static bool ribbonCacheValidForFrame;
+    private static uint ribbonCacheTick;
+    private const int ErrorRetryCooldownTicks = 60;
+    private const int MaxConsecutiveRenderErrors = 5;
+
     public static bool IsUltShaderAndRenderHealthy { get; private set; } = true;
+    internal static int RenderErrorCooldown => renderErrorCooldown;
+    internal static int ConsecutiveRenderErrors => consecutiveRenderErrors;
+    internal static long BeforePassSucceededTick => beforePassSucceededTick;
+    internal static bool RibbonCacheValidForFrame => ribbonCacheValidForFrame;
+
+    internal static void RecordBeforePassSuccess(uint currentTick) =>
+        beforePassSucceededTick = currentTick;
+
+    internal static void RecordAfterPassSuccess(uint currentTick)
+    {
+        if (beforePassSucceededTick == currentTick)
+        {
+            consecutiveRenderErrors = 0;
+            beforePassSucceededTick = -1;
+        }
+    }
 
     internal static void ResetSessionHealth()
     {
         IsUltShaderAndRenderHealthy = true;
+        renderErrorCooldown = 0;
+        consecutiveRenderErrors = 0;
+        lastCooldownDecrementTick = -1;
+        beforePassSucceededTick = -1;
+        ClearRibbonCache();
+        ribbonCache.Clear();
+    }
+
+    private static bool CanAttemptUltRender() => CanAttemptUltRender(Main.GameUpdateCount);
+
+    internal static bool CanAttemptUltRender(uint currentTick)
+    {
+        if (!IsUltShaderAndRenderHealthy)
+            return false;
+        if (renderErrorCooldown > 0)
+        {
+            if (lastCooldownDecrementTick != currentTick)
+            {
+                lastCooldownDecrementTick = currentTick;
+                renderErrorCooldown--;
+            }
+            return false;
+        }
+        return lastCooldownDecrementTick != currentTick;
+    }
+
+    private static void RecordUltRenderFailure(string passName, Exception ex) =>
+        RecordUltRenderFailure(passName, ex, Main.GameUpdateCount);
+
+    internal static void RecordUltRenderFailure(string passName, Exception ex, uint currentTick)
+    {
+        consecutiveRenderErrors++;
+        renderErrorCooldown = ErrorRetryCooldownTicks;
+        lastCooldownDecrementTick = currentTick;
+        beforePassSucceededTick = -1;
+        ClearRibbonCache();
+        ribbonCache.Clear();
+        if (consecutiveRenderErrors >= MaxConsecutiveRenderErrors)
+            IsUltShaderAndRenderHealthy = false;
+        ModContent
+            .GetInstance<WeepForTheDepartedMod>()
+            ?.Logger.Warn(
+                $"[Ult3DRenderHandle] {passName} failure ({consecutiveRenderErrors}/{MaxConsecutiveRenderErrors}).",
+                ex
+            );
     }
 
     internal static void DisposeAllResources()
@@ -56,8 +126,14 @@ public static partial class Ult3DRenderHandle
         ResetSessionHealth();
         BlendState? oldBlend = additiveBlend;
         additiveBlend = null;
-        if (oldBlend is not null)
-            Main.QueueMainThreadAction(oldBlend.Dispose);
+        if (!Main.dedServ && oldBlend is not null)
+        {
+            Main.QueueMainThreadAction(() =>
+            {
+                if (!oldBlend.IsDisposed)
+                    oldBlend.Dispose();
+            });
+        }
         cachedUltBladeTex = null;
         cachedSheathTex = null;
         cachedHiltTex = null;
@@ -67,6 +143,7 @@ public static partial class Ult3DRenderHandle
         nearRibbonVertsScratch.Clear();
         sortedAfterimagesScratch.Clear();
         activeUltsScratch.Clear();
+        ribbonCache.Clear();
     }
 
     private static void CollectActiveUltimates()
@@ -86,23 +163,34 @@ public static partial class Ult3DRenderHandle
 
     private static void EnsureAssets()
     {
-        cachedUltBladeTex ??= TryLoadTexture(
-            "WeepForTheDeparted/Content/Items/Weapons/NaughtUltBlade"
-        );
-        cachedSheathTex ??= TryLoadTexture(
-            "WeepForTheDeparted/Content/Items/Weapons/NaughtSheathBody"
-        ) ?? TryLoadTexture("WeepForTheDeparted/Content/Items/Weapons/NaughtSheath");
-        cachedHiltTex ??= TryLoadTexture(
-            "WeepForTheDeparted/Content/Items/Weapons/NaughtUnsheathHilt"
-        );
-        cachedBrushTex ??= ChrysosShaderLoader.SlashBrush01?.Value;
-        cachedNoiseTex ??= ChrysosShaderLoader.RiftNoise?.Value;
+        if (cachedUltBladeTex is not { IsDisposed: false })
+            cachedUltBladeTex = TryLoadTexture(
+                "WeepForTheDeparted/Content/Items/Weapons/NaughtUltBlade"
+            );
+        if (cachedSheathTex is not { IsDisposed: false })
+            cachedSheathTex = TryLoadTexture(
+                "WeepForTheDeparted/Content/Items/Weapons/NaughtSheathBody"
+            ) ?? TryLoadTexture("WeepForTheDeparted/Content/Items/Weapons/NaughtSheath");
+        if (cachedHiltTex is not { IsDisposed: false })
+            cachedHiltTex = TryLoadTexture(
+                "WeepForTheDeparted/Content/Items/Weapons/NaughtUnsheathHilt"
+            );
+        if (cachedBrushTex is not { IsDisposed: false })
+            cachedBrushTex = ChrysosShaderLoader.SlashBrush01?.Value;
+        if (cachedNoiseTex is not { IsDisposed: false })
+            cachedNoiseTex = ChrysosShaderLoader.RiftNoise?.Value;
     }
 
-    private static Texture2D? TryLoadTexture(string path) =>
-        ModContent.HasAsset(path)
-            ? ModContent.Request<Texture2D>(path, AssetRequestMode.ImmediateLoad).Value
-            : null;
+    private static Texture2D? TryLoadTexture(string path)
+    {
+        if (!ModContent.HasAsset(path))
+            return null;
+        Asset<Texture2D> asset = ModContent.Request<Texture2D>(
+            path,
+            AssetRequestMode.ImmediateLoad
+        );
+        return asset is { IsLoaded: true, Value: { IsDisposed: false } tex } ? tex : null;
+    }
 
     private static void ApplyUltQuadPass(
         Effect ultQuad,
@@ -113,12 +201,20 @@ public static partial class Ult3DRenderHandle
         float silhouetteStrength
     )
     {
-        EffectTechnique tech = ultQuad.Techniques[techniqueName];
+        if (ultQuad.IsDisposed)
+            return;
+        using var techniqueScope = new ChrysosEffectTechniqueScope(ultQuad);
+        EffectTechnique? tech = ultQuad.Techniques[techniqueName];
         if (tech != null)
             ultQuad.CurrentTechnique = tech;
 
+        EffectTechnique? activeTech = ultQuad.CurrentTechnique;
+        Texture2D? quadTex = texture ?? TextureAssets.MagicPixel?.Value;
+        if (activeTech is not { Passes.Count: > 0 } || quadTex is not { IsDisposed: false })
+            return;
+
         ultQuad.Parameters["transformMatrix"]?.SetValue(transformMatrix);
-        ultQuad.Parameters["uQuadTex"]?.SetValue(texture ?? TextureAssets.MagicPixel.Value);
+        ultQuad.Parameters["uQuadTex"]?.SetValue(quadTex);
         ultQuad
             .Parameters["uSilhouetteColor"]
             ?.SetValue(
@@ -130,12 +226,12 @@ public static partial class Ult3DRenderHandle
                 )
             );
         ultQuad.Parameters["uSilhouetteStrength"]?.SetValue(silhouetteStrength);
-        ultQuad.CurrentTechnique.Passes[0].Apply();
+        activeTech.Passes[0].Apply();
     }
 
     internal static void DrawBeforePlayers(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)
     {
-        if (Main.gameMenu || Main.dedServ)
+        if (Main.gameMenu || Main.dedServ || graphicsDevice.IsDisposed)
             return;
 
         CollectActiveUltimates();
@@ -143,19 +239,18 @@ public static partial class Ult3DRenderHandle
             return;
 
         Effect? ultQuad = ShaderLoader.UltQuadShader;
-        if (!IsUltShaderAndRenderHealthy || ultQuad == null || ultQuad.IsDisposed)
+        if (!CanAttemptUltRender() || ultQuad is not { IsDisposed: false })
             return;
 
         EnsureAssets();
+        ClearRibbonCache();
+        ribbonCacheTick = Main.GameUpdateCount;
+        ribbonCacheValidForFrame = true;
         Matrix transformMatrix = WeepRenderScope.BuildWorldViewProjection(graphicsDevice);
-
-        BlendState origBlend = graphicsDevice.BlendState;
-        RasterizerState origRaster = graphicsDevice.RasterizerState;
-        DepthStencilState origDepth = graphicsDevice.DepthStencilState;
-        SamplerState origSampler = graphicsDevice.SamplerStates[0];
-        Texture origTexture0 = graphicsDevice.Textures[0];
-        Texture origTexture1 = graphicsDevice.Textures[1];
-        SamplerState origSampler1 = graphicsDevice.SamplerStates[1];
+        using var deviceScope = new ChrysosGraphicsDeviceScope(
+            graphicsDevice,
+            restoreRenderTargets: false
+        );
 
         try
         {
@@ -169,30 +264,18 @@ public static partial class Ult3DRenderHandle
                     activeUltsScratch[i]
                 );
             }
+            RecordBeforePassSuccess(Main.GameUpdateCount);
         }
         catch (Exception ex)
             when (ex is InvalidOperationException or ObjectDisposedException or ArgumentException)
         {
-            IsUltShaderAndRenderHealthy = false;
-            ModContent
-                .GetInstance<WeepForTheDepartedMod>()
-                ?.Logger.Warn("[Ult3DRenderHandle] DrawBeforePlayers fallback triggered.", ex);
-        }
-        finally
-        {
-            graphicsDevice.Textures[1] = origTexture1;
-            graphicsDevice.SamplerStates[1] = origSampler1;
-            graphicsDevice.Textures[0] = origTexture0;
-            graphicsDevice.BlendState = origBlend;
-            graphicsDevice.RasterizerState = origRaster;
-            graphicsDevice.DepthStencilState = origDepth;
-            graphicsDevice.SamplerStates[0] = origSampler;
+            RecordUltRenderFailure(nameof(DrawBeforePlayers), ex);
         }
     }
 
     internal static void DrawAfterPlayers(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)
     {
-        if (Main.gameMenu || Main.dedServ)
+        if (Main.gameMenu || Main.dedServ || graphicsDevice.IsDisposed)
             return;
 
         CollectActiveUltimates();
@@ -200,19 +283,17 @@ public static partial class Ult3DRenderHandle
             return;
 
         Effect? ultQuad = ShaderLoader.UltQuadShader;
-        if (!IsUltShaderAndRenderHealthy || ultQuad == null || ultQuad.IsDisposed)
+        if (!CanAttemptUltRender() || ultQuad is not { IsDisposed: false })
             return;
 
         EnsureAssets();
+        if (!ribbonCacheValidForFrame || ribbonCacheTick != Main.GameUpdateCount)
+            ClearRibbonCache();
         Matrix transformMatrix = WeepRenderScope.BuildWorldViewProjection(graphicsDevice);
-
-        BlendState origBlend = graphicsDevice.BlendState;
-        RasterizerState origRaster = graphicsDevice.RasterizerState;
-        DepthStencilState origDepth = graphicsDevice.DepthStencilState;
-        SamplerState origSampler = graphicsDevice.SamplerStates[0];
-        Texture origTexture0 = graphicsDevice.Textures[0];
-        Texture origTexture1 = graphicsDevice.Textures[1];
-        SamplerState origSampler1 = graphicsDevice.SamplerStates[1];
+        using var deviceScope = new ChrysosGraphicsDeviceScope(
+            graphicsDevice,
+            restoreRenderTargets: false
+        );
 
         try
         {
@@ -226,24 +307,16 @@ public static partial class Ult3DRenderHandle
                     activeUltsScratch[i]
                 );
             }
+            RecordAfterPassSuccess(Main.GameUpdateCount);
         }
         catch (Exception ex)
             when (ex is InvalidOperationException or ObjectDisposedException or ArgumentException)
         {
-            IsUltShaderAndRenderHealthy = false;
-            ModContent
-                .GetInstance<WeepForTheDepartedMod>()
-                ?.Logger.Warn("[Ult3DRenderHandle] DrawAfterPlayers fallback triggered.", ex);
+            RecordUltRenderFailure(nameof(DrawAfterPlayers), ex);
         }
         finally
         {
-            graphicsDevice.Textures[1] = origTexture1;
-            graphicsDevice.SamplerStates[1] = origSampler1;
-            graphicsDevice.Textures[0] = origTexture0;
-            graphicsDevice.BlendState = origBlend;
-            graphicsDevice.RasterizerState = origRaster;
-            graphicsDevice.DepthStencilState = origDepth;
-            graphicsDevice.SamplerStates[0] = origSampler;
+            ClearRibbonCache();
         }
     }
 

@@ -70,20 +70,20 @@ float4 PS_PetalFlash(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
 float4 PS_ReadyEnergy(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
     float silhouette = tex2D(uImage0, coords).r;
-    if (silhouette <= 0.004)
-        return float4(0, 0, 0, 0);
-
     float2 delta = coords - 0.5;
     float dist = length(delta);
-    float angle = atan2(delta.y, delta.x) / TWO_PI + 0.5;
+    float angle = (dot(delta, delta) > 1e-10 ? atan2(delta.y, delta.x) : 0.0) / TWO_PI + 0.5;
 
-    // Layer A: outward-flowing radial filaments
+    // Layer A: outward-flowing radial filaments (sampled outside early-out for ps_3_0 derivative safety).
     float2 uvA = float2(angle * 3.0 + uTime * 0.18, dist * 2.2 - uTime * 0.65);
     float nA = tex2D(uNoiseTex, uvA).r;
 
     // Layer B: counter-drifting fine energy veins
     float2 uvB = float2(coords.x * 2.1 - uTime * 0.22, coords.y * 2.1 + uTime * 0.31);
     float nB = tex2D(uNoiseTex, uvB).r;
+
+    if (silhouette <= 0.004)
+        return float4(0, 0, 0, 0);
 
     // Combine into high-contrast energy ribbons, brighter near the inner ring
     float ribbons = saturate((nA * 0.62 + nB * 0.58 - 0.28) * 1.9);
@@ -109,10 +109,7 @@ float4 PS_VortexCore(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
 
     // Circular outer mask (leaves small 0.02 AA pad inside quad edge)
     float outerAlpha = 1.0 - smoothstep(0.455, 0.495, dist);
-    if (outerAlpha <= 0.002)
-        return float4(0, 0, 0, 0);
-
-    float angle = atan2(delta.y, delta.x);
+    float angle = dot(delta, delta) > 1e-10 ? atan2(delta.y, delta.x) : 0.0;
     float normAngle = angle / TWO_PI + 0.5;
 
     // Logarithmic/spiral twist pulling filaments inward toward the event horizon
@@ -126,8 +123,11 @@ float4 PS_VortexCore(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
         dist * 2.3 + uTime * uSwirlSpeed * 0.18
     );
 
+    // Sample outside early-out so implicit derivatives remain valid on ps_3_0.
     float n1 = tex2D(uImage0, swirlUv1).r;
     float n2 = tex2D(uImage0, swirlUv2).r;
+    if (outerAlpha <= 0.002)
+        return float4(0, 0, 0, 0);
     float swirl = saturate((n1 * 0.55 + n2 * 0.65 - 0.22) * 1.55);
 
     // Pitch-black singularity center fading into swirling mid-ring

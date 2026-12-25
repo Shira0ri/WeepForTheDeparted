@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
 using Terraria.Audio;
+using Terraria.GameContent;
 using Terraria.Graphics.Effects;
 using Terraria.Graphics.Shaders;
 using Terraria.ID;
@@ -58,41 +59,63 @@ public class NihilityDomainShaderData : ScreenShaderData
     private void ApplyDomainShader()
     {
         Effect effect = Shader;
-        if (effect != null)
+        if (effect is { IsDisposed: false })
         {
             var screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
-            var (splitLine, splitParams) = ScreenBreakFinisherSystem.GetDomainSplit(screenSize);
-            effect.Parameters["uSplitLine"]?.SetValue(splitLine);
-            effect.Parameters["uSplitParams"]?.SetValue(splitParams);
-            effect
-                .Parameters["uBreakParams"]
-                ?.SetValue(ScreenBreakFinisherSystem.GetDomainBreakWeights());
+            BindSharedParams(effect, screenSize);
             if (ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
             {
                 gd.Textures[1] = ScreenBreakFinisherSystem.DomainBreakMask;
                 gd.SamplerStates[1] = SamplerState.LinearClamp;
-                gd.Textures[2] = ChrysosShaderLoader.WaterCapillaryPack?.Value;
+                gd.Textures[2] = ChrysosShaderLoader.WaterCapillaryPack?.Value
+                    ?? TextureAssets.MagicPixel?.Value;
                 gd.SamplerStates[2] = SamplerState.LinearWrap;
             }
-            effect.Parameters["uScreenSize"]?.SetValue(screenSize);
-            effect.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
-            float currentOpacity =
-                (NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainClosingActive)
-                    ? NihilityDomainSystem.DomainIntensity
-                    : 0f;
-            if (ScreenBreakFinisherSystem.IsHoldingDomainFull())
-                currentOpacity = 1f;
-            effect.Parameters["uOpacity"]?.SetValue(currentOpacity);
             effect.Parameters["uNegativeFlash"]?.SetValue(NihilityDomainSystem.NegativeFlash);
             effect.Parameters["uAnomalyPulse"]?.SetValue(NihilityDomainSystem.AnomalyPulse);
             effect
                 .Parameters["uFallbackGrade"]
                 ?.SetValue(WeepCompatibility.HasNotQuiteNitrate ? 0f : 1f);
-
-            ApplyDomainMasks(effect, screenSize);
+            effect.Parameters["uMaskAmbient"]?.SetValue(ComputeMaskAmbient());
         }
 
         base.Apply();
+    }
+
+    internal static void BindSharedParams(Effect effect, Vector2 screenSize)
+    {
+        var (splitLine, _) = ScreenBreakFinisherSystem.GetDomainSplit(screenSize);
+        effect.Parameters["uSplitLine"]?.SetValue(splitLine);
+        effect
+            .Parameters["uBreakParams"]
+            ?.SetValue(ScreenBreakFinisherSystem.GetDomainBreakWeights());
+        effect.Parameters["uScreenSize"]?.SetValue(screenSize);
+        effect.Parameters["uOpacity"]?.SetValue(GetCurrentOpacity());
+        ApplyDomainMasks(effect, screenSize);
+    }
+
+    private static float GetCurrentOpacity()
+    {
+        float currentOpacity =
+            (NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainClosingActive)
+                ? NihilityDomainSystem.DomainIntensity
+                : 0f;
+        if (ScreenBreakFinisherSystem.IsHoldingDomainFull())
+            currentOpacity = 1f;
+        return currentOpacity;
+    }
+
+    private static float ComputeMaskAmbient()
+    {
+        if (Main.netMode != NetmodeID.MultiplayerClient)
+            return 0f;
+        bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
+        Vector2 origin = held
+            ? ScreenBreakFinisherSystem.HeldDomainOrigin
+            : NihilityDomainSystem.DomainRevealOrigin;
+        if (DomainNet.ViewportInside(origin))
+            return 0f;
+        return WeepCompatibility.HasNotQuiteNitrate ? 0.50f : 0.28f;
     }
 
     private static void ApplyDomainMasks(Effect effect, Vector2 screenSize)
@@ -131,23 +154,8 @@ public class NihilityDomainShaderData : ScreenShaderData
         effect.Parameters["uAudienceActive"]?.SetValue(multiplayer ? 1f : 0f);
         effect.Parameters["uAudienceCenter"]?.SetValue(audienceUV);
         effect.Parameters["uAudienceRadius"]?.SetValue(audienceRadius);
-        float maskAmbient = 0f;
-        if (
-            multiplayer
-            && !DomainNet.ViewportInside(
-                held
-                    ? ScreenBreakFinisherSystem.HeldDomainOrigin
-                    : NihilityDomainSystem.DomainRevealOrigin
-            )
-        )
-            maskAmbient = WeepCompatibility.HasNotQuiteNitrate ? 0.50f : 0.28f;
-        effect.Parameters["uMaskAmbient"]?.SetValue(maskAmbient);
-
         effect.Parameters["uRippleCenter"]?.SetValue(rippleUV);
         effect.Parameters["uRippleRadius"]?.SetValue(rippleRadiusNorm);
         effect.Parameters["uRippleActive"]?.SetValue(waveActive ? 1.0f : 0.0f);
-
-        effect.Parameters["uPurpleResonance"]?.SetValue(0f);
-        effect.Parameters["uResWaveActive"]?.SetValue(0f);
     }
 }

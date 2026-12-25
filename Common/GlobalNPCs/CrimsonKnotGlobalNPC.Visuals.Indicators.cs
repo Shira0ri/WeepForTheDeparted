@@ -212,41 +212,42 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     )
     {
         Effect? witherShader = ShaderLoader.WitheredRiverShader;
-        Texture2D pixel = TextureAssets.MagicPixel.Value;
-        EffectTechnique? sealTech = witherShader?.Techniques["TechWitherSeal"];
-        if (witherShader == null || pixel == null || sealTech == null)
+        if (
+            witherShader is not { IsDisposed: false }
+            || TextureAssets.MagicPixel?.Value is not { IsDisposed: false } pixel
+            || witherShader.Techniques["TechWitherSeal"] is not { } sealTech
+        )
             return false;
 
+        using var techniqueScope = new ChrysosEffectTechniqueScope(witherShader);
         witherShader.CurrentTechnique = sealTech;
         witherShader.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
         witherShader.Parameters["uFade"]?.SetValue(fade);
         witherShader.Parameters["uFlash"]?.SetValue(flash);
         witherShader.Parameters["uSeed"]?.SetValue(seed);
 
-        using (
-            WeepSpriteBatchScope.Begin(
-                spriteBatch,
-                SpriteSortMode.Immediate,
-                BlendState.AlphaBlend,
-                SamplerState.LinearClamp,
-                witherShader
-            )
-        )
-        {
-            float quadSize = radius * 2.55f;
-            var pixelScale = new Vector2(quadSize / pixel.Width, quadSize / pixel.Height);
-            spriteBatch.Draw(
-                pixel,
-                center,
-                null,
-                Color.White,
-                0f,
-                pixel.Size() * 0.5f,
-                pixelScale,
-                SpriteEffects.None,
-                0f
-            );
-        }
+        using var scope = WeepSpriteBatchScope.Begin(
+            spriteBatch,
+            SpriteSortMode.Immediate,
+            BlendState.AlphaBlend,
+            SamplerState.LinearClamp,
+            witherShader
+        );
+        if (!scope.IsValid)
+            return false;
+        float quadSize = radius * 2.55f;
+        var pixelScale = new Vector2(quadSize / pixel.Width, quadSize / pixel.Height);
+        spriteBatch.Draw(
+            pixel,
+            center,
+            null,
+            Color.White,
+            0f,
+            pixel.Size() * 0.5f,
+            pixelScale,
+            SpriteEffects.None,
+            0f
+        );
         return true;
     }
 

@@ -21,9 +21,9 @@ public static partial class Ult3DRenderHandle
     {
         Effect? fx = ChrysosShaderLoader.SlashShader?.Value;
         if (
-            fx == null
-            || cachedBrushTex == null
-            || cachedNoiseTex == null
+            fx is not { IsDisposed: false }
+            || cachedBrushTex is not { IsDisposed: false }
+            || cachedNoiseTex is not { IsDisposed: false }
             || ult.ActiveSeams.Count == 0
         )
             return;

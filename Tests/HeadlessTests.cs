@@ -19,6 +19,7 @@ public static partial class HeadlessTests
         Run(nameof(VerifyPublicReferenceContracts), VerifyPublicReferenceContracts);
         Run(nameof(NaughtPlayer.RunModalInputTests), NaughtPlayer.RunModalInputTests);
         Run(nameof(Wave4RegressionTests.Run), Wave4RegressionTests.Run);
+        Run(nameof(Wave5RegressionTests.Run), Wave5RegressionTests.Run);
         Run(
             nameof(NaughtPlayer.RunRemoteInputTransitionTests),
             NaughtPlayer.RunRemoteInputTransitionTests

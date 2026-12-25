@@ -343,28 +343,26 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (knotShader != null)
             ShaderLoader.ConfigureCrimsonKnotShader(knotShader, pulse, flash, mode);
 
-        using (
-            WeepSpriteBatchScope.Begin(
-                spriteBatch,
-                knotShader != null ? SpriteSortMode.Immediate : SpriteSortMode.Deferred,
-                BlendState.AlphaBlend,
-                SamplerState.LinearClamp,
-                knotShader
-            )
-        )
-        {
-            spriteBatch.Draw(
-                knotTex,
-                drawPos,
-                null,
-                Color.White * CrimsonKnotVisualTuning.SpriteOpacity,
-                0f,
-                knotTex.Size() * 0.5f,
-                scale,
-                SpriteEffects.None,
-                0f
-            );
-        }
+        using var scope = WeepSpriteBatchScope.Begin(
+            spriteBatch,
+            knotShader != null ? SpriteSortMode.Immediate : SpriteSortMode.Deferred,
+            BlendState.AlphaBlend,
+            SamplerState.LinearClamp,
+            knotShader
+        );
+        if (!scope.IsValid)
+            return;
+        spriteBatch.Draw(
+            knotTex,
+            drawPos,
+            null,
+            Color.White * CrimsonKnotVisualTuning.SpriteOpacity,
+            0f,
+            knotTex.Size() * 0.5f,
+            scale,
+            SpriteEffects.None,
+            0f
+        );
     }
 
     private static void DrawKnotStackCount(

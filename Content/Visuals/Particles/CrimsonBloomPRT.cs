@@ -63,20 +63,24 @@ public class CrimsonBloomPrt : WeepParticle
             shader
                 .Parameters["uBloomColor"]
                 ?.SetValue(new Vector3(BaseColor.R / 255f, BaseColor.G / 255f, BaseColor.B / 255f));
-            using (WeepSpriteBatchScope.Begin(sb, SpriteSortMode.Immediate, effect: shader))
-            {
-                sb.Draw(
-                    tex,
-                    drawPos,
-                    null,
-                    Color.White * alpha,
-                    Rotation + progress * 0.25f,
-                    origin,
-                    curScale,
-                    SpriteEffects.None,
-                    0f
-                );
-            }
+            using var scope = WeepSpriteBatchScope.Begin(
+                sb,
+                SpriteSortMode.Immediate,
+                effect: shader
+            );
+            if (!scope.IsValid)
+                return;
+            sb.Draw(
+                tex,
+                drawPos,
+                null,
+                Color.White * alpha,
+                Rotation + progress * 0.25f,
+                origin,
+                curScale,
+                SpriteEffects.None,
+                0f
+            );
             return;
         }
 

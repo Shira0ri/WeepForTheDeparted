@@ -36,47 +36,93 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
             default:
                 return false;
         }
-        QueueRing(projectile.Center, radius);
-        return true;
+        return QueueRing(projectile.Center, radius);
     }
 
-    private static bool QueueScreenBreak()
+    internal static bool TryBuildScreenBreakRing(
+        int screenWidth,
+        int screenHeight,
+        float progress,
+        out Vector2 center,
+        out float radius,
+        out float thickness,
+        out float strength
+    )
+    {
+        center = default;
+        radius = 0f;
+        thickness = WeepDistortionTuning.ScreenBreakThickness;
+        strength = 0f;
+        if (
+            screenWidth <= 0
+            || screenHeight <= 0
+            || !float.IsFinite(progress)
+            || progress <= 0f
+            || !float.IsFinite(thickness)
+            || thickness <= 0f
+        )
+            return false;
+
+        center = new Vector2(screenWidth * 0.5f, screenHeight * 0.5f);
+        float collapseSpan =
+            ScreenBreakFinisherTuning.CrimsonStart - ScreenBreakFinisherTuning.CollapseStart;
+        float collapse =
+            collapseSpan > 0f
+                ? MathHelper.Clamp(
+                    (progress - ScreenBreakFinisherTuning.CollapseStart) / collapseSpan,
+                    0f,
+                    1f
+                )
+                : 1f;
+        radius =
+            screenHeight
+            * WeepDistortionTuning.ScreenBreakRadiusScale
+            * (1f - collapse * collapse * collapse);
+        strength = WeepDistortionTuning.Strength * progress;
+        return WeepVolumetricMist.IsValidCircle(center, radius)
+            && float.IsFinite(strength)
+            && strength > 0f;
+    }
+
+    internal static bool QueueScreenBreak()
     {
         if (!ScreenBreakFinisherSystem.HasAnyDrawable() || ScreenBreakFinisherSystem.InAftermath)
             return false;
-        float progress = ScreenBreakFinisherSystem.Progress;
-        if (progress <= 0f)
+        if (
+            !TryBuildScreenBreakRing(
+                Main.screenWidth,
+                Main.screenHeight,
+                ScreenBreakFinisherSystem.Progress,
+                out Vector2 center,
+                out float radius,
+                out float thickness,
+                out float strength
+            )
+        )
             return false;
-        var center = new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
-        float collapse = MathHelper.Clamp(
-            (progress - ScreenBreakFinisherTuning.CollapseStart)
-                / (
-                    ScreenBreakFinisherTuning.CrimsonStart - ScreenBreakFinisherTuning.CollapseStart
-                ),
-            0f,
-            1f
-        );
-        float radius =
-            Main.screenHeight
-            * WeepDistortionTuning.ScreenBreakRadiusScale
-            * (1f - collapse * collapse * collapse);
-        float strength = WeepDistortionTuning.Strength * progress;
         ChrysosDualFieldDistortionSystem.EnqueueDistortion(batch =>
-            DrawRing(batch, center, radius, WeepDistortionTuning.ScreenBreakThickness, strength)
+            DrawRing(batch, center, radius, thickness, strength)
         );
         return true;
     }
 
-    private static void QueueRing(Vector2 world, float radius)
+    private static bool QueueRing(Vector2 world, float radius)
     {
         Matrix transform = Main.GameViewMatrix.TransformationMatrix;
         var center = Vector2.Transform(world - Main.screenPosition, transform);
         float scale = Vector2.TransformNormal(Vector2.UnitY, transform).Length();
         float screenRadius = radius * scale;
         float thickness = WeepDistortionTuning.RingThickness * scale;
+        if (
+            !WeepVolumetricMist.IsValidCircle(center, screenRadius)
+            || !float.IsFinite(thickness)
+            || thickness <= 0f
+        )
+            return false;
         ChrysosDualFieldDistortionSystem.EnqueueDistortion(batch =>
             DrawRing(batch, center, screenRadius, thickness, WeepDistortionTuning.Strength)
         );
+        return true;
     }
 
     private static void DrawRing(
@@ -88,7 +134,19 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
     )
     {
         int segments = WeepDistortionTuning.RingSegments;
+        if (
+            segments <= 0
+            || !WeepVolumetricMist.IsValidCircle(center, radius)
+            || !float.IsFinite(thickness)
+            || thickness <= 0f
+            || !float.IsFinite(strength)
+            || strength <= 0f
+            || TextureAssets.MagicPixel?.Value is not { IsDisposed: false } pixel
+        )
+            return;
         float length = MathHelper.TwoPi * radius / segments + thickness;
+        if (!float.IsFinite(length) || length <= 0f)
+            return;
         for (int i = 0; i < segments; i++)
         {
             float angle = MathHelper.TwoPi * i / segments;
@@ -100,7 +158,7 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
                 Math.Max(-direction.Y, 0f) * strength
             );
             batch.Draw(
-                TextureAssets.MagicPixel.Value,
+                pixel,
                 center + direction * radius,
                 new Rectangle(0, 0, 1, 1),
                 color,
@@ -160,6 +218,8 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
         Matrix transform = Main.GameViewMatrix.TransformationMatrix;
         var center = Vector2.Transform(world - Main.screenPosition, transform);
         float screenRadius = radius * Vector2.TransformNormal(Vector2.UnitY, transform).Length();
+        if (!WeepVolumetricMist.IsValidCircle(center, screenRadius))
+            return;
         if (
             center.X + screenRadius < 0f
             || center.Y + screenRadius < 0f
@@ -174,22 +234,15 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
 
     private static void DrawDisc(SpriteBatch batch, Vector2 center, float radius)
     {
-        int strips = WeepDistortionTuning.RingSegments;
-        float height = WeepDistortionTuning.Diameter * radius / strips;
-        for (int i = 0; i < strips; i++)
-        {
-            float y = WeepDistortionTuning.Diameter * (i + WeepDistortionTuning.Half) / strips - 1f;
-            float halfWidth = radius * MathF.Sqrt(1f - y * y);
-            batch.Draw(
-                TextureAssets.MagicPixel.Value,
-                new Rectangle(
-                    (int)(center.X - halfWidth),
-                    (int)(center.Y + y * radius - height * WeepDistortionTuning.Half),
-                    (int)(halfWidth * WeepDistortionTuning.Diameter) + 1,
-                    (int)height + 1
-                ),
-                Color.White
-            );
-        }
+        if (radius <= 0f || TextureAssets.MagicPixel?.Value is not { IsDisposed: false } pixel)
+            return;
+        Weep2DPrimitives.DrawStripDisc(
+            batch,
+            pixel,
+            center,
+            radius,
+            WeepDistortionTuning.RingSegments,
+            alphaFade: false
+        );
     }
 }

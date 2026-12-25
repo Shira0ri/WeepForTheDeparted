@@ -10,7 +10,9 @@ internal ref struct WeepSpriteBatchScope
 {
     private readonly SpriteBatch? _sb;
     private readonly ChrysosSpriteBatchSnapshot _snapshot;
-    private readonly bool _active;
+    private bool _active;
+
+    public bool IsValid => _active;
 
     private WeepSpriteBatchScope(
         SpriteBatch sb,
@@ -28,15 +30,23 @@ internal ref struct WeepSpriteBatchScope
         if (snap.BeginCalled)
             sb.End();
 
-        sb.Begin(
-            sortMode,
-            blend ?? snap.BlendState ?? BlendState.AlphaBlend,
-            sampler ?? SamplerState.LinearClamp,
-            DepthStencilState.None,
-            rasterizer ?? RasterizerState.CullNone,
-            effect,
-            transform ?? (snap.BeginCalled ? snap.TransformMatrix : Matrix.Identity)
-        );
+        try
+        {
+            sb.Begin(
+                sortMode,
+                blend ?? snap.BlendState ?? BlendState.AlphaBlend,
+                sampler ?? SamplerState.LinearClamp,
+                DepthStencilState.None,
+                rasterizer ?? RasterizerState.CullNone,
+                effect,
+                transform ?? (snap.BeginCalled ? snap.TransformMatrix : Matrix.Identity)
+            );
+        }
+        catch
+        {
+            TryRestoreSnapshot(sb, in snap);
+            throw;
+        }
         _active = true;
     }
 
@@ -50,7 +60,7 @@ internal ref struct WeepSpriteBatchScope
         RasterizerState? rasterizer = null
     )
     {
-        if (Main.dedServ || sb is null)
+        if (Main.dedServ || sb is not { IsDisposed: false })
             return default;
 
         var snap = ChrysosSpriteBatchSnapshot.Capture(sb);
@@ -68,10 +78,31 @@ internal ref struct WeepSpriteBatchScope
 
     public void Dispose()
     {
-        if (!_active || _sb is null)
+        if (!_active)
+            return;
+
+        _active = false;
+        if (_sb is not { IsDisposed: false })
             return;
 
         _sb.End();
         _snapshot.Restore(_sb);
+    }
+
+    internal static void TryRestoreSnapshot(SpriteBatch sb, in ChrysosSpriteBatchSnapshot snap)
+    {
+        if (!snap.BeginCalled || sb.IsDisposed)
+            return;
+        try
+        {
+            snap.Restore(sb);
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Preserve the original Begin exception when secondary restore fails on a lost/disposed batch.
+            System.Diagnostics.Debug.WriteLine(
+                $"[WeepSpriteBatchScope] Snapshot restore skipped: {ex.Message}"
+            );
+        }
     }
 }

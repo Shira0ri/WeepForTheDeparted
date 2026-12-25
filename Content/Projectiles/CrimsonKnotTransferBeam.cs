@@ -89,49 +89,46 @@ public static class CrimsonKnotTransferBeam
         if (Main.dedServ || clientBeams.Count == 0)
             return;
 
-        Texture2D? pixel = TextureAssets.MagicPixel.Value;
-        if (pixel == null)
+        if (TextureAssets.MagicPixel?.Value is not { IsDisposed: false } pixel)
             return;
 
         var origin = new Vector2(0f, 0.5f);
-        using (
-            WeepSpriteBatchScope.Begin(
-                spriteBatch,
-                SpriteSortMode.Deferred,
-                BlendState.Additive,
-                SamplerState.LinearClamp,
-                transform: Main.GameViewMatrix.TransformationMatrix
-            )
-        )
+        using var scope = WeepSpriteBatchScope.Begin(
+            spriteBatch,
+            SpriteSortMode.Deferred,
+            BlendState.Additive,
+            SamplerState.LinearClamp,
+            transform: Main.GameViewMatrix.TransformationMatrix
+        );
+        if (!scope.IsValid)
+            return;
+        for (int i = 0; i < clientBeams.Count; i++)
         {
-            for (int i = 0; i < clientBeams.Count; i++)
-            {
-                ClientBeam beam = clientBeams[i];
-                NPC? target = beam.TargetRef.Resolve();
-                if (target == null)
-                    continue;
+            ClientBeam beam = clientBeams[i];
+            NPC? target = beam.TargetRef.Resolve();
+            if (target == null)
+                continue;
 
-                Vector2 diff = target.Center - beam.StartPos;
-                float length = diff.Length();
-                if (length < 2f)
-                    continue;
+            Vector2 diff = target.Center - beam.StartPos;
+            float length = diff.Length();
+            if (length < 2f)
+                continue;
 
-                float lifeRatio = beam.TimeLeft / (float)BeamDuration;
-                float alpha = MathHelper.Clamp(
-                    (float)Math.Sin(lifeRatio * MathHelper.Pi) * 1.25f,
-                    0f,
-                    1f
-                );
-                DrawBeamLines(
-                    spriteBatch,
-                    pixel,
-                    beam.StartPos - screenPos,
-                    origin,
-                    length,
-                    diff.ToRotation(),
-                    alpha
-                );
-            }
+            float lifeRatio = beam.TimeLeft / (float)BeamDuration;
+            float alpha = MathHelper.Clamp(
+                (float)Math.Sin(lifeRatio * MathHelper.Pi) * 1.25f,
+                0f,
+                1f
+            );
+            DrawBeamLines(
+                spriteBatch,
+                pixel,
+                beam.StartPos - screenPos,
+                origin,
+                length,
+                diff.ToRotation(),
+                alpha
+            );
         }
     }
 

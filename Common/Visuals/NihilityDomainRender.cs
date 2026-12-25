@@ -25,35 +25,30 @@ public static partial class NihilityDomainRender
         if (
             Main.dedServ
             || Main.gameMenu
+            || Main.spriteBatch is not { IsDisposed: false } sb
             || !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd)
+            || gd.IsDisposed
         )
             return;
         RenderTargetBinding[] previous = gd.GetRenderTargets();
         if (ChrysosRenderState.HasDiscardTarget(previous))
             return;
-        var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(gd);
-        Viewport previousViewport = gd.Viewport;
-        Rectangle previousScissor = gd.ScissorRectangle;
+        using var deviceScope = new ChrysosGraphicsDeviceScope(
+            gd,
+            restoreScissorRectangle: true,
+            restoreRenderTargets: true
+        );
         preRendering = true;
         try
         {
-            DrawBeforeTiles(Main.spriteBatch, gd);
-            DrawNPCsOverTiles(Main.spriteBatch, gd);
+            DrawBeforeTiles(sb, gd);
+            DrawNPCsOverTiles(sb, gd);
         }
         finally
         {
             preRendering = false;
-            ChrysosRenderState.RestoreRenderTargetsIfChanged(gd, previous);
-            gd.Viewport = previousViewport;
-            gd.ScissorRectangle = previousScissor;
-            try
-            {
+            if (!gd.IsDisposed)
                 ChrysosRenderState.JanitorAfterPrimitives(gd);
-            }
-            finally
-            {
-                auxiliaryState.Restore(gd, 1, 2, 3);
-            }
         }
     }
 
@@ -108,6 +103,8 @@ public static partial class NihilityDomainRender
         )
             return;
         var screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
+        if (screenSize.X <= 0f || screenSize.Y <= 0f)
+            return;
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
         bool revealActive = held
             ? ScreenBreakFinisherSystem.HeldPartialDomain
@@ -146,6 +143,8 @@ public static partial class NihilityDomainRender
         if (Main.dedServ || (!held && NihilityDomainSystem.WorldDarkenAmount <= 0.005f))
             return;
         var screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
+        if (screenSize.X <= 0f || screenSize.Y <= 0f)
+            return;
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
         bool ultWaveActive = held
             ? ScreenBreakFinisherSystem.HeldPartialDomain
@@ -201,7 +200,7 @@ public static partial class NihilityDomainRender
         );
 
         Effect? shader = ShaderLoader.BlackHoleSkyShader;
-        if (shader != null)
+        if (shader is { IsDisposed: false })
             DrawBlackHolePipeline(
                 spriteBatch,
                 shader,
@@ -218,35 +217,30 @@ public static partial class NihilityDomainRender
 
         if (preRendering || (!drawSkyStars && !drawReflectedStars))
             return;
+        if (spriteBatch is not { IsDisposed: false })
+            return;
 
-        spriteBatch.Begin(
+        using var scope = WeepSpriteBatchScope.Begin(
+            spriteBatch,
             SpriteSortMode.Deferred,
             BlendState.Additive,
             SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            null,
-            Matrix.Identity
+            transform: Matrix.Identity
         );
-        try
-        {
-            DomainStarSystem.Draw(
-                spriteBatch,
-                screenSize,
-                opacity,
-                rippleCenter,
-                rippleRadius,
-                rippleActive,
-                audience,
-                horizonY,
-                drawSkyStars,
-                drawReflectedStars
-            );
-        }
-        finally
-        {
-            spriteBatch.End();
-        }
+        if (!scope.IsValid)
+            return;
+        DomainStarSystem.Draw(
+            spriteBatch,
+            screenSize,
+            opacity,
+            rippleCenter,
+            rippleRadius,
+            rippleActive,
+            audience,
+            horizonY,
+            drawSkyStars,
+            drawReflectedStars
+        );
     }
 
     private static (Vector2 Center, float Radius)? AudienceMask(
@@ -293,7 +287,10 @@ public static partial class NihilityDomainRender
             rippleActive,
             audience
         );
-        Texture2D canvas = ChrysosShaderLoader.NoiseSoft01?.Value ?? TextureAssets.MagicPixel.Value;
+        Texture2D? canvas = ChrysosShaderLoader.NoiseSoft01?.Value
+            ?? TextureAssets.MagicPixel?.Value;
+        if (canvas is not { IsDisposed: false })
+            return;
         if (preRendering)
         {
             PreRenderRay(sb, shader, canvas, screenSize, overTiles);
@@ -301,13 +298,20 @@ public static partial class NihilityDomainRender
         }
         if (foregroundWaterAlpha > 0f && beforeValid)
         {
-            shader.CurrentTechnique = shader.Techniques["ForegroundWaterTech"];
-            if (TryDrawRaymarchedSky(sb, screenSize, overTiles: false, shader))
-                return;
+            EffectTechnique? waterTech = shader.Techniques["ForegroundWaterTech"];
+            if (waterTech is not null)
+            {
+                shader.CurrentTechnique = waterTech;
+                if (TryDrawRaymarchedSky(sb, screenSize, overTiles: false, shader))
+                    return;
+            }
         }
         if (foregroundWaterAlpha > 0f || !TryDrawRaymarchedSky(sb, screenSize, overTiles))
         {
-            shader.CurrentTechnique = shader.Techniques["Technique1"];
+            EffectTechnique? mainTech = shader.Techniques["Technique1"];
+            if (mainTech is null)
+                return;
+            shader.CurrentTechnique = mainTech;
             DrawFullscreenPass(sb, shader, canvas, (int)screenSize.X, (int)screenSize.Y);
         }
     }
@@ -332,23 +336,29 @@ public static partial class NihilityDomainRender
                 usage: RenderTargetUsage.PreserveContents
             )
             .Target;
-        if (target is null)
-            return;
-        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+        if (
+            target is not { IsDisposed: false }
+            || sb is not { IsDisposed: false }
+            || !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd)
+            || gd.IsDisposed
+        )
             return;
         gd.SetRenderTarget(target);
         gd.Clear(Color.Transparent);
-        shader.CurrentTechnique = shader.Techniques["Technique1"];
-        DrawFullscreenPass(sb, shader, canvas, rayW, rayH);
+        EffectTechnique? mainTech = shader.Techniques["Technique1"];
+        if (mainTech is null)
+            return;
+        shader.CurrentTechnique = mainTech;
+        bool drew = DrawFullscreenPass(sb, shader, canvas, rayW, rayH);
         if (overTiles)
         {
             overTarget = target;
-            overValid = true;
+            overValid = drew;
         }
         else
         {
             beforeTarget = target;
-            beforeValid = true;
+            beforeValid = drew;
         }
     }
 
@@ -370,21 +380,27 @@ public static partial class NihilityDomainRender
         )
             return false;
 
-        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+        if (
+            sb is not { IsDisposed: false }
+            || !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd)
+            || gd.IsDisposed
+        )
             return false;
 
         var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(gd);
-        sb.Begin(
-            SpriteSortMode.Immediate,
-            BlendState.AlphaBlend,
-            ChrysosBlackHoleLensingSystem.GetCompositeSampler(),
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            shader,
-            Matrix.Identity
-        );
         try
         {
+            using var scope = WeepSpriteBatchScope.Begin(
+                sb,
+                SpriteSortMode.Immediate,
+                BlendState.AlphaBlend,
+                ChrysosBlackHoleLensingSystem.GetCompositeSampler(),
+                shader,
+                Matrix.Identity
+            );
+            if (!scope.IsValid)
+                return false;
+
             if (shader != null)
                 BindBreakMask();
             sb.Draw(
@@ -395,19 +411,13 @@ public static partial class NihilityDomainRender
         }
         finally
         {
-            try
-            {
-                sb.End();
-            }
-            finally
-            {
+            if (!gd.IsDisposed)
                 auxiliaryState.Restore(gd, 1, 2, 3);
-            }
         }
         return true;
     }
 
-    private static void DrawFullscreenPass(
+    private static bool DrawFullscreenPass(
         SpriteBatch sb,
         Effect shader,
         Texture2D canvas,
@@ -415,42 +425,47 @@ public static partial class NihilityDomainRender
         int height
     )
     {
-        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
-            return;
+        if (
+            sb is not { IsDisposed: false }
+            || !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd)
+            || gd.IsDisposed
+        )
+            return false;
 
         var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(gd);
-        sb.Begin(
-            SpriteSortMode.Immediate,
-            BlendState.AlphaBlend,
-            SamplerState.LinearWrap,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            shader,
-            Matrix.Identity
-        );
         try
         {
+            using var scope = WeepSpriteBatchScope.Begin(
+                sb,
+                SpriteSortMode.Immediate,
+                BlendState.AlphaBlend,
+                SamplerState.LinearWrap,
+                shader,
+                Matrix.Identity
+            );
+            if (!scope.IsValid)
+                return false;
+
             BindBreakMask();
             sb.Draw(canvas, new Rectangle(0, 0, width, height), Color.White);
+            return true;
         }
         finally
         {
-            try
-            {
-                sb.End();
-            }
-            finally
-            {
+            if (!gd.IsDisposed)
                 auxiliaryState.Restore(gd, 1, 2, 3);
-            }
         }
     }
 
     private static void BindBreakMask()
     {
-        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device))
+        if (
+            !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device)
+            || device.IsDisposed
+        )
             return;
-        device.Textures[1] = ScreenBreakFinisherSystem.DomainBreakMask;
+        Texture2D? breakMask = ScreenBreakFinisherSystem.DomainBreakMask;
+        device.Textures[1] = breakMask is { IsDisposed: false } ? breakMask : null;
         device.SamplerStates[1] = SamplerState.LinearClamp;
         NaughtWaterReflectionSystem.BindWaterTextures();
     }

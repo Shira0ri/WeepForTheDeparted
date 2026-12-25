@@ -1,4 +1,7 @@
 using System;
+using System.Collections.Generic;
+using System.Linq.Expressions;
+using System.Runtime.CompilerServices;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -36,12 +39,6 @@ public partial class NihilityDomainSystem : ModSystem
 
             SkyManager.Instance[BlackHoleSky.Name] = new BlackHoleSky();
             skyRegistered = true;
-            Filters.Scene[BlackHoleSky.Name] = new Filter(
-                new ScreenShaderData("FilterMiniTower")
-                    .UseColor(0.03f, 0.03f, 0.06f)
-                    .UseOpacity(0f),
-                EffectPriority.High
-            );
 
             Asset<Effect>? domainShaderAsset = ShaderLoader.NihilityDomainShaderAsset;
             if (domainShaderAsset != null)
@@ -89,9 +86,15 @@ public partial class NihilityDomainSystem : ModSystem
         if (Main.dedServ)
             return;
 
-        foreach (Projectile projectile in Main.ActiveProjectiles)
-            if (projectile.ModProjectile is SlashedDreamUltimate ultimate)
-                ultimate.StopUltMusic();
+        if (Main.projectile is not null)
+        {
+            for (int i = 0; i < Main.projectile.Length; i++)
+            {
+                Projectile projectile = Main.projectile[i];
+                if (projectile is { active: true, ModProjectile: SlashedDreamUltimate ultimate })
+                    ultimate.StopUltMusic();
+            }
+        }
         DeactivateDomain();
         UpdateDomainFilter(0f);
         NegativeFlash = AnomalyPulse = MusicSilenceFactor = 0f;
@@ -135,6 +138,7 @@ public partial class NihilityDomainSystem : ModSystem
         if (!Main.dedServ)
         {
             ClearWorldSession();
+            UnregisterSceneEffects();
             DomainStarSystem.DisposeGlow();
             Main.OnPreDraw -= PreDrawDomainFields;
             Main.OnPostDraw -= NihilityDomainRender.PostDraw;
@@ -145,6 +149,121 @@ public partial class NihilityDomainSystem : ModSystem
             ChrysosPostProcessSystem.Unregister(NihilityPostFilterPass.PassId);
         }
     }
+
+    private static void UnregisterSceneEffects()
+    {
+        if (skyRegistered)
+        {
+            UnregisterSky(SkyManager.Instance, BlackHoleSky.Name);
+            skyRegistered = false;
+        }
+        UnregisterFilter(Filters.Scene, FilterName);
+        UnregisterFilter(Filters.Scene, BlackHoleSky.Name);
+    }
+
+    internal static void UnregisterSky(SkyManager? manager, string? key)
+    {
+        if (manager is null || string.IsNullOrEmpty(key))
+            return;
+        Dictionary<string, CustomSky>? effects = GetEffects(manager);
+        if (effects is null || !effects.TryGetValue(key, out CustomSky? entry))
+            return;
+        if (entry is null)
+        {
+            effects.Remove(key);
+            return;
+        }
+        try
+        {
+            try
+            {
+                if (entry.IsActive())
+                    manager.Deactivate(key);
+            }
+            catch (InvalidOperationException)
+            {
+                // Ignore deactivation errors during mod unload.
+            }
+            entry.Reset();
+        }
+        finally
+        {
+            effects.Remove(key);
+            GetActiveSkies(manager)?.Remove(entry);
+        }
+    }
+
+    internal static void UnregisterFilter(FilterManager? manager, string? key)
+    {
+        if (manager is null || string.IsNullOrEmpty(key))
+            return;
+        Dictionary<string, Filter>? effects = GetEffects(manager);
+        if (effects is null || !effects.TryGetValue(key, out Filter? entry))
+            return;
+        if (entry is null)
+        {
+            effects.Remove(key);
+            return;
+        }
+        try
+        {
+            if (entry.IsActive())
+                manager.Deactivate(key);
+        }
+        catch (InvalidOperationException)
+        {
+            // Ignore deactivation errors during mod unload.
+        }
+        finally
+        {
+            effects.Remove(key);
+            LinkedList<Filter>? activeFilters = GetActiveFilters(manager);
+            if (
+                activeFilters?.Remove(entry) == true
+                && entry.Priority >= GetPriorityThreshold(manager)
+            )
+            {
+                ref int activeCount = ref GetActiveFilterCount(manager);
+                if (activeCount > 0)
+                    activeCount--;
+            }
+        }
+    }
+
+    // [UnsafeAccessor] on generic declaring types (EffectManager<T>) throws MissingFieldException on .NET 8;
+    // Expression.Field binds the inherited protected internal _effects field once per T without S3011.
+    internal static Dictionary<string, T>? GetEffects<T>(EffectManager<T> manager)
+        where T : GameEffect => EffectManagerAccessor<T>.Getter(manager);
+
+    private static class EffectManagerAccessor<T>
+        where T : GameEffect
+    {
+        internal static readonly Func<EffectManager<T>, Dictionary<string, T>?> Getter =
+            CreateGetter();
+
+        private static Func<EffectManager<T>, Dictionary<string, T>?> CreateGetter()
+        {
+            ParameterExpression param = Expression.Parameter(typeof(EffectManager<T>), "manager");
+            return Expression
+                .Lambda<Func<EffectManager<T>, Dictionary<string, T>?>>(
+                    Expression.Field(param, "_effects"),
+                    param
+                )
+                .Compile();
+        }
+    }
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_activeSkies")]
+    internal static extern ref LinkedList<CustomSky>? GetActiveSkies(SkyManager manager);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_activeFilters")]
+    internal static extern ref LinkedList<Filter>? GetActiveFilters(FilterManager manager);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_activeFilterCount")]
+    internal static extern ref int GetActiveFilterCount(FilterManager manager);
+
+    [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_priorityThreshold")]
+    internal static extern ref EffectPriority GetPriorityThreshold(FilterManager manager);
 
     private static void UpdateDomainFilter(float opacity)
     {
@@ -213,6 +332,8 @@ public partial class NihilityDomainSystem : ModSystem
             )
                 NihilityDomainBloom.Apply(in context);
             GraphicsDevice device = target.GraphicsDevice;
+            if (device.IsDisposed)
+                return;
             RenderTargetBinding[] previousTargets = device.GetRenderTargets();
             Viewport previousViewport = device.Viewport;
             Rectangle previousScissor = device.ScissorRectangle;
@@ -224,9 +345,12 @@ public partial class NihilityDomainSystem : ModSystem
             }
             finally
             {
-                ChrysosRenderState.RestoreRenderTargetsIfChanged(device, previousTargets);
-                device.Viewport = previousViewport;
-                device.ScissorRectangle = previousScissor;
+                if (!device.IsDisposed)
+                {
+                    ChrysosRenderState.RestoreRenderTargetsIfChanged(device, previousTargets);
+                    device.Viewport = previousViewport;
+                    device.ScissorRectangle = previousScissor;
+                }
             }
         }
 
@@ -244,53 +368,47 @@ public partial class NihilityDomainSystem : ModSystem
             && !Main.gameMenu
         )
         {
-            SpriteBatch sb = Main.spriteBatch;
-            sb.Begin(
+            using var scope = WeepSpriteBatchScope.Begin(
+                Main.spriteBatch,
                 SpriteSortMode.Deferred,
                 BlendState.AlphaBlend,
                 Main.DefaultSamplerState,
-                DepthStencilState.None,
-                Main.Rasterizer,
-                null,
-                Main.GameViewMatrix.TransformationMatrix
+                rasterizer: Main.Rasterizer,
+                transform: Main.GameViewMatrix.TransformationMatrix
             );
-            try
-            {
-                var screenRect = new Rectangle(
-                    (int)Main.screenPosition.X - 100,
-                    (int)Main.screenPosition.Y - 100,
-                    Main.screenWidth + 200,
-                    Main.screenHeight + 200
-                );
+            if (!scope.IsValid)
+                return;
+            SpriteBatch sb = Main.spriteBatch;
+            var screenRect = new Rectangle(
+                (int)Main.screenPosition.X - 100,
+                (int)Main.screenPosition.Y - 100,
+                Main.screenWidth + 200,
+                Main.screenHeight + 200
+            );
 
-                for (int i = 0; i < Main.maxNPCs; i++)
-                {
-                    NPC npc = Main.npc[i];
-                    if (
-                        npc.active
-                        && !npc.friendly
-                        && !npc.isLikeATownNPC
-                        && npc.Hitbox.Intersects(screenRect)
-                        && (
-                            Main.netMode == NetmodeID.SinglePlayer
-                            || DomainNet.IsNearby(npc.Center, DomainRevealOrigin)
-                        )
+            for (int i = 0; i < Main.maxNPCs; i++)
+            {
+                NPC npc = Main.npc[i];
+                if (
+                    npc.active
+                    && !npc.friendly
+                    && !npc.isLikeATownNPC
+                    && npc.Hitbox.Intersects(screenRect)
+                    && (
+                        Main.netMode == NetmodeID.SinglePlayer
+                        || DomainNet.IsNearby(npc.Center, DomainRevealOrigin)
                     )
-                    {
-                        // Do not redraw whole intact NPC over active dismemberment slices!
-                        if (NihilityDismemberNpc.CanTakeOverDraw(npc))
-                            continue;
+                )
+                {
+                    // Do not redraw whole intact NPC over active dismemberment slices!
+                    if (NihilityDismemberNpc.CanTakeOverDraw(npc))
+                        continue;
 
-                        if (IsPartialDomain && !IsPositionInsideDomain(npc.Center))
-                            continue;
+                    if (IsPartialDomain && !IsPositionInsideDomain(npc.Center))
+                        continue;
 
-                        Main.instance.DrawNPCDirect(sb, npc, false, Main.screenPosition);
-                    }
+                    Main.instance.DrawNPCDirect(sb, npc, npc.behindTiles, Main.screenPosition);
                 }
-            }
-            finally
-            {
-                sb.End();
             }
         }
     }

@@ -31,10 +31,14 @@ internal static class WeepVolumetricMist
         if (!NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainIntensity <= 0f)
             return;
         var size = new Vector2(Main.screenWidth, Main.screenHeight);
+        if (size.X <= 0f || size.Y <= 0f)
+            return;
         Matrix transform = Main.GameViewMatrix.TransformationMatrix;
         float horizon =
             NihilityDomainSystem.ProjectWaterlineUV(Main.screenPosition, size, transform) * size.Y;
         float band = size.Y * WeepMistTuning.DomainBandHeight;
+        if (band <= 0f)
+            return;
         bool limited =
             NihilityDomainSystem.IsPartialDomain
             || NihilityDomainSystem.DomainRevealActive
@@ -51,6 +55,8 @@ internal static class WeepVolumetricMist
             transform
         );
         float radius = worldRadius * Vector2.TransformNormal(Vector2.UnitY, transform).Length();
+        if (!float.IsFinite(horizon) || !float.IsFinite(band) || !IsValidCircle(center, radius))
+            return;
         float lighting = NihilityDomainSystem.IsFullDomainActive
             ? 0f
             : WeepMistTuning.WorldLighting;
@@ -65,6 +71,36 @@ internal static class WeepVolumetricMist
         );
     }
 
+    internal static bool IsValidCircle(Vector2 center, float radius) =>
+        float.IsFinite(center.X)
+        && float.IsFinite(center.Y)
+        && float.IsFinite(radius)
+        && radius > 0f;
+
+    internal static bool TryComputeDomainStripBounds(
+        float stripCenterY,
+        float screenWidth,
+        bool limited,
+        Vector2 center,
+        float radius,
+        out float left,
+        out float right
+    )
+    {
+        left = 0f;
+        right = screenWidth;
+        if (limited)
+        {
+            float dy = stripCenterY - center.Y;
+            if (!(Math.Abs(dy) < radius))
+                return false;
+            float half = MathF.Sqrt(Math.Max(0f, radius * radius - dy * dy));
+            left = Math.Max(left, center.X - half);
+            right = Math.Min(right, center.X + half);
+        }
+        return float.IsFinite(left) && float.IsFinite(right) && right > left;
+    }
+
     private static void DrawDomainMask(
         SpriteBatch batch,
         float horizon,
@@ -74,26 +110,33 @@ internal static class WeepVolumetricMist
         float radius
     )
     {
+        if (
+            !float.IsFinite(horizon)
+            || !float.IsFinite(band)
+            || band <= 0f
+            || (limited && !IsValidCircle(center, radius))
+            || TextureAssets.MagicPixel?.Value is not { IsDisposed: false } pixel
+        )
+            return;
         for (int i = 0; i < WeepMistTuning.MaskStrips; i++)
         {
             float y = horizon - band + 2f * band * i / WeepMistTuning.MaskStrips;
             float stripHeight = 2f * band / WeepMistTuning.MaskStrips;
-            float left = 0f;
-            float right = Main.screenWidth;
-            if (limited)
-            {
-                float dy = y + stripHeight * 0.5f - center.Y;
-                if (Math.Abs(dy) >= radius)
-                    continue;
-                float half = MathF.Sqrt(radius * radius - dy * dy);
-                left = Math.Max(left, center.X - half);
-                right = Math.Min(right, center.X + half);
-            }
-            if (right <= left)
+            if (
+                !TryComputeDomainStripBounds(
+                    y + stripHeight * 0.5f,
+                    Main.screenWidth,
+                    limited,
+                    center,
+                    radius,
+                    out float left,
+                    out float right
+                )
+            )
                 continue;
             float alpha = 1f - Math.Abs((y + stripHeight * 0.5f - horizon) / band);
             batch.Draw(
-                TextureAssets.MagicPixel.Value,
+                pixel,
                 new Rectangle((int)left, (int)y, (int)(right - left) + 1, (int)stripHeight + 1),
                 Color.White * alpha
             );
@@ -108,6 +151,8 @@ internal static class WeepVolumetricMist
             worldRadius
             * WeepMistTuning.FissureRadiusScale
             * Vector2.TransformNormal(Vector2.UnitY, transform).Length();
+        if (!IsValidCircle(center, radius))
+            return;
         if (
             center.X + radius < 0f
             || center.X - radius > Main.screenWidth
@@ -131,22 +176,15 @@ internal static class WeepVolumetricMist
 
     private static void DrawFissureMask(SpriteBatch batch, Vector2 center, float radius)
     {
-        for (int i = 0; i < WeepMistTuning.MaskStrips; i++)
-        {
-            float normalizedY = 2f * (i + 0.5f) / WeepMistTuning.MaskStrips - 1f;
-            float half = radius * MathF.Sqrt(1f - normalizedY * normalizedY);
-            float y = center.Y + normalizedY * radius;
-            float height = 2f * radius / WeepMistTuning.MaskStrips;
-            batch.Draw(
-                TextureAssets.MagicPixel.Value,
-                new Rectangle(
-                    (int)(center.X - half),
-                    (int)(y - height * 0.5f),
-                    (int)(2f * half) + 1,
-                    (int)height + 1
-                ),
-                Color.White * (1f - Math.Abs(normalizedY))
-            );
-        }
+        if (radius <= 0f || TextureAssets.MagicPixel?.Value is not { IsDisposed: false } pixel)
+            return;
+        Weep2DPrimitives.DrawStripDisc(
+            batch,
+            pixel,
+            center,
+            radius,
+            WeepMistTuning.MaskStrips,
+            alphaFade: true
+        );
     }
 }

@@ -16,9 +16,6 @@ float3 uWaterUndulation;
 float4 uWaterRipple;
 float uEdgeFade;
 float uPurpleResonance;
-float2 uResWaveCenter;
-float uResWaveRadius;
-float uResWaveActive;
 float uAudienceActive;
 float2 uAudienceCenter;
 float uAudienceRadius;
@@ -79,7 +76,7 @@ float2 EvalFootRipples(float2 coords, float aspect)
 float DistanceInScreenHeights(float2 a, float2 b)
 {
     float2 delta = a - b;
-    delta.x *= uResolution.x / uResolution.y;
+    delta.x *= uResolution.x / max(uResolution.y, 1.0);
     return length(delta);
 }
 
@@ -97,7 +94,8 @@ float4 WaterReflection(float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR0
     float4 field = WaterField(uv, depth);
 
     // Mirror only the isolated visible source with the same compression and dual-scale waves as BlackHoleSky.
-    float aspect = uResolution.x / uResolution.y;
+    float safeResY = max(uResolution.y, 1.0);
+    float aspect = uResolution.x / safeResY;
     float2 footRipple = EvalFootRipples(uv, aspect) * waterFade;
     float2 sourceUV = float2(
         uv.x + depth * (sin(broadPhase) * uWaterUndulation.z
@@ -107,8 +105,8 @@ float4 WaterReflection(float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR0
     );
     sourceUV += WaterOffset(field, depth);
     float2 edge = min(sourceUV, 1.0 - sourceUV);
-    float coverage = saturate(min(edge.x, edge.y) / uEdgeFade);
-    float attenuation = exp(-depth / uFade) * (1.0 - saturate(depth));
+    float coverage = saturate(min(edge.x, edge.y) / max(uEdgeFade, 1e-5));
+    float attenuation = exp(-depth / max(uFade, 1e-5)) * (1.0 - saturate(depth));
     float breakup = lerp(1.0, 0.55 + 0.45 * sin(broadPhase * 2.3), saturate(depth * 2.0));
     float crest = saturate(field.z * length(field.xy) * 0.4);
     float split = crest * 0.003;
@@ -126,17 +124,11 @@ float4 WaterReflection(float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR0
     // Cinematic rectangles are never captured. Their intensity instead produces
     // a narrow light spill on the water around the local player's contact line.
     float2 lightDelta = uv - uLightCenter;
-    lightDelta.x *= uResolution.x / uResolution.y;
+    lightDelta.x *= aspect;
     float spill = exp(-abs(lightDelta.x) * 8.0 - depth * 18.0) * uCinematicLight;
     reflected.rgb += float3(1.0, 0.91, 0.95) * spill;
 
     float resonance = uPurpleResonance;
-    if (uResWaveActive > 0.5)
-    {
-        float distance = DistanceInScreenHeights(uv, uResWaveCenter);
-        resonance *= (1.0 - smoothstep(uResWaveRadius - 0.025, uResWaveRadius + 0.045, distance))
-                   * smoothstep(0.0, 0.08, uResWaveRadius);
-    }
     float luminance = dot(reflected.rgb, float3(0.299, 0.587, 0.114));
     float3 violet = luminance * float3(0.90, 0.38, 1.32);
     reflected.rgb = lerp(reflected.rgb, violet, saturate(resonance));
@@ -146,7 +138,7 @@ float4 WaterReflection(float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR0
         mask *= 1.0 - smoothstep(uRippleRadius - 0.02, uRippleRadius + 0.04,
                                 DistanceInScreenHeights(uv, uRippleCenter));
     if (uAudienceActive > 0.5)
-        mask *= 1.0 - smoothstep(uAudienceRadius - 2.0 / uResolution.y, uAudienceRadius,
+        mask *= 1.0 - smoothstep(uAudienceRadius - 2.0 / safeResY, uAudienceRadius,
                                 DistanceInScreenHeights(uv, uAudienceCenter));
 
     // Keep premultiplied alpha, including zero-alpha additive Naught glows.

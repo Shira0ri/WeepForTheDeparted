@@ -8,8 +8,6 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 public sealed partial class ScreenBreakFinisherSystem
 {
-    private static readonly Texture?[] CaptureTextures = new Texture?[4];
-    private static readonly SamplerState[] CaptureSamplers = new SamplerState[4];
     private static ScreenBreakTexturePack? texturePack;
     private static EffectParameter? splitLineParameter,
         hdrScaleParameter,
@@ -17,8 +15,6 @@ public sealed partial class ScreenBreakFinisherSystem
         meltParameter,
         hotMixParameter,
         pulseParameter,
-        tensionParameter,
-        phase6Parameter,
         snapAdvanceParameter,
         texelSizeParameter;
 
@@ -30,8 +26,6 @@ public sealed partial class ScreenBreakFinisherSystem
         meltParameter = effect.Parameters["uMelt"];
         hotMixParameter = effect.Parameters["uHotMix"];
         pulseParameter = effect.Parameters["uPulse"];
-        tensionParameter = effect.Parameters["uTension"];
-        phase6Parameter = effect.Parameters["uPhase6"];
         snapAdvanceParameter = effect.Parameters["uSnap1Advance"];
         texelSizeParameter = effect.Parameters["uTexelSize"];
     }
@@ -88,13 +82,13 @@ public sealed partial class ScreenBreakFinisherSystem
         if (width <= 0 || height <= 0)
             return false;
         if (
-            grabRt is { IsDisposed: false }
-            && workRt is { IsDisposed: false }
-            && origRt is { IsDisposed: false }
-            && bloomHalfA is { IsDisposed: false }
-            && bloomHalfB is { IsDisposed: false }
-            && bloomQuarterA is { IsDisposed: false }
-            && bloomQuarterB is { IsDisposed: false }
+            IsTargetReady(grabRt)
+            && IsTargetReady(workRt)
+            && IsTargetReady(origRt)
+            && IsTargetReady(bloomHalfA)
+            && IsTargetReady(bloomHalfB)
+            && IsTargetReady(bloomQuarterA)
+            && IsTargetReady(bloomQuarterB)
             && captureWidth == width
             && captureHeight == height
         )
@@ -186,14 +180,15 @@ public sealed partial class ScreenBreakFinisherSystem
         captureWidth = captureHeight = 0;
     }
 
+    private static bool IsTargetReady(RenderTarget2D? target) =>
+        target is { IsDisposed: false, IsContentLost: false };
+
     private static void ResetCaptureCaches()
     {
-        Array.Clear(CaptureTextures);
-        Array.Clear(CaptureSamplers);
         splitLineParameter = hdrScaleParameter = craterStartParameter = null;
-        meltParameter = hotMixParameter = pulseParameter = tensionParameter = null;
-        phase6Parameter = snapAdvanceParameter = texelSizeParameter = null;
-        focalParameter = screenParameter = progressParameter = null;
+        meltParameter = hotMixParameter = pulseParameter = null;
+        snapAdvanceParameter = texelSizeParameter = null;
+        screenParameter = progressParameter = null;
         timeParameter = softenParameter = audienceParameter = null;
         audienceCenterParameter = audienceRadiusParameter = null;
     }

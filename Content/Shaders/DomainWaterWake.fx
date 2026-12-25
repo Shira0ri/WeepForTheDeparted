@@ -24,10 +24,11 @@ float4 WakePS(float2 uv : TEXCOORD0) : COLOR0
     float along = dot(p, direction);
     float across = dot(p, normal);
     // Elliptical distance is measured in the un-squashed water-plane space.
-    float2 ellipse = float2(p.x, p.y / uSquash);
+    float safeSquash = max(abs(uSquash), 1e-5);
+    float2 ellipse = float2(p.x, p.y / safeSquash);
     float dist = length(ellipse);
     float2 radial = ellipse / max(dist, 0.001);
-    radial = normalize(float2(radial.x, radial.y / uSquash) + float2(0.00001, 0));
+    radial = normalize(float2(radial.x, radial.y / safeSquash) + float2(0.00001, 0));
     float ringCoord = dist - uRadius;
     float slashCoord = across - uAge * 20.0;
     float coord = lerp(slashCoord, ringCoord, uMode);

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -9,6 +10,40 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 public static partial class Ult3DRenderHandle
 {
+    private sealed class CachedRibbonGeometry
+    {
+        public readonly List<ChrysosVertex2D> Far = new();
+        public readonly List<ChrysosVertex2D> Near = new();
+    }
+
+    private static readonly Dictionary<(int WhoAmI, int Index), CachedRibbonGeometry> ribbonCache =
+        new();
+
+    internal static int RibbonCacheEntryCount => ribbonCache.Count;
+
+    internal static void ClearRibbonCache()
+    {
+        foreach (var entry in ribbonCache.Values)
+        {
+            entry.Far.Clear();
+            entry.Near.Clear();
+        }
+        ribbonCacheValidForFrame = false;
+    }
+
+    internal static void MarkRibbonCacheFrame(int whoAmI, int index, uint currentTick)
+    {
+        var key = (whoAmI, index);
+        if (!ribbonCache.TryGetValue(key, out CachedRibbonGeometry? cached))
+        {
+            cached = new CachedRibbonGeometry();
+            ribbonCache[key] = cached;
+        }
+        cached.Far.Add(new ChrysosVertex2D(Vector2.Zero, Color.White, Vector3.Zero));
+        ribbonCacheTick = currentTick;
+        ribbonCacheValidForFrame = true;
+    }
+
     private static void DrawSlashRibbonsSplit(
         GraphicsDevice gd,
         Matrix transformMatrix,
@@ -21,9 +56,10 @@ public static partial class Ult3DRenderHandle
     {
         Effect? fx = ChrysosShaderLoader.SlashShader?.Value;
         if (
-            fx == null
-            || cachedBrushTex == null
-            || cachedNoiseTex == null
+            fx is not { IsDisposed: false }
+            || fx.CurrentTechnique is not { Passes.Count: > 0 } technique
+            || cachedBrushTex is not { IsDisposed: false }
+            || cachedNoiseTex is not { IsDisposed: false }
             || ult.ActiveRibbons.Count == 0
         )
             return;
@@ -41,8 +77,19 @@ public static partial class Ult3DRenderHandle
             if (opacity <= 0.01f)
                 continue;
 
-            SampleRibbonGeometry(rib, origin, facing, playerZ);
-            var activeVerts = drawNearHalf ? nearRibbonVertsScratch : farRibbonVertsScratch;
+            var key = (ult.Projectile.whoAmI, r);
+            if (!ribbonCache.TryGetValue(key, out CachedRibbonGeometry? cached))
+            {
+                cached = new CachedRibbonGeometry();
+                ribbonCache[key] = cached;
+            }
+            if (cached.Far.Count == 0 && cached.Near.Count == 0)
+            {
+                SampleRibbonGeometry(rib, origin, facing, playerZ);
+                cached.Far.AddRange(farRibbonVertsScratch);
+                cached.Near.AddRange(nearRibbonVertsScratch);
+            }
+            var activeVerts = drawNearHalf ? cached.Near : cached.Far;
             if (activeVerts.Count < 3)
                 continue;
 
@@ -53,7 +100,9 @@ public static partial class Ult3DRenderHandle
             activeVerts.CopyTo(ribbonDrawBuffer);
 
             int primCount = activeVerts.Count / 3;
-            foreach (EffectPass pass in fx.CurrentTechnique.Passes)
+            if (primCount <= 0)
+                continue;
+            foreach (EffectPass pass in technique.Passes)
             {
                 pass.Apply();
                 gd.DrawUserPrimitives(PrimitiveType.TriangleList, ribbonDrawBuffer, 0, primCount);

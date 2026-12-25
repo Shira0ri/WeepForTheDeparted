@@ -17,7 +17,8 @@ internal static class Ult3DProjection
 
     public static float GetPerspectiveScale(float z)
     {
-        float clampedZ = MathHelper.Clamp(z, MinZ, MaxZ);
+        float safeZ = float.IsFinite(z) ? z : 0f;
+        float clampedZ = MathHelper.Clamp(safeZ, MinZ, MaxZ);
         return FocalLength / (FocalLength - clampedZ);
     }
 
@@ -28,14 +29,19 @@ internal static class Ult3DProjection
         out float perspScale
     )
     {
-        float clampedZ = MathHelper.Clamp(coord.Z, MinZ, MaxZ);
+        float safeZ = float.IsFinite(coord.Z) ? coord.Z : 0f;
+        float safeF = float.IsFinite(coord.F) ? coord.F : 0f;
+        float safeU = float.IsFinite(coord.U) ? coord.U : 0f;
+        float safeOriginX = float.IsFinite(ultOrigin.X) ? ultOrigin.X : 0f;
+        float safeOriginY = float.IsFinite(ultOrigin.Y) ? ultOrigin.Y : 0f;
+        float clampedZ = MathHelper.Clamp(safeZ, MinZ, MaxZ);
         perspScale = FocalLength / (FocalLength - clampedZ);
 
         float dir = facingDir >= 0 ? 1f : -1f;
-        float offsetX = coord.F * dir * perspScale + clampedZ * ZHorizontalSkew;
-        float offsetY = -coord.U * perspScale + clampedZ * ZVerticalHorizonBias;
+        float offsetX = safeF * dir * perspScale + clampedZ * ZHorizontalSkew;
+        float offsetY = -safeU * perspScale + clampedZ * ZVerticalHorizonBias;
 
-        return new Vector2(ultOrigin.X + offsetX, ultOrigin.Y + offsetY);
+        return new Vector2(safeOriginX + offsetX, safeOriginY + offsetY);
     }
 
     /// <summary>
@@ -44,13 +50,40 @@ internal static class Ult3DProjection
     /// </summary>
     public static Vector2 ComputeSafeFrameOrigin(Vector2 ultOrigin, Vector2 lockedScreenPos)
     {
-        float minX = lockedScreenPos.X + 340f;
-        float maxX = lockedScreenPos.X + Main.screenWidth - 260f;
-        float minY = lockedScreenPos.Y + 210f;
-        float maxY = lockedScreenPos.Y + Main.screenHeight - 210f;
+        Vector2 zoom = Main.GameViewMatrix?.Zoom ?? Vector2.One;
+        return ComputeSafeFrameOrigin(
+            ultOrigin,
+            lockedScreenPos,
+            new Vector2(Main.screenWidth, Main.screenHeight),
+            zoom
+        );
+    }
 
-        float x = minX <= maxX ? MathHelper.Clamp(ultOrigin.X, minX, maxX) : ultOrigin.X;
-        float y = minY <= maxY ? MathHelper.Clamp(ultOrigin.Y, minY, maxY) : ultOrigin.Y;
+    internal static Vector2 ComputeSafeFrameOrigin(
+        Vector2 ultOrigin,
+        Vector2 lockedScreenPos,
+        Vector2 screenSize,
+        Vector2 zoom
+    )
+    {
+        float safeOriginX = float.IsFinite(ultOrigin.X) ? ultOrigin.X : lockedScreenPos.X;
+        float safeOriginY = float.IsFinite(ultOrigin.Y) ? ultOrigin.Y : lockedScreenPos.Y;
+        float zx = zoom.X > 0.01f && float.IsFinite(zoom.X) ? zoom.X : 1f;
+        float zy = zoom.Y > 0.01f && float.IsFinite(zoom.Y) ? zoom.Y : 1f;
+        float halfW = screenSize.X * 0.5f;
+        float halfH = screenSize.Y * 0.5f;
+        float centerX = lockedScreenPos.X + halfW;
+        float centerY = lockedScreenPos.Y + halfH;
+        float visHalfW = halfW / zx;
+        float visHalfH = halfH / zy;
+
+        float minX = centerX - visHalfW + 340f;
+        float maxX = centerX + visHalfW - 260f;
+        float minY = centerY - visHalfH + 210f;
+        float maxY = centerY + visHalfH - 210f;
+
+        float x = minX <= maxX ? MathHelper.Clamp(safeOriginX, minX, maxX) : safeOriginX;
+        float y = minY <= maxY ? MathHelper.Clamp(safeOriginY, minY, maxY) : safeOriginY;
         return new Vector2(x, y);
     }
 

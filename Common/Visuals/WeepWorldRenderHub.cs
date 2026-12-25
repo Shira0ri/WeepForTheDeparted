@@ -22,6 +22,11 @@ public sealed class WeepWorldRenderHub : ModSystem
     private static readonly List<NaughtHeldSwing> ActiveSwingsScratch = new(8);
     private static readonly List<NaughtSlashVisual> ActiveMirrorsScratch = new(16);
     private static readonly List<SlashedDreamUltimate> ActiveUltsScratch = new(4);
+    private static int cachedRiftType = -1;
+    private static int cachedCycleSlashType = -1;
+    private static int cachedSwingType = -1;
+    private static int cachedMirrorType = -1;
+    private static int cachedUltType = -1;
 
     internal static IReadOnlyList<OctoboltCrossRift> ActiveRifts => ActiveRiftsScratch;
     internal static IReadOnlyList<NaughtCycleSlash> ActiveCycleSlashes => ActiveCycleSlashesScratch;
@@ -156,6 +161,12 @@ public sealed class WeepWorldRenderHub : ModSystem
         UnregisterOtherPasses();
         ScreenBreakFinisherSystem.ClearAll();
         ClearBuckets();
+        cachedRiftType =
+            cachedCycleSlashType =
+            cachedSwingType =
+            cachedMirrorType =
+            cachedUltType =
+                -1;
         NaughtSlashRenderSystem.ClearAll();
         Ult3DRenderHandle.DisposeAllResources();
     }
@@ -235,7 +246,11 @@ public sealed class WeepWorldRenderHub : ModSystem
         Ult3DRenderHandle.ResetSessionHealth();
     }
 
-    public override void ClearWorld() => OnWorldLoad();
+    public override void ClearWorld()
+    {
+        OnWorldLoad();
+        Ult3DRenderHandle.ResetSessionHealth();
+    }
 
     public override void PostUpdateProjectiles()
     {
@@ -318,32 +333,29 @@ public sealed class WeepWorldRenderHub : ModSystem
         }
     }
 
+    private static void EnsureProjectileTypesCached()
+    {
+        if (cachedRiftType >= 0)
+            return;
+        cachedRiftType = ModContent.ProjectileType<OctoboltCrossRift>();
+        cachedCycleSlashType = ModContent.ProjectileType<NaughtCycleSlash>();
+        cachedSwingType = ModContent.ProjectileType<NaughtHeldSwing>();
+        cachedMirrorType = ModContent.ProjectileType<NaughtSlashVisual>();
+        cachedUltType = ModContent.ProjectileType<SlashedDreamUltimate>();
+    }
+
     private static WeepProjectileBucket GetProjectileKind(Projectile p)
     {
-        if (
-            p.type == ModContent.ProjectileType<OctoboltCrossRift>()
-            && p.ModProjectile is OctoboltCrossRift
-        )
+        EnsureProjectileTypesCached();
+        if (p.type == cachedRiftType && p.ModProjectile is OctoboltCrossRift)
             return WeepProjectileBucket.Rift;
-        if (
-            p.type == ModContent.ProjectileType<NaughtCycleSlash>()
-            && p.ModProjectile is NaughtCycleSlash
-        )
+        if (p.type == cachedCycleSlashType && p.ModProjectile is NaughtCycleSlash)
             return WeepProjectileBucket.CycleSlash;
-        if (
-            p.type == ModContent.ProjectileType<NaughtHeldSwing>()
-            && p.ModProjectile is NaughtHeldSwing
-        )
+        if (p.type == cachedSwingType && p.ModProjectile is NaughtHeldSwing)
             return WeepProjectileBucket.Swing;
-        if (
-            p.type == ModContent.ProjectileType<NaughtSlashVisual>()
-            && p.ModProjectile is NaughtSlashVisual
-        )
+        if (p.type == cachedMirrorType && p.ModProjectile is NaughtSlashVisual)
             return WeepProjectileBucket.Mirror;
-        if (
-            p.type == ModContent.ProjectileType<SlashedDreamUltimate>()
-            && p.ModProjectile is SlashedDreamUltimate
-        )
+        if (p.type == cachedUltType && p.ModProjectile is SlashedDreamUltimate)
             return WeepProjectileBucket.Ultimate;
         return WeepProjectileBucket.None;
     }

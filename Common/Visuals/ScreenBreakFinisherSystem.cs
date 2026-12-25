@@ -207,7 +207,15 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     internal static bool IsPointInDomainTear(Vector2 screenPos, Vector2 screenSize)
     {
         var weights = GetDomainBreakWeights();
-        if (weights.W <= 0f || screenSize.X <= 0f || screenSize.Y <= 0f)
+        if (
+            weights.W <= 0f
+            || screenSize.X <= 0f
+            || screenSize.Y <= 0f
+            || !float.IsFinite(screenSize.X)
+            || !float.IsFinite(screenSize.Y)
+            || !float.IsFinite(screenPos.X)
+            || !float.IsFinite(screenPos.Y)
+        )
             return false;
         var (line, _) = GetDomainSplit(screenSize);
         Vector2 delta = screenPos / screenSize - new Vector2(line.X, line.Y);
@@ -221,7 +229,14 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             Vector2.Dot(delta, new Vector2(-direction.Y, direction.X)) * coverScale
                 + ScreenBreakFinisherTuning.FocalFallback
         );
-        if (uv.X < 0f || uv.X >= 1f || uv.Y < 0f || uv.Y >= 1f)
+        if (
+            !float.IsFinite(uv.X)
+            || !float.IsFinite(uv.Y)
+            || uv.X < 0f
+            || uv.X >= 1f
+            || uv.Y < 0f
+            || uv.Y >= 1f
+        )
             return false;
         if (maskPixels is null)
         {
@@ -230,7 +245,35 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             maskHeight = pack.Height;
             maskPixels = pack.MaskPixels;
         }
-        Color pixel = maskPixels[(int)(uv.Y * maskHeight) * maskWidth + (int)(uv.X * maskWidth)];
+        return SampleMaskTear(maskPixels, maskWidth, maskHeight, uv, weights);
+    }
+
+    internal static bool SampleMaskTear(
+        Color[]? pixels,
+        int width,
+        int height,
+        Vector2 uv,
+        Vector4 weights
+    )
+    {
+        if (
+            pixels is null
+            || width <= 0
+            || height <= 0
+            || !float.IsFinite(uv.X)
+            || !float.IsFinite(uv.Y)
+            || uv.X < 0f
+            || uv.X >= 1f
+            || uv.Y < 0f
+            || uv.Y >= 1f
+        )
+            return false;
+        int x = Math.Clamp((int)(uv.X * width), 0, width - 1);
+        int y = Math.Clamp((int)(uv.Y * height), 0, height - 1);
+        int index = y * width + x;
+        if ((uint)index >= (uint)pixels.Length)
+            return false;
+        Color pixel = pixels[index];
         float tear = MathF.Max(pixel.R * weights.X, pixel.G * weights.Y) / byte.MaxValue;
         return tear > ScreenBreakFinisherTuning.TearStarThreshold;
     }
@@ -270,11 +313,14 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
 
     private static void SpawnShards()
     {
+        if (Shards.Length == 0)
+            return;
+        float denom = Shards.Length > 1 ? Shards.Length - 1 : 1f;
         for (int i = 0; i < Shards.Length; i++)
         {
             float fraction = (i + 0.5f) / Shards.Length;
             float angle = MathHelper.TwoPi * fraction;
-            float variation = ((i * 17) % Shards.Length) / (float)(Shards.Length - 1);
+            float variation = ((i * 17) % Shards.Length) / denom;
             float speed = MathHelper.Lerp(
                 ScreenBreakFinisherTuning.ShardMinSpeed,
                 ScreenBreakFinisherTuning.ShardMaxSpeed,

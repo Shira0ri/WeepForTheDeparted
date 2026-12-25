@@ -19,9 +19,8 @@ public static partial class NihilityDomainRender
     )
     {
         NaughtWaterReflectionSystem.BindWakeState(shader);
-        var (splitLine, splitParams) = ScreenBreakFinisherSystem.GetDomainSplit(screenSize);
+        var (splitLine, _) = ScreenBreakFinisherSystem.GetDomainSplit(screenSize);
         shader.Parameters["uSplitLine"]?.SetValue(splitLine);
-        shader.Parameters["uSplitParams"]?.SetValue(splitParams);
         shader
             .Parameters["uBreakParams"]
             ?.SetValue(ScreenBreakFinisherSystem.GetDomainBreakWeights());
@@ -39,7 +38,6 @@ public static partial class NihilityDomainRender
         shader.Parameters["uDiskShape"]?.SetValue(NihilityDomainVisualTuning.DiskShape);
         shader.Parameters["uCrimson"]?.SetValue(NihilityDomainVisualTuning.Crimson);
         shader.Parameters["uAccentShare"]?.SetValue(NihilityDomainVisualTuning.AccentShare);
-        shader.Parameters["uDiskOcclusion"]?.SetValue(NihilityDomainVisualTuning.DiskOcclusion);
         shader.Parameters["uOpacity"]?.SetValue(opacity);
         shader
             .Parameters["uFallbackGrade"]
@@ -51,7 +49,6 @@ public static partial class NihilityDomainRender
         shader.Parameters["uRippleRadius"]?.SetValue(rippleRadius);
         shader.Parameters["uRippleActive"]?.SetValue(rippleActive ? 1.0f : 0.0f);
         shader.Parameters["uPurpleResonance"]?.SetValue(0f);
-        shader.Parameters["uResWaveActive"]?.SetValue(0f);
         UltWaterImpulse.BindToShader(shader, screenSize, Main.GameViewMatrix.TransformationMatrix);
     }
 }

@@ -19,11 +19,13 @@ public static partial class Ult3DRenderHandle
             return;
 
         Texture2D? sheathTex = cachedSheathTex;
-        if (sheathTex == null)
+        if (sheathTex is not { IsDisposed: false })
             return;
 
-        Texture2D? hiltTex = cachedHiltTex ?? cachedUltBladeTex;
-        if (hiltTex == null)
+        Texture2D? hiltTex = cachedHiltTex is { IsDisposed: false }
+            ? cachedHiltTex
+            : cachedUltBladeTex;
+        if (hiltTex is not { IsDisposed: false })
             return;
 
         Vector2 playerWorld = Ult3DProjection.Project(
@@ -34,10 +36,13 @@ public static partial class Ult3DRenderHandle
         );
         Vector2 drawOrigin = new(90f, 90f);
         int dir = ult.VisualDrawDirection >= 0 ? 1 : -1;
+        bool inverted = ult.Owner.gravDir < 0f;
         SpriteEffects effects = dir < 0 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+        if (inverted)
+            effects |= SpriteEffects.FlipVertically;
 
         float baseAngle = MathHelper.ToRadians(205f);
-        float sheathRot = dir > 0 ? baseAngle : -baseAngle;
+        float sheathRot = (dir > 0 ? baseAngle : -baseAngle) * (inverted ? -1f : 1f);
         Vector2 slideDir = new(dir * 0.94f, -0.34f * ult.Owner.gravDir);
         Vector2 hipOffset = new Vector2(dir * -6f, 2f * ult.Owner.gravDir) * perspScale;
         Vector2 sheathWorldPos = playerWorld + hipOffset;

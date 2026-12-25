@@ -44,13 +44,6 @@ float4 QuadLinearPS(PSInput input) : COLOR0
 	return mixed * input.Color;
 }
 
-float4 RipplePS(PSInput input) : COLOR0
-{
-	float profile = sin(saturate(input.TexCoords.y) * 3.14159265);
-	profile = pow(saturate(profile), 0.72);
-	return input.Color * profile;
-}
-
 float4 VignettePS(PSInput input) : COLOR0
 {
 	float2 centered = (input.TexCoords - float2(0.5, 0.5)) * 2.0;
@@ -65,15 +58,6 @@ technique QuadLinearTech
 	{
 		VertexShader = compile vs_3_0 MainVS();
 		PixelShader = compile ps_3_0 QuadLinearPS();
-	}
-}
-
-technique RippleTech
-{
-	pass P0
-	{
-		VertexShader = compile vs_3_0 MainVS();
-		PixelShader = compile ps_3_0 RipplePS();
 	}
 }
 

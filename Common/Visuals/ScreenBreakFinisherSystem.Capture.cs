@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using ChrysosLib.Rendering;
 using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
@@ -33,7 +34,8 @@ public sealed partial class ScreenBreakFinisherSystem
     )
     {
         if (
-            screenTarget1 != Main.screenTarget
+            screenTarget1 is not { IsDisposed: false, IsContentLost: false }
+            || screenTarget1 != Main.screenTarget
             || Terraria.Graphics.Capture.CaptureManager.Instance.IsCapturing
             || !HasAnyDrawable()
         )
@@ -59,7 +61,8 @@ public sealed partial class ScreenBreakFinisherSystem
             {
                 origInvoked = true;
                 orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
-                device.SetRenderTarget(finalTexture);
+                if (finalTexture is null || !finalTexture.IsDisposed)
+                    device.SetRenderTarget(finalTexture);
                 DrawAfterDust(Main.spriteBatch, device);
                 return;
             }
@@ -84,20 +87,49 @@ public sealed partial class ScreenBreakFinisherSystem
             when (exception
                     is OutOfMemoryException
                         or InvalidOperationException
+                        or ObjectDisposedException
                         or ArgumentException
+                        or InvalidDataException
+                        or IOException
             )
         {
             if (!origInvoked)
                 orig(self, finalTexture!, screenTarget1, screenTarget2, clearColor);
-            device.SetRenderTarget(finalTexture);
-            DrawAfterDust(Main.spriteBatch, device);
+            TryDrawFallbackAfterDust(device, finalTexture);
         }
         finally
         {
-            previousState.Dispose();
+            if (!device.IsDisposed && (finalTexture is null || !finalTexture.IsDisposed))
+            {
+                device.SetRenderTarget(finalTexture);
+                device.Viewport = previousState.Viewport;
+                device.ScissorRectangle = previousState.ScissorRectangle;
+            }
+        }
+    }
+
+    private static void TryDrawFallbackAfterDust(
+        GraphicsDevice device,
+        RenderTarget2D? finalTexture
+    )
+    {
+        if (device.IsDisposed || (finalTexture is not null && finalTexture.IsDisposed))
+            return;
+        try
+        {
             device.SetRenderTarget(finalTexture);
-            device.Viewport = previousState.Viewport;
-            device.ScissorRectangle = previousState.ScissorRectangle;
+            DrawAfterDust(Main.spriteBatch, device);
+        }
+        catch (Exception ex)
+            when (ex
+                    is InvalidOperationException
+                        or ObjectDisposedException
+                        or ArgumentException
+                        or InvalidDataException
+                        or IOException
+            )
+        {
+            // Swallow fallback failure so FilterManager capture restores cleanly.
         }
     }
 
@@ -118,7 +150,7 @@ public sealed partial class ScreenBreakFinisherSystem
         int width = screenTarget1.Width;
         int height = screenTarget1.Height;
         if (
-            effect is null
+            effect is not { IsDisposed: false }
             || !EnsureCaptureTargets(device, width, height)
             || !CaptureResourcesReady(effect, preparedOffscreen)
         )
@@ -311,12 +343,24 @@ public sealed partial class ScreenBreakFinisherSystem
             Main.netMode == NetmodeID.MultiplayerClient ? origRt : null
         );
 
+    private static Rectangle GetTargetBounds(GraphicsDevice device, RenderTarget2D? target) =>
+        target is not null
+            ? new Rectangle(0, 0, target.Width, target.Height)
+            : new Rectangle(
+                0,
+                0,
+                Math.Max(1, device.PresentationParameters.BackBufferWidth),
+                Math.Max(1, device.PresentationParameters.BackBufferHeight)
+            );
+
     private static void CopyToTarget(
         GraphicsDevice device,
         Texture2D source,
         RenderTarget2D? target
     )
     {
+        if (device.IsDisposed || source.IsDisposed || (target is not null && target.IsDisposed))
+            return;
         device.SetRenderTarget(target);
         device.Clear(Color.Transparent);
         Main.spriteBatch.Begin(
@@ -330,16 +374,7 @@ public sealed partial class ScreenBreakFinisherSystem
         );
         try
         {
-            Main.spriteBatch.Draw(
-                source,
-                new Rectangle(
-                    0,
-                    0,
-                    target?.Width ?? Main.screenWidth,
-                    target?.Height ?? Main.screenHeight
-                ),
-                Color.White
-            );
+            Main.spriteBatch.Draw(source, GetTargetBounds(device, target), Color.White);
         }
         finally
         {
@@ -358,6 +393,13 @@ public sealed partial class ScreenBreakFinisherSystem
         Texture2D? fourth
     )
     {
+        if (
+            device.IsDisposed
+            || effect.IsDisposed
+            || source.IsDisposed
+            || (target is not null && target.IsDisposed)
+        )
+            return false;
         EffectTechnique? selected = effect.Techniques[technique];
         if (selected is null)
             return false;
@@ -388,16 +430,7 @@ public sealed partial class ScreenBreakFinisherSystem
                 ? SamplerState.PointClamp
                 : SamplerState.LinearClamp;
             device.SamplerStates[3] = SamplerState.LinearClamp;
-            Main.spriteBatch.Draw(
-                source,
-                new Rectangle(
-                    0,
-                    0,
-                    target?.Width ?? Main.screenWidth,
-                    target?.Height ?? Main.screenHeight
-                ),
-                Color.White
-            );
+            Main.spriteBatch.Draw(source, GetTargetBounds(device, target), Color.White);
             return true;
         }
         finally
@@ -435,14 +468,6 @@ public sealed partial class ScreenBreakFinisherSystem
         );
         hotMixParameter?.SetValue(EvaluateHotMix(seconds));
         pulseParameter?.SetValue(EvaluateImpactPulse(seconds));
-        tensionParameter?.SetValue(EvaluateBreath(seconds));
-        phase6Parameter?.SetValue(
-            SmoothStep(
-                ScreenBreakMeshTuning.CollapseStartSec,
-                ScreenBreakFinisherTuning.Snap2EndSec,
-                seconds
-            )
-        );
         snapAdvanceParameter?.SetValue(
             MathHelper.Clamp(progress / ScreenBreakFinisherTuning.CraterStart, 0f, 1f)
         );

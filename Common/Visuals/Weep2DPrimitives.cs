@@ -18,8 +18,8 @@ internal static class Weep2DPrimitives
         float width = 2f
     )
     {
-        Texture2D? pixel = TextureAssets.MagicPixel.Value;
-        if (pixel == null)
+        Texture2D? pixel = TextureAssets.MagicPixel?.Value;
+        if (pixel is not { IsDisposed: false })
             return;
 
         Vector2 diff = end - start;
@@ -64,6 +64,8 @@ internal static class Weep2DPrimitives
         int segments = 36
     )
     {
+        if (segments <= 0 || radius <= 0f)
+            return;
         float angleStep = MathHelper.TwoPi / segments;
         Vector2 prev = center + new Vector2(radius, 0f);
 
@@ -84,8 +86,10 @@ internal static class Weep2DPrimitives
         int segments = 24
     )
     {
-        Texture2D? pixel = TextureAssets.MagicPixel.Value;
-        if (pixel == null)
+        if (segments <= 0 || radius <= 0f)
+            return;
+        Texture2D? pixel = TextureAssets.MagicPixel?.Value;
+        if (pixel is not { IsDisposed: false })
             return;
 
         float angleStep = MathHelper.TwoPi / segments;
@@ -104,6 +108,36 @@ internal static class Weep2DPrimitives
                 new Vector2(radius, 3f),
                 SpriteEffects.None,
                 0f
+            );
+        }
+    }
+
+    public static void DrawStripDisc(
+        SpriteBatch sb,
+        Texture2D pixel,
+        Vector2 center,
+        float radius,
+        int strips,
+        bool alphaFade
+    )
+    {
+        if (strips <= 0 || radius <= 0f || pixel.IsDisposed)
+            return;
+        float height = 2f * radius / strips;
+        for (int i = 0; i < strips; i++)
+        {
+            float normalizedY = 2f * (i + 0.5f) / strips - 1f;
+            float halfWidth = radius * MathF.Sqrt(Math.Max(0f, 1f - normalizedY * normalizedY));
+            Color tint = alphaFade ? Color.White * (1f - Math.Abs(normalizedY)) : Color.White;
+            sb.Draw(
+                pixel,
+                new Rectangle(
+                    (int)(center.X - halfWidth),
+                    (int)(center.Y + normalizedY * radius - height * 0.5f),
+                    (int)(2f * halfWidth) + 1,
+                    (int)height + 1
+                ),
+                tint
             );
         }
     }

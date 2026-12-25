@@ -14,7 +14,13 @@ public static partial class DomainStarSystem
     {
         Texture2D? texture = starGlow;
         starGlow = null;
-        Main.QueueMainThreadAction(() => texture?.Dispose());
+        if (Main.dedServ || texture is null)
+            return;
+        Main.QueueMainThreadAction(() =>
+        {
+            if (!texture.IsDisposed)
+                texture.Dispose();
+        });
     }
 
     public static void Draw(
@@ -30,7 +36,13 @@ public static partial class DomainStarSystem
         bool drawReflections = true
     )
     {
-        if (Main.dedServ || domainOpacity <= 0.01f || (!drawSky && !drawReflections))
+        if (
+            Main.dedServ
+            || domainOpacity <= 0.01f
+            || (!drawSky && !drawReflections)
+            || screenSize.X <= 0f
+            || screenSize.Y <= 0f
+        )
             return;
 
         if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))

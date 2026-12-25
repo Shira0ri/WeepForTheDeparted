@@ -9,6 +9,9 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 public static partial class Ult3DRenderHandle
 {
+    private static readonly VertexPositionColorTexture[] vignetteQuadScratch =
+        new VertexPositionColorTexture[4];
+
     private static void DrawFramingVignette(GraphicsDevice gd, Effect ultQuad, float intensity)
     {
         gd.BlendState = BlendState.AlphaBlend;
@@ -23,15 +26,12 @@ public static partial class Ult3DRenderHandle
         );
 
         Color vigCol = new Color(18, 2, 7, 138) * MathHelper.Clamp(intensity, 0f, 1f);
-        VertexPositionColorTexture[] verts =
-        {
-            new(new Vector3(-1f, 1f, 0f), vigCol, new Vector2(0f, 0f)),
-            new(new Vector3(1f, 1f, 0f), vigCol, new Vector2(1f, 0f)),
-            new(new Vector3(-1f, -1f, 0f), vigCol, new Vector2(0f, 1f)),
-            new(new Vector3(1f, -1f, 0f), vigCol, new Vector2(1f, 1f)),
-        };
+        vignetteQuadScratch[0] = new(new Vector3(-1f, 1f, 0f), vigCol, new Vector2(0f, 0f));
+        vignetteQuadScratch[1] = new(new Vector3(1f, 1f, 0f), vigCol, new Vector2(1f, 0f));
+        vignetteQuadScratch[2] = new(new Vector3(-1f, -1f, 0f), vigCol, new Vector2(0f, 1f));
+        vignetteQuadScratch[3] = new(new Vector3(1f, -1f, 0f), vigCol, new Vector2(1f, 1f));
 
-        gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, verts, 0, 2);
+        gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, vignetteQuadScratch, 0, 2);
     }
 
     private static void DrawAfterimages(

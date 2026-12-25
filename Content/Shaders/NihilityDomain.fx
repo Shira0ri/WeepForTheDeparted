@@ -6,10 +6,8 @@ float2 uVoidCenter;
 float uVoidRadius;
 float uBloomIntensity;
 
-float uTime;
 float uOpacity;
 float4 uSplitLine;
-float2 uSplitParams;
 float4 uBreakParams;
 float uNegativeFlash;
 float uAnomalyPulse;
@@ -23,22 +21,17 @@ float2 uAudienceCenter;
 float uAudienceRadius;
 float uMaskAmbient;
 
-// Temporary Cross-Rift Purple Domain Resonance + fast wave mask
-float uPurpleResonance;
-float2 uResWaveCenter;
-float uResWaveRadius;
-float uResWaveActive;
-
 // The line is in projected screen space; distances are measured in screen-height units.
 // A piecewise-linear fault offsets each lip without temporal shimmer.
 float4 BreakSample(float2 uv, float2 resolution)
 {
+    float safeY = max(resolution.y, 1.0);
     float2 delta = uv - uSplitLine.xy;
-    float aspect = resolution.x / resolution.y;
+    float aspect = resolution.x / safeY;
     delta.x *= aspect;
     float2 dir = uSplitLine.zw;
     float2 local = float2(dot(delta, dir), dot(delta, float2(-dir.y, dir.x)));
-    float2 maskUV = float2(local.x / aspect, local.y) + 0.5;
+    float2 maskUV = float2(local.x / max(aspect, 0.001), local.y) + 0.5;
     float inside = step(0.0, maskUV.x) * step(maskUV.x, 1.0)
                  * step(0.0, maskUV.y) * step(maskUV.y, 1.0);
     float4 sampled = tex2D(uBreakMask, maskUV);
@@ -60,29 +53,23 @@ float2 RefractBreak(float2 uv, float2 resolution)
 float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
 {
     float2 uv = RefractBreak(coords, uScreenSize);
-    float aspect = uScreenSize.x / uScreenSize.y;
+    float safeW = max(uScreenSize.x, 1.0);
+    float safeH = max(uScreenSize.y, 1.0);
+    float aspect = safeW / safeH;
     float2 audienceDelta = coords - uAudienceCenter;
     audienceDelta.x *= aspect;
     float audienceDistance = length(audienceDelta);
     float audience = uAudienceActive > 0.5
-        ? 1.0 - smoothstep(uAudienceRadius - 2.0 / uScreenSize.y, uAudienceRadius, audienceDistance) : 1.0;
+        ? 1.0 - smoothstep(uAudienceRadius - 2.0 / safeH, uAudienceRadius, audienceDistance) : 1.0;
     float3 original = tex2D(uImage0, coords).rgb;
     float pulse = uAnomalyPulse * audience;
 
-    // Chromatic anomaly pulse during slashes
-    float3 src;
-    if (pulse > 0.001)
-    {
-        float shift = (3.5 / uScreenSize.x) * pulse;
-        float r = tex2D(uImage0, uv + float2(shift, 0.0)).r;
-        float g = tex2D(uImage0, uv).g;
-        float b = tex2D(uImage0, uv - float2(shift, 0.0)).b;
-        src = float3(r, g, b);
-    }
-    else
-    {
-        src = tex2D(uImage0, uv).rgb;
-    }
+    // Chromatic anomaly pulse during slashes (hoisted unconditional taps avoid branch derivatives).
+    float shift = (pulse > 0.001) ? (3.5 / safeW) * pulse : 0.0;
+    float3 centerSrc = tex2D(uImage0, uv).rgb;
+    float shiftedR = tex2D(uImage0, uv + float2(shift, 0.0)).r;
+    float shiftedB = tex2D(uImage0, uv - float2(shift, 0.0)).b;
+    float3 src = (pulse > 0.001) ? float3(shiftedR, centerSrc.g, shiftedB) : centerSrc;
 
     // Luminance calculation
     float luma = dot(src, float3(0.299, 0.587, 0.114));
@@ -170,6 +157,8 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
     // Brilliant glowing reflection shockwave line at the wave boundary!
     finalColor += float3(1.0, 0.92, 0.96) * (shockwave * uOpacity);
 
+    // Clamp HDR shockwave overshoot before negative-flash inversion.
+    finalColor = saturate(finalColor);
 
     // Negative flash on activation
     finalColor = lerp(finalColor, 1.0 - finalColor, uNegativeFlash * 0.88);
@@ -190,7 +179,8 @@ float4 PS_CoreBloom(float2 coords : TEXCOORD0) : COLOR0
     float4 breakMask = BreakSample(coords, uScreenSize);
     float split = 1.0 - saturate(max(breakMask.r * uBreakParams.x, breakMask.g * uBreakParams.y))
         * step(0.001, uBreakParams.w);
-    float aspect = uScreenSize.x / uScreenSize.y;
+    float safeH = max(uScreenSize.y, 1.0);
+    float aspect = uScreenSize.x / safeH;
     float2 voidDelta = coords - uVoidCenter;
     voidDelta.x *= aspect;
     float outsideVoid = smoothstep(uVoidRadius, uVoidRadius * 1.08, length(voidDelta));
@@ -200,7 +190,7 @@ float4 PS_CoreBloom(float2 coords : TEXCOORD0) : COLOR0
     wave = lerp(1.0, wave, step(0.5, uRippleActive));
     float2 audienceDelta = coords - uAudienceCenter;
     audienceDelta.x *= aspect;
-    float audience = 1.0 - smoothstep(uAudienceRadius - 2.0 / uScreenSize.y, uAudienceRadius, length(audienceDelta));
+    float audience = 1.0 - smoothstep(uAudienceRadius - 2.0 / safeH, uAudienceRadius, length(audienceDelta));
     audience = lerp(1.0, audience, step(0.5, uAudienceActive));
     return float4(scene + bloom * (uBloomIntensity * uOpacity * outsideVoid * split * wave * audience), 1.0);
 }

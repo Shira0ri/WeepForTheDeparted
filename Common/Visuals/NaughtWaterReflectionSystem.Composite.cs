@@ -16,6 +16,8 @@ public sealed partial class NaughtWaterReflectionSystem
     {
         if (!CanReflect || !_captured || _source == null || _source.IsDisposed)
             return;
+        if (Main.screenWidth <= 0 || Main.screenHeight <= 0)
+            return;
         if (
             Vector2.DistanceSquared(Main.screenPosition, _captureScreenPosition)
             > NihilityDomainVisualTuning.CameraCutDistance
@@ -27,21 +29,26 @@ public sealed partial class NaughtWaterReflectionSystem
             return;
 
         BindWaterParameters(shader);
-        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device))
+        if (
+            !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device)
+            || device.IsDisposed
+            || Main.spriteBatch is not { IsDisposed: false } batch
+        )
             return;
         var auxiliaryState = ChrysosGraphicsDeviceScope.CaptureTextureSlots(device);
-        SpriteBatch batch = Main.spriteBatch;
-        batch.Begin(
-            SpriteSortMode.Immediate,
-            BlendState.AlphaBlend,
-            SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            shader,
-            Matrix.Identity
-        );
         try
         {
+            using var scope = WeepSpriteBatchScope.Begin(
+                batch,
+                SpriteSortMode.Immediate,
+                BlendState.AlphaBlend,
+                SamplerState.LinearClamp,
+                shader,
+                Matrix.Identity
+            );
+            if (!scope.IsValid)
+                return;
+
             BindWaterTextures();
             batch.Draw(
                 _source,
@@ -51,13 +58,9 @@ public sealed partial class NaughtWaterReflectionSystem
         }
         finally
         {
-            try
+            if (!device.IsDisposed)
             {
-                batch.End();
                 ChrysosRenderState.JanitorAfterPrimitives(device);
-            }
-            finally
-            {
                 auxiliaryState.Restore(device, 1, 2, 3);
             }
         }
@@ -66,18 +69,27 @@ public sealed partial class NaughtWaterReflectionSystem
     internal static void BindWakeState(Effect shader) =>
         shader
             .Parameters["uWakeActive"]
-            ?.SetValue(DomainWaterWakeSystem.ActiveWakeTarget is null ? 0f : 1f);
+            ?.SetValue(DomainWaterWakeSystem.ActiveWakeTarget is { IsDisposed: false } ? 1f : 0f);
 
     internal static void BindWaterTextures()
     {
-        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device))
+        if (
+            !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device)
+            || device.IsDisposed
+        )
             return;
-        device.Textures[NihilityDomainVisualTuning.CapillarySamplerSlot] = ChrysosShaderLoader
-            .WaterCapillaryPack
-            ?.Value
-            ?? TextureAssets.MagicPixel.Value;
-        device.Textures[NihilityDomainVisualTuning.WakeSamplerSlot] =
-            DomainWaterWakeSystem.ActiveWakeTarget ?? TextureAssets.MagicPixel.Value;
+        Texture2D? fallback = TextureAssets.MagicPixel?.Value;
+        if (fallback is not { IsDisposed: false })
+            fallback = null;
+        Texture2D? capillary = ChrysosShaderLoader.WaterCapillaryPack?.Value;
+        Texture2D? wake = DomainWaterWakeSystem.ActiveWakeTarget;
+        device.Textures[NihilityDomainVisualTuning.CapillarySamplerSlot] = capillary
+            is { IsDisposed: false }
+            ? capillary
+            : fallback;
+        device.Textures[NihilityDomainVisualTuning.WakeSamplerSlot] = wake is { IsDisposed: false }
+            ? wake
+            : fallback;
         device.SamplerStates[NihilityDomainVisualTuning.CapillarySamplerSlot] =
             SamplerState.LinearWrap;
         device.SamplerStates[NihilityDomainVisualTuning.WakeSamplerSlot] = SamplerState.LinearClamp;
@@ -85,8 +97,10 @@ public sealed partial class NaughtWaterReflectionSystem
 
     private static void BindWaterParameters(Effect shader)
     {
-        BindWakeState(shader);
         Vector2 size = new(Main.screenWidth, Main.screenHeight);
+        if (size.X <= 0f || size.Y <= 0f)
+            return;
+        BindWakeState(shader);
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
         float surfaceY = NihilityDomainSystem.ProjectWaterlineUV(Main.screenPosition, size, matrix);
         float playerScreenX =
@@ -135,7 +149,6 @@ public sealed partial class NaughtWaterReflectionSystem
         shader.Parameters["uRippleCenter"]?.SetValue(revealCenter);
         shader.Parameters["uRippleRadius"]?.SetValue(revealRadius);
         shader.Parameters["uPurpleResonance"]?.SetValue(0f);
-        shader.Parameters["uResWaveActive"]?.SetValue(0f);
         bool audienceActive = Main.netMode == NetmodeID.MultiplayerClient;
         var (audienceCenter, audienceRadius) = NihilityDomainSystem.ProjectMask(
             NihilityDomainSystem.DomainRevealOrigin,

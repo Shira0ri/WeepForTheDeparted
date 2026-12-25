@@ -3,6 +3,7 @@ using ChrysosLib.Rendering;
 using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Content;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -13,8 +14,7 @@ namespace WeepForTheDeparted.Common.Visuals;
 public sealed partial class ScreenBreakFinisherSystem
 {
     private static Effect? cachedEffect;
-    private static EffectParameter? focalParameter,
-        screenParameter,
+    private static EffectParameter? screenParameter,
         progressParameter;
     private static EffectParameter? timeParameter,
         softenParameter,
@@ -35,7 +35,7 @@ public sealed partial class ScreenBreakFinisherSystem
             return;
         ValidateSnapshotCoverage();
         Effect? effect = ShaderLoader.ScreenBreakFinisherShader;
-        if (effect == null)
+        if (effect is not { IsDisposed: false })
             return;
         Vector2 size = new(Main.screenWidth, Main.screenHeight);
         if (size.X <= 0f || size.Y <= 0f)
@@ -55,22 +55,32 @@ public sealed partial class ScreenBreakFinisherSystem
     {
         if (!HasAnyDrawable())
             return;
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd) || gd.IsDisposed)
+            return;
+        using var deviceScope = new ChrysosGraphicsDeviceScope(
+            gd,
+            restoreScissorRectangle: true,
+            restoreRenderTargets: false
+        );
         if (!aftermath)
         {
             if (!endCaptureRan)
             {
-                if (ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
-                    DrawAfterDust(Main.spriteBatch, gd);
+                if (Main.spriteBatch is { IsDisposed: false } preBatch)
+                    DrawAfterDust(preBatch, gd);
+                Vector2 preSize = new(Main.screenWidth, Main.screenHeight);
                 if (
                     Envelope.ShowCrater
+                    && preSize.X > 0f
+                    && preSize.Y > 0f
                     && (
                         Main.netMode != NetmodeID.MultiplayerClient
-                        || AudienceContainsScreen(new Vector2(Main.screenWidth, Main.screenHeight))
+                        || AudienceContainsScreen(preSize)
                     )
                 )
                     shardRenderer?.DrawDirect(
                         ScreenBreakFinisherTuning.HdrEncodeScale,
-                        CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight)),
+                        CreateShardClipTransform(preSize),
                         Main.screenWidth,
                         Main.screenHeight
                     );
@@ -80,7 +90,12 @@ public sealed partial class ScreenBreakFinisherSystem
         ValidateSnapshotCoverage();
         Effect? effect = ShaderLoader.ScreenBreakFinisherShader;
         Vector2 size = new(Main.screenWidth, Main.screenHeight);
-        if (effect == null || size.X <= 0f || size.Y <= 0f)
+        if (
+            effect is not { IsDisposed: false }
+            || Main.spriteBatch is not { IsDisposed: false } batch
+            || size.X <= 0f
+            || size.Y <= 0f
+        )
             return;
         Vector2 focus = ClampFocal(
             Envelope.FocalWorld,
@@ -88,11 +103,9 @@ public sealed partial class ScreenBreakFinisherSystem
             size,
             Main.GameViewMatrix.TransformationMatrix
         );
-        SpriteBatch batch = Main.spriteBatch;
         if (Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size))
             DrawForeground(batch);
-        if (ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? shaderGd))
-            DrawShader(batch, shaderGd, effect, focus, size);
+        DrawShader(batch, gd, effect, focus, size);
     }
 
     internal static bool ShouldUseSnapshot(ChrysosVfxQuality quality, bool fullCoverage) =>
@@ -168,8 +181,10 @@ public sealed partial class ScreenBreakFinisherSystem
         }
     }
 
-    private static bool AudienceContainsScreen(Vector2 size)
+    internal static bool AudienceContainsScreen(Vector2 size)
     {
+        if (size.X <= 0f || size.Y <= 0f || !float.IsFinite(size.X) || !float.IsFinite(size.Y))
+            return false;
         var (center, radius) = NihilityDomainSystem.ProjectMask(
             aftermath ? aftermathAudienceOrigin : NihilityDomainSystem.DomainRevealOrigin,
             aftermath ? aftermathAudienceRadius : NihilityDomainSystem.ActiveAudienceMaxRadius,
@@ -188,7 +203,6 @@ public sealed partial class ScreenBreakFinisherSystem
             return;
         cachedEffect = effect;
         CacheCaptureParameters(effect);
-        focalParameter = effect.Parameters["uFocal"];
         screenParameter = effect.Parameters["uScreenSize"];
         progressParameter = effect.Parameters["uProgress"];
         timeParameter = effect.Parameters["uTime"];
@@ -200,6 +214,7 @@ public sealed partial class ScreenBreakFinisherSystem
 
     private static void SetParameters(Effect effect, Vector2 focus, Vector2 size)
     {
+        _ = focus;
         CacheParameters(effect);
         var (center, radius) = NihilityDomainSystem.ProjectMask(
             aftermath ? aftermathAudienceOrigin : NihilityDomainSystem.DomainRevealOrigin,
@@ -212,7 +227,6 @@ public sealed partial class ScreenBreakFinisherSystem
         effect.Parameters["uSplitLine"]?.SetValue(splitLine);
         effect.Parameters["uBreakParams"]?.SetValue(GetDomainBreakWeights());
         effect.Parameters["uCrimsonStart"]?.SetValue(ScreenBreakFinisherTuning.CrimsonStart);
-        focalParameter?.SetValue(focus);
         screenParameter?.SetValue(size);
         int duration = fast
             ? ScreenBreakFinisherTuning.FastAftermathTicks
@@ -233,23 +247,23 @@ public sealed partial class ScreenBreakFinisherSystem
         Vector2 size
     )
     {
+        if (batch is not { IsDisposed: false } || device is not { IsDisposed: false })
+            return;
         string primaryName = "ScreenBreakCavity";
         if (aftermath)
             primaryName = "ScreenBreakVortex";
         else if (progress >= ScreenBreakFinisherTuning.CrimsonStart)
             primaryName = "ScreenBreakImpactAtlas";
         string secondaryName = aftermath ? "ScreenBreakSmoke" : "ScreenBreakCracks";
-        Texture2D primary =
+        Texture2D? primary =
             aftermath || progress >= ScreenBreakFinisherTuning.CrimsonStart
-                ? ModContent
-                    .Request<Texture2D>($"WeepForTheDeparted/Assets/Textures/{primaryName}")
-                    .Value
+                ? TryRequestShaderTexture(primaryName)
                 : LoadPackedTexture(primaryName);
-        Texture2D secondary = aftermath
-            ? ModContent
-                .Request<Texture2D>($"WeepForTheDeparted/Assets/Textures/{secondaryName}")
-                .Value
+        Texture2D? secondary = aftermath
+            ? TryRequestShaderTexture(secondaryName)
             : LoadPackedTexture(secondaryName);
+        if (primary is not { IsDisposed: false } || secondary is not { IsDisposed: false })
+            return;
         SetParameters(effect, focus, size);
         string techniqueName = "Technique1";
         if (aftermath)
@@ -261,55 +275,60 @@ public sealed partial class ScreenBreakFinisherSystem
             return;
         using var techniqueScope = new ChrysosEffectTechniqueScope(effect);
         effect.CurrentTechnique = technique;
-        batch.Begin(
-            SpriteSortMode.Immediate,
-            BlendState.AlphaBlend,
-            SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            effect,
-            Matrix.Identity
-        );
+        var textureSlots = ChrysosGraphicsDeviceScope.CaptureTextureSlots(device);
         try
         {
+            using var scope = WeepSpriteBatchScope.Begin(
+                batch,
+                SpriteSortMode.Immediate,
+                BlendState.AlphaBlend,
+                SamplerState.LinearClamp,
+                effect,
+                Matrix.Identity
+            );
+            if (!scope.IsValid)
+                return;
             device.Textures[1] = secondary;
-            device.Textures[2] = DomainBreakMask;
             device.SamplerStates[1] = SamplerState.LinearClamp;
-            device.SamplerStates[2] = SamplerState.PointClamp;
             batch.Draw(primary, new Rectangle(0, 0, (int)size.X, (int)size.Y), Color.White);
         }
         finally
         {
-            batch.End();
-            for (int i = 1; i <= 3; i++)
-            {
-                device.Textures[i] = null;
-                device.SamplerStates[i] = SamplerState.LinearClamp;
-            }
+            if (!device.IsDisposed)
+                textureSlots.Restore(device, 1);
         }
+    }
+
+    private static Texture2D? TryRequestShaderTexture(string name)
+    {
+        string path = $"WeepForTheDeparted/Assets/Textures/{name}";
+        if (!ModContent.HasAsset(path))
+            return null;
+        Asset<Texture2D> asset = ModContent.Request<Texture2D>(
+            path,
+            AssetRequestMode.ImmediateLoad
+        );
+        return asset is { IsLoaded: true, Value: { IsDisposed: false } tex } ? tex : null;
     }
 
     private static void DrawForeground(SpriteBatch batch)
     {
-        if (!aftermath || ChrysosScreenFractureSystem.HasSnapshotFor(snapshotHandle))
+        if (
+            !aftermath
+            || batch is not { IsDisposed: false }
+            || ChrysosScreenFractureSystem.HasSnapshotFor(snapshotHandle)
+        )
             return;
-        batch.Begin(
+        using var scope = WeepSpriteBatchScope.Begin(
+            batch,
             SpriteSortMode.Deferred,
             BlendState.AlphaBlend,
             SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            null,
-            Matrix.Identity
+            transform: Matrix.Identity
         );
-        try
-        {
-            DrawShards(batch);
-        }
-        finally
-        {
-            batch.End();
-        }
+        if (!scope.IsValid)
+            return;
+        DrawShards(batch);
     }
 
     private static void DrawShards(SpriteBatch batch)
@@ -389,18 +408,21 @@ public sealed partial class ScreenBreakFinisherSystem
         RenderTarget2D? finalTexture
     )
     {
+        if (device is not { IsDisposed: false })
+            return;
         device.SetRenderTarget(finalTexture);
-        DrawAfterDust(Main.spriteBatch, device);
+        if (Main.spriteBatch is { IsDisposed: false } batch)
+            DrawAfterDust(batch, device);
+        Vector2 size = new(Main.screenWidth, Main.screenHeight);
         if (
             progress >= ScreenBreakFinisherTuning.CraterStart
-            && (
-                Main.netMode != NetmodeID.MultiplayerClient
-                || AudienceContainsScreen(new Vector2(Main.screenWidth, Main.screenHeight))
-            )
+            && size.X > 0f
+            && size.Y > 0f
+            && (Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size))
         )
             shardRenderer?.DrawDirect(
                 ScreenBreakFinisherTuning.HdrEncodeScale,
-                CreateShardClipTransform(new Vector2(Main.screenWidth, Main.screenHeight)),
+                CreateShardClipTransform(size),
                 Main.screenWidth,
                 Main.screenHeight
             );

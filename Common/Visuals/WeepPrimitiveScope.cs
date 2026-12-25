@@ -17,9 +17,11 @@ internal ref struct WeepPrimitiveScope
     private readonly SamplerState? _origS0;
     private readonly SamplerState? _origS1;
 
+    private bool _active;
+
     public GraphicsDevice? Device { get; }
     public Matrix ViewProjection { get; }
-    public bool IsValid { get; }
+    public bool IsValid => _active;
 
     private WeepPrimitiveScope(
         SpriteBatch? sb,
@@ -30,6 +32,8 @@ internal ref struct WeepPrimitiveScope
         float zRange
     )
     {
+        Matrix viewProjection = WeepRenderScope.BuildWorldViewProjection(gd, zRange);
+
         _sb = sb;
         Device = gd;
         _snapshot = snap;
@@ -40,12 +44,20 @@ internal ref struct WeepPrimitiveScope
         _origS0 = gd.SamplerStates[0];
         _origS1 = gd.SamplerStates[1];
 
-        gd.BlendState = blend;
-        gd.RasterizerState = RasterizerState.CullNone;
-        gd.DepthStencilState = DepthStencilState.None;
+        try
+        {
+            gd.BlendState = blend;
+            gd.RasterizerState = RasterizerState.CullNone;
+            gd.DepthStencilState = DepthStencilState.None;
+        }
+        catch
+        {
+            TryRestoreDeviceState(gd, _origBlend, _origRaster, _origDepth, _origS0, _origS1);
+            throw;
+        }
 
-        ViewProjection = WeepRenderScope.BuildWorldViewProjection(gd, zRange);
-        IsValid = true;
+        ViewProjection = viewProjection;
+        _active = true;
     }
 
     public static WeepPrimitiveScope Begin(
@@ -54,24 +66,32 @@ internal ref struct WeepPrimitiveScope
         float zRange = 4000f
     )
     {
-        if (Main.dedServ || sb is null)
+        if (Main.dedServ || sb is not { IsDisposed: false })
             return default;
 
-        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
+        if (!ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd) || gd.IsDisposed)
             return default;
 
         var snap = ChrysosSpriteBatchSnapshot.Capture(sb);
         if (snap.BeginCalled)
             sb.End();
 
-        return new WeepPrimitiveScope(
-            sb,
-            gd,
-            snap,
-            ownsSb: true,
-            blend ?? BlendState.AlphaBlend,
-            zRange
-        );
+        try
+        {
+            return new WeepPrimitiveScope(
+                sb,
+                gd,
+                snap,
+                ownsSb: true,
+                blend ?? BlendState.AlphaBlend,
+                zRange
+            );
+        }
+        catch
+        {
+            WeepSpriteBatchScope.TryRestoreSnapshot(sb, in snap);
+            throw;
+        }
     }
 
     public static WeepPrimitiveScope BeginDirect(
@@ -80,7 +100,7 @@ internal ref struct WeepPrimitiveScope
         float zRange = 4000f
     )
     {
-        if (Main.dedServ || gd is null)
+        if (Main.dedServ || gd is null || gd.IsDisposed)
             return default;
 
         return new WeepPrimitiveScope(
@@ -95,7 +115,11 @@ internal ref struct WeepPrimitiveScope
 
     public void Dispose()
     {
-        if (!IsValid || Device is null)
+        if (!_active)
+            return;
+
+        _active = false;
+        if (Device is null || Device.IsDisposed)
             return;
 
         ChrysosRenderState.JanitorAfterPrimitives(Device);
@@ -105,7 +129,35 @@ internal ref struct WeepPrimitiveScope
         Device.SamplerStates[0] = _origS0;
         Device.SamplerStates[1] = _origS1;
 
-        if (_ownsSpriteBatch)
+        if (_ownsSpriteBatch && _sb is { IsDisposed: false })
             _snapshot.Restore(_sb);
+    }
+
+    private static void TryRestoreDeviceState(
+        GraphicsDevice gd,
+        BlendState? blend,
+        RasterizerState? raster,
+        DepthStencilState? depth,
+        SamplerState? s0,
+        SamplerState? s1
+    )
+    {
+        if (gd.IsDisposed)
+            return;
+        try
+        {
+            gd.BlendState = blend;
+            gd.RasterizerState = raster;
+            gd.DepthStencilState = depth;
+            gd.SamplerStates[0] = s0;
+            gd.SamplerStates[1] = s1;
+        }
+        catch (InvalidOperationException ex)
+        {
+            // Preserve the original exception when secondary state restore fails on a lost/disposed device.
+            System.Diagnostics.Debug.WriteLine(
+                $"[WeepPrimitiveScope] Device state restore skipped: {ex.Message}"
+            );
+        }
     }
 }

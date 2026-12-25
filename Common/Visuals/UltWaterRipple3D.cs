@@ -10,5 +10,4 @@ internal struct UltWaterRipple3D
     public int Age;
     public int MaxAge;
     public float Opacity;
-    public bool DoubleRing;
 }

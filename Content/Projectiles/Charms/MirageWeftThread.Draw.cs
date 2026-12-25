@@ -157,6 +157,8 @@ public partial class MirageWeftThread
             SpriteSortMode.Deferred,
             BlendState.Additive
         );
+        if (!scope.IsValid)
+            return;
 
         for (int i = 0; i < activeClones.Count; i++)
         {

@@ -103,10 +103,19 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
 
     private static void DisposeResources()
     {
-        batch?.Dispose();
+        SpriteBatch? oldBatch = batch;
+        BlendState? oldAdditive = additive;
         batch = null;
-        additive?.Dispose();
         additive = null;
+        if (Main.dedServ || (oldBatch is null && oldAdditive is null))
+            return;
+        Main.QueueMainThreadAction(() =>
+        {
+            if (oldBatch is { IsDisposed: false })
+                oldBatch.Dispose();
+            if (oldAdditive is { IsDisposed: false })
+                oldAdditive.Dispose();
+        });
     }
 
     public override void ClearWorld() => Reset();
@@ -254,20 +263,24 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
 
     private static void DrawField(GraphicsDevice device, Effect shader)
     {
+        if (device.IsDisposed || shader.IsDisposed || target is not { IsDisposed: false })
+            return;
         using var deviceScope = new ChrysosGraphicsDeviceScope(
             device,
             restoreScissorRectangle: true,
             restoreVertexBuffers: true,
             restoreIndexBuffer: true
         );
-        batch ??= new SpriteBatch(device);
-        additive ??= new BlendState
-        {
-            ColorSourceBlend = Blend.One,
-            ColorDestinationBlend = Blend.One,
-            AlphaSourceBlend = Blend.One,
-            AlphaDestinationBlend = Blend.One,
-        };
+        if (batch is null || batch.IsDisposed)
+            batch = new SpriteBatch(device);
+        if (additive is null || additive.IsDisposed)
+            additive = new BlendState
+            {
+                ColorSourceBlend = Blend.One,
+                ColorDestinationBlend = Blend.One,
+                AlphaSourceBlend = Blend.One,
+                AlphaDestinationBlend = Blend.One,
+            };
         bool began = false;
         try
         {
@@ -289,7 +302,7 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
         {
             try
             {
-                if (began)
+                if (began && !batch.IsDisposed)
                     batch.End();
             }
             finally
@@ -301,6 +314,15 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
 
     private static void DrawWake(Effect shader, Wake wake)
     {
+        if (
+            target is not { IsDisposed: false }
+            || target.Width <= 0
+            || target.Height <= 0
+            || Main.screenWidth <= 0
+            || Main.screenHeight <= 0
+            || TextureAssets.MagicPixel?.Value is not { IsDisposed: false } pixel
+        )
+            return;
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
         var center = Vector2.Transform(wake.Position - Main.screenPosition, matrix);
         Vector2 direction = Vector2
@@ -316,12 +338,12 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
         if (bounds.IsEmpty)
             return;
         var scale = new Vector2(
-            (float)Main.screenWidth / target!.Width,
+            (float)Main.screenWidth / target.Width,
             (float)Main.screenHeight / target.Height
         );
         shader
             .Parameters["uRect"]
-            .SetValue(
+            ?.SetValue(
                 new Vector4(
                     bounds.X * scale.X,
                     bounds.Y * scale.Y,
@@ -329,17 +351,17 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
                     bounds.Height * scale.Y
                 )
             );
-        shader.Parameters["uCenter"].SetValue(center);
-        shader.Parameters["uDirection"].SetValue(direction);
-        shader.Parameters["uRadius"].SetValue(radius);
-        shader.Parameters["uStrength"].SetValue(wake.Strength);
-        shader.Parameters["uAge"].SetValue(age);
+        shader.Parameters["uCenter"]?.SetValue(center);
+        shader.Parameters["uDirection"]?.SetValue(direction);
+        shader.Parameters["uRadius"]?.SetValue(radius);
+        shader.Parameters["uStrength"]?.SetValue(wake.Strength);
+        shader.Parameters["uAge"]?.SetValue(age);
         shader
             .Parameters["uSquash"]
-            .SetValue(wake.Elliptical ? DomainWaterWakeTuning.EllipseSquash : 1f);
-        shader.Parameters["uMode"].SetValue(wake.Ring ? 1f : 0f);
-        shader.Parameters["uDouble"].SetValue(wake.Double ? 1f : 0f);
-        batch!.Draw(TextureAssets.MagicPixel.Value, bounds, Color.White);
+            ?.SetValue(wake.Elliptical ? DomainWaterWakeTuning.EllipseSquash : 1f);
+        shader.Parameters["uMode"]?.SetValue(wake.Ring ? 1f : 0f);
+        shader.Parameters["uDouble"]?.SetValue(wake.Double ? 1f : 0f);
+        batch!.Draw(pixel, bounds, Color.White);
     }
 
     private static Rectangle WakeBounds(Vector2 center, float extent)

@@ -3,7 +3,6 @@ sampler2D uSecondary : register(s1);
 sampler2D uMask : register(s2);
 sampler2D uFourth : register(s3);
 
-float2 uFocal;
 float2 uScreenSize;
 float2 uTexelSize;
 float4 uSplitLine;
@@ -20,8 +19,6 @@ float uHotMix;
 float uMelt;
 float uPulse;
 float uSnap1Advance;
-float uPhase6;
-float uTension;
 float uHdrEncodeScale;
 
 // Map screen UV into canonical 960x540 (16:9) art UV centered at uSplitLine.xy (0.5, 0.5).
@@ -58,18 +55,19 @@ float3 HotCrimsonRamp(float energy)
 
 float3 EvalDynRimSpec(float hot)
 {
-    float h = pow(max(hot, 0.0), 1.35);
+    float h = pow(max(hot, 1e-5), 1.35);
     return float3(1.60 + 2.80 * hot, 0.055 + 3.25 * h, 0.075 + 3.55 * h);
 }
 
 // Edge-localized RGB chromatic aberration tightly along fracture masks and seams.
+// Hoisted unconditional taps avoid implicit derivatives inside pixel-varying branches.
 float3 SampleChromatic(sampler2D tex, float2 uv, float2 dir, float amount)
 {
-    if (amount <= 0.00005)
-        return tex2D(tex, saturate(uv)).rgb;
-    float r = tex2D(tex, saturate(uv + dir * amount)).r;
-    float g = tex2D(tex, saturate(uv)).g;
-    float b = tex2D(tex, saturate(uv - dir * amount)).b;
+    float2 baseUV = saturate(uv);
+    float2 offset = (amount > 0.00005) ? dir * amount : float2(0.0, 0.0);
+    float r = tex2D(tex, saturate(baseUV + offset)).r;
+    float g = tex2D(tex, baseUV).g;
+    float b = tex2D(tex, saturate(baseUV - offset)).b;
     return float3(r, g, b);
 }
 
@@ -181,7 +179,7 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
     float rawU = saturate((uTime - 12.645) / (12.765 - 12.645));
     float delayScaled = warp.b * 0.50 * 0.45;
     float localU = saturate((rawU - delayScaled) / max(1.0 - delayScaled, 0.25));
-    float popMask = (1.0 - pow(1.0 - localU, 2.3)) * step(12.645, uTime);
+    float popMask = (1.0 - pow(max(1.0 - localU, 1e-5), 2.3)) * step(12.645, uTime);
     float wPlate = saturate(popMask * shade.a) * inside;
 
     float2 outerOff = (warp.rg - 0.5) * float2(108.0 / 960.0, 108.0 / 540.0) * popMask;
@@ -270,7 +268,7 @@ float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
     float rFront = trench.a * 3.2;
     float stub = saturate((uTime - 12.558) / (12.575 - 12.558));
     float crackAdv = saturate((uTime - 12.575) / (12.665 - 12.575));
-    float front = uTime < 12.575 ? 1.06 + 0.16 * stub : 1.22 + 1.72 * (1.0 - pow(1.0 - crackAdv, 2.4));
+    float front = uTime < 12.575 ? 1.06 + 0.16 * stub : 1.22 + 1.72 * (1.0 - pow(max(1.0 - crackAdv, 1e-5), 2.4));
     float opacity = uTime < 12.575 ? 0.68 + 0.20 * stub : 0.88 + 0.12 * smoothstep(12.575, 12.615, uTime);
     float radialFront = (1.0 - smoothstep(front - 0.14, front + 0.04, rFront)) * opacity * (1.0 - 0.18 * uMelt);
 
@@ -410,7 +408,7 @@ float4 PS_FilmicTonemap(float2 uv : TEXCOORD0) : COLOR0
     float luma = dot(x, float3(0.2126, 0.7152, 0.0722));
     float radiance = 0.72 * peak + 0.28 * luma;
     float excess = max(radiance - 2.45, 0.0);
-    float desat = 1.0 - exp(-0.44 * pow(excess, 1.25));
+    float desat = 1.0 - exp(-0.44 * pow(max(excess, 1e-5), 1.25));
     float3 xDesat = lerp(x, peak.xxx, desat);
 
     float knee = 0.82;

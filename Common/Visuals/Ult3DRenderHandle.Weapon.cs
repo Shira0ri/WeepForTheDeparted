@@ -8,6 +8,9 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 public static partial class Ult3DRenderHandle
 {
+    private static readonly VertexPositionColorTexture[] bladeQuadScratch =
+        new VertexPositionColorTexture[4];
+
     private static void DrawBladeGhostsAndSword(
         GraphicsDevice gd,
         Effect ultQuad,
@@ -18,11 +21,11 @@ public static partial class Ult3DRenderHandle
     )
     {
         Texture2D? bladeTexture = cachedUltBladeTex;
-        if (bladeTexture == null)
+        if (bladeTexture is not { IsDisposed: false })
             return;
 
         gd.SamplerStates[0] = SamplerState.LinearClamp;
-        var bladeQuad = new VertexPositionColorTexture[4];
+        var bladeQuad = bladeQuadScratch;
 
         DrawBladeGhosts(gd, ultQuad, transformMatrix, ult, origin, facing, bladeQuad, bladeTexture);
 

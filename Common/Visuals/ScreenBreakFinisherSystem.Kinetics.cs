@@ -13,7 +13,11 @@ public sealed partial class ScreenBreakFinisherSystem
         CopyToTarget(device, grabRt!, workRt!);
         if (
             Main.netMode != NetmodeID.MultiplayerClient
-            || AudienceContainsScreen(new Vector2(captureWidth, captureHeight))
+            || (
+                captureWidth > 0
+                && captureHeight > 0
+                && AudienceContainsScreen(new Vector2(captureWidth, captureHeight))
+            )
         )
             shardRenderer?.DrawDirect(
                 ScreenBreakFinisherTuning.HdrEncodeScale,

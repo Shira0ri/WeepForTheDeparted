@@ -91,13 +91,24 @@ public partial class NihilityDomainSystem : ModSystem
         Matrix matrix
     )
     {
-        Vector2 center = worldCenter - viewOrigin;
-        if (Main.netMode == NetmodeID.MultiplayerClient)
-        {
-            center = Vector2.Transform(center, matrix);
-            radius *= Vector2.TransformNormal(Vector2.UnitY, matrix).Length();
-        }
-        return (center / targetSize, radius / targetSize.Y);
+        if (
+            targetSize.X <= 0f
+            || targetSize.Y <= 0f
+            || !float.IsFinite(targetSize.X)
+            || !float.IsFinite(targetSize.Y)
+            || !float.IsFinite(worldCenter.X)
+            || !float.IsFinite(worldCenter.Y)
+            || !float.IsFinite(viewOrigin.X)
+            || !float.IsFinite(viewOrigin.Y)
+            || !float.IsFinite(radius)
+        )
+            return (new Vector2(0.5f, 0.5f), 0f);
+
+        var center = Vector2.Transform(worldCenter - viewOrigin, matrix);
+        float scale = Vector2.TransformNormal(Vector2.UnitY, matrix).Length();
+        if (!float.IsFinite(scale))
+            scale = 1f;
+        return (center / targetSize, Math.Max(0f, radius * scale) / targetSize.Y);
     }
 
     private static int visibleCaster = -1;

@@ -67,11 +67,16 @@ public sealed partial class DomainAtmosphereSystem : ModSystem
         Texture2D? fog = fogTexture;
         Texture2D? ring = ringTexture;
         streakTexture = fogTexture = ringTexture = null;
+        if (Main.dedServ || (streak is null && fog is null && ring is null))
+            return;
         Main.QueueMainThreadAction(() =>
         {
-            streak?.Dispose();
-            fog?.Dispose();
-            ring?.Dispose();
+            if (streak is { IsDisposed: false })
+                streak.Dispose();
+            if (fog is { IsDisposed: false })
+                fog.Dispose();
+            if (ring is { IsDisposed: false })
+                ring.Dispose();
         });
     }
 
@@ -157,9 +162,13 @@ public sealed partial class DomainAtmosphereSystem : ModSystem
         return false;
     }
 
-    private static Vector2 ScreenToWorld(Vector2 screen) =>
-        Vector2.Transform(screen, Matrix.Invert(Main.GameViewMatrix.TransformationMatrix))
-        + Main.screenPosition;
+    private static Vector2 ScreenToWorld(Vector2 screen)
+    {
+        Matrix transform = Main.GameViewMatrix.TransformationMatrix;
+        if (MathF.Abs(transform.Determinant()) <= 1e-6f)
+            return screen + Main.screenPosition;
+        return Vector2.Transform(screen, Matrix.Invert(transform)) + Main.screenPosition;
+    }
 
     private static float Horizon() =>
         NihilityDomainSystem.ProjectWaterlineUV(
@@ -394,12 +403,16 @@ public sealed partial class DomainAtmosphereSystem : ModSystem
             DrawImpactRing(batch, p);
             return;
         }
+        if (p.Life <= 0)
+            return;
         float progress = p.Age / p.Life;
         float fade =
             p.Kind == ParticleKind.Fog
                 ? MathF.Sin(progress * MathF.PI)
                 : Math.Min(1f, Math.Min(p.Age, p.Life - p.Age) / DomainAtmosphereTuning.FadeTicks);
-        Texture2D texture = p.Kind == ParticleKind.Fog ? fogTexture! : streakTexture!;
+        Texture2D? texture = p.Kind == ParticleKind.Fog ? fogTexture : streakTexture;
+        if (texture is not { IsDisposed: false } || texture.Width <= 0 || texture.Height <= 0)
+            return;
         float rotation =
             p.Kind == ParticleKind.Fog ? 0f : p.Velocity.SafeNormalize(Vector2.UnitX).ToRotation();
         float width =
@@ -439,9 +452,12 @@ public sealed partial class DomainAtmosphereSystem : ModSystem
 
     private static void EnsureTextures(GraphicsDevice device)
     {
-        ringTexture ??= CreateRingTexture(device);
-        streakTexture ??= CreateTexture(device, false);
-        fogTexture ??= CreateTexture(device, true);
+        if (ringTexture is not { IsDisposed: false })
+            ringTexture = CreateRingTexture(device);
+        if (streakTexture is not { IsDisposed: false })
+            streakTexture = CreateTexture(device, false);
+        if (fogTexture is not { IsDisposed: false })
+            fogTexture = CreateTexture(device, true);
     }
 
     private static Texture2D CreateTexture(GraphicsDevice device, bool fog)

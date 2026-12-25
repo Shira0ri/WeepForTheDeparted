@@ -107,7 +107,7 @@ public partial class BloodLotusShockwave
         }
 
         using (
-            WeepSpriteBatchScope.Begin(
+            var scope = WeepSpriteBatchScope.Begin(
                 sb,
                 knotShader != null ? SpriteSortMode.Immediate : SpriteSortMode.Deferred,
                 BlendState.AlphaBlend,
@@ -116,6 +116,8 @@ public partial class BloodLotusShockwave
             )
         )
         {
+            if (!scope.IsValid)
+                return;
             var tint = new Color(255, 255, 255, (int)(lotusAlpha * 255f));
             sb.Draw(lotusTex, screenCenter, null, tint, rot, origin, scale, SpriteEffects.None, 0f);
         }
@@ -176,28 +178,26 @@ public partial class BloodLotusShockwave
                 bloomShader.Parameters["uProgress"]?.SetValue(bloomProgress);
                 bloomShader.Parameters["uBloomColor"]?.SetValue(new Vector3(1f, 0.18f, 0.32f));
 
-                using (
-                    WeepSpriteBatchScope.Begin(
-                        sb,
-                        SpriteSortMode.Immediate,
-                        BlendState.Additive,
-                        SamplerState.LinearClamp,
-                        bloomShader
-                    )
-                )
-                {
-                    sb.Draw(
-                        lotusTex,
-                        screenCenter,
-                        null,
-                        Color.White * rimAlpha,
-                        rot,
-                        origin,
-                        scale * 1.02f,
-                        SpriteEffects.None,
-                        0f
-                    );
-                }
+                using var scope = WeepSpriteBatchScope.Begin(
+                    sb,
+                    SpriteSortMode.Immediate,
+                    BlendState.Additive,
+                    SamplerState.LinearClamp,
+                    bloomShader
+                );
+                if (!scope.IsValid)
+                    return;
+                sb.Draw(
+                    lotusTex,
+                    screenCenter,
+                    null,
+                    Color.White * rimAlpha,
+                    rot,
+                    origin,
+                    scale * 1.02f,
+                    SpriteEffects.None,
+                    0f
+                );
             }
         }
     }

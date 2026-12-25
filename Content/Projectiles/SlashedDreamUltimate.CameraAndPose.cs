@@ -148,7 +148,6 @@ public partial class SlashedDreamUltimate
                 Age = 0,
                 MaxAge = maxAge,
                 Opacity = opacity,
-                DoubleRing = doubleRing,
             }
         );
     }

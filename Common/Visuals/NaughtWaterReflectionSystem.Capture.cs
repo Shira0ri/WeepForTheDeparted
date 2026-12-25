@@ -61,11 +61,8 @@ public sealed partial class NaughtWaterReflectionSystem
         }
         finally
         {
-            ChrysosRenderState.JanitorAfterPrimitives(device);
-            if (previousTargets.Length > 0)
-                device.SetRenderTargets(previousTargets);
-            else
-                device.SetRenderTarget(null);
+            if (!device.IsDisposed)
+                ChrysosRenderState.JanitorAfterPrimitives(device);
         }
     }
 
@@ -76,11 +73,21 @@ public sealed partial class NaughtWaterReflectionSystem
             1,
             Main.screenHeight / NihilityDomainVisualTuning.ReflectionDownsample
         );
-        if (_source != null && (_source.Width != width || _source.Height != height))
+        if (
+            _source != null
+            && (
+                _source.IsDisposed
+                || _source.IsContentLost
+                || _source.Width != width
+                || _source.Height != height
+            )
+        )
             ChrysosRenderTargetPool.Release(SourceOwner);
         _source = ChrysosRenderTargetPool
             .Request(SourceOwner, width, height, usage: RenderTargetUsage.PreserveContents)
             .Target;
+        if (_source is not { IsDisposed: false, IsContentLost: false })
+            _source = null;
     }
 
     private static void DrawIsolatedSources(SpriteBatch batch, GraphicsDevice device)
@@ -107,61 +114,50 @@ public sealed partial class NaughtWaterReflectionSystem
         );
     }
 
-    private static void BeginSourceBatch(SpriteBatch batch, BlendState blend)
-    {
-        batch.Begin(
-            SpriteSortMode.Immediate,
-            blend,
-            SamplerState.PointClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            null,
-            WeepRenderScope.WorldTransform
-        );
-    }
-
     private static void DrawLocalCharacter(SpriteBatch batch)
     {
         Player player = Main.LocalPlayer;
-        BeginSourceBatch(batch, BlendState.AlphaBlend);
-        try
-        {
-            Main.PlayerRenderer.DrawPlayer(
-                Main.Camera,
-                player,
-                player.position,
-                player.fullRotation,
-                player.fullRotationOrigin
-            );
-        }
-        finally
-        {
-            batch.End();
-        }
+        using var scope = WeepSpriteBatchScope.Begin(
+            batch,
+            SpriteSortMode.Immediate,
+            BlendState.AlphaBlend,
+            SamplerState.PointClamp,
+            transform: WeepRenderScope.WorldTransform
+        );
+        if (!scope.IsValid)
+            return;
+        Main.PlayerRenderer.DrawPlayer(
+            Main.Camera,
+            player,
+            player.position,
+            player.fullRotation,
+            player.fullRotationOrigin
+        );
     }
 
     private static void DrawIsolatedProjectiles(SpriteBatch batch)
     {
-        BeginSourceBatch(batch, BlendState.AlphaBlend);
-        try
+        using var scope = WeepSpriteBatchScope.Begin(
+            batch,
+            SpriteSortMode.Immediate,
+            BlendState.AlphaBlend,
+            SamplerState.PointClamp,
+            transform: WeepRenderScope.WorldTransform
+        );
+        if (!scope.IsValid)
+            return;
+        for (int i = 0; i < Main.maxProjectiles; i++)
         {
-            for (int i = 0; i < Main.maxProjectiles; i++)
-            {
-                Projectile projectile = Main.projectile[i];
-                if (!projectile.active || CasterProjectile.Slot(projectile) != Main.myPlayer)
-                    continue;
-                if (
-                    projectile.ModProjectile
-                    is not (NaughtClone or NaughtCycleSlash or NaughtDashTrail or NaughtExWave)
-                )
-                    continue;
-                Color light = Lighting.GetColor(projectile.Center.ToTileCoordinates());
-                projectile.ModProjectile.PreDraw(ref light);
-            }
-        }
-        finally
-        {
-            batch.End();
+            Projectile projectile = Main.projectile[i];
+            if (!projectile.active || CasterProjectile.Slot(projectile) != Main.myPlayer)
+                continue;
+            if (
+                projectile.ModProjectile
+                is not (NaughtClone or NaughtCycleSlash or NaughtDashTrail or NaughtExWave)
+            )
+                continue;
+            Color light = Lighting.GetColor(projectile.Center.ToTileCoordinates());
+            projectile.ModProjectile.PreDraw(ref light);
         }
     }
 
@@ -171,16 +167,17 @@ public sealed partial class NaughtWaterReflectionSystem
         BlendState state
     )
     {
-        BeginSourceBatch(batch, state);
-        try
-        {
-            NaughtParticleReflection.Draw(batch, Main.myPlayer, blend);
-            if (blend == ChrysosParticleBlend.AlphaBlend)
-                NaughtDustReflection.Draw(batch, Main.myPlayer);
-        }
-        finally
-        {
-            batch.End();
-        }
+        using var scope = WeepSpriteBatchScope.Begin(
+            batch,
+            SpriteSortMode.Immediate,
+            state,
+            SamplerState.PointClamp,
+            transform: WeepRenderScope.WorldTransform
+        );
+        if (!scope.IsValid)
+            return;
+        NaughtParticleReflection.Draw(batch, Main.myPlayer, blend);
+        if (blend == ChrysosParticleBlend.AlphaBlend)
+            NaughtDustReflection.Draw(batch, Main.myPlayer);
     }
 }

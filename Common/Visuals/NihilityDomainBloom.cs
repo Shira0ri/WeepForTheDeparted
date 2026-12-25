@@ -16,49 +16,52 @@ internal static class NihilityDomainBloom
         if (!IsEnabled(WeepClientConfig.Instance.DomainVfxQuality))
             return;
         Effect? effect = ShaderLoader.NihilityDomainShaderAsset?.Value;
-        if (effect == null || ChrysosShaderLoader.ThresholdBloomShader?.Value == null)
+        Effect? bloomShader = ChrysosShaderLoader.ThresholdBloomShader?.Value;
+        if (
+            effect is not { IsDisposed: false }
+            || bloomShader is not { IsDisposed: false }
+            || context.FinalTarget is not { IsDisposed: false }
+            || context.Device.IsDisposed
+        )
             return;
 
         GraphicsDevice device = context.Device;
-        var state = new DeviceState(device);
-        EffectTechnique previousTechnique = effect.CurrentTechnique;
+        using var deviceScope = new ChrysosGraphicsDeviceScope(
+            device,
+            restoreScissorRectangle: true,
+            restoreRenderTargets: true
+        );
+        using var techniqueScope = new ChrysosEffectTechniqueScope(effect);
         RenderTarget2D? scene = null;
         bool composited = false;
         try
         {
             device.Textures[0] = null;
             scene = context.ScratchCopy(ScratchOwner, context.FinalTarget);
-            if (scene == null)
+            if (scene is not { IsDisposed: false })
                 return;
             ChrysosThresholdBloomParams parameters = NihilityDomainVisualTuning.CoreBloom;
-            RenderTarget2D bloom = ChrysosThresholdBloom.BuildBloomMap(
+            RenderTarget2D? bloom = ChrysosThresholdBloom.BuildBloomMap(
                 device,
                 Main.spriteBatch,
                 scene,
                 in parameters
             );
-            Composite(in context, effect, scene, bloom, parameters.Intensity);
-            composited = true;
+            if (bloom is not { IsDisposed: false })
+                return;
+            composited = Composite(in context, effect, scene, bloom, parameters.Intensity);
         }
         finally
         {
-            try
-            {
-                // Once switched away, a discard target must be rebuilt from the finalized copy.
-                if (scene != null && !composited)
-                    context.Blit(scene, context.FinalTarget);
-            }
-            finally
-            {
-                effect.CurrentTechnique = previousTechnique;
-                state.Restore(device);
-            }
+            // Once switched away, a discard target must be rebuilt from the finalized copy.
+            if (scene is { IsDisposed: false } && !composited && !device.IsDisposed)
+                context.Blit(scene, context.FinalTarget);
         }
     }
 
     internal static bool IsEnabled(DomainVfxQuality quality) => quality == DomainVfxQuality.Full;
 
-    private static void Composite(
+    private static bool Composite(
         in ChrysosPostProcessContext context,
         Effect effect,
         RenderTarget2D scene,
@@ -66,8 +69,14 @@ internal static class NihilityDomainBloom
         float intensity
     )
     {
+        EffectTechnique? bloomTechnique = effect.Techniques["BloomComposite"];
+        if (bloomTechnique is null)
+            return false;
+
         GraphicsDevice device = context.Device;
         var size = new Vector2(scene.Width, scene.Height);
+        // Bind all PS_CoreBloom uniforms explicitly so bloom remains correct even if Apply() did not run.
+        NihilityDomainShaderData.BindSharedParams(effect, size);
         float horizon = NihilityDomainSystem.ProjectWaterlineUV(
             Main.screenPosition,
             size,
@@ -75,10 +84,10 @@ internal static class NihilityDomainBloom
         );
         effect
             .Parameters["uVoidCenter"]
-            .SetValue(new Vector2(NihilityDomainVisualTuning.BlackHoleCenter.X, horizon));
-        effect.Parameters["uVoidRadius"].SetValue(NihilityDomainVisualTuning.HorizonShape.X);
-        effect.Parameters["uBloomIntensity"].SetValue(intensity);
-        effect.CurrentTechnique = effect.Techniques["BloomComposite"];
+            ?.SetValue(new Vector2(NihilityDomainVisualTuning.BlackHoleCenter.X, horizon));
+        effect.Parameters["uVoidRadius"]?.SetValue(NihilityDomainVisualTuning.HorizonShape.X);
+        effect.Parameters["uBloomIntensity"]?.SetValue(intensity);
+        effect.CurrentTechnique = bloomTechnique;
         device.Textures[0] = null;
         device.Textures[1] = null;
         device.Textures[3] = null;
@@ -103,52 +112,11 @@ internal static class NihilityDomainBloom
                 new Rectangle(0, 0, context.FinalTarget.Width, context.FinalTarget.Height),
                 Color.White
             );
+            return true;
         }
         finally
         {
             batch.End();
-        }
-    }
-
-    private readonly struct DeviceState
-    {
-        private readonly BlendState blend;
-        private readonly DepthStencilState depth;
-        private readonly RasterizerState rasterizer;
-        private readonly SamplerState sampler0;
-        private readonly SamplerState sampler1;
-        private readonly SamplerState sampler2;
-        private readonly SamplerState sampler3;
-        private readonly Viewport viewport;
-        private readonly Rectangle scissor;
-
-        internal DeviceState(GraphicsDevice device)
-        {
-            blend = device.BlendState;
-            depth = device.DepthStencilState;
-            rasterizer = device.RasterizerState;
-            sampler0 = device.SamplerStates[0];
-            sampler1 = device.SamplerStates[1];
-            sampler2 = device.SamplerStates[2];
-            sampler3 = device.SamplerStates[3];
-            viewport = device.Viewport;
-            scissor = device.ScissorRectangle;
-        }
-
-        internal void Restore(GraphicsDevice device)
-        {
-            device.Textures[1] = null;
-            device.Textures[2] = null;
-            device.Textures[3] = null;
-            device.SamplerStates[0] = sampler0;
-            device.SamplerStates[1] = sampler1;
-            device.SamplerStates[2] = sampler2;
-            device.SamplerStates[3] = sampler3;
-            device.BlendState = blend;
-            device.DepthStencilState = depth;
-            device.RasterizerState = rasterizer;
-            device.Viewport = viewport;
-            device.ScissorRectangle = scissor;
         }
     }
 }

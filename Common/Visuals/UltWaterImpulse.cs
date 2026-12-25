@@ -75,8 +75,13 @@ internal static class UltWaterImpulse
         }
         Vector2 world = Ult3DProjection.Project(ripple.Center3D, origin, facing, out float persp);
         var screen = Vector2.Transform(world - Main.screenPosition, viewMatrix);
+        float zoom = Vector2.TransformNormal(Vector2.UnitY, viewMatrix).Length();
+        if (!float.IsFinite(zoom) || zoom <= 0f)
+            zoom = 1f;
         float radiusPx =
-            MathHelper.Lerp(10f, ripple.MaxRadius, Ult3DProjection.EaseOutCubic(progress)) * persp;
+            MathHelper.Lerp(10f, ripple.MaxRadius, Ult3DProjection.EaseOutCubic(progress))
+            * persp
+            * zoom;
         packed = new Vector4(
             screen.X / screenSize.X,
             screen.Y / screenSize.Y,
