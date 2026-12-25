@@ -215,7 +215,7 @@ def assess(rows, bands, mode="explore", baseline=None, strict=False, required_st
                 status = "FAILED_REQUIRED"
                 reasons.append(f"{metric} outside band")
             elif regression and exception_applies:
-                if not status.startswith("FAILED"):
+                if status == "IN_BAND":
                     status = "EXCEPTION_WITHIN_LIMIT"
                 reasons.append(f"{metric} regression within declared limit: {exception['reason']}")
             elif regression:
@@ -223,14 +223,15 @@ def assess(rows, bands, mode="explore", baseline=None, strict=False, required_st
                 status = "FAILED_REGRESSION"
                 reasons.append(f"{metric} worsened from {old_deviation:.3f} to {deviation:.3f}")
             elif violated:
-                if not status.startswith("FAILED"):
-                    status = "UNRESOLVED_BASELINE" if old is not None else "OUT_OF_BAND"
                 if exception_applies:
-                    if not status.startswith("FAILED"):
+                    if status == "IN_BAND":
                         status = "EXCEPTION_WITHIN_LIMIT"
                     reasons.append(f"{metric}: {exception['reason']}")
-                elif old is not None:
-                    reasons.append(f"{metric} pre-existing deviation {deviation:.3f}")
+                else:
+                    if not status.startswith("FAILED"):
+                        status = "UNRESOLVED_BASELINE" if old is not None else "OUT_OF_BAND"
+                    if old is not None:
+                        reasons.append(f"{metric} pre-existing deviation {deviation:.3f}")
             elif exception:
                 reasons.append(f"{metric}: exception declared ({exception['reason']})")
         row["status"] = status

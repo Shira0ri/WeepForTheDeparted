@@ -188,7 +188,7 @@ internal static partial class AcheronLedgerBuilder
                 "Stats.BalanceProfile",
                 static _ =>
                     Language.GetTextValue(
-                        $"Mods.WeepForTheDeparted.Configs.BalanceProfileOption.{(WeepCompatibility.IsCalamityBalanceActive ? "Calamity" : "Vanilla")}.Label"
+                        GetBalanceProfileLabelKey(WeepCompatibility.IsCalamityBalanceActive)
                     ),
                 new Color(180, 210, 255)
             ),
@@ -201,6 +201,9 @@ internal static partial class AcheronLedgerBuilder
                 new Color(255, 196, 150)
             ),
         ];
+
+    internal static string GetBalanceProfileLabelKey(bool isCalamity) =>
+        $"Mods.WeepForTheDeparted.Configs.WeepBalanceMode.{(isCalamity ? "Calamity" : "Vanilla")}.Label";
 
     private static ChrysosLedgerStatLine Stat(
         string key,

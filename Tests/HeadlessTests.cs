@@ -18,9 +18,10 @@ public static partial class HeadlessTests
         Terraria.Program.SavePath = AppContext.BaseDirectory;
         Run(nameof(VerifyPublicReferenceContracts), VerifyPublicReferenceContracts);
         Run(nameof(NaughtPlayer.RunModalInputTests), NaughtPlayer.RunModalInputTests);
-        Run(nameof(Wave4RegressionTests.Run), Wave4RegressionTests.Run);
-        Run(nameof(Wave5RegressionTests.Run), Wave5RegressionTests.Run);
-        Run(nameof(Wave6RegressionTests.Run), Wave6RegressionTests.Run);
+        Run("Wave4RegressionTests.Run", Wave4RegressionTests.Run);
+        Run("Wave5RegressionTests.Run", Wave5RegressionTests.Run);
+        Run("Wave6RegressionTests.Run", Wave6RegressionTests.Run);
+        Run("Wave7RegressionTests.Run", Wave7RegressionTests.Run);
         Run(
             nameof(NaughtPlayer.RunRemoteInputTransitionTests),
             NaughtPlayer.RunRemoteInputTransitionTests
@@ -39,8 +40,8 @@ public static partial class HeadlessTests
         );
         Run(nameof(DomainStarSystem.RunAuthoredStarTests), DomainStarSystem.RunAuthoredStarTests);
         Run(nameof(DomainStarSystem.RunStarLensingTests), DomainStarSystem.RunStarLensingTests);
-        Run(nameof(NaughtReflectionTests.Run), NaughtReflectionTests.Run);
-        Run(nameof(NaughtDomainAttackVisualTests.Run), NaughtDomainAttackVisualTests.Run);
+        Run("NaughtReflectionTests.Run", NaughtReflectionTests.Run);
+        Run("NaughtDomainAttackVisualTests.Run", NaughtDomainAttackVisualTests.Run);
         Run(nameof(DomainNet.RunAttackVisualSnapshotTests), DomainNet.RunAttackVisualSnapshotTests);
         Run(nameof(DomainNet.RunBladeSpriteTests), DomainNet.RunBladeSpriteTests);
         Run(nameof(DomainNet.RunDomainWaveTimingTests), DomainNet.RunDomainWaveTimingTests);
@@ -57,7 +58,7 @@ public static partial class HeadlessTests
             NihilityDomainSystem.RunActiveDomainAdmissionTests
         );
         Run(nameof(WeepCueRouter.RunAuthoredCueTests), WeepCueRouter.RunAuthoredCueTests);
-        Run(nameof(RainbladeFlowerTests.Run), RainbladeFlowerTests.Run);
+        Run("RainbladeFlowerTests.Run", RainbladeFlowerTests.Run);
         Run(nameof(NihilityDismember.RunShardCapTests), NihilityDismember.RunShardCapTests);
         Run(nameof(DismemberNet.RunCutAgeTests), DismemberNet.RunCutAgeTests);
         RunCombatAndVisualSuites();
@@ -65,25 +66,22 @@ public static partial class HeadlessTests
 
     private static void RunCombatAndVisualSuites()
     {
-        Run(
-            nameof(WeepProjectileBucketClassifierTests.Run),
-            WeepProjectileBucketClassifierTests.Run
-        );
-        Run(nameof(ScreenBreakFinisherTests.Run), ScreenBreakFinisherTests.Run);
-        Run(nameof(UltimateChoreographyTests.Run), UltimateChoreographyTests.Run);
-        Run(nameof(KnotVisualPolicyTests.Run), KnotVisualPolicyTests.Run);
-        Run(nameof(DebuffRewardPolicyTests.Run), DebuffRewardPolicyTests.Run);
+        Run("WeepProjectileBucketClassifierTests.Run", WeepProjectileBucketClassifierTests.Run);
+        Run("ScreenBreakFinisherTests.Run", ScreenBreakFinisherTests.Run);
+        Run("UltimateChoreographyTests.Run", UltimateChoreographyTests.Run);
+        Run("KnotVisualPolicyTests.Run", KnotVisualPolicyTests.Run);
+        Run("DebuffRewardPolicyTests.Run", DebuffRewardPolicyTests.Run);
         Run(nameof(NihilityAfterimageRenderer.RunRimTests), NihilityAfterimageRenderer.RunRimTests);
         Run(nameof(CasterProjectile.RunPacketFramingTests), CasterProjectile.RunPacketFramingTests);
         Run(
             nameof(CasterProjectile.RunCasterContractTests),
             CasterProjectile.RunCasterContractTests
         );
-        Run(nameof(DomainAttackPayloadTests.Run), DomainAttackPayloadTests.Run);
+        Run("DomainAttackPayloadTests.Run", DomainAttackPayloadTests.Run);
         Run(nameof(NaughtPlayer.RunDomainEligibilityTests), NaughtPlayer.RunDomainEligibilityTests);
-        Run(nameof(AcheronLightConeTests.Run), AcheronLightConeTests.Run);
-        Run(nameof(NaughtAttackSpeedTests.Run), NaughtAttackSpeedTests.Run);
-        Run(nameof(Beat3HitGeometryTests.Run), Beat3HitGeometryTests.Run);
+        Run("AcheronLightConeTests.Run", AcheronLightConeTests.Run);
+        Run("NaughtAttackSpeedTests.Run", NaughtAttackSpeedTests.Run);
+        Run("Beat3HitGeometryTests.Run", Beat3HitGeometryTests.Run);
         Run(nameof(NaughtExWave.RunScratchLifetimeTests), NaughtExWave.RunScratchLifetimeTests);
         Run(nameof(NaughtExWave.RunTargetGenerationTests), NaughtExWave.RunTargetGenerationTests);
         Run(

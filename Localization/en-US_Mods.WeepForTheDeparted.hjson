@@ -243,9 +243,6 @@ AcheronHud: {
 	SlotNone: None
 	SlotLocked: "{0} (Locked)"
 	PrimedTooltip: "[c/FF5672:Primed] — Press [[c/F5D078:{0}]] (Full [c/FF5672:Domain] for [c/FF5672:Crimson Nihility] shred, or bare Partial Domain)."
-	PrimedHint: Press [[c/F5D078:{0}]] to cast [c/FF5672:Slashed Dream Cries in Red] inside [[c/F5D078:{1}]] [c/FF5672:Nihility Domain].
-	RecastStatus: "[RECAST COOLDOWN: {0:0.0}s]"
-	RecastHint: "[c/FF5672:Ultimate] on post-cast cooldown ([c/F5D078:{0:0.0}s] remaining)."
 	RecastCountdown: "[c/FF5672:Ultimate] Recast Cooldown: [c/F5D078:{0:0.0}s]"
 	DebuffCharge:
 		'''

@@ -105,6 +105,41 @@ class ValidationTests(unittest.TestCase):
         self.assertFalse(result["passed"])
         self.assertEqual(result["rows"][0]["status"], "FAILED_REQUIRED")
 
+    def test_exception_within_limit_never_masks_out_of_band_or_unresolved_baseline(self):
+        for excepted_metric, kit_val, lmb_val in (
+            ("lmb", 130.0, 80.0),
+            ("kit", 130.0, 80.0),
+        ):
+            exceptions = {
+                "schema_version": 1,
+                "exceptions": [{
+                    "era": "vanilla",
+                    "stage": "Stage A",
+                    "metric": excepted_metric,
+                    "max_deviation": 20.0,
+                    "reason": "bounded exception",
+                }],
+            }
+            with self.subTest(mode="explore_no_baseline", excepted_metric=excepted_metric):
+                out = validation.assess([row(kit=kit_val, lmb=lmb_val)], BANDS, mode="explore", exceptions=exceptions)
+                self.assertEqual(out["rows"][0]["status"], "OUT_OF_BAND")
+
+            baseline = validation.make_baseline(report([row(kit=kit_val, lmb=lmb_val)]), BANDS)
+            with self.subTest(mode="baseline_non_strict", excepted_metric=excepted_metric):
+                unresolved = validation.assess([row(kit=kit_val, lmb=lmb_val)], BANDS, mode="validate", baseline=baseline, exceptions=exceptions)
+                self.assertTrue(unresolved["passed"])
+                self.assertEqual(unresolved["rows"][0]["status"], "UNRESOLVED_BASELINE")
+
+        both_exceptions = {
+            "schema_version": 1,
+            "exceptions": [
+                {"era": "vanilla", "stage": "Stage A", "metric": "kit", "max_deviation": 15.0, "reason": "kit bounded"},
+                {"era": "vanilla", "stage": "Stage A", "metric": "lmb", "max_deviation": 15.0, "reason": "lmb bounded"},
+            ],
+        }
+        both_ok = validation.assess([row(kit=125.0, lmb=80.0)], BANDS, mode="explore", exceptions=both_exceptions)
+        self.assertEqual(both_ok["rows"][0]["status"], "EXCEPTION_WITHIN_LIMIT")
+
     def test_comparability_metadata_is_required_typed_and_uniform(self):
         missing = row()
         missing.pop("comparability")

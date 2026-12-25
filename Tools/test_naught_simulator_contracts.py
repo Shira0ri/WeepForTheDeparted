@@ -69,6 +69,72 @@ class SimulatorContractTests(unittest.TestCase):
         self.assertTrue(calls[10][1]["has_sig"])
         self.assertEqual(calls[10][1]["ext_debuffs"], 3)
 
+    def test_unmocked_simulate_rotation_smoke(self):
+        wb = simulator.load_weep_balance()
+        for track in ("vanilla", "calamity"):
+            for node in ("Pre-Boss", "E3", "E6"):
+                for scenario in ("basekit", "starter_charms", "charmed"):
+                    with self.subTest(track=track, node=node, scenario=scenario):
+                        res = simulator.simulate_rotation(
+                            wb[track],
+                            node,
+                            atk_spd_bonus=0.15,
+                            crit_chance=0.30,
+                            crit_dmg_mult=2.0,
+                            scenario=scenario,
+                            beat3_mult=wb["beat3_mult"],
+                            rail_def_pen=wb["rail_def_pen"],
+                            rail_knot_bonus=wb["rail_knot_bonus"],
+                        )
+                        self.assertGreater(res["kit_mult"], 0.0)
+                        self.assertTrue(all(v >= 0.0 for v in (res["def_shred"], res["dr_bypass"], res["vuln"])))
+                        self.assertAlmostEqual(sum(res["shares"].values()), 100.0, places=6)
+                        self.assertGreaterEqual(res["ult_casts"], 0)
+
+    def test_balance_profile_parser_parity_and_missing_const_or_lc_raises(self):
+        import re
+
+        profile_cs = (simulator.WEEP_ROOT / "Common" / "NaughtBalanceProfile.cs").read_text(encoding="utf-8")
+        expected_props = set(re.findall(r"public\s+[\w<>]+\s+(\w+)\s*\{\s*get;\s*init;\s*\}", profile_cs))
+        self.assertGreater(len(expected_props), 0)
+
+        wb = simulator.load_weep_balance()
+        for track in ("vanilla", "calamity"):
+            self.assertEqual(set(wb[track].keys()), expected_props)
+
+        no_trailing_comma = """
+        public static readonly NaughtBalanceProfile Synthetic = new()
+        {
+            BaseSwordDamage = 12,
+            ExFollowUpCooldownTicks = 1080
+        };
+        """
+        parsed = simulator.parse_profile_block(no_trailing_comma, "Synthetic")
+        self.assertEqual(parsed, {"BaseSwordDamage": 12, "ExFollowUpCooldownTicks": 1080})
+
+        balance_text = (simulator.WEEP_ROOT / "Common" / "WeepBalance.cs").read_text(encoding="utf-8")
+        lc_text = (simulator.WEEP_ROOT / "Common" / "WeepLightConeTuning.cs").read_text(encoding="utf-8")
+        with tempfile.TemporaryDirectory() as temp:
+            common = Path(temp) / "Common"
+            common.mkdir()
+            (common / "WeepBalance.cs").write_text(
+                re.sub(r".*SureHitRailDefPen.*\n", "", balance_text),
+                encoding="utf-8",
+            )
+            (common / "WeepLightConeTuning.cs").write_text(lc_text, encoding="utf-8")
+            with mock.patch.object(simulator, "WEEP_ROOT", Path(temp)):
+                with self.assertRaisesRegex(ValueError, "SureHitRailDefPen"):
+                    simulator.load_weep_balance()
+
+            (common / "WeepBalance.cs").write_text(balance_text, encoding="utf-8")
+            (common / "WeepLightConeTuning.cs").write_text(
+                re.sub(r".*PassiveMeleeDamageBonus.*\n", "", lc_text),
+                encoding="utf-8",
+            )
+            with mock.patch.object(simulator, "WEEP_ROOT", Path(temp)):
+                with self.assertRaisesRegex(ValueError, "PassiveMeleeDamageBonus"):
+                    simulator.load_weep_balance()
+
     def test_scaling_does_not_retarget_locked_defense_or_knot_constants(self):
         wb = simulator.load_weep_balance()
         original = copy.deepcopy(wb)

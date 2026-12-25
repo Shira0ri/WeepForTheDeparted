@@ -19,6 +19,11 @@
             Link="Assets/Data/ScreenBreakTextures.bin"
             CopyToOutputDirectory="PreserveNewest"
         />
+        <None
+            Include="../Localization/en-US_Mods.WeepForTheDeparted.hjson"
+            Link="Localization/en-US_Mods.WeepForTheDeparted.hjson"
+            CopyToOutputDirectory="PreserveNewest"
+        />
         <Compile
             Include="../*.cs;../Common/**/*.cs;../Content/**/*.cs"
             Link="Production/%(RecursiveDir)%(Filename)%(Extension)"

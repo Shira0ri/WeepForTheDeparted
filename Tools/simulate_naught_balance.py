@@ -117,16 +117,15 @@ def parse_cs_int_array(text: str, name: str) -> list[int]:
 
 
 def parse_profile_block(text: str, name: str) -> dict:
-    m = re.search(rf"NaughtBalanceProfile\s+{name}\s*=\s*new\(\)\s*\{{(.*?)\n\s*\}};", text, re.S)
+    m = re.search(rf"NaughtBalanceProfile\s+{name}\s*=\s*new\(\)\s*\{{(.*?)\}};", text, re.S)
     if not m:
         raise ValueError(f"Could not find profile {name}")
     body = m.group(1)
     out = {}
-    for k, v in re.findall(r"(\w+)\s*=\s*([-+]?\d+(?:\.\d+)?)f?,", body):
+    for k, v in re.findall(r"\b(\w+)\s*=\s*([-+]?\d+(?:\.\d+)?)f?(?=\s*(?:,|//|$|\}))", body, re.M):
         out[k] = float(v) if "." in v else int(v)
-    m_dash = re.search(r"DashSlashDamageMults\s*=\s*ImmutableArray\.Create\(([^)]+)\)", body)
-    if m_dash:
-        out["DashSlashDamageMults"] = [float(x.rstrip("f")) for x in re.findall(r"\d+\.\d+f?", m_dash.group(1))]
+    for k, v in re.findall(r"(\w+)\s*=\s*ImmutableArray\.Create\(([^)]+)\)", body):
+        out[k] = [float(x.rstrip("f")) for x in re.findall(r"[-+]?\d+(?:\.\d+)?f?", v)]
     return out
 
 
@@ -136,11 +135,18 @@ def load_weep_balance() -> dict:
 
     def parse_lc_arr(name: str) -> list[float]:
         m = re.search(rf"{name}\s*=\s*\[([^\]]+)\]", lc_text)
-        return [float(x.rstrip("f")) for x in re.findall(r"\d+(?:\.\d+)?f?", m.group(1))]
+        if not m:
+            raise ValueError(f"Could not find Light Cone array {name}")
+        values = [float(x.rstrip("f")) for x in re.findall(r"[-+]?\d+(?:\.\d+)?f?", m.group(1))]
+        if not values:
+            raise ValueError(f"Empty Light Cone array {name}")
+        return values
 
-    def parse_const(name: str, default: float) -> float:
+    def parse_const(name: str) -> float:
         m = re.search(rf"const\s+float\s+{name}\s*=\s*([-+]?\d+(?:\.\d+)?)f?;", text)
-        return float(m.group(1)) if m else default
+        if not m:
+            raise ValueError(f"Could not find const {name}")
+        return float(m.group(1))
 
     return {
         "vanilla_dmg": parse_cs_int_array(text, "VanillaBaseDamageTable"),
@@ -152,9 +158,9 @@ def load_weep_balance() -> dict:
         "lc_dmg": parse_lc_arr("PassiveMeleeDamageBonus"),
         "lc_crit": parse_lc_arr("PassiveCritChanceBonus"),
         "lc_fizzle": parse_lc_arr("MaxFizzleFinalDamageBonus"),
-        "beat3_mult": parse_const("SureHitNonFinalBeat3DamageMult", 1.40),
-        "rail_def_pen": parse_const("SureHitRailDefPen", 0.50),
-        "rail_knot_bonus": parse_const("SureHitRailKnotBonusPerStack", 0.05),
+        "beat3_mult": parse_const("SureHitNonFinalBeat3DamageMult"),
+        "rail_def_pen": parse_const("SureHitRailDefPen"),
+        "rail_knot_bonus": parse_const("SureHitRailKnotBonusPerStack"),
     }
 
 

@@ -31,8 +31,3 @@ dotnet_naming_style.prefix_underscore_camel_case.capitalization = camel_case
 # Allow underscores in test method names (e.g., Method_Scenario_Expected)
 [*Tests/**/*.cs]
 dotnet_diagnostic.CA1707.severity = none
-
-# Public fields are the established tML ModConfig UI convention.
-[*Config.cs]
-dotnet_diagnostic.CA1051.severity = none
-dotnet_diagnostic.S1104.severity = none

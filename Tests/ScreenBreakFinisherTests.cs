@@ -141,77 +141,101 @@ internal static class ScreenBreakFinisherTests
 
     private static void CheckLifecycle(bool fast)
     {
-        ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
-        ScreenBreakFinisherSystem.UpdateProgress(0, .78f, Vector2.Zero, fast);
-        Check(
-            MathF.Abs(ScreenBreakFinisherSystem.Progress - .78f) < .0001f
-                && ScreenBreakFinisherSystem.IsHoldingDomainFull(),
-            "fracture progression"
-        );
-        ScreenBreakFinisherSystem.UpdateProgress(1, .9f, Vector2.Zero, fast);
-        Check(MathF.Abs(ScreenBreakFinisherSystem.Progress - .78f) < .0001f, "owner isolation");
-        ScreenBreakFinisherSystem.TriggerDetonation(0, Vector2.Zero);
-        Check(
-            ScreenBreakFinisherSystem.InAftermath
-                && ScreenBreakFinisherSystem.ActiveShardCount
-                    == ScreenBreakFinisherTuning.ShardCount,
-            "burst spawn"
-        );
-        ScreenBreakFinisherSystem.Cancel(0);
-        Check(ScreenBreakFinisherSystem.InAftermath, "aftermath survives cancellation");
-        int hold = fast
-            ? ScreenBreakFinisherTuning.FastDomainHoldTicks
-            : ScreenBreakFinisherTuning.DomainHoldTicks;
-        for (int i = 0; i < hold; i++)
-            ScreenBreakFinisherSystem.Tick();
-        Check(
-            !ScreenBreakFinisherSystem.IsHoldingDomainFull()
-                && ScreenBreakFinisherSystem.InAftermath,
-            "domain release under washout"
-        );
-        int duration = fast
-            ? ScreenBreakFinisherTuning.FastAftermathTicks
-            : ScreenBreakFinisherTuning.AftermathTicks;
-        for (int i = hold; i < duration; i++)
-            ScreenBreakFinisherSystem.Tick();
-        Check(
-            !ScreenBreakFinisherSystem.InAftermath
-                && ScreenBreakFinisherSystem.ActiveShardCount == 0,
-            "aftermath expiry"
-        );
+        try
+        {
+            ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
+            ScreenBreakFinisherSystem.UpdateProgress(0, .78f, Vector2.Zero, fast);
+            Check(
+                MathF.Abs(ScreenBreakFinisherSystem.Progress - .78f) < .0001f
+                    && ScreenBreakFinisherSystem.IsHoldingDomainFull(),
+                "fracture progression"
+            );
+            ScreenBreakFinisherSystem.UpdateProgress(1, .9f, Vector2.Zero, fast);
+            Check(MathF.Abs(ScreenBreakFinisherSystem.Progress - .78f) < .0001f, "owner isolation");
+            ScreenBreakFinisherSystem.TriggerDetonation(0, Vector2.Zero);
+            Check(
+                ScreenBreakFinisherSystem.InAftermath
+                    && ScreenBreakFinisherSystem.ActiveShardCount
+                        == ScreenBreakFinisherTuning.ShardCount,
+                "burst spawn"
+            );
+            ScreenBreakFinisherSystem.Cancel(0);
+            Check(ScreenBreakFinisherSystem.InAftermath, "aftermath survives cancellation");
+            int hold = fast
+                ? ScreenBreakFinisherTuning.FastDomainHoldTicks
+                : ScreenBreakFinisherTuning.DomainHoldTicks;
+            for (int i = 0; i < hold; i++)
+                ScreenBreakFinisherSystem.Tick();
+            Check(
+                !ScreenBreakFinisherSystem.IsHoldingDomainFull()
+                    && ScreenBreakFinisherSystem.InAftermath,
+                "domain release under washout"
+            );
+            int duration = fast
+                ? ScreenBreakFinisherTuning.FastAftermathTicks
+                : ScreenBreakFinisherTuning.AftermathTicks;
+            for (int i = hold; i < duration; i++)
+                ScreenBreakFinisherSystem.Tick();
+            Check(
+                !ScreenBreakFinisherSystem.InAftermath
+                    && ScreenBreakFinisherSystem.ActiveShardCount == 0,
+                "aftermath expiry"
+            );
+        }
+        finally
+        {
+            ScreenBreakFinisherSystem.ClearAll();
+        }
     }
 
     private static void CheckTimeoutAndCancel()
     {
-        ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
-        for (int i = 0; i < ScreenBreakFinisherTuning.StaleTicks; i++)
-            ScreenBreakFinisherSystem.Tick();
-        Check(!ScreenBreakFinisherSystem.IsHoldingDomainFull(), "stale fracture expires");
-        ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
-        ScreenBreakFinisherSystem.Cancel(0);
-        Check(!ScreenBreakFinisherSystem.IsHoldingDomainFull(), "cancel fracture");
+        try
+        {
+            ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
+            for (int i = 0; i < ScreenBreakFinisherTuning.StaleTicks; i++)
+                ScreenBreakFinisherSystem.Tick();
+            Check(!ScreenBreakFinisherSystem.IsHoldingDomainFull(), "stale fracture expires");
+            ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
+            ScreenBreakFinisherSystem.Cancel(0);
+            Check(!ScreenBreakFinisherSystem.IsHoldingDomainFull(), "cancel fracture");
+        }
+        finally
+        {
+            ScreenBreakFinisherSystem.ClearAll();
+        }
     }
 
     private static void CheckHeldDomainSnapshot()
     {
         Vector2 oldOrigin = NihilityDomainSystem.DomainRevealOrigin;
-        float expectedRadius = NihilityDomainSystem.ActiveAudienceMaxRadius;
-        NihilityDomainSystem.DomainRevealOrigin = new Vector2(123f, 456f);
-        ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
-        NihilityDomainSystem.DomainRevealOrigin = Vector2.Zero;
-        Check(
-            ScreenBreakFinisherSystem.HeldDomainOrigin == new Vector2(123f, 456f),
-            "held domain origin snapshot"
-        );
-        Check(
-            MathF.Abs(ScreenBreakFinisherSystem.HeldDomainRadius - expectedRadius) < .0001f,
-            "held domain radius snapshot"
-        );
-        ScreenBreakFinisherSystem.Cancel(1);
-        Check(ScreenBreakFinisherSystem.IsHoldingDomainFull(), "other owner cannot cancel hold");
-        ScreenBreakFinisherSystem.Cancel(0);
-        Check(!ScreenBreakFinisherSystem.IsHoldingDomainFull(), "owner cancels hold");
-        NihilityDomainSystem.DomainRevealOrigin = oldOrigin;
+        try
+        {
+            float expectedRadius = NihilityDomainSystem.ActiveAudienceMaxRadius;
+            NihilityDomainSystem.DomainRevealOrigin = new Vector2(123f, 456f);
+            ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
+            NihilityDomainSystem.DomainRevealOrigin = Vector2.Zero;
+            Check(
+                ScreenBreakFinisherSystem.HeldDomainOrigin == new Vector2(123f, 456f),
+                "held domain origin snapshot"
+            );
+            Check(
+                MathF.Abs(ScreenBreakFinisherSystem.HeldDomainRadius - expectedRadius) < .0001f,
+                "held domain radius snapshot"
+            );
+            ScreenBreakFinisherSystem.Cancel(1);
+            Check(
+                ScreenBreakFinisherSystem.IsHoldingDomainFull(),
+                "other owner cannot cancel hold"
+            );
+            ScreenBreakFinisherSystem.Cancel(0);
+            Check(!ScreenBreakFinisherSystem.IsHoldingDomainFull(), "owner cancels hold");
+        }
+        finally
+        {
+            ScreenBreakFinisherSystem.ClearAll();
+            NihilityDomainSystem.DomainRevealOrigin = oldOrigin;
+        }
     }
 
     private static void CheckV70MeshData()
@@ -344,18 +368,25 @@ internal static class ScreenBreakFinisherTests
 
     private static void CheckMeshResourceCleanup()
     {
-        string path = Path.Combine(
-            AppContext.BaseDirectory,
-            "Assets",
-            "Data",
-            "ScreenBreakShards.bin"
-        );
-        var geometry = ChrysosPrismShardGeometry.LoadFromBytes(File.ReadAllBytes(path));
-        ScreenBreakFinisherSystem.ResetMeshResources();
-        ScreenBreakFinisherSystem.SetShardGeometry(geometry);
-        Check(ScreenBreakFinisherSystem.HasMeshResources, "mesh resources populated");
-        ScreenBreakFinisherSystem.ResetMeshResources();
-        Check(!ScreenBreakFinisherSystem.HasMeshResources, "mesh resources reset");
+        try
+        {
+            string path = Path.Combine(
+                AppContext.BaseDirectory,
+                "Assets",
+                "Data",
+                "ScreenBreakShards.bin"
+            );
+            var geometry = ChrysosPrismShardGeometry.LoadFromBytes(File.ReadAllBytes(path));
+            ScreenBreakFinisherSystem.ResetMeshResources();
+            ScreenBreakFinisherSystem.SetShardGeometry(geometry);
+            Check(ScreenBreakFinisherSystem.HasMeshResources, "mesh resources populated");
+            ScreenBreakFinisherSystem.ResetMeshResources();
+            Check(!ScreenBreakFinisherSystem.HasMeshResources, "mesh resources reset");
+        }
+        finally
+        {
+            ScreenBreakFinisherSystem.ResetMeshResources();
+        }
     }
 
     private static void CheckOffscreenReset()
