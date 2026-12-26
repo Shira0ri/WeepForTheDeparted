@@ -112,6 +112,7 @@ public partial class BloodLotusShockwave : WeepProjectile
         float rotation = reader.ReadSingle();
         if (accepted && age <= MaxLifetime && float.IsFinite(rotation))
         {
+            Projectile.timeLeft = Math.Max(1, MaxLifetime - age);
             if (!replicaRotation)
                 baseRotation = rotation;
             replicaRotation = true;

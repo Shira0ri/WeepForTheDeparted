@@ -70,7 +70,7 @@ public partial class VoidFissure
         // Multi-segment worm safety: never pull body/tail segments or any segment of a boss worm
         if (npc.realLife >= 0)
         {
-            if (npc.realLife != npc.whoAmI)
+            if (npc.realLife != npc.whoAmI || npc.realLife >= Main.maxNPCs)
                 return false;
 
             NPC head = Main.npc[npc.realLife];
@@ -139,18 +139,27 @@ public partial class VoidFissure
             npc.SimpleStrikeNPC(strikeDamage, 0, false, 0f, WeepCompatibility.TrueMelee);
         }
 
-        // BuffID.Slow has no vanilla NPC speed penalty, but is preserved for debuff-synergy triggers (AbyssGrip / E1)
-        if (naughtPlayer != null && npc.active)
-            AttributedNpcDebuffSystem.Apply(naughtPlayer.Player, npc, BuffID.Slow, 120);
+        if (naughtPlayer != null)
+        {
+            WeepCueRouter.Emit(naughtPlayer, WeepCueId.VoidFissureStrike, hitPos);
+            if (npc.active)
+                AttributedNpcDebuffSystem.Apply(naughtPlayer.Player, npc, BuffID.Slow, 120);
+        }
 
         if (!Main.dedServ)
-        {
-            WeepParticles.Spawn<VoidSparkPrt>(
-                hitPos,
-                Main.rand.NextVector2Circular(3f, 3f),
-                new Color(238, 26, 56),
-                0.72f
-            );
-        }
+            PresentStrikeSparksClient(hitPos);
+    }
+
+    internal static void PresentStrikeSparksClient(Vector2 pos)
+    {
+        if (Main.dedServ)
+            return;
+
+        WeepParticles.Spawn<VoidSparkPrt>(
+            pos,
+            Main.rand.NextVector2Circular(3f, 3f),
+            new Color(238, 26, 56),
+            0.72f
+        );
     }
 }

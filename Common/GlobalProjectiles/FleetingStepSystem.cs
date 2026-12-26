@@ -25,7 +25,8 @@ public sealed partial class FleetingStepSystem : ModSystem
         short Frame,
         sbyte Direction,
         uint Revision,
-        uint Tick
+        uint Tick,
+        uint Lease = 0
     )
     {
         internal bool Valid =>
@@ -51,7 +52,7 @@ public sealed partial class FleetingStepSystem : ModSystem
             writer.Write(Direction);
         }
 
-        internal static Snapshot Read(BinaryReader r, uint revision, uint tick) =>
+        internal static Snapshot Read(BinaryReader r, uint revision, uint tick, uint lease = 0) =>
             new(
                 WeepProjectileRef.Read(r),
                 r.ReadByte(),
@@ -62,7 +63,8 @@ public sealed partial class FleetingStepSystem : ModSystem
                 r.ReadInt16(),
                 r.ReadSByte(),
                 revision,
-                tick
+                tick,
+                lease
             );
 
         internal bool ShouldApply(FleetingStepProjectile state, uint lastGen)
@@ -322,6 +324,16 @@ public sealed partial class FleetingStepSystem : ModSystem
         }
     }
 
+    internal static void FinishDroppingPhaseIfIdle(bool anyActivePhase2)
+    {
+        if (phase != 2 || anyActivePhase2)
+            return;
+
+        phase = 0;
+        remaining = 0;
+        SendLease();
+    }
+
     public override void PreUpdateProjectiles()
     {
         if (WeepNet.Authority && !NihilityTimeStopSystem.IsFrozen)
@@ -330,12 +342,14 @@ public sealed partial class FleetingStepSystem : ModSystem
         if (NihilityTimeStopSystem.IsFrozen)
             return;
 
+        bool anyPhase2 = false;
         foreach (Projectile projectile in Main.ActiveProjectiles)
         {
             FleetingStepProjectile state = projectile.GetGlobalProjectile<FleetingStepProjectile>();
             if (state.Phase != 2)
                 continue;
 
+            anyPhase2 = true;
             state.Velocity.Y = Math.Min(12f, state.Velocity.Y + 0.35f);
             Vector2 step = Collision.TileCollision(
                 state.Position,
@@ -360,6 +374,9 @@ public sealed partial class FleetingStepSystem : ModSystem
             }
             state.Apply(projectile);
         }
+
+        if (WeepNet.Authority)
+            FinishDroppingPhaseIfIdle(anyPhase2);
     }
 
     public override void PostUpdateProjectiles()
@@ -374,8 +391,18 @@ public sealed partial class FleetingStepSystem : ModSystem
             if (remaining > 0)
                 remaining--;
             foreach (var (reference, entry) in pending)
-                if (entry.State.TryApply() || unchecked(WeepNet.Tick - entry.Queued) > 120)
+            {
+                if (
+                    unchecked(WeepNet.Tick - entry.Queued) > 120
+                    || (entry.State.Lease != 0 && WeepNet.Newer(lease, entry.State.Lease))
+                )
                     finished.Add(reference);
+                else if (
+                    (entry.State.Lease == 0 || !WeepNet.Newer(entry.State.Lease, lease))
+                    && entry.State.TryApply()
+                )
+                    finished.Add(reference);
+            }
 
             foreach (WeepProjectileRef reference in finished)
                 pending.Remove(reference);

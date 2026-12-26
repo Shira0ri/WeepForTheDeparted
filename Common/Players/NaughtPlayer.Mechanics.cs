@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -140,15 +139,27 @@ public partial class NaughtPlayer : ModPlayer
 
         if (gainedDream || appliedKnots)
         {
-            SoundEngine.PlaySound(
-                SoundID.Item4 with
-                {
-                    Pitch = 0.25f,
-                    Volume = 0.8f,
-                },
-                Player.MountedCenter
-            );
+            if (Main.netMode == NetmodeID.Server)
+                WeepCueRouter.Emit(this, WeepCueId.RedOniOpener, Player.MountedCenter);
+            else
+                PlayRedOniOpenerSoundClient(Player.MountedCenter);
         }
+    }
+
+    internal static void PlayRedOniOpenerSoundClient(Vector2 pos)
+    {
+        if (Main.dedServ)
+            return;
+
+        SoundEngine.PlaySound(SoundID.Item4 with { Pitch = 0.25f, Volume = 0.8f }, pos);
+    }
+
+    internal static void PlayOctoboltCycleRewardSoundClient(Vector2 pos)
+    {
+        if (Main.dedServ)
+            return;
+
+        SoundEngine.PlaySound(SoundID.Item29 with { Volume = 0.65f, Pitch = 0.35f }, pos);
     }
 
     private void TriggerVoidPhasing()
@@ -161,7 +172,12 @@ public partial class NaughtPlayer : ModPlayer
         AddSlashedDream(WeepBalance.Active.RainleafDreamGrant);
         WeepCueRouter.Emit(this, WeepCueId.DreamGain, Player.Center, variant: 1);
 
-        if (Main.netMode == NetmodeID.SinglePlayer && !Main.dedServ)
+        if (Main.netMode == NetmodeID.Server)
+        {
+            PublishState(force: true);
+            SendVitals(1, 0);
+        }
+        else if (Main.netMode == NetmodeID.SinglePlayer && !Main.dedServ)
         {
             prevClientVoidPhasingTimer = VoidPhasingTimer;
             SpawnVoidPhasingBurst();

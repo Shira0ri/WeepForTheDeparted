@@ -3,7 +3,6 @@ using ChrysosLib;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Graphics;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Projectiles;
@@ -46,6 +45,7 @@ public partial class NaughtPlayer
 
     public bool IsUltVisualActive { get; set; }
     public int ActiveUltProjIndex { get; set; } = -1;
+    private ulong lastUltScanTick = ulong.MaxValue;
 
     internal SlashedDreamUltimate? FindActiveUltimate()
     {
@@ -59,6 +59,13 @@ public partial class NaughtPlayer
             )
                 return cachedUlt;
         }
+
+        if (!IsUltVisualActive && !IsInUltimate)
+            return null;
+
+        if (lastUltScanTick == Main.GameUpdateCount)
+            return null;
+        lastUltScanTick = Main.GameUpdateCount;
 
         int ultType = ModContent.ProjectileType<SlashedDreamUltimate>();
         for (int i = 0; i < Main.maxProjectiles; i++)
@@ -89,13 +96,15 @@ public partial class NaughtPlayer
     public void BeginUltCamera(Vector2 initialScreenPos, Vector2 baseAnchorScreenPos)
     {
         if (!Main.dedServ && Player.whoAmI == Main.myPlayer)
+        {
             ChrysosJuice.TriggerLetterbox(
                 ScreenBreakFinisherTuning.UltLetterboxFraction,
                 ScreenBreakFinisherTuning.UltLetterboxFadeInTicks,
                 ScreenBreakFinisherTuning.UltLetterboxHoldTicks,
                 ScreenBreakFinisherTuning.UltLetterboxFadeOutTicks
             );
-        Ult3DRenderHandle.ResetSessionHealth();
+            Ult3DRenderHandle.ResetSessionHealth();
+        }
         UltCameraLocked = true;
         ultCameraHeld = false;
         ultBaseAnchorScreenPos = ClampScreenPosition(baseAnchorScreenPos);
@@ -275,6 +284,7 @@ public partial class NaughtPlayer
     {
         IsUltVisualActive = false;
         ActiveUltProjIndex = -1;
+        lastUltScanTick = ulong.MaxValue;
         OctoboltVignetteTimer = 0;
         ReleaseUltCamera(immediateCamera);
     }

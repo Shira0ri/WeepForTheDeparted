@@ -65,52 +65,14 @@ public static class WeepCompatibility
         ref NPC.HitModifiers modifiers,
         float additionalBypass,
         float priorExtraBypass = 0f
-    )
-    {
-        if (target == null || !target.active || additionalBypass <= 0f)
-            return;
-
-        float baseBypass = ChrysosCombatModifierSystem.GetDamageBypassFraction(attacker);
-        float prior = Math.Max(0f, priorExtraBypass);
-        float totalBefore = Math.Min(ChrysosLibTuning.MaxDamageBypassFraction, baseBypass + prior);
-        float totalAfter = Math.Min(
-            ChrysosLibTuning.MaxDamageBypassFraction,
-            totalBefore + additionalBypass
-        );
-        float effectiveDelta = totalAfter - totalBefore;
-        if (effectiveDelta <= 0f)
-            return;
-
-        float multBefore =
-            prior > 0f
-                ? ChrysosCombatModifierSystem.GetAdditionalDrBypassMultiplier(
-                    attacker,
-                    target,
-                    prior
-                )
-                : 1f;
-        float multAfter = ChrysosCombatModifierSystem.GetAdditionalDrBypassMultiplier(
+    ) =>
+        ChrysosCombatModifierSystem.ApplyAdditionalDamageBypassToHit(
             attacker,
             target,
-            prior + additionalBypass
+            ref modifiers,
+            additionalBypass,
+            priorExtraBypass
         );
-        if (multAfter > multBefore)
-        {
-            modifiers.FinalDamage *= multAfter / multBefore;
-            return;
-        }
-
-        float effectiveDr = ChrysosCombatModifierSystem.GetDamageReductionAfterTargetShred(
-            target,
-            out _
-        );
-        if (effectiveDr > 0f)
-            return;
-
-        float defense = Math.Max(0f, modifiers.Defense.ApplyTo(0f));
-        if (defense > 0f)
-            modifiers.ArmorPenetration += MathF.Floor(defense * effectiveDelta);
-    }
 
     /// <summary>
     /// Resolves whether Calamity-tuned scaling should be used based on WeepConfig.BalanceMode

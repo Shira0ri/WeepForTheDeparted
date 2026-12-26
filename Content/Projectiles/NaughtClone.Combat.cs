@@ -170,7 +170,7 @@ public partial class NaughtClone : WeepProjectile
 
         syncCrossSlashTimer = SyncCrossSlashDuration;
         syncEmitRuptureFlash = emitRuptureFlash;
-        syncShaderSeed = (Projectile.whoAmI % 17) * 0.19f;
+        syncShaderSeed = (Projectile.identity % 17) * 0.19f;
 
         WeepCueRouter.Emit(naughtPlayer, WeepCueId.CloneSyncRupture, centerPos);
 
@@ -264,22 +264,30 @@ public partial class NaughtClone : WeepProjectile
 
     private void FinishSheathingCrossSlash(Vector2 centerPos)
     {
-        for (int p = 0; !Main.dedServ && p < 6; p++)
-        {
-            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                CasterProjectile.Slot(Projectile),
-                centerPos,
-                Main.rand.NextVector2Circular(4f, 4f),
-                new Color(238, 26, 56),
-                0.90f
-            );
-        }
+        SpawnCrossSlashPetals(CasterProjectile.Slot(Projectile), centerPos);
 
         // Cleanly dissipate participating clone into crimson petals without double-dipping OnCloneCycleComplete
         SuppressCycleOnKill = true;
         SyncDissipating = true;
         syncDissipateTimer = 0;
         Projectile.timeLeft = SyncDissipateDuration;
-        Projectile.netUpdate = Main.netMode == NetmodeID.Server;
+        Projectile.netUpdate |= Main.netMode == NetmodeID.Server;
+    }
+
+    private static void SpawnCrossSlashPetals(int ownerSlot, Vector2 centerPos)
+    {
+        if (Main.dedServ)
+            return;
+
+        for (int p = 0; p < 6; p++)
+        {
+            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                ownerSlot,
+                centerPos,
+                Main.rand.NextVector2Circular(4f, 4f),
+                new Color(238, 26, 56),
+                0.90f
+            );
+        }
     }
 }

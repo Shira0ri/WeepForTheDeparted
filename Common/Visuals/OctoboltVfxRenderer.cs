@@ -26,6 +26,7 @@ internal static partial class OctoboltVfxRenderer
         private readonly RasterizerState? origRaster;
         private readonly DepthStencilState? origDepth;
         private readonly SamplerState? origS0;
+        private readonly SamplerState? origS1;
         private bool ended;
         public readonly Matrix ViewProjection;
 
@@ -41,6 +42,7 @@ internal static partial class OctoboltVfxRenderer
             RasterizerState? raster,
             DepthStencilState? depth,
             SamplerState? s0,
+            SamplerState? s1,
             Matrix vp
         )
         {
@@ -52,6 +54,7 @@ internal static partial class OctoboltVfxRenderer
             origRaster = raster;
             origDepth = depth;
             origS0 = s0;
+            origS1 = s1;
             ViewProjection = vp;
             IsValid = true;
             DomainRed = false;
@@ -105,6 +108,7 @@ internal static partial class OctoboltVfxRenderer
             RasterizerState? r = dev.RasterizerState;
             DepthStencilState? d = dev.DepthStencilState;
             SamplerState? s0 = dev.SamplerStates[0];
+            SamplerState? s1 = dev.SamplerStates[1];
 
             try
             {
@@ -123,6 +127,7 @@ internal static partial class OctoboltVfxRenderer
                     r,
                     d,
                     s0,
+                    s1,
                     WeepRenderScope.BuildWorldViewProjection(dev)
                 );
             }
@@ -136,6 +141,7 @@ internal static partial class OctoboltVfxRenderer
                         dev.RasterizerState = r;
                         dev.DepthStencilState = d;
                         dev.SamplerStates[0] = s0;
+                        dev.SamplerStates[1] = s1;
                     }
                     catch (InvalidOperationException ex)
                     {
@@ -163,6 +169,7 @@ internal static partial class OctoboltVfxRenderer
                 device.RasterizerState = origRaster;
                 device.DepthStencilState = origDepth;
                 device.SamplerStates[0] = origS0;
+                device.SamplerStates[1] = origS1;
             }
             if (ownsSpriteBatch && spriteBatch is { IsDisposed: false })
                 snapshot.Restore(spriteBatch);

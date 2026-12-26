@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -30,8 +31,8 @@ public partial class SlashedDreamUltimate
             (swingTimer - prePhaseEndTick) / (float)Math.Max(1, coilEndTick - prePhaseEndTick);
         PlayerPos3D = UltCoord3D.Lerp(preLowPos, coilLowPos, c);
         VisualDrawDirection = -LockedFacingDir;
-        PlayerLeanShear = MathHelper.Lerp(0.30f * LockedFacingDir, 0.14f, c);
-        PlayerBodyTilt = -0.10f * c;
+        PlayerLeanShear = MathHelper.Lerp(0.30f, 0.14f, c) * LockedFacingDir;
+        PlayerBodyTilt = -0.10f * c * LockedFacingDir;
         PlayerWidthScale = 1f;
         PlayerSquashY = MathHelper.Lerp(0.80f, 0.76f, c);
         PlayerStretchAmount = 0f;
@@ -96,8 +97,8 @@ public partial class SlashedDreamUltimate
         float dashEase = Ult3DProjection.EaseOutCubic(u);
         PlayerPos3D = UltCoord3D.Lerp(coilLowPos, skyApexPos, dashEase);
         VisualDrawDirection = -LockedFacingDir;
-        PlayerLeanShear = MathHelper.Lerp(0.10f, -0.38f, dashEase);
-        PlayerBodyTilt = -0.22f * MathF.Sin(dashEase * MathHelper.PiOver2);
+        PlayerLeanShear = MathHelper.Lerp(0.10f, -0.38f, dashEase) * LockedFacingDir;
+        PlayerBodyTilt = -0.22f * MathF.Sin(dashEase * MathHelper.PiOver2) * LockedFacingDir;
         PlayerWidthScale = 1.05f;
         PlayerSquashY = MathHelper.Lerp(0.82f, 1.06f, dashEase);
         ApplyDashStretch(
@@ -127,15 +128,20 @@ public partial class SlashedDreamUltimate
         BladeGlowIntensity = 1.08f;
     }
 
-    private void EvaluateRainblade2Zanshin(UltCoord3D skyApexPos, UltCoord3D skyZanshinPos)
+    private void EvaluateRainblade2Zanshin(
+        UltCoord3D coilLowPos,
+        UltCoord3D skyApexPos,
+        UltCoord3D skyZanshinPos
+    )
     {
         // Sub-phase 4: Held Upper-Left Zanshin end-pose storing gravity & rotational torque for Rainblade 3
+        SpawnRainblade2Ribbon(coilLowPos);
         float z = (swingTimer - blurEndTick) / (float)Math.Max(1, swingDuration - blurEndTick);
         float settle = Ult3DProjection.EaseOutCubic(z);
         PlayerPos3D = UltCoord3D.Lerp(skyApexPos, skyZanshinPos, settle);
         VisualDrawDirection = -LockedFacingDir;
-        PlayerLeanShear = MathHelper.Lerp(-0.38f, -0.22f, settle);
-        PlayerBodyTilt = MathHelper.Lerp(-0.20f, -0.10f, settle);
+        PlayerLeanShear = MathHelper.Lerp(-0.38f, -0.22f, settle) * LockedFacingDir;
+        PlayerBodyTilt = MathHelper.Lerp(-0.20f, -0.10f, settle) * LockedFacingDir;
         PlayerWidthScale = 1f;
         PlayerSquashY = MathHelper.Lerp(1.04f, 0.96f, settle);
         PlayerStretchAmount = 0f;
@@ -158,8 +164,9 @@ public partial class SlashedDreamUltimate
         if (Owner == null)
             return;
 
-        if (swingTimer == 1)
+        if (!preRippleSpawned)
         {
+            preRippleSpawned = true;
             if (Main.netMode == NetmodeID.SinglePlayer)
                 SoundEngine.PlaySound(
                     WeepSound.KatanaB with
@@ -170,7 +177,7 @@ public partial class SlashedDreamUltimate
                     Owner.Center
                 );
             else if (Main.netMode == NetmodeID.Server)
-                Cue(29, 1);
+                Cue(WeepCueId.UltKatanaVariant, 1);
             SpawnWaterRipple(
                 new UltCoord3D(stageStartPos3D.F, WaterPlaneU, stageStartPos3D.Z),
                 110f,

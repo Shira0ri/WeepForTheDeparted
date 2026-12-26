@@ -29,11 +29,12 @@ internal static class DomainAttackPayloadTests
                 writer.Write(0f);
                 writer.Write(0.5f);
                 writer.Write(0u);
+                writer.Write((ushort)0);
             },
             1,
             0
         );
-        Check<NaughtSlashVisual>(WriteCloneSlash, 4, 13);
+        Check<NaughtSlashVisual>(WriteCloneSlash, 4, 0);
         Check<OctoboltCrossRift>(WriteFinale, 2);
         CheckFinaleVisibility();
     }
@@ -162,7 +163,6 @@ internal static class DomainAttackPayloadTests
 
     private static void WriteCloneSlash(BinaryWriter writer, bool red)
     {
-        new WeepProjectileRef(0, -1, 0, 0).Write(writer);
         writer.Write((byte)(red ? 4 : 0));
         writer.Write((ushort)18);
         writer.Write((ushort)18);

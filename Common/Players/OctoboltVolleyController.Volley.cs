@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Projectiles;
 
@@ -189,6 +190,7 @@ internal sealed partial class OctoboltVolleyController
         cycleVolley.CloneIdentities != null
         && cycleVolley.CloneIdentities.TryGetValue(slot, out var original)
         && Main.projectile[slot].active
+        && Main.projectile[slot].type == ModContent.ProjectileType<NaughtClone>()
         && Main.projectile[slot].owner == original.Owner
         && Main.projectile[slot].identity == original.Identity
         && CasterProjectile.Slot(Main.projectile[slot]) == Player.whoAmI;

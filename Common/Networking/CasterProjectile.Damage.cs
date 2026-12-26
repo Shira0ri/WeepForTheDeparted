@@ -59,6 +59,59 @@ public sealed partial class CasterProjectile : GlobalProjectile
         }
     }
 
+    internal static bool IsTargetImmune(Projectile projectile, Player player, NPC target)
+    {
+        if (projectile.usesLocalNPCImmunity)
+            return projectile.localNPCImmunity[target.whoAmI] != 0;
+
+        if (projectile.usesIDStaticNPCImmunity)
+        {
+            uint[][] table = Projectile.perIDStaticNPCImmunity;
+            return table != null
+                && (uint)projectile.type < (uint)table.Length
+                && table[projectile.type] is { } perNpc
+                && (uint)target.whoAmI < (uint)perNpc.Length
+                && Main.GameUpdateCount < perNpc[target.whoAmI];
+        }
+
+        return (uint)player.whoAmI < (uint)target.immune.Length && target.immune[player.whoAmI] > 0;
+    }
+
+    internal static void RecordTargetImmunity(Projectile projectile, Player player, NPC target)
+    {
+        if (projectile.usesLocalNPCImmunity)
+        {
+            projectile.localNPCImmunity[target.whoAmI] = projectile.localNPCHitCooldown;
+            return;
+        }
+
+        if (projectile.usesIDStaticNPCImmunity)
+        {
+            uint[][] table = Projectile.perIDStaticNPCImmunity;
+            if (
+                projectile.idStaticNPCHitCooldown > 0
+                && table != null
+                && (uint)projectile.type < (uint)table.Length
+                && table[projectile.type] is { } perNpc
+                && (uint)target.whoAmI < (uint)perNpc.Length
+            )
+            {
+                perNpc[target.whoAmI] = unchecked(
+                    Main.GameUpdateCount + (uint)projectile.idStaticNPCHitCooldown
+                );
+            }
+            return;
+        }
+
+        if (
+            (projectile.penetrate != 1 || projectile.appliesImmunityTimeOnSingleHits)
+            && (uint)player.whoAmI < (uint)target.immune.Length
+        )
+        {
+            target.immune[player.whoAmI] = 10;
+        }
+    }
+
     private static bool CanServerProjectileHit(
         Projectile projectile,
         Player player,
@@ -69,7 +122,7 @@ public sealed partial class CasterProjectile : GlobalProjectile
         if (
             target.friendly
             || ((target.immortal || target.dontTakeDamage) && target.type != NPCID.TargetDummy)
-            || (projectile.usesLocalNPCImmunity && projectile.localNPCImmunity[target.whoAmI] != 0)
+            || IsTargetImmune(projectile, player, target)
             || ProjectileLoader.CanHitNPC(projectile, target) == false
             || NPCLoader.CanBeHitByProjectile(target, projectile) == false
             || PlayerLoader.CanHitNPCWithProj(player, projectile, target) == false
@@ -117,8 +170,7 @@ public sealed partial class CasterProjectile : GlobalProjectile
         if (damage <= 0)
             return;
 
-        if (projectile.usesLocalNPCImmunity)
-            projectile.localNPCImmunity[target.whoAmI] = projectile.localNPCHitCooldown;
+        RecordTargetImmunity(projectile, player, target);
         if (projectile.penetrate > 0 && --projectile.penetrate == 0)
             projectile.Kill();
     }

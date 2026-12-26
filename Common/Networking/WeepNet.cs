@@ -16,6 +16,12 @@ internal static class WeepNet
     private static uint lastMalformedLogTick;
     private static bool hasLoggedMalformed;
 
+    internal static void ResetMalformedLog()
+    {
+        lastMalformedLogTick = 0;
+        hasLoggedMalformed = false;
+    }
+
     internal static bool Authority => Main.netMode != NetmodeID.MultiplayerClient;
     internal static uint Tick => Main.GameUpdateCount;
 
@@ -186,7 +192,7 @@ internal static class WeepNet
         packet.Send(player.whoAmI);
     }
 
-    private static void ReceiveDebuff(BinaryReader reader)
+    internal static void ReceiveDebuff(BinaryReader reader)
     {
         NaughtPlayer? player = ReadPlayer(reader, out uint session);
         ushort slot = reader.ReadUInt16();
@@ -201,7 +207,7 @@ internal static class WeepNet
             || debuff == 0
             || debuff >= Main.debuff.Length
             || !Main.debuff[debuff]
-            || gain > 1
+            || gain is 0 or > 1
         )
             return;
 

@@ -61,6 +61,7 @@ public partial class NaughtPlayer
     private uint inputSequence,
         loadoutSequence,
         acceptedInput,
+        acceptedDashSequence,
         acceptedLoadout,
         vitalsRevision;
     private uint lastInputTick,
@@ -134,6 +135,7 @@ public partial class NaughtPlayer
             inputSequence =
             loadoutSequence =
             acceptedInput =
+            acceptedDashSequence =
             acceptedLoadout =
             vitalsRevision =
                 0;
@@ -213,19 +215,36 @@ public partial class NaughtPlayer
         packet.Send();
     }
 
+    internal static bool ShouldAcceptLoadoutUpdate(
+        uint sequence,
+        uint acceptedLoadout,
+        uint lastLoadoutTick,
+        uint currentTick,
+        bool sameAsCurrent
+    ) =>
+        WeepNet.Newer(sequence, acceptedLoadout)
+        && !(acceptedLoadout != 0 && lastLoadoutTick == currentTick && sameAsCurrent);
+
     internal void ReceiveLoadout(BinaryReader r)
     {
         uint sequence = r.ReadUInt32();
         var value = Loadout.Read(r);
-        if (!WeepNet.Complete(r) || !value.Valid || !WeepNet.Newer(sequence, acceptedLoadout))
+        if (
+            !WeepNet.Complete(r)
+            || !value.Valid
+            || !ShouldAcceptLoadoutUpdate(
+                sequence,
+                acceptedLoadout,
+                lastLoadoutTick,
+                WeepNet.Tick,
+                value == CaptureLoadout()
+            )
+        )
             return;
 
-        if (acceptedLoadout != 0 && lastLoadoutTick == WeepNet.Tick)
-            return;
-
-        lastLoadoutTick = WeepNet.Tick;
         if (!IsInUltimate)
         {
+            lastLoadoutTick = WeepNet.Tick;
             bool firstLoadout = acceptedLoadout == 0;
             acceptedLoadout = sequence;
             static byte Unlocked(int slot, byte index) =>

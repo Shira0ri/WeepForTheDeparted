@@ -1,0 +1,152 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using WeepForTheDeparted.Common.UI;
+
+namespace WeepForTheDeparted.Tests;
+
+public static class AcheronUiTests
+{
+    public static void Run()
+    {
+        TestTabLayout();
+        TestCatalogInvariants();
+        TestUltOrbAnimation();
+        TestTruncateAndSafeArray();
+    }
+
+    private static void TestTabLayout()
+    {
+        var wide = new AcheronCharmsTab.TabLayout(new Rectangle(10, 20, 1000, 600));
+        Check(wide.Columns == 2 && wide.CardWidth > 0);
+        Check(wide.GridViewport.Width > 0 && wide.GridViewport.Height > 0);
+        Check(wide.InspectorBody.Width > 0 && wide.InspectorBody.Height > 0);
+        Rectangle s0 = wide.GetSocketRect(0);
+        Rectangle s2 = wide.GetSocketRect(2);
+        Check(s0.Left == wide.SocketBar.Left && s2.Right == wide.SocketBar.Right);
+        Check(s0.Contains(wide.GetSocketClearRect(0)));
+        Check(!wide.GetCardRect(0, 0f).Intersects(wide.GetCardRect(1, 0f)));
+        Check(wide.ComputeGridContentHeight(0) == 0);
+        Check(wide.ComputeGridContentHeight(1) > 0);
+        Check(wide.ComputeGridContentHeight(6) > wide.ComputeGridContentHeight(1));
+
+        var narrow = new AcheronCharmsTab.TabLayout(new Rectangle(0, 0, 300, 400));
+        Check(narrow.Columns == 1 && narrow.CardWidth >= 0);
+
+        var empty = new AcheronCharmsTab.TabLayout(new Rectangle(0, 0, 0, 0));
+        Check(empty.GridViewport.Width == 0 && empty.InspectorBody.Height == 0);
+        Check(empty.GetSocketClearRect(0) == Rectangle.Empty);
+    }
+
+    private static void TestCatalogInvariants()
+    {
+        AcheronCharmDef[] all = AcheronCharmsCatalog.AllCharms;
+        Check(all.Length == 18);
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        int[] counts = new int[3];
+        foreach (AcheronCharmDef charm in all)
+        {
+            Check(!string.IsNullOrEmpty(charm.Key) && seen.Add(charm.Key));
+            Check((uint)charm.Slot < 3);
+            counts[charm.Slot]++;
+        }
+
+        Check(counts[0] == 6 && counts[1] == 6 && counts[2] == 6);
+        Check(AcheronCharmsCatalog.TryFind("RedOni", out AcheronCharmDef found) && found.Slot == 0);
+        Check(!AcheronCharmsCatalog.TryFind("Missing", out _));
+        Check(!AcheronCharmsCatalog.TryFind(string.Empty, out _));
+        Check(AcheronCharmsCatalog.ToPercent(0.35f) == 35);
+        Check(string.Equals(AcheronCharmsCatalog.FormatSeconds(60), "1", StringComparison.Ordinal));
+        Check(
+            string.Equals(AcheronCharmsCatalog.FormatSeconds(90), "1.5", StringComparison.Ordinal)
+        );
+        Check(
+            string.Equals(
+                AcheronCharmsCatalog.FormatUpdatesSeconds(120),
+                "1",
+                StringComparison.Ordinal
+            )
+        );
+        Check(string.Equals(AcheronCharmsCatalog.FormatTiles(16f), "1", StringComparison.Ordinal));
+    }
+
+    private static void TestUltOrbAnimation()
+    {
+        try
+        {
+            Check(AcheronUltOrbTuning.RingDiameterToOrbRadius * 0.5f > 1f);
+            AcheronUltOrbRenderer.ResetRuntimeState();
+            Check(
+                MathF.Abs(
+                    AcheronUltOrbRenderer.GetSlotFlashTimer(AcheronUltOrbTuning.PetalCount - 1)
+                ) < 0.001f
+            );
+
+            AcheronUltOrbRenderer.StepAnimation(0, 9, true, true, true, 1f / 60f);
+            Check(MathF.Abs(AcheronUltOrbRenderer.ReadyBlend - 1f) < 0.001f);
+            Check(MathF.Abs(AcheronUltOrbRenderer.UltBlend - 1f) < 0.001f);
+            Check(MathF.Abs(AcheronUltOrbRenderer.DomainCoreBlend - 1f) < 0.001f);
+
+            AcheronUltOrbRenderer.StepAnimation(1, 0, false, false, false, 1f / 60f);
+            AcheronUltOrbRenderer.StepAnimation(1, 5, false, false, false, 1f / 60f);
+            Check(AcheronUltOrbRenderer.GetSlotFlashTimer(4) > 0.5f);
+
+            AcheronUltOrbRenderer.StepAnimation(1, 2, false, false, false, 1f / 60f);
+            Check(MathF.Abs(AcheronUltOrbRenderer.GetSlotFlashTimer(4)) < 0.001f);
+            Check(AcheronUltOrbRenderer.GetSlotFlashTimer(1) > 0.5f);
+
+            AcheronUltOrbRenderer.StepAnimation(1, 9, true, false, false, 1f / 60f);
+            AcheronUltOrbRenderer.StepAnimation(1, 0, false, true, true, 1f / 60f);
+            Check(
+                AcheronUltOrbRenderer.ConsumeBurst > 0.5f && AcheronUltOrbRenderer.ConsumeBurst < 1f
+            );
+            Check(MathF.Abs(AcheronUltOrbRenderer.GetSlotFlashTimer(0)) < 0.001f);
+        }
+        finally
+        {
+            AcheronUltOrbRenderer.ResetRuntimeState();
+        }
+    }
+
+    private static void TestTruncateAndSafeArray()
+    {
+        Check(
+            string.Equals(
+                AcheronCharmsTab.TruncateWithEllipsis("hello", 10f, s => s.Length),
+                "hello",
+                StringComparison.Ordinal
+            )
+        );
+        Check(
+            string.IsNullOrEmpty(AcheronCharmsTab.TruncateWithEllipsis("hello", 2f, s => s.Length))
+        );
+
+        const string emoji = "a\uD83D\uDE00bcd";
+        string truncated = AcheronCharmsTab.TruncateWithEllipsis(emoji, 5f, s => s.Length);
+        Check(string.Equals(truncated, "a...", StringComparison.Ordinal));
+
+        float[] sample = [1f, 2f];
+        Check(MathF.Abs(AcheronLedgerBuilder.SafeArrayAt(sample, 1, 9f) - 2f) < 0.001f);
+        Check(MathF.Abs(AcheronLedgerBuilder.SafeArrayAt(sample, 5, 9f) - 9f) < 0.001f);
+        Check(MathF.Abs(AcheronLedgerBuilder.SafeArrayAt(null, 0, 9f) - 9f) < 0.001f);
+
+        Check(
+            AcheronLedgerBuilder
+                .GetBalanceProfileLabelKey(true)
+                .Contains("Calamity", StringComparison.Ordinal)
+        );
+        Check(
+            AcheronLedgerBuilder
+                .GetBalanceProfileLabelKey(false)
+                .Contains("Vanilla", StringComparison.Ordinal)
+        );
+        Check(!AcheronChrysosRegistration.IsDomainActiveFor(null));
+        Check(AcheronChrysosRegistration.CountActiveClones(null!) == 0);
+    }
+
+    private static void Check(bool condition)
+    {
+        if (!condition)
+            throw new InvalidOperationException("Acheron UI test assertion failed.");
+    }
+}

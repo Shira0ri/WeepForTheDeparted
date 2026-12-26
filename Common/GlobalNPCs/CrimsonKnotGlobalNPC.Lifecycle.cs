@@ -341,12 +341,17 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
         if (source == null)
         {
+            float bestDistSq = DomainNet.MaxRadius * DomainNet.MaxRadius;
             for (int i = 0; i < Main.maxPlayers; i++)
             {
-                if (Main.player[i].active)
+                Player candidate = Main.player[i];
+                if (candidate is not { active: true })
+                    continue;
+                float distSq = Vector2.DistanceSquared(candidate.Center, origin.Center);
+                if (distSq <= bestDistSq)
                 {
-                    source = Main.player[i].GetModPlayer<NaughtPlayer>();
-                    break;
+                    bestDistSq = distSq;
+                    source = candidate.GetModPlayer<NaughtPlayer>();
                 }
             }
         }

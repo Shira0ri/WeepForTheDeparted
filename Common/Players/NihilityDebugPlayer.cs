@@ -17,13 +17,7 @@ public class NihilityDebugPlayer : ModPlayer
     public override void OnHitNPCWithItem(Item item, NPC target, NPC.HitInfo hit, int damageDone)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (
-            DebuffInflictionActive
-            && (
-                item.DamageType == WeepCompatibility.TrueMelee
-                || item.DamageType == DamageClass.Melee
-            )
-        )
+        if (DebuffInflictionActive && WeepCompatibility.IsTrueMeleeDamageClass(item.DamageType))
         {
             WeepCompatibility.ApplyDebugDebuffs(Player, target);
         }
@@ -37,13 +31,7 @@ public class NihilityDebugPlayer : ModPlayer
     )
     {
         ArgumentNullException.ThrowIfNull(proj);
-        if (
-            DebuffInflictionActive
-            && (
-                proj.DamageType == WeepCompatibility.TrueMelee
-                || proj.DamageType == DamageClass.Melee
-            )
-        )
+        if (DebuffInflictionActive && WeepCompatibility.IsTrueMeleeDamageClass(proj.DamageType))
         {
             WeepCompatibility.ApplyDebugDebuffs(Player, target);
         }

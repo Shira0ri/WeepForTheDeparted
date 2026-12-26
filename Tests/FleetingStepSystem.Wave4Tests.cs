@@ -33,11 +33,57 @@ public sealed partial class FleetingStepSystem
             VerifyRecycledProjectileIgnoresKill();
             VerifyBoundedGenerationPruning(system);
             VerifyPendingKeyProtectionAndHalfRangeGap(system);
+            VerifyDroppingPhaseCleanupAndFutureLease(system);
         }
         finally
         {
             system.ClearWorld();
         }
+    }
+
+    private static byte ReadPhase() => phase;
+
+    private static void VerifyDroppingPhaseCleanupAndFutureLease(FleetingStepSystem system)
+    {
+        system.ClearWorld();
+        phase = 2;
+        remaining = 0;
+        FinishDroppingPhaseIfIdle(anyActivePhase2: true);
+        if (ReadPhase() != 2)
+            throw new InvalidOperationException(
+                "FinishDroppingPhaseIfIdle cleared phase while projectiles remained active."
+            );
+        FinishDroppingPhaseIfIdle(anyActivePhase2: false);
+        if (ReadPhase() != 0)
+            throw new InvalidOperationException(
+                "FinishDroppingPhaseIfIdle did not reset idle phase 2 to 0."
+            );
+
+        lease = 1;
+        using (var zeroLease = new MemoryStream())
+        using (var w = new BinaryWriter(zeroLease))
+        {
+            WriteSingleSnapshot(w, packetLease: 0, gen: 2, phase: 1);
+            zeroLease.Position = 0;
+            using var r = new BinaryReader(zeroLease);
+            ReceiveProjectiles(r);
+        }
+        if (pending.Count != 0)
+            throw new InvalidOperationException("FleetingStepSystem accepted zero lease.");
+
+        using (var future = new MemoryStream())
+        using (var w = new BinaryWriter(future))
+        {
+            WriteSingleSnapshot(w, packetLease: 3, gen: 2, phase: 1);
+            future.Position = 0;
+            using var r = new BinaryReader(future);
+            ReceiveProjectiles(r);
+        }
+        if (pending.Count != 1)
+            throw new InvalidOperationException(
+                "FleetingStepSystem did not buffer future-lease snapshot in pending."
+            );
+        system.ClearWorld();
     }
 
     private static void VerifyPendingKeyProtectionAndHalfRangeGap(FleetingStepSystem system)

@@ -32,13 +32,38 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     private uint contributorSession;
     private readonly Dictionary<uint, byte> redOniBySession = new();
 
+    private const int MalformedLogCooldownTicks = 300;
+    private static uint lastMalformedLogTick;
+    private static bool hasLoggedMalformed;
+
+    public override void Unload() => ResetGenerations();
+
+    private static void LogMalformedExtraAi(IOException error)
+    {
+        if (
+            Main.netMode == NetmodeID.SinglePlayer
+            || (
+                hasLoggedMalformed
+                && unchecked(WeepNet.Tick - lastMalformedLogTick) < MalformedLogCooldownTicks
+            )
+        )
+            return;
+
+        hasLoggedMalformed = true;
+        lastMalformedLogTick = WeepNet.Tick;
+        ModContent
+            .GetInstance<WeepForTheDepartedMod>()
+            ?.Logger.Warn("Discarded malformed CrimsonKnotGlobalNpc extra-AI.", error);
+    }
+
     internal static void ResetGenerations()
     {
         nextGeneration = 0;
+        lastMalformedLogTick = 0;
+        hasLoggedMalformed = false;
         lastCrucibleOverlapFrame = uint.MaxValue;
         crucibleTouchedAnchors.Clear();
         crucibleActiveClones.Clear();
-        marionetteShareCounts.Clear();
         uniqueDebuffScratch.Clear();
         witherShaderActive = false;
         witherShaderNpcIndex = -1;
@@ -194,14 +219,31 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     {
         ArgumentNullException.ThrowIfNull(npc);
         ArgumentNullException.ThrowIfNull(binaryReader);
-        uint generation = binaryReader.ReadUInt32(),
+        uint generation,
+            revision;
+        byte stacks,
+            tethers,
+            overlap;
+        ushort fallback;
+        NaughtPlayer? owner;
+        uint session;
+        float charge;
+        try
+        {
+            generation = binaryReader.ReadUInt32();
             revision = binaryReader.ReadUInt32();
-        byte stacks = binaryReader.ReadByte(),
+            stacks = binaryReader.ReadByte();
             tethers = binaryReader.ReadByte();
-        ushort fallback = binaryReader.ReadUInt16();
-        byte overlap = binaryReader.ReadByte();
-        var owner = WeepNet.ReadPlayer(binaryReader, out uint session);
-        float charge = binaryReader.ReadSingle();
+            fallback = binaryReader.ReadUInt16();
+            overlap = binaryReader.ReadByte();
+            owner = WeepNet.ReadPlayer(binaryReader, out session);
+            charge = binaryReader.ReadSingle();
+        }
+        catch (IOException error)
+        {
+            LogMalformedExtraAi(error);
+            return;
+        }
         if (
             WeepNet.Authority
             || generation == 0
@@ -276,7 +318,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     private static uint lastCrucibleOverlapFrame = uint.MaxValue;
     private static readonly HashSet<int> crucibleTouchedAnchors = new HashSet<int>();
     private static readonly List<NaughtClone> crucibleActiveClones = new List<NaughtClone>();
-    private static readonly Dictionary<int, int> marionetteShareCounts = new Dictionary<int, int>();
     private static readonly HashSet<int> uniqueDebuffScratch = new HashSet<int>();
 
     // Mark of the Red Oni boss HP milestone tracking (per resolved boss anchor)

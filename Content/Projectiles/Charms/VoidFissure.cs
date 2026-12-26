@@ -131,7 +131,7 @@ public partial class VoidFissure : WeepProjectile
         else
         {
             float driftSpeed = WeepBalance.Active.VoidHorizonFallbackDriftSpeed;
-            drift = WeepNet.Authority ? Vector2.Zero : drift;
+            drift = WeepNet.Authority || NihilityTimeStopSystem.IsFrozen ? Vector2.Zero : drift;
             if (
                 WeepNet.Authority
                 && IsFallbackPortal

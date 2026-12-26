@@ -46,6 +46,6 @@ public class BlackHoleSky : CustomSky
     public override float GetCloudAlpha() =>
         !NihilityDomainSystem.IsPartialDomain
         && DomainNet.ViewportInside(NihilityDomainSystem.DomainRevealOrigin)
-            ? 1f - _opacity
+            ? 1f - _opacity * MathHelper.Clamp(NihilityDomainSystem.DomainIntensity, 0f, 1f)
             : 1f;
 }

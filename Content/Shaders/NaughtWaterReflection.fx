@@ -47,7 +47,7 @@ float2 WaterOffset(float4 field, float depth)
 
 float WaterAbsorption(float depth)
 {
-    return 0.70 * pow(saturate(1.0 - depth), 4.0);
+    return 0.70 * pow(max(saturate(1.0 - depth), 1e-4), 4.0);
 }
 
 float2 EvalFootRipple(float2 coords, float aspect, float4 impulse)

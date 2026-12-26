@@ -90,11 +90,148 @@ public partial class SlashedDreamUltimate
             ultimate.OnKill(0);
             VerifyMissingOwnerSwingRetirement(projectile);
             VerifyReadyStanceAndWaterImpulses();
+            VerifyWave2UltIsolationAndHygiene();
         }
         finally
         {
             Main.netMode = mode;
             Main.dedServ = server;
+        }
+    }
+
+    private static void VerifyWave2UltIsolationAndHygiene()
+    {
+        VerifyFlashPulsePreservesHigherValues();
+        VerifySheathGleamGravityFlip();
+        VerifyWaterImpulseOwnerFilter();
+        VerifyRibbonCachePruning();
+        VerifyUltMusicClaimPriority();
+    }
+
+    private static void VerifyFlashPulsePreservesHigherValues()
+    {
+        float prevAnomaly = NihilityDomainSystem.AnomalyPulse;
+        float prevFlash = NihilityDomainSystem.NegativeFlash;
+        try
+        {
+            NihilityDomainSystem.AnomalyPulse = 0.2f;
+            NihilityDomainSystem.NegativeFlash = 0.1f;
+            ApplyDomainFlashPulse(1.0f, 1.0f);
+            ApplyDomainFlashPulse(0.36f, 0f);
+            if (
+                MathF.Abs(NihilityDomainSystem.AnomalyPulse - 1.0f) > 0.001f
+                || MathF.Abs(NihilityDomainSystem.NegativeFlash - 1.0f) > 0.001f
+            )
+                throw new InvalidOperationException(
+                    "Lower cue pulse overwrote higher AnomalyPulse/NegativeFlash."
+                );
+        }
+        finally
+        {
+            NihilityDomainSystem.AnomalyPulse = prevAnomaly;
+            NihilityDomainSystem.NegativeFlash = prevFlash;
+        }
+    }
+
+    private static void VerifySheathGleamGravityFlip()
+    {
+        float rotNormal = ComputeSheathGleamRotation(1, 1f);
+        float rotInverted = ComputeSheathGleamRotation(1, -1f);
+        Vector2 offNormal = ComputeSheathMouthOffset(1, 1f, 1f);
+        Vector2 offInverted = ComputeSheathMouthOffset(1, -1f, 1f);
+        if (
+            MathF.Abs(rotNormal + rotInverted) > 0.001f
+            || MathF.Abs(offNormal.Y + offInverted.Y) > 0.001f
+            || MathF.Abs(offNormal.X - offInverted.X) > 0.001f
+        )
+            throw new InvalidOperationException(
+                "Sheath gleam rotation/offset did not flip symmetrically with gravDir."
+            );
+    }
+
+    private static void VerifyWaterImpulseOwnerFilter()
+    {
+        var proj = new Projectile { active = true, owner = 3 };
+        var ult = (SlashedDreamUltimate)new SlashedDreamUltimate().NewInstance(proj);
+        ult.WaterRipples.Add(
+            new UltWaterRipple3D
+            {
+                Center3D = new UltCoord3D(0f, WaterPlaneU, 0f),
+                MaxRadius = 120f,
+                Age = 4,
+                MaxAge = 24,
+                Opacity = 0.8f,
+            }
+        );
+        Span<Vector4> output = stackalloc Vector4[UltWaterImpulse.MaxImpulses];
+        int denied = UltWaterImpulse.PackActive(
+            [ult],
+            new Vector2(1920f, 1080f),
+            Matrix.Identity,
+            output,
+            static slot => slot == 0
+        );
+        int allowed = UltWaterImpulse.PackActive(
+            [ult],
+            new Vector2(1920f, 1080f),
+            Matrix.Identity,
+            output,
+            static slot => slot == 3
+        );
+        if (denied != 0 || allowed != 1)
+            throw new InvalidOperationException(
+                $"UltWaterImpulse owner filter failed (denied={denied}, allowed={allowed})."
+            );
+    }
+
+    private static void VerifyRibbonCachePruning()
+    {
+        Ult3DRenderHandle.ResetSessionHealth();
+        try
+        {
+            var proj = new Projectile
+            {
+                active = true,
+                whoAmI = 7,
+                owner = Main.maxPlayers,
+            };
+            var ult = (SlashedDreamUltimate)new SlashedDreamUltimate().NewInstance(proj);
+            ult.ActiveRibbons.Add(default);
+            Ult3DRenderHandle.MarkRibbonCacheFrame(7, 0, 1);
+            Ult3DRenderHandle.MarkRibbonCacheFrame(7, 1, 1);
+            Ult3DRenderHandle.MarkRibbonCacheFrame(9, 0, 1);
+            Ult3DRenderHandle.PruneInactiveRibbonCache([ult]);
+            if (Ult3DRenderHandle.RibbonCacheEntryCount != 1)
+                throw new InvalidOperationException(
+                    $"Expected 1 retained ribbon cache entry, got {Ult3DRenderHandle.RibbonCacheEntryCount}."
+                );
+        }
+        finally
+        {
+            Ult3DRenderHandle.ResetSessionHealth();
+        }
+    }
+
+    private static void VerifyUltMusicClaimPriority()
+    {
+        int prevMyPlayer = Main.myPlayer;
+        try
+        {
+            Main.myPlayer = 1;
+            if (
+                !UltMusicSystem.ShouldClaim(-1, 2)
+                || UltMusicSystem.ShouldClaim(2, 3)
+                || !UltMusicSystem.ShouldClaim(2, 1)
+                || UltMusicSystem.ShouldClaim(1, 2)
+                || !UltMusicSystem.ShouldClaim(1, 1)
+            )
+                throw new InvalidOperationException(
+                    "UltMusicSystem claim priority failed for local vs remote owners."
+                );
+        }
+        finally
+        {
+            Main.myPlayer = prevMyPlayer;
         }
     }
 

@@ -153,6 +153,11 @@ public static class Wave4RegressionTests
             !WeepForTheDepartedMod.IsValidDebuffRemaining(0, 120, usedFallback: true)
             || !WeepForTheDepartedMod.IsValidDebuffRemaining(120, 120, usedFallback: true)
             || WeepForTheDepartedMod.IsValidDebuffRemaining(121, 120, usedFallback: true)
+            || WeepForTheDepartedMod.IsValidDebuffRemaining(
+                0,
+                WeepForTheDepartedMod.MaxFallbackDebuffTicks + 1,
+                usedFallback: true
+            )
         )
             throw new InvalidOperationException(
                 "Fallback NotifyNpcDebuffAppliedV1 boundary failed."

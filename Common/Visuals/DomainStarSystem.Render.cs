@@ -239,6 +239,8 @@ public static partial class DomainStarSystem
         {
             float depth = horizonScreenY - screenY;
             float refY = horizonScreenY + depth * 0.90f;
+            if (refY > screenSize.Y + size * DomainStarTuning.BloomScale)
+                return;
             float ripple =
                 (float)Math.Sin(depth * 0.08f - Main.timeForVisualEffects * 0.06f) * 0.015f * depth;
             float refX = screenX + ripple;

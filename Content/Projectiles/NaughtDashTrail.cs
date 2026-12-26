@@ -105,9 +105,9 @@ public class NaughtDashTrail : WeepProjectile
         float echoSign = chargeIndex == 1 ? -1f : 1f;
 
         var scope = OctoboltVfxRenderer.PassScope.Begin();
-        scope.DomainRed = domainRed;
         if (!scope.IsValid)
             return false;
+        scope.DomainRed = domainRed;
 
         try
         {

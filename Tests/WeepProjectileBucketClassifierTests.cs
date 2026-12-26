@@ -1,4 +1,6 @@
 using System;
+using System.Reflection;
+using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Visuals;
 using WeepProjectileBucket = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileBucket;
 using WeepProjectileSnapshot = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileSnapshot;
@@ -12,6 +14,7 @@ public static class WeepProjectileBucketClassifierTests
         VerifyBuckets();
         VerifyOwnerFiltering();
         VerifyEmptyAndMenu();
+        VerifyClientAutoloadAndLifecycle();
     }
 
     private static WeepProjectileSnapshot Snapshot(WeepProjectileBucket kind) =>
@@ -105,5 +108,46 @@ public static class WeepProjectileBucketClassifierTests
             Expect(Snapshot(kind), WeepProjectileBucket.None, menu: true);
         }
         Expect(Snapshot(WeepProjectileBucket.None), WeepProjectileBucket.None);
+    }
+
+    private static void VerifyClientAutoloadAndLifecycle()
+    {
+        RequireClientAutoload(typeof(WeepWorldRenderHub));
+        RequireClientAutoload(typeof(NihilityAfterimageRenderer));
+        RequireClientAutoload(typeof(NihilityAfterimageTintPlayer));
+        RequireDeclaredMethods(
+            typeof(WeepWorldRenderHub),
+            "Load",
+            "Unload",
+            "OnWorldLoad",
+            "OnWorldUnload",
+            "ClearWorld"
+        );
+        RequireDeclaredMethods(
+            typeof(NihilityAfterimageRenderer),
+            "OnModUnload",
+            "OnWorldUnload",
+            "ClearWorld"
+        );
+    }
+
+    private static void RequireDeclaredMethods(Type type, params string[] hooks)
+    {
+        const BindingFlags declared =
+            BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+        for (int i = 0; i < hooks.Length; i++)
+        {
+            if (type.GetMethod(hooks[i], declared) == null)
+                throw new InvalidOperationException($"{type.Name} missing {hooks[i]}.");
+        }
+    }
+
+    private static void RequireClientAutoload(Type type)
+    {
+        var attr = type.GetCustomAttribute<AutoloadAttribute>();
+        if (attr is null || attr.Side != ModSide.Client)
+            throw new InvalidOperationException(
+                $"{type.Name} must declare [Autoload(Side = ModSide.Client)]."
+            );
     }
 }

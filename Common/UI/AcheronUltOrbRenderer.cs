@@ -1,5 +1,4 @@
 using System;
-using System.Diagnostics;
 using ChrysosLib.Rendering;
 using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
@@ -27,11 +26,17 @@ internal static partial class AcheronUltOrbRenderer
     private static readonly float[] _slotFlashDelay = new float[AcheronUltOrbTuning.PetalCount];
     private static int _lastObservedStacks = -1;
     private static int _lastObservedPlayer = -1;
-    private static long _lastDrawTicks;
     private static float _readyBlend;
     private static float _ultBlend;
     private static float _domainCoreBlend;
     private static float _consumeBurst;
+
+    internal static float ReadyBlend => _readyBlend;
+    internal static float UltBlend => _ultBlend;
+    internal static float DomainCoreBlend => _domainCoreBlend;
+    internal static float ConsumeBurst => _consumeBurst;
+
+    internal static float GetSlotFlashTimer(int slot) => _slotFlashTimer[slot];
 
     internal static void Load(Mod mod)
     {
@@ -66,7 +71,6 @@ internal static partial class AcheronUltOrbRenderer
         Array.Clear(_slotFlashDelay);
         _lastObservedStacks = -1;
         _lastObservedPlayer = -1;
-        _lastDrawTicks = 0;
         _readyBlend = 0f;
         _ultBlend = 0f;
         _domainCoreBlend = 0f;
@@ -96,7 +100,14 @@ internal static partial class AcheronUltOrbRenderer
             ultActive
         );
 
-        StepAnimation(player.whoAmI, stacks, isReady, ultActive, ultActive || domainActive);
+        StepAnimation(
+            player.whoAmI,
+            stacks,
+            isReady,
+            ultActive,
+            ultActive || domainActive,
+            ctx.DeltaSeconds
+        );
 
         float time = Main.GlobalTimeWrappedHourly;
         float scaledRadius =
@@ -202,31 +213,28 @@ internal static partial class AcheronUltOrbRenderer
         return (frac, lowTimeWeight);
     }
 
-    private static void StepAnimation(
+    internal static void StepAnimation(
         int whoAmI,
         int stacks,
         bool isReady,
         bool ultActive,
-        bool domainCoreOpen
+        bool domainCoreOpen,
+        float deltaSeconds
     )
     {
-        long now = Stopwatch.GetTimestamp();
         float dt =
-            _lastDrawTicks == 0
-                ? (1f / 60f)
-                : Math.Clamp(
-                    (float)((now - _lastDrawTicks) / (double)Stopwatch.Frequency),
-                    0.0005f,
-                    AcheronUltOrbTuning.MaxDeltaSeconds
-                );
-        _lastDrawTicks = now;
+            float.IsFinite(deltaSeconds) && deltaSeconds > 0f
+                ? Math.Clamp(deltaSeconds, 0.0005f, AcheronUltOrbTuning.MaxDeltaSeconds)
+                : (1f / 60f);
 
         if (_lastObservedPlayer != whoAmI)
         {
             ResetRuntimeState();
             _lastObservedPlayer = whoAmI;
             _lastObservedStacks = stacks;
-            _lastDrawTicks = now;
+            _readyBlend = isReady ? 1f : 0f;
+            _ultBlend = ultActive ? 1f : 0f;
+            _domainCoreBlend = domainCoreOpen ? 1f : 0f;
             return;
         }
 
@@ -275,14 +283,23 @@ internal static partial class AcheronUltOrbRenderer
                 }
             }
         }
-        else if (
-            _lastObservedStacks >= AcheronUltOrbTuning.PetalCount
-            && stacks < _lastObservedStacks
-        )
+        else if (stacks < _lastObservedStacks)
         {
-            _consumeBurst = 1f;
-            Array.Clear(_slotFlashTimer);
-            Array.Clear(_slotFlashDelay);
+            if (_lastObservedStacks >= AcheronUltOrbTuning.PetalCount)
+            {
+                _consumeBurst = 1f;
+                Array.Clear(_slotFlashTimer);
+                Array.Clear(_slotFlashDelay);
+            }
+            else
+            {
+                int clearStart = Math.Max(0, stacks);
+                for (int slot = clearStart; slot < AcheronUltOrbTuning.PetalCount; slot++)
+                {
+                    _slotFlashTimer[slot] = 0f;
+                    _slotFlashDelay[slot] = 0f;
+                }
+            }
         }
     }
 

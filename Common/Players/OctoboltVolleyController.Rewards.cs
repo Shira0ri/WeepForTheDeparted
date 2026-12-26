@@ -1,7 +1,6 @@
 using System;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
@@ -110,7 +109,10 @@ internal sealed partial class OctoboltVolleyController
             WeepCueRouter.EmitTransferBeam(owner, origin, knotTarget);
         }
 
-        SoundEngine.PlaySound(SoundID.Item29 with { Volume = 0.65f, Pitch = 0.35f }, origin);
+        if (Main.netMode == NetmodeID.Server)
+            WeepCueRouter.Emit(owner, WeepCueId.OctoboltCycleReward, origin);
+        else
+            NaughtPlayer.PlayOctoboltCycleRewardSoundClient(origin);
 
         if (owner.HasShadowCrucible)
             CrimsonKnotGlobalNpc.DetonateShadowCrucibles(owner);

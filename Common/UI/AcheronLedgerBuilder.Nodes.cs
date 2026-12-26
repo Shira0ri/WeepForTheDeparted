@@ -34,8 +34,8 @@ internal static partial class AcheronLedgerBuilder
                 NaughtBalanceProfile b = WeepBalance.Active;
                 int dmg = p.GetWeaponDamage(GetDisplayNaughtItem(p));
                 float reachMult = NaughtPlayer.OdachiReachMultiplier;
-                float minTiles = b.ComboBaseReachPx[0] * reachMult / 16f;
-                float maxTiles = b.ComboBaseReachPx[3] * reachMult / 16f;
+                float minTiles = SafeArrayAt(b.ComboBaseReachPx, 0, 0f) * reachMult / 16f;
+                float maxTiles = SafeArrayAt(b.ComboBaseReachPx, 3, 0f) * reachMult / 16f;
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.Combo.Description",
                     dmg,
@@ -75,10 +75,14 @@ internal static partial class AcheronLedgerBuilder
     private static string FormatFlashStepDescription(Player _)
     {
         NaughtBalanceProfile b = WeepBalance.Active;
-        int d1 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[0]);
-        int d2 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[1]);
-        int d3 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[2]);
-        int d4 = AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[^1]);
+        int d1 = AcheronCharmsCatalog.ToPercent(SafeArrayAt(b.DashSlashDamageMults, 0, 0f));
+        int d2 = AcheronCharmsCatalog.ToPercent(SafeArrayAt(b.DashSlashDamageMults, 1, 0f));
+        int d3 = AcheronCharmsCatalog.ToPercent(SafeArrayAt(b.DashSlashDamageMults, 2, 0f));
+        float lastDashMult =
+            !b.DashSlashDamageMults.IsDefault && b.DashSlashDamageMults.Length > 0
+                ? b.DashSlashDamageMults[^1]
+                : 0f;
+        int d4 = AcheronCharmsCatalog.ToPercent(lastDashMult);
         string recastWin = AcheronCharmsCatalog.FormatSeconds(b.DashRecastWindowTicks);
         string fuseSec = AcheronCharmsCatalog.FormatSeconds(b.CloneExpiryDelayTicks);
         string cdSec = AcheronCharmsCatalog.FormatSeconds(b.DashCooldownTicks);

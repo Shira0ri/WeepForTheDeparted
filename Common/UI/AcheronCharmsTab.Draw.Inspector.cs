@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Graphics;
@@ -20,6 +22,12 @@ internal static partial class AcheronCharmsTab
     private static string? _cachedDescSource;
     private static string? _cachedLoreSource;
 
+    private static readonly Dictionary<
+        (string Text, int MaxWidthPx, int ScaleKey),
+        string
+    > _truncateCache = new(64);
+    private const int MaxTruncateCacheEntries = 128;
+
     private static void ResetWrapCache()
     {
         _cachedWrapFont = null;
@@ -29,6 +37,7 @@ internal static partial class AcheronCharmsTab
         _cachedLoreSource = null;
         _descWrapScratch.Clear();
         _loreWrapScratch.Clear();
+        _truncateCache.Clear();
     }
 
     private static void DrawInspectorPanel(
@@ -230,7 +239,7 @@ internal static partial class AcheronCharmsTab
         _inspectorMaxScroll = Math.Max(0f, totalH - layout.InspectorBody.Height);
         _inspectorScroll = MathHelper.Clamp(_inspectorScroll, 0f, _inspectorMaxScroll);
 
-        using (BeginScissor(sb, layout.InspectorBody))
+        using (ChrysosUiScissorScope.Begin(sb, layout.InspectorBody, SamplerState.PointClamp))
         {
             float y = layout.InspectorBody.Y - _inspectorScroll;
             DrawWrappedRichLines(sb, font, _descWrapScratch, x, ref y, lineH, textScale, alpha);
@@ -388,15 +397,19 @@ internal static partial class AcheronCharmsTab
         if (panelBottom.HasValue && pos.Y + font.LineSpacing * scale > panelBottom.Value - 4)
             return;
 
-        string output = text;
-        if (font.MeasureString(output).X * scale > maxWidth)
+        var cacheKey = (text, (int)MathF.Floor(maxWidth), (int)MathF.Round(scale * 1000f));
+        if (!_truncateCache.TryGetValue(cacheKey, out string? output))
         {
-            if (font.MeasureString("...").X * scale > maxWidth)
-                return;
-            while (output.Length > 0 && font.MeasureString(output + "...").X * scale > maxWidth)
-                output = output[..^1];
-            output += "...";
+            output = TruncateWithEllipsis(text, maxWidth, candidate =>
+                font.MeasureString(candidate).X * scale
+            );
+            if (_truncateCache.Count >= MaxTruncateCacheEntries)
+                _truncateCache.Clear();
+            _truncateCache[cacheKey] = output;
         }
+
+        if (string.IsNullOrEmpty(output))
+            return;
 
         Utils.DrawBorderStringFourWay(
             sb,
@@ -409,6 +422,36 @@ internal static partial class AcheronCharmsTab
             Vector2.Zero,
             scale
         );
+    }
+
+    internal static string TruncateWithEllipsis(
+        string text,
+        float maxWidth,
+        Func<string, float> measure
+    )
+    {
+        if (string.IsNullOrEmpty(text) || maxWidth <= 0f)
+            return string.Empty;
+        if (measure(text) <= maxWidth)
+            return text;
+        if (measure("...") > maxWidth)
+            return string.Empty;
+
+        int[] elements = StringInfo.ParseCombiningCharacters(text);
+        int lo = 0;
+        int hi = elements.Length;
+        while (lo < hi)
+        {
+            int mid = (lo + hi + 1) / 2;
+            int charEnd = mid == elements.Length ? text.Length : elements[mid];
+            if (measure(text[..charEnd] + "...") <= maxWidth)
+                lo = mid;
+            else
+                hi = mid - 1;
+        }
+
+        int finalEnd = lo == elements.Length ? text.Length : elements[lo];
+        return finalEnd <= 0 ? "..." : text[..finalEnd] + "...";
     }
 
     private static void WrapRichText(

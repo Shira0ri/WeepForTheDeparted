@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
@@ -149,13 +150,15 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         )
             return;
 
-        CollectMarionetteShareCounts(
+        var shareCounts = CollectMarionetteShareCounts(
             (ResolveKnotAnchor(sourceNpc) ?? sourceNpc).whoAmI,
             naughtPlayer.Player.whoAmI
         );
+        if (shareCounts == null)
+            return;
 
         var profile = WeepBalance.Active;
-        foreach (var kvp in marionetteShareCounts)
+        foreach (var kvp in shareCounts)
             ApplyMarionetteSharedHit(
                 naughtPlayer,
                 Main.npc[kvp.Key],
@@ -166,10 +169,13 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             );
     }
 
-    private static void CollectMarionetteShareCounts(int sourceAnchorId, int ownerWhoAmI)
+    internal static Dictionary<int, int>? CollectMarionetteShareCounts(
+        int sourceAnchorId,
+        int ownerWhoAmI
+    )
     {
         int cloneProjType = ModContent.ProjectileType<NaughtClone>();
-        marionetteShareCounts.Clear();
+        Dictionary<int, int>? shareCounts = null;
 
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
@@ -198,10 +204,13 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 )
                     continue;
 
-                marionetteShareCounts.TryGetValue(targetId, out int count);
-                marionetteShareCounts[targetId] = count + 1;
+                shareCounts ??= new Dictionary<int, int>();
+                shareCounts.TryGetValue(targetId, out int count);
+                shareCounts[targetId] = count + 1;
             }
         }
+
+        return shareCounts;
     }
 
     private static void ApplyMarionetteSharedHit(

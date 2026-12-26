@@ -57,6 +57,38 @@ public partial class CrimsonKnotGlobalNpc
 
         VerifyCrucibleOwnersAndPerFrameReset(global);
         VerifyCrucibleOwnerAndSegmentClear(global, npc);
+        VerifyTruncatedExtraAiAndMarionetteIsolation(global, npc);
+    }
+
+    private static void VerifyTruncatedExtraAiAndMarionetteIsolation(
+        CrimsonKnotGlobalNpc global,
+        NPC npc
+    )
+    {
+        global.CrimsonKnotStacks = 3;
+        using (var truncated = new System.IO.MemoryStream(new byte[] { 1, 2, 3 }))
+        using (var reader = new System.IO.BinaryReader(truncated))
+            global.ReceiveExtraAI(npc, null!, reader);
+        if (global.CrimsonKnotStacks != 3)
+            throw new InvalidOperationException(
+                "Truncated ReceiveExtraAI mutated CrimsonKnotStacks."
+            );
+
+        Projectile[] savedProjectiles = Main.projectile;
+        try
+        {
+            Main.projectile = new Projectile[Main.maxProjectiles];
+            for (int i = 0; i < Main.projectile.Length; i++)
+                Main.projectile[i] = new Projectile { active = false };
+            if (CollectMarionetteShareCounts(0, 0) != null)
+                throw new InvalidOperationException(
+                    "CollectMarionetteShareCounts should return null when no clones are active."
+                );
+        }
+        finally
+        {
+            Main.projectile = savedProjectiles;
+        }
     }
 
     private static void VerifyCrucibleOwnersAndPerFrameReset(CrimsonKnotGlobalNpc global)

@@ -295,6 +295,51 @@ public partial class NaughtDash : WeepProjectile
         }
     }
 
+    internal static void PresentDashImpactClient(Vector2 pos)
+    {
+        if (Main.dedServ)
+            return;
+
+        for (int s = 0; s < 10; s++)
+        {
+            float ang =
+                MathHelper.PiOver4
+                + (s % 2 == 0 ? 0f : MathHelper.PiOver2)
+                + (s % 4 < 2 ? 0f : MathHelper.Pi);
+            Vector2 sVel =
+                ang.ToRotationVector2() * Main.rand.NextFloat(3.5f, 7.5f)
+                + Main.rand.NextVector2Circular(1.2f, 1.2f);
+            Color sCol = s < 4 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
+            WeepParticles.Spawn<VoidSparkPrt>(pos, sVel, sCol, 1.0f);
+        }
+    }
+
+    internal static void PresentFleetingStepBurstClient(Vector2 pos)
+    {
+        if (Main.dedServ)
+            return;
+
+        for (int p = 0; p < 12; p++)
+        {
+            Vector2 pVel = Main.rand.NextVector2Circular(4.5f, 4.5f);
+            Color pCol = Main.rand.NextBool()
+                ? new Color(238, 26, 56, 230)
+                : new Color(185, 45, 255, 220);
+            WeepParticles.Spawn<CrimsonPetalPrt>(
+                pos + Main.rand.NextVector2Circular(16f, 16f),
+                pVel,
+                pCol,
+                0.8f
+            );
+        }
+        for (int s = 0; s < 8; s++)
+        {
+            Vector2 sVel = Main.rand.NextVector2Circular(5.5f, 5.5f);
+            Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+            WeepParticles.Spawn<VoidSparkPrt>(pos, sVel, sCol, 0.9f);
+        }
+    }
+
     private static bool HasActiveMirageWeftThread(int ownerWhoAmI)
     {
         int threadType = ModContent.ProjectileType<MirageWeftThread>();

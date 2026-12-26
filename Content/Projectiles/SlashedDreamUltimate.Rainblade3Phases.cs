@@ -16,9 +16,9 @@ public partial class SlashedDreamUltimate
         float c = swingTimer / (float)Math.Max(1, coilEndTick);
         float easeC = Ult3DProjection.EaseOutCubic(c);
         PlayerPos3D = UltCoord3D.Lerp(stageStartPos3D, coilHighPos, easeC);
-        VisualDrawDirection = 1;
-        PlayerLeanShear = MathHelper.Lerp(stageStartLean, -0.24f, easeC);
-        PlayerBodyTilt = MathHelper.Lerp(-0.10f, 0.14f, easeC);
+        VisualDrawDirection = LockedFacingDir;
+        PlayerLeanShear = MathHelper.Lerp(stageStartLean, -0.24f * LockedFacingDir, easeC);
+        PlayerBodyTilt = MathHelper.Lerp(-0.10f, 0.14f, easeC) * LockedFacingDir;
         PlayerWidthScale = 1f;
         PlayerSquashY = MathHelper.Lerp(0.96f, 0.88f, easeC);
         PlayerStretchAmount = 0f;
@@ -85,9 +85,9 @@ public partial class SlashedDreamUltimate
         float u = (swingTimer - coilEndTick) / (float)Math.Max(1, blurEndTick - coilEndTick);
         float dashEase = Ult3DProjection.EaseOutCubic(u);
         PlayerPos3D = UltCoord3D.Lerp(coilHighPos, crashLowPos, dashEase);
-        VisualDrawDirection = 1;
-        PlayerLeanShear = MathHelper.Lerp(-0.20f, 0.50f, dashEase);
-        PlayerBodyTilt = 0.24f * MathF.Sin(dashEase * MathHelper.PiOver2);
+        VisualDrawDirection = LockedFacingDir;
+        PlayerLeanShear = MathHelper.Lerp(-0.20f, 0.50f, dashEase) * LockedFacingDir;
+        PlayerBodyTilt = 0.24f * MathF.Sin(dashEase * MathHelper.PiOver2) * LockedFacingDir;
         PlayerWidthScale = 1.12f;
         PlayerSquashY = MathHelper.Lerp(0.92f, 0.82f, dashEase);
         ApplyDashStretch(
@@ -120,12 +120,13 @@ public partial class SlashedDreamUltimate
     private void EvaluateRainblade3Zanshin(UltCoord3D crashLowPos, UltCoord3D zanshinLowPos)
     {
         // Sub-phase 3: Hardest Rainblade hitstop & lower/wider crouched Zanshin in Bottom-Right foreground
+        SpawnRainblade3Ribbon(crashLowPos);
         float z = (swingTimer - blurEndTick) / (float)Math.Max(1, swingDuration - blurEndTick);
         float settle = Ult3DProjection.EaseOutCubic(z);
         PlayerPos3D = UltCoord3D.Lerp(crashLowPos, zanshinLowPos, settle);
-        VisualDrawDirection = 1;
-        PlayerLeanShear = MathHelper.Lerp(0.50f, 0.36f, settle);
-        PlayerBodyTilt = MathHelper.Lerp(0.20f, 0.08f, settle);
+        VisualDrawDirection = LockedFacingDir;
+        PlayerLeanShear = MathHelper.Lerp(0.50f, 0.36f, settle) * LockedFacingDir;
+        PlayerBodyTilt = MathHelper.Lerp(0.20f, 0.08f, settle) * LockedFacingDir;
         PlayerWidthScale = 1.06f;
         PlayerSquashY = MathHelper.Lerp(0.80f, 0.78f, settle);
         PlayerStretchAmount = 0f;

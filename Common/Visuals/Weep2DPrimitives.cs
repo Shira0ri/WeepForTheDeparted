@@ -92,24 +92,8 @@ internal static class Weep2DPrimitives
         if (pixel is not { IsDisposed: false })
             return;
 
-        float angleStep = MathHelper.TwoPi / segments;
-        Vector2 origin = new(0f, 0.5f);
-
-        for (int i = 0; i < segments; i++)
-        {
-            float a = i * angleStep;
-            sb.Draw(
-                pixel,
-                center,
-                new Rectangle(0, 0, 1, 1),
-                color,
-                a,
-                origin,
-                new Vector2(radius, 3f),
-                SpriteEffects.None,
-                0f
-            );
-        }
+        int strips = Math.Clamp((int)MathF.Ceiling(radius), Math.Min(segments, 256), 256);
+        DrawStripDiscCore(sb, pixel, center, radius, strips, color, false);
     }
 
     public static void DrawStripDisc(
@@ -121,6 +105,19 @@ internal static class Weep2DPrimitives
         bool alphaFade
     )
     {
+        DrawStripDiscCore(sb, pixel, center, radius, strips, Color.White, alphaFade);
+    }
+
+    private static void DrawStripDiscCore(
+        SpriteBatch sb,
+        Texture2D pixel,
+        Vector2 center,
+        float radius,
+        int strips,
+        Color color,
+        bool alphaFade
+    )
+    {
         if (strips <= 0 || radius <= 0f || pixel.IsDisposed)
             return;
         float height = 2f * radius / strips;
@@ -128,7 +125,7 @@ internal static class Weep2DPrimitives
         {
             float normalizedY = 2f * (i + 0.5f) / strips - 1f;
             float halfWidth = radius * MathF.Sqrt(Math.Max(0f, 1f - normalizedY * normalizedY));
-            Color tint = alphaFade ? Color.White * (1f - Math.Abs(normalizedY)) : Color.White;
+            Color tint = alphaFade ? color * (1f - Math.Abs(normalizedY)) : color;
             sb.Draw(
                 pixel,
                 new Rectangle(

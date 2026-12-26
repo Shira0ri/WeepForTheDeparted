@@ -147,7 +147,7 @@ public partial class NaughtClone
                 if (Age == 1 || Age % 12 == 0)
                 {
                     RefreshMarionetteTethers();
-                    Projectile.netUpdate = Main.netMode == NetmodeID.Server;
+                    Projectile.netUpdate |= Main.netMode == NetmodeID.Server;
                 }
                 else
                 {

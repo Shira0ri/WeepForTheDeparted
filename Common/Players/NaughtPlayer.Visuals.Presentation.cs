@@ -357,6 +357,7 @@ public partial class NaughtPlayer
         if (
             VoidPhasingTimer <= 0
             || drawInfo.headOnlyRender
+            || drawInfo.drawPlayer.whoAmI != Player.whoAmI
             || NihilityAfterimageRenderer.IsGhostPassActive(drawInfo.drawPlayer)
         )
             return;

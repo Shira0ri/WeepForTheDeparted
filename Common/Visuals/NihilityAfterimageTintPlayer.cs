@@ -6,6 +6,7 @@ using Terraria.ModLoader;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
+[Autoload(Side = ModSide.Client)]
 public sealed class NihilityAfterimageTintPlayer : ModPlayer
 {
     public override void TransformDrawData(ref PlayerDrawSet drawInfo) =>

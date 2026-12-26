@@ -29,7 +29,10 @@ public partial class NihilityDismember : ModSystem
     private const int MaxTargetPx = 1600;
 
     internal static readonly List<SeveredActor> Actors = new();
-    internal static readonly Dictionary<(int Slot, uint CastId), RenderTarget2D> Targets = new();
+    internal static readonly Dictionary<
+        (int Slot, int CasterSlot, uint CastId),
+        RenderTarget2D
+    > Targets = new();
 
     private static readonly List<NPC> groupBuffer = new();
     private static uint lastAudioTick;
@@ -105,7 +108,7 @@ public partial class NihilityDismember : ModSystem
             || !npc.noGravity
             || npc.velocity != Vector2.Zero;
 
-        SeveredActor? actor = FindActor(npc.whoAmI, cast);
+        SeveredActor? actor = FindActor(npc.whoAmI, caster, cast);
         if (actor == null || actor.TypeId != npc.type || actor.GenerationId != generation)
         {
             if (actor != null)
@@ -148,9 +151,12 @@ public partial class NihilityDismember : ModSystem
 
         int clampedHold = Math.Clamp(holdTicks, 0, durationTicks);
         float safeScale = float.IsFinite(scale) && scale > 0f ? scale : DefaultMiniCutScale;
+        uint generation = npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knot)
+            ? knot.SpawnGeneration
+            : 0u;
 
-        SeveredActor? actor = FindActor(npc.whoAmI, cast: 0);
-        if (actor == null || actor.TypeId != npc.type)
+        SeveredActor? actor = FindActor(npc.whoAmI, caster: -1, cast: 0);
+        if (actor == null || actor.TypeId != npc.type || actor.GenerationId != generation)
         {
             if (actor != null)
                 DiscardActor(actor);
@@ -160,7 +166,7 @@ public partial class NihilityDismember : ModSystem
                 durationTicks,
                 cast: 0,
                 caster: -1,
-                generation: 0,
+                generation: generation,
                 age: 0,
                 trackLive: true
             );
@@ -188,7 +194,7 @@ public partial class NihilityDismember : ModSystem
 
     internal static void BackdateLatestMiniCut(int slot, uint generation, int age)
     {
-        SeveredActor? actor = FindActor(slot, cast: 0);
+        SeveredActor? actor = FindActor(slot, caster: -1, cast: 0);
         if (actor == null)
             return;
 
@@ -250,12 +256,13 @@ public partial class NihilityDismember : ModSystem
         return true;
     }
 
-    private static SeveredActor? FindActor(int slot, uint cast)
+    private static SeveredActor? FindActor(int slot, int caster, uint cast)
     {
         for (int i = 0; i < Actors.Count; i++)
         {
-            if (Actors[i].Slot == slot && Actors[i].CastId == cast)
-                return Actors[i];
+            SeveredActor actor = Actors[i];
+            if (actor.Slot == slot && actor.CasterSlot == caster && actor.CastId == cast)
+                return actor;
         }
         return null;
     }
@@ -307,6 +314,15 @@ public partial class NihilityDismember : ModSystem
         return actor;
     }
 
+    internal static void RemoveCast(int casterSlot, uint cast)
+    {
+        for (int i = Actors.Count - 1; i >= 0; i--)
+        {
+            if (Actors[i].CasterSlot == casterSlot && Actors[i].CastId == cast)
+                DiscardActorAt(i);
+        }
+    }
+
     internal static void RemoveCast(uint cast)
     {
         for (int i = Actors.Count - 1; i >= 0; i--)
@@ -355,7 +371,8 @@ public partial class NihilityDismember : ModSystem
     )
     {
         if (
-            npc == null
+            Main.dedServ
+            || npc == null
             || !npc.active
             || !float.IsFinite(cutPointWorld.X)
             || !float.IsFinite(cutPointWorld.Y)
@@ -364,36 +381,42 @@ public partial class NihilityDismember : ModSystem
         )
             return false;
 
-        CollectGroup(npc, groupBuffer);
-        if (groupBuffer.Count <= 1)
-            return Trigger(
-                npc,
-                cutPointWorld,
-                cutAngle,
-                duration,
-                holdFrames,
-                cast,
-                caster,
-                seamIntensity: seamIntensity
-            );
-
-        bool triggered = false;
-        for (int i = 0; i < groupBuffer.Count; i++)
+        try
         {
-            NPC part = groupBuffer[i];
-            triggered |= Trigger(
-                part,
-                part.Center,
-                cutAngle,
-                duration,
-                holdFrames,
-                cast,
-                caster,
-                seamIntensity: seamIntensity
-            );
+            CollectGroup(npc, groupBuffer);
+            if (groupBuffer.Count <= 1)
+                return Trigger(
+                    npc,
+                    cutPointWorld,
+                    cutAngle,
+                    duration,
+                    holdFrames,
+                    cast,
+                    caster,
+                    seamIntensity: seamIntensity
+                );
+
+            bool triggered = false;
+            for (int i = 0; i < groupBuffer.Count; i++)
+            {
+                NPC part = groupBuffer[i];
+                triggered |= Trigger(
+                    part,
+                    part.Center,
+                    cutAngle,
+                    duration,
+                    holdFrames,
+                    cast,
+                    caster,
+                    seamIntensity: seamIntensity
+                );
+            }
+            return triggered;
         }
-        groupBuffer.Clear();
-        return triggered;
+        finally
+        {
+            groupBuffer.Clear();
+        }
     }
 
     private static void EmitSeverBurst(SeveredActor actor, SeverPlane plane)
@@ -440,7 +463,7 @@ public partial class NihilityDismember : ModSystem
 
             if ((uint)actor.Slot >= Main.maxNPCs)
             {
-                Actors.RemoveAt(i);
+                DiscardActorAt(i);
                 continue;
             }
 
@@ -470,15 +493,18 @@ public partial class NihilityDismember : ModSystem
         }
     }
 
+    internal static bool IsGenerationMatch(uint actorGeneration, uint npcGeneration) =>
+        actorGeneration == 0 || actorGeneration == npcGeneration;
+
     private static bool IsActorValid(SeveredActor actor, NPC npc)
     {
         if (!npc.active || npc.type != actor.TypeId)
             return false;
 
-        if (actor.GenerationId == 0)
-            return true;
-
-        return npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration == actor.GenerationId;
+        return IsGenerationMatch(
+            actor.GenerationId,
+            npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knot) ? knot.SpawnGeneration : 0u
+        );
     }
 
     private static void PruneExpiredPlanes(SeveredActor actor)

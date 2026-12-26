@@ -63,7 +63,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         ulong now = applicationTick ?? CrimsonKnotSystem.DebuffTick;
         int previousOwner = GetCurrentOwner(targetData, debuffType);
         NPC anchor = ResolveKnotAnchor(target) ?? target;
-        bool hasAnchor = anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData);
+        if (!anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData))
+            return false;
         var fact = new DebuffApplicationFact(
             true,
             inflictor.whoAmI,
@@ -78,9 +79,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             NaughtPlayer.SelfDebuffCooldownTicks,
             Main.netMode == NetmodeID.Server
         );
-        DebuffRecipientFact[] candidates = hasAnchor
-            ? GetRecipients(data, target, anchor, debuffType, now)
-            : Array.Empty<DebuffRecipientFact>();
+        DebuffRecipientFact[] candidates = GetRecipients(data, target, anchor, debuffType, now);
         DebuffRewardDecision decision = DebuffRewardPolicy.Decide(fact, candidates);
         if (before == 0 || (decision.Accepted && decision.NewOwner == inflictor.whoAmI))
             targetData.debuffOwners[debuffType] = (data, data.DebuffSession);

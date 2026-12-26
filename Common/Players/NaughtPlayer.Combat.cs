@@ -8,16 +8,12 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer : ModPlayer
 {
-    /// <summary>
-    /// Returns true if the player currently carries Naught in hand, on the cursor, or in their inventory.
-    /// Used by passive combat triggers (e.g. Red Oni boss spawn opener) that should fire even while holding a boss summon item.
-    /// </summary>
-    public bool HasNaughtInInventory()
+    private Item? FindNaughtItem()
     {
         int naughtType = ModContent.ItemType<Naught>();
 
         if (Player.HeldItem != null && !Player.HeldItem.IsAir && Player.HeldItem.type == naughtType)
-            return true;
+            return Player.HeldItem;
 
         if (
             !Main.dedServ
@@ -26,7 +22,7 @@ public partial class NaughtPlayer : ModPlayer
             && !Main.mouseItem.IsAir
             && Main.mouseItem.type == naughtType
         )
-            return true;
+            return Main.mouseItem;
 
         if (Player.inventory != null)
         {
@@ -34,12 +30,18 @@ public partial class NaughtPlayer : ModPlayer
             {
                 Item inv = Player.inventory[i];
                 if (inv != null && !inv.IsAir && inv.type == naughtType)
-                    return true;
+                    return inv;
             }
         }
 
-        return false;
+        return null;
     }
+
+    /// <summary>
+    /// Returns true if the player currently carries Naught in hand, on the cursor, or in their inventory.
+    /// Used by passive combat triggers (e.g. Red Oni boss spawn opener) that should fire even while holding a boss summon item.
+    /// </summary>
+    public bool HasNaughtInInventory() => FindNaughtItem() != null;
 
     private void RememberNaught(Item item)
     {
@@ -58,36 +60,11 @@ public partial class NaughtPlayer : ModPlayer
     public Item ResolveNaughtItem()
     {
         int naughtType = ModContent.ItemType<Naught>();
-
-        if (Player.HeldItem != null && !Player.HeldItem.IsAir && Player.HeldItem.type == naughtType)
+        Item? found = FindNaughtItem();
+        if (found != null)
         {
-            RememberNaught(Player.HeldItem);
-            return Player.HeldItem;
-        }
-
-        if (
-            !Main.dedServ
-            && Player.whoAmI == Main.myPlayer
-            && Main.mouseItem != null
-            && !Main.mouseItem.IsAir
-            && Main.mouseItem.type == naughtType
-        )
-        {
-            RememberNaught(Main.mouseItem);
-            return Main.mouseItem;
-        }
-
-        if (Player.inventory != null)
-        {
-            for (int i = 0; i < Player.inventory.Length; i++)
-            {
-                Item inv = Player.inventory[i];
-                if (inv != null && !inv.IsAir && inv.type == naughtType)
-                {
-                    RememberNaught(inv);
-                    return inv;
-                }
-            }
+            RememberNaught(found);
+            return found;
         }
 
         if (
@@ -278,7 +255,7 @@ public partial class NaughtPlayer : ModPlayer
         ArgumentNullException.ThrowIfNull(target);
         MarkE2CombatActivity(target, damageDone);
 
-        if (item.type == ModContent.ItemType<Naught>())
+        if (!suppressNaughtItemOnHit && item.type == ModContent.ItemType<Naught>())
         {
             TryApplyTideHitDebuffs(target);
             TryApplyDomainShred(target, damageDone);

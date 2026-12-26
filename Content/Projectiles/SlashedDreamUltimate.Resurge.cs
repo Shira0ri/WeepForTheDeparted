@@ -23,10 +23,10 @@ public partial class SlashedDreamUltimate
         if (Owner == null)
             return;
 
-        var uniqueKnotRoots = new HashSet<int>();
-        var cutRoots = new HashSet<int>();
+        uniqueKnotRootsScratch.Clear();
+        cutRootsScratch.Clear();
         if (Main.netMode == NetmodeID.SinglePlayer)
-            Cue(10);
+            Cue(WeepCueId.UltResurge);
 
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
         if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
@@ -35,8 +35,7 @@ public partial class SlashedDreamUltimate
             naughtPlayer.PunchUltCameraZoom(-0.56f, -0.014f);
         }
 
-        NihilityDomainSystem.NegativeFlash = 1.0f;
-        NihilityDomainSystem.AnomalyPulse = 1.0f;
+        ApplyDomainFlashPulse(1.0f, 1.0f);
         hitstopFrames = ScaleUltTicks(5, minTicks: 0);
 
         NPC? primaryTarget = FindPrimaryTarget();
@@ -53,7 +52,7 @@ public partial class SlashedDreamUltimate
                 + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
         Vector2 cleaveCenter = primaryTarget != null ? primaryTarget.Center : lockedCenter;
         BeginSinglePlayerFracture(cleaveCenter, primaryTarget);
-        SendImpact(10, 0, cleaveCenter, primaryTarget);
+        SendImpact(WeepCueId.UltResurge, 0, cleaveCenter, primaryTarget);
 
         EmitResurgeSeam(lockedCenter, MathHelper.ToRadians(-11.5f));
 
@@ -67,10 +66,12 @@ public partial class SlashedDreamUltimate
             naughtPlayer,
             profile,
             baseDamage,
-            uniqueKnotRoots,
-            cutRoots,
+            uniqueKnotRootsScratch,
+            cutRootsScratch,
             resurgeAngle
         );
+        uniqueKnotRootsScratch.Clear();
+        cutRootsScratch.Clear();
 
         if (naughtPlayer != null)
         {
@@ -177,7 +178,6 @@ public partial class SlashedDreamUltimate
                 NpcWhoAmI = target.whoAmI,
                 Generation = target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration,
                 Damage = resurgeDamage,
-                DetonatedKnots = remainingKnots,
             }
         );
 

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -8,6 +10,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals.Dismember;
 using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -16,6 +19,17 @@ namespace WeepForTheDeparted.Common.Visuals;
 public sealed class WeepEntityChainSystem : ModSystem
 {
     private const string PlayerKey = "Weep.Entity.Player";
+
+    [StructLayout(LayoutKind.Auto)]
+    private readonly record struct NpcCaptureSnapshot(
+        int TypeId,
+        Vector2 Center,
+        float Rotation,
+        float Scale,
+        Rectangle Frame,
+        SpriteEffects Effects
+    );
+
     private static readonly List<int> Npcs = new();
     private static bool capturing;
     private static bool playerQueued;
@@ -62,14 +76,50 @@ public sealed class WeepEntityChainSystem : ModSystem
             )
         )
             playerQueued = QueuePlayer(player, shader);
-        Rectangle screen = new(
-            (int)Main.screenPosition.X,
-            (int)Main.screenPosition.Y,
+        Rectangle screen = ComputeWorldBounds(
+            Main.screenPosition,
             Main.screenWidth,
-            Main.screenHeight
+            Main.screenHeight,
+            Main.GameViewMatrix.TransformationMatrix
         );
         foreach (NPC npc in Main.npc)
             QueueNpc(npc, screen, shader);
+    }
+
+    internal static Rectangle ComputeWorldBounds(
+        Vector2 screenPosition,
+        int screenWidth,
+        int screenHeight,
+        Matrix transform
+    )
+    {
+        if (screenWidth <= 0 || screenHeight <= 0)
+            return Rectangle.Empty;
+
+        if (MathF.Abs(transform.Determinant()) <= 1e-6f)
+            return new Rectangle(
+                (int)screenPosition.X,
+                (int)screenPosition.Y,
+                screenWidth,
+                screenHeight
+            );
+
+        var inverse = Matrix.Invert(transform);
+        Vector2 c0 = Vector2.Transform(Vector2.Zero, inverse) + screenPosition;
+        Vector2 c1 = Vector2.Transform(new Vector2(screenWidth, 0f), inverse) + screenPosition;
+        Vector2 c2 = Vector2.Transform(new Vector2(0f, screenHeight), inverse) + screenPosition;
+        Vector2 c3 =
+            Vector2.Transform(new Vector2(screenWidth, screenHeight), inverse) + screenPosition;
+        float minX = MathF.Min(MathF.Min(c0.X, c1.X), MathF.Min(c2.X, c3.X));
+        float maxX = MathF.Max(MathF.Max(c0.X, c1.X), MathF.Max(c2.X, c3.X));
+        float minY = MathF.Min(MathF.Min(c0.Y, c1.Y), MathF.Min(c2.Y, c3.Y));
+        float maxY = MathF.Max(MathF.Max(c0.Y, c1.Y), MathF.Max(c2.Y, c3.Y));
+        return new Rectangle(
+            (int)MathF.Floor(minX),
+            (int)MathF.Floor(minY),
+            Math.Max(1, (int)MathF.Ceiling(maxX - minX)),
+            Math.Max(1, (int)MathF.Ceiling(maxY - minY))
+        );
     }
 
     private static bool QueuePlayer(Player player, Effect shader) =>
@@ -126,11 +176,19 @@ public sealed class WeepEntityChainSystem : ModSystem
         float strength = highKnot
             ? System.Math.Max(fade, WeepEntityChainTuning.KnotStrength)
             : fade;
+        var snapshot = new NpcCaptureSnapshot(
+            npc.type,
+            npc.Center,
+            npc.rotation,
+            npc.scale,
+            npc.frame,
+            npc.spriteDirection == 1 ? SpriteEffects.FlipHorizontally : SpriteEffects.None
+        );
         if (
             ChrysosEntityShaderChainSystem.QueueEntity(
                 new(
                     NpcKey(npc.whoAmI),
-                    batch => CaptureNpc(batch, npc),
+                    batch => CaptureNpc(batch, snapshot),
                     new[] { shader },
                     (effect, _) => Configure(effect, "WitheredKnotTech", strength)
                 )
@@ -139,28 +197,29 @@ public sealed class WeepEntityChainSystem : ModSystem
             Npcs.Add(npc.whoAmI);
     }
 
-    private static void CaptureNpc(SpriteBatch batch, NPC npc)
+    private static void CaptureNpc(SpriteBatch batch, NpcCaptureSnapshot snapshot)
     {
-        if (npc.type <= NPCID.None || npc.type >= TextureAssets.Npc.Length)
+        if (snapshot.TypeId <= NPCID.None || snapshot.TypeId >= TextureAssets.Npc.Length)
             return;
-        var asset = TextureAssets.Npc[npc.type];
+        var asset = TextureAssets.Npc[snapshot.TypeId];
         if (asset is null)
             return;
         if (!asset.IsLoaded)
-            Main.instance?.LoadNPC(npc.type);
+            Main.instance?.LoadNPC(snapshot.TypeId);
         Texture2D? texture = asset.Value;
         if (texture is null || texture.IsDisposed)
             return;
-        Rectangle frame = npc.frame.Width > 0 && npc.frame.Height > 0 ? npc.frame : texture.Bounds;
+        Rectangle frame =
+            snapshot.Frame.Width > 0 && snapshot.Frame.Height > 0 ? snapshot.Frame : texture.Bounds;
         batch.Draw(
             texture,
-            npc.Center - Main.screenPosition,
+            snapshot.Center - Main.screenPosition,
             frame,
             Color.White,
-            npc.rotation,
+            snapshot.Rotation,
             frame.Size() * 0.5f,
-            npc.scale,
-            npc.spriteDirection == 1 ? SpriteEffects.FlipHorizontally : SpriteEffects.None,
+            snapshot.Scale,
+            snapshot.Effects,
             0f
         );
     }
@@ -179,6 +238,12 @@ public sealed class WeepEntityChainSystem : ModSystem
         effect.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
         effect.Parameters["uStrength"]?.SetValue(strength);
     }
+
+    internal static bool ShouldSkipChainDraw(
+        bool dismembered,
+        bool active,
+        bool behindTilesMatches
+    ) => dismembered || !active || !behindTilesMatches;
 
     private static string NpcKey(int index) => $"Weep.Entity.Npc.{index}";
 
@@ -203,8 +268,11 @@ public sealed class WeepEntityChainSystem : ModSystem
                     continue;
                 NPC npc = Main.npc[index];
                 if (
-                    !npc.active
-                    || npc.behindTiles != behindTiles
+                    ShouldSkipChainDraw(
+                        NihilityDismemberNpc.CanTakeOverDraw(npc),
+                        npc.active,
+                        npc.behindTiles == behindTiles
+                    )
                     || !ChrysosEntityShaderChainSystem.TryGetResult(
                         NpcKey(index),
                         out RenderTarget2D? target

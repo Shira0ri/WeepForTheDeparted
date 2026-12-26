@@ -31,7 +31,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         public float GatherFromDepth;
         public bool HasGatherFrom;
         public bool SoundPlayed;
-        public bool ExWaveSpawned;
+        public bool DomainSureHitTriggered;
         public bool FinisherReleased;
         public bool SureHitSweepFinished;
         public bool SureHitJuiceTriggered;
@@ -175,7 +175,7 @@ public partial class NaughtHeldSwing : WeepProjectile
             beatElapsed = elapsed;
             ActiveSlash slash = BuildActiveSlash(beat, aim, facing, reachPx, ComboAge - elapsed);
             slash.SoundPlayed = elapsed >= slash.Def.GatherFrames;
-            slash.ExWaveSpawned = elapsed >= slash.Def.SweepFrames;
+            slash.DomainSureHitTriggered = elapsed >= slash.Def.SweepFrames;
             slash.FinisherReleased = elapsed >= slash.Def.GatherFrames;
             slash.SureHitSweepFinished = elapsed >= slash.Def.SweepFrames;
             slash.SureHitJuiceTriggered = elapsed >= slash.Def.SweepFrames;

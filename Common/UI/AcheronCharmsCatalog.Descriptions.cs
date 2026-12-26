@@ -135,9 +135,9 @@ internal static partial class AcheronCharmsCatalog
         Desc(
             "ShadowCrucible",
             18,
-            FormatFloat(p.CrucibleDotAmps[0], "0.##"),
-            FormatFloat(p.CrucibleDotAmps[1], "0.##"),
-            FormatFloat(p.CrucibleDotAmps[2], "0.##"),
+            FormatFloat(AcheronLedgerBuilder.SafeArrayAt(p.CrucibleDotAmps, 0, 0f), "0.##"),
+            FormatFloat(AcheronLedgerBuilder.SafeArrayAt(p.CrucibleDotAmps, 1, 0f), "0.##"),
+            FormatFloat(AcheronLedgerBuilder.SafeArrayAt(p.CrucibleDotAmps, 2, 0f), "0.##"),
             1,
             3,
             ToPercent(p.CruciblePopRatio),

@@ -174,7 +174,7 @@ ArcEval EvalArc(PSInput input)
 
     // Sweep reveal & leading crest glow
     float sweepPos = uSweep * 1.09 - 0.04;
-    e.reveal = smoothstep(sweepPos + 0.014, sweepPos - 0.055, uRaw);
+    e.reveal = 1.0 - smoothstep(sweepPos - 0.055, sweepPos + 0.014, uRaw);
     e.crest  = exp(-(((uRaw - sweepPos) / 0.05) * ((uRaw - sweepPos) / 0.05))) * uFrontGlow;
 
     // Dissolution: trailing edge first, outer razor last; start tip evaporates first
@@ -188,9 +188,9 @@ ArcEval EvalArc(PSInput input)
 
     // Razor vs trailing silhouette masks
     float tearMix = lerp(e.streak, inkRaw, uBrushInk * 0.68);
-    float aRazor  = smoothstep(1.06, 0.96, v);
+    float aRazor  = 1.0 - smoothstep(0.96, 1.06, v);
     float aTail   = smoothstep(-0.10, 0.18, v + jag * (0.80 + uErode * 1.95) + (0.5 - tearMix) * 0.41);
-    e.endCap = smoothstep(0.0, 0.05, u) * smoothstep(1.0, 0.952, u);
+    e.endCap = smoothstep(0.0, 0.05, u) * (1.0 - smoothstep(0.952, 1.0, u));
 
     float alpha = aRazor * aTail * e.endCap * e.reveal * e.survive;
 
@@ -198,7 +198,7 @@ ArcEval EvalArc(PSInput input)
     float dryN    = tex2D(noiseSamp, float2(u * 1.85 + uSeed * 7.3, vc * 6.9 + uSeed * 2.1)).r * 0.72
                   + tex2D(noiseSamp, float2(u * 5.9 + uSeed, vc * 2.9 + 0.59)).r * 0.28;
     float dryZone = smoothstep(0.35, 0.68, u) * smoothstep(0.22, 0.48, e.h);
-    alpha *= 1.0 - smoothstep(0.58, 0.46, dryN) * dryZone * uDryBrush * 0.80;
+    alpha *= 1.0 - (1.0 - smoothstep(0.46, 0.58, dryN)) * dryZone * uDryBrush * 0.80;
 
     // Bristle groove splits during tail evaporation
     alpha *= 1.0 - laneSlot * tailZone * uSplitTail * saturate(uTailErode * 2.2) * 0.78;

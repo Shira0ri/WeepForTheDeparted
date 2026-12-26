@@ -47,15 +47,16 @@ public partial class NaughtHeldSwing
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         int beatDamage = WeepNet.Authority ? ResolveBeatDamage(naughtPlayer, slash) : 0;
         var targets = ProcessSureHitTargets(owner, slash, inDomain, beatDamage, aimDir);
-        TriggerSureHitCompletion(slash, isLocalOwner, inDomain, targets, aimDir);
+        TriggerSureHitCompletion(
+            slash,
+            isLocalOwner,
+            targets.HasRailExecution,
+            targets.RailHitPos,
+            aimDir
+        );
     }
 
-    private (
-        int HitCount,
-        bool HasRailExecution,
-        Vector2 RailHitPos,
-        Vector2 PrimaryHitPos
-    ) ProcessSureHitTargets(
+    private (bool HasRailExecution, Vector2 RailHitPos) ProcessSureHitTargets(
         Player owner,
         ActiveSlash slash,
         bool inDomain,
@@ -64,10 +65,6 @@ public partial class NaughtHeldSwing
     )
     {
         int hitCount = 0;
-        bool hasPrimary = false;
-        bool primaryIsBoss = false;
-        float primaryDistSq = float.MaxValue;
-        Vector2 primaryHitPos = owner.Center;
         bool hasRailExecution = false;
         Vector2 railHitPos = owner.Center;
 
@@ -80,7 +77,7 @@ public partial class NaughtHeldSwing
                     slash,
                     inDomain,
                     aimDir,
-                    out float distSq,
+                    out _,
                     out bool isRailExecution
                 )
             )
@@ -95,40 +92,24 @@ public partial class NaughtHeldSwing
                 railHitPos = npc.Center;
             }
 
-            bool isBetterPrimary =
-                !hasPrimary
-                || (npc.boss && !primaryIsBoss)
-                || (npc.boss == primaryIsBoss && distSq < primaryDistSq);
-            if (isBetterPrimary)
-            {
-                hasPrimary = true;
-                primaryIsBoss = npc.boss;
-                primaryDistSq = distSq;
-                primaryHitPos = npc.Center;
-            }
-
             hitCount++;
         }
 
-        return (hitCount, hasRailExecution, railHitPos, primaryHitPos);
+        return (hasRailExecution, railHitPos);
     }
 
     private static void TriggerSureHitCompletion(
         ActiveSlash slash,
         bool isLocalOwner,
-        bool inDomain,
-        (int HitCount, bool HasRailExecution, Vector2 RailHitPos, Vector2 PrimaryHitPos) targets,
+        bool hasRailExecution,
+        Vector2 railHitPos,
         Vector2 aimDir
     )
     {
-        if (targets.HasRailExecution && isLocalOwner && !slash.RailExecutionJuiceTriggered)
+        if (hasRailExecution && isLocalOwner && !slash.RailExecutionJuiceTriggered)
         {
             slash.RailExecutionJuiceTriggered = true;
-            TriggerRailExecutionJuice(targets.RailHitPos, aimDir);
-        }
-        else if (targets.HitCount > 0 && isLocalOwner && !inDomain)
-        {
-            TriggerSureHitJuice(targets.PrimaryHitPos, aimDir);
+            TriggerRailExecutionJuice(railHitPos, aimDir);
         }
     }
 
@@ -356,16 +337,4 @@ public partial class NaughtHeldSwing
             allowZoom: false,
             hitStopOverride: 4
         );
-
-    private static void TriggerSureHitJuice(Vector2 primaryHitPos, Vector2 aimDir)
-    {
-        ChrysosJuice.Trigger(
-            ChrysosJuiceTier.Medium,
-            primaryHitPos,
-            aimDir,
-            traumaCap: 0.45f,
-            allowZoom: false,
-            hitStopOverride: 3
-        );
-    }
 }

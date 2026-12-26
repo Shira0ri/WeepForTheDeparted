@@ -66,8 +66,22 @@ public partial class NaughtDash : WeepProjectile
         byte elapsed = reader.ReadByte(),
             flags = reader.ReadByte(),
             chargeIdx = reader.ReadByte();
-        if (!accepted || elapsed > DashDuration || flags > 3 || chargeIdx > 10)
+        if (!accepted || !ApplyReceivedState(start, end, elapsed, flags, chargeIdx))
             return;
+        if (Owner is { } owner && owner.whoAmI == Main.myPlayer)
+            owner.GetModPlayer<NaughtPlayer>().ConfirmDashController();
+    }
+
+    internal bool ApplyReceivedState(
+        Vector2 start,
+        Vector2 end,
+        byte elapsed,
+        byte flags,
+        byte chargeIdx
+    )
+    {
+        if (elapsed > DashDuration || flags > 3 || chargeIdx > 10)
+            return false;
 
         startPos = start;
         targetPos = end;
@@ -75,9 +89,9 @@ public partial class NaughtDash : WeepProjectile
         fleetingStepTriggeredThisDash = (flags & 1) != 0;
         domainRed = (flags & 2) != 0;
         dashChargeIndex = chargeIdx;
+        Projectile.timeLeft = Math.Max(1, DashDuration - elapsed);
         initialized = true;
-        if (Owner is { } owner && owner.whoAmI == Main.myPlayer)
-            owner.GetModPlayer<NaughtPlayer>().ConfirmDashController();
+        return true;
     }
 
     public override bool ShouldUpdatePosition() => false;

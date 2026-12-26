@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -52,8 +53,9 @@ public partial class SlashedDreamUltimate
         int preDashStart = Math.Max(1, prePhaseEndTick / 4);
         int preDashEnd = Math.Max(preDashStart + 1, (int)MathF.Round(prePhaseEndTick * 0.62f));
 
-        if (swingTimer == 1)
+        if (!preRippleSpawned)
         {
+            preRippleSpawned = true;
             if (Main.netMode == NetmodeID.SinglePlayer)
                 SoundEngine.PlaySound(
                     WeepSound.KatanaA with
@@ -64,7 +66,7 @@ public partial class SlashedDreamUltimate
                     Owner.Center
                 );
             else if (Main.netMode == NetmodeID.Server)
-                Cue(29, 0);
+                Cue(WeepCueId.UltKatanaVariant, 0);
             SpawnWaterRipple(
                 new UltCoord3D(stageStartPos3D.F, WaterPlaneU, stageStartPos3D.Z),
                 95f,

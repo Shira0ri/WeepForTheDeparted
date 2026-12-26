@@ -1,21 +1,10 @@
 using System;
-using System.Collections.Generic;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
-using ReLogic.Utilities;
 using Terraria;
-using Terraria.Audio;
-using Terraria.Graphics.CameraModifiers;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
-using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Common.Visuals.Dismember;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -24,7 +13,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 {
     private void PlayWindupSounds()
     {
-        Cue(7);
+        Cue(WeepCueId.UltWindup);
     }
 
     private static void SpawnImpactVisuals(
@@ -134,24 +123,19 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (Main.dedServ)
             return;
 
-        StopUltMusic();
-        ultMusicFade = 1f;
-        ultMusicSlot = SoundEngine.PlaySound(WeepSound.AcheronUltMusic);
+        UltMusicSystem.StartOrClaim(OwnerSlot, CastId);
     }
 
     private void UpdateUltMusic()
     {
-        if (Owner == null)
-            return;
-
-        if (Main.dedServ)
+        if (Owner == null || Main.dedServ)
             return;
 
         if (Main.netMode == NetmodeID.MultiplayerClient)
         {
             if (!DomainNet.CanPresent(Owner))
             {
-                StopUltMusic();
+                UltMusicSystem.StopForOwner(OwnerSlot, CastId);
                 musicStartedForAudience = false;
                 return;
             }
@@ -162,46 +146,12 @@ public partial class SlashedDreamUltimate : WeepProjectile
             }
         }
 
-        if (!ultMusicSlot.IsValid)
-            return;
-
-        if (
-            !SoundEngine.TryGetActiveSound(ultMusicSlot, out ActiveSound? activeSound)
-            || activeSound == null
-        )
-        {
-            ultMusicSlot = SlotId.Invalid;
-            return;
-        }
-
-        if (isSheathing)
-        {
-            int fadeTicks = Math.Max(
-                1,
-                Math.Min(ScaleUltTicks(UltMusicFadeOutTicks, minTicks: 1), SheathSlideDuration)
-            );
-            ultMusicFade = Math.Max(0f, ultMusicFade - (1f / fadeTicks));
-            if (ultMusicFade <= 0f)
-            {
-                activeSound.Stop();
-                ultMusicSlot = SlotId.Invalid;
-                return;
-            }
-            activeSound.Volume = WeepSound.AcheronUltMusic.Volume * ultMusicFade;
-        }
+        int fadeTicks = Math.Max(
+            1,
+            Math.Min(ScaleUltTicks(UltMusicFadeOutTicks, minTicks: 1), SheathSlideDuration)
+        );
+        UltMusicSystem.Update(OwnerSlot, CastId, isSheathing, fadeTicks);
     }
 
-    internal void StopUltMusic()
-    {
-        if (
-            !Main.dedServ
-            && ultMusicSlot.IsValid
-            && SoundEngine.TryGetActiveSound(ultMusicSlot, out ActiveSound? activeSound)
-            && activeSound != null
-        )
-        {
-            activeSound.Stop();
-        }
-        ultMusicSlot = SlotId.Invalid;
-    }
+    internal void StopUltMusic() => UltMusicSystem.StopForOwner(OwnerSlot, CastId);
 }

@@ -83,7 +83,7 @@ float2 WaterOffset(float4 field, float depth)
 
 float WaterAbsorption(float depth)
 {
-    return 0.70 * pow(saturate(1.0 - depth), 4.0);
+    return 0.70 * pow(max(saturate(1.0 - depth), 1e-4), 4.0);
 }
 
 // The line is in projected screen space; distances are measured in screen-height units.
@@ -204,7 +204,7 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float photonDist = abs(edgeDist - R * 0.006);
     float photonCore = exp(-photonDist / (R * 0.0075)) * 1.95;
     float photonHalo = exp(-photonDist / (R * 0.034)) * 0.34;
-    float photonWeight = lerp(0.50, 1.0, smoothstep(0.15, -0.35, d.y / R));
+    float photonWeight = lerp(0.50, 1.0, 1.0 - smoothstep(-0.35, 0.15, d.y / R));
     hdr += (colCore * photonCore + colSilver * photonHalo) * photonWeight * outsideCore;
 
     // 2) Continuous Omega-curve upper lensed arch (smin of semicircle + horizontal disk).
@@ -212,7 +212,7 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float archR = R * 1.38;
     float omegaSdf = SMin(dist - archR, -d.y - R * 0.02, R * 0.42);
     float omegaDist = abs(omegaSdf);
-    float upperVis = smoothstep(R * 0.16, -R * 0.02, d.y) * smoothstep(R * 3.6, R * 1.5, abs(d.x));
+    float upperVis = (1.0 - smoothstep(-R * 0.02, R * 0.16, d.y)) * (1.0 - smoothstep(R * 1.5, R * 3.6, abs(d.x)));
 
     // The upper semicircle has a continuous angle through the apex; the linear
     // term extends its tangent smoothly into the horizontal disk shoulders.
@@ -253,7 +253,7 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
     float2 lowerVec = float2(-d.x, max(d.y, 0.0));
     float lowerAngle = dot(lowerVec, lowerVec) > 1e-10 ? atan2(lowerVec.y, lowerVec.x) : 0.0;
     float lowerFlow = tex2D(uImage0, float2(lowerAngle * 0.36 + t * 0.24, lowerDist / R * 0.30 + 0.71)).r;
-    float lowerSurge = pow(saturate(0.5 + 0.5 * sin(lowerAngle * 4.2 + t * 2.85 + lowerFlow * 2.0)), 3.0);
+    float lowerSurge = pow(max(saturate(0.5 + 0.5 * sin(lowerAngle * 4.2 + t * 2.85 + lowerFlow * 2.0)), 1e-4), 3.0);
     float lowerMod = 0.55 + 0.55 * lowerFlow + 0.85 * lowerSurge;
     float lowerCore = exp(-lowerDist / (R * 0.012)) * 1.35 * lowerMod * bottomFocus;
     float lowerGlow = exp(-lowerDist / (R * 0.055)) * 0.62 * (0.62 + 0.58 * lowerSurge) * bottomFocus;
@@ -279,12 +279,12 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         -abs(d.y - R * 0.07) / (R * 0.24),
         -abs(d.y - R * 0.01) / (R * 0.020),
         -abs(d.y - R * 0.02) / (R * 0.025)));
-    float beneathFade = 1.0 - 0.58 * smoothstep(R * 0.18, R * 0.65, d.y) * smoothstep(R * 1.4, 0.0, abs(d.x));
-    float wispySheet = diskEnvExp.x * smoothstep(R * 4.2, R * 0.9, abs(d.x)) * beneathFade
+    float beneathFade = 1.0 - 0.58 * smoothstep(R * 0.18, R * 0.65, d.y) * (1.0 - smoothstep(0.0, R * 1.4, abs(d.x)));
+    float wispySheet = diskEnvExp.x * (1.0 - smoothstep(R * 0.9, R * 4.2, abs(d.x))) * beneathFade
                      * (0.26 + 0.68 * streakA + 0.48 * fineThread) * darkLanes * diskVis;
-    float fastStreak = pow(saturate(0.5 + 0.5 * sin(d.x * invR * 6.5 - t * 3.2 + streakA * 3.0)), 4.0)
-                     * diskEnvExp.z * smoothstep(R * 2.3, R * 0.2, abs(d.x)) * frontMask;
-    float frontCore = (diskEnvExp.y * smoothstep(R * 3.4, R * 0.6, abs(d.x)) * (1.05 + 0.45 * streakA) + fastStreak * 0.95) * diskVis;
+    float fastStreak = pow(max(saturate(0.5 + 0.5 * sin(d.x * invR * 6.5 - t * 3.2 + streakA * 3.0)), 1e-4), 4.0)
+                     * diskEnvExp.z * (1.0 - smoothstep(R * 0.2, R * 2.3, abs(d.x))) * frontMask;
+    float frontCore = (diskEnvExp.y * (1.0 - smoothstep(R * 0.6, R * 3.4, abs(d.x))) * (1.05 + 0.45 * streakA) + fastStreak * 0.95) * diskVis;
 
     float2 shL = d - float2(-R * 1.65, R * 0.01);
     float2 shR = d - float2( R * 1.65, R * 0.01);

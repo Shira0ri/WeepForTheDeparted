@@ -1,11 +1,5 @@
-using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
-using Terraria;
-using Terraria.GameContent;
-using Terraria.ID;
 
 namespace WeepForTheDeparted.Common.Visuals.Dismember;
 
@@ -24,13 +18,14 @@ internal sealed class SeveredActor
     public int SnapshotWidth;
     public int SnapshotHeight;
     public bool HasSnapshot;
+    public int LastCaptureAge = -1;
     public int FailedCaptures;
     public readonly List<SeverPlane> Planes = new();
     public readonly List<SeverShard> Shards = new();
 
     public const int FadeTicks = 25;
 
-    public (int Slot, uint CastId) TargetKey => (Slot, CastId);
+    public (int Slot, int CasterSlot, uint CastId) TargetKey => (Slot, CasterSlot, CastId);
 
     public float Opacity =>
         1f - MathHelper.Clamp((Age - (MaxAge - FadeTicks)) / (float)FadeTicks, 0f, 1f);

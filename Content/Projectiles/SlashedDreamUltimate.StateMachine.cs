@@ -57,7 +57,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         // Unsheath sound cue
         if (output.PlayDrawCue)
         {
-            Cue(5);
+            Cue(WeepCueId.UltUnsheath);
         }
 
         // Unsheath blade draw begins
@@ -77,7 +77,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         // At frame 240: blade fully drawn, enter Ready Zanshin stance
         if (output.Complete)
         {
-            Cue(6);
+            Cue(WeepCueId.UltReady);
             if (
                 naughtPlayer != null
                 && naughtPlayer.Player.whoAmI == Main.myPlayer
@@ -230,7 +230,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             sheathDamageDone = false;
             sheathStartPos3D = PlayerPos3D;
             sheathStartLean = PlayerLeanShear;
-            Cue(11);
+            Cue(WeepCueId.UltSheath);
             if (WeepNet.Authority)
                 DomainNet.BeginUltClosure(
                     naughtPlayer,
@@ -246,7 +246,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (sheathTimer >= SheathSlideDuration && !sheathClickDone)
         {
             sheathClickDone = true;
-            Cue(12);
+            Cue(WeepCueId.UltSheathClick);
             SpawnWaterRipple(
                 new UltCoord3D(0f, WaterPlaneU, 0f),
                 120f,
@@ -296,7 +296,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             );
         }
 
-        Cue(4);
+        Cue(WeepCueId.UltCast);
         if (naughtPlayer != null && naughtPlayer.Player.whoAmI == Main.myPlayer && !Main.dedServ)
         {
             naughtPlayer.AddUltCameraRecoil(new Vector2(-LockedFacingDir * 7f, 0f));

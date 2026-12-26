@@ -123,7 +123,7 @@ float4 PSWitherBodyEmissive(float2 coords : TEXCOORD0, float4 vc : COLOR0) : COL
     float vn1 = vnoise(e.fl * float2(6.5, 5.2) + float2(uSeed * 4.7, -e.flowT * 0.75));
     float vn2 = vnoise(e.fl * float2(13.0, 10.5) + float2(-uSeed * 3.9, -e.flowT * 1.15));
     float ridge = 1.0 - abs((vn1 * 0.62 + vn2 * 0.38) * 2.0 - 1.0);
-    float veins = pow(saturate(ridge), 5.0);
+    float veins = pow(max(saturate(ridge), 1e-4), 5.0);
 
     float pulse = 0.72 + 0.28 * sin(uTime * 3.6 + uSeed * 9.0);
     float3 veinCol = lerp(COL_WINE_DEEP, COL_WITHER_RED, veins * 0.75 + e.flash * 0.35);
@@ -193,7 +193,7 @@ SealEval EvalWitherSeal(float2 coords)
     s.innerBand = exp(-(dInner * dInner) / (0.028 * 0.028)) * arcMaskB;
 
     // 3 sharp armor-peel fracture nodes riding the outer current
-    float nodePeak = pow(saturate(c3A * 0.5 + 0.5), 14.0);
+    float nodePeak = pow(max(saturate(c3A * 0.5 + 0.5), 1e-4), 14.0);
     s.nodeGlow = exp(-(dOuter * dOuter) / (0.065 * 0.065)) * nodePeak;
 
     // Expanding apply/refresh ripple wave

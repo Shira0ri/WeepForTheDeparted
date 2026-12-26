@@ -147,14 +147,22 @@ public partial class SlashedDreamUltimate
         hasPrevBladePose = true;
     }
 
+    internal static float ComputeSheathGleamRotation(int facingDir, float gravDir)
+    {
+        float baseAngle = MathHelper.ToRadians(205f);
+        float invertedSign = gravDir < 0f ? -1f : 1f;
+        return (facingDir > 0 ? baseAngle : -baseAngle) * invertedSign;
+    }
+
+    internal static Vector2 ComputeSheathMouthOffset(int facingDir, float gravDir, float persp)
+    {
+        float invertedSign = gravDir < 0f ? -1f : 1f;
+        return new Vector2(facingDir > 0 ? -16f : 16f, 32f * invertedSign) * 0.95f * persp;
+    }
+
     private void EmitSheathMouthGleam(float slideAdvance, float flashAlpha)
     {
-        if (Owner == null)
-            return;
-
-        if (Main.dedServ)
-            return;
-        if (flashAlpha <= 0.002f)
+        if (Owner == null || Main.dedServ || flashAlpha <= 0.002f)
             return;
 
         Vector2 playerWorld = Ult3DProjection.Project(
@@ -166,9 +174,8 @@ public partial class SlashedDreamUltimate
         Vector2 slideDir = new(LockedFacingDir * 0.94f, -0.34f * Owner.gravDir);
         Vector2 hipOffset = new Vector2(LockedFacingDir * -6f, 2f * Owner.gravDir) * persp;
         Vector2 sheathPos = playerWorld + hipOffset;
-        float baseAngle = MathHelper.ToRadians(205f);
-        float sheathRot = LockedFacingDir > 0 ? baseAngle : -baseAngle;
-        Vector2 mouthOffset = new Vector2(LockedFacingDir > 0 ? -16f : 16f, 32f) * 0.95f * persp;
+        float sheathRot = ComputeSheathGleamRotation(LockedFacingDir, Owner.gravDir);
+        Vector2 mouthOffset = ComputeSheathMouthOffset(LockedFacingDir, Owner.gravDir, persp);
         Vector2 gleamPos = sheathPos + mouthOffset.RotatedBy(sheathRot) + slideDir * slideAdvance;
 
         ActiveGleams.Add(

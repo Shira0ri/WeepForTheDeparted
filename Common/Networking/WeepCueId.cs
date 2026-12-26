@@ -1,9 +1,3 @@
-using Microsoft.Xna.Framework;
-using Terraria;
-using Terraria.Audio;
-using Terraria.ID;
-using WeepForTheDeparted.Common.Players;
-
 namespace WeepForTheDeparted.Common.Networking;
 
 internal enum WeepCueId : byte
@@ -36,4 +30,8 @@ internal enum WeepCueId : byte
     CycleSlashWhoosh = 32,
     OctoboltRiftImpact = 34,
     DashHit = 35,
+    WitheredRiverApply = 36,
+    RedOniOpener = 37,
+    OctoboltCycleReward = 38,
+    VoidFissureStrike = 39,
 }

@@ -121,7 +121,7 @@ float4 RazorBeamPS(PSInput input) : COLOR0
     float cy = (input.TexCoords.y - 0.5) * 2.0;
 
     // Sharp needle taper at both endpoints
-    float endTaper = smoothstep(0.0, 0.16, u) * smoothstep(1.0, 0.84, u);
+    float endTaper = smoothstep(0.0, 0.16, u) * (1.0 - smoothstep(0.84, 1.0, u));
     float pinch = lerp(1.0, 0.14, smoothstep(0.42, 1.0, uProgress));
     float fade = 1.0 - smoothstep(0.56, 1.0, uProgress);
 

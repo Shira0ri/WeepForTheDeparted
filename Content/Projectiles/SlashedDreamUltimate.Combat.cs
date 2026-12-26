@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -39,6 +38,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         stageStartPos3D = PlayerPos3D;
         stageStartLean = PlayerLeanShear;
         preRibbonSpawned = false;
+        preRippleSpawned = false;
         windupAudioPlayed = false;
         realRibbonSpawned = false;
         resurgeWindupFlashSpawned = false;
@@ -171,7 +171,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             return;
 
         int cloneType = ModContent.ProjectileType<NaughtClone>();
-        var syncClones = new List<NaughtClone>();
+        syncClonesScratch.Clear();
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
             Projectile p = Main.projectile[i];
@@ -183,16 +183,17 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 && !clone.SyncDissipating
                 && !clone.IsBeingCollected
             )
-                syncClones.Add(clone);
+                syncClonesScratch.Add(clone);
         }
 
-        syncClones.Sort(static (a, b) => a.SpawnSequence.CompareTo(b.SpawnSequence));
-        float syncScale = NaughtPlayer.GetSynchronizedCloneScale(syncClones.Count);
+        syncClonesScratch.Sort(static (a, b) => a.SpawnSequence.CompareTo(b.SpawnSequence));
+        float syncScale = NaughtPlayer.GetSynchronizedCloneScale(syncClonesScratch.Count);
         Vector2 mirrorDir = new(LockedFacingDir, 0f);
-        for (int i = 0; i < syncClones.Count; i++)
+        for (int i = 0; i < syncClonesScratch.Count; i++)
         {
-            syncClones[i].PerformMirrorRainblade(SlashStage, mirrorDir, syncScale);
+            syncClonesScratch[i].PerformMirrorRainblade(SlashStage, mirrorDir, syncScale);
         }
+        syncClonesScratch.Clear();
     }
 
     private void BeginFirstRainblade(bool isHolding, bool hasBladesong, float animSpeed)

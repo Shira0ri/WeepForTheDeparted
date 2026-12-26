@@ -36,6 +36,127 @@ internal static partial class DismemberNet
         VerifySnapshotAge(duration - 1, duration);
         VerifySnapshotAge(duration, duration);
         VerifySnapshotAge(uint.MaxValue, duration);
+        VerifyEndCastIsolationAndTrim();
+        VerifyUltimateSlashingBound();
+    }
+
+    private static void VerifyEndCastIsolationAndTrim()
+    {
+        cuts.Clear();
+        displayed.Clear();
+        try
+        {
+            cuts.Add(new Cut(0, 1, 7, 10, WeepNet.Tick, 0, 1, Vector2.Zero, 0f, 30, 0, 1f, 1f));
+            cuts.Add(new Cut(1, 2, 7, 11, WeepNet.Tick, 0, 1, Vector2.Zero, 0f, 30, 0, 1f, 1f));
+            EndCast(casterSlot: 0, cast: 7);
+            if (cuts.Count != 1 || cuts[0].Caster != 1)
+                throw new InvalidOperationException(
+                    "EndCast(casterSlot, cast) removed another caster's cuts."
+                );
+
+            VerifyUltFallbackAgeAndMiniCutTrim();
+        }
+        finally
+        {
+            cuts.Clear();
+            displayed.Clear();
+            UltimateNet.Clear();
+        }
+    }
+
+    private static void ReceiveCut(Cut cut)
+    {
+        using var stream = new MemoryStream();
+        using var writer = new BinaryWriter(stream);
+        cut.WritePayload(writer);
+        writer.Flush();
+        stream.Position = 0;
+        using var reader = new BinaryReader(stream);
+        Receive(reader);
+    }
+
+    private static void VerifyUltFallbackAgeAndMiniCutTrim()
+    {
+        cuts.Clear();
+        UltimateNet.Clear();
+        ReceiveCut(
+            new Cut(
+                0,
+                17,
+                9,
+                50,
+                unchecked(WeepNet.Tick - 5),
+                3,
+                29,
+                Vector2.Zero,
+                0f,
+                20,
+                0,
+                1f,
+                1f
+            )
+        );
+        if (cuts.Count != 1 || cuts[0].Age != 5)
+            throw new InvalidOperationException(
+                "DismemberNet.Receive did not fall back to snapshotAge without UltimateNet state."
+            );
+
+        cuts.Clear();
+        for (uint i = 1; i <= MaxMiniCutsPerTarget + 3; i++)
+            ReceiveCut(
+                new Cut(0, 17, 0, 100 + i, WeepNet.Tick, 2, 5, Vector2.Zero, 0f, 30, 0, 1f, 1f)
+            );
+        if (cuts.Count != MaxMiniCutsPerTarget)
+            throw new InvalidOperationException(
+                "DismemberNet.Receive did not trim excess mini-cuts per target."
+            );
+    }
+
+    private static void VerifyUltimateSlashingBound()
+    {
+        var valid = new UltimateNet.State(
+            0,
+            1,
+            1,
+            1,
+            1,
+            0,
+            -1,
+            0,
+            0,
+            0,
+            0,
+            1,
+            Vector2.Zero,
+            Vector2.Zero,
+            0,
+            0,
+            0,
+            0,
+            UltimateNet.MaxSlashingRemaining,
+            0,
+            0,
+            0,
+            Vector2.Zero,
+            0f,
+            0f,
+            Vector2.Zero,
+            0f,
+            0f,
+            1f
+        );
+        if (
+            !UltimateNet.IsValidState(valid)
+            || UltimateNet.IsValidState(
+                valid with
+                {
+                    SlashingRemaining = (ushort)(UltimateNet.MaxSlashingRemaining + 1),
+                }
+            )
+        )
+            throw new InvalidOperationException(
+                "UltimateNet.IsValidState did not enforce MaxSlashingRemaining."
+            );
     }
 
     private static void VerifySnapshotAge(uint age, ushort duration)

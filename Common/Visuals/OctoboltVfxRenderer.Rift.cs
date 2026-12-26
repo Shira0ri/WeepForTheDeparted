@@ -113,10 +113,11 @@ internal static partial class OctoboltVfxRenderer
             device.SamplerStates[0] = SamplerState.LinearWrap;
             SetRiftCommon(fx, noise, ViewProjection, 0f, opacity, seed, tilt, phase, parallax);
             DrawCenteredQuad(device, fx, worldCenter, halfSize);
+            device.BlendState = BlendState.AlphaBlend;
         }
 
         public void DrawPortalShards(
-            VertexPositionColorTexture[] vertices,
+            VertexPositionColorTexture[]? vertices,
             int triangleCount,
             float tilt,
             Vector4 phase,
@@ -136,6 +137,8 @@ internal static partial class OctoboltVfxRenderer
                 || noise == null
                 || opacity <= 0.01f
                 || triangleCount <= 0
+                || vertices is null
+                || vertices.Length < triangleCount * 3
             )
                 return;
 
@@ -156,6 +159,7 @@ internal static partial class OctoboltVfxRenderer
                 pass.Apply();
                 device.DrawUserPrimitives(PrimitiveType.TriangleList, vertices, 0, triangleCount);
             }
+            device.BlendState = BlendState.AlphaBlend;
         }
 
         public void DrawCrossRiftOverlay(

@@ -145,48 +145,76 @@ public partial class SlashedDreamUltimate : WeepProjectile
         return bestTarget;
     }
 
+    private NPC? FindPrimaryTargetForCamera()
+    {
+        uint tick = Main.GameUpdateCount;
+        if (cachedPrimaryTargetTick == tick)
+        {
+            if (cachedPrimaryTargetSlot < 0 || cachedPrimaryTargetSlot >= Main.maxNPCs)
+                return null;
+            NPC cached = Main.npc[cachedPrimaryTargetSlot];
+            if (
+                IsValidUltimateTarget(cached)
+                && cached.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
+                    == cachedPrimaryTargetGen
+            )
+                return cached;
+        }
+
+        NPC? target = FindPrimaryTarget();
+        cachedPrimaryTargetTick = tick;
+        if (target != null)
+        {
+            cachedPrimaryTargetSlot = target.whoAmI;
+            cachedPrimaryTargetGen = target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration;
+        }
+        else
+        {
+            cachedPrimaryTargetSlot = -1;
+            cachedPrimaryTargetGen = 0;
+        }
+        return target;
+    }
+
     public override void OnKill(int timeLeft)
     {
-        ScreenBreakFinisherSystem.Cancel(CasterProjectile.Slot(Projectile));
+        int ownerSlot = OwnerSlot;
+        ScreenBreakFinisherSystem.Cancel(ownerSlot);
         hasPendingPreemptiveStrike = false;
         hasPendingStrike = false;
         preemptiveHitDone = false;
         StopUltMusic();
         NihilityTimeStopSystem.Exit("SlashedDreamUltimate");
 
-        if (Owner != null && Owner.TryGetModPlayer<NaughtPlayer>(out var np))
+        Player? slotPlayer = Owner
+            ?? ((uint)ownerSlot < Main.maxPlayers ? Main.player[ownerSlot] : null);
+        if (slotPlayer != null && slotPlayer.TryGetModPlayer<NaughtPlayer>(out var np))
         {
             if (WeepNet.Authority)
                 np.StartUltimateRecastCooldown();
-            bool immediateCam = !Owner.active || Owner.dead || Owner.ghost;
+            bool immediateCam = !slotPlayer.active || slotPlayer.dead || slotPlayer.ghost;
             np.ResetUltVisualAndCameraState(immediateCamera: immediateCam);
 
             if (
                 WeepNet.Authority
-                && Owner.active
-                && !Owner.dead
+                && slotPlayer.active
+                && !slotPlayer.dead
                 && sheathDamageDone
                 && np.HasThunderCore
             )
             {
                 np.ThunderCoreBuffTimer = WeepBalance.Active.ThunderCoreBuffTicks;
             }
+
+            if (Main.netMode == NetmodeID.Server)
+                Publish(ended: true, casterOverride: np);
+            if (WeepNet.Authority)
+                DomainNet.EndUlt(np, IsPartialDomain, interruptedBeforeClick: !sheathDamageDone);
         }
 
-        if (Owner != null)
-        {
-            if (Main.netMode == NetmodeID.Server)
-                Publish(ended: true);
-            if (WeepNet.Authority)
-                DomainNet.EndUlt(
-                    Owner.GetModPlayer<NaughtPlayer>(),
-                    IsPartialDomain,
-                    interruptedBeforeClick: !sheathDamageDone
-                );
-        }
         if (Main.netMode == NetmodeID.SinglePlayer)
             NihilityDomainSystem.TargetMusicSilence = 0f;
-        DismemberNet.EndCast(CastId);
+        DismemberNet.EndCast(ownerSlot, CastId);
         if (Main.netMode == NetmodeID.SinglePlayer)
             NihilityDismember.ReassembleFactor = 0f;
         pendingResurgeHits.Clear();

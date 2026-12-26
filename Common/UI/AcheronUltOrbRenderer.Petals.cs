@@ -169,6 +169,14 @@ internal static partial class AcheronUltOrbRenderer
         shader.Parameters["uTintColor"]?.SetValue(AcheronUltOrbTuning.FlashVioletTint.ToVector3());
         shader.Parameters["uHotColor"]?.SetValue(AcheronUltOrbTuning.FlashWhiteHot.ToVector3());
         shader.Parameters["uIntensity"]?.SetValue(1.35f);
+        SwitchUiBatch(
+            sb,
+            ref batchOpen,
+            SpriteSortMode.Immediate,
+            WeepBlendStates.PremultipliedAdditive,
+            SamplerState.LinearClamp,
+            shader
+        );
 
         for (int i = 0; i < AcheronUltOrbTuning.PetalCount; i++)
         {
@@ -176,14 +184,6 @@ internal static partial class AcheronUltOrbRenderer
                 continue;
 
             shader.Parameters["uProgress"]?.SetValue(1f - _slotFlashTimer[i]);
-            SwitchUiBatch(
-                sb,
-                ref batchOpen,
-                SpriteSortMode.Immediate,
-                WeepBlendStates.PremultipliedAdditive,
-                SamplerState.LinearClamp,
-                shader
-            );
             float rot = i * (MathHelper.TwoPi / AcheronUltOrbTuning.PetalCount);
             sb.Draw(
                 petalMask,

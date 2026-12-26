@@ -16,6 +16,8 @@ internal static class NaughtReflectionTests
         VerifyWaterlineProjection();
         VerifyParticleReuse();
         VerifyDustReuse();
+        VerifyLingeringSlashes();
+        VerifyParticleReset();
     }
 
     private static void VerifyWaterlineProjection()
@@ -124,6 +126,112 @@ internal static class NaughtReflectionTests
             NaughtDustReflection.Count == 0 && dust.customData == null,
             "World cleanup retained a dust token."
         );
+    }
+
+    private static void VerifyLingeringSlashes()
+    {
+        bool prevDedServ = Main.dedServ;
+        bool prevPaused = Main.gamePaused;
+        Main.dedServ = false;
+        Main.gamePaused = false;
+        try
+        {
+            NaughtSlashRenderSystem.ClearAll();
+            NaughtSlashArcDef def = NaughtSlashArcRenderer.BuildBeatDef(0, 0f, 1, 100f, 0f);
+            NaughtSlashRenderSystem.AddLingering(in def, new Vector2(float.NaN, 0f), 0f, 1f, 0);
+            NaughtSlashRenderSystem.AddLingering(
+                in def,
+                Vector2.Zero,
+                float.PositiveInfinity,
+                1f,
+                0
+            );
+            NaughtSlashRenderSystem.AddLingering(in def, Vector2.Zero, 0f, float.NaN, 0);
+            NaughtSlashRenderSystem.AddLingering(in def, Vector2.Zero, def.Life, 1f, 0);
+            Assert(
+                NaughtSlashRenderSystem.LingeringCount == 0,
+                "Invalid lingering slash was accepted."
+            );
+
+            NaughtSlashRenderSystem.AddLingering(
+                in def,
+                Vector2.Zero,
+                0f,
+                1f,
+                0,
+                maxRemainFrames: 2
+            );
+            Assert(
+                NaughtSlashRenderSystem.LingeringCount == 1,
+                "Clamped lingering slash was not added."
+            );
+            NaughtSlashRenderSystem.UpdateLingering();
+            Assert(
+                NaughtSlashRenderSystem.LingeringCount == 1,
+                "Clamped lingering slash expired early."
+            );
+            NaughtSlashRenderSystem.UpdateLingering();
+            Assert(
+                NaughtSlashRenderSystem.LingeringCount == 0,
+                "Clamped lingering slash did not expire."
+            );
+
+            for (int i = 0; i < 30; i++)
+                NaughtSlashRenderSystem.AddLingering(in def, Vector2.Zero, 0f, 1f, 0);
+            Assert(
+                NaughtSlashRenderSystem.LingeringCount == 24,
+                "Lingering slash cap exceeded 24."
+            );
+            NaughtSlashRenderSystem.ClearAll();
+            Assert(
+                NaughtSlashRenderSystem.LingeringCount == 0,
+                "ClearAll retained lingering slashes."
+            );
+        }
+        finally
+        {
+            NaughtSlashRenderSystem.ClearAll();
+            Main.dedServ = prevDedServ;
+            Main.gamePaused = prevPaused;
+        }
+    }
+
+    private static void VerifyParticleReset()
+    {
+        var spark = new VoidSparkPrt
+        {
+            Velocity = Vector2.Zero,
+            Rotation = 1.25f,
+            Lifetime = 10,
+            Active = true,
+        };
+        spark.Update();
+        Assert(
+            Math.Abs(spark.Rotation - 1.25f) < 0.001f,
+            "VoidSparkPrt snapped rotation on zero velocity."
+        );
+
+        WeepParticle[] particles =
+        [
+            new CrimsonBloomPrt().Configure(20, Color.Red),
+            new CrimsonPetalPrt().Configure(20, Color.Crimson, 0.9f),
+            new DimensionalExplosionPrt().Configure(20, Color.Magenta),
+            new VoidSparkPrt().Configure(20, Color.Violet, 2f),
+            new RainbladeShredPrt(),
+        ];
+        foreach (WeepParticle particle in particles)
+        {
+            particle.Active = true;
+            particle.AttributeNaught(2);
+            uint genBefore = particle.ReflectionGeneration;
+            particle.Reset();
+            Assert(
+                !particle.Active
+                    && particle.NaughtOwner == -1
+                    && particle.ReflectionGeneration == genBefore + 1,
+                $"{particle.GetType().Name}.Reset left stale attribution."
+            );
+        }
     }
 
     private static void Assert(bool condition, string message)

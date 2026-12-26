@@ -1,15 +1,11 @@
-using System;
-using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.DataStructures;
 using Terraria.Graphics;
 using Terraria.Graphics.Renderers;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Buffs;
 using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Projectiles;
 

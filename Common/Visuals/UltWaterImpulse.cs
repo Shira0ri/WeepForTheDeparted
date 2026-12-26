@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -25,17 +26,19 @@ internal static class UltWaterImpulse
         IReadOnlyList<SlashedDreamUltimate> ults,
         Vector2 screenSize,
         Matrix viewMatrix,
-        Span<Vector4> output
+        Span<Vector4> output,
+        Func<int, bool>? allowsOwner = null
     )
     {
         output.Clear();
         if (screenSize.X <= 0f || screenSize.Y <= 0f || ults.Count == 0)
             return 0;
+        Func<int, bool> ownerFilter = allowsOwner ?? WeepRenderScope.AllowsOwner;
         int written = 0;
         for (int u = 0; u < ults.Count && written < output.Length; u++)
         {
             SlashedDreamUltimate ult = ults[u];
-            if (!ult.Projectile.active)
+            if (!ult.Projectile.active || !ownerFilter(CasterProjectile.Slot(ult.Projectile)))
                 continue;
             Vector2 origin = ult.SafeFrameOrigin;
             int facing = ult.LockedFacingDir;

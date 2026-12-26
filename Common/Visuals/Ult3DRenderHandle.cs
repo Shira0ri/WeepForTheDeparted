@@ -28,16 +28,6 @@ public static partial class Ult3DRenderHandle
     private static readonly List<ChrysosVertex2D> nearRibbonVertsScratch = new();
     private static ChrysosVertex2D[] ribbonDrawBuffer = new ChrysosVertex2D[256];
 
-    private static BlendState? additiveBlend;
-    private static BlendState AdditiveBlend =>
-        additiveBlend ??= new BlendState
-        {
-            ColorSourceBlend = Blend.One,
-            ColorDestinationBlend = Blend.One,
-            AlphaSourceBlend = Blend.One,
-            AlphaDestinationBlend = Blend.One,
-        };
-
     private static Texture2D? cachedUltBladeTex;
     private static Texture2D? cachedSheathTex;
     private static Texture2D? cachedHiltTex;
@@ -124,16 +114,6 @@ public static partial class Ult3DRenderHandle
     internal static void DisposeAllResources()
     {
         ResetSessionHealth();
-        BlendState? oldBlend = additiveBlend;
-        additiveBlend = null;
-        if (!Main.dedServ && oldBlend is not null)
-        {
-            Main.QueueMainThreadAction(() =>
-            {
-                if (!oldBlend.IsDisposed)
-                    oldBlend.Dispose();
-            });
-        }
         cachedUltBladeTex = null;
         cachedSheathTex = null;
         cachedHiltTex = null;
@@ -317,6 +297,7 @@ public static partial class Ult3DRenderHandle
         finally
         {
             ClearRibbonCache();
+            PruneInactiveRibbonCache(activeUltsScratch);
         }
     }
 

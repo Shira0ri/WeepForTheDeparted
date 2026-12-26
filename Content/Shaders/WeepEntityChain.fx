@@ -7,12 +7,12 @@ float uStrength;
 
 float4 Aura(float2 uv, float phase) : COLOR0
 {
-    float center = tex2D(uImage0, uv).a;
-    float edge = max(max(tex2D(uImage0, uv + float2(uTexelSize.x, 0)).a,
-                         tex2D(uImage0, uv - float2(uTexelSize.x, 0)).a),
-                     max(tex2D(uImage0, uv + float2(0, uTexelSize.y)).a,
-                         tex2D(uImage0, uv - float2(0, uTexelSize.y)).a));
-    float ghost = tex2D(uImage0, uv + uTexelSize * float2(3.0, -2.0)).a;
+    float center = tex2D(uImage0, saturate(uv)).a;
+    float edge = max(max(tex2D(uImage0, saturate(uv + float2(uTexelSize.x, 0))).a,
+                         tex2D(uImage0, saturate(uv - float2(uTexelSize.x, 0))).a),
+                     max(tex2D(uImage0, saturate(uv + float2(0, uTexelSize.y))).a,
+                         tex2D(uImage0, saturate(uv - float2(0, uTexelSize.y))).a));
+    float ghost = tex2D(uImage0, saturate(uv + uTexelSize * float2(3.0, -2.0))).a;
     float pulse = 0.8 + 0.2 * sin(uTime * 3.0 + phase);
     float rim = saturate(edge - center);
     float alpha = saturate((rim * 0.8 + ghost * (1.0 - center) * 0.18) * pulse * uStrength);

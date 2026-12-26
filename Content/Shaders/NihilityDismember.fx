@@ -66,8 +66,9 @@ float4 PS_Sever(PSInput input) : COLOR0
     // Closest sever plane glow (broad scarlet aura + narrow white-hot seam)
     float peakAura = 0.0;
     float peakCore = 0.0;
+    int cutCount = min(uActiveCuts, MAX_SEVER_PLANES);
     [loop]
-    for (int i = 0; i < uActiveCuts; i++)
+    for (int i = 0; i < cutCount; i++)
     {
         float dist   = abs(dot(pxLocal - uCutGeom[i].xy, uCutGeom[i].zw));
         float radius = max(uCutStyle[i].y, 0.001);

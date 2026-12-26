@@ -261,6 +261,19 @@ public partial class NaughtHeldSwing : WeepProjectile
         }
     }
 
+    internal static void PresentSureHitClient(int casterSlot, Vector2 pos)
+    {
+        if (Main.dedServ)
+            return;
+
+        for (int i = 0; i < 8; i++)
+        {
+            Vector2 velocity = Main.rand.NextVector2Circular(6f, 6f);
+            Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+            WeepParticles.SpawnNaught<VoidSparkPrt>(casterSlot, pos, velocity, sCol, 0.90f);
+        }
+    }
+
     private static void SpawnHitParticles(int owner, NPC target, bool finisher, bool domainRed)
     {
         int sparkCount = finisher ? 16 : 8;

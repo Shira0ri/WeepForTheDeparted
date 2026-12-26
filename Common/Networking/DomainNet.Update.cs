@@ -17,22 +17,28 @@ internal static partial class DomainNet
                 continue;
 
             var caster = Main.player[i].GetModPlayer<NaughtPlayer>();
-            if (
-                caster.Player is not { active: true, dead: false }
-                || !caster.MatchesSession(field.Session)
-            )
-            {
-                field.Phase = field.Wave = 0;
-                field.PhaseDuration = field.WaveDuration = 0;
-                Send(i);
+            if (TryInvalidateField(i, field, caster))
                 continue;
-            }
 
             bool changed = AdvanceFieldPhase(field, caster);
             changed |= AdvanceFieldWave(field);
             if (changed)
                 Send(i);
         }
+    }
+
+    internal static bool TryInvalidateField(int slot, Field field, NaughtPlayer caster)
+    {
+        if (caster.Player is { active: true, dead: false } && caster.MatchesSession(field.Session))
+            return false;
+
+        field.Phase = field.Wave = 0;
+        field.PhaseDuration = field.WaveDuration = 0;
+        field.IsPartial = false;
+        field.HoldTicks = 0;
+        caster.DomainHoldTimer = 0;
+        Send(slot);
+        return true;
     }
 
     private static bool AdvanceFieldPhase(Field field, NaughtPlayer caster)

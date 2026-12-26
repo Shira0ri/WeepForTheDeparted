@@ -133,7 +133,7 @@ internal static partial class DomainNet
     internal static bool IsActive(int slot) => Eligible(fields[slot]);
 
     internal static bool IsFullActive(int slot) =>
-        Eligible(fields[slot]) && !fields[slot].IsPartial;
+        (uint)slot < (uint)fields.Length && Eligible(fields[slot]) && !fields[slot].IsPartial;
 
     internal static bool CanCast(int slot) => fields[slot] is { IsPartial: false, Phase: 1 or 2 };
 

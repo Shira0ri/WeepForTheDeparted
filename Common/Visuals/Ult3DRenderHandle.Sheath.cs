@@ -101,47 +101,49 @@ public static partial class Ult3DRenderHandle
             null,
             WeepRenderScope.WorldTransform
         );
-
-        // 1. Emerging / retracting hilt underneath scabbard mouth
-        sb.Draw(
-            hiltTex,
-            hiltScreenPos,
-            null,
-            Color.White,
-            sheathRot,
-            drawOrigin,
-            scale,
-            effects,
-            0f
-        );
-        if (slideProgress > 0.05f)
+        try
         {
             sb.Draw(
                 hiltTex,
                 hiltScreenPos,
                 null,
-                bladeAura * (0.85f * slideProgress),
+                Color.White,
                 sheathRot,
                 drawOrigin,
-                scale * 1.10f,
+                scale,
+                effects,
+                0f
+            );
+            if (slideProgress > 0.05f)
+            {
+                sb.Draw(
+                    hiltTex,
+                    hiltScreenPos,
+                    null,
+                    bladeAura * (0.85f * slideProgress),
+                    sheathRot,
+                    drawOrigin,
+                    scale * 1.10f,
+                    effects,
+                    0f
+                );
+            }
+
+            sb.Draw(
+                sheathTex,
+                sheathScreenPos,
+                null,
+                Color.White,
+                sheathRot,
+                drawOrigin,
+                scale,
                 effects,
                 0f
             );
         }
-
-        // 2. Scabbard body on top
-        sb.Draw(
-            sheathTex,
-            sheathScreenPos,
-            null,
-            Color.White,
-            sheathRot,
-            drawOrigin,
-            scale,
-            effects,
-            0f
-        );
-
-        sb.End();
+        finally
+        {
+            sb.End();
+        }
     }
 }

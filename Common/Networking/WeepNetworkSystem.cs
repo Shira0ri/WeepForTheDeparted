@@ -23,6 +23,8 @@ public sealed class WeepNetworkSystem : ModSystem
         DomainNet.Clear();
         UltimateNet.Clear();
         DismemberNet.Clear();
+        WeepNet.ResetMalformedLog();
+        WeepProjectile.ResetMalformedLog();
         Content.Projectiles.Charms.VoidFissure.ClearCooldowns();
     }
 

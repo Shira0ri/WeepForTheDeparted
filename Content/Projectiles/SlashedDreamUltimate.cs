@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
-using ReLogic.Utilities;
 using Terraria;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
@@ -15,6 +14,28 @@ namespace WeepForTheDeparted.Content.Projectiles;
 public partial class SlashedDreamUltimate : WeepProjectile
 {
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtUltBlade";
+
+    private int cachedOwnerSlot = -1;
+
+    internal int OwnerSlot
+    {
+        get
+        {
+            if (cachedOwnerSlot >= 0)
+                return cachedOwnerSlot;
+            int slot = CasterProjectile.Slot(Projectile);
+            if (slot >= 0 && slot < Main.maxPlayers)
+                cachedOwnerSlot = slot;
+            return slot;
+        }
+    }
+
+    private void CacheOwnerSlot()
+    {
+        int slot = CasterProjectile.Slot(Projectile);
+        if (slot >= 0 && slot < Main.maxPlayers)
+            cachedOwnerSlot = slot;
+    }
 
     public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
@@ -97,6 +118,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private int coilEndTick = 17;
     private int blurEndTick = 20;
     private bool preRibbonSpawned;
+    private bool preRippleSpawned;
     private bool windupAudioPlayed;
     private bool realRibbonSpawned;
     private bool resurgeWindupFlashSpawned;
@@ -132,8 +154,6 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private UltCoord3D sheathStartPos3D = UltCoord3D.Zero;
     private float sheathStartLean;
     private const int UltMusicFadeOutTicks = 30;
-    private SlotId ultMusicSlot = SlotId.Invalid;
-    private float ultMusicFade = 1f;
 
     // Absolute freeze anchor in world space (player never moves physically into tiles)
     private Vector2 freezePosition = Vector2.Zero;
@@ -187,10 +207,15 @@ public partial class SlashedDreamUltimate : WeepProjectile
         public int NpcWhoAmI;
         public uint Generation;
         public int Damage;
-        public int DetonatedKnots;
     }
 
     private readonly List<PendingResurgeHit> pendingResurgeHits = new();
+    private readonly HashSet<int> uniqueKnotRootsScratch = new();
+    private readonly HashSet<int> cutRootsScratch = new();
+    private readonly List<NaughtClone> syncClonesScratch = new();
+    private uint cachedPrimaryTargetTick = uint.MaxValue;
+    private int cachedPrimaryTargetSlot = -1;
+    private uint cachedPrimaryTargetGen;
     private int totalKnotsDetonatedInUlt;
     private int siphonHealedHpInUlt;
 
@@ -213,6 +238,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     public override void AI()
     {
+        CacheOwnerSlot();
         if (Owner is not { active: true, dead: false, ghost: false })
         {
             Projectile.Kill();

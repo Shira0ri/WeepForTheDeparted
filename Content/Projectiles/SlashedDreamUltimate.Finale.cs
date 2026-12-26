@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -23,13 +22,13 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void ExecuteSheathingSnap(NaughtPlayer np)
     {
-        DismemberNet.EndCast(CastId);
+        DismemberNet.EndCast(OwnerSlot, CastId);
 
         ShatterPersistentSeams();
 
-        Cue(13);
+        Cue(WeepCueId.UltSnap);
         if (Main.netMode == NetmodeID.SinglePlayer && Owner != null)
-            ScreenBreakFinisherSystem.TriggerDetonation(Owner.whoAmI, finisherFocal);
+            ScreenBreakFinisherSystem.TriggerDetonation(Owner.whoAmI, ResolveFinisherFocal());
 
         bool hasThunder = np != null && np.HasThunderCore;
         bool hasSync = np != null && np.HasSynchronizedExecution;
@@ -74,7 +73,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             np.AddUltCameraRecoil(new Vector2(LockedFacingDir * 14f, 2f));
             np.PunchUltCameraZoom(-0.24f);
         }
-        NihilityDomainSystem.AnomalyPulse = 0.85f;
+        ApplyDomainFlashPulse(0.85f, 0f);
         SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 220f, 26, 0.85f, doubleRing: true);
         hitstopFrames = ScaleUltTicks(8, minTicks: 1);
     }
@@ -244,7 +243,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 : Owner.Center + new Vector2(LockedFacingDir * 200f, 0f);
 
         int cloneType = ModContent.ProjectileType<NaughtClone>();
-        var syncClones = new List<NaughtClone>();
+        syncClonesScratch.Clear();
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
             Projectile p = Main.projectile[i];
@@ -257,14 +256,14 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 && !clone.IsBeingCollected
             )
             {
-                syncClones.Add(clone);
+                syncClonesScratch.Add(clone);
             }
         }
 
-        float syncScale = NaughtPlayer.GetSynchronizedCloneScale(syncClones.Count);
-        for (int i = 0; i < syncClones.Count; i++)
+        float syncScale = NaughtPlayer.GetSynchronizedCloneScale(syncClonesScratch.Count);
+        for (int i = 0; i < syncClonesScratch.Count; i++)
         {
-            syncClones[i]
+            syncClonesScratch[i]
                 .PerformSheathingCrossSlash(
                     primaryTarget,
                     fallbackCrossCenter,
@@ -273,5 +272,6 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     domainEligibility: SnapEligibility
                 );
         }
+        syncClonesScratch.Clear();
     }
 }

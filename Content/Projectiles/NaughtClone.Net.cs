@@ -96,6 +96,7 @@ public partial class NaughtClone
             collectionPulseSeq = pulseSeq;
             TriggerCollectionPulseLocal();
         }
+        bool prevSyncDissipating = SyncDissipating;
         ApplyReceivedFlags(flags);
         snapshotDirection = facing;
         snapshotGravDir = gravity;
@@ -106,6 +107,8 @@ public partial class NaughtClone
         snapshotLegFrame = legs;
         syncDissipateTimer = dissipate;
         ApplyReceivedCrossSlash(cross, start, end, target);
+        if (!prevSyncDissipating && SyncDissipating && syncCrossSlashTimer > 0)
+            SpawnCrossSlashPetals(CasterProjectile.Slot(Projectile), syncCrossSlashTargetCenter);
     }
 
     private static List<WeepNpcRef> ReadReplicaTethers(BinaryReader reader)

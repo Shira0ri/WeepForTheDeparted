@@ -41,7 +41,8 @@ public sealed partial class ScreenBreakFinisherSystem
         )
             return;
 
-        device.SetRenderTarget(finalTexture);
+        if (!IsTargetBound(device, finalTexture))
+            device.SetRenderTarget(finalTexture);
         SpriteBatch batch = Main.spriteBatch;
         batch.Begin(
             SpriteSortMode.Deferred,
@@ -208,6 +209,14 @@ public sealed partial class ScreenBreakFinisherSystem
                 ScreenBreakFinisherTuning.Phase2EmberSize * 0.65f
             );
         }
+    }
+
+    private static bool IsTargetBound(GraphicsDevice device, RenderTarget2D? target)
+    {
+        RenderTargetBinding[] bindings = device.GetRenderTargets();
+        return target is null
+            ? bindings.Length == 0
+            : bindings.Length == 1 && ReferenceEquals(bindings[0].RenderTarget, target);
     }
 
     private static float Hash01(float seed)

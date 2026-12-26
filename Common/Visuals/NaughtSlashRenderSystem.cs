@@ -29,6 +29,8 @@ internal static class NaughtSlashRenderSystem
 
     private static readonly List<LingeringSlash> lingeringSlashes = new(MaxLingeringSlashes);
 
+    internal static int LingeringCount => lingeringSlashes.Count;
+
     internal static void ClearAll() => lingeringSlashes.Clear();
 
     public static void AddLingering(

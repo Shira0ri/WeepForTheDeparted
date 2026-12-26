@@ -56,13 +56,8 @@ public class CrimsonBloomPrt : WeepParticle
         float alpha = 1f - MathHelper.Clamp((t - 0.45f) / 0.55f, 0f, 1f);
 
         Effect? shader = ShaderLoader.FlowerBloomShader;
-        if (shader != null)
+        if (shader is { IsDisposed: false })
         {
-            shader.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
-            shader.Parameters["uProgress"]?.SetValue(t);
-            shader
-                .Parameters["uBloomColor"]
-                ?.SetValue(new Vector3(BaseColor.R / 255f, BaseColor.G / 255f, BaseColor.B / 255f));
             using var scope = WeepSpriteBatchScope.Begin(
                 sb,
                 SpriteSortMode.Immediate,
@@ -71,6 +66,11 @@ public class CrimsonBloomPrt : WeepParticle
             );
             if (!scope.IsValid)
                 return;
+            shader.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
+            shader.Parameters["uProgress"]?.SetValue(t);
+            shader
+                .Parameters["uBloomColor"]
+                ?.SetValue(new Vector3(BaseColor.R / 255f, BaseColor.G / 255f, BaseColor.B / 255f));
             sb.Draw(
                 tex,
                 drawPos,

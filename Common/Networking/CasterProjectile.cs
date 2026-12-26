@@ -280,6 +280,12 @@ public sealed partial class CasterProjectile : GlobalProjectile
         writer.Write(projectile.CritChance);
     }
 
+    internal const int MaxSyncedLifetimeTicks = 36000;
+    internal const int MaxSyncedCritChance = 1000;
+
+    internal static bool AreHeaderBoundsValid(int lifetime, int crit) =>
+        lifetime is >= 0 and <= MaxSyncedLifetimeTicks && crit is >= 0 and <= MaxSyncedCritChance;
+
     internal bool ReadHeader(Projectile projectile, BinaryReader reader)
     {
         byte slot = reader.ReadByte();
@@ -294,7 +300,7 @@ public sealed partial class CasterProjectile : GlobalProjectile
             || slot >= Main.maxPlayers
             || session == 0
             || spawn == 0
-            || lifetime < 0
+            || !AreHeaderBoundsValid(lifetime, crit)
             || (
                 generation == spawn
                     ? !WeepNet.Newer(rev, revision)

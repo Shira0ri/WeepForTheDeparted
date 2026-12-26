@@ -15,6 +15,12 @@ public abstract class WeepProjectile : ModProjectile
     private static uint lastMalformedLogTick;
     private static bool hasLoggedMalformed;
 
+    internal static void ResetMalformedLog()
+    {
+        lastMalformedLogTick = 0;
+        hasLoggedMalformed = false;
+    }
+
     public sealed override void SendExtraAI(BinaryWriter writer)
     {
         ArgumentNullException.ThrowIfNull(writer);

@@ -4,6 +4,7 @@ using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
+using ReLogic.Content;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ID;
@@ -20,6 +21,10 @@ namespace WeepForTheDeparted.Content.Items.Weapons;
 
 public class Naught : ModItem
 {
+    private static Asset<Texture2D>? cachedSheathAsset;
+
+    public override void Unload() => cachedSheathAsset = null;
+
     public override void SetDefaults()
     {
         Item.width = 64;
@@ -128,13 +133,10 @@ public class Naught : ModItem
     )
     {
         ArgumentNullException.ThrowIfNull(spriteBatch);
-        Texture2D sheathTex = ModContent
-            .Request<Texture2D>(
-                "WeepForTheDeparted/Content/Items/Weapons/NaughtSheath",
-                ReLogic.Content.AssetRequestMode.ImmediateLoad
-            )
-            .Value;
-        if (sheathTex != null)
+        cachedSheathAsset ??= ModContent.Request<Texture2D>(
+            "WeepForTheDeparted/Content/Items/Weapons/NaughtSheath"
+        );
+        if (cachedSheathAsset is { IsLoaded: true, Value: { IsDisposed: false } sheathTex })
         {
             var origin = new Vector2(172f, 18f);
             Vector2 groundPos = Item.Bottom - Main.screenPosition;
@@ -173,12 +175,7 @@ public class Naught : ModItem
     public override void ModifyWeaponDamage(Player player, ref StatModifier damage)
     {
         int targetBaseDamage = NihilityProgression.GetScaledBaseDamage();
-        ChrysosLedgerSystem.ApplyScaledBaseDamage(
-            Item,
-            targetBaseDamage,
-            WeepBalance.Active.BaseSwordDamage,
-            ref damage
-        );
+        ChrysosLedgerSystem.ApplyScaledBaseDamage(Item, targetBaseDamage, ref damage);
     }
 
     public override void ModifyWeaponCrit(Player player, ref float crit)

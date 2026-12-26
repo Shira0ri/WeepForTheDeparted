@@ -12,6 +12,8 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer
 {
+    private const int MaxSyncedDashCharges = 10;
+
     private enum SyncTimer
     {
         DashCooldown = 0,
@@ -75,7 +77,7 @@ public partial class NaughtPlayer
             loadout.Ruin,
             (byte)SlashedDream,
             (byte)OverflowDream,
-            (byte)Math.Clamp(DashCharges, 0, 10),
+            (byte)Math.Clamp(DashCharges, 0, MaxSyncedDashCharges),
         ];
         ushort[] timers = CaptureTimers();
         bool dirty = lastState == null || !state.AsSpan().SequenceEqual(lastState);
@@ -101,6 +103,7 @@ public partial class NaughtPlayer
         packet.Write(tick);
         packet.Write(acceptedLoadout);
         packet.Write(acceptedInput);
+        packet.Write(acceptedDashSequence);
         packet.Write(state);
         foreach (ushort timer in timers)
             packet.Write(timer);
@@ -119,6 +122,7 @@ public partial class NaughtPlayer
         _ = r.ReadUInt32();
         uint loadoutAck = r.ReadUInt32();
         uint inputAck = r.ReadUInt32();
+        uint dashAck = r.ReadUInt32();
         byte flags = r.ReadByte();
         var loadout = Loadout.Read(r);
         byte dream = r.ReadByte(),
@@ -133,9 +137,9 @@ public partial class NaughtPlayer
             || naught == null
             || flags > 7
             || !loadout.Valid
-            || dream > 9
-            || overflow > 5
-            || dashCharges > 10
+            || dream > MaxSlashedDream
+            || overflow > E5MaxOverflowDream
+            || dashCharges > MaxSyncedDashCharges
             || (
                 naught.NetworkSession == session
                     ? !WeepNet.Newer(revision, naught.stateRevision)
@@ -155,12 +159,17 @@ public partial class NaughtPlayer
             naught.loadoutAcknowledgement = loadoutAck;
             naught.RebaseInputSequenceFromAck(inputAck);
         }
+        bool enteredUlt = !naught.replicaUltimate && (flags & 2) != 0;
         naught.replicaUltimate = (flags & 2) != 0;
+        if (enteredUlt && naught.Player.whoAmI == Main.myPlayer)
+            naught.ultLockedSlot = naught.IsNaughtHeld
+                ? naught.Player.selectedItem
+                : naught.TrySelectNaughtHotbarSlot();
         naught.ApplyLoadout(loadout);
         naught.SlashedDream = dream;
         naught.OverflowDream = overflow;
         naught.DashCharges = dashCharges;
-        naught.ApplyReceivedTimers(timers, inputAck);
+        naught.ApplyReceivedTimers(timers, inputAck, dashAck);
         if (!Main.dedServ && justFilled && naught.Player.whoAmI == Main.myPlayer)
             Terraria.Audio.SoundEngine.PlaySound(
                 SoundID.Item4 with
@@ -172,14 +181,28 @@ public partial class NaughtPlayer
             );
     }
 
-    private void ApplyReceivedTimers(ReadOnlySpan<ushort> timers, uint inputAck)
+    internal static bool ShouldRollbackDashPreview(
+        uint inputAck,
+        uint dashAck,
+        uint previewSequence
+    )
+    {
+        bool inputReached =
+            inputAck != 0
+            && (inputAck == previewSequence || WeepNet.Newer(inputAck, previewSequence));
+        if (!inputReached)
+            return false;
+        bool dashAccepted =
+            dashAck != 0 && (dashAck == previewSequence || WeepNet.Newer(dashAck, previewSequence));
+        return !dashAccepted;
+    }
+
+    private void ApplyReceivedTimers(ReadOnlySpan<ushort> timers, uint inputAck, uint dashAck)
     {
         DashCooldown = timers[(int)SyncTimer.DashCooldown];
         if (
             dashPreview is { } preview
-            && DashCooldown == 0
-            && !ChrysosDebug.NoAbilityCooldowns
-            && (inputAck == preview.Sequence || WeepNet.Newer(inputAck, preview.Sequence))
+            && ShouldRollbackDashPreview(inputAck, dashAck, preview.Sequence)
         )
         {
             Player.position = preview.Start;
@@ -190,6 +213,8 @@ public partial class NaughtPlayer
         FleetingStepDreamCooldown = timers[(int)SyncTimer.FleetingStepDreamCooldown];
         VoidPhasingTimer = timers[(int)SyncTimer.VoidPhasingTimer];
         VoidPhasingCooldown = timers[(int)SyncTimer.VoidPhasingCooldown];
+        if (VoidPhasingTimer > 0 || VoidPhasingCooldown > 0)
+            clientRainleafGraceTicks = 0;
         StillWaterFocusTimer = timers[(int)SyncTimer.StillWaterFocus];
         ThunderCoreBuffTimer = timers[(int)SyncTimer.ThunderCoreBuff];
         EmancipatorCritBuffTimer = timers[(int)SyncTimer.EmancipatorCritBuff];
@@ -205,39 +230,78 @@ public partial class NaughtPlayer
 
     private void TickReplicaTimers()
     {
-        ChrysosDebug.TickRecastDebounce(ref DashRecastCooldown);
-        if (DashRecastWindow > 0)
-            DashRecastWindow--;
-        ChrysosDebug.TickAbilityCooldown(ref DashCooldown);
-        if (ChrysosDebug.NoAbilityCooldowns)
-            DomainCooldown = 0;
-        else if (DomainCooldown > 0 && !IsInUltimate && !DomainNet.IsFullActive(Player.whoAmI))
-            DomainCooldown--;
-        if (DomainHoldTimer > 0 && !IsInUltimate)
-            DomainHoldTimer--;
-        if (ChrysosDebug.NoAbilityCooldowns)
-            UltimateRecastCooldown = 0;
-        else if (UltimateRecastCooldown > 0)
-            UltimateRecastCooldown--;
-        ChrysosDebug.TickPassiveCooldown(ref FleetingStepDreamCooldown);
+        bool frozen = NihilityTimeStopSystem.IsFrozen;
+        bool alive = Player.active && !Player.dead && !Player.ghost;
+
+        if (clientRainleafGraceTicks > 0)
+            clientRainleafGraceTicks--;
         if (VoidPhasingTimer > 0)
             VoidPhasingTimer--;
-        ChrysosDebug.TickPassiveCooldown(ref VoidPhasingCooldown);
-        if (ThunderCoreBuffTimer > 0)
-            ThunderCoreBuffTimer--;
-        if (EmancipatorCritBuffTimer > 0 && !IsInUltimate)
+
+        if (!frozen)
+        {
+            ChrysosDebug.TickRecastDebounce(ref DashRecastCooldown);
+            if (DashRecastWindow > 0)
+                DashRecastWindow--;
+            ChrysosDebug.TickAbilityCooldown(ref DashCooldown);
+            if (ChrysosDebug.NoAbilityCooldowns)
+                DomainCooldown = 0;
+            else if (DomainCooldown > 0 && !IsInUltimate && !DomainNet.IsFullActive(Player.whoAmI))
+                DomainCooldown--;
+            if (ChrysosDebug.NoAbilityCooldowns)
+                UltimateRecastCooldown = 0;
+            else if (UltimateRecastCooldown > 0)
+                UltimateRecastCooldown--;
+            ChrysosDebug.TickPassiveCooldown(ref FleetingStepDreamCooldown);
+            ChrysosDebug.TickPassiveCooldown(ref VoidPhasingCooldown);
+        }
+
+        if (DomainHoldTimer > 0 && !IsInUltimate)
+            DomainHoldTimer--;
+
+        TickReplicaPassiveTimers(alive, frozen);
+    }
+
+    private void TickReplicaPassiveTimers(bool alive, bool frozen)
+    {
+        if (!alive || !HasEmancipatorWill)
+            EmancipatorCritBuffTimer = 0;
+        else if (EmancipatorCritBuffTimer > 0 && !IsInUltimate && !frozen)
             EmancipatorCritBuffTimer--;
-        if (SiphonMoveSpeedTimer > 0)
+
+        if (!alive || !HasDepartedSiphon)
+            SiphonMoveSpeedTimer = 0;
+        else if (SiphonMoveSpeedTimer > 0 && !IsInUltimate && !frozen)
             SiphonMoveSpeedTimer--;
-        if (e2CombatActivityTimer > 0)
-            e2CombatActivityTimer--;
-        if (!Player.active || Player.dead || Player.ghost || !HasFleetingStep)
+
+        if (!frozen && ThunderCoreBuffTimer > 0)
+            ThunderCoreBuffTimer--;
+
+        if (!alive || !HasEidolon2)
+        {
+            e2CombatActivityTimer = 0;
+            e2PassiveDreamTimer = 0;
+        }
+        else if (!frozen)
+        {
+            if (e2CombatActivityTimer > 0)
+                e2CombatActivityTimer--;
+            if (
+                IsNaughtActive
+                && e2CombatActivityTimer > 0
+                && e2PassiveDreamTimer < E2SlashedDreamInterval
+            )
+                e2PassiveDreamTimer++;
+        }
+
+        if (!alive || !HasFleetingStep)
             FleetingStepSlowTimer = 0;
-        else if (FleetingStepSlowTimer > 0 && !NihilityTimeStopSystem.IsFrozen)
+        else if (FleetingStepSlowTimer > 0 && !frozen)
             FleetingStepSlowTimer--;
-        StillWaterFocusTimer =
-            HasStillWater && IsNaughtActive
-                ? Math.Min(StillWaterFocusTimer + 1, StillWaterFocusDuration)
-                : 0;
+
+        if (!HasStillWater || !alive)
+            StillWaterFocusTimer = 0;
+        else if (IsNaughtActive && StillWaterFocusTimer < StillWaterFocusDuration)
+            StillWaterFocusTimer++;
     }
 }

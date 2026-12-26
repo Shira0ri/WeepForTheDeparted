@@ -34,7 +34,7 @@ public partial class NaughtPlayer
 
             Span<ushort> timers = stackalloc ushort[(int)SyncTimer.Count];
             timers[(int)SyncTimer.DashCooldown] = 0;
-            naught.ApplyReceivedTimers(timers, inputAck: 12u);
+            naught.ApplyReceivedTimers(timers, inputAck: 12u, dashAck: 0u);
 
             if (owner.position != new Vector2(100f, 200f))
                 throw new InvalidOperationException(

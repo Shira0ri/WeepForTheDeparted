@@ -97,17 +97,18 @@ public sealed partial class FleetingStepSystem
         var entries = new Snapshot[count];
         for (int i = 0; i < count; i++)
         {
-            entries[i] = Snapshot.Read(r, rev, tick);
+            entries[i] = Snapshot.Read(r, rev, tick, packetLease);
             if (!entries[i].Valid)
                 return;
         }
 
-        if (!WeepNet.Complete(r) || WeepNet.Newer(lease, packetLease))
+        if (!WeepNet.Complete(r) || packetLease == 0 || WeepNet.Newer(lease, packetLease))
             return;
 
+        bool futureLease = WeepNet.Newer(packetLease, lease);
         foreach (Snapshot snapshot in entries)
         {
-            if (snapshot.TryApply())
+            if (!futureLease && snapshot.TryApply())
                 pending.Remove(snapshot.Ref);
             else if (
                 pending.Count < Main.maxProjectiles

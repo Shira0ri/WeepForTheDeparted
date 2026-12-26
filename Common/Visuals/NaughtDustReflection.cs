@@ -65,6 +65,9 @@ internal static class NaughtDustReflection
 
     internal static void Draw(SpriteBatch batch, int owner)
     {
+        if (!WeepRenderScope.TryGetLoaded(TextureAssets.Dust, out Texture2D? dustTexture))
+            return;
+
         foreach (Entry entry in Tracked.Values)
         {
             if (!IsCurrent(entry) || entry.Owner != owner)
@@ -76,15 +79,20 @@ internal static class NaughtDustReflection
                 (int)(lightPosition.Y / NihilityDomainVisualTuning.TileSize)
             );
             Color color = dust.GetAlpha(lighting);
-            DrawDust(batch, dust, color);
+            DrawDust(batch, dustTexture, dust, color);
             if (dust.color.PackedValue != 0)
-                DrawDust(batch, dust, dust.GetColor(color));
+                DrawDust(batch, dustTexture, dust, dust.GetColor(color));
         }
     }
 
-    private static void DrawDust(SpriteBatch batch, Dust dust, Color color) =>
+    private static void DrawDust(
+        SpriteBatch batch,
+        Texture2D dustTexture,
+        Dust dust,
+        Color color
+    ) =>
         batch.Draw(
-            TextureAssets.Dust.Value,
+            dustTexture,
             dust.position - Main.screenPosition,
             dust.frame,
             color,

@@ -21,6 +21,8 @@ public static partial class Ult3DRenderHandle
 
     internal static int RibbonCacheEntryCount => ribbonCache.Count;
 
+    private static readonly List<(int WhoAmI, int Index)> staleRibbonKeysScratch = new();
+
     internal static void ClearRibbonCache()
     {
         foreach (var entry in ribbonCache.Values)
@@ -29,6 +31,52 @@ public static partial class Ult3DRenderHandle
             entry.Near.Clear();
         }
         ribbonCacheValidForFrame = false;
+    }
+
+    internal static void PruneInactiveRibbonCache(IReadOnlyList<SlashedDreamUltimate> activeUlts)
+    {
+        if (ribbonCache.Count == 0)
+            return;
+
+        staleRibbonKeysScratch.Clear();
+        Dictionary<(int WhoAmI, int Index), CachedRibbonGeometry>.KeyCollection.Enumerator keys =
+            ribbonCache.Keys.GetEnumerator();
+        try
+        {
+            while (keys.MoveNext())
+            {
+                (int WhoAmI, int Index) key = keys.Current;
+                if (!IsRibbonKeyActive(activeUlts, key))
+                    staleRibbonKeysScratch.Add(key);
+            }
+        }
+        finally
+        {
+            keys.Dispose();
+        }
+
+        for (int i = 0; i < staleRibbonKeysScratch.Count; i++)
+            ribbonCache.Remove(staleRibbonKeysScratch[i]);
+        staleRibbonKeysScratch.Clear();
+    }
+
+    private static bool IsRibbonKeyActive(
+        IReadOnlyList<SlashedDreamUltimate> activeUlts,
+        (int WhoAmI, int Index) key
+    )
+    {
+        for (int i = 0; i < activeUlts.Count; i++)
+        {
+            SlashedDreamUltimate ult = activeUlts[i];
+            if (
+                ult.Projectile.active
+                && ult.Projectile.whoAmI == key.WhoAmI
+                && key.Index >= 0
+                && key.Index < ult.ActiveRibbons.Count
+            )
+                return true;
+        }
+        return false;
     }
 
     internal static void MarkRibbonCacheFrame(int whoAmI, int index, uint currentTick)

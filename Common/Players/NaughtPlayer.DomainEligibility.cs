@@ -12,17 +12,20 @@ public partial class NaughtPlayer
 
     private (
         bool Ultimate,
+        bool E6Inherited,
         bool Inside,
         DomainEligibilityParams Eligibility,
         Projectile? Source
     ) EnterStrikeDomainContext(
         Projectile? source,
         bool isUltimate,
+        bool isE6InheritedUlt,
         DomainEligibilityParams eligibility
     )
     {
         var previous = (
             activeStrikeIsUltimate,
+            activeStrikeIsE6InheritedUlt,
             isInsideStrikeNPC,
             strikeDomainEligibility,
             strikeDomainSource
@@ -33,6 +36,7 @@ public partial class NaughtPlayer
                 : GetProjectileDomainEligibility(source);
         strikeDomainSource = source;
         activeStrikeIsUltimate = isUltimate || IsUltimateProjectile(source);
+        activeStrikeIsE6InheritedUlt = isE6InheritedUlt;
         isInsideStrikeNPC = true;
         return previous;
     }
@@ -40,13 +44,19 @@ public partial class NaughtPlayer
     private void RestoreStrikeDomainContext(
         (
             bool Ultimate,
+            bool E6Inherited,
             bool Inside,
             DomainEligibilityParams Eligibility,
             Projectile? Source
         ) previous
     ) =>
-        (activeStrikeIsUltimate, isInsideStrikeNPC, strikeDomainEligibility, strikeDomainSource) =
-            previous;
+        (
+            activeStrikeIsUltimate,
+            activeStrikeIsE6InheritedUlt,
+            isInsideStrikeNPC,
+            strikeDomainEligibility,
+            strikeDomainSource
+        ) = previous;
 
     internal static bool AllowsDomainE4(DomainEligibilityParams eligibility, bool inside) =>
         eligibility != DomainEligibilityParams.None || inside;

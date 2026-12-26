@@ -14,7 +14,7 @@ public sealed partial class NaughtWaterReflectionSystem
 {
     internal static void CompositeAfterTerrain()
     {
-        if (!CanReflect || !_captured || _source == null || _source.IsDisposed)
+        if (!CanReflect || !_captured || _source is not { IsDisposed: false, IsContentLost: false })
             return;
         if (Main.screenWidth <= 0 || Main.screenHeight <= 0)
             return;
@@ -81,12 +81,14 @@ public sealed partial class NaughtWaterReflectionSystem
         Texture2D? fallback = TextureAssets.MagicPixel?.Value;
         if (fallback is not { IsDisposed: false })
             fallback = null;
-        Texture2D? capillary = ChrysosShaderLoader.WaterCapillaryPack?.Value;
+        Texture2D? capillary = WeepRenderScope.TryGetLoaded(
+            ChrysosShaderLoader.WaterCapillaryPack,
+            out Texture2D? loadedCapillary
+        )
+            ? loadedCapillary
+            : null;
         Texture2D? wake = DomainWaterWakeSystem.ActiveWakeTarget;
-        device.Textures[NihilityDomainVisualTuning.CapillarySamplerSlot] = capillary
-            is { IsDisposed: false }
-            ? capillary
-            : fallback;
+        device.Textures[NihilityDomainVisualTuning.CapillarySamplerSlot] = capillary ?? fallback;
         device.Textures[NihilityDomainVisualTuning.WakeSamplerSlot] = wake is { IsDisposed: false }
             ? wake
             : fallback;

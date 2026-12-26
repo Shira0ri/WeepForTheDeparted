@@ -105,6 +105,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         float witherSeed
     )
     {
+        if (shader.IsDisposed || spriteBatch.IsDisposed)
+            return;
         Rectangle frame = npc.frame;
         if (frame.Width <= 0 || frame.Height <= 0)
             frame = tex.Bounds;
@@ -273,9 +275,12 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (prevTech != null && ShaderLoader.WitheredRiverShader is { IsDisposed: false } shader)
             shader.CurrentTechnique = prevTech;
 
-        spriteBatch.End();
-        if (previous is { BeginCalled: true } snapshot)
-            snapshot.Restore(spriteBatch);
+        if (!spriteBatch.IsDisposed)
+        {
+            spriteBatch.End();
+            if (previous is { BeginCalled: true } snapshot)
+                snapshot.Restore(spriteBatch);
+        }
     }
 
     private static NPC? FindClosestDamageableSegment(NPC? anchor, Vector2 origin)

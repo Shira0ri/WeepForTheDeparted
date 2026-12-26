@@ -6,15 +6,22 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 
 namespace WeepForTheDeparted;
 
 public class WeepForTheDepartedMod : Mod
 {
+    internal const int MaxFallbackDebuffTicks = 60 * 60 * 5;
+
     public override void Load() => WeepCompatibility.Load();
 
-    public override void Unload() => WeepCompatibility.Unload();
+    public override void Unload()
+    {
+        OctoboltVolleyController.ClearStaticScratch();
+        WeepCompatibility.Unload();
+    }
 
     public override void HandlePacket(BinaryReader reader, int whoAmI)
     {
@@ -29,6 +36,7 @@ public class WeepForTheDepartedMod : Mod
     ) =>
         usedFallback
             ? actualRemainingTicks <= newRemainingTicks
+                && newRemainingTicks <= MaxFallbackDebuffTicks
             : actualRemainingTicks == newRemainingTicks;
 
     public override object Call(params object[] args)
@@ -52,6 +60,7 @@ public class WeepForTheDepartedMod : Mod
                     int newRemainingTicks,
                     bool usedFallback,
                 ]
+            || caster is not { active: true }
             || !AttributedNpcDebuffSystem.IsSharedDebuff(buffType)
             || !CrimsonKnotGlobalNpc.IsDebuffTarget(root)
             || previousRemainingTicks < 0

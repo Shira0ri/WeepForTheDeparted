@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using ChrysosLib.Rendering;
 using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
@@ -58,20 +56,7 @@ internal static partial class AcheronCharmsTab
         ResetWrapCache();
     }
 
-    public static void Unload()
-    {
-        ResetSessionState();
-        RasterizerState? raster = _scissorRaster;
-        _scissorRaster = null;
-        if (!Main.dedServ && raster is { IsDisposed: false })
-        {
-            Main.QueueMainThreadAction(() =>
-            {
-                if (!raster.IsDisposed)
-                    raster.Dispose();
-            });
-        }
-    }
+    public static void Unload() => ResetSessionState();
 
     private static string GetEquippedCharm(NaughtPlayer? mp, int slot) =>
         mp?.EquippedCharms != null && (uint)slot < (uint)mp.EquippedCharms.Length
@@ -115,26 +100,13 @@ internal static partial class AcheronCharmsTab
         Point mouse
     )
     {
-        // Prefer hovered card in the active grid viewport.
+        // Show hovered card as transient preview without snapping pinned focus or scroll.
         if (layout.GridViewport.Contains(mouse))
         {
             for (int i = 0; i < _slotCharms.Count; i++)
             {
                 if (layout.GetCardRect(i, _gridScroll).Contains(mouse))
-                {
-                    if (
-                        !string.Equals(
-                            _focusedCharmKey,
-                            _slotCharms[i].Key,
-                            StringComparison.Ordinal
-                        )
-                    )
-                    {
-                        _focusedCharmKey = _slotCharms[i].Key;
-                        _inspectorScroll = 0f;
-                    }
                     return _slotCharms[i];
-                }
             }
         }
 
@@ -257,82 +229,5 @@ internal static partial class AcheronCharmsTab
 
         if (layout.GridPanel.Contains(mouse) && _gridMaxScroll > 0f)
             _gridScroll = MathHelper.Clamp(_gridScroll + delta, 0f, _gridMaxScroll);
-    }
-
-    private static RasterizerState? _scissorRaster;
-
-    private static RasterizerState GetScissorRaster()
-    {
-        if (_scissorRaster is not { IsDisposed: false })
-        {
-            _scissorRaster = new RasterizerState
-            {
-                CullMode = CullMode.None,
-                ScissorTestEnable = true,
-            };
-        }
-
-        return _scissorRaster;
-    }
-
-    private static ScissorGuard BeginScissor(SpriteBatch sb, Rectangle uiRect) => new(sb, uiRect);
-
-    private readonly struct ScissorGuard : IDisposable
-    {
-        private readonly SpriteBatch? _sb;
-        private readonly GraphicsDevice? _gd;
-        private readonly Rectangle _prevScissor;
-        private readonly ChrysosSpriteBatchSnapshot _snap;
-        private readonly bool _active;
-
-        public ScissorGuard(SpriteBatch? sb, Rectangle uiRect)
-        {
-            _sb = sb;
-            _gd = null;
-            if (
-                Main.dedServ
-                || sb is not { IsDisposed: false }
-                || uiRect.Width <= 0
-                || uiRect.Height <= 0
-                || !ChrysosRenderState.TryGetGraphicsDevice(out _gd)
-                || _gd.IsDisposed
-            )
-            {
-                _prevScissor = Rectangle.Empty;
-                _snap = default;
-                _active = false;
-                return;
-            }
-
-            _prevScissor = _gd.ScissorRectangle;
-            _snap = ChrysosSpriteBatchSnapshot.Capture(sb);
-            if (_snap.BeginCalled)
-                sb.End();
-
-            _gd.ScissorRectangle = ChrysosUiUtils.GetClippingRectangle(sb, uiRect);
-            sb.Begin(
-                SpriteSortMode.Deferred,
-                BlendState.AlphaBlend,
-                SamplerState.PointClamp,
-                DepthStencilState.None,
-                GetScissorRaster(),
-                null,
-                Main.UIScaleMatrix
-            );
-            _active = true;
-        }
-
-        public void Dispose()
-        {
-            if (!_active)
-                return;
-
-            if (_sb is { IsDisposed: false })
-                _sb.End();
-            if (_gd is { IsDisposed: false })
-                _gd.ScissorRectangle = _prevScissor;
-            if (_sb is { IsDisposed: false })
-                _snap.Restore(_sb);
-        }
     }
 }

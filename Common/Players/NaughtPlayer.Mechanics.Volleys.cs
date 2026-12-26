@@ -72,6 +72,8 @@ public partial class NaughtPlayer : ModPlayer
         {
             bolt.DomainEligibilityParams = thunderDomainEligibility;
             bolt.Init(strikePos);
+            if (Main.netMode == NetmodeID.Server)
+                Main.projectile[boltIdx].netUpdate = true;
         }
 
         pendingThunderBolts--;

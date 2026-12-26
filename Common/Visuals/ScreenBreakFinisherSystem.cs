@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.Graphics.Effects;
+using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.GlobalNPCs;
@@ -98,6 +99,28 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         FollowTarget();
     }
 
+    internal static bool ShouldTriggerDetonationJuice(
+        bool isMultiplayer,
+        bool audienceContainsScreen,
+        bool softenFlashes,
+        out float rumbleScale,
+        out float blurScale,
+        out int hitStopTicks
+    )
+    {
+        if (isMultiplayer && !audienceContainsScreen)
+        {
+            rumbleScale = 0f;
+            blurScale = 0f;
+            hitStopTicks = 0;
+            return false;
+        }
+        rumbleScale = softenFlashes ? 0.4f : 1f;
+        blurScale = softenFlashes ? 0.4f : 1f;
+        hitStopTicks = softenFlashes ? 0 : ScreenBreakFinisherTuning.DetonationHitStopTicks;
+        return true;
+    }
+
     internal static void TriggerDetonation(int owner, Vector2 focal)
     {
         if (activeOwner < 0 || owner != activeOwner || aftermath)
@@ -111,20 +134,36 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         age = 0;
         trackTarget = false;
         SpawnShards();
-        ChrysosCamera.SetDominantRumble(
-            ScreenBreakFinisherTuning.DetonationRumble,
-            ScreenBreakFinisherTuning.DetonationRumbleTicks
-        );
-        ChrysosJuice.TriggerHitStop(ScreenBreakFinisherTuning.DetonationHitStopTicks);
-        Vector2 blurWorld =
-            Main.screenWidth > 0 && Main.screenHeight > 0
-                ? Main.screenPosition + new Vector2(Main.screenWidth, Main.screenHeight) * 0.5f
-                : focalWorld;
-        ChrysosJuice.TriggerRadialBlur(
-            blurWorld,
-            ScreenBreakFinisherTuning.DetonationBlur,
-            ScreenBreakFinisherTuning.DetonationBlurTicks
-        );
+        bool isMp = Main.netMode == NetmodeID.MultiplayerClient;
+        bool inAudience =
+            !isMp || AudienceContainsScreen(new Vector2(Main.screenWidth, Main.screenHeight));
+        if (
+            ShouldTriggerDetonationJuice(
+                isMp,
+                inAudience,
+                IsSoftenFlashesEnabled(),
+                out float rumbleScale,
+                out float blurScale,
+                out int hitStopTicks
+            )
+        )
+        {
+            ChrysosCamera.SetDominantRumble(
+                ScreenBreakFinisherTuning.DetonationRumble * rumbleScale,
+                ScreenBreakFinisherTuning.DetonationRumbleTicks
+            );
+            if (hitStopTicks > 0)
+                ChrysosJuice.TriggerHitStop(hitStopTicks);
+            Vector2 blurWorld =
+                Main.screenWidth > 0 && Main.screenHeight > 0
+                    ? Main.screenPosition + new Vector2(Main.screenWidth, Main.screenHeight) * 0.5f
+                    : focalWorld;
+            ChrysosJuice.TriggerRadialBlur(
+                blurWorld,
+                ScreenBreakFinisherTuning.DetonationBlur * blurScale,
+                ScreenBreakFinisherTuning.DetonationBlurTicks
+            );
+        }
         TryTriggerSnapshotFracture();
     }
 
@@ -436,15 +475,12 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         RenderTarget2D? oldBloomQuarterA = bloomQuarterA;
         RenderTarget2D? oldBloomQuarterB = bloomQuarterB;
         ScreenBreakTexturePack? oldPack = texturePack;
-        ChrysosPrismShardRenderer? oldRenderer = shardRenderer;
+        ChrysosPrismShardRenderer? oldRenderer = DetachMeshResources();
         BasicEffect? oldFacetEffect = facetEffect;
         grabRt = workRt = origRt = null;
         bloomHalfA = bloomHalfB = bloomQuarterA = bloomQuarterB = null;
         texturePack = null;
         captureWidth = captureHeight = 0;
-        shardRenderer = null;
-        shardGeometry = null;
-        shardTransforms = null;
         facetEffect = null;
         void DisposeOldResources()
         {

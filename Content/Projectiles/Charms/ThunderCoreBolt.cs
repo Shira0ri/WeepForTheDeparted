@@ -34,6 +34,7 @@ public class ThunderCoreBolt : WeepProjectile
     internal Vector2 TargetPos;
     internal Vector2 StrikeStart;
     private bool struck;
+    private bool clientFxPlayed;
     private float seed = -1f;
 
     public override void SetDefaults()
@@ -59,12 +60,14 @@ public class ThunderCoreBolt : WeepProjectile
         StrikeStart = targetPos - new Vector2(Main.rand.NextFloat(-52f, 52f), 720f);
         Projectile.Center = targetPos;
         seed = Main.rand.NextFloat();
+        if (Main.netMode == NetmodeID.Server)
+            Projectile.netUpdate = true;
     }
 
     internal override void WriteState(BinaryWriter writer)
     {
-        writer.WriteVector2(TargetPos);
-        writer.WriteVector2(StrikeStart);
+        writer.WriteVector(TargetPos);
+        writer.WriteVector(StrikeStart);
         writer.Write(seed);
         writer.Write((ushort)Math.Clamp(MaxLifetime - Projectile.timeLeft, 0, MaxLifetime));
         writer.Write((byte)(struck ? 1 : 0));
@@ -81,6 +84,8 @@ public class ThunderCoreBolt : WeepProjectile
             return;
         TargetPos = target;
         StrikeStart = launch;
+        Projectile.Center = target;
+        Projectile.timeLeft = Math.Max(1, MaxLifetime - age);
         seed = visualSeed;
         struck = spent == 1;
     }
@@ -96,6 +101,10 @@ public class ThunderCoreBolt : WeepProjectile
         {
             struck = true;
             ExecuteStrike();
+        }
+        else if (!Main.dedServ && !clientFxPlayed && struck)
+        {
+            PlayClientStrikeFx(CasterProjectile.GetCaster(Projectile));
         }
 
         float age = MathHelper.Clamp(1f - (Projectile.timeLeft / (float)MaxLifetime), 0f, 1f);
@@ -120,7 +129,17 @@ public class ThunderCoreBolt : WeepProjectile
             WeepCueRouter.PlayCue(WeepCueId.ThunderCoreStrike, TargetPos);
         }
 
-        if (owner != null && owner.whoAmI == Main.myPlayer && !Main.dedServ)
+        if (!Main.dedServ && !clientFxPlayed)
+            PlayClientStrikeFx(owner);
+
+        if (WeepNet.Authority && np != null && owner != null && !owner.dead && !owner.ghost)
+            StrikeTargets(np);
+    }
+
+    private void PlayClientStrikeFx(Player? owner)
+    {
+        clientFxPlayed = true;
+        if (owner != null && owner.whoAmI == Main.myPlayer)
         {
             Main.instance.CameraModifiers.Add(
                 new PunchCameraModifier(
@@ -135,32 +154,26 @@ public class ThunderCoreBolt : WeepProjectile
             );
         }
 
-        if (WeepNet.Authority && np != null && owner != null && !owner.dead && !owner.ghost)
-            StrikeTargets(np);
-
-        if (!Main.dedServ)
+        for (int i = 0; i < 12; i++)
         {
-            for (int i = 0; i < 12; i++)
-            {
-                float side = Main.rand.NextBool() ? 1f : -1f;
-                var vel = new Vector2(
-                    side * Main.rand.NextFloat(2.5f, 7.5f),
-                    -Main.rand.NextFloat(0.6f, 3.0f)
-                );
-                Color col;
-                if (i % 3 == 0)
-                    col = new Color(255, 215, 255);
-                else if (i % 2 == 0)
-                    col = new Color(185, 45, 255);
-                else
-                    col = new Color(255, 40, 75);
-                WeepParticles.Spawn<VoidSparkPrt>(
-                    TargetPos + Main.rand.NextVector2Circular(12f, 6f),
-                    vel,
-                    col,
-                    Main.rand.NextFloat(0.75f, 1.05f)
-                );
-            }
+            float side = Main.rand.NextBool() ? 1f : -1f;
+            var vel = new Vector2(
+                side * Main.rand.NextFloat(2.5f, 7.5f),
+                -Main.rand.NextFloat(0.6f, 3.0f)
+            );
+            Color col;
+            if (i % 3 == 0)
+                col = new Color(255, 215, 255);
+            else if (i % 2 == 0)
+                col = new Color(185, 45, 255);
+            else
+                col = new Color(255, 40, 75);
+            WeepParticles.Spawn<VoidSparkPrt>(
+                TargetPos + Main.rand.NextVector2Circular(12f, 6f),
+                vel,
+                col,
+                Main.rand.NextFloat(0.75f, 1.05f)
+            );
         }
     }
 

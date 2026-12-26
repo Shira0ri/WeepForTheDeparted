@@ -4,6 +4,7 @@ using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -47,7 +48,8 @@ public class VoidSparkPrt : WeepParticle
     public override void Update()
     {
         Velocity *= 0.92f;
-        Rotation = Velocity.ToRotation();
+        if (Velocity.LengthSquared() > 1e-6f)
+            Rotation = Velocity.ToRotation();
         base.Update();
 
         Color baseCol = BaseColor == default ? Color : BaseColor;
@@ -57,8 +59,7 @@ public class VoidSparkPrt : WeepParticle
     public override void Draw(SpriteBatch sb)
     {
         ArgumentNullException.ThrowIfNull(sb);
-        Texture2D? tex = ChrysosShaderLoader.SoftBloomOrb?.Value;
-        if (tex == null)
+        if (!WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SoftBloomOrb, out Texture2D? tex))
             return;
 
         Vector2 origin = tex.Size() * 0.5f;

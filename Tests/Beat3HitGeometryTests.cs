@@ -13,6 +13,7 @@ internal static class Beat3HitGeometryTests
         TestCardinalBoundaries(origin);
         TestDiagonalOverlap(origin);
         TestDiagonalRejections(origin);
+        TestDegenerateInputs(origin);
     }
 
     private static void TestCardinalOverlap(Vector2 origin)
@@ -192,6 +193,34 @@ internal static class Beat3HitGeometryTests
             200f,
             false,
             "Corner projection false positive"
+        );
+    }
+
+    private static void TestDegenerateInputs(Vector2 origin)
+    {
+        Rectangle box = new(10, 20, 30, 30);
+        AssertRail(origin, Vector2.Zero, box, 45f, 100f, false, "Zero-length aim");
+        AssertRail(origin, new Vector2(float.NaN, 0f), box, 45f, 100f, false, "NaN aim");
+        AssertRail(
+            origin,
+            new Vector2(float.PositiveInfinity, 1f),
+            box,
+            45f,
+            100f,
+            false,
+            "Infinite aim"
+        );
+        AssertRail(origin, Vector2.UnitX, box, -1f, 100f, false, "Negative halfWidth");
+        AssertRail(origin, Vector2.UnitX, box, float.NaN, 100f, false, "NaN halfWidth");
+        AssertRail(origin, Vector2.UnitX, box, 45f, -1f, false, "Negative maxRange");
+        AssertRail(
+            origin,
+            Vector2.UnitX,
+            box,
+            45f,
+            float.PositiveInfinity,
+            false,
+            "Infinite maxRange"
         );
     }
 

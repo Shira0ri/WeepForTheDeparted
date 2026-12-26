@@ -1,10 +1,11 @@
 using System;
-using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.Globalization;
 using ChrysosLib;
 using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
+using ReLogic.Content;
 using Terraria;
 using Terraria.Localization;
 using Terraria.ModLoader;
@@ -20,10 +21,15 @@ internal static partial class AcheronLedgerBuilder
 {
     private const string LedgerPrefix = "Mods.WeepForTheDeparted.NihilityLedger.";
     private static Item? _previewWeapon;
+    private static Asset<Texture2D>? _lightConeCardArt;
 
     internal static void ResetSessionState() => _previewWeapon = null;
 
-    public static void Unload() => ResetSessionState();
+    public static void Unload()
+    {
+        ResetSessionState();
+        _lightConeCardArt = null;
+    }
 
     public static ChrysosLedgerDescriptor BuildDescriptor(Func<Texture2D?> getEmblemTexture)
     {
@@ -78,7 +84,7 @@ internal static partial class AcheronLedgerBuilder
 
     private static ChrysosLedgerLightConeInfo BuildLightConeInfo()
     {
-        var cardArt = Main.dedServ
+        _lightConeCardArt = Main.dedServ
             ? null
             : ModContent.Request<Texture2D>(AlongThePassingShore.CardArtPath);
         return new ChrysosLedgerLightConeInfo
@@ -87,7 +93,7 @@ internal static partial class AcheronLedgerBuilder
             Name = Language.GetTextValue(LedgerPrefix + "LightCone.Name"),
             Subtitle = Language.GetTextValue(LedgerPrefix + "LightCone.Subtitle"),
             AcquisitionText = Language.GetTextValue(LedgerPrefix + "LightCone.Acquisition"),
-            GetCardArt = () => cardArt?.Value,
+            GetCardArt = static () => _lightConeCardArt?.Value,
             IsEquipped = static p => p.GetModPlayer<AcheronLightConePlayer>().Equipped,
             GetPassiveDescription = FormatLightConeDescription,
             GetLiveCondition = FormatLightConeLiveCondition,
@@ -96,19 +102,26 @@ internal static partial class AcheronLedgerBuilder
 
     private static string FormatLightConeDescription(Player _)
     {
-        int tier = WeepLightConeTuning.CurrentTierIndex;
+        int maxTier = Math.Min(
+            Math.Min(
+                WeepLightConeTuning.PassiveMeleeDamageBonus.Length,
+                WeepLightConeTuning.PassiveCritChanceBonus.Length
+            ),
+            WeepLightConeTuning.MaxFizzleFinalDamageBonus.Length
+        );
+        int tier =
+            maxTier > 0 ? Math.Clamp(WeepLightConeTuning.CurrentTierIndex, 0, maxTier - 1) : 0;
         string meleeDmg = MathF
-            .Round(WeepLightConeTuning.PassiveMeleeDamageBonus[tier] * 100f)
+            .Round(SafeArrayAt(WeepLightConeTuning.PassiveMeleeDamageBonus, tier, 0f) * 100f)
             .ToString("0", CultureInfo.InvariantCulture);
-        string critChance = WeepLightConeTuning
-            .PassiveCritChanceBonus[tier]
+        string critChance = SafeArrayAt(WeepLightConeTuning.PassiveCritChanceBonus, tier, 0f)
             .ToString("0", CultureInfo.InvariantCulture);
         string dur = (WeepLightConeTuning.FizzleDurationTicks / 60f).ToString(
             "0",
             CultureInfo.InvariantCulture
         );
         string maxDmg = MathF
-            .Round(WeepLightConeTuning.MaxFizzleFinalDamageBonus[tier] * 100f)
+            .Round(SafeArrayAt(WeepLightConeTuning.MaxFizzleFinalDamageBonus, tier, 0f) * 100f)
             .ToString("0", CultureInfo.InvariantCulture);
         string falloffMult = WeepLightConeTuning.OuterFalloffMultiplier.ToString(
             "0.##",
@@ -201,6 +214,12 @@ internal static partial class AcheronLedgerBuilder
                 new Color(255, 196, 150)
             ),
         ];
+
+    internal static float SafeArrayAt(float[]? values, int index, float fallback) =>
+        values is not null && (uint)index < (uint)values.Length ? values[index] : fallback;
+
+    internal static float SafeArrayAt(ImmutableArray<float> values, int index, float fallback) =>
+        !values.IsDefault && (uint)index < (uint)values.Length ? values[index] : fallback;
 
     internal static string GetBalanceProfileLabelKey(bool isCalamity) =>
         $"Mods.WeepForTheDeparted.Configs.WeepBalanceMode.{(isCalamity ? "Calamity" : "Vanilla")}.Label";

@@ -31,7 +31,13 @@ public sealed class UltCameraSystem : ModSystem
         }
     }
 
-    public override void OnWorldUnload()
+    public override void ClearWorld() => ResetLocalCamera();
+
+    public override void OnWorldLoad() => ResetLocalCamera();
+
+    public override void OnWorldUnload() => ResetLocalCamera();
+
+    private static void ResetLocalCamera()
     {
         if (
             !Main.dedServ

@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -21,7 +20,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             return;
 
         if (Main.netMode == NetmodeID.SinglePlayer)
-            Cue(8, (byte)preIndex);
+            Cue(WeepCueId.UltPreemptiveHit, (byte)preIndex);
 
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
         if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
@@ -32,14 +31,14 @@ public partial class SlashedDreamUltimate : WeepProjectile
             naughtPlayer.PunchUltCameraZoom(-0.08f);
         }
 
-        NihilityDomainSystem.AnomalyPulse = Math.Max(NihilityDomainSystem.AnomalyPulse, 0.36f);
+        ApplyDomainFlashPulse(0.36f, 0f);
         hitstopFrames = ScaleUltTicks(1, minTicks: 0);
 
         NPC? primaryTarget = FindPrimaryTarget();
         Vector2 forwardAnchor =
             UltOrigin + new Vector2(LockedFacingDir * 120f, preIndex == 2 ? 28f : -6f);
         Vector2 cutCenter = primaryTarget != null ? primaryTarget.Center : forwardAnchor;
-        SendImpact(8, (byte)preIndex, cutCenter, primaryTarget);
+        SendImpact(WeepCueId.UltPreemptiveHit, (byte)preIndex, cutCenter, primaryTarget);
 
         AddPreemptiveRainbladeSeam(preIndex, angle, cutCenter);
 
@@ -68,23 +67,22 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (Owner == null)
             return;
 
-        var uniqueKnotRoots = new HashSet<int>();
-        var cutRoots = new HashSet<int>();
+        uniqueKnotRootsScratch.Clear();
+        cutRootsScratch.Clear();
         if (Main.netMode == NetmodeID.SinglePlayer)
-            Cue(9, (byte)index);
+            Cue(WeepCueId.UltRainblade, (byte)index);
 
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
         ApplyRainbladeCameraRecoil(index, naughtPlayer);
 
-        NihilityDomainSystem.AnomalyPulse = index == 3 ? 1.0f : 0.90f;
-        NihilityDomainSystem.NegativeFlash = index == 3 ? 0.50f : 0.38f;
+        ApplyDomainFlashPulse(index == 3 ? 1.0f : 0.90f, index == 3 ? 0.50f : 0.38f);
 
         // Hardest hitstop of the 3 Rainblades on Rainblade 3
         hitstopFrames = ScaleUltTicks(index == 3 ? 5 : 3, minTicks: 0);
 
         NPC? primaryTarget = FindPrimaryTarget();
         Vector2 cutCenter = GetRainbladeCutCenter(primaryTarget, naughtPlayer);
-        SendImpact(9, (byte)index, cutCenter, primaryTarget);
+        SendImpact(WeepCueId.UltRainblade, (byte)index, cutCenter, primaryTarget);
         PresentSinglePlayerRainblade(index, angle, cutCenter, primaryTarget);
 
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
@@ -99,11 +97,13 @@ public partial class SlashedDreamUltimate : WeepProjectile
             profile,
             index,
             baseDamage,
-            uniqueKnotRoots,
-            cutRoots,
+            uniqueKnotRootsScratch,
+            cutRootsScratch,
             angle,
             ref enemiesHit
         );
+        uniqueKnotRootsScratch.Clear();
+        cutRootsScratch.Clear();
 
         SpawnRainbladeFallbackDust(enemiesHit, cutCenter, angle);
     }
@@ -123,12 +123,12 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 cutCenter,
                 false,
                 suppressPetals: RainbladeFlowerSystem.ShouldCreate(
-                    9,
+                    (byte)WeepCueId.UltRainblade,
                     primaryTarget == null ? ushort.MaxValue : (ushort)primaryTarget.whoAmI
                 )
             );
             RainbladeFlowerSystem.SpawnFromImpactCue(
-                9,
+                (byte)WeepCueId.UltRainblade,
                 (byte)index,
                 CasterProjectile.Slot(Projectile),
                 cutCenter,

@@ -40,7 +40,7 @@ public partial class OctoboltCrossRift
     {
         scope.DomainRed = true;
         float age = MathF.Max(0f, timer - 1f);
-        float total = NaughtDomainAttackTuning.FinaleVisualTicks - 1f;
+        float total = MathF.Max(1f, NaughtDomainAttackTuning.FinaleVisualTicks - 1f);
         float progress = MathHelper.Clamp(age / total, 0f, 1f);
 
         float popT = MathHelper.Clamp(
@@ -58,7 +58,7 @@ public partial class OctoboltCrossRift
         float collapseP =
             age <= holdTicks
                 ? 0f
-                : MathHelper.Clamp((age - holdTicks) / (total - holdTicks), 0f, 1f);
+                : MathHelper.Clamp((age - holdTicks) / MathF.Max(1f, total - holdTicks), 0f, 1f);
         float collapseScale =
             1f
             - MathF.Pow(collapseP, NaughtDomainAttackTuning.FinaleSingularityCollapsePower)

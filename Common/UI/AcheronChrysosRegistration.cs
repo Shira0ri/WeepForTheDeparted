@@ -49,6 +49,8 @@ public class AcheronChrysosRegistration : ModSystem
         );
     }
 
+    public override void OnWorldLoad() => ResetUiSessionState();
+
     public override void OnWorldUnload() => ResetUiSessionState();
 
     public override void ClearWorld() => ResetUiSessionState();
@@ -106,6 +108,7 @@ public class AcheronChrysosRegistration : ModSystem
             GetCustomTooltip = GetCustomTooltip,
             DrawCustomOrb = static (sb, player, ctx) =>
                 AcheronUltOrbRenderer.Draw(sb, player, ctx, _emblemAsset?.Value),
+            CustomOrbVisualRadiusScale = AcheronUltOrbTuning.RingDiameterToOrbRadius * 0.5f,
             SuppressDefaultEmblem = true,
         };
     }
@@ -332,8 +335,11 @@ public class AcheronChrysosRegistration : ModSystem
         }
     }
 
-    internal static bool IsDomainActiveFor(Player player) =>
-        player != null && player.active && DomainNet.IsFullActive(player.whoAmI);
+    internal static bool IsDomainActiveFor(Player? player) =>
+        player != null
+        && player.active
+        && (uint)player.whoAmI < (uint)Main.maxPlayers
+        && DomainNet.IsFullActive(player.whoAmI);
 
     internal static int CountActiveClones(Player player) =>
         player != null && player.active ? NaughtClone.CountForOwner(player.whoAmI) : 0;

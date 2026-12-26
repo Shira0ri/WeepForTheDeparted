@@ -13,7 +13,7 @@ public partial class SlashedDreamUltimate
     private Vector2 ComputeCombatAnchorScreenPos()
     {
         Vector2 halfScreen = new(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
-        NPC? primary = FindPrimaryTarget();
+        NPC? primary = FindPrimaryTargetForCamera();
         Vector2 targetOffset = Vector2.Zero;
         if (primary != null)
         {

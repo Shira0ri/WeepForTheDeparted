@@ -165,16 +165,55 @@ public partial class NihilityDomainSystem : ModSystem
     {
         if (manager is null || string.IsNullOrEmpty(key))
             return;
-        Dictionary<string, CustomSky>? effects = GetEffects(manager);
-        if (effects is null || !effects.TryGetValue(key, out CustomSky? entry))
-            return;
-        if (entry is null)
-        {
-            effects.Remove(key);
-            return;
-        }
         try
         {
+            Dictionary<string, CustomSky>? effects = GetEffects(manager);
+            if (effects is null || !effects.TryGetValue(key, out CustomSky? entry))
+                return;
+            if (entry is null)
+            {
+                effects.Remove(key);
+                return;
+            }
+            try
+            {
+                try
+                {
+                    if (entry.IsActive())
+                        manager.Deactivate(key);
+                }
+                catch (InvalidOperationException)
+                {
+                    // Ignore deactivation errors during mod unload.
+                }
+                entry.Reset();
+            }
+            finally
+            {
+                effects.Remove(key);
+                GetActiveSkies(manager)?.Remove(entry);
+            }
+        }
+        catch (Exception ex) when (ex is MissingFieldException or TypeLoadException)
+        {
+            // Ignore private-field mismatch on unload across tML updates.
+        }
+    }
+
+    internal static void UnregisterFilter(FilterManager? manager, string? key)
+    {
+        if (manager is null || string.IsNullOrEmpty(key))
+            return;
+        try
+        {
+            Dictionary<string, Filter>? effects = GetEffects(manager);
+            if (effects is null || !effects.TryGetValue(key, out Filter? entry))
+                return;
+            if (entry is null)
+            {
+                effects.Remove(key);
+                return;
+            }
             try
             {
                 if (entry.IsActive())
@@ -184,49 +223,24 @@ public partial class NihilityDomainSystem : ModSystem
             {
                 // Ignore deactivation errors during mod unload.
             }
-            entry.Reset();
-        }
-        finally
-        {
-            effects.Remove(key);
-            GetActiveSkies(manager)?.Remove(entry);
-        }
-    }
-
-    internal static void UnregisterFilter(FilterManager? manager, string? key)
-    {
-        if (manager is null || string.IsNullOrEmpty(key))
-            return;
-        Dictionary<string, Filter>? effects = GetEffects(manager);
-        if (effects is null || !effects.TryGetValue(key, out Filter? entry))
-            return;
-        if (entry is null)
-        {
-            effects.Remove(key);
-            return;
-        }
-        try
-        {
-            if (entry.IsActive())
-                manager.Deactivate(key);
-        }
-        catch (InvalidOperationException)
-        {
-            // Ignore deactivation errors during mod unload.
-        }
-        finally
-        {
-            effects.Remove(key);
-            LinkedList<Filter>? activeFilters = GetActiveFilters(manager);
-            if (
-                activeFilters?.Remove(entry) == true
-                && entry.Priority >= GetPriorityThreshold(manager)
-            )
+            finally
             {
-                ref int activeCount = ref GetActiveFilterCount(manager);
-                if (activeCount > 0)
-                    activeCount--;
+                effects.Remove(key);
+                LinkedList<Filter>? activeFilters = GetActiveFilters(manager);
+                if (
+                    activeFilters?.Remove(entry) == true
+                    && entry.Priority >= GetPriorityThreshold(manager)
+                )
+                {
+                    ref int activeCount = ref GetActiveFilterCount(manager);
+                    if (activeCount > 0)
+                        activeCount--;
+                }
             }
+        }
+        catch (Exception ex) when (ex is MissingFieldException or TypeLoadException)
+        {
+            // Ignore private-field mismatch on unload across tML updates.
         }
     }
 
@@ -243,13 +257,23 @@ public partial class NihilityDomainSystem : ModSystem
 
         private static Func<EffectManager<T>, Dictionary<string, T>?> CreateGetter()
         {
-            ParameterExpression param = Expression.Parameter(typeof(EffectManager<T>), "manager");
-            return Expression
-                .Lambda<Func<EffectManager<T>, Dictionary<string, T>?>>(
-                    Expression.Field(param, "_effects"),
-                    param
-                )
-                .Compile();
+            try
+            {
+                ParameterExpression param = Expression.Parameter(
+                    typeof(EffectManager<T>),
+                    "manager"
+                );
+                return Expression
+                    .Lambda<Func<EffectManager<T>, Dictionary<string, T>?>>(
+                        Expression.Field(param, "_effects"),
+                        param
+                    )
+                    .Compile();
+            }
+            catch (Exception ex) when (ex is ArgumentException or MissingFieldException)
+            {
+                return static _ => null;
+            }
         }
     }
 

@@ -42,8 +42,6 @@ public class NaughtSlashVisual : WeepProjectile
 
     public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
-    private WeepProjectileRef parentRef = new(0, -1, 0, 0);
-
     public override string Texture => "ChrysosLib/Assets/Textures/SlashBrush01";
 
     public override void SetDefaults()
@@ -92,8 +90,6 @@ public class NaughtSlashVisual : WeepProjectile
         ColDark = dark;
         ParentSwingWhoAmI = parentWhoAmI;
         Projectile.ai[2] = angle;
-        if ((uint)parentWhoAmI < Main.maxProjectiles)
-            parentRef = WeepProjectileRef.Of(Main.projectile[parentWhoAmI]);
     }
 
     public static NaughtSlashVisual? SpawnSlashArc(
@@ -151,7 +147,6 @@ public class NaughtSlashVisual : WeepProjectile
 
     internal override void WriteState(BinaryWriter writer)
     {
-        parentRef.Write(writer);
         writer.Write((byte)((AnchorToOwner ? 1 : 0) | (VisualOnly ? 2 : 0) | (domainRed ? 4 : 0)));
         writer.Write((ushort)Math.Clamp(MaxTime, 1, ushort.MaxValue));
         writer.Write((ushort)Math.Clamp(Projectile.timeLeft, 0, ushort.MaxValue));
@@ -165,7 +160,6 @@ public class NaughtSlashVisual : WeepProjectile
 
     internal override void ReadState(BinaryReader reader, bool accepted)
     {
-        var parent = WeepProjectileRef.Read(reader);
         byte flags = reader.ReadByte();
         ushort lifetime = reader.ReadUInt16();
         ushort timeLeft = reader.ReadUInt16();
@@ -189,7 +183,6 @@ public class NaughtSlashVisual : WeepProjectile
         )
             return;
 
-        parentRef = parent;
         AnchorToOwner = (flags & 1) != 0;
         VisualOnly = (flags & 2) != 0;
         domainRed = (flags & 4) != 0;

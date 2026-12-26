@@ -32,7 +32,7 @@ public partial class SlashedDreamUltimate
         }
         else
         {
-            EvaluateRainblade2Zanshin(skyApexPos, skyZanshinPos);
+            EvaluateRainblade2Zanshin(coilLowPos, skyApexPos, skyZanshinPos);
         }
 
         PlayerVel3D = PlayerPos3D - prevPos;

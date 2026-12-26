@@ -60,7 +60,8 @@ public partial class NaughtPlayer
             | (ChrysosKeybindSystem.UltKeybind?.JustPressed == true ? 32 : 0)
         );
         if (
-            Main.mouseRight
+            Main.netMode != NetmodeID.SinglePlayer
+            && Main.mouseRight
             && Main.mouseRightRelease
             && !Main.playerInventory
             && !Player.mouseInterface
@@ -83,18 +84,6 @@ public partial class NaughtPlayer
 
         if (!IsNaughtActive && !IsInUltimate && localHeld == 0)
             return;
-
-        if (
-            ultimate
-            && (ChrysosDebug.BypassActiveLocks || !IsInUltimate)
-            && IsNaughtActive
-            && !IsNaughtHeld
-            && SlashedDream >= MaxSlashedDream
-            && (ChrysosDebug.NoAbilityCooldowns || UltimateRecastCooldown <= 0)
-        )
-        {
-            ultLockedSlot = TrySelectNaughtHotbarSlot();
-        }
 
         bool changed = localHeld != held;
         localHeld = held;
@@ -264,10 +253,10 @@ public partial class NaughtPlayer
             TryActivateUltimate();
         }
 
-        ProcessRemoteWeaponActions(buttons, edges);
+        ProcessRemoteWeaponActions(sequence, buttons, edges);
     }
 
-    private void ProcessRemoteWeaponActions(byte buttons, byte edges)
+    private void ProcessRemoteWeaponActions(uint sequence, byte buttons, byte edges)
     {
         if (
             !IsNaughtHeld
@@ -301,6 +290,7 @@ public partial class NaughtPlayer
             );
             if (spawn < Main.maxProjectiles)
             {
+                acceptedDashSequence = sequence;
                 if (!ChrysosDebug.NoRecastDebounce)
                     DashRecastCooldown = Math.Max(DashRecastCooldown, 1);
             }

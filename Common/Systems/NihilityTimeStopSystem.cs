@@ -35,7 +35,7 @@ public sealed class NihilityTimeStopSystem : ModSystem
             return;
 
         if (activeTokens.Remove(token) && activeTokens.Count == 0)
-            ResumeAllNPCs();
+            ResumeAllEntities();
     }
 
     public static void ClearAll()
@@ -44,10 +44,10 @@ public sealed class NihilityTimeStopSystem : ModSystem
             return;
 
         activeTokens.Clear();
-        ResumeAllNPCs();
+        ResumeAllEntities();
     }
 
-    private static void ResumeAllNPCs()
+    private static void ResumeAllEntities()
     {
         for (int i = 0; i < Main.maxNPCs; i++)
         {
@@ -59,6 +59,20 @@ public sealed class NihilityTimeStopSystem : ModSystem
                 && stasis.IsSuspended
             )
                 stasis.Restore(npc);
+        }
+
+        for (int i = 0; i < Main.maxProjectiles; i++)
+        {
+            Projectile projectile = Main.projectile[i];
+            if (
+                projectile != null
+                && projectile.active
+                && projectile.TryGetGlobalProjectile<GlobalProjectiles.NihilityTimeStopProjectile>(
+                    out var projStasis
+                )
+                && projStasis.IsFrozen
+            )
+                projStasis.Restore(projectile);
         }
     }
 

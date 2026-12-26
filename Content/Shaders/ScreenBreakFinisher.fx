@@ -128,7 +128,7 @@ float4 PS_Snap1PreBreak(float2 uv : TEXCOORD0) : COLOR0
 
     // Flat-shaded Voronoi facet glints: select glass panes catch sharp white/crimson specular flashes while others darken.
     float facet = masks.g * paneAmt;
-    float facetDark = (1.0 - smoothstep(0.05, 0.22, masks.g)) * 0.16 * paneAmt * smoothstep(0.95, 0.15, rCenter);
+    float facetDark = (1.0 - smoothstep(0.05, 0.22, masks.g)) * 0.16 * paneAmt * (1.0 - smoothstep(0.15, 0.95, rCenter));
     sceneRgb *= (1.0 - facetDark);
     float3 facetTint = lerp(float3(1.05, 0.20, 0.28), float3(1.45, 1.32, 1.38), smoothstep(0.45, 0.92, masks.g));
     sceneRgb += facetTint * (facet * 0.26 * (0.45 + 0.55 * sin(u * 9.0 + rCenter * 6.0) * 0.5 + 0.25));
@@ -136,7 +136,7 @@ float4 PS_Snap1PreBreak(float2 uv : TEXCOORD0) : COLOR0
     // Carve razor-sharp 3-tier angular crystalline crack trenches.
     float clawSeed = smoothstep(0.18, 0.48, u);
     float crackOcc = saturate(max(masks.a * clawSeed * 0.85, masks.r * reveal));
-    float epicenterVoid = cavity.r * smoothstep(0.68, 0.96, u) * smoothstep(0.32, 0.08, rCenter);
+    float epicenterVoid = cavity.r * smoothstep(0.68, 0.96, u) * (1.0 - smoothstep(0.08, 0.32, rCenter));
     float totalOcc = saturate(max(crackOcc, epicenterVoid));
     sceneRgb = lerp(sceneRgb, float3(0.008, 0.001, 0.003), totalOcc);
 
@@ -202,7 +202,8 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
     float upper = 1.0 - lower;
     float category = floor(warp.a * 6.0 + 0.5);
     float isSilver = step(2.5, category) * step(category, 3.5) * lower;
-    float facing = 0.58 + 0.42 * pow(max(ndotl, 0.0), 2.0);
+    float ndotlPos = max(ndotl, 0.0);
+    float facing = 0.58 + 0.42 * (ndotlPos * ndotlPos);
     float gArg = (sGrad + 0.27 - 0.83 * sin(sweepRad * 2.2)) / 0.39;
     float grazing = exp(-(gArg * gArg));
     float flare = smoothstep(12.735, 13.118, uTime) * (1.0 - smoothstep(13.243, 13.532, uTime));
@@ -297,7 +298,7 @@ float4 PS_CompositeShards(float2 uv : TEXCOORD0) : COLOR0
     float afterglow = smoothstep(12.650, 12.850, uTime) * (1.0 - smoothstep(13.44, 13.615, uTime));
 
     // Strictly protect dark obsidian faces from bloom fog; emit crisp crimson halo strictly outside shard silhouettes.
-    float obsidianProtect = 1.0 - 0.96 * shardAlpha * smoothstep(0.55, 0.08, shard.r);
+    float obsidianProtect = 1.0 - 0.96 * shardAlpha * (1.0 - smoothstep(0.08, 0.55, shard.r));
     float shardHalo = max(0.0, bloom.g - shardAlpha) * 0.42;
     float shimmer = 1.0 + 0.04 * sin(uTime * 38.0) * (0.35 + 0.65 * afterglow);
     float bloomScalar = (0.24 * bloom.r * uHdrEncodeScale * obsidianProtect
@@ -328,7 +329,7 @@ float4 PS_CracksAndCollapse(float2 uv : TEXCOORD0) : COLOR0
         float dt = max(0.0, uTime - 12.558);
         float uExp = 1.0 - exp(-5.4 * dt);
         float tearReach = 0.55 + 1.45 * uExp;
-        float tearMask = smoothstep(tearReach + 0.22, tearReach - 0.14, rNorm);
+        float tearMask = 1.0 - smoothstep(tearReach - 0.14, tearReach + 0.22, rNorm);
 
         float holdDecay = 1.0 - 0.22 * smoothstep(12.729, 13.520, uTime);
         float surgeRamp = smoothstep(12.562, 12.729, uTime);
@@ -444,7 +445,7 @@ float4 PS_Aftermath(float2 uv : TEXCOORD0) : COLOR0
 
 float4 PS_ImpactAtlas(float2 uv : TEXCOORD0) : COLOR0
 {
-    float frame = min(floor(saturate((uProgress - uCrimsonStart) / (1.0 - uCrimsonStart)) * 6.0), 5.0);
+    float frame = min(floor(saturate((uProgress - uCrimsonStart) / max(1.0 - uCrimsonStart, 1e-4)) * 6.0), 5.0);
     float2 cell = float2(fmod(frame, 3.0), floor(frame / 3.0));
     float2 atlasUV = (cell + clamp(uv, 0.001, 0.999)) / float2(3.0, 2.0);
     return FinishOverlay(float4(tex2D(uPrimary, atlasUV).rgb, 1.0), uv);

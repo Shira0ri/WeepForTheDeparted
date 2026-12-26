@@ -106,15 +106,15 @@ float4 BoltPS(PSInput input) : COLOR0
             float freq = 3.0 + fi * 1.15;
             float seg = frac(v * freq + uSeed * 3.1 + fi * 0.37);
             float pick = tex2D(noiseSamp, float2(floor(v * freq) * 0.23 + uSeed, 0.38 + fi * 0.21)).r;
-            if (pick < 0.50)
-                continue;
+            // Branchless mask avoids varying continue before tex2D in subsequent unrolled iterations.
+            float active = step(0.50, pick);
 
             float dir = (frac(pick * 13.37 + fi * 0.5) > 0.5) ? 1.0 : -1.0;
             float grow = saturate(uAge / 0.28) * (1.0 - decay);
             float reach = dir * (pick - 0.48) * 1.85 * grow;
             float bx = trunk + reach * seg;
             float bw = 0.045 * (1.0 - seg) + 0.007;
-            branch += saturate(1.0 - abs(x - bx) / max(bw, 1e-4)) * (1.0 - seg) * uBranch;
+            branch += saturate(1.0 - abs(x - bx) / max(bw, 1e-4)) * (1.0 - seg) * uBranch * active;
         }
         branch = saturate(branch);
     }

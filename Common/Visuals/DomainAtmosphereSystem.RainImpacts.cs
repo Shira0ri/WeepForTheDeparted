@@ -80,7 +80,8 @@ public sealed partial class DomainAtmosphereSystem
 
     private static void DrawImpactRing(SpriteBatch batch, Particle particle)
     {
-        Texture2D texture = ringTexture!;
+        if (ringTexture is not { IsDisposed: false } texture || particle.Life <= 0)
+            return;
         float progress = particle.Age / particle.Life;
         float width = MathHelper.Lerp(
             DomainAtmosphereTuning.RingStartWidth,

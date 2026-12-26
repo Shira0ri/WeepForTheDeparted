@@ -50,12 +50,12 @@ public partial class SlashedDreamUltimate
             IsPartialDomain = partial == 1;
     }
 
-    internal void Publish(int toWho = -1, bool ended = false)
+    private static ushort ClampUShort(int value) => (ushort)Math.Clamp(value, 0, ushort.MaxValue);
+
+    internal void Publish(int toWho = -1, bool ended = false, NaughtPlayer? casterOverride = null)
     {
-        if (
-            Main.netMode != NetmodeID.Server
-            || Owner?.GetModPlayer<NaughtPlayer>() is not { } caster
-        )
+        NaughtPlayer? caster = casterOverride ?? Owner?.GetModPlayer<NaughtPlayer>();
+        if (Main.netMode != NetmodeID.Server || caster == null)
             return;
 
         CastId = CasterProjectile.Generation(Projectile);
@@ -70,6 +70,22 @@ public partial class SlashedDreamUltimate
             return;
 
         using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.UltimateState);
+        WritePublishPayload(packet, caster, ended, phase);
+        packet.Send(toWho);
+        if (toWho < 0)
+        {
+            lastPublished = transition;
+            lastPublishTick = WeepNet.Tick;
+        }
+    }
+
+    private void WritePublishPayload(
+        WeepNetPacket packet,
+        NaughtPlayer caster,
+        bool ended,
+        byte phase
+    )
+    {
         caster.WritePlayerRef(packet);
         packet.Write(CastId);
         packet.Write(++netRevision);
@@ -83,12 +99,12 @@ public partial class SlashedDreamUltimate
         packet.Write((sbyte)LockedFacingDir);
         packet.WriteVector(freezePosition);
         packet.WriteVector(UltOrigin);
-        packet.Write((ushort)Timer);
-        packet.Write((ushort)swingTimer);
-        packet.Write((ushort)swingDuration);
-        packet.Write((ushort)sheathTimer);
-        packet.Write((ushort)Math.Max(0, remainingSlashingTime));
-        packet.Write((ushort)hitstopFrames);
+        packet.Write(ClampUShort(Timer));
+        packet.Write(ClampUShort(swingTimer));
+        packet.Write(ClampUShort(swingDuration));
+        packet.Write(ClampUShort(sheathTimer));
+        packet.Write(ClampUShort(remainingSlashingTime));
+        packet.Write(ClampUShort(hitstopFrames));
         packet.Write((byte)swingType);
         packet.Write(NetFlags);
         packet.WriteVector(new(stageStartPos3D.F, stageStartPos3D.U));
@@ -98,12 +114,6 @@ public partial class SlashedDreamUltimate
         packet.Write(sheathStartPos3D.Z);
         packet.Write(sheathStartLean);
         packet.Write(cinematicSpeed);
-        packet.Send(toWho);
-        if (toWho < 0)
-        {
-            lastPublished = transition;
-            lastPublishTick = WeepNet.Tick;
-        }
     }
 
     private void SampleReplica(NaughtPlayer naught)
@@ -145,17 +155,19 @@ public partial class SlashedDreamUltimate
 
         LockCaster(naught);
         UpdateUltMusic();
-        UpdateFinisherProgress();
         bool inHitstop = hitstopFrames > 0;
-        if (inHitstop && !seedPose)
-            return;
-
         if (DomainNet.CanPresent(naught.Player))
         {
-            if (!inHitstop)
-                UpdateVisualBuffers();
-            UpdateChoreographyAndPlayerPose();
+            UpdateFinisherProgress();
+            if (!inHitstop || seedPose)
+            {
+                if (!inHitstop)
+                    UpdateVisualBuffers();
+                UpdateChoreographyAndPlayerPose();
+            }
         }
+        if (inHitstop && !seedPose)
+            return;
         naught.Player.direction = VisualDrawDirection >= 0 ? 1 : -1;
         UpdateUltCameraDirector(naught);
     }
@@ -224,6 +236,7 @@ public partial class SlashedDreamUltimate
         if (newSwing)
         {
             preRibbonSpawned = false;
+            preRippleSpawned = false;
             windupAudioPlayed = true;
             realRibbonSpawned = false;
             resurgeWindupFlashSpawned = false;

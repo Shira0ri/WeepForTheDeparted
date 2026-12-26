@@ -157,10 +157,55 @@ public partial class SlashedDreamUltimate
                 throw new InvalidOperationException(
                     $"Right-facing Rainblade flip regressed: r1Coil={rightR1Coil}, r1Dash={rightR1Dash}, r2Coil={rightR2Coil}."
                 );
+
+            CheckStageSymmetry(ult);
         }
         finally
         {
             Main.dedServ = prevDedServ;
         }
+    }
+
+    private static void CheckStageSymmetry(SlashedDreamUltimate ult)
+    {
+        ult.LockedFacingDir = -1;
+        ult.stageStartLean = 0f;
+        ult.swingTimer = 16;
+        ult.EvaluateRainblade1Dash(default, default, default);
+        float leftR1Lean = ult.PlayerLeanShear;
+        ult.EvaluateRainblade2Dash(default, default, default);
+        float leftR2Lean = ult.PlayerLeanShear;
+        ult.EvaluateRainblade3Dash(default, default, default);
+        int leftR3Facing = ult.VisualDrawDirection;
+        float leftR3Lean = ult.PlayerLeanShear;
+        ult.EvaluateResurgeDash(default, default, default);
+        int leftResurgeFacing = ult.VisualDrawDirection;
+        float leftResurgeLean = ult.PlayerLeanShear;
+
+        ult.LockedFacingDir = 1;
+        ult.EvaluateRainblade1Dash(default, default, default);
+        float rightR1Lean = ult.PlayerLeanShear;
+        ult.EvaluateRainblade2Dash(default, default, default);
+        float rightR2Lean = ult.PlayerLeanShear;
+        ult.EvaluateRainblade3Dash(default, default, default);
+        int rightR3Facing = ult.VisualDrawDirection;
+        float rightR3Lean = ult.PlayerLeanShear;
+        ult.EvaluateResurgeDash(default, default, default);
+        int rightResurgeFacing = ult.VisualDrawDirection;
+        float rightResurgeLean = ult.PlayerLeanShear;
+
+        if (
+            leftR3Facing != -1
+            || rightR3Facing != 1
+            || leftResurgeFacing != 1
+            || rightResurgeFacing != -1
+            || MathF.Abs(leftR1Lean + rightR1Lean) > 0.001f
+            || MathF.Abs(leftR2Lean + rightR2Lean) > 0.001f
+            || MathF.Abs(leftR3Lean + rightR3Lean) > 0.001f
+            || MathF.Abs(leftResurgeLean + rightResurgeLean) > 0.001f
+        )
+            throw new InvalidOperationException(
+                "Left/right-facing lean or draw direction symmetry failed across Rainblade/Resurge dashes."
+            );
     }
 }

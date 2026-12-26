@@ -80,7 +80,9 @@ public static partial class HeadlessTests
         Run("DomainAttackPayloadTests.Run", DomainAttackPayloadTests.Run);
         Run(nameof(NaughtPlayer.RunDomainEligibilityTests), NaughtPlayer.RunDomainEligibilityTests);
         Run("AcheronLightConeTests.Run", AcheronLightConeTests.Run);
+        Run("AcheronUiTests.Run", AcheronUiTests.Run);
         Run("NaughtAttackSpeedTests.Run", NaughtAttackSpeedTests.Run);
+        Run(nameof(NaughtPlayer.RunWave2AuditTests), NaughtPlayer.RunWave2AuditTests);
         Run("Beat3HitGeometryTests.Run", Beat3HitGeometryTests.Run);
         Run(nameof(NaughtExWave.RunScratchLifetimeTests), NaughtExWave.RunScratchLifetimeTests);
         Run(nameof(NaughtExWave.RunTargetGenerationTests), NaughtExWave.RunTargetGenerationTests);
@@ -145,7 +147,7 @@ public static partial class HeadlessTests
     {
         NihilityDismember.Actors.Add(new SeveredActor { Slot = 1, CastId = 2 });
         // Reset releases target owners by key, so no GPU resource is needed here.
-        NihilityDismember.Targets.Add((1, 2), null!);
+        NihilityDismember.Targets.Add((1, 0, 2u), null!);
         NihilityDismember.ReassembleFactor = 0.75f;
         reset();
         if (

@@ -104,10 +104,71 @@ public sealed partial class CasterProjectile
             projectile.owner = -1;
             if (GetCaster(projectile) != null)
                 throw new InvalidOperationException("Negative owner admitted a caster.");
+            RunImmunityAndHeaderBoundsTests();
         }
         finally
         {
             Main.netMode = mode;
+        }
+    }
+
+    private static void VerifyImmunityModes()
+    {
+        const int projType = ProjectileID.WoodenArrowFriendly;
+        Projectile.perIDStaticNPCImmunity = new uint[projType + 1][];
+        Projectile.perIDStaticNPCImmunity[projType] = new uint[4];
+        var player = new Player { whoAmI = 0 };
+        var target = new NPC { whoAmI = 1 };
+
+        var globalProj = new Projectile { penetrate = 2, type = projType };
+        RecordTargetImmunity(globalProj, player, target);
+        if (!IsTargetImmune(globalProj, player, target) || target.immune[0] != 10)
+            throw new InvalidOperationException("Global NPC immunity was not recorded.");
+
+        var staticProj = new Projectile
+        {
+            type = projType,
+            usesIDStaticNPCImmunity = true,
+            idStaticNPCHitCooldown = 12,
+        };
+        RecordTargetImmunity(staticProj, player, target);
+        if (!IsTargetImmune(staticProj, player, target))
+            throw new InvalidOperationException("Static NPC immunity was not recorded.");
+        Projectile.perIDStaticNPCImmunity[projType][target.whoAmI] = Main.GameUpdateCount;
+        if (IsTargetImmune(staticProj, player, target))
+            throw new InvalidOperationException("Static NPC immunity did not expire.");
+
+        var localProj = new Projectile
+        {
+            type = projType,
+            usesLocalNPCImmunity = true,
+            localNPCHitCooldown = 8,
+        };
+        RecordTargetImmunity(localProj, player, target);
+        if (!IsTargetImmune(localProj, player, target))
+            throw new InvalidOperationException("Local NPC immunity was not recorded.");
+    }
+
+    private static void RunImmunityAndHeaderBoundsTests()
+    {
+        if (
+            !AreHeaderBoundsValid(0, 0)
+            || !AreHeaderBoundsValid(MaxSyncedLifetimeTicks, MaxSyncedCritChance)
+            || AreHeaderBoundsValid(-1, 0)
+            || AreHeaderBoundsValid(MaxSyncedLifetimeTicks + 1, 0)
+            || AreHeaderBoundsValid(10, -1)
+            || AreHeaderBoundsValid(10, MaxSyncedCritChance + 1)
+        )
+            throw new InvalidOperationException("CasterProjectile header bounds check failed.");
+
+        uint[][] savedStatic = Projectile.perIDStaticNPCImmunity;
+        try
+        {
+            VerifyImmunityModes();
+        }
+        finally
+        {
+            Projectile.perIDStaticNPCImmunity = savedStatic;
         }
     }
 }

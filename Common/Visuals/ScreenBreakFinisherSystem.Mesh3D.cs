@@ -406,11 +406,14 @@ public sealed partial class ScreenBreakFinisherSystem
 
     internal static bool HasMeshResources => shardGeometry is not null || shardRenderer is not null;
 
-    internal static void ResetMeshResources()
+    internal static ChrysosPrismShardRenderer? DetachMeshResources()
     {
-        shardRenderer?.Dispose();
+        ChrysosPrismShardRenderer? oldRenderer = shardRenderer;
         shardRenderer = null;
         shardGeometry = null;
         shardTransforms = null;
+        return oldRenderer;
     }
+
+    internal static void ResetMeshResources() => DetachMeshResources()?.Dispose();
 }

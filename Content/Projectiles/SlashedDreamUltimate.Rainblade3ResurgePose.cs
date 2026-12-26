@@ -49,7 +49,7 @@ public partial class SlashedDreamUltimate
         }
         else
         {
-            EvaluateResurgeZanshin(flashEndLeftPos, finalSettleLeftPos);
+            EvaluateResurgeZanshin(windupPoisedPos, flashEndLeftPos, finalSettleLeftPos);
         }
 
         PlayerVel3D = PlayerPos3D - prevPos;

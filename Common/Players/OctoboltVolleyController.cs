@@ -67,13 +67,18 @@ internal sealed partial class OctoboltVolleyController
         byte Pose,
         sbyte Facing
     )> cloneGatherScratch = new(8);
+    private readonly List<(NaughtClone Clone, int Slot)> fuseClonesScratch = new(8);
 
     public OctoboltVolleyController(NaughtPlayer owner) => this.owner = owner;
+
+    internal static void ClearStaticScratch() => cloneGatherScratch.Clear();
 
     public void Clear()
     {
         ClearVolleyState();
         pendingDashHits.Clear();
+        fuseClonesScratch.Clear();
+        cloneGatherScratch.Clear();
         pendingDashCycleId = 0;
         lastScheduledCycleId = 0;
         lastConsumedCycleId = 0;
@@ -215,28 +220,29 @@ internal sealed partial class OctoboltVolleyController
     {
         Flush();
 
-        var fuseClones = new List<(NaughtClone Clone, int Slot)>(8);
+        fuseClonesScratch.Clear();
         NaughtClone.ForEachOwnerClone(Player.whoAmI, clone =>
         {
             if (!clone.IsMarionetteIndefinite && !clone.SyncDissipating && !clone.IsBeingCollected)
             {
                 clone.AwaitingChainEnd = false;
-                fuseClones.Add((clone, clone.Projectile.whoAmI));
+                fuseClonesScratch.Add((clone, clone.Projectile.whoAmI));
             }
         });
 
-        if (fuseClones.Count == 0)
+        if (fuseClonesScratch.Count == 0)
             return;
 
-        int totalCloneLifetime = ScheduleOctoboltCycleFromFuse(fuseClones);
-        for (int i = 0; i < fuseClones.Count; i++)
+        int totalCloneLifetime = ScheduleOctoboltCycleFromFuse(fuseClonesScratch);
+        for (int i = 0; i < fuseClonesScratch.Count; i++)
         {
-            (NaughtClone clone, int slot) = fuseClones[i];
+            (NaughtClone clone, int slot) = fuseClonesScratch[i];
             int offset = triggerProjWhoAmI >= 0 && slot > triggerProjWhoAmI ? 1 : 0;
             clone.Projectile.timeLeft = totalCloneLifetime + offset;
             if (Main.netMode == NetmodeID.Server)
                 clone.Projectile.netUpdate = true;
         }
+        fuseClonesScratch.Clear();
     }
 
     private int ScheduleOctoboltCycleFromFuse(List<(NaughtClone Clone, int Slot)> fuseClones)
@@ -305,10 +311,11 @@ internal sealed partial class OctoboltVolleyController
         if (cycleId != 0 && (cycleId == lastScheduledCycleId || cycleId == lastConsumedCycleId))
             return;
 
-        if (Main.GameUpdateCount == owner.LastCloneCycleFrame)
+        if (owner.HasLastCloneCycleFrame && Main.GameUpdateCount == owner.LastCloneCycleFrame)
             return;
 
-        owner.LastCloneCycleFrame = (int)Main.GameUpdateCount;
+        owner.HasLastCloneCycleFrame = true;
+        owner.LastCloneCycleFrame = Main.GameUpdateCount;
         if (cycleId != 0)
             lastConsumedCycleId = cycleId;
 
@@ -431,7 +438,8 @@ internal sealed partial class OctoboltVolleyController
                     hitDir,
                     crit: null,
                     knockBack: 3.5f,
-                    isUltimate: false
+                    isUltimate: false,
+                    isE6InheritedUlt: true
                 );
             }
 

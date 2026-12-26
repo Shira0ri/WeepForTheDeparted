@@ -31,7 +31,8 @@ public partial class NaughtPlayer : ModPlayer
         bool noPlayerInteraction = false,
         bool isUltimate = false,
         bool nativeProjectileHit = false,
-        DomainEligibilityParams domainEligibility = DomainEligibilityParams.None
+        DomainEligibilityParams domainEligibility = DomainEligibilityParams.None,
+        bool isE6InheritedUlt = false
     )
     {
         if (target == null || !target.active || target.friendly || damage <= 0)
@@ -46,7 +47,12 @@ public partial class NaughtPlayer : ModPlayer
         damageType ??= sourceProj?.DamageType ?? WeepCompatibility.TrueMelee;
 
         using var debuffSource = AttributedNpcDebuffSystem.EnterSource(Player);
-        var previous = EnterStrikeDomainContext(sourceProj, isUltimate, domainEligibility);
+        var previous = EnterStrikeDomainContext(
+            sourceProj,
+            isUltimate,
+            isE6InheritedUlt,
+            domainEligibility
+        );
         bool isTrueUltForShare = IsTrueUltimateStrike(sourceProj);
 
         int damageDone = 0;
@@ -182,7 +188,12 @@ public partial class NaughtPlayer : ModPlayer
             applyHitModifiers,
             ref modifiers,
             (ref NPC.HitModifiers mods) =>
-                PlayerLoader.ModifyHitNPCWithItem(Player, ResolveNaughtItem(), target, ref mods)
+            {
+                Item naughtItem = ResolveNaughtItem();
+                ItemLoader.ModifyHitNPC(naughtItem, Player, target, ref mods);
+                NPCLoader.ModifyHitByItem(target, Player, naughtItem, ref mods);
+                PlayerLoader.ModifyHitNPCWithItem(Player, naughtItem, target, ref mods);
+            }
         );
         return GetNaughtCritChance() + (e1Applies ? e1Bonus : 0);
     }
@@ -282,6 +293,10 @@ public partial class NaughtPlayer : ModPlayer
             NPCLoader.OnHitByProjectile(target, sourceProj, hit, damageDone);
             PlayerLoader.OnHitNPCWithProj(Player, sourceProj, target, in hit, damageDone);
         }
+        else if (sourceProj == null)
+        {
+            DispatchNullSourceItemOnHit(target, hit, damageDone);
+        }
         else
         {
             PlayerLoader.OnHitNPC(Player, target, in hit, damageDone);
@@ -294,6 +309,24 @@ public partial class NaughtPlayer : ModPlayer
                 sourceProj,
                 item: null
             );
+    }
+
+    private void DispatchNullSourceItemOnHit(NPC target, NPC.HitInfo hit, int damageDone)
+    {
+        Item naughtItem = ResolveNaughtItem();
+        ItemLoader.OnHitNPC(naughtItem, Player, target, hit, damageDone);
+        NPCLoader.OnHitByItem(target, Player, naughtItem, hit, damageDone);
+        bool prevSuppress = suppressNaughtItemOnHit;
+        suppressNaughtItemOnHit = true;
+        try
+        {
+            PlayerLoader.OnHitNPCWithItem(Player, naughtItem, target, hit, damageDone);
+        }
+        finally
+        {
+            suppressNaughtItemOnHit = prevSuppress;
+        }
+        PlayerLoader.OnHitNPC(Player, target, in hit, damageDone);
     }
 
     private void ModifyProjectileStrike(

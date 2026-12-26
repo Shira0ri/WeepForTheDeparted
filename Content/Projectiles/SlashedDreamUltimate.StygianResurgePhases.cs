@@ -85,7 +85,7 @@ public partial class SlashedDreamUltimate
                     Owner.Center
                 );
             else if (Main.netMode == NetmodeID.Server)
-                Cue(29, 2);
+                Cue(WeepCueId.UltKatanaVariant, 2);
         }
     }
 
@@ -95,9 +95,9 @@ public partial class SlashedDreamUltimate
         float c = swingTimer / (float)Math.Max(1, coilEndTick);
         float riseEase = Ult3DProjection.EaseOutCubic(MathHelper.Clamp(c * 1.4f, 0f, 1f));
         PlayerPos3D = UltCoord3D.Lerp(stageStartPos3D, windupPoisedPos, riseEase);
-        VisualDrawDirection = -1;
-        PlayerLeanShear = MathHelper.Lerp(stageStartLean, 0.08f, riseEase);
-        PlayerBodyTilt = MathHelper.Lerp(0.08f, 0f, riseEase);
+        VisualDrawDirection = -LockedFacingDir;
+        PlayerLeanShear = MathHelper.Lerp(stageStartLean, 0.08f * LockedFacingDir, riseEase);
+        PlayerBodyTilt = MathHelper.Lerp(0.08f, 0f, riseEase) * LockedFacingDir;
         PlayerWidthScale = 1f;
         PlayerSquashY = MathHelper.Lerp(0.78f, 1.0f, riseEase);
         PlayerStretchAmount = 0f;
@@ -188,9 +188,9 @@ public partial class SlashedDreamUltimate
         float u = (swingTimer - coilEndTick) / (float)Math.Max(1, blurEndTick - coilEndTick);
         float dashEase = Ult3DProjection.EaseOutCubic(u);
         PlayerPos3D = UltCoord3D.Lerp(windupPoisedPos, flashEndLeftPos, dashEase);
-        VisualDrawDirection = -1;
-        PlayerLeanShear = -0.52f;
-        PlayerBodyTilt = -0.14f;
+        VisualDrawDirection = -LockedFacingDir;
+        PlayerLeanShear = -0.52f * LockedFacingDir;
+        PlayerBodyTilt = -0.14f * LockedFacingDir;
         PlayerWidthScale = 1.0f;
         PlayerSquashY = 0.92f;
         ApplyDashStretch(prevPos, PlayerPos3D, 2.45f);
@@ -211,15 +211,20 @@ public partial class SlashedDreamUltimate
         BladeGlowIntensity = 1.35f;
     }
 
-    private void EvaluateResurgeZanshin(UltCoord3D flashEndLeftPos, UltCoord3D finalSettleLeftPos)
+    private void EvaluateResurgeZanshin(
+        UltCoord3D windupPoisedPos,
+        UltCoord3D flashEndLeftPos,
+        UltCoord3D finalSettleLeftPos
+    )
     {
         // Sub-phase 3: Composed follow-through in deep -Z Left
+        SpawnResurgeRibbon(windupPoisedPos, flashEndLeftPos);
         float z = (swingTimer - blurEndTick) / (float)Math.Max(1, swingDuration - blurEndTick);
         float settle = Ult3DProjection.EaseOutCubic(z);
         PlayerPos3D = UltCoord3D.Lerp(flashEndLeftPos, finalSettleLeftPos, settle);
-        VisualDrawDirection = -1;
-        PlayerLeanShear = MathHelper.Lerp(-0.46f, -0.18f, settle);
-        PlayerBodyTilt = MathHelper.Lerp(-0.12f, 0f, settle);
+        VisualDrawDirection = -LockedFacingDir;
+        PlayerLeanShear = MathHelper.Lerp(-0.46f, -0.18f, settle) * LockedFacingDir;
+        PlayerBodyTilt = MathHelper.Lerp(-0.12f, 0f, settle) * LockedFacingDir;
         PlayerWidthScale = 1f;
         PlayerSquashY = MathHelper.Lerp(0.90f, 0.94f, settle);
         PlayerStretchAmount = 0f;

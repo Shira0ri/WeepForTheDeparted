@@ -42,6 +42,7 @@ internal static class ScreenBreakFinisherTests
         CheckCenteredDomainSplit();
         CheckLosslessTexturePack();
         CheckRidgeSurge();
+        CheckDetonationJuiceAndMaskGuards();
     }
 
     private static void CheckPresentationEnvelope()
@@ -496,6 +497,80 @@ internal static class ScreenBreakFinisherTests
         );
         float peak = ScreenBreakFinisherSystem.EvaluateRidgeSurge(ScreenBreakMeshTuning.MeltEndSec);
         Check(MathF.Abs(before - 1f) < 0.0001f && peak > before, "ridge surge ramps in phase 6");
+    }
+
+    private static void CheckDetonationJuiceAndMaskGuards()
+    {
+        Check(
+            ScreenBreakFinisherSystem.ShouldTriggerDetonationJuice(
+                false,
+                false,
+                false,
+                out float spRumble,
+                out float spBlur,
+                out int spHitStop
+            )
+                && MathF.Abs(spRumble - 1f) < 0.0001f
+                && MathF.Abs(spBlur - 1f) < 0.0001f
+                && spHitStop == ScreenBreakFinisherTuning.DetonationHitStopTicks,
+            "SP detonation juice full"
+        );
+        Check(
+            !ScreenBreakFinisherSystem.ShouldTriggerDetonationJuice(
+                true,
+                false,
+                false,
+                out _,
+                out _,
+                out _
+            ),
+            "MP outside audience suppresses detonation juice"
+        );
+        Check(
+            ScreenBreakFinisherSystem.ShouldTriggerDetonationJuice(
+                true,
+                true,
+                true,
+                out float softRumble,
+                out float softBlur,
+                out int softHitStop
+            )
+                && softRumble < 1f
+                && softBlur < 1f
+                && softHitStop == 0,
+            "softened detonation scales rumble/blur and zeroes hitstop"
+        );
+        var pixels = new[] { new Color(255, 0, 0, 255) };
+        Check(
+            !ScreenBreakFinisherSystem.SampleMaskTear(null, 1, 1, new Vector2(0.5f), Vector4.One)
+                && !ScreenBreakFinisherSystem.SampleMaskTear(
+                    pixels,
+                    1,
+                    1,
+                    new Vector2(float.NaN, 0.5f),
+                    Vector4.One
+                )
+                && !ScreenBreakFinisherSystem.SampleMaskTear(
+                    pixels,
+                    1,
+                    1,
+                    new Vector2(1.1f, 0.5f),
+                    Vector4.One
+                )
+                && ScreenBreakFinisherSystem.SampleMaskTear(
+                    pixels,
+                    1,
+                    1,
+                    new Vector2(0.5f),
+                    Vector4.One
+                ),
+            "mask tear guard validation"
+        );
+        Check(
+            !ScreenBreakFinisherSystem.AudienceContainsScreen(Vector2.Zero)
+                && !ScreenBreakFinisherSystem.AudienceContainsScreen(new Vector2(float.NaN, 1080f)),
+            "audience contains screen rejects invalid size"
+        );
     }
 
     private static void Check(bool condition, string message)

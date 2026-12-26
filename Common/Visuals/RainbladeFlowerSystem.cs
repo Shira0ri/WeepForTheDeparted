@@ -161,7 +161,95 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         return aura;
     }
 
+    internal const int MaxActiveFlowers = 16;
     private static readonly List<Flower> Flowers = new(8);
+
+    internal static int ActiveFlowerCount => Flowers.Count;
+
+    internal static int SelectFlowerEvictionIndex(
+        IReadOnlyList<(float Age, float TotalDuration)> flowers
+    )
+    {
+        if (flowers.Count == 0)
+            return -1;
+
+        int oldestFading = -1;
+        float oldestFadingTick = -1f;
+        int oldestAny = 0;
+        float oldestAnyTick = NormalizedTick(flowers[0].Age, flowers[0].TotalDuration);
+
+        for (int i = 0; i < flowers.Count; i++)
+        {
+            float tick = NormalizedTick(flowers[i].Age, flowers[i].TotalDuration);
+            if (tick > oldestAnyTick)
+            {
+                oldestAnyTick = tick;
+                oldestAny = i;
+            }
+            if (tick >= RainbladeFlowerTuning.PetalFadeStartTick && tick > oldestFadingTick)
+            {
+                oldestFadingTick = tick;
+                oldestFading = i;
+            }
+        }
+
+        return oldestFading >= 0 ? oldestFading : oldestAny;
+    }
+
+    private static void EnforceFlowerCap()
+    {
+        while (Flowers.Count >= MaxActiveFlowers)
+        {
+            int index = SelectFlowerEvictionIndex(Flowers);
+            if (index < 0)
+                break;
+            Flowers.RemoveAt(index);
+        }
+    }
+
+    private static int SelectFlowerEvictionIndex(IReadOnlyList<Flower> flowers)
+    {
+        if (flowers.Count == 0)
+            return -1;
+        int oldestFading = -1;
+        float oldestFadingTick = -1f;
+        int oldestAny = 0;
+        float oldestAnyTick = NormalizedTick(flowers[0].Age, flowers[0].TotalDuration);
+        for (int i = 0; i < flowers.Count; i++)
+        {
+            float tick = NormalizedTick(flowers[i].Age, flowers[i].TotalDuration);
+            UpdateEvictionCandidate(
+                i,
+                tick,
+                ref oldestAny,
+                ref oldestAnyTick,
+                ref oldestFading,
+                ref oldestFadingTick
+            );
+        }
+        return oldestFading >= 0 ? oldestFading : oldestAny;
+    }
+
+    internal static void UpdateEvictionCandidate(
+        int index,
+        float tick,
+        ref int oldestAny,
+        ref float oldestAnyTick,
+        ref int oldestFading,
+        ref float oldestFadingTick
+    )
+    {
+        if (tick > oldestAnyTick)
+        {
+            oldestAnyTick = tick;
+            oldestAny = index;
+        }
+        if (tick >= RainbladeFlowerTuning.PetalFadeStartTick && tick > oldestFadingTick)
+        {
+            oldestFadingTick = tick;
+            oldestFading = index;
+        }
+    }
 
     public override void Load() => LoadDrawAssets();
 
@@ -172,7 +260,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         ShouldCreate(cue, target, IsEnabled());
 
     internal static bool ShouldCreate(byte cue, ushort target, bool enabled) =>
-        !Main.dedServ && enabled && cue == 9 && target < Main.maxNPCs;
+        !Main.dedServ && enabled && cue == (byte)WeepCueId.UltRainblade && target < Main.maxNPCs;
 
     internal static float ClampDiameter(Vector2 size) =>
         MathHelper.Clamp(
@@ -275,6 +363,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         float diameter = ClampDiameter(size) * RainbladeFlowerTuning.DiameterScale(variant);
         float totalDuration = ComputeTotalDuration(variant, holdSpeedScale);
         ReplaceOverlappingCores(center, diameter);
+        EnforceFlowerCap();
         Flowers.Add(
             new Flower
             {

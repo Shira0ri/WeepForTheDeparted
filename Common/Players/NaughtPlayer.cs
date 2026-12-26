@@ -15,7 +15,7 @@ namespace WeepForTheDeparted.Common.Players;
 public partial class NaughtPlayer : ModPlayer
 {
     internal int DashCooldown;
-    internal int DashCharges = 4;
+    internal int DashCharges = WeepBalance.Vanilla.DashMaxCharges;
     internal int DashRecastCooldown;
     internal int DashRecastWindow;
     internal int DashBlinkHideTicks;
@@ -176,7 +176,9 @@ public partial class NaughtPlayer : ModPlayer
     private Item? lastKnownNaughtItem;
     private Item? fallbackNaughtItem;
     private bool suppressNaughtHitModifiers;
+    private bool suppressNaughtItemOnHit;
     private bool activeStrikeIsUltimate;
+    private bool activeStrikeIsE6InheritedUlt;
     private bool isInsideStrikeNPC;
     private bool isPropagatingMarionette;
     public bool IsPropagatingMarionette => isPropagatingMarionette;
@@ -209,7 +211,8 @@ public partial class NaughtPlayer : ModPlayer
     public const int BaseCycleSlashCount = 4;
     public const int CycleSlashIntervalTicks = WeepOctoboltTuning.CollectorFlowTravelTicks;
 
-    internal int LastCloneCycleFrame = -1;
+    internal uint LastCloneCycleFrame;
+    internal bool HasLastCloneCycleFrame;
     private float? lastCycleSlashAngle;
 
     public override void SaveData(TagCompound tag)

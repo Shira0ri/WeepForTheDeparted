@@ -4,6 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Content.Projectiles;
@@ -84,9 +85,29 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
             && strength > 0f;
     }
 
+    internal static bool ShouldQueueScreenBreak(
+        bool isMultiplayer,
+        bool audienceContainsScreen,
+        bool hasDrawable,
+        bool inAftermath
+    ) => hasDrawable && !inAftermath && (!isMultiplayer || audienceContainsScreen);
+
     internal static bool QueueScreenBreak()
     {
-        if (!ScreenBreakFinisherSystem.HasAnyDrawable() || ScreenBreakFinisherSystem.InAftermath)
+        bool isMp = Main.netMode == NetmodeID.MultiplayerClient;
+        bool inAudience =
+            !isMp
+            || ScreenBreakFinisherSystem.AudienceContainsScreen(
+                new Vector2(Main.screenWidth, Main.screenHeight)
+            );
+        if (
+            !ShouldQueueScreenBreak(
+                isMp,
+                inAudience,
+                ScreenBreakFinisherSystem.HasAnyDrawable(),
+                ScreenBreakFinisherSystem.InAftermath
+            )
+        )
             return false;
         if (
             !TryBuildScreenBreakRing(

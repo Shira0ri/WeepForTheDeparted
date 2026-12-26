@@ -20,7 +20,7 @@ public partial class NihilityDismember
         });
     }
 
-    internal static void RemoveAndReleaseTarget((int Slot, uint CastId) key)
+    internal static void RemoveAndReleaseTarget((int Slot, int CasterSlot, uint CastId) key)
     {
         if (Targets.Remove(key))
             ChrysosRenderTargetPool.Release(TargetOwner(key));
@@ -83,8 +83,8 @@ public partial class NihilityDismember
         }
     }
 
-    private static string TargetOwner((int Slot, uint CastId) key) =>
-        $"WeepForTheDeparted.Dismember.{key.Slot}.{key.CastId}";
+    private static string TargetOwner((int Slot, int CasterSlot, uint CastId) key) =>
+        $"WeepForTheDeparted.Dismember.{key.Slot}.{key.CasterSlot}.{key.CastId}";
 
     internal static void RenewSnapshots()
     {

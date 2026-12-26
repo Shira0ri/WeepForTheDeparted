@@ -225,13 +225,13 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     // 1) Razor-thin 1px inner photon ring hugging the exact shadow perimeter
     float photonDist = abs(edgeDist - R * 0.006);
     float2 photonExp = exp(float2(-photonDist / (R * 0.0075), -photonDist / (R * 0.034)));
-    float photonWeight = lerp(0.50, 1.0, smoothstep(0.15, -0.35, d.y * invR));
+    float photonWeight = lerp(0.50, 1.0, 1.0 - smoothstep(-0.35, 0.15, d.y * invR));
     hdr += (colCore * (photonExp.x * 1.95) + colSilver * (photonExp.y * 0.34)) * photonWeight * outsideCore;
 
     // 2) Continuous Omega-curve upper lensed arch (RIGHT -> LEFT, opposite front disk)
     float omegaSdf = SMinRift(dist - R * 1.38, -d.y - R * 0.02, R * 0.42);
     float omegaDist = abs(omegaSdf);
-    float upperVis = smoothstep(R * 0.16, -R * 0.02, d.y) * smoothstep(R * 3.6, R * 1.5, abs(d.x));
+    float upperVis = (1.0 - smoothstep(-R * 0.02, R * 0.16, d.y)) * (1.0 - smoothstep(R * 1.5, R * 3.6, abs(d.x)));
 
     float2 safeArch = (abs(d.x) + abs(d.y) < 1e-5) ? float2(1e-5, 0.0) : d;
     float archAngle = atan2(max(-safeArch.y, 0.0), -safeArch.x);
@@ -279,12 +279,12 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
         -abs(d.y - R * 0.07) / (R * 0.24),
         -abs(d.y - R * 0.01) / (R * 0.036),
         -abs(d.y - R * 0.02) / (R * 0.025)));
-    float beneathFade = 1.0 - 0.58 * smoothstep(R * 0.18, R * 0.65, d.y) * smoothstep(R * 1.4, 0.0, abs(d.x));
-    float wispySheet = diskEnvExp.x * smoothstep(R * 4.2, R * 0.9, abs(d.x)) * beneathFade
+    float beneathFade = 1.0 - 0.58 * smoothstep(R * 0.18, R * 0.65, d.y) * (1.0 - smoothstep(0.0, R * 1.4, abs(d.x)));
+    float wispySheet = diskEnvExp.x * (1.0 - smoothstep(R * 0.9, R * 4.2, abs(d.x))) * beneathFade
                      * (0.26 + 0.68 * streakA + 0.48 * fineThread) * darkLanes * diskVis;
     float fastStreak = pow(max(saturate(0.5 + 0.5 * sin(d.x * invR * 6.5 - uTime * 3.2 + streakA * 3.0)), 1e-4), 4.0)
-                     * diskEnvExp.z * smoothstep(R * 2.3, R * 0.2, abs(d.x)) * frontMask;
-    float frontCore = (diskEnvExp.y * smoothstep(R * 3.4, R * 0.6, abs(d.x)) * (1.05 + 0.45 * streakA) + fastStreak * 0.95) * diskVis;
+                     * diskEnvExp.z * (1.0 - smoothstep(R * 0.2, R * 2.3, abs(d.x))) * frontMask;
+    float frontCore = (diskEnvExp.y * (1.0 - smoothstep(R * 0.6, R * 3.4, abs(d.x))) * (1.05 + 0.45 * streakA) + fastStreak * 0.95) * diskVis;
 
     float2 shL = d - float2(-R * 1.65, R * 0.01);
     float2 shR = d - float2( R * 1.65, R * 0.01);
@@ -451,7 +451,7 @@ float3 EvalRecursiveTear(float2 p, float sdf, float openScale)
         float ca = cos(ang);
         float sa = sin(ang);
         q = float2(q.x * ca - q.y * sa, q.x * sa + q.y * ca) * 1.18 - float2(0.06, -0.04);
-        float n = tex2Dlod(noiseSamp, float4(q * 0.55 + uSeed * 0.31 + uTime * 0.08, 0.0, 0.0)).r;
+        float n = tex2D(noiseSamp, q * 0.55 + uSeed * 0.31 + uTime * 0.08).r;
         float seam = exp(-abs(n - 0.5) * 14.0);
         float3 sideCol = lerp(float3(0.45, 0.82, 1.25), float3(1.18, 0.28, 0.72), side);
         accum += lerp(uColBright, sideCol, 0.55) * (seam * weight);

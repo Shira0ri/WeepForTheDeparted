@@ -96,8 +96,8 @@ public partial class SlashedDreamUltimate
         float dashEase = Ult3DProjection.EaseOutCubic(u);
         PlayerPos3D = UltCoord3D.Lerp(coilPos, realApexPos, dashEase);
         VisualDrawDirection = LockedFacingDir;
-        PlayerLeanShear = MathHelper.Lerp(-0.15f, 0.46f, dashEase);
-        PlayerBodyTilt = 0.08f * dashEase;
+        PlayerLeanShear = MathHelper.Lerp(-0.15f, 0.46f, dashEase) * LockedFacingDir;
+        PlayerBodyTilt = 0.08f * dashEase * LockedFacingDir;
         PlayerWidthScale = 1.08f;
         PlayerSquashY = 0.90f;
         ApplyDashStretch(
@@ -131,12 +131,13 @@ public partial class SlashedDreamUltimate
     private void EvaluateRainblade1Zanshin(UltCoord3D realApexPos, UltCoord3D zanshinEndPos)
     {
         // Sub-phase 4: Held Zanshin follow-through pivoting smoothly on lead foot in foreground +Z
+        SpawnRainblade1Ribbon(realApexPos);
         float z = (swingTimer - blurEndTick) / (float)Math.Max(1, swingDuration - blurEndTick);
         float settle = Ult3DProjection.EaseOutCubic(z);
         PlayerPos3D = UltCoord3D.Lerp(realApexPos, zanshinEndPos, settle);
         VisualDrawDirection = LockedFacingDir;
-        PlayerLeanShear = MathHelper.Lerp(0.46f, 0.22f, settle);
-        PlayerBodyTilt = MathHelper.Lerp(0.08f, 0.02f, settle);
+        PlayerLeanShear = MathHelper.Lerp(0.46f, 0.22f, settle) * LockedFacingDir;
+        PlayerBodyTilt = MathHelper.Lerp(0.08f, 0.02f, settle) * LockedFacingDir;
         PlayerWidthScale = 1f;
         PlayerSquashY = MathHelper.Lerp(0.88f, 0.92f, settle);
         PlayerStretchAmount = 0f;

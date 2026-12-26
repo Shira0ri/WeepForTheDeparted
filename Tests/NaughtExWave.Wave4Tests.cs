@@ -17,16 +17,40 @@ public partial class NaughtExWave
         if (wave.initialized)
             throw new InvalidOperationException("NaughtExWave initialized on invalid phase.");
 
-        WriteAndRead(wave, red: 0, phase: 0, ox: float.NaN);
+        WriteAndRead(wave, red: 0, phase: 0, ox: float.NaN, splitTick: 0);
         if (wave.initialized)
             throw new InvalidOperationException("NaughtExWave initialized on NaN origin.");
 
-        WriteAndRead(wave, red: 1, phase: PhaseSplit, ox: 12f);
-        if (!wave.initialized || !wave.DomainRed || wave.Phase != PhaseSplit)
+        WriteAndRead(wave, red: 0, phase: PhaseSplit, ox: 0f, splitTick: SplitDurationTicks + 1);
+        if (wave.initialized)
+            throw new InvalidOperationException(
+                "NaughtExWave initialized on out-of-range splitTimer."
+            );
+
+        WriteAndRead(wave, red: 1, phase: PhaseSplit, ox: 12f, splitTick: 10);
+        if (
+            !wave.initialized
+            || !wave.DomainRed
+            || wave.Phase != PhaseSplit
+            || wave.splitTimer != 10
+            || wave.Projectile.timeLeft != SplitDurationTicks - 10
+        )
             throw new InvalidOperationException("NaughtExWave rejected valid state payload.");
+
+        if (
+            MathF.Abs(NormalizeSeed(-0.25f) - 0.75f) > 1e-5f
+            || MathF.Abs(NormalizeSeed(0.35f) - 0.35f) > 1e-5f
+        )
+            throw new InvalidOperationException("NaughtExWave.NormalizeSeed returned wrong value.");
     }
 
-    private static void WriteAndRead(NaughtExWave wave, byte red, byte phase, float ox)
+    private static void WriteAndRead(
+        NaughtExWave wave,
+        byte red,
+        byte phase,
+        float ox,
+        ushort splitTick = 0
+    )
     {
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
@@ -39,6 +63,7 @@ public partial class NaughtExWave
         writer.Write(0f);
         writer.Write(0f);
         writer.Write(7u);
+        writer.Write(splitTick);
         stream.Position = 0;
         using var reader = new BinaryReader(stream);
         wave.ReadState(reader, accepted: true);

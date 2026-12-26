@@ -86,14 +86,32 @@ public partial class NaughtPlayer : ModPlayer
             }
         }
 
-        if (after > before && !Main.dedServ)
+        if (after > before)
         {
-            anchorData.WitheredRiverApplyFlash = 1f;
-            SpawnWitheredRiverApplyBurst(Player.whoAmI, target, before == 0);
+            if (Main.netMode == NetmodeID.Server)
+                WeepCueRouter.Emit(
+                    this,
+                    WeepCueId.WitheredRiverApply,
+                    target.Center,
+                    variant: before == 0 ? (byte)1 : (byte)0
+                );
+            if (!Main.dedServ)
+            {
+                anchorData.WitheredRiverApplyFlash = 1f;
+                SpawnWitheredRiverApplyBurst(Player.whoAmI, target.Center, before == 0);
+            }
         }
     }
 
-    private static void SpawnWitheredRiverApplyBurst(int owner, NPC target, bool isFirstApply)
+    internal static void PresentWitheredRiverApplyClient(Vector2 pos)
+    {
+        if (Main.dedServ)
+            return;
+
+        SpawnWitheredRiverApplyBurst(Main.myPlayer, pos, isFirstApply: false);
+    }
+
+    private static void SpawnWitheredRiverApplyBurst(int owner, Vector2 center, bool isFirstApply)
     {
         int sparkCount = isFirstApply ? 9 : 5;
         for (int i = 0; i < sparkCount; i++)
@@ -102,7 +120,7 @@ public partial class NaughtPlayer : ModPlayer
             Color col = i % 3 == 0 ? new Color(215, 195, 200) : new Color(215, 32, 60);
             WeepParticles.SpawnNaught<VoidSparkPrt>(
                 owner,
-                target.Center,
+                center,
                 vel,
                 col,
                 isFirstApply ? 0.85f : 0.70f
@@ -115,7 +133,7 @@ public partial class NaughtPlayer : ModPlayer
             Vector2 pVel = Main.rand.NextVector2Circular(2.6f, 2.2f) + Vector2.UnitY * 0.9f;
             WeepParticles.SpawnNaught<CrimsonPetalPrt>(
                 owner,
-                target.Center,
+                center,
                 pVel,
                 new Color(185, 32, 54, 215),
                 0.78f
@@ -163,12 +181,16 @@ public partial class NaughtPlayer : ModPlayer
             || type == ModContent.ProjectileType<OctoboltCrossRift>();
     }
 
+    internal bool IsCurrentE6InheritedUltimateStrike(Projectile? sourceProj) =>
+        IsE6InheritedUltimateStrike(sourceProj)
+        || (HasEidolon6 && sourceProj == null && activeStrikeIsE6InheritedUlt);
+
     public float GetKarmaSeverEffectiveness(Projectile? sourceProj)
     {
         if (IsTrueUltimateStrike(sourceProj))
             return 1.0f;
 
-        if (IsE6InheritedUltimateStrike(sourceProj))
+        if (IsCurrentE6InheritedUltimateStrike(sourceProj))
             return WeepBalance.Active.KarmaSeverE6Scale;
 
         return 0f;
@@ -178,7 +200,7 @@ public partial class NaughtPlayer : ModPlayer
         IsTrueUltimateStrike(proj) || IsE6InheritedUltimateStrike(proj);
 
     public bool IsCurrentStrikeUltimate(Projectile? proj = null) =>
-        IsTrueUltimateStrike(proj) || IsE6InheritedUltimateStrike(proj);
+        IsTrueUltimateStrike(proj) || IsCurrentE6InheritedUltimateStrike(proj);
 
     /// <summary>
     /// Central hit-time modifier choke point for Naught attacks (StillWater, E1, E4, and KarmaSever DR bypass / def pen).
@@ -206,7 +228,7 @@ public partial class NaughtPlayer : ModPlayer
             modifiers.CritDamage += profile.StillWaterCritDamage;
 
         bool isTrueUlt = IsTrueUltimateStrike(sourceProj);
-        bool isE6InheritedUlt = IsE6InheritedUltimateStrike(sourceProj);
+        bool isE6InheritedUlt = IsCurrentE6InheritedUltimateStrike(sourceProj);
         ApplyUltimateAndDomainModifiers(
             target,
             ref modifiers,

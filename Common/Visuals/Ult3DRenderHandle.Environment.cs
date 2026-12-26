@@ -14,13 +14,16 @@ public static partial class Ult3DRenderHandle
 
     private static void DrawFramingVignette(GraphicsDevice gd, Effect ultQuad, float intensity)
     {
+        Texture2D? magicPixel = TextureAssets.MagicPixel?.Value;
+        if (magicPixel is not { IsDisposed: false })
+            return;
         gd.BlendState = BlendState.AlphaBlend;
         gd.SamplerStates[0] = SamplerState.LinearClamp;
         ApplyUltQuadPass(
             ultQuad,
             "VignetteTech",
             Matrix.Identity,
-            TextureAssets.MagicPixel.Value,
+            magicPixel,
             Color.Black,
             silhouetteStrength: 0f
         );

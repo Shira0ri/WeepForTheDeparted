@@ -183,7 +183,7 @@ float4 PS_CoreBloom(float2 coords : TEXCOORD0) : COLOR0
     float aspect = uScreenSize.x / safeH;
     float2 voidDelta = coords - uVoidCenter;
     voidDelta.x *= aspect;
-    float outsideVoid = smoothstep(uVoidRadius, uVoidRadius * 1.08, length(voidDelta));
+    float outsideVoid = smoothstep(uVoidRadius, uVoidRadius + max(uVoidRadius * 0.08, 1e-4), length(voidDelta));
     float2 rippleDelta = coords - uRippleCenter;
     rippleDelta.x *= aspect;
     float wave = 1.0 - smoothstep(uRippleRadius - 0.02, uRippleRadius + 0.04, length(rippleDelta));

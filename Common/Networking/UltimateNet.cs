@@ -45,6 +45,8 @@ internal static class UltimateNet
         float CinematicSpeed
     );
 
+    internal const ushort MaxSlashingRemaining = 540;
+
     private static readonly State[] states = new State[Main.maxPlayers];
     private static readonly uint[] receiptTicks = new uint[Main.maxPlayers];
 
@@ -54,11 +56,13 @@ internal static class UltimateNet
         Array.Clear(receiptTicks);
     }
 
-    internal static uint EstimateAge(uint birth, int caster)
+    internal static uint EstimateAge(uint birth, int caster, uint fallbackAge = 0)
     {
+        if ((uint)caster >= (uint)states.Length)
+            return Math.Min(fallbackAge, 600u);
         State state = states[caster];
         if (state.Cast == 0)
-            return 0;
+            return Math.Min(fallbackAge, 600u);
         int age = unchecked((int)(state.Tick + (WeepNet.Tick - receiptTicks[caster]) - birth));
         return (uint)Math.Clamp(age, 0, 600);
     }
@@ -83,7 +87,7 @@ internal static class UltimateNet
         states[state.Slot] = state;
         receiptTicks[state.Slot] = WeepNet.Tick;
         if (state.Phase == 0 || (state.Flags & 2) != 0)
-            DismemberNet.EndCast(state.Cast);
+            DismemberNet.EndCast(state.Slot, state.Cast);
     }
 
     private static State ReadState(BinaryReader r) =>
@@ -119,7 +123,7 @@ internal static class UltimateNet
             r.ReadSingle()
         );
 
-    private static bool IsValidState(State state) =>
+    internal static bool IsValidState(State state) =>
         state.Slot < Main.maxPlayers
         && state.Session != 0
         && state.Cast != 0
@@ -132,6 +136,7 @@ internal static class UltimateNet
         && state.SwingTimer <= 120
         && state.SwingDuration <= 120
         && state.SheathTimer <= 250
+        && state.SlashingRemaining <= MaxSlashingRemaining
         && state.Hitstop <= 30
         && float.IsFinite(state.StageZ)
         && float.IsFinite(state.StageLean)

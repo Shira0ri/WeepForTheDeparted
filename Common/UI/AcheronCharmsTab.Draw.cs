@@ -92,7 +92,7 @@ internal static partial class AcheronCharmsTab
         if (layout.GridViewport.Width <= 0 || layout.GridViewport.Height <= 0)
             return;
 
-        using (BeginScissor(sb, layout.GridViewport))
+        using (ChrysosUiScissorScope.Begin(sb, layout.GridViewport, SamplerState.PointClamp))
         {
             if (layout.CardWidth <= 0)
                 return;

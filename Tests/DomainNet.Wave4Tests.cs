@@ -47,6 +47,27 @@ internal static partial class DomainNet
                 BaseUltWaveCloseDurationTicks,
                 "BeginUltClosure did not clamp oversized duration."
             );
+
+            if (IsFullActive(-1) || IsFullActive(Main.maxPlayers))
+                throw new InvalidOperationException("IsFullActive accepted out-of-range slot.");
+
+            field.IsPartial = true;
+            field.HoldTicks = 42;
+            field.Session = unchecked(naught.NetworkSession + 1u);
+            naught.DomainHoldTimer = 42;
+            if (!TryInvalidateField(0, field, naught))
+                throw new InvalidOperationException(
+                    "TryInvalidateField did not invalidate mismatched session."
+                );
+            AssertEqual(ReadFieldPhase(field), 0, "TryInvalidateField did not clear Phase.");
+            if (ReadFieldPartial(field))
+                throw new InvalidOperationException("TryInvalidateField did not clear IsPartial.");
+            AssertEqual(ReadFieldHold(field), 0, "TryInvalidateField did not clear HoldTicks.");
+            AssertEqual(
+                ReadDomainHoldTimer(naught),
+                0,
+                "TryInvalidateField did not clear DomainHoldTimer."
+            );
         }
         finally
         {
@@ -55,6 +76,14 @@ internal static partial class DomainNet
             Main.player[0] = savedPlayer;
         }
     }
+
+    private static int ReadFieldPhase(Field field) => field.Phase;
+
+    private static bool ReadFieldPartial(Field field) => field.IsPartial;
+
+    private static int ReadFieldHold(Field field) => field.HoldTicks;
+
+    private static int ReadDomainHoldTimer(NaughtPlayer naught) => naught.DomainHoldTimer;
 
     private static void AssertEqual(int actual, int expected, string message)
     {

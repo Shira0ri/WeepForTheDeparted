@@ -95,7 +95,7 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     float endTaper0 = pow(max(saturate(sin(u * PI)), 1e-4), 0.42);
     float reveal0 = smoothstep(u - 0.08, u + 0.02, sweep0);
     float bodyWidth0 = (0.85 - erode0 * 0.55 - (1.0 - beamNoise) * 0.22) * endTaper0;
-    float outerMask0 = smoothstep(bodyWidth0, bodyWidth0 - 0.28, absCy) * reveal0;
+    float outerMask0 = (1.0 - smoothstep(bodyWidth0 - 0.28, bodyWidth0, absCy)) * reveal0;
 
     // Razor-sharp white-hot core spine
     float spine0 = exp(-((absCy / max(0.035, 0.14 * endTaper0 * (1.0 - erode0 * 0.65))) * (absCy / max(0.035, 0.14 * endTaper0 * (1.0 - erode0 * 0.65))))) * reveal0;
@@ -113,8 +113,8 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     float warpN1 = tex2D(noiseSamp, warpUV1).r - 0.5;
     float flowN1 = tex2D(noiseSamp, float2(u * 3.0 - uTime * 2.1 + uSeed * 0.5, cy * 0.5 + warpN1 * 0.35)).r;
     float taper1 = pow(max(saturate(u), 1e-4), 0.55) * pow(max(saturate((1.0 - u) / 0.22 + 0.05), 1e-4), 0.45);
-    float tear1 = 0.28 * (1.0 - u) * flowN1;
-    float edge1 = smoothstep(0.92 * taper1 - tear1, 0.48 * taper1, absCy);
+    float tear1 = 0.28 * (1.0 - u) * flowN1 * taper1;
+    float edge1 = 1.0 - smoothstep(0.48 * taper1, 0.92 * taper1 - tear1, absCy);
     float core1 = exp(-((absCy / max(0.05, 0.22 * taper1)) * (absCy / max(0.05, 0.22 * taper1))));
     float fade1 = 1.0 - saturate(uProgress);
 
@@ -140,7 +140,7 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     // Intersecting X-cut lens flare (45 deg & -45 deg)
     float dA = abs(p2.x + p2.y) * 0.7071;
     float dB = abs(p2.x - p2.y) * 0.7071;
-    float xCut = (exp(-((dA / 0.045) * (dA / 0.045))) + exp(-((dB / 0.045) * (dB / 0.045)))) * smoothstep(0.95, 0.1, r2);
+    float xCut = (exp(-((dA / 0.045) * (dA / 0.045))) + exp(-((dB / 0.045) * (dB / 0.045)))) * (1.0 - smoothstep(0.1, 0.95, r2));
 
     float edgeGuard2 = 1.0 - smoothstep(0.88, 1.0, r2);
     float3 col2 = uColDeep * bloom2 + uColBright * (ring2 * 1.15) + uColHot * (xCut * 1.35 + bloom2 * 0.6);

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Threading;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -17,15 +16,14 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember;
 public static partial class NihilityDismemberRender
 {
     private const int CaptureBudgetPerFrame = 24;
-    private static readonly List<(int Slot, uint CastId)> staleKeys = new();
-
-    private static RenderTarget2D? screenBackup;
+    private const int MiniCutRecaptureInterval = 4;
+    private const string ScreenBackupOwner = "WeepForTheDeparted.Dismember.ScreenBackup";
+    private static readonly List<(int Slot, int CasterSlot, uint CastId)> staleKeys = new();
 
     internal static void ResetSession()
     {
-        RenderTarget2D? backup = Interlocked.Exchange(ref screenBackup, null);
         staleKeys.Clear();
-        NihilityDismember.ReleaseTarget(backup);
+        ChrysosRenderTargetPool.Release(ScreenBackupOwner);
     }
 
     internal static void CapturePendingActors(SpriteBatch sb, GraphicsDevice gd)
@@ -98,29 +96,31 @@ public static partial class NihilityDismemberRender
 
     private static RenderTarget2D? AcquireScreenBackup(GraphicsDevice gd, RenderTarget2D source)
     {
-        if (
-            screenBackup is { IsDisposed: false }
-            && ReferenceEquals(screenBackup.GraphicsDevice, gd)
-            && screenBackup.Width == source.Width
-            && screenBackup.Height == source.Height
-            && screenBackup.Format == source.Format
-        )
-            return screenBackup;
+        if (gd.IsDisposed || source.IsDisposed)
+            return null;
 
-        ResetSession();
         try
         {
-            screenBackup = new RenderTarget2D(
-                gd,
-                source.Width,
-                source.Height,
-                false,
-                source.Format,
-                DepthFormat.None,
-                0,
-                RenderTargetUsage.PreserveContents
-            );
-            return screenBackup;
+            RenderTarget2D? backup = ChrysosRenderTargetPool
+                .Request(
+                    ScreenBackupOwner,
+                    source.Width,
+                    source.Height,
+                    source.Format,
+                    RenderTargetUsage.PreserveContents
+                )
+                .Target;
+            if (
+                backup is { IsDisposed: false, IsContentLost: false }
+                && ReferenceEquals(backup.GraphicsDevice, gd)
+                && backup.Width == source.Width
+                && backup.Height == source.Height
+                && backup.Format == source.Format
+                && backup.DepthStencilFormat == DepthFormat.None
+                && backup.MultiSampleCount == 0
+            )
+                return backup;
+            return null;
         }
         catch (Exception ex)
             when (ex
@@ -155,17 +155,26 @@ public static partial class NihilityDismemberRender
         }
     }
 
+    internal static bool ShouldCaptureActor(SeveredActor actor) =>
+        actor.SnapshotWidth > 0
+        && (
+            !actor.HasSnapshot
+            || (
+                actor.IsPureMiniCut
+                && (
+                    actor.LastCaptureAge < 0
+                    || actor.Age - actor.LastCaptureAge >= MiniCutRecaptureInterval
+                )
+            )
+        );
+
     private static void CaptureActors(SpriteBatch sb, GraphicsDevice gd)
     {
         int done = 0;
         for (int i = 0; i < NihilityDismember.Actors.Count; i++)
         {
             SeveredActor actor = NihilityDismember.Actors[i];
-            if (
-                (actor.HasSnapshot && !actor.IsPureMiniCut)
-                || actor.SnapshotWidth <= 0
-                || (uint)actor.Slot >= Main.maxNPCs
-            )
+            if (!ShouldCaptureActor(actor) || (uint)actor.Slot >= Main.maxNPCs)
                 continue;
 
             NPC npc = Main.npc[actor.Slot];
@@ -199,6 +208,7 @@ public static partial class NihilityDismemberRender
         if (TryRenderNpcToTarget(sb, gd, actor, npc, rt, camOrigin))
         {
             actor.HasSnapshot = true;
+            actor.LastCaptureAge = actor.Age;
             actor.FailedCaptures = 0;
             return;
         }
@@ -215,8 +225,7 @@ public static partial class NihilityDismemberRender
     {
         for (int i = 0; i < NihilityDismember.Actors.Count; i++)
         {
-            SeveredActor actor = NihilityDismember.Actors[i];
-            if ((!actor.HasSnapshot || actor.IsPureMiniCut) && actor.SnapshotWidth > 0)
+            if (ShouldCaptureActor(NihilityDismember.Actors[i]))
                 return true;
         }
         return false;

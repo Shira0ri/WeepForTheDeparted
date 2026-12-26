@@ -104,6 +104,7 @@ public partial class NaughtExWave : WeepProjectile
         writer.Write(targetLastPos.Y);
         writer.Write(seed);
         writer.Write(targetGeneration);
+        writer.Write((ushort)Math.Clamp(splitTimer, 0, SplitDurationTicks));
     }
 
     internal override void ReadState(BinaryReader reader, bool accepted)
@@ -117,6 +118,7 @@ public partial class NaughtExWave : WeepProjectile
         float ty = reader.ReadSingle();
         float syncedSeed = reader.ReadSingle();
         uint generation = reader.ReadUInt32();
+        ushort receivedSplitTimer = reader.ReadUInt16();
         if (
             !accepted
             || red > 1
@@ -127,6 +129,7 @@ public partial class NaughtExWave : WeepProjectile
             || !float.IsFinite(tx)
             || !float.IsFinite(ty)
             || !float.IsFinite(syncedSeed)
+            || receivedSplitTimer > SplitDurationTicks
         )
             return;
 
@@ -137,6 +140,9 @@ public partial class NaughtExWave : WeepProjectile
         targetLastPos = new Vector2(tx, ty);
         seed = syncedSeed;
         targetGeneration = generation;
+        splitTimer = receivedSplitTimer;
+        if (phase == PhaseSplit)
+            Projectile.timeLeft = Math.Max(1, SplitDurationTicks - receivedSplitTimer);
         initialized = true;
     }
 
@@ -168,7 +174,7 @@ public partial class NaughtExWave : WeepProjectile
             slashOrigin = Projectile.Center;
             slashAimAngle = Projectile.velocity.ToRotation();
             targetLastPos = Projectile.Center + slashAimAngle.ToRotationVector2() * 320f;
-            seed = (Projectile.identity * 0.618f) % 1f;
+            seed = NormalizeSeed((Projectile.identity * 0.618f) % 1f);
             initialized = true;
         }
 
@@ -480,6 +486,8 @@ public partial class NaughtExWave : WeepProjectile
             ? npc
             : null;
     }
+
+    internal static float NormalizeSeed(float value) => value < 0f ? value + 1f : value;
 
     private static bool MatchesTarget(NPC npc, uint expectedGeneration, uint actualGeneration) =>
         npc.active

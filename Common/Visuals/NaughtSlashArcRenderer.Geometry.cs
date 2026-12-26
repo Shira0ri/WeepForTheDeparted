@@ -287,7 +287,7 @@ internal static partial class NaughtSlashArcRenderer
         if (sweep <= minSweep)
             return false;
 
-        float maxU = MathF.Min(sweep, 0.98f);
+        float maxU = Math.Clamp(sweep, 0.04f, 0.98f);
         const int samples = 14;
         Vector2 prevCenter = Vector2.Zero;
         float cp = 0f;

@@ -51,6 +51,8 @@ public partial class NaughtClone
         VerifyRuptureFlashFlagRoundTrip();
         VerifyOversizedClonePayload();
         VerifyOversizedWeftPayload();
+        VerifyDashAndLotusTimeLeftSync();
+        VerifyThunderCoreBoltReadState();
     }
 
     private static byte[] BuildOversizedClonePayload(
@@ -276,6 +278,68 @@ public partial class NaughtClone
     {
         if (weft.chain.Count != 1 || weft.chain[0] != expected)
             throw new InvalidOperationException($"MirageWeftThread mutated chain on {scenario}.");
+    }
+
+    private static void VerifyDashAndLotusTimeLeftSync()
+    {
+        var dashProj = new Projectile { owner = Main.maxPlayers };
+        var dash = (NaughtDash)new NaughtDash().NewInstance(dashProj);
+        bool accepted = dash.ApplyReceivedState(
+            Microsoft.Xna.Framework.Vector2.Zero,
+            new Microsoft.Xna.Framework.Vector2(100f, 0f),
+            elapsed: 4,
+            flags: 0,
+            chargeIdx: 1
+        );
+        if (!accepted || dash.Projectile.timeLeft != NaughtDash.DashDuration - 4)
+            throw new InvalidOperationException(
+                "NaughtDash did not restore timeLeft from elapsed."
+            );
+
+        var lotusProj = new Projectile();
+        var lotus = (BloodLotusShockwave)new BloodLotusShockwave().NewInstance(lotusProj);
+        using (var stream = new MemoryStream())
+        {
+            using (var w = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+            {
+                w.Write((ushort)12);
+                w.Write(1.25f);
+            }
+            stream.Position = 0;
+            using var r = new BinaryReader(stream);
+            lotus.ReadState(r, accepted: true);
+        }
+        if (lotus.Projectile.timeLeft != 35 - 12)
+            throw new InvalidOperationException(
+                "BloodLotusShockwave did not restore timeLeft from age."
+            );
+    }
+
+    private static void VerifyThunderCoreBoltReadState()
+    {
+        var boltProj = new Projectile();
+        var bolt = (ThunderCoreBolt)new ThunderCoreBolt().NewInstance(boltProj);
+        using var stream = new MemoryStream();
+        using (var w = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            w.Write(320f);
+            w.Write(480f);
+            w.Write(300f);
+            w.Write(-240f);
+            w.Write(0.5f);
+            w.Write((ushort)8);
+            w.Write((byte)1);
+        }
+        stream.Position = 0;
+        using var r = new BinaryReader(stream);
+        bolt.ReadState(r, accepted: true);
+        if (
+            bolt.Projectile.Center != new Microsoft.Xna.Framework.Vector2(320f, 480f)
+            || bolt.Projectile.timeLeft != ThunderCoreBolt.MaxLifetime - 8
+        )
+            throw new InvalidOperationException(
+                "ThunderCoreBolt did not restore Center/timeLeft on ReadState."
+            );
     }
 
     private static void ExpectEndOfStream(Action action, string message)

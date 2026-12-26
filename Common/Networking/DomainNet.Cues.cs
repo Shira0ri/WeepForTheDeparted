@@ -100,7 +100,9 @@ internal static partial class DomainNet
         Vector2 audience = IsUltimateCue(cueId)
             ? fields[slot]?.AudienceOrigin(slot) ?? position
             : position;
-        if (!IsNearby(listener.Center, audience))
+        bool bypassProximity =
+            cueId == WeepCueId.RedOniMilestone && caster.Player.whoAmI == Main.myPlayer;
+        if (!bypassProximity && !IsNearby(listener.Center, audience))
             return;
 
         DispatchReceivedCue(
@@ -177,27 +179,74 @@ internal static partial class DomainNet
                 WeepCueRouter.PlayCue(cueId, position, variant);
                 NaughtPlayer.SpawnPassiveDreamSparks(slot, position);
                 break;
-            default:
+            case WeepCueId.WitheredRiverApply:
+                NaughtPlayer.PresentWitheredRiverApplyClient(position);
+                break;
+            case WeepCueId.RedOniOpener:
+                NaughtPlayer.PlayRedOniOpenerSoundClient(position);
+                break;
+            case WeepCueId.OctoboltCycleReward:
+                NaughtPlayer.PlayOctoboltCycleRewardSoundClient(position);
+                break;
+            case WeepCueId.VoidFissureStrike:
+                Content.Projectiles.Charms.VoidFissure.PresentStrikeSparksClient(position);
+                break;
+            case WeepCueId.DashHit:
                 WeepCueRouter.PlayCue(cueId, position, variant);
-                if (
-                    cueId
-                        is WeepCueId.UltPreemptiveHit
-                            or WeepCueId.UltRainblade
-                            or WeepCueId.UltResurge
-                            or WeepCueId.UltSnap
-                    && CasterProjectile.Find<SlashedDreamUltimate>(slot) is { } ultimate
-                    && (ultimate.CastId == cast || ultimate.CastId == 0)
-                )
-                    ultimate.PresentImpact(
-                        (byte)cueId,
-                        variant,
-                        position,
-                        target,
-                        targetGeneration,
-                        impactSize
-                    );
+                NaughtDash.PresentDashImpactClient(position);
+                break;
+            case WeepCueId.FleetingStepTrigger:
+                WeepCueRouter.PlayCue(cueId, position, variant);
+                NaughtDash.PresentFleetingStepBurstClient(position);
+                break;
+            case WeepCueId.SlashHit:
+                WeepCueRouter.PlayCue(cueId, position, variant);
+                NaughtHeldSwing.PresentSureHitClient(slot, position);
+                break;
+            default:
+                DispatchDefaultCue(
+                    cueId,
+                    slot,
+                    cast,
+                    variant,
+                    position,
+                    target,
+                    targetGeneration,
+                    impactSize
+                );
                 break;
         }
+    }
+
+    private static void DispatchDefaultCue(
+        WeepCueId cueId,
+        int slot,
+        uint cast,
+        byte variant,
+        Vector2 position,
+        ushort target,
+        uint targetGeneration,
+        Vector2 impactSize
+    )
+    {
+        WeepCueRouter.PlayCue(cueId, position, variant);
+        if (
+            cueId
+                is WeepCueId.UltPreemptiveHit
+                    or WeepCueId.UltRainblade
+                    or WeepCueId.UltResurge
+                    or WeepCueId.UltSnap
+            && CasterProjectile.Find<SlashedDreamUltimate>(slot) is { } ultimate
+            && (ultimate.CastId == cast || ultimate.CastId == 0)
+        )
+            ultimate.PresentImpact(
+                (byte)cueId,
+                variant,
+                position,
+                target,
+                targetGeneration,
+                impactSize
+            );
     }
 
     internal static void Send(int slot, int toWho = -1)

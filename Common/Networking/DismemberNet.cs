@@ -75,6 +75,23 @@ internal static partial class DismemberNet
         nextEvent = 0;
     }
 
+    internal static void EndCast(int casterSlot, uint cast)
+    {
+        if (cast == 0)
+            return;
+
+        for (int i = cuts.Count - 1; i >= 0; i--)
+        {
+            if (cuts[i].Caster != casterSlot || cuts[i].Cast != cast)
+                continue;
+            displayed.Remove(cuts[i].EventId);
+            cuts.RemoveAt(i);
+        }
+
+        if (!Main.dedServ)
+            NihilityDismember.RemoveCast(casterSlot, cast);
+    }
+
     internal static void EndCast(uint cast)
     {
         if (cast == 0)
@@ -341,8 +358,9 @@ internal static partial class DismemberNet
         // Tick is each process's GameUpdateCount, not a synchronized clock. Mini-cuts
         // have no matching ultimate state from which to estimate transit time; retain
         // the sender's snapshot age rather than subtract unrelated clock values.
-        uint age = cast == 0 ? snapshotAge : UltimateNet.EstimateAge(birth, caster);
+        uint age = cast == 0 ? snapshotAge : UltimateNet.EstimateAge(birth, caster, snapshotAge);
         if (age < duration)
+        {
             cuts.Add(
                 new(
                     caster,
@@ -360,5 +378,8 @@ internal static partial class DismemberNet
                     seamIntensity
                 )
             );
+            if (cast == 0)
+                TrimMiniCutsForTarget(slot);
+        }
     }
 }
