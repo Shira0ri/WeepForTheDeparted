@@ -119,7 +119,10 @@ public partial class NaughtPlayer
             return;
 
         byte held = localHeld;
+        bool rainleafRequest = (edges & 64) != 0;
         AdmitLocalInput(IsLocalWorldInputBlocked, SamplePhysicalHeld(), ref held, ref edges);
+        if (rainleafRequest)
+            edges |= 64;
         localHeld = held;
 
         using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.ActionInput);
@@ -152,6 +155,16 @@ public partial class NaughtPlayer
 
     internal void ConfirmDashController() => dashPreview = null;
 
+    internal void RollbackAndClearDashPreview()
+    {
+        if (dashPreview is not { } preview)
+            return;
+
+        Player.position = preview.Start;
+        Player.velocity = preview.PreDashVelocity;
+        dashPreview = null;
+    }
+
     internal void RebaseInputSequenceFromAck(uint inputAck)
     {
         if (inputAck == 0)
@@ -165,7 +178,7 @@ public partial class NaughtPlayer
             return;
 
         inputSequence = inputAck;
-        dashPreview = null;
+        RollbackAndClearDashPreview();
     }
 
     private void PredictDash()
@@ -178,7 +191,12 @@ public partial class NaughtPlayer
             return;
 
         int age = (int)unchecked(WeepNet.Tick - preview.Tick);
-        if (age > 20 || Player.dead || IsInUltimate)
+        if (age > 20)
+        {
+            RollbackAndClearDashPreview();
+            return;
+        }
+        if (Player.dead || IsInUltimate)
         {
             dashPreview = null;
             return;
@@ -202,7 +220,7 @@ public partial class NaughtPlayer
         uint sequence = r.ReadUInt32();
         byte buttons = r.ReadByte();
         Vector2 aim = r.ReadFiniteVector();
-        if (!WeepNet.Complete(r) || buttons > 63 || !WeepNet.Newer(sequence, acceptedInput))
+        if (!WeepNet.Complete(r) || buttons > 127 || !WeepNet.Newer(sequence, acceptedInput))
             return;
 
         if (
@@ -219,14 +237,14 @@ public partial class NaughtPlayer
         if (
             lastInputTick == WeepNet.Tick
             && acceptedInput != 0
-            && (buttons & 60) == 0
+            && (buttons & 124) == 0
             && (buttons & 3) == (remoteButtons & 3)
         )
             return;
 
         if (lastInputTick != WeepNet.Tick)
             edgesThisTick = 0;
-        byte edges = (byte)(buttons & 60 & ~edgesThisTick);
+        byte edges = (byte)(buttons & 124 & ~edgesThisTick);
         edgesThisTick |= edges;
         buttons = (byte)((buttons & 3) | edges);
         acceptedInput = sequence;
@@ -238,6 +256,8 @@ public partial class NaughtPlayer
             new Vector2(5600f)
         );
         acceptedAim = Player.MountedCenter + delta;
+        if ((edges & 64) != 0)
+            HandleRainleafTriggerRequestServer();
         if (Player.dead || Player.ghost || Player.CCed || !IsNaughtActive)
         {
             if ((edges & 8) != 0)
@@ -276,26 +296,33 @@ public partial class NaughtPlayer
         Vector2 direction = (acceptedAim - Player.MountedCenter).SafeNormalize(
             Vector2.UnitX * Player.direction
         );
-        if ((buttons & 8) != 0 && CanCastFlashStep())
+        if ((buttons & 8) != 0)
         {
-            swing?.Projectile.Kill();
-            int spawn = CasterProjectile.Spawn(
-                Player.GetSource_ItemUse(Player.HeldItem),
-                Player.MountedCenter,
-                direction,
-                ModContent.ProjectileType<NaughtDash>(),
-                0,
-                0f,
-                Player.whoAmI
-            );
-            if (spawn < Main.maxProjectiles)
+            if (CanCastFlashStep())
             {
-                acceptedDashSequence = sequence;
-                if (!ChrysosDebug.NoRecastDebounce)
-                    DashRecastCooldown = Math.Max(DashRecastCooldown, 1);
+                swing?.Projectile.Kill();
+                int spawn = CasterProjectile.Spawn(
+                    Player.GetSource_ItemUse(Player.HeldItem),
+                    Player.MountedCenter,
+                    direction,
+                    ModContent.ProjectileType<NaughtDash>(),
+                    0,
+                    0f,
+                    Player.whoAmI
+                );
+                if (spawn < Main.maxProjectiles)
+                {
+                    acceptedDashSequence = sequence;
+                    if (!ChrysosDebug.NoRecastDebounce)
+                        DashRecastCooldown = Math.Max(DashRecastCooldown, 1);
+                }
+                else
+                    PublishState(Player.whoAmI, force: true);
             }
-            else
+            else if ((edges & 8) != 0)
+            {
                 PublishState(Player.whoAmI, force: true);
+            }
         }
         else if ((buttons & 4) != 0 && swing == null)
         {

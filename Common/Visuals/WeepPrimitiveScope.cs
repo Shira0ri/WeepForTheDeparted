@@ -119,18 +119,29 @@ internal ref struct WeepPrimitiveScope
             return;
 
         _active = false;
-        if (Device is null || Device.IsDisposed)
-            return;
+        try
+        {
+            if (Device is { IsDisposed: false } gd)
+            {
+                try
+                {
+                    ChrysosRenderState.JanitorAfterPrimitives(gd);
+                }
+                catch (InvalidOperationException ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[WeepPrimitiveScope] Primitive janitor skipped: {ex.Message}"
+                    );
+                }
 
-        ChrysosRenderState.JanitorAfterPrimitives(Device);
-        Device.BlendState = _origBlend;
-        Device.RasterizerState = _origRaster;
-        Device.DepthStencilState = _origDepth;
-        Device.SamplerStates[0] = _origS0;
-        Device.SamplerStates[1] = _origS1;
-
-        if (_ownsSpriteBatch && _sb is { IsDisposed: false })
-            _snapshot.Restore(_sb);
+                TryRestoreDeviceState(gd, _origBlend, _origRaster, _origDepth, _origS0, _origS1);
+            }
+        }
+        finally
+        {
+            if (_ownsSpriteBatch && _sb is { IsDisposed: false })
+                _snapshot.Restore(_sb);
+        }
     }
 
     private static void TryRestoreDeviceState(
@@ -146,11 +157,16 @@ internal ref struct WeepPrimitiveScope
             return;
         try
         {
-            gd.BlendState = blend;
-            gd.RasterizerState = raster;
-            gd.DepthStencilState = depth;
-            gd.SamplerStates[0] = s0;
-            gd.SamplerStates[1] = s1;
+            if (blend is { IsDisposed: false })
+                gd.BlendState = blend;
+            if (raster is { IsDisposed: false })
+                gd.RasterizerState = raster;
+            if (depth is { IsDisposed: false })
+                gd.DepthStencilState = depth;
+            if (s0 is { IsDisposed: false })
+                gd.SamplerStates[0] = s0;
+            if (s1 is { IsDisposed: false })
+                gd.SamplerStates[1] = s1;
         }
         catch (InvalidOperationException ex)
         {

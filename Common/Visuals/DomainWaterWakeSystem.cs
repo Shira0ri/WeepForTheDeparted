@@ -232,6 +232,7 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
         if (
             Main.gameMenu
             || !NihilityDomainSystem.IsDomainActive
+            || Wakes.Count == 0
             || Main.screenWidth <= 0
             || Main.screenHeight <= 0
             || !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device)

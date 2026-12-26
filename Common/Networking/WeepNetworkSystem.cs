@@ -28,7 +28,11 @@ public sealed class WeepNetworkSystem : ModSystem
         Content.Projectiles.Charms.VoidFissure.ClearCooldowns();
     }
 
+    public override void OnWorldLoad() => ClearWorld();
+
     public override void OnWorldUnload() => ClearWorld();
+
+    public override void Unload() => ClearWorld();
 
     public override void PostUpdateEverything()
     {

@@ -129,21 +129,31 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
 
     private static bool QueueRing(Vector2 world, float radius)
     {
+        if (!WeepVolumetricMist.IsValidCircle(world, radius))
+            return false;
+        ChrysosDualFieldDistortionSystem.EnqueueDistortion(batch =>
+            DrawWorldRing(batch, world, radius, WeepDistortionTuning.Strength)
+        );
+        return true;
+    }
+
+    private static void DrawWorldRing(
+        SpriteBatch batch,
+        Vector2 world,
+        float radius,
+        float strength
+    )
+    {
         Matrix transform = Main.GameViewMatrix.TransformationMatrix;
         var center = Vector2.Transform(world - Main.screenPosition, transform);
         float scale = Vector2.TransformNormal(Vector2.UnitY, transform).Length();
-        float screenRadius = radius * scale;
-        float thickness = WeepDistortionTuning.RingThickness * scale;
-        if (
-            !WeepVolumetricMist.IsValidCircle(center, screenRadius)
-            || !float.IsFinite(thickness)
-            || thickness <= 0f
-        )
-            return false;
-        ChrysosDualFieldDistortionSystem.EnqueueDistortion(batch =>
-            DrawRing(batch, center, screenRadius, thickness, WeepDistortionTuning.Strength)
+        DrawRing(
+            batch,
+            center,
+            radius * scale,
+            WeepDistortionTuning.RingThickness * scale,
+            strength
         );
-        return true;
     }
 
     private static void DrawRing(
@@ -223,6 +233,15 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
 
     private static void QueueDisc(Vector2 world, float radius)
     {
+        if (!WeepVolumetricMist.IsValidCircle(world, radius))
+            return;
+        ChrysosDualFieldDistortionSystem.EnqueueExclusion(batch =>
+            DrawWorldDisc(batch, world, radius)
+        );
+    }
+
+    private static void DrawWorldDisc(SpriteBatch batch, Vector2 world, float radius)
+    {
         Matrix transform = Main.GameViewMatrix.TransformationMatrix;
         var center = Vector2.Transform(world - Main.screenPosition, transform);
         float screenRadius = radius * Vector2.TransformNormal(Vector2.UnitY, transform).Length();
@@ -235,9 +254,7 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
             || center.Y - screenRadius > Main.screenHeight
         )
             return;
-        ChrysosDualFieldDistortionSystem.EnqueueExclusion(batch =>
-            DrawDisc(batch, center, screenRadius)
-        );
+        DrawDisc(batch, center, screenRadius);
     }
 
     private static void DrawDisc(SpriteBatch batch, Vector2 center, float radius)

@@ -215,17 +215,26 @@ public partial class MirageWeftThread : WeepProjectile
     private void SyncChainIfServer()
     {
         if (Main.netMode == NetmodeID.Server)
+            SyncChainFromClones(activeClones);
+    }
+
+    internal void SyncChainFromClones(
+        List<NaughtClone> clones,
+        Func<Projectile, WeepProjectileRef>? refSelector = null
+    )
+    {
+        Func<Projectile, WeepProjectileRef> selector = refSelector ?? WeepProjectileRef.Of;
+        int startIndex = Math.Max(0, clones.Count - MaxChainLength);
+        int targetCount = clones.Count - startIndex;
+        bool dirty = chain.Count != targetCount;
+        for (int i = 0; !dirty && i < targetCount; i++)
+            dirty = chain[i] != selector(clones[startIndex + i].Projectile);
+        if (dirty)
         {
-            bool dirty = chain.Count != activeClones.Count;
-            for (int i = 0; !dirty && i < chain.Count; i++)
-                dirty = chain[i] != WeepProjectileRef.Of(activeClones[i].Projectile);
-            if (dirty)
-            {
-                chain.Clear();
-                foreach (NaughtClone clone in activeClones)
-                    chain.Add(WeepProjectileRef.Of(clone.Projectile));
-                Projectile.netUpdate = true;
-            }
+            chain.Clear();
+            for (int i = startIndex; i < clones.Count; i++)
+                chain.Add(selector(clones[i].Projectile));
+            Projectile.netUpdate = true;
         }
     }
 

@@ -16,7 +16,7 @@ internal static class DomainAttackPayloadTests
         Check<NaughtDash>(WriteDash, 2, 17);
         Check<NaughtDashTrail>(WriteTrail, 1);
         Check<NaughtCycleSlash>(WriteCollector, 1);
-        Check<NaughtClone>(WriteClone, 1);
+        Check<NaughtClone>(WriteClone, 1, 96);
         Check<NaughtExWave>(
             static (writer, red) =>
             {
@@ -29,6 +29,7 @@ internal static class DomainAttackPayloadTests
                 writer.Write(0f);
                 writer.Write(0.5f);
                 writer.Write(0u);
+                writer.Write((ushort)0);
                 writer.Write((ushort)0);
             },
             1,
@@ -159,6 +160,7 @@ internal static class DomainAttackPayloadTests
         writer.WriteVector(Vector2.Zero);
         writer.Write((byte)0);
         writer.Write((byte)(red ? 1 : 0));
+        writer.Write((byte)0);
     }
 
     private static void WriteCloneSlash(BinaryWriter writer, bool red)

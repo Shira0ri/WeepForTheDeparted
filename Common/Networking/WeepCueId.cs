@@ -34,4 +34,6 @@ internal enum WeepCueId : byte
     RedOniOpener = 37,
     OctoboltCycleReward = 38,
     VoidFissureStrike = 39,
+    CrucibleDetonation = 40,
+    UltRainblade3Audio = 41,
 }

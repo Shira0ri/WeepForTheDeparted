@@ -130,7 +130,8 @@ internal static partial class DomainNet
     private static bool Eligible(Field field) =>
         field != null && field.Phase != 0 && (field.Phase != 3 || field.Radius > 0f);
 
-    internal static bool IsActive(int slot) => Eligible(fields[slot]);
+    internal static bool IsActive(int slot) =>
+        (uint)slot < (uint)fields.Length && Eligible(fields[slot]);
 
     internal static bool IsFullActive(int slot) =>
         (uint)slot < (uint)fields.Length && Eligible(fields[slot]) && !fields[slot].IsPartial;
@@ -139,7 +140,7 @@ internal static partial class DomainNet
 
     internal static bool Contains(int slot, Vector2 position)
     {
-        if (fields[slot] is not { } field || !Eligible(field))
+        if ((uint)slot >= (uint)fields.Length || fields[slot] is not { } field || !Eligible(field))
             return false;
         if (Main.netMode == NetmodeID.SinglePlayer && !field.IsPartial && field.Phase == 2)
             return true;
@@ -343,6 +344,11 @@ internal static partial class DomainNet
 
         field.Phase = field.Wave = 0;
         field.PhaseDuration = field.WaveDuration = 0;
+        field.IsPartial = false;
+        field.HoldTicks = 0;
+        field.StartRadius = 0f;
+        field.WaveStartRadius = 0f;
+        caster.DomainHoldTimer = 0;
         field.Start = field.WaveStart = WeepNet.Tick;
         Send(slot);
     }

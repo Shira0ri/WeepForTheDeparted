@@ -24,12 +24,16 @@ public class NihilityDomainShaderData : ScreenShaderData
 
     internal void RestoreAuxiliaryState()
     {
-        if (!auxiliaryStatePending || auxiliaryState is not { } snapshot)
+        if (!auxiliaryStatePending)
             return;
+        ChrysosTextureSlotSnapshot? snapshot = auxiliaryState;
         auxiliaryStatePending = false;
         auxiliaryState = null;
-        if (ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
-            snapshot.Restore(gd, 1, 2);
+        if (
+            snapshot is { } captured
+            && ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd)
+        )
+            captured.Restore(gd, 1, 2);
     }
 
     public NihilityDomainShaderData(Asset<Effect> shader, string passName)
@@ -67,8 +71,10 @@ public class NihilityDomainShaderData : ScreenShaderData
             {
                 gd.Textures[1] = ScreenBreakFinisherSystem.DomainBreakMask;
                 gd.SamplerStates[1] = SamplerState.LinearClamp;
-                gd.Textures[2] = ChrysosShaderLoader.WaterCapillaryPack?.Value
-                    ?? TextureAssets.MagicPixel?.Value;
+                gd.Textures[2] = ChrysosShaderLoader.WaterCapillaryPack
+                    is { IsLoaded: true, Value: { IsDisposed: false } capillary }
+                    ? capillary
+                    : TextureAssets.MagicPixel?.Value;
                 gd.SamplerStates[2] = SamplerState.LinearWrap;
             }
             effect.Parameters["uNegativeFlash"]?.SetValue(NihilityDomainSystem.NegativeFlash);

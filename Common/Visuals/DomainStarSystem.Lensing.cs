@@ -19,11 +19,23 @@ public static partial class DomainStarSystem
         float inner = radius + band.X;
         float peak = radius + band.Y;
         float outer = radius + band.Z;
-        if (position.Y >= HorizonY || distance <= inner || distance >= outer)
+        if (
+            !float.IsFinite(aspect)
+            || aspect <= 0f
+            || position.Y >= HorizonY
+            || distance <= inner
+            || distance >= outer
+            || distance <= 1e-6f
+        )
             return (position, 0f, 0f);
 
-        float rise = MathHelper.SmoothStep(0f, 1f, (distance - inner) / (peak - inner));
-        float fall = 1f - MathHelper.SmoothStep(0f, 1f, (distance - peak) / (outer - peak));
+        float riseSpan = peak - inner;
+        float fallSpan = outer - peak;
+        if (riseSpan <= 1e-6f || fallSpan <= 1e-6f)
+            return (position, 0f, 0f);
+
+        float rise = MathHelper.SmoothStep(0f, 1f, (distance - inner) / riseSpan);
+        float fall = 1f - MathHelper.SmoothStep(0f, 1f, (distance - peak) / fallSpan);
         float strength = rise * fall;
         Vector2 direction = delta / distance;
         delta += direction * (NihilityDomainVisualTuning.StarLensingOffset * strength);

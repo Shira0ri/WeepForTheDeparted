@@ -267,7 +267,7 @@ public partial class NaughtExWave
                 OverheadArcReachPx,
                 seed
             ),
-            domainRed: true
+            domainRed: DomainRed
         );
         NaughtSlashArcRenderer.DrawTwoLayers(
             device,

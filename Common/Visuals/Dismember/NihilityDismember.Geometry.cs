@@ -124,8 +124,32 @@ public partial class NihilityDismember
         };
 
         if (!isMiniCut)
+        {
             PartitionShards(actor, plane);
+        }
+        else
+        {
+            for (int i = 0; i < actor.Shards.Count; i++)
+            {
+                SeverShard shard = actor.Shards[i];
+                shard.PlaneSigns.Add(0);
+                shard.AngularRates.Add(0f);
+            }
+        }
         actor.Planes.Add(plane);
+    }
+
+    internal static void RemovePlaneAt(SeveredActor actor, int index)
+    {
+        actor.Planes.RemoveAt(index);
+        for (int i = 0; i < actor.Shards.Count; i++)
+        {
+            SeverShard shard = actor.Shards[i];
+            if (index < shard.PlaneSigns.Count)
+                shard.PlaneSigns.RemoveAt(index);
+            if (index < shard.AngularRates.Count)
+                shard.AngularRates.RemoveAt(index);
+        }
     }
 
     private static void PartitionShards(SeveredActor actor, SeverPlane plane)

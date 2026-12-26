@@ -108,8 +108,30 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
         ClearCrucibleOnAnchorAndSegments(anchor, crucibleDebuffType);
         int dealt = StrikeCrucibleDetonation(naughtPlayer, hitTarget, finalBurst);
-        if (dealt > 0 && !Main.dedServ)
-            SpawnCrucibleDetonationFx(hitTarget.Center, finalBurst, maxCap, ref playedAudio);
+        if (dealt > 0)
+        {
+            if (Main.netMode == NetmodeID.Server)
+                WeepCueRouter.Emit(
+                    naughtPlayer,
+                    WeepCueId.CrucibleDetonation,
+                    hitTarget.Center,
+                    value: dealt,
+                    impactSize: hitTarget.Size
+                );
+            else if (!Main.dedServ)
+                SpawnCrucibleDetonationFx(hitTarget.Center, finalBurst, maxCap, ref playedAudio);
+        }
+    }
+
+    internal static void PresentCrucibleDetonationClient(Vector2 pos, Vector2 size, int dealt)
+    {
+        if (Main.dedServ || dealt <= 0)
+            return;
+
+        bool playedAudio = false;
+        float sizeScale = MathHelper.Clamp(MathF.Max(size.X, size.Y) / 160f, 0.35f, 1f);
+        int maxCap = Math.Max(1, (int)MathF.Round(dealt / sizeScale));
+        SpawnCrucibleDetonationFx(pos, dealt, maxCap, ref playedAudio);
     }
 
     private static int ComputeCrucibleBurstDamage(

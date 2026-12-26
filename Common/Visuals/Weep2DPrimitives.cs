@@ -10,6 +10,9 @@ namespace WeepForTheDeparted.Common.Visuals;
 /// </summary>
 internal static class Weep2DPrimitives
 {
+    private const float MaxDiscRadiusPx = 4096f;
+    private const int MaxCircleSegments = 512;
+
     public static void DrawLine(
         SpriteBatch sb,
         Vector2 start,
@@ -18,13 +21,23 @@ internal static class Weep2DPrimitives
         float width = 2f
     )
     {
+        if (
+            !float.IsFinite(start.X)
+            || !float.IsFinite(start.Y)
+            || !float.IsFinite(end.X)
+            || !float.IsFinite(end.Y)
+            || !float.IsFinite(width)
+            || width <= 0f
+        )
+            return;
+
         Texture2D? pixel = TextureAssets.MagicPixel?.Value;
         if (pixel is not { IsDisposed: false })
             return;
 
         Vector2 diff = end - start;
         float length = diff.Length();
-        if (length < 0.001f)
+        if (!float.IsFinite(length) || length < 0.001f)
             return;
 
         float rot = MathF.Atan2(diff.Y, diff.X);
@@ -64,12 +77,22 @@ internal static class Weep2DPrimitives
         int segments = 36
     )
     {
-        if (segments <= 0 || radius <= 0f)
+        if (
+            segments <= 0
+            || !float.IsFinite(center.X)
+            || !float.IsFinite(center.Y)
+            || !float.IsFinite(radius)
+            || !float.IsFinite(thickness)
+            || radius <= 0f
+            || thickness <= 0f
+        )
             return;
-        float angleStep = MathHelper.TwoPi / segments;
+
+        int clampedSegments = Math.Min(segments, MaxCircleSegments);
+        float angleStep = MathHelper.TwoPi / clampedSegments;
         Vector2 prev = center + new Vector2(radius, 0f);
 
-        for (int i = 1; i <= segments; i++)
+        for (int i = 1; i <= clampedSegments; i++)
         {
             float a = i * angleStep;
             Vector2 curr = center + new Vector2(MathF.Cos(a) * radius, MathF.Sin(a) * radius);
@@ -86,14 +109,21 @@ internal static class Weep2DPrimitives
         int segments = 24
     )
     {
-        if (segments <= 0 || radius <= 0f)
+        if (
+            segments <= 0
+            || !float.IsFinite(center.X)
+            || !float.IsFinite(center.Y)
+            || !float.IsFinite(radius)
+            || radius <= 0f
+        )
             return;
         Texture2D? pixel = TextureAssets.MagicPixel?.Value;
         if (pixel is not { IsDisposed: false })
             return;
 
-        int strips = Math.Clamp((int)MathF.Ceiling(radius), Math.Min(segments, 256), 256);
-        DrawStripDiscCore(sb, pixel, center, radius, strips, color, false);
+        float safeRadius = MathF.Min(radius, MaxDiscRadiusPx);
+        int strips = Math.Clamp((int)MathF.Ceiling(safeRadius), Math.Min(segments, 256), 256);
+        DrawStripDiscCore(sb, pixel, center, safeRadius, strips, color, false);
     }
 
     public static void DrawStripDisc(
@@ -118,18 +148,30 @@ internal static class Weep2DPrimitives
         bool alphaFade
     )
     {
-        if (strips <= 0 || radius <= 0f || pixel.IsDisposed)
+        if (
+            strips <= 0
+            || !float.IsFinite(center.X)
+            || !float.IsFinite(center.Y)
+            || !float.IsFinite(radius)
+            || radius <= 0f
+            || pixel.IsDisposed
+        )
             return;
-        int minY = (int)MathF.Floor(center.Y - radius);
-        int maxY = (int)MathF.Ceiling(center.Y + radius);
-        int totalRows = Math.Max(1, maxY - minY);
-        int rowStep = Math.Max(1, (totalRows + 255) / 256);
+        float safeRadius = MathF.Min(radius, MaxDiscRadiusPx);
+        const float maxCoordPx = 1e7f;
+        if (MathF.Abs(center.X) > maxCoordPx || MathF.Abs(center.Y) > maxCoordPx)
+            return;
+        int minY = (int)MathF.Floor(center.Y - safeRadius);
+        int maxY = (int)MathF.Ceiling(center.Y + safeRadius);
+        long totalRows = Math.Max(1L, (long)maxY - minY);
+        int maxStrips = Math.Clamp(strips, 1, 256);
+        int rowStep = (int)Math.Max(1L, (totalRows + maxStrips - 1) / maxStrips);
         for (int y = minY; y < maxY; y += rowStep)
         {
             int bandH = Math.Min(rowStep, maxY - y);
             float sampleY = y + bandH * 0.5f;
-            float normalizedY = Math.Clamp((sampleY - center.Y) / radius, -1f, 1f);
-            float halfWidth = radius * MathF.Sqrt(Math.Max(0f, 1f - normalizedY * normalizedY));
+            float normalizedY = Math.Clamp((sampleY - center.Y) / safeRadius, -1f, 1f);
+            float halfWidth = safeRadius * MathF.Sqrt(Math.Max(0f, 1f - normalizedY * normalizedY));
             int left = (int)MathF.Floor(center.X - halfWidth);
             int width = Math.Max(1, (int)MathF.Ceiling(center.X + halfWidth) - left);
             Color tint = alphaFade ? color * (1f - Math.Abs(normalizedY)) : color;

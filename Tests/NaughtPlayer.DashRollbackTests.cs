@@ -48,10 +48,50 @@ public partial class NaughtPlayer
                 throw new InvalidOperationException(
                     "Rejected dashPreview rollback did not clear pending preview."
                 );
+
+            VerifyRebaseAndExpiryRollback(owner, naught);
         }
         finally
         {
             Main.netMode = prevNetMode;
         }
+    }
+
+    private static void VerifyRebaseAndExpiryRollback(Player owner, NaughtPlayer naught)
+    {
+        var startPos = new Vector2(120f, 240f);
+        var startVel = new Vector2(-3.5f, 2.25f);
+        owner.position = new Vector2(260f, 240f);
+        owner.velocity = new Vector2(3f, 0f);
+        naught.inputSequence = 250u;
+        naught.dashPreview = (
+            Sequence: 250u,
+            Tick: 10u,
+            Start: startPos,
+            End: new Vector2(320f, 240f),
+            Direction: Vector2.UnitX,
+            PreDashVelocity: startVel
+        );
+        naught.RebaseInputSequenceFromAck(inputAck: 10u);
+        if (owner.position != startPos || owner.velocity != startVel || naught.dashPreview != null)
+            throw new InvalidOperationException(
+                "RebaseInputSequenceFromAck did not roll back dashPreview position/velocity."
+            );
+
+        owner.position = new Vector2(280f, 240f);
+        owner.velocity = new Vector2(3f, 0f);
+        naught.dashPreview = (
+            Sequence: 12u,
+            Tick: unchecked(Networking.WeepNet.Tick - 25u),
+            Start: startPos,
+            End: new Vector2(320f, 240f),
+            Direction: Vector2.UnitX,
+            PreDashVelocity: startVel
+        );
+        naught.PredictDash();
+        if (owner.position != startPos || owner.velocity != startVel || naught.dashPreview != null)
+            throw new InvalidOperationException(
+                "PredictDash expiry did not roll back dashPreview position/velocity."
+            );
     }
 }

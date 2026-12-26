@@ -5,7 +5,9 @@ using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.GlobalNPCs;
 
 namespace WeepForTheDeparted.Common.Visuals.Dismember;
 
@@ -178,7 +180,18 @@ public static partial class NihilityDismemberRender
                 continue;
 
             NPC npc = Main.npc[actor.Slot];
-            if (!npc.active || npc.type != actor.TypeId)
+            uint npcGen = npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knot)
+                ? knot.SpawnGeneration
+                : 0u;
+            if (
+                !npc.active
+                || npc.type != actor.TypeId
+                || !NihilityDismember.IsCaptureGenerationMatch(
+                    actor.GenerationId,
+                    npcGen,
+                    Main.netMode == NetmodeID.MultiplayerClient
+                )
+            )
                 continue;
 
             SnapshotSingleNpc(sb, gd, actor, npc);

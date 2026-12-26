@@ -2,8 +2,6 @@ using System;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Audio;
-using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
@@ -172,28 +170,34 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         int cloneType = ModContent.ProjectileType<NaughtClone>();
         syncClonesScratch.Clear();
-        for (int i = 0; i < Main.maxProjectiles; i++)
+        try
         {
-            Projectile p = Main.projectile[i];
-            if (
-                p.active
-                && CasterProjectile.Slot(p) == Owner.whoAmI
-                && p.type == cloneType
-                && p.ModProjectile is NaughtClone clone
-                && !clone.SyncDissipating
-                && !clone.IsBeingCollected
-            )
-                syncClonesScratch.Add(clone);
-        }
+            for (int i = 0; i < Main.maxProjectiles; i++)
+            {
+                Projectile p = Main.projectile[i];
+                if (
+                    p.active
+                    && CasterProjectile.Slot(p) == Owner.whoAmI
+                    && p.type == cloneType
+                    && p.ModProjectile is NaughtClone clone
+                    && !clone.SyncDissipating
+                    && !clone.IsBeingCollected
+                )
+                    syncClonesScratch.Add(clone);
+            }
 
-        syncClonesScratch.Sort(static (a, b) => a.SpawnSequence.CompareTo(b.SpawnSequence));
-        float syncScale = NaughtPlayer.GetSynchronizedCloneScale(syncClonesScratch.Count);
-        Vector2 mirrorDir = new(LockedFacingDir, 0f);
-        for (int i = 0; i < syncClonesScratch.Count; i++)
-        {
-            syncClonesScratch[i].PerformMirrorRainblade(SlashStage, mirrorDir, syncScale);
+            syncClonesScratch.Sort(static (a, b) => a.SpawnSequence.CompareTo(b.SpawnSequence));
+            float syncScale = NaughtPlayer.GetSynchronizedCloneScale(syncClonesScratch.Count);
+            Vector2 mirrorDir = new(LockedFacingDir, 0f);
+            for (int i = 0; i < syncClonesScratch.Count; i++)
+            {
+                syncClonesScratch[i].PerformMirrorRainblade(SlashStage, mirrorDir, syncScale);
+            }
         }
-        syncClonesScratch.Clear();
+        finally
+        {
+            syncClonesScratch.Clear();
+        }
     }
 
     private void BeginFirstRainblade(bool isHolding, bool hasBladesong, float animSpeed)
@@ -286,15 +290,11 @@ public partial class SlashedDreamUltimate : WeepProjectile
         SlashStage = 3;
         slashCooldown = ComputeSlashCooldown(duration, impactDelay, fastUlt);
 
-        if (!Main.dedServ)
-            SoundEngine.PlaySound(
-                SoundID.Item30 with
-                {
-                    Pitch = 0.45f,
-                    Volume = 0.75f,
-                },
-                Owner.Center
-            );
+        WeepCueRouter.Emit(
+            Owner.GetModPlayer<NaughtPlayer>(),
+            WeepCueId.UltRainblade3Audio,
+            Projectile.Center
+        );
     }
 
     private void BeginResurgeSwing(bool isHolding, float animSpeed)

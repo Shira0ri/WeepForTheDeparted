@@ -61,7 +61,8 @@ internal static partial class DomainNet
         WriteImpactTarget(packet, target, targetGeneration, impactSize);
         packet.Write(variant);
         packet.Write(value);
-        packet.Send();
+        int toClient = cue == WeepCueId.RedOniMilestone ? caster.Player.whoAmI : -1;
+        packet.Send(toClient);
     }
 
     internal static void ReceiveCue(BinaryReader reader)
@@ -123,7 +124,8 @@ internal static partial class DomainNet
     private static bool IsUltimateCue(WeepCueId cueId) =>
         cueId
             is (>= WeepCueId.UltCast and <= WeepCueId.CloneSyncRupture)
-                or WeepCueId.UltKatanaVariant;
+                or WeepCueId.UltKatanaVariant
+                or WeepCueId.UltRainblade3Audio;
 
     private static void DispatchReceivedCue(
         WeepCueId cueId,
@@ -144,15 +146,7 @@ internal static partial class DomainNet
             case WeepCueId.RedOniMilestone:
                 if (caster.Player.whoAmI == Main.myPlayer && value > 0)
                 {
-                    NPC? boss =
-                        target < Main.maxNPCs
-                        && Main.npc[target].active
-                        && targetGeneration != 0
-                        && Main.npc[target]
-                            .GetGlobalNPC<GlobalNPCs.CrimsonKnotGlobalNpc>()
-                            .SpawnGeneration == targetGeneration
-                            ? Main.npc[target]
-                            : null;
+                    NPC? boss = ResolveValidatedCueTarget(target, targetGeneration);
                     GlobalNPCs.CrimsonKnotGlobalNpc.TriggerMilestoneFeedback(
                         caster.Player,
                         boss,
@@ -161,14 +155,7 @@ internal static partial class DomainNet
                 }
                 break;
             case WeepCueId.KnotTransferBeam:
-                if (
-                    target < Main.maxNPCs
-                    && Main.npc[target].active
-                    && targetGeneration != 0
-                    && Main.npc[target]
-                        .GetGlobalNPC<GlobalNPCs.CrimsonKnotGlobalNpc>()
-                        .SpawnGeneration == targetGeneration
-                )
+                if (ResolveValidatedCueTarget(target, targetGeneration) != null)
                     CrimsonKnotTransferBeam.SpawnBeam(
                         listener.GetSource_FromThis(),
                         position,
@@ -197,6 +184,13 @@ internal static partial class DomainNet
             case WeepCueId.VoidFissureStrike:
                 Content.Projectiles.Charms.VoidFissure.PresentStrikeSparksClient(position);
                 break;
+            case WeepCueId.CrucibleDetonation:
+                GlobalNPCs.CrimsonKnotGlobalNpc.PresentCrucibleDetonationClient(
+                    position,
+                    impactSize,
+                    value
+                );
+                break;
             case WeepCueId.DashHit:
                 WeepCueRouter.PlayCue(cueId, position, variant);
                 NaughtDash.PresentDashImpactClient(position);
@@ -223,6 +217,15 @@ internal static partial class DomainNet
                 break;
         }
     }
+
+    private static NPC? ResolveValidatedCueTarget(ushort target, uint targetGeneration) =>
+        target < Main.maxNPCs
+        && Main.npc[target].active
+        && targetGeneration != 0
+        && Main.npc[target].GetGlobalNPC<GlobalNPCs.CrimsonKnotGlobalNpc>().SpawnGeneration
+            == targetGeneration
+            ? Main.npc[target]
+            : null;
 
     private static void DispatchDefaultCue(
         WeepCueId cueId,

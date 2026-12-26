@@ -93,16 +93,18 @@ internal static class NihilityDomainBloom
         device.Textures[3] = null;
         device.SetRenderTarget(context.FinalTarget);
         SpriteBatch batch = Main.spriteBatch;
-        batch.Begin(
-            SpriteSortMode.Immediate,
-            BlendState.Opaque,
-            SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            effect
-        );
+        bool began = false;
         try
         {
+            batch.Begin(
+                SpriteSortMode.Immediate,
+                BlendState.Opaque,
+                SamplerState.LinearClamp,
+                DepthStencilState.None,
+                RasterizerState.CullNone,
+                effect
+            );
+            began = true;
             device.Textures[1] = ScreenBreakFinisherSystem.DomainBreakMask;
             device.SamplerStates[1] = SamplerState.LinearClamp;
             device.Textures[3] = bloom;
@@ -116,7 +118,8 @@ internal static class NihilityDomainBloom
         }
         finally
         {
-            batch.End();
+            if (began && !batch.IsDisposed)
+                batch.End();
         }
     }
 }

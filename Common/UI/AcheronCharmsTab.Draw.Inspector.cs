@@ -248,13 +248,18 @@ internal static partial class AcheronCharmsTab
             drawScroll = _inspectorScroll;
         }
 
-        using (ChrysosUiScissorScope.Begin(sb, layout.InspectorBody, SamplerState.PointClamp))
-        {
-            float y = layout.InspectorBody.Y - drawScroll;
-            DrawWrappedRichLines(sb, font, _descWrapScratch, x, ref y, lineH, textScale, alpha);
-            y += 12f;
-            DrawWrappedRichLines(sb, font, _loreWrapScratch, x, ref y, loreH, loreScale, alpha);
-        }
+        using var scissor = ChrysosUiScissorScope.Begin(
+            sb,
+            layout.InspectorBody,
+            SamplerState.PointClamp
+        );
+        if (!scissor.IsActive)
+            return;
+
+        float y = layout.InspectorBody.Y - drawScroll;
+        DrawWrappedRichLines(sb, font, _descWrapScratch, x, ref y, lineH, textScale, alpha);
+        y += 12f;
+        DrawWrappedRichLines(sb, font, _loreWrapScratch, x, ref y, loreH, loreScale, alpha);
     }
 
     private static void DrawWrappedRichLines(

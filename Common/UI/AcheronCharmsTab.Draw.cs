@@ -92,9 +92,15 @@ internal static partial class AcheronCharmsTab
         if (layout.GridViewport.Width <= 0 || layout.GridViewport.Height <= 0)
             return;
 
-        using (ChrysosUiScissorScope.Begin(sb, layout.GridViewport, SamplerState.PointClamp))
+        using (
+            var scissor = ChrysosUiScissorScope.Begin(
+                sb,
+                layout.GridViewport,
+                SamplerState.PointClamp
+            )
+        )
         {
-            if (layout.CardWidth <= 0)
+            if (!scissor.IsActive || layout.CardWidth <= 0)
                 return;
             for (int i = 0; i < _slotCharms.Count; i++)
             {

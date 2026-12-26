@@ -38,6 +38,8 @@ public partial class BloodLotusShockwave : WeepProjectile
     private float baseRotation;
     private bool replicaRotation;
 
+    internal float BaseRotation => baseRotation;
+
     private int KnotStacks => Math.Clamp((int)Projectile.ai[0], 1, 9);
 
     public override void SetStaticDefaults()
@@ -100,6 +102,33 @@ public partial class BloodLotusShockwave : WeepProjectile
         return Vector2.DistanceSquared(center, closestPoint) <= currentRadius * currentRadius;
     }
 
+    internal void InitializeRuntimeState(bool resolveCaster)
+    {
+        initialized = true;
+        anchorCenter = Projectile.Center;
+        Projectile.velocity = Vector2.Zero;
+        if (!replicaRotation)
+            baseRotation = Main.rand.NextFloat(MathHelper.TwoPi);
+        maxRadius = WeepBalance.Active.BloodLotusMaxRadiusPx;
+        quadHalfRadius = maxRadius * 1.15f;
+        if (
+            resolveCaster
+            && CasterProjectile.GetCaster(Projectile) is { active: true } owner
+            && owner.TryGetModPlayer<NaughtPlayer>(out var np)
+        )
+        {
+            Projectile.localNPCHitCooldown = np.ScaleAbilityTicks(
+                WeepBalance.Active.BloodLotusGlobalHitCooldownTicks,
+                minTicks: 4
+            );
+        }
+
+        if (!Main.dedServ)
+        {
+            SpawnInitialBloomBurst();
+        }
+    }
+
     internal override void WriteState(BinaryWriter writer)
     {
         writer.Write((ushort)Math.Clamp(MaxLifetime - Projectile.timeLeft, 0, MaxLifetime));
@@ -122,29 +151,7 @@ public partial class BloodLotusShockwave : WeepProjectile
     public override void AI()
     {
         if (!initialized)
-        {
-            initialized = true;
-            anchorCenter = Projectile.Center;
-            Projectile.velocity = Vector2.Zero;
-            baseRotation = Main.rand.NextFloat(MathHelper.TwoPi);
-            maxRadius = WeepBalance.Active.BloodLotusMaxRadiusPx;
-            quadHalfRadius = maxRadius * 1.15f;
-            if (
-                CasterProjectile.GetCaster(Projectile) is { active: true } owner
-                && owner.TryGetModPlayer<NaughtPlayer>(out var np)
-            )
-            {
-                Projectile.localNPCHitCooldown = np.ScaleAbilityTicks(
-                    WeepBalance.Active.BloodLotusGlobalHitCooldownTicks,
-                    minTicks: 4
-                );
-            }
-
-            if (!Main.dedServ)
-            {
-                SpawnInitialBloomBurst();
-            }
-        }
+            InitializeRuntimeState(resolveCaster: true);
 
         float progress = 1f - (Projectile.timeLeft / (float)MaxLifetime);
         currentRadius = MathHelper.Lerp(MinRadius, maxRadius, MathF.Sqrt(progress));

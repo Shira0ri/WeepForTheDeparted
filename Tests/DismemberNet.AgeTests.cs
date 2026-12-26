@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Microsoft.Xna.Framework;
+using Terraria;
 
 namespace WeepForTheDeparted.Common.Networking;
 
@@ -37,7 +38,135 @@ internal static partial class DismemberNet
         VerifySnapshotAge(duration, duration);
         VerifySnapshotAge(uint.MaxValue, duration);
         VerifyEndCastIsolationAndTrim();
+        VerifyTriggerInputSanitization();
         VerifyUltimateSlashingBound();
+        VerifyUltimateSessionOrdering();
+    }
+
+    private static void VerifyTriggerInputSanitization()
+    {
+        int savedMode = Main.netMode;
+        bool savedDedServ = Main.dedServ;
+        Player savedPlayer = Main.player[0];
+        try
+        {
+            Main.netMode = Terraria.ID.NetmodeID.SinglePlayer;
+            Main.dedServ = true;
+            Main.player[0] = new Player { active = true, whoAmI = 0 };
+            var caster = (Players.NaughtPlayer)
+                new Players.NaughtPlayer().NewInstance(Main.player[0]);
+            var target = new NPC { active = true, whoAmI = 1 };
+            cuts.Clear();
+            TriggerGroup(caster, 7, target, float.NaN, 20, 0, 2.5f);
+            if (ReadCutsCount() != 0)
+                throw new InvalidOperationException("TriggerGroup accepted NaN angle.");
+            TriggerMiniCut(Main.player[0], target, 0f, 20, 2, 10f);
+            if (ReadCutsCount() != 0)
+                throw new InvalidOperationException("TriggerMiniCut queued MP cut in SP.");
+            if (MathF.Abs(ClampMiniCutScale(10f) - MaxMiniCutScale) > 1e-6f)
+                throw new InvalidOperationException(
+                    "ClampMiniCutScale failed to cap oversized scale."
+                );
+            if (MathF.Abs(ClampMiniCutScale(float.NaN) - DefaultMiniCutScale) > 1e-6f)
+                throw new InvalidOperationException("ClampMiniCutScale accepted NaN scale.");
+        }
+        finally
+        {
+            cuts.Clear();
+            Main.netMode = savedMode;
+            Main.dedServ = savedDedServ;
+            Main.player[0] = savedPlayer;
+        }
+    }
+
+    private static int ReadCutsCount() => cuts.Count;
+
+    private static void VerifyUltimateSessionOrdering()
+    {
+        UltimateNet.Clear();
+        try
+        {
+            var oldState = new UltimateNet.State(
+                0,
+                1,
+                50,
+                5,
+                10,
+                0,
+                -1,
+                0,
+                0,
+                0,
+                0,
+                1,
+                Vector2.Zero,
+                Vector2.Zero,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                Vector2.Zero,
+                0f,
+                0f,
+                Vector2.Zero,
+                0f,
+                0f,
+                1f
+            );
+            WriteAndReceiveUltimate(oldState);
+            var newSession = oldState with { Session = 2, Cast = 1, Revision = 1 };
+            WriteAndReceiveUltimate(newSession);
+            uint age = UltimateNet.EstimateAge(10, 0, fallbackAge: 99);
+            if (age == 99)
+                throw new InvalidOperationException("UltimateNet failed to accept newer session.");
+        }
+        finally
+        {
+            UltimateNet.Clear();
+        }
+    }
+
+    private static void WriteAndReceiveUltimate(UltimateNet.State state)
+    {
+        using var stream = new MemoryStream();
+        using var w = new BinaryWriter(stream);
+        w.Write(state.Slot);
+        w.Write(state.Session);
+        w.Write(state.Cast);
+        w.Write(state.Revision);
+        w.Write(state.Tick);
+        w.Write(state.Owner);
+        w.Write(state.Identity);
+        w.Write(state.Type);
+        w.Write(state.Generation);
+        w.Write(state.Phase);
+        w.Write(state.Stage);
+        w.Write(state.Facing);
+        w.WriteVector(state.FreezePosition);
+        w.WriteVector(state.Origin);
+        w.Write(state.Timer);
+        w.Write(state.SwingTimer);
+        w.Write(state.SwingDuration);
+        w.Write(state.SheathTimer);
+        w.Write(state.SlashingRemaining);
+        w.Write(state.Hitstop);
+        w.Write(state.SwingType);
+        w.Write(state.Flags);
+        w.WriteVector(state.StageXY);
+        w.Write(state.StageZ);
+        w.Write(state.StageLean);
+        w.WriteVector(state.SheathXY);
+        w.Write(state.SheathZ);
+        w.Write(state.SheathLean);
+        w.Write(state.CinematicSpeed);
+        w.Flush();
+        stream.Position = 0;
+        using var r = new BinaryReader(stream);
+        UltimateNet.Receive(r);
     }
 
     private static void VerifyEndCastIsolationAndTrim()

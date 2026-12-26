@@ -74,20 +74,24 @@ internal static class UltimateNet
             return;
 
         State previous = states[state.Slot];
-        if (
-            previous.Cast != 0
-            && (
-                previous.Cast == state.Cast
-                    ? !WeepNet.Newer(state.Revision, previous.Revision)
-                    : !WeepNet.Newer(state.Cast, previous.Cast)
-            )
-        )
+        if (!IsNewerState(in previous, in state))
             return;
 
         states[state.Slot] = state;
         receiptTicks[state.Slot] = WeepNet.Tick;
         if (state.Phase == 0 || (state.Flags & 2) != 0)
             DismemberNet.EndCast(state.Slot, state.Cast);
+    }
+
+    private static bool IsNewerState(in State previous, in State incoming)
+    {
+        if (previous.Cast == 0)
+            return true;
+        if (previous.Session != incoming.Session)
+            return WeepNet.Newer(incoming.Session, previous.Session);
+        if (previous.Cast != incoming.Cast)
+            return WeepNet.Newer(incoming.Cast, previous.Cast);
+        return WeepNet.Newer(incoming.Revision, previous.Revision);
     }
 
     private static State ReadState(BinaryReader r) =>

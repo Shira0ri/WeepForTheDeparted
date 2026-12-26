@@ -179,6 +179,7 @@ internal static class WeepNet
             || (uint)anchor.whoAmI >= Main.maxNPCs
             || debuff <= 0
             || debuff >= Main.debuff.Length
+            || gain <= 0
         )
             return;
 
@@ -188,7 +189,7 @@ internal static class WeepNet
         packet.Write((ushort)anchor.whoAmI);
         packet.Write(anchor.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration);
         packet.Write((ushort)debuff);
-        packet.Write((byte)Math.Clamp(gain, 0, 1));
+        packet.Write((byte)Math.Min(gain, 1));
         packet.Send(player.whoAmI);
     }
 

@@ -375,6 +375,7 @@ public static partial class NihilityDomainRender
             !(overTiles ? overValid : beforeValid)
             || rayTarget is null
             || rayTarget.IsDisposed
+            || rayTarget.IsContentLost
             || rayTarget.Width != rayW
             || rayTarget.Height != rayH
         )
@@ -394,7 +395,7 @@ public static partial class NihilityDomainRender
                 sb,
                 SpriteSortMode.Immediate,
                 BlendState.AlphaBlend,
-                ChrysosBlackHoleLensingSystem.GetCompositeSampler(),
+                ChrysosRenderState.GetCompositeSampler(),
                 shader,
                 Matrix.Identity
             );

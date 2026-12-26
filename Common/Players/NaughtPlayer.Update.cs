@@ -142,6 +142,28 @@ public partial class NaughtPlayer : ModPlayer
         tookAuthoritativeHurtThisTick = false;
     }
 
+    internal bool HandleRainleafTriggerRequestServer()
+    {
+        if (
+            !WeepNet.Authority
+            || !Player.active
+            || Player.dead
+            || Player.ghost
+            || IsInUltimate
+            || VoidPhasingCooldown > 0
+            || VoidPhasingTimer > 0
+            || Player.statLife > GetRainleafThresholdHp()
+            || !IsNaughtActive
+            || !HasRainleafPhasing
+        )
+            return false;
+
+        TriggerVoidPhasing();
+        if (Main.netMode == NetmodeID.Server)
+            SendVitals(1, 0);
+        return true;
+    }
+
     private void SpawnVoidPhasingSpark()
     {
         Vector2 offset = Main.rand.NextVector2Circular(14f, 20f);

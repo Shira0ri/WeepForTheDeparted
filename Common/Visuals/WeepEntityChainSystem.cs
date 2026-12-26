@@ -30,21 +30,33 @@ public sealed class WeepEntityChainSystem : ModSystem
         SpriteEffects Effects
     );
 
-    private static readonly List<int> Npcs = new();
+    [StructLayout(LayoutKind.Auto)]
+    private readonly record struct QueuedNpc(int Index, int Type);
+
+    private static readonly List<QueuedNpc> Npcs = new();
+    private static Effect? _cachedShader;
+    private static Effect[]? _cachedPassArray;
     private static bool capturing;
     private static bool playerQueued;
 
     public override void Load()
     {
+        if (Main.dedServ)
+            return;
         On_Main.DrawNPCs += DrawNpcs;
         On_Main.DrawPlayers_AfterProjectiles += DrawPlayers;
     }
 
     public override void Unload()
     {
-        On_Main.DrawNPCs -= DrawNpcs;
-        On_Main.DrawPlayers_AfterProjectiles -= DrawPlayers;
+        if (!Main.dedServ)
+        {
+            On_Main.DrawNPCs -= DrawNpcs;
+            On_Main.DrawPlayers_AfterProjectiles -= DrawPlayers;
+        }
         Reset();
+        _cachedShader = null;
+        _cachedPassArray = null;
     }
 
     public override void ClearWorld() => Reset();
@@ -64,7 +76,11 @@ public sealed class WeepEntityChainSystem : ModSystem
     {
         Npcs.Clear();
         playerQueued = false;
-        if (Main.gameMenu || ShaderLoader.EntityChainShader is not { IsDisposed: false } shader)
+        if (
+            Main.dedServ
+            || Main.gameMenu
+            || ShaderLoader.EntityChainShader is not { IsDisposed: false } shader
+        )
             return;
         Player player = Main.LocalPlayer;
         if (
@@ -82,8 +98,18 @@ public sealed class WeepEntityChainSystem : ModSystem
             Main.screenHeight,
             Main.GameViewMatrix.TransformationMatrix
         );
-        foreach (NPC npc in Main.npc)
+        foreach (NPC npc in Main.ActiveNPCs)
             QueueNpc(npc, screen, shader);
+    }
+
+    private static Effect[] GetPassArray(Effect shader)
+    {
+        if (!ReferenceEquals(_cachedShader, shader) || _cachedPassArray is null)
+        {
+            _cachedShader = shader;
+            _cachedPassArray = [shader];
+        }
+        return _cachedPassArray;
     }
 
     internal static Rectangle ComputeWorldBounds(
@@ -127,7 +153,7 @@ public sealed class WeepEntityChainSystem : ModSystem
             new(
                 PlayerKey,
                 _ => CapturePlayer(player),
-                new[] { shader },
+                GetPassArray(shader),
                 (effect, _) => Configure(effect, "AcheronPhaseTech", 1f),
                 SelfManagedBatch: true
             )
@@ -189,12 +215,12 @@ public sealed class WeepEntityChainSystem : ModSystem
                 new(
                     NpcKey(npc.whoAmI),
                     batch => CaptureNpc(batch, snapshot),
-                    new[] { shader },
+                    GetPassArray(shader),
                     (effect, _) => Configure(effect, "WitheredKnotTech", strength)
                 )
             )
         )
-            Npcs.Add(npc.whoAmI);
+            Npcs.Add(new(npc.whoAmI, npc.type));
     }
 
     private static void CaptureNpc(SpriteBatch batch, NpcCaptureSnapshot snapshot)
@@ -202,10 +228,8 @@ public sealed class WeepEntityChainSystem : ModSystem
         if (snapshot.TypeId <= NPCID.None || snapshot.TypeId >= TextureAssets.Npc.Length)
             return;
         var asset = TextureAssets.Npc[snapshot.TypeId];
-        if (asset is null)
+        if (asset is null || !asset.IsLoaded)
             return;
-        if (!asset.IsLoaded)
-            Main.instance?.LoadNPC(snapshot.TypeId);
         Texture2D? texture = asset.Value;
         if (texture is null || texture.IsDisposed)
             return;
@@ -251,7 +275,8 @@ public sealed class WeepEntityChainSystem : ModSystem
     {
         orig(self, behindTiles);
         if (
-            capturing
+            Main.dedServ
+            || capturing
             || Main.gameMenu
             || Npcs.Count == 0
             || Main.npc is null
@@ -262,19 +287,20 @@ public sealed class WeepEntityChainSystem : ModSystem
         ChrysosSpriteBatchSnapshot snapshot = default;
         try
         {
-            foreach (int index in Npcs)
+            foreach (QueuedNpc entry in Npcs)
             {
-                if ((uint)index >= (uint)Main.npc.Length)
+                if ((uint)entry.Index >= (uint)Main.npc.Length)
                     continue;
-                NPC npc = Main.npc[index];
+                NPC npc = Main.npc[entry.Index];
                 if (
-                    ShouldSkipChainDraw(
+                    npc.type != entry.Type
+                    || ShouldSkipChainDraw(
                         NihilityDismemberNpc.CanTakeOverDraw(npc),
                         npc.active,
                         npc.behindTiles == behindTiles
                     )
                     || !ChrysosEntityShaderChainSystem.TryGetResult(
-                        NpcKey(index),
+                        NpcKey(entry.Index),
                         out RenderTarget2D? target
                     )
                     || target is not { IsDisposed: false }
@@ -314,7 +340,8 @@ public sealed class WeepEntityChainSystem : ModSystem
     {
         orig(self);
         if (
-            capturing
+            Main.dedServ
+            || capturing
             || !playerQueued
             || Main.gameMenu
             || !ChrysosEntityShaderChainSystem.TryGetResult(PlayerKey, out RenderTarget2D? target)

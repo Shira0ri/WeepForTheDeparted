@@ -30,14 +30,7 @@ internal static class WeepVolumetricMist
     {
         if (!NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainIntensity <= 0f)
             return;
-        var size = new Vector2(Main.screenWidth, Main.screenHeight);
-        if (size.X <= 0f || size.Y <= 0f)
-            return;
-        Matrix transform = Main.GameViewMatrix.TransformationMatrix;
-        float horizon =
-            NihilityDomainSystem.ProjectWaterlineUV(Main.screenPosition, size, transform) * size.Y;
-        float band = size.Y * WeepMistTuning.DomainBandHeight;
-        if (band <= 0f)
+        if (Main.screenWidth <= 0 || Main.screenHeight <= 0)
             return;
         bool limited =
             NihilityDomainSystem.IsPartialDomain
@@ -50,19 +43,15 @@ internal static class WeepVolumetricMist
             || NihilityDomainSystem.DomainClosingActive
                 ? NihilityDomainSystem.DomainRevealRadius
                 : NihilityDomainSystem.ActiveAudienceMaxRadius;
-        var center = Vector2.Transform(
-            NihilityDomainSystem.DomainRevealOrigin - Main.screenPosition,
-            transform
-        );
-        float radius = worldRadius * Vector2.TransformNormal(Vector2.UnitY, transform).Length();
-        if (!float.IsFinite(horizon) || !float.IsFinite(band) || !IsValidCircle(center, radius))
+        Vector2 worldOrigin = NihilityDomainSystem.DomainRevealOrigin;
+        if (!IsValidCircle(worldOrigin, worldRadius))
             return;
         float lighting = NihilityDomainSystem.IsFullDomainActive
             ? 0f
             : WeepMistTuning.WorldLighting;
         ChrysosVolumetricMistSystem.QueueMistRegion(
             new ChrysosVolumetricMistParams(
-                batch => DrawDomainMask(batch, horizon, band, limited, center, radius),
+                batch => DrawDomainMask(batch, limited, worldOrigin, worldRadius),
                 WeepMistTuning.DomainColor,
                 WeepMistTuning.LightDirection,
                 WeepMistTuning.DomainDensity * NihilityDomainSystem.DomainIntensity,
@@ -103,29 +92,44 @@ internal static class WeepVolumetricMist
 
     private static void DrawDomainMask(
         SpriteBatch batch,
-        float horizon,
-        float band,
         bool limited,
-        Vector2 center,
-        float radius
+        Vector2 worldOrigin,
+        float worldRadius
     )
     {
+        var size = new Vector2(Main.screenWidth, Main.screenHeight);
+        if (
+            size.X <= 0f
+            || size.Y <= 0f
+            || TextureAssets.MagicPixel?.Value is not { IsDisposed: false } pixel
+        )
+            return;
+        Matrix transform = Main.GameViewMatrix.TransformationMatrix;
+        float horizon =
+            NihilityDomainSystem.ProjectWaterlineUV(Main.screenPosition, size, transform) * size.Y;
+        float band = size.Y * WeepMistTuning.DomainBandHeight;
+        var center = Vector2.Transform(worldOrigin - Main.screenPosition, transform);
+        float radius = worldRadius * Vector2.TransformNormal(Vector2.UnitY, transform).Length();
         if (
             !float.IsFinite(horizon)
             || !float.IsFinite(band)
             || band <= 0f
             || (limited && !IsValidCircle(center, radius))
-            || TextureAssets.MagicPixel?.Value is not { IsDisposed: false } pixel
         )
             return;
         for (int i = 0; i < WeepMistTuning.MaskStrips; i++)
         {
-            float y = horizon - band + 2f * band * i / WeepMistTuning.MaskStrips;
-            float stripHeight = 2f * band / WeepMistTuning.MaskStrips;
+            float top = horizon - band + 2f * band * i / WeepMistTuning.MaskStrips;
+            float bottom = horizon - band + 2f * band * (i + 1) / WeepMistTuning.MaskStrips;
+            int y0 = (int)MathF.Floor(top);
+            int y1 = (int)MathF.Floor(bottom);
+            if (y1 <= y0)
+                continue;
+            float stripCenterY = (top + bottom) * 0.5f;
             if (
                 !TryComputeDomainStripBounds(
-                    y + stripHeight * 0.5f,
-                    Main.screenWidth,
+                    stripCenterY,
+                    size.X,
                     limited,
                     center,
                     radius,
@@ -134,16 +138,38 @@ internal static class WeepVolumetricMist
                 )
             )
                 continue;
-            float alpha = 1f - Math.Abs((y + stripHeight * 0.5f - horizon) / band);
-            batch.Draw(
-                pixel,
-                new Rectangle((int)left, (int)y, (int)(right - left) + 1, (int)stripHeight + 1),
-                Color.White * alpha
-            );
+            int x0 = (int)MathF.Floor(left);
+            int x1 = (int)MathF.Ceiling(right);
+            if (x1 <= x0)
+                continue;
+            float alpha = 1f - Math.Abs((stripCenterY - horizon) / band);
+            batch.Draw(pixel, new Rectangle(x0, y0, x1 - x0, y1 - y0), Color.White * alpha);
         }
     }
 
     private static void QueueFissure(Vector2 worldCenter, float worldRadius)
+    {
+        if (!IsValidCircle(worldCenter, worldRadius))
+            return;
+        bool overridden =
+            NihilityDomainSystem.IsFullDomainActive
+            && NihilityDomainSystem.IsPositionInActiveDomain(worldCenter);
+        ChrysosVolumetricMistSystem.QueueMistRegion(
+            new ChrysosVolumetricMistParams(
+                batch => DrawWorldFissureMask(batch, worldCenter, worldRadius),
+                WeepMistTuning.FissureColor,
+                WeepMistTuning.LightDirection,
+                WeepMistTuning.FissureDensity,
+                overridden ? 0f : WeepMistTuning.WorldLighting
+            )
+        );
+    }
+
+    private static void DrawWorldFissureMask(
+        SpriteBatch batch,
+        Vector2 worldCenter,
+        float worldRadius
+    )
     {
         Matrix transform = Main.GameViewMatrix.TransformationMatrix;
         var center = Vector2.Transform(worldCenter - Main.screenPosition, transform);
@@ -160,18 +186,7 @@ internal static class WeepVolumetricMist
             || center.Y - radius > Main.screenHeight
         )
             return;
-        bool overridden =
-            NihilityDomainSystem.IsFullDomainActive
-            && NihilityDomainSystem.IsPositionInActiveDomain(worldCenter);
-        ChrysosVolumetricMistSystem.QueueMistRegion(
-            new ChrysosVolumetricMistParams(
-                batch => DrawFissureMask(batch, center, radius),
-                WeepMistTuning.FissureColor,
-                WeepMistTuning.LightDirection,
-                WeepMistTuning.FissureDensity,
-                overridden ? 0f : WeepMistTuning.WorldLighting
-            )
-        );
+        DrawFissureMask(batch, center, radius);
     }
 
     private static void DrawFissureMask(SpriteBatch batch, Vector2 center, float radius)

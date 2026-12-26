@@ -27,15 +27,25 @@ public partial class NaughtExWave
                 "NaughtExWave initialized on out-of-range splitTimer."
             );
 
-        WriteAndRead(wave, red: 1, phase: PhaseSplit, ox: 12f, splitTick: 10);
+        WriteAndRead(wave, red: 1, phase: PhaseSplit, ox: 12f, splitTick: 10, syncedAge: 19);
         if (
             !wave.initialized
             || !wave.DomainRed
             || wave.Phase != PhaseSplit
             || wave.splitTimer != 10
+            || wave.age != 19
             || wave.Projectile.timeLeft != SplitDurationTicks - 10
         )
             throw new InvalidOperationException("NaughtExWave rejected valid state payload.");
+
+        if (
+            ResolveSplitCueTimeLeft(0, SplitDurationTicks) != SplitDurationTicks
+            || ResolveSplitCueTimeLeft(10, SplitDurationTicks) != SplitDurationTicks - 10
+            || ResolveSplitCueTimeLeft(SplitDurationTicks, SplitDurationTicks) != 1
+        )
+            throw new InvalidOperationException(
+                "NaughtExWave.ResolveSplitCueTimeLeft did not preserve reconstructed split timeLeft."
+            );
 
         if (
             MathF.Abs(NormalizeSeed(-0.25f) - 0.75f) > 1e-5f
@@ -49,7 +59,8 @@ public partial class NaughtExWave
         byte red,
         byte phase,
         float ox,
-        ushort splitTick = 0
+        ushort splitTick = 0,
+        ushort syncedAge = 0
     )
     {
         using var stream = new MemoryStream();
@@ -64,6 +75,7 @@ public partial class NaughtExWave
         writer.Write(0f);
         writer.Write(7u);
         writer.Write(splitTick);
+        writer.Write(syncedAge);
         stream.Position = 0;
         using var reader = new BinaryReader(stream);
         wave.ReadState(reader, accepted: true);

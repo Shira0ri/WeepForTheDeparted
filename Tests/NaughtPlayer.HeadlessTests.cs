@@ -43,11 +43,43 @@ public partial class NaughtPlayer
             CheckRemoteInput(player, 4, 0);
             ReceiveTestInput(player, 5, 3);
             CheckRemoteInput(player, 5, 3);
+            VerifyRainleafRequestPacketAndGuards(owner, player);
         }
         finally
         {
             ChrysosUltInputSystem.UnregisterWorldInputBlocker(forbiddenServerUiQuery);
         }
+    }
+
+    private static void VerifyRainleafRequestPacketAndGuards(Player owner, NaughtPlayer player)
+    {
+        // Bit 64 must be accepted by ReceiveInput without polluting held remoteButtons.
+        ReceiveTestInput(player, 6, 64);
+        CheckRemoteInput(player, 6, 0);
+
+        owner.active = true;
+        owner.dead = true;
+        owner.statLifeMax2 = 500;
+        owner.statLife = 10;
+        if (player.HandleRainleafTriggerRequestServer())
+            throw new InvalidOperationException("Dead player passed Rainleaf server guard.");
+
+        owner.dead = false;
+        owner.statLife = 500;
+        if (player.HandleRainleafTriggerRequestServer())
+            throw new InvalidOperationException("Full-HP player passed Rainleaf server guard.");
+
+        owner.statLife = 1;
+        player.VoidPhasingCooldown = 60;
+        if (player.HandleRainleafTriggerRequestServer())
+            throw new InvalidOperationException("On-cooldown player passed Rainleaf server guard.");
+        player.VoidPhasingCooldown = 0;
+
+        player.EquippedCharms[0] = "";
+        if (player.HandleRainleafTriggerRequestServer())
+            throw new InvalidOperationException(
+                "Player without Rainleaf passed Rainleaf server guard."
+            );
     }
 
     private static void CheckRemoteInput(NaughtPlayer player, uint sequence, byte held)

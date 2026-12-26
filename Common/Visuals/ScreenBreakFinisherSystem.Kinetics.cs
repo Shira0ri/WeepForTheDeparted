@@ -44,17 +44,19 @@ public sealed partial class ScreenBreakFinisherSystem
         if (!IsTargetBound(device, finalTexture))
             device.SetRenderTarget(finalTexture);
         SpriteBatch batch = Main.spriteBatch;
-        batch.Begin(
-            SpriteSortMode.Deferred,
-            BlendState.Additive,
-            SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            null,
-            Matrix.Identity
-        );
+        bool began = false;
         try
         {
+            batch.Begin(
+                SpriteSortMode.Deferred,
+                BlendState.Additive,
+                SamplerState.LinearClamp,
+                DepthStencilState.None,
+                RasterizerState.CullNone,
+                null,
+                Matrix.Identity
+            );
+            began = true;
             float soften = IsSoftenFlashesEnabled() ? 0.65f : 1f;
             if (progress < ScreenBreakFinisherTuning.CraterStart)
                 DrawPhase1Sparks(batch, size, soften);
@@ -63,7 +65,8 @@ public sealed partial class ScreenBreakFinisherSystem
         }
         finally
         {
-            batch.End();
+            if (began && !batch.IsDisposed)
+                batch.End();
         }
     }
 

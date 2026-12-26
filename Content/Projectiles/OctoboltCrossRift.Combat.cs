@@ -17,6 +17,8 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class OctoboltCrossRift
 {
+    private readonly HashSet<int> hitAnchorsScratch = new();
+
     private void Detonate(NPC? primary)
     {
         if (Owner == null)
@@ -40,14 +42,25 @@ public partial class OctoboltCrossRift
             return;
 
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
-        var hitAnchors = new HashSet<int>();
+        hitAnchorsScratch.Clear();
+        try
+        {
+            StrikePrimaryRiftTarget(primary, naughtPlayer, hitAnchorsScratch);
 
-        StrikePrimaryRiftTarget(primary, naughtPlayer, hitAnchors);
+            if (splashDamage <= 0)
+                return;
 
-        if (splashDamage <= 0)
-            return;
-
-        StrikeRiftArea(naughtPlayer, splashDamage, Projectile.knockBack * 0.6f, hitAnchors);
+            StrikeRiftArea(
+                naughtPlayer,
+                splashDamage,
+                Projectile.knockBack * 0.6f,
+                hitAnchorsScratch
+            );
+        }
+        finally
+        {
+            hitAnchorsScratch.Clear();
+        }
     }
 
     private bool ShouldTickLingeringDamage()
@@ -74,7 +87,15 @@ public partial class OctoboltCrossRift
 
         int tickDamage = Math.Max(1, (int)MathF.Round(Projectile.damage * ratio));
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
-        StrikeRiftArea(naughtPlayer, tickDamage, knockBack: 0f, new HashSet<int>());
+        hitAnchorsScratch.Clear();
+        try
+        {
+            StrikeRiftArea(naughtPlayer, tickDamage, knockBack: 0f, hitAnchorsScratch);
+        }
+        finally
+        {
+            hitAnchorsScratch.Clear();
+        }
     }
 
     private void StrikeRiftArea(

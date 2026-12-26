@@ -115,10 +115,13 @@ public partial class VoidFissure : WeepProjectile
             return;
 
         anchorCenter = anchor;
+        Projectile.Center = anchor;
         drift = velocity;
         portalSeed = seed;
         portalRotation = rotation;
         age = elapsed;
+        Projectile.ai[0] = flags;
+        Projectile.timeLeft = Math.Max(1, PortalLifetime - elapsed);
         initialized = true;
     }
 

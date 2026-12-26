@@ -74,7 +74,7 @@ public sealed partial class FleetingStepSystem
             !WeepNet.Complete(r)
             || !WeepNet.Newer(rev, revision)
             || newPhase > 2
-            || duration > 180
+            || duration > MaxLeaseDurationTicks
             || (newPhase == 1) != (duration > 0)
         )
             return;

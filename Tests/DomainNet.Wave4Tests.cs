@@ -50,24 +50,17 @@ internal static partial class DomainNet
 
             if (IsFullActive(-1) || IsFullActive(Main.maxPlayers))
                 throw new InvalidOperationException("IsFullActive accepted out-of-range slot.");
-
-            field.IsPartial = true;
-            field.HoldTicks = 42;
-            field.Session = unchecked(naught.NetworkSession + 1u);
-            naught.DomainHoldTimer = 42;
-            if (!TryInvalidateField(0, field, naught))
+            if (
+                IsActive(-1)
+                || IsActive(Main.maxPlayers)
+                || Contains(-1, Vector2.Zero)
+                || Contains(Main.maxPlayers, Vector2.Zero)
+            )
                 throw new InvalidOperationException(
-                    "TryInvalidateField did not invalidate mismatched session."
+                    "IsActive/Contains accepted out-of-range slot."
                 );
-            AssertEqual(ReadFieldPhase(field), 0, "TryInvalidateField did not clear Phase.");
-            if (ReadFieldPartial(field))
-                throw new InvalidOperationException("TryInvalidateField did not clear IsPartial.");
-            AssertEqual(ReadFieldHold(field), 0, "TryInvalidateField did not clear HoldTicks.");
-            AssertEqual(
-                ReadDomainHoldTimer(naught),
-                0,
-                "TryInvalidateField did not clear DomainHoldTimer."
-            );
+
+            VerifyRemoveAndInvalidateField(field, naught);
         }
         finally
         {
@@ -75,6 +68,44 @@ internal static partial class DomainNet
             Main.netMode = savedMode;
             Main.player[0] = savedPlayer;
         }
+    }
+
+    private static void VerifyRemoveAndInvalidateField(Field field, NaughtPlayer naught)
+    {
+        field.IsPartial = true;
+        field.HoldTicks = 42;
+        field.StartRadius = 123f;
+        field.WaveStartRadius = 45f;
+        naught.DomainHoldTimer = 42;
+        Remove(naught);
+        if (
+            ReadFieldPhase(field) != 0
+            || ReadFieldPartial(field)
+            || ReadFieldHold(field) != 0
+            || ReadDomainHoldTimer(naught) != 0
+        )
+            throw new InvalidOperationException(
+                "DomainNet.Remove did not clear partial/hold state."
+            );
+
+        field.Phase = 2;
+        field.IsPartial = true;
+        field.HoldTicks = 42;
+        field.Session = unchecked(naught.NetworkSession + 1u);
+        naught.DomainHoldTimer = 42;
+        if (!TryInvalidateField(0, field, naught))
+            throw new InvalidOperationException(
+                "TryInvalidateField did not invalidate mismatched session."
+            );
+        AssertEqual(ReadFieldPhase(field), 0, "TryInvalidateField did not clear Phase.");
+        if (ReadFieldPartial(field))
+            throw new InvalidOperationException("TryInvalidateField did not clear IsPartial.");
+        AssertEqual(ReadFieldHold(field), 0, "TryInvalidateField did not clear HoldTicks.");
+        AssertEqual(
+            ReadDomainHoldTimer(naught),
+            0,
+            "TryInvalidateField did not clear DomainHoldTimer."
+        );
     }
 
     private static int ReadFieldPhase(Field field) => field.Phase;

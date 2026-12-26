@@ -193,18 +193,19 @@ public static partial class Ult3DRenderHandle
         if (flareTex == null && glowTex == null)
             return;
 
-        sb.Begin(
-            SpriteSortMode.Deferred,
-            ChrysosRenderState.PremultipliedAdditive,
-            SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            null,
-            WeepRenderScope.WorldTransform
-        );
-
+        bool began = false;
         try
         {
+            sb.Begin(
+                SpriteSortMode.Deferred,
+                ChrysosRenderState.PremultipliedAdditive,
+                SamplerState.LinearClamp,
+                DepthStencilState.None,
+                RasterizerState.CullNone,
+                null,
+                WeepRenderScope.WorldTransform
+            );
+            began = true;
             for (int i = 0; i < ult.ActiveGleams.Count; i++)
             {
                 UltGleamFlash3D g = ult.ActiveGleams[i];
@@ -223,7 +224,8 @@ public static partial class Ult3DRenderHandle
         }
         finally
         {
-            sb.End();
+            if (began && !sb.IsDisposed)
+                sb.End();
         }
     }
 

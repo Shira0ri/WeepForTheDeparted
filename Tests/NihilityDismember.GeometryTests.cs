@@ -18,6 +18,8 @@ public partial class NihilityDismember
             VerifyCasterCastIsolation();
             VerifyGenerationAndServerGuards();
             VerifyCaptureThrottle();
+            VerifyMiniCutIsolationAndPlaneRemoval();
+            VerifyCaptureGenerationMatch();
         }
         finally
         {
@@ -136,5 +138,79 @@ public partial class NihilityDismember
         mini.Age = 10;
         if (!NihilityDismemberRender.ShouldCaptureActor(mini))
             throw new InvalidOperationException("Pure mini-cut should recapture after interval.");
+    }
+
+    private static void VerifyMiniCutIsolationAndPlaneRemoval()
+    {
+        ResetSession();
+        var actor = new SeveredActor
+        {
+            Slot = 7,
+            CasterSlot = -1,
+            CastId = 0,
+            SnapshotWidth = 128,
+            SnapshotHeight = 128,
+        };
+        actor.Shards.Add(
+            new SeverShard
+            {
+                Polygon = [new(-64, -64), new(64, -64), new(64, 64), new(-64, 64)],
+                CenterOfMass = Vector2.Zero,
+            }
+        );
+        var mini = new SeveredActor
+        {
+            Slot = 7,
+            CasterSlot = MiniCutCasterSlot,
+            CastId = 0,
+        };
+        Actors.Add(mini);
+        Actors.Add(actor);
+        if (!ReferenceEquals(GetEntry(7), actor))
+            throw new InvalidOperationException(
+                "GetEntry did not prefer non-mini-cut cast:0 actor."
+            );
+
+        AppendPlane(actor, Vector2.Zero, 0f, 0, durationTicks: 20, isMiniCut: true);
+        AppendPlane(actor, Vector2.Zero, 0.5f, 0, isMiniCut: false);
+        AppendPlane(actor, Vector2.Zero, 1.2f, 0, durationTicks: 20, isMiniCut: true);
+        AssertShardPlaneAlignment(actor, 3);
+        RemovePlaneAt(actor, 0);
+        AssertShardPlaneAlignment(actor, 2);
+        if (actor.Planes[0].IsMiniCut)
+            throw new InvalidOperationException("RemovePlaneAt removed wrong plane index.");
+        ResetSession();
+    }
+
+    private static void AssertShardPlaneAlignment(SeveredActor actor, int expectedPlanes)
+    {
+        if (actor.Planes.Count != expectedPlanes)
+            throw new InvalidOperationException(
+                $"Expected {expectedPlanes} planes, got {actor.Planes.Count}."
+            );
+        foreach (SeverShard shard in actor.Shards)
+        {
+            if (
+                shard.PlaneSigns.Count != expectedPlanes
+                || shard.AngularRates.Count != expectedPlanes
+            )
+                throw new InvalidOperationException(
+                    "Shard PlaneSigns/AngularRates drifted from actor.Planes."
+                );
+        }
+    }
+
+    private static void VerifyCaptureGenerationMatch()
+    {
+        if (!IsCaptureGenerationMatch(0, 7, isMultiplayerClient: false))
+            throw new InvalidOperationException("Actor generation 0 must match any NPC.");
+        if (!IsCaptureGenerationMatch(5, 5, isMultiplayerClient: false))
+            throw new InvalidOperationException("Matching generations must match.");
+        if (IsCaptureGenerationMatch(5, 6, isMultiplayerClient: false))
+            throw new InvalidOperationException("Mismatched generations must fail.");
+        if (IsCaptureGenerationMatch(5, 0, isMultiplayerClient: false))
+            throw new InvalidOperationException("SP/Server must reject npcGeneration 0.");
+        if (!IsCaptureGenerationMatch(5, 0, isMultiplayerClient: true))
+            throw new InvalidOperationException("MP client must allow pre-sync npcGeneration 0.");
     }
 }

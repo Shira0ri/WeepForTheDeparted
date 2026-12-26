@@ -140,9 +140,16 @@ public sealed partial class CasterProjectile : GlobalProjectile
     internal static T? Find<T>(int caster)
         where T : ModProjectile
     {
-        foreach (Projectile projectile in Main.ActiveProjectiles)
-            if (projectile.ModProjectile is T controller && Slot(projectile) == caster)
+        if (Main.projectile is null)
+            return null;
+        for (int i = 0; i < Main.maxProjectiles; i++)
+        {
+            if (
+                Main.projectile[i] is { active: true, ModProjectile: T controller } projectile
+                && Slot(projectile) == caster
+            )
                 return controller;
+        }
         return null;
     }
 
@@ -189,7 +196,9 @@ public sealed partial class CasterProjectile : GlobalProjectile
             player.EnsureSession();
             state.casterSlot = owner;
             state.casterSession = player.NetworkSession;
-            state.generation = ++nextGeneration;
+            if (++nextGeneration == 0)
+                nextGeneration = 1;
+            state.generation = nextGeneration;
             state.pendingSpawn = Main.netMode == NetmodeID.Server;
             Main.projectile[index].netUpdate = true;
         }

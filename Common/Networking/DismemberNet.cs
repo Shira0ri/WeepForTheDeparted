@@ -64,9 +64,17 @@ internal static partial class DismemberNet
         }
     }
 
+    internal const float MaxMiniCutScale = 4f;
     private static readonly List<Cut> cuts = new();
     private static readonly HashSet<uint> displayed = new();
     private static uint nextEvent;
+
+    private static uint NextEventId()
+    {
+        if (++nextEvent == 0)
+            nextEvent = 1;
+        return nextEvent;
+    }
 
     internal static void Clear()
     {
@@ -102,6 +110,13 @@ internal static partial class DismemberNet
         float seamIntensity = 1f
     )
     {
+        if (!float.IsFinite(angle))
+            return;
+
+        float safeSeam = float.IsFinite(seamIntensity)
+            ? MathHelper.Clamp(seamIntensity, 0f, 1f)
+            : 1f;
+        uint rootGeneration = npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration;
         if (Main.netMode == NetmodeID.SinglePlayer)
         {
             NihilityDismember.TriggerGroup(
@@ -112,7 +127,8 @@ internal static partial class DismemberNet
                 hold,
                 cast,
                 caster.Player.whoAmI,
-                seamIntensity
+                safeSeam,
+                spawnGeneration: rootGeneration
             );
             return;
         }
@@ -134,7 +150,7 @@ internal static partial class DismemberNet
                 (byte)caster.Player.whoAmI,
                 caster.NetworkSession,
                 cast,
-                ++nextEvent,
+                NextEventId(),
                 WeepNet.Tick,
                 (ushort)member.whoAmI,
                 generation,
@@ -143,12 +159,17 @@ internal static partial class DismemberNet
                 clampedDuration,
                 clampedHold,
                 1f,
-                seamIntensity
+                safeSeam
             );
             cuts.Add(cut);
             cut.Send(-1);
         }
     }
+
+    internal static float ClampMiniCutScale(float scale) =>
+        float.IsFinite(scale) && scale > 0f
+            ? Math.Min(scale, MaxMiniCutScale)
+            : DefaultMiniCutScale;
 
     internal static void TriggerMiniCut(
         Player owner,
@@ -165,7 +186,7 @@ internal static partial class DismemberNet
         if (!float.IsFinite(angle))
             return;
 
-        float safeScale = float.IsFinite(scale) && scale > 0f ? scale : DefaultMiniCutScale;
+        float safeScale = ClampMiniCutScale(scale);
         if (Main.netMode == NetmodeID.SinglePlayer)
         {
             NihilityDismember.TriggerMiniCut(target, angle, durationTicks, holdTicks, safeScale);
@@ -186,7 +207,7 @@ internal static partial class DismemberNet
             (byte)owner.whoAmI,
             caster.NetworkSession,
             0,
-            ++nextEvent,
+            NextEventId(),
             WeepNet.Tick,
             (ushort)target.whoAmI,
             generation,
@@ -330,7 +351,7 @@ internal static partial class DismemberNet
             || !float.IsFinite(seamIntensity)
             || seamIntensity is < 0f or > 1f
             || !float.IsFinite(scale)
-            || scale is <= 0f or > 4f
+            || scale is <= 0f or > MaxMiniCutScale
             || duration is < 1 or > MaxCutDurationTicks
             || hold > duration
             || cuts.Count >= MaxServerCuts

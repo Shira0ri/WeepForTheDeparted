@@ -277,9 +277,18 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
         if (!spriteBatch.IsDisposed)
         {
-            spriteBatch.End();
+            try
+            {
+                spriteBatch.End();
+            }
+            catch (InvalidOperationException ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[CrimsonKnotGlobalNpc] Wither batch End skipped: {ex.Message}"
+                );
+            }
             if (previous is { BeginCalled: true } snapshot)
-                snapshot.Restore(spriteBatch);
+                WeepSpriteBatchScope.TryRestoreSnapshot(spriteBatch, in snapshot);
         }
     }
 

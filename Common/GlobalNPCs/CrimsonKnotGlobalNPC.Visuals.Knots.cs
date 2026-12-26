@@ -43,12 +43,11 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (Main.gameMenu || Main.dedServ)
             return;
 
+        RestoreLeakedWitherBatch(spriteBatch);
         var outerBatch = ChrysosSpriteBatchSnapshot.Capture(spriteBatch);
         bool startedBatch = !outerBatch.BeginCalled;
         if (startedBatch)
             BeginDefaultKnotBatch(spriteBatch);
-        else
-            RestoreLeakedWitherBatch(spriteBatch);
 
         try
         {

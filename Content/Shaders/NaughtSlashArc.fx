@@ -210,7 +210,7 @@ ArcEval EvalArc(PSInput input)
     e.alpha = saturate(alpha) * uOpacity * e.layerMask;
 
     // 4-stop color ramp with razor tail widening
-    e.widen = uRazorTailWiden * smoothstep(0.38, 0.97, u);
+    e.widen = max(0.0, uRazorTailWiden) * smoothstep(0.38, 0.97, u);
     float3 col = lerp(uColCore, uColMid, smoothstep(0.02, 0.24 + e.widen * 0.16, e.h));
     col = lerp(col, uColDeep, smoothstep(0.30, 0.66, e.h));
     col = lerp(col, uColEdge, smoothstep(0.62, 1.00, e.h));

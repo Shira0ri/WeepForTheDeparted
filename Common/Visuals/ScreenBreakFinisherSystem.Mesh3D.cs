@@ -415,5 +415,14 @@ public sealed partial class ScreenBreakFinisherSystem
         return oldRenderer;
     }
 
-    internal static void ResetMeshResources() => DetachMeshResources()?.Dispose();
+    internal static void ResetMeshResources()
+    {
+        ChrysosPrismShardRenderer? oldRenderer = DetachMeshResources();
+        if (oldRenderer is null)
+            return;
+        if (!Main.dedServ)
+            Main.QueueMainThreadAction(oldRenderer.Dispose);
+        else
+            oldRenderer.Dispose();
+    }
 }

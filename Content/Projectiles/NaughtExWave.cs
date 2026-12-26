@@ -105,6 +105,7 @@ public partial class NaughtExWave : WeepProjectile
         writer.Write(seed);
         writer.Write(targetGeneration);
         writer.Write((ushort)Math.Clamp(splitTimer, 0, SplitDurationTicks));
+        writer.Write((ushort)Math.Clamp(age, 0, ushort.MaxValue));
     }
 
     internal override void ReadState(BinaryReader reader, bool accepted)
@@ -119,6 +120,7 @@ public partial class NaughtExWave : WeepProjectile
         float syncedSeed = reader.ReadSingle();
         uint generation = reader.ReadUInt32();
         ushort receivedSplitTimer = reader.ReadUInt16();
+        ushort receivedAge = reader.ReadUInt16();
         if (
             !accepted
             || red > 1
@@ -141,8 +143,9 @@ public partial class NaughtExWave : WeepProjectile
         seed = syncedSeed;
         targetGeneration = generation;
         splitTimer = receivedSplitTimer;
+        age = receivedAge;
         if (phase == PhaseSplit)
-            Projectile.timeLeft = Math.Max(1, SplitDurationTicks - receivedSplitTimer);
+            Projectile.timeLeft = ResolveSplitCueTimeLeft(receivedSplitTimer, SplitDurationTicks);
         initialized = true;
     }
 
@@ -250,7 +253,7 @@ public partial class NaughtExWave : WeepProjectile
         if (!splitCuePlayed && !Main.dedServ)
         {
             splitCuePlayed = true;
-            Projectile.timeLeft = SplitDurationTicks;
+            Projectile.timeLeft = ResolveSplitCueTimeLeft(splitTimer, SplitDurationTicks);
             PlaySplitAudioAndJuice();
             SpawnDomainSplitSparks();
         }
@@ -486,6 +489,9 @@ public partial class NaughtExWave : WeepProjectile
             ? npc
             : null;
     }
+
+    internal static int ResolveSplitCueTimeLeft(int splitTimer, int splitDurationTicks) =>
+        Math.Max(1, splitDurationTicks - Math.Max(0, splitTimer));
 
     internal static float NormalizeSeed(float value) => value < 0f ? value + 1f : value;
 

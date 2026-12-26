@@ -51,7 +51,10 @@ public partial class NaughtClone
         VerifyRuptureFlashFlagRoundTrip();
         VerifyOversizedClonePayload();
         VerifyOversizedWeftPayload();
+        VerifyMirageWeftChainClamp();
         VerifyDashAndLotusTimeLeftSync();
+        VerifyBloodLotusReplicaRotation();
+        VerifyVoidFissureReadState();
         VerifyThunderCoreBoltReadState();
     }
 
@@ -86,6 +89,8 @@ public partial class NaughtClone
         src.snapshotDirection = 1;
         src.snapshotGravDir = 1;
         src.syncEmitRuptureFlash = true;
+        src.IsBeingCollected = true;
+        src.collectPopTimer = 3;
 
         using var stream = new MemoryStream();
         using var writer = new BinaryWriter(stream);
@@ -98,6 +103,10 @@ public partial class NaughtClone
         if (!dst.syncEmitRuptureFlash)
             throw new InvalidOperationException(
                 "Clone rupture flash flag was lost during replication."
+            );
+        if (!dst.IsBeingCollected || dst.collectPopTimer != 3)
+            throw new InvalidOperationException(
+                "Clone collectPopTimer was lost during replication."
             );
     }
 
@@ -312,6 +321,102 @@ public partial class NaughtClone
         if (lotus.Projectile.timeLeft != 35 - 12)
             throw new InvalidOperationException(
                 "BloodLotusShockwave did not restore timeLeft from age."
+            );
+    }
+
+    private static void VerifyMirageWeftChainClamp()
+    {
+        var weft = (MirageWeftThread)new MirageWeftThread().NewInstance(new Projectile());
+        var clones = new System.Collections.Generic.List<NaughtClone>(8);
+        for (int i = 0; i < 8; i++)
+        {
+            var proj = new Projectile
+            {
+                whoAmI = i,
+                identity = i + 10,
+                owner = 0,
+            };
+            clones.Add((NaughtClone)new NaughtClone().NewInstance(proj));
+        }
+
+        static WeepProjectileRef MakeRef(Projectile p) =>
+            new((byte)p.owner, p.identity, p.type, (uint)(p.whoAmI + 1));
+
+        weft.SyncChainFromClones(clones, MakeRef);
+        if (weft.chain.Count != 6)
+            throw new InvalidOperationException(
+                $"MirageWeftThread.SyncChainFromClones expected 6 entries, got {weft.chain.Count}."
+            );
+        if (weft.chain[^1] != MakeRef(clones[^1].Projectile))
+            throw new InvalidOperationException(
+                "MirageWeftThread.SyncChainFromClones dropped the newest owner-tether clone."
+            );
+        if (weft.chain[0] != MakeRef(clones[2].Projectile))
+            throw new InvalidOperationException(
+                "MirageWeftThread.SyncChainFromClones did not keep the most recent 6 clones."
+            );
+    }
+
+    private static void VerifyBloodLotusReplicaRotation()
+    {
+        var lotusProj = new Projectile { owner = Main.maxPlayers };
+        var lotus = (BloodLotusShockwave)new BloodLotusShockwave().NewInstance(lotusProj);
+        using (var stream = new MemoryStream())
+        {
+            using (var w = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+            {
+                w.Write((ushort)4);
+                w.Write(1.75f);
+            }
+            stream.Position = 0;
+            using var r = new BinaryReader(stream);
+            lotus.ReadState(r, accepted: true);
+        }
+
+        bool prevDedServ = Main.dedServ;
+        Main.dedServ = true;
+        try
+        {
+            lotus.InitializeRuntimeState(resolveCaster: false);
+        }
+        finally
+        {
+            Main.dedServ = prevDedServ;
+        }
+
+        if (MathF.Abs(lotus.BaseRotation - 1.75f) > 1e-5f)
+            throw new InvalidOperationException(
+                $"BloodLotusShockwave.AI overwrote replicated baseRotation (got {lotus.BaseRotation})."
+            );
+    }
+
+    private static void VerifyVoidFissureReadState()
+    {
+        var fissureProj = new Projectile();
+        var fissure = (VoidFissure)new VoidFissure().NewInstance(fissureProj);
+        using var stream = new MemoryStream();
+        using (var w = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
+        {
+            w.Write(320f);
+            w.Write(480f);
+            w.Write(1.5f);
+            w.Write(-0.5f);
+            w.Write(2.25f);
+            w.Write(0.75f);
+            w.Write((ushort)120);
+            w.Write((byte)1);
+        }
+        stream.Position = 0;
+        using var r = new BinaryReader(stream);
+        fissure.ReadState(r, accepted: true);
+
+        if (
+            fissure.Projectile.Center != new Microsoft.Xna.Framework.Vector2(320f, 480f)
+            || MathF.Abs(fissure.Projectile.ai[0] - 1f) > 1e-5f
+            || fissure.Projectile.timeLeft != VoidFissure.PortalLifetime - 120
+        )
+            throw new InvalidOperationException(
+                "VoidFissure.ReadState failed to snap Center, restore IsFallbackPortal flag, or reconstruct timeLeft."
             );
     }
 

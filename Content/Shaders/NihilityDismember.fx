@@ -66,7 +66,7 @@ float4 PS_Sever(PSInput input) : COLOR0
     // Closest sever plane glow (broad scarlet aura + narrow white-hot seam)
     float peakAura = 0.0;
     float peakCore = 0.0;
-    int cutCount = min(uActiveCuts, MAX_SEVER_PLANES);
+    int cutCount = clamp(uActiveCuts, 0, MAX_SEVER_PLANES);
     [loop]
     for (int i = 0; i < cutCount; i++)
     {

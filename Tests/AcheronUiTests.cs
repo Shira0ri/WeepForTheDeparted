@@ -13,6 +13,7 @@ public static class AcheronUiTests
         TestCatalogInvariants();
         TestUltOrbAnimation();
         TestTruncateAndSafeArray();
+        TestInspectorHoverPreviewScroll();
     }
 
     private static void TestTabLayout()
@@ -142,6 +143,42 @@ public static class AcheronUiTests
         );
         Check(!AcheronChrysosRegistration.IsDomainActiveFor(null));
         Check(AcheronChrysosRegistration.CountActiveClones(null!) == 0);
+    }
+
+    private static void TestInspectorHoverPreviewScroll()
+    {
+        try
+        {
+            AcheronCharmsTab.ResetSessionState();
+            AcheronCharmsTab.SetInspectorScrollStateForTest(
+                scroll: 48f,
+                maxScroll: 120f,
+                isHoverPreview: true
+            );
+            Check(!AcheronCharmsTab.TryScrollInspector(34f));
+            Check(MathF.Abs(AcheronCharmsTab.InspectorScrollForTest - 48f) < 0.001f);
+
+            AcheronCharmsTab.SetInspectorScrollStateForTest(
+                scroll: 48f,
+                maxScroll: 120f,
+                isHoverPreview: false
+            );
+            Check(AcheronCharmsTab.TryScrollInspector(34f));
+            Check(MathF.Abs(AcheronCharmsTab.InspectorScrollForTest - 82f) < 0.001f);
+            Check(AcheronCharmsTab.TryScrollInspector(200f));
+            Check(MathF.Abs(AcheronCharmsTab.InspectorScrollForTest - 120f) < 0.001f);
+
+            AcheronCharmsTab.SetInspectorScrollStateForTest(
+                scroll: 0f,
+                maxScroll: 0f,
+                isHoverPreview: false
+            );
+            Check(!AcheronCharmsTab.TryScrollInspector(34f));
+        }
+        finally
+        {
+            AcheronCharmsTab.ResetSessionState();
+        }
     }
 
     private static void Check(bool condition)

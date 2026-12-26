@@ -99,7 +99,7 @@ float4 BreakSample(float2 uv, float2 resolution)
     float2 maskUV = float2(local.x / max(aspect, 0.001), local.y) + 0.5;
     float inside = step(0.0, maskUV.x) * step(maskUV.x, 1.0)
                  * step(0.0, maskUV.y) * step(maskUV.y, 1.0);
-    float4 sampled = tex2D(uBreakMask, maskUV);
+    float4 sampled = tex2D(uBreakMask, saturate(maskUV));
     return float4(sampled.rg * inside, lerp(float2(0.5, 0.5), sampled.ba, inside));
 }
 float2 DomainSplit(float2 uv, float2 resolution)

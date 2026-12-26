@@ -64,13 +64,13 @@ public sealed class ShaderLoader : ModSystem
         int index = (int)slot;
         if (!attempted[index])
         {
+            WeepForTheDepartedMod? mod = ModContent.GetInstance<WeepForTheDepartedMod>();
+            if (mod is null)
+                return null;
             attempted[index] = true;
             try
             {
-                slots[index] = ChrysosShaderLoader.LoadShader(
-                    ModContent.GetInstance<WeepForTheDepartedMod>(),
-                    relativePath
-                );
+                slots[index] = ChrysosShaderLoader.LoadShader(mod, relativePath);
             }
             catch (Exception ex)
                 when (ex
@@ -79,9 +79,7 @@ public sealed class ShaderLoader : ModSystem
                             or ObjectDisposedException
                 )
             {
-                ModContent
-                    .GetInstance<WeepForTheDepartedMod>()
-                    ?.Logger.Warn("Failed to load shader.", ex);
+                mod.Logger.Warn("Failed to load shader.", ex);
             }
         }
 
@@ -164,6 +162,7 @@ public sealed class ShaderLoader : ModSystem
         bool glowPass
     )
     {
+        ArgumentNullException.ThrowIfNull(effect);
         BindRainbladePetal(effect);
         petalPlasma?.SetValue(plasma);
         petalErodeFront?.SetValue(erodeFront);
@@ -174,6 +173,7 @@ public sealed class ShaderLoader : ModSystem
 
     internal static void ConfigureRainbladePetalInstance(Effect effect, float offset, float seed)
     {
+        ArgumentNullException.ThrowIfNull(effect);
         BindRainbladePetal(effect);
         petalOffset?.SetValue(offset);
         petalSeed?.SetValue(seed);

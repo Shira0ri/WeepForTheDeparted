@@ -94,7 +94,7 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     // Expanding primary shockwave ring right at r == uRingNorm
     float dRing = r - uRingNorm;
     // Slight organic ripple on the outer plasma halo, while keeping the white core razor-accurate
-    float haloWidth = 0.048 + 0.014 * (1.0 - uProgress);
+    float haloWidth = max(0.01, 0.048 + 0.014 * (1.0 - uProgress));
     float violetHalo = exp(-(dRing * dRing) / (haloWidth * haloWidth)) * (0.65 + 0.45 * noise);
     float crimsonCrest = exp(-abs(dRing) * (dRing > 0.0 ? 82.0 : 30.0)) * (0.95 + 0.25 * noise);
     float whiteEdge = exp(-(dRing * dRing) / (0.0085 * 0.0085));

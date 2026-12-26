@@ -244,34 +244,40 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         int cloneType = ModContent.ProjectileType<NaughtClone>();
         syncClonesScratch.Clear();
-        for (int i = 0; i < Main.maxProjectiles; i++)
+        try
         {
-            Projectile p = Main.projectile[i];
-            if (
-                p.active
-                && CasterProjectile.Slot(p) == Owner.whoAmI
-                && p.type == cloneType
-                && p.ModProjectile is NaughtClone clone
-                && !clone.SyncDissipating
-                && !clone.IsBeingCollected
-            )
+            for (int i = 0; i < Main.maxProjectiles; i++)
             {
-                syncClonesScratch.Add(clone);
+                Projectile p = Main.projectile[i];
+                if (
+                    p.active
+                    && CasterProjectile.Slot(p) == Owner.whoAmI
+                    && p.type == cloneType
+                    && p.ModProjectile is NaughtClone clone
+                    && !clone.SyncDissipating
+                    && !clone.IsBeingCollected
+                )
+                {
+                    syncClonesScratch.Add(clone);
+                }
+            }
+
+            float syncScale = NaughtPlayer.GetSynchronizedCloneScale(syncClonesScratch.Count);
+            for (int i = 0; i < syncClonesScratch.Count; i++)
+            {
+                syncClonesScratch[i]
+                    .PerformSheathingCrossSlash(
+                        primaryTarget,
+                        fallbackCrossCenter,
+                        syncScale,
+                        emitRuptureFlash: i == 0,
+                        domainEligibility: SnapEligibility
+                    );
             }
         }
-
-        float syncScale = NaughtPlayer.GetSynchronizedCloneScale(syncClonesScratch.Count);
-        for (int i = 0; i < syncClonesScratch.Count; i++)
+        finally
         {
-            syncClonesScratch[i]
-                .PerformSheathingCrossSlash(
-                    primaryTarget,
-                    fallbackCrossCenter,
-                    syncScale,
-                    emitRuptureFlash: i == 0,
-                    domainEligibility: SnapEligibility
-                );
+            syncClonesScratch.Clear();
         }
-        syncClonesScratch.Clear();
     }
 }

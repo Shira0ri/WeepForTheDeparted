@@ -164,17 +164,19 @@ public sealed partial class RainbladeFlowerSystem
             + state.CurlRadians;
         float alpha = state.PetalAlpha * (glow ? RainbladeFlowerTuning.PetalGlowAlpha : 1f);
 
-        batch.Begin(
-            SpriteSortMode.Immediate,
-            blend,
-            Main.DefaultSamplerState,
-            DepthStencilState.None,
-            Main.Rasterizer,
-            effect,
-            plane * Main.GameViewMatrix.TransformationMatrix
-        );
+        bool began = false;
         try
         {
+            batch.Begin(
+                SpriteSortMode.Immediate,
+                blend,
+                Main.DefaultSamplerState,
+                DepthStencilState.None,
+                Main.Rasterizer,
+                effect,
+                plane * Main.GameViewMatrix.TransformationMatrix
+            );
+            began = true;
             if (useShader && effect != null)
                 ShaderLoader.ConfigureRainbladePetalFlower(
                     effect,
@@ -199,7 +201,8 @@ public sealed partial class RainbladeFlowerSystem
         }
         finally
         {
-            batch.End();
+            if (began && !batch.IsDisposed)
+                batch.End();
         }
     }
 
@@ -210,17 +213,19 @@ public sealed partial class RainbladeFlowerSystem
         if (texture.Width <= 0)
             return;
 
-        batch.Begin(
-            SpriteSortMode.Deferred,
-            BlendState.AlphaBlend,
-            Main.DefaultSamplerState,
-            DepthStencilState.None,
-            Main.Rasterizer,
-            null,
-            Main.GameViewMatrix.TransformationMatrix
-        );
+        bool began = false;
         try
         {
+            batch.Begin(
+                SpriteSortMode.Deferred,
+                BlendState.AlphaBlend,
+                Main.DefaultSamplerState,
+                DepthStencilState.None,
+                Main.Rasterizer,
+                null,
+                Main.GameViewMatrix.TransformationMatrix
+            );
+            began = true;
             for (int i = 0; i < Flowers.Count; i++)
             {
                 Flower flower = Flowers[i];
@@ -246,7 +251,8 @@ public sealed partial class RainbladeFlowerSystem
         }
         finally
         {
-            batch.End();
+            if (began && !batch.IsDisposed)
+                batch.End();
         }
     }
 
@@ -261,17 +267,19 @@ public sealed partial class RainbladeFlowerSystem
         if (asset is not { IsLoaded: true, Value: { IsDisposed: false } texture })
             return;
 
-        batch.Begin(
-            SpriteSortMode.Deferred,
-            blend,
-            Main.DefaultSamplerState,
-            DepthStencilState.None,
-            Main.Rasterizer,
-            null,
-            Main.GameViewMatrix.TransformationMatrix
-        );
+        bool began = false;
         try
         {
+            batch.Begin(
+                SpriteSortMode.Deferred,
+                blend,
+                Main.DefaultSamplerState,
+                DepthStencilState.None,
+                Main.Rasterizer,
+                null,
+                Main.GameViewMatrix.TransformationMatrix
+            );
+            began = true;
             for (int i = 0; i < Flowers.Count; i++)
             {
                 Flower flower = Flowers[i];
@@ -281,7 +289,8 @@ public sealed partial class RainbladeFlowerSystem
         }
         finally
         {
-            batch.End();
+            if (began && !batch.IsDisposed)
+                batch.End();
         }
     }
 

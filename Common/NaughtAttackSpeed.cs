@@ -30,7 +30,7 @@ public static class NaughtAttackSpeed
     {
         ArgumentNullException.ThrowIfNull(profile);
         float safeSpeed = ChrysosAnimSpeed.SanitizeSpeed(meleeSpeed);
-        float safeBase = MathF.Max(1f, baseReachPx);
+        float safeBase = float.IsFinite(baseReachPx) ? MathF.Max(1f, baseReachPx) : 1f;
         float rawScale = 1f + MathF.Max(0f, safeSpeed - 1f) * profile.AttackSpeedSizeFactor;
         float desiredReach = safeBase * rawScale;
         float capPx = MathF.Max(safeBase, profile.MaxScaledReachPx);

@@ -154,6 +154,9 @@ internal static partial class WeepCueRouter
             case WeepCueId.UltKatanaVariant:
                 PlayKatanaVariantCue(position, variant);
                 return true;
+            case WeepCueId.UltRainblade3Audio:
+                PlaySound(SoundID.Item30, 0.45f, 0.75f, position);
+                return true;
             default:
                 return false;
         }

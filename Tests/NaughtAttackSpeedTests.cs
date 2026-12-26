@@ -12,6 +12,20 @@ internal static class NaughtAttackSpeedTests
         TestSizeScaling(profile);
         TestFlashStep(profile);
         TestAbilityAnim(profile);
+        TestNonFiniteBaseReach(profile);
+    }
+
+    private static void TestNonFiniteBaseReach(NaughtBalanceProfile profile)
+    {
+        var nanSize = NaughtAttackSpeed.ComputeSizeScaling(1.50f, float.NaN, profile);
+        if (
+            !float.IsFinite(nanSize.ScaledReachPx)
+            || !float.IsFinite(nanSize.SizeScale)
+            || !float.IsFinite(nanSize.OvercapDamageMult)
+        )
+            throw new InvalidOperationException(
+                "ComputeSizeScaling propagated NaN from non-finite baseReachPx."
+            );
     }
 
     private static void TestLmbSwing(NaughtBalanceProfile profile)

@@ -10,6 +10,8 @@ public static partial class DomainStarSystem
         VerifyLensingGeometry();
         VerifyLensingBoundaries();
         VerifyLensedVisibility();
+        VerifyStarCoreColor();
+        VerifyUltCoordSafeNormalize();
     }
 
     private static void VerifyLensingGeometry()

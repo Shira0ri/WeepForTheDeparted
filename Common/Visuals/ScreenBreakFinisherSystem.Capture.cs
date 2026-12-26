@@ -363,22 +363,25 @@ public sealed partial class ScreenBreakFinisherSystem
             return;
         device.SetRenderTarget(target);
         device.Clear(Color.Transparent);
-        Main.spriteBatch.Begin(
-            SpriteSortMode.Immediate,
-            BlendState.Opaque,
-            SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            null,
-            Matrix.Identity
-        );
+        bool began = false;
         try
         {
+            Main.spriteBatch.Begin(
+                SpriteSortMode.Immediate,
+                BlendState.Opaque,
+                SamplerState.LinearClamp,
+                DepthStencilState.None,
+                RasterizerState.CullNone,
+                null,
+                Matrix.Identity
+            );
+            began = true;
             Main.spriteBatch.Draw(source, GetTargetBounds(device, target), Color.White);
         }
         finally
         {
-            Main.spriteBatch.End();
+            if (began && !Main.spriteBatch.IsDisposed)
+                Main.spriteBatch.End();
         }
     }
 
@@ -407,17 +410,19 @@ public sealed partial class ScreenBreakFinisherSystem
         device.SetRenderTarget(target);
         device.Clear(Color.Transparent);
         effect.CurrentTechnique = selected;
-        Main.spriteBatch.Begin(
-            SpriteSortMode.Immediate,
-            BlendState.Opaque,
-            SamplerState.LinearClamp,
-            DepthStencilState.None,
-            RasterizerState.CullNone,
-            effect,
-            Matrix.Identity
-        );
+        bool began = false;
         try
         {
+            Main.spriteBatch.Begin(
+                SpriteSortMode.Immediate,
+                BlendState.Opaque,
+                SamplerState.LinearClamp,
+                DepthStencilState.None,
+                RasterizerState.CullNone,
+                effect,
+                Matrix.Identity
+            );
+            began = true;
             device.Textures[1] = second;
             device.Textures[2] = third;
             device.Textures[3] = fourth;
@@ -435,7 +440,8 @@ public sealed partial class ScreenBreakFinisherSystem
         }
         finally
         {
-            Main.spriteBatch.End();
+            if (began && !Main.spriteBatch.IsDisposed)
+                Main.spriteBatch.End();
         }
     }
 

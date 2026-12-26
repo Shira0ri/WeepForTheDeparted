@@ -231,13 +231,35 @@ internal static partial class AcheronCharmsTab
         TabLayout layout = new(bodyRect);
         float delta = -(wheelDelta / 120f) * 34f;
 
-        if (layout.InspectorPanel.Contains(mouse) && _inspectorMaxScroll > 0f)
+        if (layout.InspectorPanel.Contains(mouse))
         {
-            _inspectorScroll = MathHelper.Clamp(_inspectorScroll + delta, 0f, _inspectorMaxScroll);
+            TryScrollInspector(delta);
             return;
         }
 
         if (layout.GridPanel.Contains(mouse) && _gridMaxScroll > 0f)
             _gridScroll = MathHelper.Clamp(_gridScroll + delta, 0f, _gridMaxScroll);
     }
+
+    internal static bool TryScrollInspector(float delta)
+    {
+        if (_isHoverPreview || _inspectorMaxScroll <= 0f)
+            return false;
+
+        _inspectorScroll = MathHelper.Clamp(_inspectorScroll + delta, 0f, _inspectorMaxScroll);
+        return true;
+    }
+
+    internal static void SetInspectorScrollStateForTest(
+        float scroll,
+        float maxScroll,
+        bool isHoverPreview
+    )
+    {
+        _inspectorScroll = scroll;
+        _inspectorMaxScroll = maxScroll;
+        _isHoverPreview = isHoverPreview;
+    }
+
+    internal static float InspectorScrollForTest => _inspectorScroll;
 }

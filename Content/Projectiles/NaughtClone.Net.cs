@@ -47,6 +47,9 @@ public partial class NaughtClone
         foreach (WeepNpcRef tether in MarionetteTetherNPCs)
             tether.Write(writer);
         writer.Write((byte)(DomainRed ? 1 : 0));
+        writer.Write(
+            (byte)Math.Clamp(collectPopTimer, 0, WeepOctoboltTuning.CloneCollectionPopTicks)
+        );
     }
 
     internal override void ReadState(BinaryReader reader, bool accepted)
@@ -71,10 +74,12 @@ public partial class NaughtClone
             target = reader.ReadFiniteVector();
         List<WeepNpcRef> tethers = ReadReplicaTethers(reader);
         byte red = reader.ReadByte();
+        byte popTimer = reader.ReadByte();
         if (
             !accepted
             || age < 0
             || red > 1
+            || popTimer > WeepOctoboltTuning.CloneCollectionPopTicks
             || facing is not (-1 or 1)
             || gravity is not (-1 or 1)
             || !float.IsFinite(rotation)
@@ -97,7 +102,7 @@ public partial class NaughtClone
             TriggerCollectionPulseLocal();
         }
         bool prevSyncDissipating = SyncDissipating;
-        ApplyReceivedFlags(flags);
+        ApplyReceivedFlags(flags, popTimer);
         snapshotDirection = facing;
         snapshotGravDir = gravity;
         snapshotDrawOffset = offset;
@@ -123,7 +128,7 @@ public partial class NaughtClone
         return tethers;
     }
 
-    private void ApplyReceivedFlags(byte flags)
+    private void ApplyReceivedFlags(byte flags, byte popTimer)
     {
         poseCaptured = (flags & 1) != 0;
         SuppressCycleOnKill = (flags & 2) != 0;
@@ -132,9 +137,8 @@ public partial class NaughtClone
         CrucibleHasBurningTarget = (flags & 16) != 0;
         AwaitingChainEnd = (flags & 32) != 0;
         bool nextCollected = (flags & 64) != 0;
-        if (nextCollected && !IsBeingCollected)
-            collectPopTimer = WeepOctoboltTuning.CloneCollectionPopTicks;
         IsBeingCollected = nextCollected;
+        collectPopTimer = nextCollected ? popTimer : 0;
         syncEmitRuptureFlash = (flags & 128) != 0;
     }
 

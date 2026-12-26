@@ -181,10 +181,7 @@ public partial class SlashedDreamUltimate
             }
         );
 
-        if (
-            naughtPlayer != null
-            && (Main.netMode == NetmodeID.SinglePlayer || cutRoots.Add(root.whoAmI))
-        )
+        if (naughtPlayer != null && cutRoots.Add(root.whoAmI))
             DismemberNet.TriggerGroup(naughtPlayer, CastId, target, resurgeAngle, 280, 2);
 
         for (int d = 0; !Main.dedServ && d < 25; d++)

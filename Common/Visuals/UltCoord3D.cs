@@ -40,7 +40,7 @@ internal struct UltCoord3D
     public UltCoord3D SafeNormalize(UltCoord3D fallback)
     {
         float lenSq = F * F + U * U + Z * Z;
-        if (lenSq <= 1e-6f)
+        if (!(lenSq > 1e-6f) || !float.IsFinite(lenSq))
             return fallback;
 
         float inv = 1f / MathF.Sqrt(lenSq);

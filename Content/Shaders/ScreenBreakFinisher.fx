@@ -102,9 +102,9 @@ float4 PS_Snap1PreBreak(float2 uv : TEXCOORD0) : COLOR0
     float sBent = sPerp - jag * 0.0042 * centerEnv * smoothstep(0.14, 0.42, u);
     float absPerp = abs(sBent);
 
-    float4 emit = tex2D(uSecondary, art) * inside;
-    float4 masks = tex2D(uMask, art) * inside;
-    float4 cavity = tex2D(uFourth, art) * inside;
+    float4 emit = tex2D(uSecondary, saturate(art)) * inside;
+    float4 masks = tex2D(uMask, saturate(art)) * inside;
+    float4 cavity = tex2D(uFourth, saturate(art)) * inside;
 
     // Crack propagation wave (arrival decoded from [0, 1] -> [-0.25, 1.50]).
     float arrival = -0.25 + 1.75 * masks.b;
@@ -159,9 +159,9 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
 {
     float2 art = ScreenUV(uv);
     float inside = InBounds(art);
-    float4 inner = tex2D(uSecondary, art) * inside;
-    float4 warp = tex2D(uMask, art) * inside;
-    float4 shade = tex2D(uFourth, art) * inside;
+    float4 inner = tex2D(uSecondary, saturate(art)) * inside;
+    float4 warp = tex2D(uMask, saturate(art)) * inside;
+    float4 shade = tex2D(uFourth, saturate(art)) * inside;
 
     // Layer 0: Inner fractured mirror panes (strong UV displacement so world cleanly stair-steps across every crack)
     float paneEnv = inside * smoothstep(12.562, 12.645, uTime) * (1.0 - 0.85 * uMelt);
@@ -245,9 +245,9 @@ float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
     float2 art = ScreenUV(uv);
     float inside = InBounds(art);
     float4 scene = tex2D(uPrimary, uv);
-    float4 cavity = tex2D(uSecondary, art) * inside;
-    float4 emit = tex2D(uMask, art) * inside;
-    float4 trench = tex2D(uFourth, art) * inside;
+    float4 cavity = tex2D(uSecondary, saturate(art)) * inside;
+    float4 emit = tex2D(uMask, saturate(art)) * inside;
+    float4 trench = tex2D(uFourth, saturate(art)) * inside;
 
     float holdDecay = 1.0 - 0.22 * smoothstep(12.729, 13.520, uTime);
     float afterglow = smoothstep(12.650, 12.850, uTime) * (1.0 - smoothstep(13.44, 13.615, uTime));
@@ -288,8 +288,8 @@ float4 PS_CompositeShards(float2 uv : TEXCOORD0) : COLOR0
     float2 art = ScreenUV(uv);
     float inside = InBounds(art);
     float4 scene = tex2D(uPrimary, uv);
-    float4 encoded = tex2D(uSecondary, art) * inside;
-    float4 bloom = tex2D(uMask, art) * inside;
+    float4 encoded = tex2D(uSecondary, saturate(art)) * inside;
+    float4 bloom = tex2D(uMask, saturate(art)) * inside;
 
     float3 shard = encoded.rgb * uHdrEncodeScale;
     float shardAlpha = saturate(encoded.a);
@@ -321,7 +321,7 @@ float4 PS_CracksAndCollapse(float2 uv : TEXCOORD0) : COLOR0
 
     if (uProgress >= uCraterStart)
     {
-        float4 crack = tex2D(uSecondary, art) * inside;
+        float4 crack = tex2D(uSecondary, saturate(art)) * inside;
         float2 dH = (art - 0.5) * float2(16.0 / 9.0, 1.0);
         float rH = length(dH);
         float rNorm = rH / 0.510;
@@ -372,22 +372,22 @@ float4 PS_HdrBloomExtract(float2 uv : TEXCOORD0) : COLOR0
 // Pass 5B: Separable 9-tap Gaussian horizontal blur
 float4 PS_HdrBloomBlurH(float2 uv : TEXCOORD0) : COLOR0
 {
-    float3 sum = tex2D(uPrimary, uv).rgb * 0.227027;
-    sum += (tex2D(uPrimary, uv + float2(uTexelSize.x * 1.384615, 0.0)).rgb
-          + tex2D(uPrimary, uv - float2(uTexelSize.x * 1.384615, 0.0)).rgb) * 0.316216;
-    sum += (tex2D(uPrimary, uv + float2(uTexelSize.x * 3.230769, 0.0)).rgb
-          + tex2D(uPrimary, uv - float2(uTexelSize.x * 3.230769, 0.0)).rgb) * 0.070270;
+    float3 sum = tex2D(uPrimary, saturate(uv)).rgb * 0.227027;
+    sum += (tex2D(uPrimary, saturate(uv + float2(uTexelSize.x * 1.384615, 0.0))).rgb
+          + tex2D(uPrimary, saturate(uv - float2(uTexelSize.x * 1.384615, 0.0))).rgb) * 0.316216;
+    sum += (tex2D(uPrimary, saturate(uv + float2(uTexelSize.x * 3.230769, 0.0))).rgb
+          + tex2D(uPrimary, saturate(uv - float2(uTexelSize.x * 3.230769, 0.0))).rgb) * 0.070270;
     return float4(sum, 1.0);
 }
 
 // Pass 5C: Separable 9-tap Gaussian vertical blur
 float4 PS_HdrBloomBlurV(float2 uv : TEXCOORD0) : COLOR0
 {
-    float3 sum = tex2D(uPrimary, uv).rgb * 0.227027;
-    sum += (tex2D(uPrimary, uv + float2(0.0, uTexelSize.y * 1.384615)).rgb
-          + tex2D(uPrimary, uv - float2(0.0, uTexelSize.y * 1.384615)).rgb) * 0.316216;
-    sum += (tex2D(uPrimary, uv + float2(0.0, uTexelSize.y * 3.230769)).rgb
-          + tex2D(uPrimary, uv - float2(0.0, uTexelSize.y * 3.230769)).rgb) * 0.070270;
+    float3 sum = tex2D(uPrimary, saturate(uv)).rgb * 0.227027;
+    sum += (tex2D(uPrimary, saturate(uv + float2(0.0, uTexelSize.y * 1.384615))).rgb
+          + tex2D(uPrimary, saturate(uv - float2(0.0, uTexelSize.y * 1.384615))).rgb) * 0.316216;
+    sum += (tex2D(uPrimary, saturate(uv + float2(0.0, uTexelSize.y * 3.230769))).rgb
+          + tex2D(uPrimary, saturate(uv - float2(0.0, uTexelSize.y * 3.230769))).rgb) * 0.070270;
     return float4(sum, 1.0);
 }
 
@@ -454,8 +454,8 @@ float4 PS_ImpactAtlas(float2 uv : TEXCOORD0) : COLOR0
 float4 PS_Fallback(float2 uv : TEXCOORD0) : COLOR0
 {
     float2 art = ScreenUV(uv);
-    float4 cavity = tex2D(uPrimary, art) * InBounds(art);
-    float4 crack = tex2D(uSecondary, art) * InBounds(art);
+    float4 cavity = tex2D(uPrimary, saturate(art)) * InBounds(art);
+    float4 crack = tex2D(uSecondary, saturate(art)) * InBounds(art);
     float alpha = saturate(max(cavity.r, crack.r));
     float3 rgb = lerp(crack.rgb, float3(0.01, 0.002, 0.004), cavity.r);
     return FinishOverlay(float4(rgb * alpha, alpha), uv);

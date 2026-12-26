@@ -264,6 +264,7 @@ public partial class NaughtPlayer : ModPlayer
             {
                 clientRainleafGraceTicks = 15;
                 NetMessage.SendData(MessageID.PlayerLifeMana, -1, -1, null, Player.whoAmI);
+                SendInput(64);
             }
             return false;
         }

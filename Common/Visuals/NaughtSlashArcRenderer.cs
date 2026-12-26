@@ -193,16 +193,23 @@ internal static partial class NaughtSlashArcRenderer
         }
 
         using var techScope = new ChrysosEffectTechniqueScope(fx);
-        if (fx.Techniques["Technique1"] is { } baseTech)
+        try
         {
-            fx.CurrentTechnique = baseTech;
-            device.BlendState = BlendState.AlphaBlend;
+            if (fx.Techniques["Technique1"] is { } baseTech)
+            {
+                fx.CurrentTechnique = baseTech;
+                device.BlendState = BlendState.AlphaBlend;
+                WeepRenderScope.DrawAxesQuad(device, fx, center, halfAxisX, halfAxisY);
+            }
+
+            fx.CurrentTechnique = emissiveTech;
+            device.BlendState = WeepBlendStates.PremultipliedAdditive;
             WeepRenderScope.DrawAxesQuad(device, fx, center, halfAxisX, halfAxisY);
         }
-
-        fx.CurrentTechnique = emissiveTech;
-        device.BlendState = WeepBlendStates.PremultipliedAdditive;
-        WeepRenderScope.DrawAxesQuad(device, fx, center, halfAxisX, halfAxisY);
-        device.BlendState = BlendState.AlphaBlend;
+        finally
+        {
+            if (!device.IsDisposed)
+                device.BlendState = BlendState.AlphaBlend;
+        }
     }
 }

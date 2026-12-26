@@ -304,8 +304,10 @@ public static partial class DomainStarSystem
             size * DomainStarTuning.HaloScale,
             col * DomainStarTuning.HaloOpacity
         );
-        DrawStarLayer(sb, pixel, pos, size, Color.White * (col.A / byte.MaxValue));
+        DrawStarLayer(sb, pixel, pos, size, ComputeStarCoreColor(col));
     }
+
+    internal static Color ComputeStarCoreColor(Color col) => Color.White * (col.A / 255f);
 
     private static void DrawStarLayer(
         SpriteBatch sb,

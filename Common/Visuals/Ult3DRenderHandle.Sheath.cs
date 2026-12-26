@@ -92,17 +92,19 @@ public static partial class Ult3DRenderHandle
         Color bladeAura
     )
     {
-        sb.Begin(
-            SpriteSortMode.Deferred,
-            BlendState.AlphaBlend,
-            SamplerState.PointClamp,
-            DepthStencilState.None,
-            Main.Rasterizer,
-            null,
-            WeepRenderScope.WorldTransform
-        );
+        bool began = false;
         try
         {
+            sb.Begin(
+                SpriteSortMode.Deferred,
+                BlendState.AlphaBlend,
+                SamplerState.PointClamp,
+                DepthStencilState.None,
+                Main.Rasterizer,
+                null,
+                WeepRenderScope.WorldTransform
+            );
+            began = true;
             sb.Draw(
                 hiltTex,
                 hiltScreenPos,
@@ -143,7 +145,8 @@ public static partial class Ult3DRenderHandle
         }
         finally
         {
-            sb.End();
+            if (began && !sb.IsDisposed)
+                sb.End();
         }
     }
 }

@@ -325,16 +325,19 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         )
         {
             float dotMult = GetCrucibleDotMultiplier(anchorData.CrucibleOverlapCount);
-            int baseNegRegen = -npc.lifeRegen;
-            int amplifiedNegRegen = Math.Max(
-                baseNegRegen,
-                (int)MathF.Round(baseNegRegen * dotMult)
-            );
+            int baseNegRegen = npc.lifeRegen == int.MinValue ? int.MaxValue : -npc.lifeRegen;
+            float amplifiedRaw = MathF.Round(baseNegRegen * dotMult);
+            int amplifiedNegRegen = !float.IsFinite(amplifiedRaw)
+                ? int.MaxValue
+                : Math.Max(baseNegRegen, (int)MathF.Min(amplifiedRaw, int.MaxValue));
             npc.lifeRegen = -amplifiedNegRegen;
 
             if (damage > 0)
             {
-                damage = Math.Max(1, (int)MathF.Round(damage * dotMult));
+                float dmgRaw = MathF.Round(damage * dotMult);
+                damage = !float.IsFinite(dmgRaw)
+                    ? int.MaxValue
+                    : Math.Max(1, (int)MathF.Min(dmgRaw, int.MaxValue));
             }
 
             anchorData.CrucibleAccumulatedDot += amplifiedNegRegen / 120f;

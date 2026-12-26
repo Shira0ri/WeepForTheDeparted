@@ -190,17 +190,19 @@ public sealed partial class RainbladeFlowerSystem
 
     private static void DrawAuraPass(SpriteBatch batch, BlendState blend, AuraPass pass)
     {
-        batch.Begin(
-            SpriteSortMode.Deferred,
-            blend,
-            Main.DefaultSamplerState,
-            DepthStencilState.None,
-            Main.Rasterizer,
-            null,
-            Main.GameViewMatrix.TransformationMatrix
-        );
+        bool began = false;
         try
         {
+            batch.Begin(
+                SpriteSortMode.Deferred,
+                blend,
+                Main.DefaultSamplerState,
+                DepthStencilState.None,
+                Main.Rasterizer,
+                null,
+                Main.GameViewMatrix.TransformationMatrix
+            );
+            began = true;
             for (int i = 0; i < Flowers.Count; i++)
             {
                 Flower flower = Flowers[i];
@@ -210,7 +212,8 @@ public sealed partial class RainbladeFlowerSystem
         }
         finally
         {
-            batch.End();
+            if (began && !batch.IsDisposed)
+                batch.End();
         }
     }
 

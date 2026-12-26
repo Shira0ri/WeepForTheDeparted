@@ -233,6 +233,8 @@ public partial class NaughtHeldSwing
             if (Main.netMode == NetmodeID.Server)
                 npc.PlayerInteraction(owner.whoAmI);
             int damageDone = npc.StrikeNPC(hit);
+            if (damageDone > 0)
+                owner.addDPS(damageDone);
 
             ProjectileLoader.OnHitNPC(Projectile, npc, hit, damageDone);
             NPCLoader.OnHitByProjectile(npc, Projectile, hit, damageDone);

@@ -233,8 +233,8 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float omegaDist = abs(omegaSdf);
     float upperVis = (1.0 - smoothstep(-R * 0.02, R * 0.16, d.y)) * (1.0 - smoothstep(R * 1.5, R * 3.6, abs(d.x)));
 
-    float2 safeArch = (abs(d.x) + abs(d.y) < 1e-5) ? float2(1e-5, 0.0) : d;
-    float archAngle = atan2(max(-safeArch.y, 0.0), -safeArch.x);
+    float2 archVec = float2(-d.x, max(-d.y, 0.0));
+    float archAngle = dot(archVec, archVec) > 1e-10 ? atan2(archVec.y, archVec.x) : 0.0;
     float arcCoord = archAngle * 1.45 + (d.x * invR) * 0.60;
     float flowSlow = tex2D(noiseSamp, float2(arcCoord * 0.65 + uTime * 0.36 + uSeed, omegaSdf * invR * 0.45)).r;
     float flowFast = tex2D(noiseSamp, float2(arcCoord * 1.15 + uTime * 0.68 + uSeed, omegaSdf * invR * 0.60 + 0.37)).r;
@@ -256,7 +256,8 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float lowerR = R * 1.30;
     float lowerDist = abs(dist - lowerR);
     float bottomFocus = pow(max(saturate(d.y / max(dist, 0.0001)), 1e-4), 4.2);
-    float lowerAngle = atan2(max(d.y, 0.0), -safeArch.x);
+    float2 lowerVec = float2(-d.x, max(d.y, 0.0));
+    float lowerAngle = dot(lowerVec, lowerVec) > 1e-10 ? atan2(lowerVec.y, lowerVec.x) : 0.0;
     float lowerFlow = tex2D(noiseSamp, float2(lowerAngle * 0.36 + uTime * 0.24 + uSeed, lowerDist * invR * 0.30 + 0.71)).r;
     float lowerSurge = pow(max(saturate(0.5 + 0.5 * sin(lowerAngle * 4.2 + uTime * 2.85 + lowerFlow * 2.0)), 1e-4), 3.0);
     float lowerMod = 0.55 + 0.55 * lowerFlow + 0.85 * lowerSurge;

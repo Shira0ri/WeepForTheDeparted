@@ -121,6 +121,7 @@ public sealed partial class FleetingStepSystem : ModSystem
         }
     }
 
+    internal const int MaxLeaseDurationTicks = 180;
     private static uint revision,
         lease,
         nextGeneration,
@@ -263,6 +264,19 @@ public sealed partial class FleetingStepSystem : ModSystem
 
     public override void Unload() => ClearWorld();
 
+    private static void ExtendOrStartLease(int maxRemaining)
+    {
+        bool started = !Frozen;
+        if (started)
+            lease++;
+        phase = 1;
+        int clamped = Math.Min(maxRemaining, MaxLeaseDurationTicks);
+        bool extended = clamped > remaining;
+        remaining = clamped;
+        if (started || extended)
+            SendLease();
+    }
+
     private static void RefreshLease()
     {
         int maxRemaining = 0;
@@ -289,14 +303,7 @@ public sealed partial class FleetingStepSystem : ModSystem
         Array.Clear(expiredLeases);
         if (maxRemaining > 0)
         {
-            bool started = !Frozen;
-            if (started)
-                lease++;
-            phase = 1;
-            bool extended = maxRemaining > remaining;
-            remaining = maxRemaining;
-            if (started || extended)
-                SendLease();
+            ExtendOrStartLease(maxRemaining);
             return;
         }
 
@@ -412,7 +419,9 @@ public sealed partial class FleetingStepSystem : ModSystem
 
     internal static void Enroll(Projectile p, FleetingStepProjectile state)
     {
-        state.Generation = ++nextGeneration;
+        if (++nextGeneration == 0)
+            nextGeneration = 1;
+        state.Generation = nextGeneration;
         state.Phase = 1;
         state.Position = p.position;
         state.Velocity = p.velocity;

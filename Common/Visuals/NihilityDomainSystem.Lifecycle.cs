@@ -97,6 +97,7 @@ public partial class NihilityDomainSystem : ModSystem
         }
         DeactivateDomain();
         UpdateDomainFilter(0f);
+        (domainFilter?.GetShader() as NihilityDomainShaderData)?.RestoreAuxiliaryState();
         NegativeFlash = AnomalyPulse = MusicSilenceFactor = 0f;
         visibleCaster = -1;
         DomainStarSystem.Clear();
