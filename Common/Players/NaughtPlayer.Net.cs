@@ -18,19 +18,10 @@ public partial class NaughtPlayer
 
     private static readonly string[][] CharmOrder =
     [
-        ["", "RedOni", "NamelessDecoy", "FleetingStep", "MirageWeft", "Rainleaf", "StillWater"],
+        ["", "NamelessDecoy", "FleetingStep", "MirageWeft", "Rainleaf", "StillWater"],
+        ["", "BloodLotus", "ShadowMarionette", "WitheredRiver", "ShadowCrucible", "DepartedSiphon"],
         [
             "",
-            "AbyssGrip",
-            "BloodLotus",
-            "ShadowMarionette",
-            "WitheredRiver",
-            "ShadowCrucible",
-            "DepartedSiphon",
-        ],
-        [
-            "",
-            "ThunderCore",
             "KarmaSever",
             "VoidHorizon",
             "BladesongRain",
@@ -42,7 +33,7 @@ public partial class NaughtPlayer
     [StructLayout(LayoutKind.Auto)]
     private readonly record struct Loadout(byte Soul, byte Tide, byte Ruin)
     {
-        internal bool Valid => Soul <= 6 && Tide <= 6 && Ruin <= 6;
+        internal bool Valid => Soul <= 5 && Tide <= 5 && Ruin <= 5;
 
         internal void Write(BinaryWriter w)
         {
@@ -80,7 +71,6 @@ public partial class NaughtPlayer
     private byte[]? lastState;
     private ushort[]? lastTimers;
     private bool replicaUltimate;
-    private bool redOniJoinOpenerPending;
     private (
         uint Sequence,
         uint Tick,
@@ -113,13 +103,8 @@ public partial class NaughtPlayer
     {
         if (Main.netMode != NetmodeID.Server)
             return;
-        if (acceptedLoadout > 0)
-        {
-            if (HasRedOniTrace)
-                TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
-            return;
-        }
-        redOniJoinOpenerPending = true;
+        if (HasRedOniTrace)
+            TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
     }
 
     internal void WritePlayerRef(BinaryWriter writer)
@@ -154,7 +139,6 @@ public partial class NaughtPlayer
         lastTimers = null;
         lastSentLoadout = null;
         replicaUltimate = false;
-        redOniJoinOpenerPending = false;
         dashPreview = null;
     }
 
@@ -245,7 +229,6 @@ public partial class NaughtPlayer
         if (!IsInUltimate)
         {
             lastLoadoutTick = WeepNet.Tick;
-            bool firstLoadout = acceptedLoadout == 0;
             acceptedLoadout = sequence;
             static byte Unlocked(int slot, byte index) =>
                 index == 0 || NihilityProgression.IsCharmUnlocked(CharmOrder[slot][index])
@@ -255,12 +238,6 @@ public partial class NaughtPlayer
                 new(Unlocked(0, value.Soul), Unlocked(1, value.Tide), Unlocked(2, value.Ruin))
             );
             OverflowDream = Math.Min(OverflowDream, CurrentMaxOverflowDream);
-            if (firstLoadout && redOniJoinOpenerPending)
-            {
-                redOniJoinOpenerPending = false;
-                if (HasRedOniTrace)
-                    TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
-            }
         }
 
         PublishState(force: true);

@@ -32,7 +32,7 @@ public static class Wave6RegressionTests
         AcheronCharmDef[] catalog = AcheronCharmsCatalog.AllCharms;
         IReadOnlyList<string[]> order = NaughtPlayer.CharmOrderTable;
         Check(order.Count == 3, "CharmOrderTable must contain 3 slots.");
-        Check(catalog.Length == 18, "AcheronCharmsCatalog must contain 18 inscriptions.");
+        Check(catalog.Length == 15, "AcheronCharmsCatalog must contain 15 inscriptions.");
 
         var catalogBySlot = new List<string>[] { new(), new(), new() };
         for (int i = 0; i < catalog.Length; i++)
@@ -46,11 +46,11 @@ public static class Wave6RegressionTests
         {
             string[] netOrder = order[slot];
             Check(
-                netOrder.Length == 7 && string.IsNullOrEmpty(netOrder[0]),
-                $"CharmOrderTable[{slot}] must start with empty key and have 6 charms."
+                netOrder.Length == 6 && string.IsNullOrEmpty(netOrder[0]),
+                $"CharmOrderTable[{slot}] must start with empty key and have 5 charms."
             );
-            Check(catalogBySlot[slot].Count == 6, $"Catalog slot {slot} must have 6 charms.");
-            for (int k = 0; k < 6; k++)
+            Check(catalogBySlot[slot].Count == 5, $"Catalog slot {slot} must have 5 charms.");
+            for (int k = 0; k < 5; k++)
             {
                 Check(
                     string.Equals(

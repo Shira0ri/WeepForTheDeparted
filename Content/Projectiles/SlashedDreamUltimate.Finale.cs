@@ -30,7 +30,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (Main.netMode == NetmodeID.SinglePlayer && Owner != null)
             ScreenBreakFinisherSystem.TriggerDetonation(Owner.whoAmI, ResolveFinisherFocal());
 
-        bool hasThunder = np != null && np.HasThunderCore;
+        bool hasThunder = np != null && NaughtPlayer.HasThunderCore;
         bool hasSync = np != null && np.HasSynchronizedExecution;
         if (np != null)
         {

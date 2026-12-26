@@ -28,7 +28,6 @@ internal static partial class AcheronCharmsCatalog
     private static string? GetSoulDescription(string key, NaughtBalanceProfile p) =>
         key switch
         {
-            "RedOni" => Desc(key, p.RedOniOpenerFloor, p.RedOniMilestoneDream, 75, 50, 25),
             "NamelessDecoy" => Desc(
                 key,
                 1,
@@ -90,12 +89,6 @@ internal static partial class AcheronCharmsCatalog
     private static string? GetTideDescription(string key, NaughtBalanceProfile p) =>
         key switch
         {
-            "AbyssGrip" => Desc(
-                key,
-                FormatFloat(p.AbyssGripPerDebuff * 100f, "0.#"),
-                FormatFloat(p.AbyssGripPerDebuff * p.AbyssGripMaxDebuffs * 100f, "0.#"),
-                p.AbyssGripMaxDebuffs
-            ),
             "BloodLotus" => Desc(
                 key,
                 2,
@@ -150,17 +143,6 @@ internal static partial class AcheronCharmsCatalog
     private static string? GetRuinDescription(string key, NaughtBalanceProfile p) =>
         key switch
         {
-            "ThunderCore" => Desc(
-                key,
-                ToPercent(p.ThunderCoreBuffDamage),
-                FormatSeconds(p.ThunderCoreBuffTicks),
-                NaughtPlayer.ThunderBoltTotalCount,
-                FormatSeconds(NaughtPlayer.ThunderBoltIntervalTicks),
-                FormatTiles(ThunderCoreBolt.StrikeRadius),
-                ToPercent(p.ThunderCoreBoltMult),
-                3,
-                1
-            ),
             "KarmaSever" => Desc(
                 key,
                 ToPercent(p.KarmaSeverUltDefPen),

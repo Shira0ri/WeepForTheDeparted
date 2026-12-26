@@ -49,7 +49,7 @@ public static class AcheronUiTests
     private static void TestCatalogInvariants()
     {
         AcheronCharmDef[] all = AcheronCharmsCatalog.AllCharms;
-        Check(all.Length == 18);
+        Check(all.Length == 15);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         int[] counts = new int[3];
         foreach (AcheronCharmDef charm in all)
@@ -59,8 +59,14 @@ public static class AcheronUiTests
             counts[charm.Slot]++;
         }
 
-        Check(counts[0] == 6 && counts[1] == 6 && counts[2] == 6);
-        Check(AcheronCharmsCatalog.TryFind("RedOni", out AcheronCharmDef found) && found.Slot == 0);
+        Check(counts[0] == 5 && counts[1] == 5 && counts[2] == 5);
+        Check(
+            AcheronCharmsCatalog.TryFind("NamelessDecoy", out AcheronCharmDef found)
+                && found.Slot == 0
+        );
+        Check(!AcheronCharmsCatalog.TryFind("RedOni", out _));
+        Check(!AcheronCharmsCatalog.TryFind("AbyssGrip", out _));
+        Check(!AcheronCharmsCatalog.TryFind("ThunderCore", out _));
         Check(!AcheronCharmsCatalog.TryFind("Missing", out _));
         Check(!AcheronCharmsCatalog.TryFind(string.Empty, out _));
         Check(AcheronCharmsCatalog.ToPercent(0.35f) == 35);
@@ -286,7 +292,9 @@ public static class AcheronUiTests
     )
     {
         var traceIds = new HashSet<string>(StringComparer.Ordinal);
-        Check(traces is { Count: 5 });
+        Check(traces is { Count: 8 });
+        int kitCount = 0;
+        int ascCount = 0;
         foreach (ChrysosLedgerTraceNode trace in traces!)
         {
             Check(!string.IsNullOrEmpty(trace.Id) && traceIds.Add(trace.Id));
@@ -303,6 +311,7 @@ public static class AcheronUiTests
             );
             if (trace.Kind == ChrysosLedgerTraceKind.Kit)
             {
+                kitCount++;
                 Check(
                     trace.GetCategoryLabel is not null
                         && !string.IsNullOrEmpty(trace.GetCategoryLabel())
@@ -320,7 +329,28 @@ public static class AcheronUiTests
                         && !string.IsNullOrEmpty(trace.GetBriefDescription(dummy))
                 );
             }
+            else if (trace.Kind == ChrysosLedgerTraceKind.Ascension)
+            {
+                ascCount++;
+                Check(
+                    trace.IsUnlocked is not null
+                        && trace.GetUnlockBossName is not null
+                        && !string.IsNullOrEmpty(trace.GetUnlockBossName())
+                );
+            }
         }
+
+        Check(kitCount == 5 && ascCount == 3);
+        Check(
+            string.Equals(traces[0].Id, "Combo", StringComparison.Ordinal)
+                && string.Equals(traces[1].Id, "FlashStep", StringComparison.Ordinal)
+                && string.Equals(traces[2].Id, "Ultimate", StringComparison.Ordinal)
+                && string.Equals(traces[3].Id, "CrimsonKnot", StringComparison.Ordinal)
+                && string.Equals(traces[4].Id, "Domain", StringComparison.Ordinal)
+                && string.Equals(traces[5].Id, "RedOni", StringComparison.Ordinal)
+                && string.Equals(traces[6].Id, "AbyssGrip", StringComparison.Ordinal)
+                && string.Equals(traces[7].Id, "ThunderCore", StringComparison.Ordinal)
+        );
 
         return traceIds;
     }

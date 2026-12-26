@@ -34,8 +34,14 @@ public partial class NaughtPlayer : ModPlayer
     public static int CurrentMaxOverflowDream =>
         HasEidolon5 ? E5MaxOverflowDream : BaseMaxOverflowDream;
 
-    // Nihility Ledger: 3 Charm Sockets (0: Soul, 1: Tide, 2: Ruin)
-    internal string[] EquippedCharms = new string[3] { "RedOni", "AbyssGrip", "ThunderCore" };
+    // Nihility Ledger: 3 Inscription Sockets (0: Soul, 1: Tide, 2: Ruin) — start empty;
+    // A2 (Red Oni), A4 (Abyss Grip), and A6 (Thunder Core) are base-kit Ascension Traces.
+    internal string[] EquippedCharms = new string[3] { "", "", "" };
+
+    public const int AscensionCount = 3;
+
+    public static bool IsAscensionUnlocked(int index) =>
+        index >= 0 && index < AscensionCount && NihilityProgression.IsAscensionUnlocked(index);
 
     // Nihility Ledger: 7 Eidolons (E1..E6 + EX), always active when unlocked via ChrysosLib progression
     public const int EidolonCount = 7;
@@ -93,24 +99,26 @@ public partial class NaughtPlayer : ModPlayer
 
     public bool HasRuinCharm(string key) => IsCharmSlotActive(2, key);
 
-    // Slot 0 (Soul) Charms
-    public bool HasRedOniTrace => HasSoulCharm("RedOni");
+    // Base-kit Ascension Traces (A2 / A4 / A6), always active when unlocked via ChrysosLib progression
+    public static bool HasRedOniTrace => IsAscensionUnlocked(0);
+    public static bool HasAbyssGrip => IsAscensionUnlocked(1);
+    public static bool HasThunderCore => IsAscensionUnlocked(2);
+
+    // Slot 0 (Soul) Inscriptions
     public bool HasNamelessDecoy => HasSoulCharm("NamelessDecoy");
     public bool HasFleetingStep => HasSoulCharm("FleetingStep");
     public bool HasMirageWeft => HasSoulCharm("MirageWeft");
     public bool HasRainleafPhasing => HasSoulCharm("Rainleaf");
     public bool HasStillWater => HasSoulCharm("StillWater");
 
-    // Slot 1 (Tide) Charms
-    public bool HasAbyssGrip => HasTideCharm("AbyssGrip");
+    // Slot 1 (Tide) Inscriptions
     public bool HasBloodLotus => HasTideCharm("BloodLotus");
     public bool HasShadowMarionette => HasTideCharm("ShadowMarionette");
     public bool HasWitheredRiver => HasTideCharm("WitheredRiver");
     public bool HasShadowCrucible => HasTideCharm("ShadowCrucible");
     public bool HasDepartedSiphon => HasTideCharm("DepartedSiphon");
 
-    // Slot 2 (Ruin) Charms
-    public bool HasThunderCore => HasRuinCharm("ThunderCore");
+    // Slot 2 (Ruin) Inscriptions
     public bool HasKarmaSever => HasRuinCharm("KarmaSever");
     public bool HasVoidHorizon => HasRuinCharm("VoidHorizon");
     public bool HasBladesongRain => HasRuinCharm("BladesongRain");
@@ -238,16 +246,19 @@ public partial class NaughtPlayer : ModPlayer
     public override void LoadData(TagCompound tag)
     {
         ArgumentNullException.ThrowIfNull(tag);
+        Array.Fill(EquippedCharms, string.Empty);
         if (tag.ContainsKey("EquippedCharms"))
         {
             var list = tag.Get<List<string>>("EquippedCharms");
             for (int i = 0; i < 3 && i < list.Count; i++)
             {
-                EquippedCharms[i] = list[i];
+                string key = list[i] ?? string.Empty;
+                EquippedCharms[i] = Array.IndexOf(CharmOrder[i], key) > 0 ? key : string.Empty;
             }
         }
-        // Legacy "EnabledEidolons" and "UnlockedEidolons" tags are intentionally ignored:
-        // Eidolons are now always active when unlocked via ChrysosLib world progression.
+        // Legacy "EnabledEidolons", "UnlockedEidolons", and retired starter charm keys
+        // (RedOni, AbyssGrip, ThunderCore) are cleared: A2/A4/A6 and Eidolons are now
+        // progression-unlocked base kit via ChrysosLib.
     }
 
     public override void PostUpdateRunSpeeds()

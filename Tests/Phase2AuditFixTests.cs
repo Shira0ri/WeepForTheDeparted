@@ -1,7 +1,10 @@
 using System;
+using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.ModLoader.IO;
+using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.UI;
 
@@ -60,10 +63,22 @@ internal static class Phase2AuditFixTests
     private static void CheckCharmStageThresholdUnlocks()
     {
         Check(
-            NihilityProgression.IsCharmUnlockedForStage("RedOni", ChrysosVanillaStage.PreBoss)
+            !NihilityProgression.IsCharmUnlockedForStage("RedOni", ChrysosVanillaStage.PostMoonLord)
+                && !NihilityProgression.IsCharmUnlockedForStage(
+                    "AbyssGrip",
+                    ChrysosVanillaStage.PostMoonLord
+                )
+                && !NihilityProgression.IsCharmUnlockedForStage(
+                    "ThunderCore",
+                    ChrysosVanillaStage.PostMoonLord
+                )
                 && !NihilityProgression.IsCharmUnlockedForStage(
                     "NamelessDecoy",
                     ChrysosVanillaStage.PreBoss
+                )
+                && NihilityProgression.IsCharmUnlockedForStage(
+                    "NamelessDecoy",
+                    ChrysosVanillaStage.PostKingSlime
                 )
                 && !NihilityProgression.IsCharmUnlockedForStage(
                     "MirageWeft",
@@ -71,6 +86,7 @@ internal static class Phase2AuditFixTests
                 ),
             "PreBoss/early-HM charm unlock thresholds mismatch."
         );
+
         Check(
             NihilityProgression.IsCharmUnlockedForStage("MirageWeft", ChrysosVanillaStage.PostMech1)
                 && !NihilityProgression.IsCharmUnlockedForStage(
@@ -113,6 +129,40 @@ internal static class Phase2AuditFixTests
                 unlockAll: true
             ),
             "unlockAll config must bypass stage threshold."
+        );
+        CheckRetiredStarterCharmMigration();
+    }
+
+    private static void CheckRetiredStarterCharmMigration()
+    {
+        // Retired starter charms migrate cleanly to empty inscription slots on LoadData.
+        var migrated = new NaughtPlayer();
+        var legacyTag = new TagCompound
+        {
+            ["EquippedCharms"] = new List<string> { "RedOni", "AbyssGrip", "ThunderCore" },
+        };
+        migrated.LoadData(legacyTag);
+        Check(
+            string.IsNullOrEmpty(migrated.EquippedCharms[0])
+                && string.IsNullOrEmpty(migrated.EquippedCharms[1])
+                && string.IsNullOrEmpty(migrated.EquippedCharms[2]),
+            "Retired base-kit charms must clear to empty inscription slots on LoadData."
+        );
+
+        var keptTag = new TagCompound
+        {
+            ["EquippedCharms"] = new List<string> { "NamelessDecoy", "BloodLotus", "KarmaSever" },
+        };
+        migrated.LoadData(keptTag);
+        Check(
+            string.Equals(migrated.EquippedCharms[0], "NamelessDecoy", StringComparison.Ordinal)
+                && string.Equals(migrated.EquippedCharms[1], "BloodLotus", StringComparison.Ordinal)
+                && string.Equals(
+                    migrated.EquippedCharms[2],
+                    "KarmaSever",
+                    StringComparison.Ordinal
+                ),
+            "Valid equipped inscriptions must round-trip across LoadData."
         );
     }
 

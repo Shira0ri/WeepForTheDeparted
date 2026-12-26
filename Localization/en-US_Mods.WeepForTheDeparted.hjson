@@ -335,7 +335,7 @@ NihilityLedger: {
 
 		CrimsonKnot: {
 			Name: Crimson Knot & Debuff Harvest
-			Badge: PASSIVE
+			Badge: TALENT
 			Category: Talent
 			Tag: "[Passive]"
 			MetaLabel: Max Stacks
@@ -392,13 +392,38 @@ NihilityLedger: {
 				Counts for [c/FF5672:Slashed Dream], [c/FF5672:Crimson Knots], and other debuff effects under their normal cooldowns. Withered River extends the initial boss application. Partial Domain uses the red blade but does not apply the shred.
 				'''
 		}
+
+		RedOni: {
+			Name: Mark of the Red Oni
+			Badge: A2
+			Cost: Ascension II · Base Kit
+			Description:
+				'''
+				Begin each boss encounter with at least [c/F5D078:{0}] [c/FF5672:Slashed Dream] and [c/F5D078:{0}] [c/FF5672:Crimson Knots] on the strongest enemy (once per encounter).
+				Gain [c/F5D078:+{1}] [c/FF5672:Slashed Dream] each time a boss crosses [c/F5D078:{2}%], [c/F5D078:{3}%], and [c/F5D078:{4}%] HP.
+				'''
+		}
+
+		AbyssGrip: {
+			Name: Grip of the Abyss
+			Badge: A4
+			Cost: Ascension IV · Base Kit
+			Description: Naught hits inflict Grip of the Abyss. Each unique debuff increases damage taken by [c/F5D078:+{0}%], up to [c/F5D078:+{1}%] at [c/F5D078:{2}] debuffs (subject to the vulnerability cap). Counts unique debuffs across all active boss segments.
+		}
+
+		ThunderCore: {
+			Name: Thunder Core
+			Badge: A6
+			Cost: Ascension VI · Base Kit
+			Description: After [c/FF5672:Ultimate] ends, gain [c/F5D078:+{0}%] True Melee damage for [c/F5D078:{1}s] and call down [c/F5D078:{2}] staggered guaranteed-crit thunderbolts every [c/F5D078:{3}s]. Each bolt strikes a [c/F5D078:{4}]-tile radius for [c/F5D078:{5}%] True Melee [c/FF5672:Ultimate] damage and inflicts [c/C896FF:Electrified] for [c/F5D078:{6}s] (granting up to [c/F5D078:+{7}] [c/FF5672:Slashed Dream] and [c/FF5672:Crimson Knot] total).
+		}
 	}
 
 	MiniTraces: {
 		DamageName: DMG Scaling
 		CritName: CRIT Scaling
-		DamageBonus: "Base DMG: {0}"
-		CritBonus: "Bonus Crit: +{0}%"
+		DamageBonus: Base DMG: {0}
+		CritBonus: Bonus Crit: +{0}%
 		DamageDescription: World-progression milestone reflecting Naught's base damage table at {0} (Base DMG: [c/F5D078:{1}], [c/B8A8C8:{2}] profile). UI reflection only — no separate combat bonus is stacked.
 		CritDescription: World-progression milestone reflecting Naught's bonus crit chance table at {0} (Bonus Crit: [c/F5D078:+{1}%], [c/B8A8C8:{2}] profile). UI reflection only — no separate combat bonus is stacked.
 	}
@@ -497,18 +522,6 @@ NihilityInscriptions: {
 		}
 	}
 
-	RedOni: {
-		Title: Mark of the Red Oni
-		ShortTitle: Red Oni
-		CategoryTag: Soul Inscription · Opening Surge & Boss Milestones
-		Flavor: '''[c/B8A8C8:"The guard remembers the grip long after the name is gone."]'''
-		Description:
-			'''
-			Begin each boss encounter with at least [c/F5D078:{0}] [c/FF5672:Slashed Dream] and [c/F5D078:{0}] [c/FF5672:Crimson Knots] on the strongest enemy (once per encounter).
-			Gain [c/F5D078:+{1}] [c/FF5672:Slashed Dream] each time a boss crosses [c/F5D078:{2}%], [c/F5D078:{3}%], and [c/F5D078:{4}%] HP.
-			'''
-	}
-
 	NamelessDecoy: {
 		Title: Echo of the Nameless Decoy
 		ShortTitle: Nameless Decoy
@@ -549,14 +562,6 @@ NihilityInscriptions: {
 		CategoryTag: Soul Inscription · Disciplined Duelist Focus
 		Flavor: '''[c/B8A8C8:"Unbroken water holds the reflection of the blade."]'''
 		Description: Accumulating [c/F5D078:{0}s] with Naught active without taking damage (pauses while inactive) grants Still Water: [c/F5D078:+{1}%] True Melee critical strike chance and [c/F5D078:+{2}%] critical strike damage.
-	}
-
-	AbyssGrip: {
-		Title: Grip of the Abyss
-		ShortTitle: Abyss Grip
-		CategoryTag: Tide Inscription · Debuff Vulnerability
-		Flavor: '''[c/B8A8C8:"Look long enough into the dark, and every old wound answers back."]'''
-		Description: Naught hits inflict Grip of the Abyss. Each unique debuff increases damage taken by [c/F5D078:+{0}%], up to [c/F5D078:+{1}%] at [c/F5D078:{2}] debuffs (subject to the vulnerability cap). Counts unique debuffs across all active boss segments.
 	}
 
 	BloodLotus: {
@@ -601,14 +606,6 @@ NihilityInscriptions: {
 		CategoryTag: Tide Inscription · Knot Detonation Lifesteal
 		Flavor: '''[c/B8A8C8:"Even at the end of the road, a single drop of red can steady the hand."]'''
 		Description: Detonating [c/FF5672:Crimson Knots] during [c/FF5672:Ultimate] heals [c/F5D078:{0}%] max HP per knot (up to [c/F5D078:{1}%] per [c/FF5672:Ultimate]) and grants [c/F5D078:+{2}%] movement speed for [c/F5D078:{3}s] afterward.
-	}
-
-	ThunderCore: {
-		Title: Thunder Core
-		ShortTitle: Thunder Core
-		CategoryTag: Ruin Inscription · Post-Ultimate Surge & Thunderbolts
-		Flavor: '''[c/B8A8C8:"The storm arrives after the silence, splitting the dark along the blade."]'''
-		Description: After [c/FF5672:Ultimate] ends, gain [c/F5D078:+{0}%] True Melee damage for [c/F5D078:{1}s] and call down [c/F5D078:{2}] staggered guaranteed-crit thunderbolts every [c/F5D078:{3}s]. Each bolt strikes a [c/F5D078:{4}]-tile radius for [c/F5D078:{5}%] True Melee [c/FF5672:Ultimate] damage and inflicts [c/C896FF:Electrified] for [c/F5D078:{6}s] (granting up to [c/F5D078:+{7}] [c/FF5672:Slashed Dream] and [c/FF5672:Crimson Knot] total).
 	}
 
 	KarmaSever: {

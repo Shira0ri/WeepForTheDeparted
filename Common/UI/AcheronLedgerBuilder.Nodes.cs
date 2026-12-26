@@ -12,11 +12,16 @@ internal static partial class AcheronLedgerBuilder
 {
     private static ChrysosLedgerTraceNode[] BuildTraces() =>
         [
+            // HSR '+' Kit cross: 0=Left (LMB), 1=Right (Skill), 2=Center (ULT), 3=Top (Talent), 4=Bottom (Domain)
             BuildComboTrace(),
             BuildFlashStepTrace(),
             BuildUltimateTrace(),
             BuildCrimsonKnotTrace(),
             BuildDomainTrace(),
+            // HSR Ascension traces: 0=Left (A2 Red Oni), 1=Right (A4 Abyss Grip), 2=Top (A6 Thunder Core)
+            BuildRedOniTrace(),
+            BuildAbyssGripTrace(),
+            BuildThunderCoreTrace(),
         ];
 
     private static ChrysosLedgerTraceNode BuildComboTrace() =>

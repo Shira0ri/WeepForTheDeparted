@@ -8,18 +8,33 @@ namespace WeepForTheDeparted.Common.Systems;
 
 /// <summary>
 /// Progression bridge between ChrysosLib's global stage tracker and WeepForTheDeparted's
-/// weapon scaling, Eidolons (E1-E6 + EX), and 18 Nihility Charms.
+/// weapon scaling, Ascension Traces (A2/A4/A6), Eidolons (E1-E6 + EX), and 15 Nihility Inscriptions.
 /// </summary>
 public static class NihilityProgression
 {
     public const string AcheronHeirKey = "Acheron";
 
+    public static bool IsAscensionUnlocked(int index) =>
+        index switch
+        {
+            0 => ChrysosLedgerSystem.IsA2Unlocked,
+            1 => ChrysosLedgerSystem.IsA4Unlocked,
+            2 => ChrysosLedgerSystem.IsA6Unlocked,
+            _ => false,
+        };
+
+    public static string GetAscensionUnlockHint(int index) =>
+        index switch
+        {
+            0 => "Eye of Cthulhu",
+            1 => "Eater of Worlds or Brain of Cthulhu",
+            2 => "Skeletron",
+            _ => "World Progression",
+        };
+
     internal static ChrysosVanillaStage GetCharmRequiredStage(string charmId) =>
         charmId switch
         {
-            // Starters
-            "RedOni" or "AbyssGrip" or "ThunderCore" => ChrysosVanillaStage.PreBoss,
-
             // Pre-Hardmode
             "NamelessDecoy" => ChrysosVanillaStage.PostKingSlime,
             "FleetingStep" => ChrysosVanillaStage.PostEoC,
@@ -73,9 +88,6 @@ public static class NihilityProgression
     private static bool IsCharmUnlockedByBossFlags(string charmId) =>
         charmId switch
         {
-            // Starters
-            "RedOni" or "AbyssGrip" or "ThunderCore" => true,
-
             // Pre-Hardmode
             "NamelessDecoy" => NPC.downedSlimeKing,
             "FleetingStep" => NPC.downedBoss1,
@@ -119,7 +131,6 @@ public static class NihilityProgression
     {
         return charmId switch
         {
-            "RedOni" or "AbyssGrip" or "ThunderCore" => "Unsealed at journey's start",
             "NamelessDecoy" => "Defeat King Slime to unseal",
             "FleetingStep" => "Defeat Eye of Cthulhu to unseal",
             "BloodLotus" => "Defeat Eater of Worlds or Brain of Cthulhu to unseal",

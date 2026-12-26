@@ -147,7 +147,7 @@ public partial class CrimsonKnotSystem : ModSystem
         if (naughtPlayer == null)
             return;
 
-        bool canAward = naughtPlayer.HasRedOniTrace && naughtPlayer.HasNaughtInInventory();
+        bool canAward = NaughtPlayer.HasRedOniTrace && naughtPlayer.HasNaughtInInventory();
         Vector2 playerCenter = localPlayer.MountedCenter;
         bool anyBossInRange = false;
         int vanillaEoWCurrentLife = 0;

@@ -195,7 +195,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             var naught = player.GetModPlayer<NaughtPlayer>();
             if (
                 player.dead
-                || !naught.HasRedOniTrace
+                || !NaughtPlayer.HasRedOniTrace
                 || !naught.HasNaughtInInventory()
                 || Vector2.DistanceSquared(player.Center, npc.Center) > 2400f * 2400f
             )

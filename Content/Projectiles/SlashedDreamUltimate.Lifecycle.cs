@@ -209,7 +209,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 && slotPlayer.active
                 && !slotPlayer.dead
                 && sheathDamageDone
-                && np.HasThunderCore
+                && NaughtPlayer.HasThunderCore
             )
             {
                 np.ThunderCoreBuffTimer = WeepBalance.Active.ThunderCoreBuffTicks;

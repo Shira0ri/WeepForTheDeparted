@@ -19,22 +19,19 @@ internal static partial class AcheronCharmsCatalog
 
     public static readonly AcheronCharmDef[] AllCharms =
     {
-        // Slot 0: Soul Inscriptions (6)
-        new("RedOni", 0),
+        // Slot 0: Soul Inscriptions (5)
         new("NamelessDecoy", 0),
         new("FleetingStep", 0),
         new("MirageWeft", 0),
         new("Rainleaf", 0),
         new("StillWater", 0),
-        // Slot 1: Tide Inscriptions (6)
-        new("AbyssGrip", 1),
+        // Slot 1: Tide Inscriptions (5)
         new("BloodLotus", 1),
         new("ShadowMarionette", 1),
         new("WitheredRiver", 1),
         new("ShadowCrucible", 1),
         new("DepartedSiphon", 1),
-        // Slot 2: Ruin Inscriptions (6)
-        new("ThunderCore", 2),
+        // Slot 2: Ruin Inscriptions (5)
         new("KarmaSever", 2),
         new("VoidHorizon", 2),
         new("BladesongRain", 2),
