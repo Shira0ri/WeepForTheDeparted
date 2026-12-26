@@ -154,7 +154,8 @@ internal static partial class OctoboltVfxRenderer
             float halfWidth,
             float ageTicks,
             float snapFade,
-            float seed
+            float seed,
+            float flashBoost = 0f
         )
         {
             Texture2D? noiseTex = GetRiftNoiseTexture();
@@ -187,7 +188,7 @@ internal static partial class OctoboltVfxRenderer
             device.Textures[1] = noiseTex;
             device.SamplerStates[1] = SamplerState.LinearWrap;
 
-            SetCleaveSeamParams(fx, ageTicks, seamOpacity, snapFade, seed);
+            SetCleaveSeamParams(fx, ageTicks, seamOpacity, snapFade, seed, flashBoost);
 
             float thinT = MathHelper.Clamp(ageTicks / 20f, 0f, 1f);
             float thinInv = 1f - thinT;
@@ -249,13 +250,14 @@ internal static partial class OctoboltVfxRenderer
             float ageTicks,
             float opacity,
             float snapFade,
-            float seed
+            float seed,
+            float flashBoost
         )
         {
             float sweepT = MathHelper.Clamp(ageTicks / 3f, 0f, 1f);
             float inv = 1f - sweepT;
             float sweep = 1f - inv * inv * inv;
-            float flash = MathHelper.Clamp(1f - ageTicks / 5f, 0f, 1f);
+            float flash = MathHelper.Clamp((1f - ageTicks / 5f) * (1f + flashBoost), 0f, 1.5f);
             float holdErode = MathHelper.Clamp((ageTicks / 24f - 0.55f) * 0.45f, 0f, 0.25f);
             float erode = MathHelper.Lerp(0.82f, holdErode, MathHelper.Clamp(snapFade, 0f, 1f));
 

@@ -30,20 +30,23 @@ public partial class NaughtClone
         if (Main.dedServ)
             return;
 
-        // Silent hand-off when Clone 1 launches as the moving collector projectile
+        // Launch burst when Clone 1 hands off to the moving collector projectile
         if (IsBeingCollected && collectPopTimer == 0)
         {
-            for (int i = 0; i < 3; i++)
+            int count = WeepOctoboltTuning.CloneLaunchSparkCount;
+            for (int i = 0; i < count; i++)
             {
-                Vector2 vel = Main.rand.NextVector2Circular(2.8f, 2.8f);
+                float ang =
+                    (i / (float)count) * MathHelper.TwoPi + Main.rand.NextFloat(-0.24f, 0.24f);
+                Vector2 vel = ang.ToRotationVector2() * Main.rand.NextFloat(4.2f, 8.2f);
                 Color col =
-                    i == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
+                    i % 2 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
                 WeepParticles.SpawnNaught<VoidSparkPrt>(
                     CasterProjectile.Slot(Projectile),
                     Projectile.Center,
                     vel,
                     NaughtDomainAttackVisuals.Tint(col, DomainRed),
-                    0.72f
+                    0.92f
                 );
             }
             return;

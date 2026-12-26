@@ -204,7 +204,7 @@ public partial class NaughtClone : WeepProjectile
         {
             float ang =
                 (i / (float)sparkCount) * MathHelper.TwoPi + Main.rand.NextFloat(-0.22f, 0.22f);
-            Vector2 vel = ang.ToRotationVector2() * Main.rand.NextFloat(3.4f, 6.2f);
+            Vector2 vel = ang.ToRotationVector2() * Main.rand.NextFloat(4.5f, 8.8f);
             Color col =
                 i % 2 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
             WeepParticles.SpawnNaught<VoidSparkPrt>(
@@ -212,7 +212,7 @@ public partial class NaughtClone : WeepProjectile
                 Projectile.Center,
                 vel,
                 NaughtDomainAttackVisuals.Tint(col, DomainRed),
-                0.90f
+                0.98f
             );
         }
     }

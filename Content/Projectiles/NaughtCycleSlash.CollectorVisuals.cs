@@ -35,17 +35,21 @@ public partial class NaughtCycleSlash
         NihilityAfterimageRenderer.SyncAppearance(Owner);
         DrawCollectorAfterimages(rawU, wStart, wEnd, travelDir, g, speedFactor);
 
-        if (rawU < 0.12f)
+        bool launchFlash = timer <= WeepOctoboltTuning.CollectorLaunchFlashTicks;
+        Color rimHot = WeepOctoboltTuning.GetHotRim(domainRed);
+        Color bodyInk = launchFlash ? rimHot : WeepOctoboltTuning.GetCloneBodyInk(domainRed);
+
+        if (rawU < 0.14f)
             DrawExactClonePose(
                 headPos,
                 srcDir,
                 g,
                 srcPose,
-                WeepOctoboltTuning.CloneBodyInk,
+                bodyInk,
                 Color.White,
-                0.90f,
+                launchFlash ? 1f : 0.94f,
                 1f,
-                1.80f
+                launchFlash ? 2.40f : 1.95f
             );
         else if (rawU > WeepOctoboltTuning.CollectorChromaticMergeStartU)
             DrawChromaticMergeCollector(headPos, wEnd, rawU, dstPose, dstDir, g);
@@ -57,12 +61,12 @@ public partial class NaughtCycleSlash
                 2,
                 travelDir * 0.36f,
                 travelDir * 0.18f,
-                1.12f,
+                1.14f,
                 0.92f,
-                0.88f,
+                0.92f,
                 1f,
-                1.65f,
-                WeepOctoboltTuning.HotLavender
+                1.85f,
+                rimHot
             );
     }
 
@@ -80,6 +84,12 @@ public partial class NaughtCycleSlash
             / (1f - WeepOctoboltTuning.CollectorChromaticMergeStartU);
         float sep = (1f - mergeT) * WeepOctoboltTuning.CollectorChromaticMergeOffsetPx;
         var mergePos = Vector2.Lerp(headPos, wEnd, mergeT);
+        WeepOctoboltTuning.GetChromaticSplitColors(
+            domainRed,
+            out Color splitLeft,
+            out Color splitRight
+        );
+
         if (sep > 0.5f)
         {
             var shift = new Vector2(sep, 0f);
@@ -88,40 +98,37 @@ public partial class NaughtCycleSlash
                 dstDir,
                 g,
                 dstPose,
-                WeepOctoboltTuning.ChromaticMagenta,
-                WeepOctoboltTuning.ChromaticMagenta,
-                bodyAlpha: 0.22f,
-                rimAlpha: 0.58f,
-                rimOffsetPx: 1.45f
+                splitLeft,
+                splitLeft,
+                bodyAlpha: 0.30f,
+                rimAlpha: 0.72f,
+                rimOffsetPx: 1.65f
             );
             DrawExactClonePose(
                 mergePos + shift,
                 dstDir,
                 g,
                 dstPose,
-                WeepOctoboltTuning.ChromaticCyan,
-                WeepOctoboltTuning.ChromaticCyan,
-                bodyAlpha: 0.22f,
-                rimAlpha: 0.58f,
-                rimOffsetPx: 1.45f
+                splitRight,
+                splitRight,
+                bodyAlpha: 0.30f,
+                rimAlpha: 0.72f,
+                rimOffsetPx: 1.65f
             );
         }
 
-        var settledRim = Color.Lerp(
-            WeepOctoboltTuning.HotLavender,
-            Color.White,
-            mergeT > 0.65f ? 0.75f : 0.20f
-        );
+        Color hotRim = WeepOctoboltTuning.GetHotRim(domainRed);
+        var settledRim = Color.Lerp(hotRim, Color.White, mergeT > 0.60f ? 0.85f : 0.25f);
         DrawExactClonePose(
             headPos,
             dstDir,
             g,
             dstPose,
-            WeepOctoboltTuning.CloneBodyInk,
+            WeepOctoboltTuning.GetCloneBodyInk(domainRed),
             settledRim,
-            bodyAlpha: 0.90f,
+            bodyAlpha: 0.94f,
             rimAlpha: 1f,
-            rimOffsetPx: 1.55f + 0.45f * mergeT
+            rimOffsetPx: 1.70f + 0.55f * mergeT
         );
     }
 
@@ -148,22 +155,19 @@ public partial class NaughtCycleSlash
             srcDir * WeepOctoboltTuning.CollectorFollowThroughDriftPx * driftT,
             -6f * driftT
         );
-        var rim = Color.Lerp(
-            Color.White,
-            WeepOctoboltTuning.HotLavender,
-            MathHelper.Clamp(driftT * 2.5f, 0f, 1f)
-        );
+        Color hotRim = WeepOctoboltTuning.GetHotRim(domainRed);
+        var rim = Color.Lerp(Color.White, hotRim, MathHelper.Clamp(driftT * 2.5f, 0f, 1f));
         NihilityAfterimageRenderer.SyncAppearance(Owner);
         DrawExactClonePose(
             wStart + driftOffset,
             srcDir,
             g,
             srcPose,
-            WeepOctoboltTuning.CloneBodyInk,
+            WeepOctoboltTuning.GetCloneBodyInk(domainRed),
             rim,
-            bodyAlpha: 0.88f * fade,
-            rimAlpha: 0.96f * fade,
-            rimOffsetPx: 1.65f
+            bodyAlpha: 0.90f * fade,
+            rimAlpha: 0.98f * fade,
+            rimOffsetPx: 1.85f
         );
     }
 
@@ -230,7 +234,7 @@ public partial class NaughtCycleSlash
             bodyTilt,
             scaleX,
             scaleY,
-            WeepOctoboltTuning.CloneBodyInk,
+            WeepOctoboltTuning.GetCloneBodyInk(domainRed),
             rimColor,
             bodyAlpha,
             rimAlpha,
@@ -292,10 +296,14 @@ public partial class NaughtCycleSlash
         float speedFactor
     )
     {
-        ReadOnlySpan<float> ghostOffsets = stackalloc float[3] { -0.14f, -0.08f, -0.035f };
-        ReadOnlySpan<float> ghostAlphas = stackalloc float[3] { 0.22f, 0.38f, 0.54f };
+        ReadOnlySpan<float> ghostOffsets = stackalloc float[4] { -0.22f, -0.15f, -0.09f, -0.04f };
+        ReadOnlySpan<float> ghostAlphas = stackalloc float[4] { 0.24f, 0.40f, 0.58f, 0.76f };
         int count = Math.Min(WeepOctoboltTuning.CollectorAfterimageCount, ghostOffsets.Length);
-        float ghostScale = 0.25f + 0.75f * speedFactor;
+        float ghostScale = 0.30f + 0.70f * speedFactor;
+        Color outerRim = domainRed
+            ? NaughtDomainAttackTuning.Crimson
+            : WeepOctoboltTuning.ElectricViolet;
+        Color innerRim = WeepOctoboltTuning.GetHotRim(domainRed);
 
         for (int i = 0; i < count; i++)
         {
@@ -305,19 +313,20 @@ public partial class NaughtCycleSlash
 
             var ghostPos = Vector2.Lerp(wStart, wEnd, FlowEase(ghostRawU));
             float a = ghostAlphas[i] * ghostScale;
+            Color rimCol = i >= count - 2 ? innerRim : outerRim;
             DrawCollectorSilhouette(
                 ghostPos,
                 travelDir,
                 g,
                 poseVariant: 2,
-                leanShear: travelDir * 0.42f,
-                bodyTilt: travelDir * 0.20f,
-                scaleX: 1.18f,
+                leanShear: travelDir * 0.44f,
+                bodyTilt: travelDir * 0.22f,
+                scaleX: 1.20f,
                 scaleY: 0.88f,
-                bodyAlpha: a * 0.48f,
-                rimAlpha: a,
-                rimOffsetPx: 1.45f,
-                WeepOctoboltTuning.HotLavender
+                bodyAlpha: a * 0.56f,
+                rimAlpha: MathF.Min(1f, a * 1.15f),
+                rimOffsetPx: 1.65f,
+                rimCol
             );
         }
     }

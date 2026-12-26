@@ -23,11 +23,12 @@ public partial class NaughtClone
 
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
         float fadeIn = ChrysosEasing.QuadOut(MathHelper.Clamp(Age / 12f, 0f, 1f));
+        float collectElapsed = WeepOctoboltTuning.CloneCollectionPopTicks - collectPopTimer;
         float collectFade = IsBeingCollected
             ? 1f
                 - ChrysosEasing.QuadIn(
                     MathHelper.Clamp(
-                        1f - collectPopTimer / (float)WeepOctoboltTuning.CloneCollectionPopTicks,
+                        collectElapsed / Math.Max(1f, WeepOctoboltTuning.CloneCollectionSplitTicks),
                         0f,
                         1f
                     )
@@ -46,16 +47,16 @@ public partial class NaughtClone
             fadeOut = ChrysosEasing.QuadOut(MathHelper.Clamp(Projectile.timeLeft / 35f, 0f, 1f));
 
         float visibility = fadeIn * fadeOut * collectFade;
-        if (visibility <= 0.01f)
+        if (visibility <= 0.01f && collectionPulseTimer <= 0)
             return false;
 
-        if (naughtPlayer != null)
+        if (visibility > 0.01f && naughtPlayer != null)
             DrawCloneUpgradeEffects(naughtPlayer, fadeIn, fadeOut);
 
         DrawCloneSilhouette(visibility);
 
-        // Draw sheathed scabbard tinted to electric lavender-indigo matching silhouette
-        DrawSheathAtHip(visibility * 0.55f);
+        if (visibility > 0.01f)
+            DrawSheathAtHip(visibility * 0.55f);
 
         return false;
     }
@@ -113,6 +114,7 @@ public partial class NaughtClone
 
         try
         {
+            scope.DomainRed = DomainRed;
             float seed = (Projectile.identity % 19) * 0.17f;
             float starProg =
                 1f
@@ -128,6 +130,19 @@ public partial class NaughtClone
                 starProg,
                 1f,
                 seed + 0.29f
+            );
+            scope.DrawCrescentArc(
+                cloneCenter,
+                WeepOctoboltTuning.CloneCollectionCrescentRadius,
+                pose.CrescentAngleOffset,
+                WeepOctoboltTuning.CloneCollectionCrescentArcSpan,
+                WeepOctoboltTuning.CloneCollectionCrescentThick,
+                snapshotDirection >= 0 ? 1f : -1f,
+                starProg,
+                MathHelper.Clamp(1f - starProg * 1.65f, 0f, 1f),
+                0.96f,
+                seed + 0.53f,
+                ellipseY: WeepOctoboltTuning.CloneCollectionCrescentEllipseY
             );
         }
         finally

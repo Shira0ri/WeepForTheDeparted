@@ -23,6 +23,21 @@ internal static class WeepOctoboltTuning
     public static readonly Color CloneBodyInk = new(42, 16, 112);
     public static readonly Color ChromaticMagenta = new(217, 70, 239);
     public static readonly Color ChromaticCyan = new(96, 165, 250);
+    public static readonly Color DomainCloneBodyInk = new(92, 10, 26);
+    public static readonly Color DomainChromaticCrimson = new(255, 42, 85);
+    public static readonly Color DomainChromaticBone = new(255, 220, 228);
+
+    public static Color GetCloneBodyInk(bool domainRed) =>
+        domainRed ? DomainCloneBodyInk : CloneBodyInk;
+
+    public static Color GetHotRim(bool domainRed) =>
+        domainRed ? NaughtDomainAttackTuning.WhiteHot : HotLavender;
+
+    public static void GetChromaticSplitColors(bool domainRed, out Color left, out Color right)
+    {
+        left = domainRed ? DomainChromaticCrimson : ChromaticMagenta;
+        right = domainRed ? DomainChromaticBone : ChromaticCyan;
+    }
 
     // Phase A: Dash & Tsuba Glint (F31-F38)
     public const int DashTrailLifetime = 20;
@@ -39,9 +54,17 @@ internal static class WeepOctoboltTuning
     public const float CloneRimOffsetPx = 1.35f;
     public const float CloneTintStrength = 0.80f;
     public const int CloneCollectionPulseTicks = 12;
-    public const int CloneCollectionPopTicks = 8;
-    public const int CloneShatterSparkCount = 10;
-    public const float CloneCollectionStarHalfSize = 54f;
+    public const int CloneCollectionPopTicks = 12;
+    public const int CloneCollectionFlashTicks = 3;
+    public const int CloneCollectionSplitTicks = 9;
+    public const float CloneCollectionSplitOffsetPx = 28f;
+    public const int CloneShatterSparkCount = 16;
+    public const int CloneLaunchSparkCount = 10;
+    public const float CloneCollectionStarHalfSize = 72f;
+    public const float CloneCollectionCrescentRadius = 78f;
+    public const float CloneCollectionCrescentArcSpan = 3.8f;
+    public const float CloneCollectionCrescentThick = 0.22f;
+    public const float CloneCollectionCrescentEllipseY = 0.42f;
 
     // Phase C: Continuous-Flow First-Clone Collection
     public const int CollectorInitialHoldTicks = 60;
@@ -49,14 +72,31 @@ internal static class WeepOctoboltTuning
     public const int CollectorOpenSlashTicks = 12;
     public const int FinaleTensionTicks = 8;
     public const int CollectorCloneBufferTicks = 36;
-    public const int CollectorAfterimageCount = 3;
-    public const float CollectorRibbonHalfWidth = 2.6f;
+    public const int CollectorAfterimageCount = 4;
+    public const int CollectorLaunchFlashTicks = 2;
+    public const int CollectorLaunchGlintTicks = 9;
+    public const float CollectorLaunchStarHalfSize = 66f;
+    public const float CollectorRibbonHalfWidth = 6.5f;
+    public const float CollectorRibbonTailSpan = 0.45f;
+    public const int CollectorLightningFadeTicks = 6;
+    public const float CollectorLightningHalfWidth = 3.8f;
+    public const float CollectorLightningBranchHalfWidth = 2.1f;
     public const float CollectorTargetCutHalfLen = 155f;
+    public const float CollectorTargetCutMaxHalfLen = 240f;
     public const float CollectorTargetCutHalfWidth = 13.5f;
+    public const float CollectorTargetCutMaxHalfWidth = 17.5f;
+    public const int CollectorTargetGlintTicks = 9;
+    public const float CollectorTargetGlintMinHalfSize = 50f;
+    public const float CollectorTargetGlintMaxHalfSize = 80f;
+    public const int CollectorFinalCrescentTicks = 12;
+    public const float CollectorFinalCrescentRadius = 185f;
+    public const float CollectorFinalCrescentArcSpan = 4.45f;
+    public const float CollectorFinalCrescentThick = 0.16f;
+    public const float CollectorFinalCrescentEllipseY = 0.42f;
     public const int CollectorSeamSnapTicks = 8;
     public const float CollectorFlowEasePower = 2.8f;
     public const float CollectorChromaticMergeStartU = 0.58f;
-    public const float CollectorChromaticMergeOffsetPx = 11f;
+    public const float CollectorChromaticMergeOffsetPx = 15f;
     public const float CollectorFollowThroughDriftPx = 18f;
 
     // Phase D: Boss-Scale Shattered Cross-Rift Finale & Floating Portal Shards

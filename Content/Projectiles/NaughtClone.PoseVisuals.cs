@@ -48,7 +48,7 @@ public partial class NaughtClone
         );
         RenderClonePose(cloneWorldCenter, in pose, visibility, pulseT);
 
-        if (IsMarionetteIndefinite)
+        if (collectionPulseTimer > 0)
             DrawOctoboltCollectionGlint(cloneWorldCenter, in pose);
     }
 
@@ -88,35 +88,88 @@ public partial class NaughtClone
                 visibility
             );
 
-        float bodyAlpha = Math.Min(
-            0.95f,
-            visibility * (WeepOctoboltTuning.CloneBodyAlpha + 0.28f * pulseT)
-        );
-        float rimAlpha = Math.Min(
-            1f,
-            visibility * (WeepOctoboltTuning.CloneRimAlpha + 0.35f * pulseT)
-        );
-        float rimOffset = WeepOctoboltTuning.CloneRimOffsetPx + 1.4f * pulseT;
-        var rimColor = Color.Lerp(WeepOctoboltTuning.CloneRimColor, Color.White, pulseT * 0.65f);
+        int pulseAge =
+            collectionPulseTimer > 0
+                ? WeepOctoboltTuning.CloneCollectionPulseTicks - collectionPulseTimer
+                : -1;
+        if (pulseAge >= 0 && pulseAge < WeepOctoboltTuning.CloneCollectionSplitTicks)
+            RenderChromaticCollectionSplit(
+                cloneWorldCenter,
+                in pose,
+                bodyFrame,
+                legFrame,
+                frontArm,
+                backArm,
+                pulseAge
+            );
 
-        NihilityAfterimageRenderer.RenderOctoboltClone(
-            Owner,
+        bool whiteHotFlash =
+            pulseAge >= 0 && pulseAge < WeepOctoboltTuning.CloneCollectionFlashTicks;
+        if (visibility <= 0.01f && !whiteHotFlash)
+            return;
+
+        Color hotRim = WeepOctoboltTuning.GetHotRim(DomainRed);
+        Color bodyColor = whiteHotFlash ? hotRim : WeepOctoboltTuning.GetCloneBodyInk(DomainRed);
+        Color rimColor = whiteHotFlash
+            ? Color.White
+            : Color.Lerp(hotRim, Color.White, pulseT * 0.65f);
+        float bodyAlpha = whiteHotFlash
+            ? 0.98f
+            : Math.Min(0.95f, visibility * (WeepOctoboltTuning.CloneBodyAlpha + 0.28f * pulseT));
+        float rimAlpha = whiteHotFlash
+            ? 1f
+            : Math.Min(1f, visibility * (WeepOctoboltTuning.CloneRimAlpha + 0.35f * pulseT));
+        float rimOffset =
+            WeepOctoboltTuning.CloneRimOffsetPx + (whiteHotFlash ? 2.1f : 1.4f * pulseT);
+
+        RenderOctoboltPosePass(
             cloneWorldCenter,
-            snapshotDirection,
-            snapshotGravDir,
+            in pose,
             bodyFrame,
             legFrame,
             frontArm,
             backArm,
-            pose.LeanShear,
-            pose.BodyTilt,
-            pose.ScaleX,
-            pose.ScaleY,
-            WeepOctoboltTuning.CloneBodyInk,
+            bodyColor,
             rimColor,
             bodyAlpha,
             rimAlpha,
             rimOffset
+        );
+    }
+
+    private void RenderChromaticCollectionSplit(
+        Vector2 cloneWorldCenter,
+        in OctoboltClonePosePreset pose,
+        Rectangle bodyFrame,
+        Rectangle legFrame,
+        Player.CompositeArmData frontArm,
+        Player.CompositeArmData backArm,
+        int pulseAge
+    )
+    {
+        float p = MathHelper.Clamp(
+            pulseAge / (float)Math.Max(1, WeepOctoboltTuning.CloneCollectionSplitTicks),
+            0f,
+            1f
+        );
+        float sep =
+            5f + (1f - MathF.Pow(1f - p, 2.2f)) * WeepOctoboltTuning.CloneCollectionSplitOffsetPx;
+        float alpha = (1f - p) * 0.85f;
+        if (alpha <= 0.02f)
+            return;
+
+        RenderChromaticSplitPair(
+            cloneWorldCenter,
+            new Vector2(sep, sep * 0.20f),
+            in pose,
+            bodyFrame,
+            legFrame,
+            frontArm,
+            backArm,
+            useWhiteRim: true,
+            bodyAlpha: alpha * 0.42f,
+            rimAlpha: alpha,
+            rimOffset: WeepOctoboltTuning.CloneRimOffsetPx + 0.4f
         );
     }
 
@@ -130,9 +183,6 @@ public partial class NaughtClone
         float visibility
     )
     {
-        if (Owner == null)
-            return;
-
         float spawnProg = MathHelper.Clamp(
             Age / (float)WeepOctoboltTuning.CloneSpawnChromaticTicks,
             0f,
@@ -144,29 +194,88 @@ public partial class NaughtClone
             return;
 
         float splitAlpha = 0.52f * splitRem * visibility;
-        var shift = new Vector2(offsetPx, 0f);
-        NihilityAfterimageRenderer.RenderOctoboltClone(
-            Owner,
-            cloneWorldCenter - shift,
-            snapshotDirection,
-            snapshotGravDir,
+        RenderChromaticSplitPair(
+            cloneWorldCenter,
+            new Vector2(offsetPx, 0f),
+            in pose,
             bodyFrame,
             legFrame,
             frontArm,
             backArm,
-            pose.LeanShear,
-            pose.BodyTilt,
-            pose.ScaleX,
-            pose.ScaleY,
-            WeepOctoboltTuning.ChromaticMagenta,
-            WeepOctoboltTuning.ChromaticMagenta,
-            splitAlpha * 0.35f,
-            splitAlpha,
-            WeepOctoboltTuning.CloneRimOffsetPx
+            useWhiteRim: false,
+            bodyAlpha: splitAlpha * 0.35f,
+            rimAlpha: splitAlpha,
+            rimOffset: WeepOctoboltTuning.CloneRimOffsetPx
         );
+    }
+
+    private void RenderChromaticSplitPair(
+        Vector2 cloneWorldCenter,
+        Vector2 shift,
+        in OctoboltClonePosePreset pose,
+        Rectangle bodyFrame,
+        Rectangle legFrame,
+        Player.CompositeArmData frontArm,
+        Player.CompositeArmData backArm,
+        bool useWhiteRim,
+        float bodyAlpha,
+        float rimAlpha,
+        float rimOffset
+    )
+    {
+        WeepOctoboltTuning.GetChromaticSplitColors(
+            DomainRed,
+            out Color splitLeft,
+            out Color splitRight
+        );
+        RenderOctoboltPosePass(
+            cloneWorldCenter - shift,
+            in pose,
+            bodyFrame,
+            legFrame,
+            frontArm,
+            backArm,
+            splitLeft,
+            useWhiteRim ? Color.White : splitLeft,
+            bodyAlpha,
+            rimAlpha,
+            rimOffset
+        );
+        RenderOctoboltPosePass(
+            cloneWorldCenter + shift,
+            in pose,
+            bodyFrame,
+            legFrame,
+            frontArm,
+            backArm,
+            splitRight,
+            useWhiteRim ? Color.White : splitRight,
+            bodyAlpha,
+            rimAlpha,
+            rimOffset
+        );
+    }
+
+    private void RenderOctoboltPosePass(
+        Vector2 worldCenter,
+        in OctoboltClonePosePreset pose,
+        Rectangle bodyFrame,
+        Rectangle legFrame,
+        Player.CompositeArmData frontArm,
+        Player.CompositeArmData backArm,
+        Color bodyColor,
+        Color rimColor,
+        float bodyAlpha,
+        float rimAlpha,
+        float rimOffset
+    )
+    {
+        if (Owner == null)
+            return;
+
         NihilityAfterimageRenderer.RenderOctoboltClone(
             Owner,
-            cloneWorldCenter + shift,
+            worldCenter,
             snapshotDirection,
             snapshotGravDir,
             bodyFrame,
@@ -177,11 +286,11 @@ public partial class NaughtClone
             pose.BodyTilt,
             pose.ScaleX,
             pose.ScaleY,
-            WeepOctoboltTuning.ChromaticCyan,
-            WeepOctoboltTuning.ChromaticCyan,
-            splitAlpha * 0.35f,
-            splitAlpha,
-            WeepOctoboltTuning.CloneRimOffsetPx
+            bodyColor,
+            rimColor,
+            bodyAlpha,
+            rimAlpha,
+            rimOffset
         );
     }
 
@@ -225,7 +334,8 @@ public partial class NaughtClone
             origin.Y = sheathTex.Height - origin.Y;
         }
 
-        Color sheathGhostColor = new Color(150, 105, 240) * (opacity * 0.85f);
+        Color sheathBase = DomainRed ? NaughtDomainAttackTuning.Crimson : new Color(150, 105, 240);
+        Color sheathGhostColor = sheathBase * (opacity * 0.85f);
         Main.EntitySpriteDraw(
             sheathTex,
             hipPos,
