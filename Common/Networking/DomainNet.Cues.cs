@@ -180,7 +180,13 @@ internal static partial class DomainNet
                 NaughtPlayer.SpawnPassiveDreamSparks(slot, position);
                 break;
             case WeepCueId.WitheredRiverApply:
-                NaughtPlayer.PresentWitheredRiverApplyClient(position);
+                NaughtPlayer.PresentWitheredRiverApplyClient(
+                    slot,
+                    position,
+                    variant != 0,
+                    target,
+                    targetGeneration
+                );
                 break;
             case WeepCueId.RedOniOpener:
                 NaughtPlayer.PlayRedOniOpenerSoundClient(position);

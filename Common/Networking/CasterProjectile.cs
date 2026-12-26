@@ -149,6 +149,9 @@ public sealed partial class CasterProjectile : GlobalProjectile
     internal static uint Generation(Projectile p) =>
         p.TryGetGlobalProjectile(out CasterProjectile state) ? state.generation : 0;
 
+    internal static uint Session(Projectile p) =>
+        p.TryGetGlobalProjectile(out CasterProjectile state) ? state.casterSession : 0;
+
     internal static int Spawn(
         IEntitySource source,
         Vector2 position,

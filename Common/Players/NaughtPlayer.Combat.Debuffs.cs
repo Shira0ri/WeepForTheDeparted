@@ -93,7 +93,9 @@ public partial class NaughtPlayer : ModPlayer
                     this,
                     WeepCueId.WitheredRiverApply,
                     target.Center,
-                    variant: before == 0 ? (byte)1 : (byte)0
+                    variant: before == 0 ? (byte)1 : (byte)0,
+                    target: (ushort)anchor.whoAmI,
+                    targetGeneration: anchorData.SpawnGeneration
                 );
             if (!Main.dedServ)
             {
@@ -103,12 +105,29 @@ public partial class NaughtPlayer : ModPlayer
         }
     }
 
-    internal static void PresentWitheredRiverApplyClient(Vector2 pos)
+    internal static void PresentWitheredRiverApplyClient(
+        int casterSlot,
+        Vector2 pos,
+        bool isFirstApply,
+        ushort targetSlot,
+        uint targetGeneration
+    )
     {
         if (Main.dedServ)
             return;
 
-        SpawnWitheredRiverApplyBurst(Main.myPlayer, pos, isFirstApply: false);
+        if (
+            targetSlot < Main.maxNPCs
+            && Main.npc[targetSlot] is { active: true } npc
+            && npc.TryGetGlobalNPC(out CrimsonKnotGlobalNpc anchorData)
+            && (targetGeneration == 0 || anchorData.SpawnGeneration == targetGeneration)
+        )
+        {
+            anchorData.WitheredRiverApplyFlash = 1f;
+        }
+
+        int owner = (uint)casterSlot < Main.maxPlayers ? casterSlot : Main.myPlayer;
+        SpawnWitheredRiverApplyBurst(owner, pos, isFirstApply);
     }
 
     private static void SpawnWitheredRiverApplyBurst(int owner, Vector2 center, bool isFirstApply)

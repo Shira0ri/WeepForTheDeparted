@@ -39,6 +39,11 @@ public sealed class UltMusicSystem : ModSystem
         activeCastId = castId;
         currentFade = 1f;
         activeSlot = SoundEngine.PlaySound(WeepSound.AcheronUltMusic);
+        if (!activeSlot.IsValid)
+        {
+            activeOwnerSlot = -1;
+            activeCastId = 0;
+        }
     }
 
     internal static void Update(int ownerSlot, uint castId, bool isSheathing, int fadeTicks)
@@ -47,7 +52,11 @@ public sealed class UltMusicSystem : ModSystem
             return;
 
         if (!activeSlot.IsValid)
+        {
+            activeOwnerSlot = -1;
+            activeCastId = 0;
             return;
+        }
 
         if (
             !SoundEngine.TryGetActiveSound(activeSlot, out ActiveSound? activeSound)

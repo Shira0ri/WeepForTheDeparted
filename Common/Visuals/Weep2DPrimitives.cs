@@ -120,22 +120,20 @@ internal static class Weep2DPrimitives
     {
         if (strips <= 0 || radius <= 0f || pixel.IsDisposed)
             return;
-        float height = 2f * radius / strips;
-        for (int i = 0; i < strips; i++)
+        int minY = (int)MathF.Floor(center.Y - radius);
+        int maxY = (int)MathF.Ceiling(center.Y + radius);
+        int totalRows = Math.Max(1, maxY - minY);
+        int rowStep = Math.Max(1, (totalRows + 255) / 256);
+        for (int y = minY; y < maxY; y += rowStep)
         {
-            float normalizedY = 2f * (i + 0.5f) / strips - 1f;
+            int bandH = Math.Min(rowStep, maxY - y);
+            float sampleY = y + bandH * 0.5f;
+            float normalizedY = Math.Clamp((sampleY - center.Y) / radius, -1f, 1f);
             float halfWidth = radius * MathF.Sqrt(Math.Max(0f, 1f - normalizedY * normalizedY));
+            int left = (int)MathF.Floor(center.X - halfWidth);
+            int width = Math.Max(1, (int)MathF.Ceiling(center.X + halfWidth) - left);
             Color tint = alphaFade ? color * (1f - Math.Abs(normalizedY)) : color;
-            sb.Draw(
-                pixel,
-                new Rectangle(
-                    (int)(center.X - halfWidth),
-                    (int)(center.Y + normalizedY * radius - height * 0.5f),
-                    (int)(2f * halfWidth) + 1,
-                    (int)height + 1
-                ),
-                tint
-            );
+            sb.Draw(pixel, new Rectangle(left, y, width, bandH), tint);
         }
     }
 }

@@ -23,6 +23,7 @@ internal static partial class AcheronCharmsTab
 
     private static int _selectedSlot;
     private static string? _focusedCharmKey;
+    private static bool _isHoverPreview;
     private static float _gridScroll;
     private static float _gridMaxScroll;
     private static float _inspectorScroll;
@@ -48,6 +49,7 @@ internal static partial class AcheronCharmsTab
     {
         _selectedSlot = 0;
         _focusedCharmKey = null;
+        _isHoverPreview = false;
         _gridScroll = 0f;
         _gridMaxScroll = 0f;
         _inspectorScroll = 0f;
@@ -101,12 +103,20 @@ internal static partial class AcheronCharmsTab
     )
     {
         // Show hovered card as transient preview without snapping pinned focus or scroll.
+        _isHoverPreview = false;
         if (layout.GridViewport.Contains(mouse))
         {
             for (int i = 0; i < _slotCharms.Count; i++)
             {
                 if (layout.GetCardRect(i, _gridScroll).Contains(mouse))
+                {
+                    _isHoverPreview = !string.Equals(
+                        _slotCharms[i].Key,
+                        _focusedCharmKey,
+                        StringComparison.Ordinal
+                    );
                     return _slotCharms[i];
+                }
             }
         }
 

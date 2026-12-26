@@ -16,6 +16,7 @@ namespace WeepForTheDeparted.Common.Players;
 public partial class NaughtPlayer : ModPlayer
 {
     private int clientRainleafGraceTicks;
+    private bool tookAuthoritativeHurtThisTick;
 
     private void ResetCommonTransientTimers()
     {
@@ -31,6 +32,7 @@ public partial class NaughtPlayer : ModPlayer
         prevClientVoidPhasingCooldown = 0;
         prevClientStillWaterReady = false;
         clientRainleafGraceTicks = 0;
+        tookAuthoritativeHurtThisTick = false;
         LastCloneCycleFrame = 0;
         HasLastCloneCycleFrame = false;
         DashCooldown = 0;
@@ -217,6 +219,8 @@ public partial class NaughtPlayer : ModPlayer
             e2CombatActivityTimer = E2CombatTimeoutTicks;
             if (HasStillWater && StillWaterFocusTimer > 0)
                 ResetStillWaterOnDamage();
+            if (WeepNet.Authority)
+                tookAuthoritativeHurtThisTick = true;
         }
     }
 

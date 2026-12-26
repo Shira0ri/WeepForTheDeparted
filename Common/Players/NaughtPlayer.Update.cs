@@ -132,12 +132,14 @@ public partial class NaughtPlayer : ModPlayer
             int thresholdHp = GetRainleafThresholdHp();
             bool crossedThreshold = prevStatLife > thresholdHp && Player.statLife <= thresholdHp;
             bool drainingAtThreshold =
-                Player.statLife <= thresholdHp && Player.statLife < prevStatLife;
+                Player.statLife <= thresholdHp
+                && (Player.statLife < prevStatLife || tookAuthoritativeHurtThisTick);
             if (crossedThreshold || drainingAtThreshold)
             {
                 TriggerVoidPhasing();
             }
         }
+        tookAuthoritativeHurtThisTick = false;
     }
 
     private void SpawnVoidPhasingSpark()

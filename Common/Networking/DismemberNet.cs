@@ -92,23 +92,6 @@ internal static partial class DismemberNet
             NihilityDismember.RemoveCast(casterSlot, cast);
     }
 
-    internal static void EndCast(uint cast)
-    {
-        if (cast == 0)
-            return;
-
-        for (int i = cuts.Count - 1; i >= 0; i--)
-        {
-            if (cuts[i].Cast != cast)
-                continue;
-            displayed.Remove(cuts[i].EventId);
-            cuts.RemoveAt(i);
-        }
-
-        if (!Main.dedServ)
-            NihilityDismember.RemoveCast(cast);
-    }
-
     internal static void TriggerGroup(
         NaughtPlayer caster,
         uint cast,
@@ -272,7 +255,7 @@ internal static partial class DismemberNet
             if (cut.Cast != 0 && DomainNet.SelectedCaster != cut.Caster)
             {
                 if (displayed.Remove(cut.EventId))
-                    NihilityDismember.RemoveCast(cut.Cast);
+                    NihilityDismember.RemoveCast(cut.Caster, cut.Cast);
                 continue;
             }
 

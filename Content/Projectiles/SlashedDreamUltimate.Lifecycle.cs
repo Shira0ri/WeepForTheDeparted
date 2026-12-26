@@ -188,7 +188,16 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         Player? slotPlayer = Owner
             ?? ((uint)ownerSlot < Main.maxPlayers ? Main.player[ownerSlot] : null);
-        if (slotPlayer != null && slotPlayer.TryGetModPlayer<NaughtPlayer>(out var np))
+        uint expectedSession = CasterProjectile.Session(Projectile);
+        if (
+            slotPlayer != null
+            && slotPlayer.TryGetModPlayer<NaughtPlayer>(out var np)
+            && (
+                Owner != null
+                || Main.netMode == NetmodeID.SinglePlayer
+                || (expectedSession != 0 && np.MatchesActiveSession(expectedSession))
+            )
+        )
         {
             if (WeepNet.Authority)
                 np.StartUltimateRecastCooldown();

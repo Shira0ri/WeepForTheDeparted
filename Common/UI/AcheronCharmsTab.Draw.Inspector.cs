@@ -235,13 +235,22 @@ internal static partial class AcheronCharmsTab
             _cachedLoreSource = loreText;
         }
         float totalH = _descWrapScratch.Count * lineH + 14f + _loreWrapScratch.Count * loreH + 8f;
-
-        _inspectorMaxScroll = Math.Max(0f, totalH - layout.InspectorBody.Height);
-        _inspectorScroll = MathHelper.Clamp(_inspectorScroll, 0f, _inspectorMaxScroll);
+        float maxScroll = Math.Max(0f, totalH - layout.InspectorBody.Height);
+        float drawScroll;
+        if (_isHoverPreview)
+        {
+            drawScroll = 0f;
+        }
+        else
+        {
+            _inspectorMaxScroll = maxScroll;
+            _inspectorScroll = MathHelper.Clamp(_inspectorScroll, 0f, _inspectorMaxScroll);
+            drawScroll = _inspectorScroll;
+        }
 
         using (ChrysosUiScissorScope.Begin(sb, layout.InspectorBody, SamplerState.PointClamp))
         {
-            float y = layout.InspectorBody.Y - _inspectorScroll;
+            float y = layout.InspectorBody.Y - drawScroll;
             DrawWrappedRichLines(sb, font, _descWrapScratch, x, ref y, lineH, textScale, alpha);
             y += 12f;
             DrawWrappedRichLines(sb, font, _loreWrapScratch, x, ref y, loreH, loreScale, alpha);

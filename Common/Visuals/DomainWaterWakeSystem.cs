@@ -23,7 +23,6 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
     private static int stepTimer;
     private static bool wasGrounded;
     private static float previousVerticalSpeed;
-    private static bool targetCleared;
 
     private struct Wake
     {
@@ -38,7 +37,11 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
     }
 
     public static RenderTarget2D? ActiveWakeTarget =>
-        NihilityDomainSystem.IsDomainActive && target is { IsDisposed: false } ? target : null;
+        NihilityDomainSystem.IsDomainActive
+        && Wakes.Count > 0
+        && target is { IsDisposed: false, IsContentLost: false }
+            ? target
+            : null;
 
     public static void EnqueueSlashWake(Vector2 worldPos, Vector2 dir, float strength, float length)
     {
@@ -139,7 +142,6 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
     private static void ReleaseRenderTarget()
     {
         target = null;
-        targetCleared = false;
         ChrysosRenderTargetPool.Release(Owner);
     }
 
@@ -244,7 +246,6 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
         int height = Math.Max(1, Main.screenHeight / divisor);
         if (target != null && (target.Width != width || target.Height != height))
             ReleaseRenderTarget();
-        RenderTarget2D? previousTarget = target;
         target = ChrysosRenderTargetPool
             .Request(
                 Owner,
@@ -254,8 +255,6 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
                 RenderTargetUsage.DiscardContents
             )
             .Target;
-        if (!ReferenceEquals(previousTarget, target))
-            targetCleared = false;
         if (target == null)
             return;
         DrawField(device, shader);
@@ -268,9 +267,12 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
 
     private static void DrawField(GraphicsDevice device, Effect shader)
     {
-        if (device.IsDisposed || shader.IsDisposed || target is not { IsDisposed: false })
-            return;
-        if (Wakes.Count == 0 && targetCleared)
+        if (
+            device.IsDisposed
+            || shader.IsDisposed
+            || target is not { IsDisposed: false }
+            || Wakes.Count == 0
+        )
             return;
         using var deviceScope = new ChrysosGraphicsDeviceScope(
             device,
@@ -278,14 +280,6 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
             restoreVertexBuffers: true,
             restoreIndexBuffer: true
         );
-        if (Wakes.Count == 0)
-        {
-            device.SetRenderTarget(target);
-            device.Clear(Color.Transparent);
-            targetCleared = true;
-            return;
-        }
-        targetCleared = false;
         if (batch is null || batch.IsDisposed)
             batch = new SpriteBatch(device);
         if (additive is null || additive.IsDisposed)
