@@ -151,6 +151,21 @@ internal static class WeepVolumetricMist
     {
         if (!IsValidCircle(worldCenter, worldRadius))
             return;
+        Matrix transform = Main.GameViewMatrix.TransformationMatrix;
+        var approxCenter = Vector2.Transform(worldCenter - Main.screenPosition, transform);
+        float approxRadius =
+            worldRadius
+            * WeepMistTuning.FissureRadiusScale
+            * Vector2.TransformNormal(Vector2.UnitY, transform).Length();
+        const float preCullMargin = 256f;
+        if (
+            !IsValidCircle(approxCenter, approxRadius)
+            || approxCenter.X + approxRadius + preCullMargin < 0f
+            || approxCenter.X - approxRadius - preCullMargin > Main.screenWidth
+            || approxCenter.Y + approxRadius + preCullMargin < 0f
+            || approxCenter.Y - approxRadius - preCullMargin > Main.screenHeight
+        )
+            return;
         bool overridden =
             NihilityDomainSystem.IsFullDomainActive
             && NihilityDomainSystem.IsPositionInActiveDomain(worldCenter);

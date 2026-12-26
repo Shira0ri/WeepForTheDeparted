@@ -159,8 +159,6 @@ public partial class NaughtPlayer : ModPlayer
             return false;
 
         TriggerVoidPhasing();
-        if (Main.netMode == NetmodeID.Server)
-            SendVitals(1, 0);
         return true;
     }
 
