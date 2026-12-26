@@ -14,8 +14,8 @@ internal static partial class AcheronLedgerBuilder
         [
             BuildComboTrace(),
             BuildFlashStepTrace(),
-            BuildCrimsonKnotTrace(),
             BuildUltimateTrace(),
+            BuildCrimsonKnotTrace(),
             BuildDomainTrace(),
         ];
 
