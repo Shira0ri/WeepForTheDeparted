@@ -25,9 +25,9 @@
 | Networking | `Common/Networking/{Weep*,DismemberNet,UltimateNet}.cs` | Authority, feedback and replication |
 | Caster/domain splits | `Common/Networking/{CasterProjectile*,DomainNet*}.cs` | `Common/Networking/CasterProjectile.Damage.cs` owns typed damage; `Common/Networking/DomainNet.Update.cs` owns domain updates |
 | Finale domain eligibility | `Common/DomainEligibilityParams.cs`, `Common/Players/NaughtPlayer.DomainEligibility.cs` | Attack-owned domain eligibility for the sheathing snap and descendants |
-| Cue router | `Common/Networking/WeepCueRouter*.cs`, `Common/{WeepSound,WeepAudioTuning}.cs` | Routed feedback, authored sound parameters and sound definitions |
+| Cue router & ult audio | `Common/Networking/WeepCueRouter*.cs`, `Common/{WeepSound,WeepAudioTuning}.cs`, `Common/Visuals/UltMusicSystem.cs` | Routed feedback, authored sound parameters, sound definitions and client-singleton ultimate music lifecycle |
 | World render hub | `Common/Visuals/{WeepWorldRenderHub,WeepProjectileBucketClassifier,CrimsonKnotDrawAdapter}.cs` | Pass registration/cleanup, pure bucket classification and knot draw adapter |
-| Render scopes | `Common/Visuals/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives,WeepBlendStates}.cs` | Primitive/SpriteBatch/reflection state scopes, blend presets, quads, lines and circles |
+| Render scopes | `Common/Visuals/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives,WeepBlendStates}.cs` | Primitive/SpriteBatch/reflection scopes, shared blend delegation, quads, lines and circles |
 | Screen-break finisher | `Common/Visuals/ScreenBreak{Envelope,FinisherSystem*,TexturePack}.cs`, `Common/Visuals/WeepWorldRenderHub.cs` | Shared phase envelope, capture composition, texture pack, shard presentation and render lifecycle |
 | Domain/starfield | `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs` | Lifecycle (`ChrysosPostProcessSystem` AfterVanillaFilters pass) and scenery; `Common/Visuals/DomainStarSystem.Lensing.cs` owns halo-local star geometry |
 | Domain atmosphere and wakes | `Common/Visuals/{DomainAtmosphereSystem*,DomainAtmosphereTuning,DomainWaterWakeSystem,DomainWaterWakeTuning}.cs`, `Content/Shaders/DomainWaterWake.fx` | Client-local atmosphere particles, rain impacts and water wake field |
@@ -36,7 +36,7 @@
 | Afterimages/sheath | `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer,NaughtSheathTuning}.cs` | Player trails, sheath layer and sheath offsets/palette tuning |
 | Slash rendering | `Common/Visuals/{NaughtSlashArcRenderer*,NaughtSlashArcDef,NaughtSlashBandSample,NaughtSlashRenderSystem}.cs` | Arc geometry, band/def data, pass routing and `Common/Visuals/NaughtSlashArcRenderer.Presets.cs` profiles |
 | Domain attack visuals | `Common/Visuals/NaughtDomainAttackVisuals.cs`, `Common/NaughtDomainAttackTuning.cs` | Stage palette snapshots; full/partial-domain blade sprites; `Content/Projectiles/OctoboltCrossRift.DomainVisuals.cs` brief finish |
-| Octobolt rendering | `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*}.cs`, `Common/OctoboltClonePosePreset.cs` | Portal passes, rift geometry, clone pose presets and `Common/Visuals/OctoboltVfxRenderer.Slash.cs` drawing |
+| Octobolt rendering | `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*}.cs`, `Common/OctoboltClonePosePreset.cs` | Portal passes, rift geometry, clone pose presets and `Common/Visuals/OctoboltVfxRenderer.{Slash,Lightning}.cs` drawing |
 | Ultimate render tuning | `Common/Visuals/UltRenderTuning.cs` | Ultimate ribbon and seam presentation |
 | Ultimate rendering | `Common/Visuals/{Ult*3D,UltPlayerPose,Ult3DProjection,Ult3DRenderHandle*,UltWaterImpulse}.cs` | Shared geometry types, projection, water impulses and weapon/environment/ribbon rendering |
 | Ultimate render splits | `Common/Visuals/Ult3DRenderHandle.{Sheath,SeamsAndGleams}.cs` | Sheath/hilt layers and seam/gleam geometry |
