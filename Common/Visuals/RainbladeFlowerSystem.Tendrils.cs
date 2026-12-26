@@ -92,6 +92,8 @@ public sealed partial class RainbladeFlowerSystem
         for (int i = 0; i < RainbladeFlowerTuning.TendrilSegments; i++)
         {
             float s = strand.Steps[i];
+            if (!TendrilSegmentVisible(u, strand.Erosion[i], s))
+                continue;
             float width =
                 radius
                 * strand.Width

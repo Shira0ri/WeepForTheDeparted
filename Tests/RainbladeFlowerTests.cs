@@ -237,6 +237,44 @@ internal static class RainbladeFlowerTests
             || RainbladeFlowerSystem.BoltSegmentVisible(1f, 0.99f, 1f)
         )
             throw new InvalidOperationException("Aura bolt erosion did not break up and clear.");
+        CheckNear(
+            RainbladeFlowerSystem.TendrilProgress(
+                RainbladeFlowerTuning.RevealSeconds,
+                RainbladeFlowerTuning.RevealSeconds,
+                RainbladeFlowerTuning.BreakupSeconds
+            ),
+            0f
+        );
+        CheckNear(
+            RainbladeFlowerSystem.TendrilProgress(
+                RainbladeFlowerTuning.RevealSeconds + RainbladeFlowerTuning.TendrilDurationSeconds,
+                RainbladeFlowerTuning.RevealSeconds,
+                RainbladeFlowerTuning.BreakupSeconds
+            ),
+            1f
+        );
+        if (
+            RainbladeFlowerTuning.RevealSeconds + RainbladeFlowerTuning.TendrilDurationSeconds
+                >= RainbladeFlowerTuning.BreakupSeconds
+            || RainbladeFlowerSystem.TendrilProgress(
+                RainbladeFlowerTuning.RevealSeconds + 0.08f,
+                RainbladeFlowerTuning.RevealSeconds,
+                RainbladeFlowerTuning.BreakupSeconds * 0.5f
+            ) < 1f
+            || !float.IsFinite(RainbladeFlowerSystem.TendrilProgress(float.NaN, 0.08f, 0.6f))
+        )
+            throw new InvalidOperationException(
+                "Tendril lightning lingered instead of clearing fast."
+            );
+        if (
+            !RainbladeFlowerSystem.TendrilSegmentVisible(0.3f, 0.1f, 0f)
+            || RainbladeFlowerSystem.TendrilSegmentVisible(0.8f, 0.1f, 0f)
+            || !RainbladeFlowerSystem.TendrilSegmentVisible(0.8f, 0.99f, 0.5f)
+            || RainbladeFlowerSystem.TendrilSegmentVisible(1f, 0.99f, 1f)
+        )
+            throw new InvalidOperationException(
+                "Tendril lightning erosion did not break up and clear."
+            );
     }
 
     private static void CheckRandomization()
@@ -318,6 +356,7 @@ internal static class RainbladeFlowerTests
         if (
             strand.Kinks.Length != RainbladeFlowerTuning.TendrilSegments + 1
             || strand.Steps.Length != RainbladeFlowerTuning.TendrilSegments + 1
+            || strand.Erosion.Length != RainbladeFlowerTuning.TendrilSegments
         )
             throw new InvalidOperationException("Invalid black lightning geometry.");
         CheckNear(strand.Steps[0], 0f);

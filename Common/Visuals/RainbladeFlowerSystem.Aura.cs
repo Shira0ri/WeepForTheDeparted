@@ -50,6 +50,37 @@ public sealed partial class RainbladeFlowerSystem
         )
             <= seed + RainbladeFlowerTuning.ErosionPositionBias * position;
 
+    internal static float TendrilProgress(float age, float revealAt, float breakupAt)
+    {
+        if (!float.IsFinite(age) || !float.IsFinite(revealAt))
+            return 1f;
+        float safeReveal = MathF.Max(1e-3f, revealAt);
+        if (age < safeReveal)
+            return 0f;
+        float holdScale =
+            float.IsFinite(breakupAt) && breakupAt > 0f
+                ? MathF.Min(1f, breakupAt / RainbladeFlowerTuning.BreakupSeconds)
+                : 1f;
+        float duration = MathF.Max(
+            RainbladeFlowerTuning.TendrilMinDurationSeconds,
+            RainbladeFlowerTuning.TendrilDurationSeconds * holdScale
+        );
+        return MathHelper.Clamp((age - safeReveal) / duration, 0f, 1f);
+    }
+
+    internal static bool TendrilSegmentVisible(float progress, float seed, float position) =>
+        progress < 1f
+        && MathHelper.Clamp(
+            (progress - RainbladeFlowerTuning.TendrilErosionStart)
+                / (
+                    RainbladeFlowerTuning.TendrilErosionEnd
+                    - RainbladeFlowerTuning.TendrilErosionStart
+                ),
+            0f,
+            1f
+        )
+            <= seed + RainbladeFlowerTuning.TendrilErosionPositionBias * position;
+
     private static void CreateBoltsAndNeedles(AuraRandom random, AuraData aura)
     {
         int count = RandomInt(
@@ -235,25 +266,16 @@ public sealed partial class RainbladeFlowerSystem
                 DrawSparks(batch, center, radius, bloom, flower.Aura);
             return;
         }
-        float endTime =
-            flower.BreakupAt
-            + RainbladeFlowerTuning.PetalTailSeconds * RainbladeFlowerTuning.TendrilFadeStart;
-        float u = MathHelper.Clamp(
-            (flower.Age - flower.RevealAt) / Math.Max(endTime - flower.RevealAt, 0.001f),
-            0f,
-            1f
-        );
+        float u = TendrilProgress(flower.Age, flower.RevealAt, flower.BreakupAt);
         if (u >= 1f || pass == AuraPass.FrontGlow)
             return;
+        float sproutScale = MathHelper.Lerp(
+            RainbladeFlowerTuning.TendrilSproutStartScale,
+            1f,
+            Smooth(0f, RainbladeFlowerTuning.TendrilSproutEnd, u)
+        );
         for (int i = 0; i < flower.Aura.Tendrils.Length; i++)
-            DrawTendril(
-                batch,
-                center,
-                radius * Smooth(0f, RainbladeFlowerTuning.TendrilSproutEnd, u),
-                u,
-                flower.Aura.Tendrils[i],
-                pass
-            );
+            DrawTendril(batch, center, radius * sproutScale, u, flower.Aura.Tendrils[i], pass);
     }
 
     private static Vector2 BoltPoint(

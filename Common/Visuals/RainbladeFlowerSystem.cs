@@ -220,6 +220,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
             ),
             Kinks = CreateTendrilKinks(random, RainbladeFlowerTuning.TendrilSegments),
             Steps = CreateTendrilSteps(random),
+            Erosion = CreateTendrilErosion(random),
             Curve = Range(
                 random,
                 -RainbladeFlowerTuning.TendrilCurveDrift,
@@ -227,6 +228,14 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
             ),
         };
         return strand;
+    }
+
+    private static float[] CreateTendrilErosion(AuraRandom random)
+    {
+        float[] erosion = new float[RainbladeFlowerTuning.TendrilSegments];
+        for (int i = 0; i < erosion.Length; i++)
+            erosion[i] = random.Next();
+        return erosion;
     }
 
     private static float[] CreateTendrilSteps(AuraRandom random)
