@@ -19,9 +19,15 @@ public sealed partial class RainbladeFlowerSystem
         float HaloAlpha,
         float LightningPhase,
         float TendrilPhase,
+        float DissolvePhase,
         float LockPhase,
         float Plasma,
-        float ScrollTime
+        float ScrollTime,
+        float InkSplashScaleX,
+        float InkSplashScaleY,
+        float InkSplashOffset,
+        float InkSplashAlpha,
+        float InkDropletPhase
     );
 
     internal static float NormalizedTick(float age, float totalDuration)
@@ -89,12 +95,15 @@ public sealed partial class RainbladeFlowerSystem
             + RainbladeFlowerTuning.PetalCurlLateDegrees * Ramp(tick, petalGrowEnd, total);
 
         (float dSx, float dSy, float dAlpha, float popFlash) = EvaluateDiamond(tick);
+        (float inkSx, float inkSy, float inkOffset, float inkAlpha, float inkDropletPhase) =
+            EvaluateInkSplash(tick);
 
         float haloIn = Ramp(tick, 0f, RainbladeFlowerTuning.HaloFadeInTicks);
         float haloOut = 1f - Ramp(tick, petalFadeStart, diamondEnd);
         float haloAlpha = haloIn * haloOut * RainbladeFlowerTuning.HaloPeakAlpha;
         float lightningProgress = Ramp(tick, 0f, RainbladeFlowerTuning.LightningEndTick);
-        float tendrilProgress = Ramp(tick, petalFadeStart, total);
+        float tendrilProgress = Ramp(tick, 0f, RainbladeFlowerTuning.TendrilEndTick);
+        float dissolveProgress = Ramp(tick, petalFadeStart, total);
         float lockPhase = Ramp(tick, 0f, petalGrowEnd);
         float plasma = 1f - Ramp(tick, 0f, RainbladeFlowerTuning.DiamondPopPeakTick);
         float scrollTime = tick / RainbladeFlowerTuning.TicksPerSecond;
@@ -113,10 +122,56 @@ public sealed partial class RainbladeFlowerSystem
             haloAlpha,
             lightningProgress,
             tendrilProgress,
+            dissolveProgress,
             lockPhase,
             plasma,
-            scrollTime
+            scrollTime,
+            inkSx,
+            inkSy,
+            inkOffset,
+            inkAlpha,
+            inkDropletPhase
         );
+    }
+
+    private static (
+        float ScaleX,
+        float ScaleY,
+        float Offset,
+        float Alpha,
+        float DropletPhase
+    ) EvaluateInkSplash(float tick)
+    {
+        float burst = Ramp(tick, 0f, RainbladeFlowerTuning.InkSplashBurstEndTick);
+        float drift = EaseOutCubic(
+            Ramp(
+                tick,
+                RainbladeFlowerTuning.InkSplashBurstEndTick,
+                RainbladeFlowerTuning.InkSplashFadeEndTick
+            )
+        );
+        float scaleX =
+            MathHelper.Lerp(RainbladeFlowerTuning.InkSplashStartScaleX, 1f, EaseOutQuart(burst))
+            + RainbladeFlowerTuning.InkSplashDriftScaleX * drift;
+        float scaleY = MathHelper.Lerp(
+            RainbladeFlowerTuning.InkSplashStartScaleY,
+            1f,
+            EaseOutCubic(burst)
+        );
+        float offset =
+            RainbladeFlowerTuning.InkSplashForwardOffset
+            * (0.45f * EaseOutQuart(burst) + 0.55f * drift);
+        float alphaIn = Ramp(tick, 0f, RainbladeFlowerTuning.InkSplashFadeInTicks);
+        float alphaOut =
+            1f
+            - Smooth(
+                RainbladeFlowerTuning.InkSplashFadeStartTick,
+                RainbladeFlowerTuning.InkSplashFadeEndTick,
+                tick
+            );
+        float alpha = alphaIn * alphaOut * RainbladeFlowerTuning.InkSplashPeakAlpha;
+        float dropletPhase = Ramp(tick, 0f, RainbladeFlowerTuning.InkDropletBurstEndTick);
+        return (scaleX, scaleY, offset, alpha, dropletPhase);
     }
 
     private static (float ScaleX, float ScaleY, float Alpha, float PopFlash) EvaluateDiamond(
@@ -198,6 +253,8 @@ public sealed partial class RainbladeFlowerSystem
 
         return (0f, 0f, 0f, 0f);
     }
+
+    private static float EaseInQuad(float t) => t * t;
 
     private static float EaseOutCubic(float t) => 1f - MathF.Pow(1f - t, 3f);
 

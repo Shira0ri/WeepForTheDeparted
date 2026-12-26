@@ -50,8 +50,16 @@ public sealed partial class RainbladeFlowerSystem
         return kinks;
     }
 
-    private static AuraStrand CreateTendril(AuraRandom random, float angle) =>
-        new()
+    private static AuraStrand CreateTendril(AuraRandom random, float angle, int index)
+    {
+        float startDelay =
+            index < 2 ? 0f : Range(random, 0f, RainbladeFlowerTuning.TendrilStartDelayMax);
+        float endTime = Range(
+            random,
+            RainbladeFlowerTuning.TendrilMinEndPhase,
+            RainbladeFlowerTuning.TendrilMaxEndPhase
+        );
+        return new AuraStrand
         {
             Angle = angle,
             Reach = Range(
@@ -59,27 +67,22 @@ public sealed partial class RainbladeFlowerSystem
                 RainbladeFlowerTuning.TendrilMinReach,
                 RainbladeFlowerTuning.TendrilMaxReach
             ),
+            Root = RainbladeFlowerTuning.TendrilRoot,
             Width = Range(
                 random,
                 RainbladeFlowerTuning.TendrilMinWidth,
                 RainbladeFlowerTuning.TendrilMaxWidth
             ),
+            StartDelay = startDelay,
+            EndTime = MathF.Max(startDelay + 0.40f, endTime),
             Kinks = CreateTendrilKinks(random, RainbladeFlowerTuning.TendrilSegments),
             Steps = CreateTendrilSteps(random),
-            Erosion = CreateTendrilErosion(random),
             Curve = Range(
                 random,
                 -RainbladeFlowerTuning.TendrilCurveDrift,
                 RainbladeFlowerTuning.TendrilCurveDrift
             ),
         };
-
-    private static float[] CreateTendrilErosion(AuraRandom random)
-    {
-        float[] erosion = new float[RainbladeFlowerTuning.TendrilSegments];
-        for (int i = 0; i < erosion.Length; i++)
-            erosion[i] = random.Next();
-        return erosion;
     }
 
     private static float[] CreateTendrilSteps(AuraRandom random)
@@ -99,7 +102,7 @@ public sealed partial class RainbladeFlowerSystem
         return steps;
     }
 
-    private static Vector2 TendrilPoint(
+    internal static Vector2 TendrilPoint(
         Vector2 center,
         float radius,
         float u,
@@ -108,30 +111,19 @@ public sealed partial class RainbladeFlowerSystem
     )
     {
         float s = strand.Steps[index];
-        float exit = Smooth(RainbladeFlowerTuning.TendrilExitStart, 1f, u);
-        float distance =
-            MathHelper.Lerp(
-                TendrilRoot(u),
-                strand.Reach
-                    * (
-                        RainbladeFlowerTuning.TendrilExpand
-                        + RainbladeFlowerTuning.TendrilExpandRise * u
-                    ),
-                s
-            )
-            + exit * RainbladeFlowerTuning.TendrilWhipReach * s;
+        float distance = MathHelper.Lerp(RainbladeFlowerTuning.TendrilRoot, strand.Reach, s);
+        float jitterPhase = MathF.Floor(u * RainbladeFlowerTuning.TendrilJitterHz);
         float side =
             (
                 strand.Kinks[index]
                 + strand.Curve * MathF.Sin(MathHelper.Pi * s)
                 + MathF.Sin(
-                    u * RainbladeFlowerTuning.TendrilTremorSpeed
+                    jitterPhase * 1.7f
                         + index * RainbladeFlowerTuning.TendrilTremorStep
+                        + strand.Angle
                 ) * RainbladeFlowerTuning.TendrilTremor
             ) * MathF.Sin(MathHelper.Pi * s);
-        Vector2 axis = (
-            strand.Angle + exit * RainbladeFlowerTuning.TendrilWhipAngle * s
-        ).ToRotationVector2();
+        Vector2 axis = strand.Angle.ToRotationVector2();
         return center + (axis * distance + new Vector2(-axis.Y, axis.X) * side) * radius;
     }
 
@@ -145,12 +137,14 @@ public sealed partial class RainbladeFlowerSystem
     {
         float s = (float)index / RainbladeFlowerTuning.TendrilForkSegments;
         Vector2 axis = (strand.Angle + strand.ForkAngleOffset).ToRotationVector2();
+        float jitterPhase = MathF.Floor(u * RainbladeFlowerTuning.TendrilJitterHz);
         float side =
             (
                 strand.ForkKinks[index]
                 + MathF.Sin(
-                    u * RainbladeFlowerTuning.TendrilTremorSpeed
+                    jitterPhase * 1.7f
                         + index * RainbladeFlowerTuning.TendrilTremorStep
+                        + strand.Angle
                 ) * RainbladeFlowerTuning.TendrilTremor
             ) * MathF.Sin(MathHelper.Pi * s);
         return root + (axis * strand.ForkLength * s + new Vector2(-axis.Y, axis.X) * side) * radius;
@@ -160,14 +154,23 @@ public sealed partial class RainbladeFlowerSystem
         SpriteBatch batch,
         Vector2 center,
         float radius,
-        float u,
+        float phase,
         AuraStrand strand,
         AuraPass pass
     )
     {
-        DrawTendrilLayer(batch, center, radius, u, strand, pass, false);
+        float u = StrandLocalProgress(phase, strand.StartDelay, strand.EndTime);
+        (float tail, float head) = ComputeLightningSpan(
+            u,
+            RainbladeFlowerTuning.TendrilGrowEnd,
+            RainbladeFlowerTuning.TendrilRetractStart
+        );
+        if (head <= tail)
+            return;
+
+        DrawTendrilLayer(batch, center, radius, u, tail, head, strand, pass, false);
         if (pass == AuraPass.Ink)
-            DrawTendrilLayer(batch, center, radius, u, strand, pass, true);
+            DrawTendrilLayer(batch, center, radius, u, tail, head, strand, pass, true);
     }
 
     private static void DrawTendrilLayer(
@@ -175,34 +178,35 @@ public sealed partial class RainbladeFlowerSystem
         Vector2 center,
         float radius,
         float u,
+        float tail,
+        float head,
         AuraStrand strand,
         AuraPass pass,
         bool core
     )
     {
+        float ageScale = 1f - RainbladeFlowerTuning.TendrilAgeTaper * u;
         for (int i = 0; i < RainbladeFlowerTuning.TendrilSegments; i++)
         {
-            float s = strand.Steps[i];
-            if (!TendrilSegmentVisible(u, strand.Erosion[i], s))
+            float s0 = strand.Steps[i];
+            float s1 = strand.Steps[i + 1];
+            float clipStart = MathF.Max(s0, tail);
+            float clipEnd = MathF.Min(s1, head);
+            if (clipEnd <= clipStart)
                 continue;
-            float width =
-                radius
-                * strand.Width
-                * (1f - s)
-                * (1f - s)
-                * (1f - Smooth(RainbladeFlowerTuning.TendrilExitStart, 1f, u));
-            DrawTendrilLine(
-                batch,
-                TendrilPoint(center, radius, u, strand, i),
-                TendrilPoint(center, radius, u, strand, i + 1),
-                width,
-                u,
-                pass,
-                core
-            );
-            if (i == strand.ForkSegment)
-                DrawTendrilFork(batch, center, radius, u, strand, width, pass, core);
+
+            float segLen = MathF.Max(1e-5f, s1 - s0);
+            Vector2 p0 = TendrilPoint(center, radius, u, strand, i);
+            Vector2 p1 = TendrilPoint(center, radius, u, strand, i + 1);
+            var start = Vector2.Lerp(p0, p1, (clipStart - s0) / segLen);
+            var end = Vector2.Lerp(p0, p1, (clipEnd - s0) / segLen);
+            float sMid = (clipStart + clipEnd) * 0.5f;
+            float width = radius * strand.Width * (1f - sMid) * (1f - sMid) * ageScale;
+            DrawTendrilLine(batch, start, end, width, u, pass, core);
         }
+
+        if (strand.ForkSegment >= 0)
+            DrawTendrilFork(batch, center, radius, u, tail, head, ageScale, strand, pass, core);
     }
 
     private static void DrawTendrilFork(
@@ -210,23 +214,54 @@ public sealed partial class RainbladeFlowerSystem
         Vector2 center,
         float radius,
         float u,
+        float tail,
+        float head,
+        float ageScale,
         AuraStrand strand,
-        float width,
         AuraPass pass,
         bool core
     )
     {
+        float forkPos = strand.Steps[strand.ForkSegment];
+        (float forkTail, float forkHead) = ComputeForkSpan(
+            tail,
+            head,
+            forkPos,
+            RainbladeFlowerTuning.TendrilForkGrowSpan,
+            RainbladeFlowerTuning.TendrilForkRetractSpan
+        );
+        if (forkHead <= forkTail)
+            return;
+
         Vector2 root = TendrilPoint(center, radius, u, strand, strand.ForkSegment);
+        float baseWidth =
+            radius
+            * strand.Width
+            * (1f - forkPos)
+            * (1f - forkPos)
+            * ageScale
+            * RainbladeFlowerTuning.ForkWidth;
+        float invSegments = 1f / RainbladeFlowerTuning.TendrilForkSegments;
+
         for (int i = 0; i < RainbladeFlowerTuning.TendrilForkSegments; i++)
         {
-            float s = (float)i / RainbladeFlowerTuning.TendrilForkSegments;
+            float fs0 = i * invSegments;
+            float fs1 = (i + 1) * invSegments;
+            float clipStart = MathF.Max(fs0, forkTail);
+            float clipEnd = MathF.Min(fs1, forkHead);
+            if (clipEnd <= clipStart)
+                continue;
+
+            Vector2 p0 = TendrilForkPoint(root, radius, u, strand, i);
+            Vector2 p1 = TendrilForkPoint(root, radius, u, strand, i + 1);
+            var start = Vector2.Lerp(p0, p1, (clipStart - fs0) / invSegments);
+            var end = Vector2.Lerp(p0, p1, (clipEnd - fs0) / invSegments);
+            float sMid = (clipStart + clipEnd) * 0.5f;
             DrawTendrilLine(
                 batch,
-                TendrilForkPoint(root, radius, u, strand, i),
-                TendrilForkPoint(root, radius, u, strand, i + 1),
-                width
-                    * RainbladeFlowerTuning.ForkWidth
-                    * (1f - RainbladeFlowerTuning.TendrilTipTaper * s),
+                start,
+                end,
+                baseWidth * (1f - RainbladeFlowerTuning.TendrilTipTaper * sMid),
                 u,
                 pass,
                 core
@@ -245,6 +280,8 @@ public sealed partial class RainbladeFlowerSystem
     )
     {
         float fade = 1f - Smooth(RainbladeFlowerTuning.TendrilFadeStart, 1f, u);
+        if (fade <= RainbladeFlowerTuning.MinDrawAlpha)
+            return;
         Color color = RainbladeFlowerTuning.AuraRim;
         float scale = RainbladeFlowerTuning.RimWidth;
         if (pass == AuraPass.BackGlow)

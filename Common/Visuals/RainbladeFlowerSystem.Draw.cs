@@ -13,6 +13,7 @@ namespace WeepForTheDeparted.Common.Visuals;
 public sealed partial class RainbladeFlowerSystem
 {
     private static Asset<Texture2D>? voidHaloAsset;
+    private static Asset<Texture2D>? inkSplashAsset;
     private static Asset<Texture2D>? petalAsset;
     private static Asset<Texture2D>? petalGlowAsset;
     private static Asset<Texture2D>? coreAsset;
@@ -26,6 +27,9 @@ public sealed partial class RainbladeFlowerSystem
 
         voidHaloAsset = ModContent.Request<Texture2D>(
             "WeepForTheDeparted/Assets/Textures/RainbladeVoidHalo"
+        );
+        inkSplashAsset = ModContent.Request<Texture2D>(
+            "WeepForTheDeparted/Assets/Textures/RainbladeInkSplash"
         );
         petalAsset = ModContent.Request<Texture2D>(
             "WeepForTheDeparted/Assets/Textures/RainbladePetal"
@@ -47,6 +51,7 @@ public sealed partial class RainbladeFlowerSystem
     private static void UnloadDrawAssets()
     {
         voidHaloAsset = null;
+        inkSplashAsset = null;
         petalAsset = null;
         petalGlowAsset = null;
         coreAsset = null;
@@ -77,6 +82,7 @@ public sealed partial class RainbladeFlowerSystem
         )
             return;
         DrawBacking(batch);
+        DrawInkSplashPass(batch);
         DrawAuraPass(batch, BlendState.Additive, AuraPass.BackGlow);
         DrawAuraPass(batch, BlendState.AlphaBlend, AuraPass.Ink);
         DrawPetalPass(batch, device, BlendState.AlphaBlend, false);

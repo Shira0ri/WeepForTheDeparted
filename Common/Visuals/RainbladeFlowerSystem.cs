@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
@@ -31,11 +32,23 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
     internal sealed class AuraData
     {
         internal float FlowerTilt;
+        internal int InkSplashVariant;
+        internal bool InkSplashFlipY;
+        internal float InkSplashAngleJitter;
+        internal InkDroplet[] InkDroplets = Array.Empty<InkDroplet>();
         internal AuraStrand[] Tendrils = Array.Empty<AuraStrand>();
         internal AuraStrand[] Bolts = Array.Empty<AuraStrand>();
         internal float[] NeedleAngles = new float[RainbladeFlowerTuning.NeedleCount];
         internal float[] NeedleRadii = new float[RainbladeFlowerTuning.NeedleCount];
     }
+
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct InkDroplet(
+        float AngleOffset,
+        float Reach,
+        float Radius,
+        float SpeedBias
+    );
 
     internal sealed class AuraStrand
     {
@@ -44,15 +57,13 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
             Root,
             Width,
             Curve;
+        internal float StartDelay,
+            EndTime;
         internal float ForkAngleOffset,
             ForkLength;
         internal int ForkSegment = -1;
-        internal float SparkAngle,
-            SparkStartScale,
-            SparkEndScale;
         internal float[] Kinks = Array.Empty<float>();
         internal float[] Steps = Array.Empty<float>();
-        internal float[] Erosion = Array.Empty<float>();
         internal float[] ForkKinks = Array.Empty<float>();
     }
 
@@ -153,11 +164,13 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
                 random,
                 RainbladeFlowerTuning.PetalAngles[valley]
                     + aura.FlowerTilt
-                    + MathHelper.ToRadians(RainbladeFlowerTuning.ValleyAngle + jitter)
+                    + MathHelper.ToRadians(RainbladeFlowerTuning.ValleyAngle + jitter),
+                i
             );
         }
         ConfigureTendrilForks(random, aura.Tendrils);
         CreateBoltsAndNeedles(random, aura);
+        CreateInkSplash(random, aura);
         return aura;
     }
 

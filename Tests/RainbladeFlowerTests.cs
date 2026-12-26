@@ -16,6 +16,7 @@ internal static class RainbladeFlowerTests
         CheckSymmetryAndUniformScale();
         CheckImpactAdmission();
         CheckTimelineMilestones();
+        CheckInkSplashTimeline();
         CheckAnimationSpeedScaling();
         CheckCoreReplacementFootprint();
         CheckImpactTargetPayload();
@@ -117,11 +118,6 @@ internal static class RainbladeFlowerTests
         float popPeakTick = RainbladeFlowerTuning.DiamondPopPeakTick;
         float growEndTick = RainbladeFlowerTuning.PetalGrowEndTick;
         float halfGoneTick = RainbladeFlowerTuning.PetalHalfGoneTick;
-        float pinchStartTick = RainbladeFlowerTuning.DiamondPinchStartTick;
-        float needleTick = RainbladeFlowerTuning.DiamondNeedleAtTick;
-        float diamondEndTick = RainbladeFlowerTuning.DiamondEndTick;
-        float alphaFadeStartTick = RainbladeFlowerTuning.PetalAlphaFadeStartTick;
-
         CheckNear(
             RainbladeFlowerTuning.TotalSeconds,
             totalTicks / RainbladeFlowerTuning.TicksPerSecond
@@ -135,13 +131,21 @@ internal static class RainbladeFlowerTests
         var tMidA = RainbladeFlowerSystem.EvaluateTimeline(
             MathHelper.Lerp(halfGoneTick, totalTicks, 0.25f)
         );
-        var tPinchStart = RainbladeFlowerSystem.EvaluateTimeline(pinchStartTick);
+        var tPinchStart = RainbladeFlowerSystem.EvaluateTimeline(
+            RainbladeFlowerTuning.DiamondPinchStartTick
+        );
         var tMidB = RainbladeFlowerSystem.EvaluateTimeline(
             MathHelper.Lerp(halfGoneTick, totalTicks, 0.60f)
         );
-        var tNeedle = RainbladeFlowerSystem.EvaluateTimeline(needleTick);
-        var tDiamondEnd = RainbladeFlowerSystem.EvaluateTimeline(diamondEndTick);
-        var tAlphaFadeStart = RainbladeFlowerSystem.EvaluateTimeline(alphaFadeStartTick);
+        var tNeedle = RainbladeFlowerSystem.EvaluateTimeline(
+            RainbladeFlowerTuning.DiamondNeedleAtTick
+        );
+        var tDiamondEnd = RainbladeFlowerSystem.EvaluateTimeline(
+            RainbladeFlowerTuning.DiamondEndTick
+        );
+        var tAlphaFadeStart = RainbladeFlowerSystem.EvaluateTimeline(
+            RainbladeFlowerTuning.PetalAlphaFadeStartTick
+        );
         var tEnd = RainbladeFlowerSystem.EvaluateTimeline(totalTicks);
         var past = RainbladeFlowerSystem.EvaluateTimeline(totalTicks + 1f);
 
@@ -162,6 +166,7 @@ internal static class RainbladeFlowerTests
 
         CheckNear(tHalf.ErodeFront, RainbladeFlowerTuning.ErodeHalfGoneFront);
         CheckNear(tHalf.LightningPhase, 1f);
+        CheckNear(tHalf.TendrilPhase, 1f);
         CheckNear(RainbladeFlowerSystem.LightningOpacity(tHalf.LightningPhase), 0f);
         if (RainbladeFlowerSystem.LightningOpacity(tGrowEnd.LightningPhase) <= 0.5f)
             throw new InvalidOperationException("Lightning faded too early before halfway mark.");
@@ -176,6 +181,23 @@ internal static class RainbladeFlowerTests
             tAlphaFadeStart,
             tEnd
         );
+    }
+
+    private static void CheckInkSplashTimeline()
+    {
+        var tSplashBurst = RainbladeFlowerSystem.EvaluateTimeline(
+            RainbladeFlowerTuning.InkSplashBurstEndTick
+        );
+        var tSplashFadeEnd = RainbladeFlowerSystem.EvaluateTimeline(
+            RainbladeFlowerTuning.InkSplashFadeEndTick
+        );
+        if (
+            tSplashBurst.InkSplashAlpha < RainbladeFlowerTuning.InkSplashPeakAlpha * 0.9f
+            || tSplashBurst.InkSplashScaleX < 0.99f
+            || tSplashBurst.InkSplashScaleY < 0.99f
+            || tSplashFadeEnd.InkSplashAlpha > RainbladeFlowerTuning.MinDrawAlpha
+        )
+            throw new InvalidOperationException("Ink splash timeline bounds mismatch.");
     }
 
     private static void CheckLateMilestones(
@@ -265,9 +287,15 @@ internal static class RainbladeFlowerTests
         CheckNear(a.HaloAlpha, b.HaloAlpha);
         CheckNear(a.LightningPhase, b.LightningPhase);
         CheckNear(a.TendrilPhase, b.TendrilPhase);
+        CheckNear(a.DissolvePhase, b.DissolvePhase);
         CheckNear(a.LockPhase, b.LockPhase);
         CheckNear(a.Plasma, b.Plasma);
         CheckNear(a.ScrollTime, b.ScrollTime);
+        CheckNear(a.InkSplashScaleX, b.InkSplashScaleX);
+        CheckNear(a.InkSplashScaleY, b.InkSplashScaleY);
+        CheckNear(a.InkSplashOffset, b.InkSplashOffset);
+        CheckNear(a.InkSplashAlpha, b.InkSplashAlpha);
+        CheckNear(a.InkDropletPhase, b.InkDropletPhase);
     }
 
     private static void CheckCoreReplacementFootprint()
@@ -384,6 +412,17 @@ internal static class RainbladeFlowerTests
                 .LightningPhase,
             1f
         );
+        CheckNear(RainbladeFlowerSystem.EvaluateTimelineAtAge(0f, totalSec).TendrilPhase, 0f);
+        CheckNear(
+            RainbladeFlowerSystem.EvaluateTimelineAtAge(lightningEndAge, totalSec).TendrilPhase,
+            1f
+        );
+        CheckNear(
+            RainbladeFlowerSystem
+                .EvaluateTimelineAtAge(lightningEndAge * 0.5f, totalSec * 0.5f)
+                .TendrilPhase,
+            1f
+        );
         CheckNear(RainbladeFlowerSystem.EvaluateTimelineAtAge(0f, totalSec).LockPhase, 0f);
         CheckNear(
             RainbladeFlowerSystem.EvaluateTimelineAtAge(fadeStartAge, totalSec).LockPhase,
@@ -392,30 +431,27 @@ internal static class RainbladeFlowerTests
         CheckNear(RainbladeFlowerSystem.EvaluateTimelineAtAge(0f, totalSec).Plasma, 1f);
         CheckNear(RainbladeFlowerSystem.EvaluateTimelineAtAge(popPeakAge, totalSec).Plasma, 0f);
         CheckNear(RainbladeFlowerSystem.TendrilRoot(0f), RainbladeFlowerTuning.TendrilRoot);
-        CheckNear(RainbladeFlowerSystem.TendrilRoot(1f), RainbladeFlowerTuning.TendrilDetachedRoot);
+        CheckNear(RainbladeFlowerSystem.TendrilRoot(1f), RainbladeFlowerTuning.TendrilRoot);
         float tendrilRoot = RainbladeFlowerSystem.TendrilRoot(0f);
         if (
             !float.IsFinite(tendrilRoot)
             || tendrilRoot <= 0.4f
-            || RainbladeFlowerTuning.BoltMinRoot * RainbladeFlowerTuning.BoltSlide <= 0.4f
+            || RainbladeFlowerTuning.BoltMinRoot <= 0.4f
         )
             throw new InvalidOperationException("Aura entered the diamond eye.");
-        if (
-            !RainbladeFlowerSystem.BoltSegmentVisible(0.4f, 0.1f, 0f)
-            || RainbladeFlowerSystem.BoltSegmentVisible(0.8f, 0.1f, 0f)
-            || !RainbladeFlowerSystem.BoltSegmentVisible(0.8f, 0.99f, 0.5f)
-            || RainbladeFlowerSystem.BoltSegmentVisible(1f, 0.99f, 1f)
-        )
-            throw new InvalidOperationException("Aura bolt erosion did not break up and clear.");
+        CheckLightningGrowthAndRootRetraction();
         CheckNear(
-            RainbladeFlowerSystem.EvaluateTimelineAtAge(fadeStartAge, totalSec).TendrilPhase,
+            RainbladeFlowerSystem.EvaluateTimelineAtAge(fadeStartAge, totalSec).DissolvePhase,
             0f
         );
-        CheckNear(RainbladeFlowerSystem.EvaluateTimelineAtAge(totalSec, totalSec).TendrilPhase, 1f);
+        CheckNear(
+            RainbladeFlowerSystem.EvaluateTimelineAtAge(totalSec, totalSec).DissolvePhase,
+            1f
+        );
         CheckNear(
             RainbladeFlowerSystem
                 .EvaluateTimelineAtAge(totalSec * 0.5f, totalSec * 0.5f)
-                .TendrilPhase,
+                .DissolvePhase,
             1f
         );
         if (
@@ -427,15 +463,128 @@ internal static class RainbladeFlowerTests
             throw new InvalidOperationException(
                 "EvaluateTimelineAtAge admitted non-finite or out-of-range age."
             );
+    }
+
+    private static void CheckLightningGrowthAndRootRetraction()
+    {
+        var (growTailA, growHeadA) = RainbladeFlowerSystem.ComputeLightningSpan(
+            0.05f,
+            RainbladeFlowerTuning.BoltGrowEnd,
+            RainbladeFlowerTuning.BoltRetractStart
+        );
+        var (growTailB, growHeadB) = RainbladeFlowerSystem.ComputeLightningSpan(
+            RainbladeFlowerTuning.BoltGrowEnd,
+            RainbladeFlowerTuning.BoltGrowEnd,
+            RainbladeFlowerTuning.BoltRetractStart
+        );
+        var (retractTailA, retractHeadA) = RainbladeFlowerSystem.ComputeLightningSpan(
+            0.55f,
+            RainbladeFlowerTuning.BoltGrowEnd,
+            RainbladeFlowerTuning.BoltRetractStart
+        );
+        var (retractTailB, retractHeadB) = RainbladeFlowerSystem.ComputeLightningSpan(
+            0.85f,
+            RainbladeFlowerTuning.BoltGrowEnd,
+            RainbladeFlowerTuning.BoltRetractStart
+        );
+        var (endTail, endHead) = RainbladeFlowerSystem.ComputeLightningSpan(
+            1f,
+            RainbladeFlowerTuning.BoltGrowEnd,
+            RainbladeFlowerTuning.BoltRetractStart
+        );
+
         if (
-            !RainbladeFlowerSystem.TendrilSegmentVisible(0.3f, 0.1f, 0f)
-            || RainbladeFlowerSystem.TendrilSegmentVisible(0.8f, 0.1f, 0f)
-            || !RainbladeFlowerSystem.TendrilSegmentVisible(0.8f, 0.99f, 0.5f)
-            || RainbladeFlowerSystem.TendrilSegmentVisible(1f, 0.99f, 1f)
+            growTailA != 0f
+            || growHeadA <= 0f
+            || growHeadA >= growHeadB
+            || growTailB != 0f
+            || MathF.Abs(growHeadB - 1f) > 0.001f
+            || retractTailA <= 0f
+            || retractTailA >= retractTailB
+            || MathF.Abs(retractHeadA - 1f) > 0.001f
+            || MathF.Abs(retractHeadB - 1f) > 0.001f
+            || endHead > endTail
         )
             throw new InvalidOperationException(
-                "Tendril lightning erosion did not break up and clear."
+                "Lightning did not grow out from root and disappear cleanly from root."
             );
+
+        CheckForkSpanAndAnchoredRoots();
+    }
+
+    private static void CheckForkSpanAndAnchoredRoots()
+    {
+        var (forkBeforeT, forkBeforeH) = RainbladeFlowerSystem.ComputeForkSpan(
+            0f,
+            0.30f,
+            0.50f,
+            RainbladeFlowerTuning.BoltForkGrowSpan,
+            RainbladeFlowerTuning.BoltForkRetractSpan
+        );
+        var (forkDuringT, forkDuringH) = RainbladeFlowerSystem.ComputeForkSpan(
+            0f,
+            0.90f,
+            0.50f,
+            RainbladeFlowerTuning.BoltForkGrowSpan,
+            RainbladeFlowerTuning.BoltForkRetractSpan
+        );
+        var (forkRetractT, forkRetractH) = RainbladeFlowerSystem.ComputeForkSpan(
+            0.62f,
+            1f,
+            0.50f,
+            RainbladeFlowerTuning.BoltForkGrowSpan,
+            RainbladeFlowerTuning.BoltForkRetractSpan
+        );
+        var (forkDoneT, forkDoneH) = RainbladeFlowerSystem.ComputeForkSpan(
+            0.95f,
+            1f,
+            0.50f,
+            RainbladeFlowerTuning.BoltForkGrowSpan,
+            RainbladeFlowerTuning.BoltForkRetractSpan
+        );
+        if (
+            forkBeforeH > forkBeforeT
+            || forkDuringT != 0f
+            || forkDuringH < 0.99f
+            || forkRetractT <= 0f
+            || forkRetractT >= forkRetractH
+            || forkDoneH > forkDoneT
+        )
+            throw new InvalidOperationException(
+                "Lightning fork did not grow and retract from its branch root."
+            );
+
+        var aura = RainbladeFlowerSystem.CreateAura(42);
+        Vector2 boltRootEarly = RainbladeFlowerSystem.BoltPoint(
+            Vector2.Zero,
+            100f,
+            0.05f,
+            aura.Bolts[0],
+            0
+        );
+        Vector2 boltRootLate = RainbladeFlowerSystem.BoltPoint(
+            Vector2.Zero,
+            100f,
+            0.95f,
+            aura.Bolts[0],
+            0
+        );
+        Vector2 tendrilRootEarly = RainbladeFlowerSystem.TendrilPoint(
+            Vector2.Zero,
+            100f,
+            0.05f,
+            aura.Tendrils[0],
+            0
+        );
+        Vector2 tendrilRootLate = RainbladeFlowerSystem.TendrilPoint(
+            Vector2.Zero,
+            100f,
+            0.95f,
+            aura.Tendrils[0],
+            0
+        );
+        CheckNear(boltRootEarly.Length(), boltRootLate.Length(), 0.001f);
+        CheckNear(tendrilRootEarly.Length(), tendrilRootLate.Length(), 0.001f);
     }
 
     private static void CheckRandomization()
@@ -462,12 +611,28 @@ internal static class RainbladeFlowerTests
         if (
             !float.IsFinite(aura.FlowerTilt)
             || MathF.Abs(aura.FlowerTilt) > RainbladeFlowerTuning.FlowerTiltMax
+            || aura.InkSplashVariant < 0
+            || aura.InkSplashVariant >= RainbladeFlowerTuning.InkSplashVariants
+            || !float.IsFinite(aura.InkSplashAngleJitter)
+            || MathF.Abs(aura.InkSplashAngleJitter) > RainbladeFlowerTuning.InkSplashAngleJitter
+            || aura.InkDroplets.Length < RainbladeFlowerTuning.InkDropletMinCount
+            || aura.InkDroplets.Length > RainbladeFlowerTuning.InkDropletMaxCount
             || aura.Tendrils.Length < RainbladeFlowerTuning.TendrilMinCount
             || aura.Tendrils.Length > RainbladeFlowerTuning.TendrilMaxCount
             || aura.Bolts.Length < RainbladeFlowerTuning.BoltMinCount
             || aura.Bolts.Length > RainbladeFlowerTuning.BoltMaxCount
         )
             throw new InvalidOperationException("Flower variation outside allowed bounds.");
+        foreach (var drop in aura.InkDroplets)
+        {
+            if (
+                !float.IsFinite(drop.AngleOffset)
+                || MathF.Abs(drop.AngleOffset) > RainbladeFlowerTuning.InkDropletConeHalfAngle
+                || drop.Reach < RainbladeFlowerTuning.InkDropletMinReach
+                || drop.Reach > RainbladeFlowerTuning.InkDropletMaxReach
+            )
+                throw new InvalidOperationException("Invalid ink splash droplet.");
+        }
         int tendrilForks = 0;
         foreach (var strand in aura.Tendrils)
         {
@@ -517,7 +682,9 @@ internal static class RainbladeFlowerTests
         if (
             strand.Kinks.Length != RainbladeFlowerTuning.TendrilSegments + 1
             || strand.Steps.Length != RainbladeFlowerTuning.TendrilSegments + 1
-            || strand.Erosion.Length != RainbladeFlowerTuning.TendrilSegments
+            || strand.StartDelay < 0f
+            || strand.EndTime > 1f
+            || strand.EndTime <= strand.StartDelay
         )
             throw new InvalidOperationException("Invalid black lightning geometry.");
         CheckNear(strand.Steps[0], 0f);

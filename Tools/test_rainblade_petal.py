@@ -13,6 +13,7 @@ class RainbladePetalTests(unittest.TestCase):
 
     def test_shipped_assets_match_generator(self):
         pw, ph = petal.PETAL_OUT_SIZE
+        iw, ih = petal.INK_SPLASH_OUT_SIZE
         expected_sizes = {
             'RainbladePetal.png': (pw, ph * petal.PETAL_ROWS),
             'RainbladePetalGlow.png': (pw, ph * petal.PETAL_ROWS),
@@ -20,6 +21,7 @@ class RainbladePetalTests(unittest.TestCase):
             'RainbladeCoreGlow.png': (petal.CORE_SIZE, petal.CORE_SIZE),
             'RainbladeCoreFlash.png': (petal.CORE_SIZE, petal.CORE_SIZE),
             'RainbladeVoidHalo.png': (petal.HALO_SIZE, petal.HALO_SIZE),
+            'RainbladeInkSplash.png': (iw, ih * petal.INK_SPLASH_ROWS),
         }
         for name, image in self.images.items():
             with self.subTest(name=name):
@@ -109,6 +111,24 @@ class RainbladePetalTests(unittest.TestCase):
         self.assertIn('ChrysosRenderState.AdditivePreserveAlpha', draw)
         self.assertNotIn('PremultipliedAdditive', draw)
 
+        ink = np.asarray(self.images['RainbladeInkSplash.png'])
+        iw, ih = petal.INK_SPLASH_OUT_SIZE
+        origin_x = int(iw * petal.INK_SPLASH_ORIGIN_X_RATIO)
+        for row in range(petal.INK_SPLASH_ROWS):
+            splash = ink[row * ih : (row + 1) * ih]
+            self._assert_zero_border(splash)
+            self.assertTrue(np.all(splash[splash[:, :, 3] == 0] == 0))
+            opaque = splash[:, :, 3] > 80
+            self.assertGreater(np.count_nonzero(opaque), 6000)
+            # Directional splash extends predominantly forward (+X past origin_x).
+            self.assertGreater(
+                np.count_nonzero(opaque[:, origin_x:]),
+                np.count_nonzero(opaque[:, :origin_x]),
+            )
+        self.assertFalse(np.array_equal(ink[:ih], ink[ih : ih * 2]))
+        ink_draw = (petal.ROOT / 'Common/Visuals/RainbladeFlowerSystem.InkSplash.cs').read_text()
+        self.assertIn('ChrysosRenderState.NonPremultipliedToRT', ink_draw)
+
     def test_generator_tuning_and_shader_parity(self):
         pw, ph = petal.PETAL_OUT_SIZE
         scale = pw / petal.PETAL_HI_SIZE[0]
@@ -116,6 +136,7 @@ class RainbladePetalTests(unittest.TestCase):
         length = petal.PETAL_LENGTH_HI * scale
         root_y = ph * 0.5
 
+        iw, ih = petal.INK_SPLASH_OUT_SIZE
         tuning = (petal.ROOT / 'Common/RainbladeFlowerTuning.cs').read_text()
         for name, expected in (
             ('CoreTextureSize', petal.CORE_SIZE),
@@ -124,6 +145,11 @@ class RainbladePetalTests(unittest.TestCase):
             ('PetalTextureLength', length),
             ('PetalTextureRootX', root_x),
             ('PetalTextureRootY', root_y),
+            ('InkSplashTextureWidth', iw),
+            ('InkSplashTextureHeight', ih),
+            ('InkSplashOriginX', iw * petal.INK_SPLASH_ORIGIN_X_RATIO),
+            ('InkSplashOriginY', ih * petal.INK_SPLASH_ORIGIN_Y_RATIO),
+            ('InkSplashVariants', petal.INK_SPLASH_ROWS),
         ):
             match = re.search(rf'const\s+\w+\s+{name}\s*=\s*([0-9.]+)f?;', tuning)
             self.assertIsNotNone(match, f'Missing {name} in RainbladeFlowerTuning.cs')

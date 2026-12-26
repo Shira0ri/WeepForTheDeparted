@@ -9,7 +9,7 @@ public sealed partial class RainbladeFlowerSystem
 {
     private static void ShedPetal(Flower flower)
     {
-        float release = flower.State.TendrilPhase;
+        float release = flower.State.DissolvePhase;
         if (
             release <= 0f
             || release >= 1f
