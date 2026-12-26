@@ -174,8 +174,7 @@ public partial class SlashedDreamUltimate
             generation,
             impactSize,
             angle,
-            IsFastUltimateEnabled ? ScaleUltTicks(5, minTicks: 1) / 5f : 1f,
-            IsFastUltimateEnabled ? ScaleUltTicks(36, minTicks: 2) / 36f : 1f
+            RainbladeFlowerDurationScale()
         );
     }
 

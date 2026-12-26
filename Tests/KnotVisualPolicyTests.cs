@@ -152,6 +152,21 @@ internal static class KnotVisualPolicyTests
         )
             throw new InvalidOperationException("Boss knot draw position clamp mismatch.");
 
+        int narrowW = (int)(CrimsonKnotVisualTuning.BossScreenMarginX * 2f);
+        int narrowH = (int)(CrimsonKnotVisualTuning.BossScreenMarginY * 2f) - 4;
+        Vector2 narrowClamped = KnotVisualPolicy.ClampBossDrawPosition(
+            new Vector2(-10f, 999f),
+            narrowW,
+            narrowH
+        );
+        if (
+            MathF.Abs(narrowClamped.X - narrowW * 0.5f) > 0.001f
+            || MathF.Abs(narrowClamped.Y - narrowH * 0.5f) > 0.001f
+        )
+            throw new InvalidOperationException(
+                "Boss knot clamp must center when viewport is narrower than margins."
+            );
+
         float normalRadius = KnotVisualPolicy.ComputeVisualRadius(isBoss: false);
         float bossRadius = KnotVisualPolicy.ComputeVisualRadius(isBoss: true);
         if (
@@ -165,24 +180,30 @@ internal static class KnotVisualPolicyTests
             normalRadius,
             CrimsonKnotVisualTuning.AmbientDustMinRadiusScale,
             CrimsonKnotVisualTuning.AmbientDustMaxRadiusScale,
-            -0.5f
+            -0.5f,
+            out Vector2 innerRadial
         );
         Vector2 outerOffset = KnotVisualPolicy.ComputeHaloOffset(
             MathHelper.PiOver2,
             normalRadius,
             CrimsonKnotVisualTuning.AmbientDustMinRadiusScale,
             CrimsonKnotVisualTuning.AmbientDustMaxRadiusScale,
-            2.0f
+            2.0f,
+            out Vector2 outerRadial
         );
         if (
             MathF.Abs(
                 innerOffset.X - normalRadius * CrimsonKnotVisualTuning.AmbientDustMinRadiusScale
             ) > 0.001f
             || MathF.Abs(innerOffset.Y) > 0.001f
+            || MathF.Abs(innerRadial.X - 1f) > 0.001f
+            || MathF.Abs(innerRadial.Y) > 0.001f
             || MathF.Abs(outerOffset.X) > 0.001f
             || MathF.Abs(
                 outerOffset.Y - normalRadius * CrimsonKnotVisualTuning.AmbientDustMaxRadiusScale
             ) > 0.001f
+            || MathF.Abs(outerRadial.X) > 0.001f
+            || MathF.Abs(outerRadial.Y - 1f) > 0.001f
         )
             throw new InvalidOperationException(
                 "Knot halo offset must clamp sample01 into [minScale, maxScale]."

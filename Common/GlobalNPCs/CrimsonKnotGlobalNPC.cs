@@ -192,6 +192,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     public override void ReceiveExtraAI(NPC npc, BitReader bitReader, BinaryReader binaryReader)
     {
+        ArgumentNullException.ThrowIfNull(npc);
         ArgumentNullException.ThrowIfNull(binaryReader);
         uint generation = binaryReader.ReadUInt32(),
             revision = binaryReader.ReadUInt32();
@@ -217,6 +218,12 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         )
             return;
 
+        bool gainedStacks =
+            !WeepNet.Authority
+            && !Main.dedServ
+            && npc.active
+            && SpawnGeneration == generation
+            && stacks > CrimsonKnotStacks;
         if (stacks != CrimsonKnotStacks)
             PopTimer = MaxPopTimer;
         if (fallback > WitheredRiverFallbackTimer + 1)
@@ -232,6 +239,11 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         CrucibleOwnerWhoAmI =
             owner != null && owner.MatchesActiveSession(session) ? owner.Player.whoAmI : -1;
         CrucibleDisplayedChargeRatio = charge;
+        if (gainedStacks)
+        {
+            Vector2 center = ComputeAnchorWorldPosition(npc, out bool isBoss);
+            SpawnKnotGainParticles(center, KnotVisualPolicy.ComputeVisualRadius(isBoss), -1);
+        }
     }
 
     private void SetContributor(NaughtPlayer player)
@@ -284,8 +296,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     public static void AddKnot(
         NPC target,
         int count = 1,
-        Vector2? visualPos = null,
-        NaughtPlayer? source = null
+        NaughtPlayer? source = null,
+        Vector2? visualPos = null
     )
     {
         if (!WeepNet.Authority || target == null || !target.active || count <= 0)
@@ -300,41 +312,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
         if (source != null)
             knotData.SetContributor(source);
-        knotData.AddCrimsonKnotOnAnchor(anchor, count, source?.Player.whoAmI ?? -1, visualPos);
+        knotData.AddCrimsonKnot(anchor, count, source?.Player.whoAmI ?? -1, visualPos);
     }
 
-    internal void AddCrimsonKnotOnAnchor(
-        NPC anchor,
-        int count,
-        int naughtOwner,
-        Vector2? visualPos = null
-    )
-    {
-        if (!WeepNet.Authority || count <= 0)
-            return;
-
-        bool isBoss = false;
-        Vector2? burstPos = visualPos;
-        if (!Main.dedServ)
-        {
-            if (burstPos is null)
-                burstPos = ComputeKnotWorldPosition(anchor, out isBoss);
-            else
-                isBoss = IsKnotBoss(anchor);
-        }
-
-        AddCrimsonKnotWithRadius(count, burstPos, naughtOwner, isBoss);
-    }
-
-    public void AddCrimsonKnot(int count = 1, Vector2? visualPos = null, int naughtOwner = -1) =>
-        AddCrimsonKnotWithRadius(count, visualPos, naughtOwner, isBoss: false);
-
-    private void AddCrimsonKnotWithRadius(
-        int count,
-        Vector2? visualPos,
-        int naughtOwner,
-        bool isBoss
-    )
+    internal void AddCrimsonKnot(NPC anchor, int count, int naughtOwner, Vector2? visualPos = null)
     {
         if (!WeepNet.Authority || count <= 0)
             return;
@@ -342,14 +323,43 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         CrimsonKnotStacks = Math.Clamp(CrimsonKnotStacks + count, 0, MaxKnotStacks);
         PopTimer = MaxPopTimer;
 
-        Vector2 center = visualPos ?? Vector2.Zero;
-        if (!Main.dedServ && center != Vector2.Zero)
+        if (Main.dedServ)
+            return;
+
+        bool isBoss;
+        Vector2 center;
+        if (visualPos is { } pos)
+        {
+            isBoss = IsKnotBoss(anchor);
+            center = pos;
+        }
+        else
+        {
+            center = ComputeAnchorWorldPosition(anchor, out isBoss);
+        }
+
+        if (center != Vector2.Zero)
             SpawnKnotGainParticles(
                 center,
                 KnotVisualPolicy.ComputeVisualRadius(isBoss),
                 naughtOwner
             );
     }
+
+    private static Vector2 SampleHaloParticle(
+        float flowerRadius,
+        float minRadiusScale,
+        float maxRadiusScale,
+        out Vector2 radial
+    ) =>
+        KnotVisualPolicy.ComputeHaloOffset(
+            Main.rand.NextFloat(MathHelper.TwoPi),
+            flowerRadius,
+            minRadiusScale,
+            maxRadiusScale,
+            Main.rand.NextFloat(),
+            out radial
+        );
 
     private void SpawnKnotGainParticles(Vector2 flowerCenter, float flowerRadius, int naughtOwner)
     {
@@ -358,22 +368,21 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             + CrimsonKnotStacks * CrimsonKnotVisualTuning.GainSparkPerStackCount;
         for (int i = 0; i < sparkCount; i++)
         {
-            float angle = Main.rand.NextFloat(MathHelper.TwoPi);
-            Vector2 offset = KnotVisualPolicy.ComputeHaloOffset(
-                angle,
+            Vector2 offset = SampleHaloParticle(
                 flowerRadius,
                 CrimsonKnotVisualTuning.GainSparkMinRadiusScale,
                 CrimsonKnotVisualTuning.GainSparkMaxRadiusScale,
-                Main.rand.NextFloat()
+                out Vector2 radial
             );
-            Vector2 radial = angle.ToRotationVector2();
             Vector2 vel =
                 radial
                 * Main.rand.NextFloat(
                     CrimsonKnotVisualTuning.GainSparkSpeedMin,
                     CrimsonKnotVisualTuning.GainSparkSpeedMax
                 );
-            Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+            Color col = Main.rand.NextBool()
+                ? CrimsonKnotVisualTuning.GainSparkVioletColor
+                : CrimsonKnotVisualTuning.GainSparkCrimsonColor;
             WeepParticles.SpawnNaught<VoidSparkPrt>(
                 naughtOwner,
                 flowerCenter + offset,
@@ -388,15 +397,12 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
         for (int p = 0; p < CrimsonKnotVisualTuning.GainPetalCount; p++)
         {
-            float angle = Main.rand.NextFloat(MathHelper.TwoPi);
-            Vector2 offset = KnotVisualPolicy.ComputeHaloOffset(
-                angle,
+            Vector2 offset = SampleHaloParticle(
                 flowerRadius,
                 CrimsonKnotVisualTuning.GainPetalMinRadiusScale,
                 CrimsonKnotVisualTuning.GainPetalMaxRadiusScale,
-                Main.rand.NextFloat()
+                out Vector2 radial
             );
-            Vector2 radial = angle.ToRotationVector2();
             Vector2 pVel =
                 radial
                     * Main.rand.NextFloat(
@@ -408,7 +414,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 naughtOwner,
                 flowerCenter + offset,
                 pVel,
-                new Color(245, 30, 55, 220),
+                CrimsonKnotVisualTuning.GainPetalColor,
                 CrimsonKnotVisualTuning.GainPetalScale
             );
         }

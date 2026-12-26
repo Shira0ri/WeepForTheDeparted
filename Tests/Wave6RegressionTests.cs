@@ -136,45 +136,40 @@ public static class Wave6RegressionTests
                 "RainbladeFlowerSystem.ShouldCreate rejected valid client cue."
             );
 
-            (float revZero, float holdNeg) = RainbladeFlowerSystem.ComputeFlowerDurations(
-                1,
-                0f,
-                -5f
-            );
-            (float revNan, float holdInf) = RainbladeFlowerSystem.ComputeFlowerDurations(
-                2,
-                float.NaN,
-                float.PositiveInfinity
-            );
-            (float revTiny, float holdTiny) = RainbladeFlowerSystem.ComputeFlowerDurations(
-                3,
-                1e-6f,
-                1e-6f
-            );
+            float durZero = RainbladeFlowerSystem.ComputeTotalDuration(1, 0f);
+            float durNeg = RainbladeFlowerSystem.ComputeTotalDuration(1, -5f);
+            float durNan = RainbladeFlowerSystem.ComputeTotalDuration(2, float.NaN);
+            float durInf = RainbladeFlowerSystem.ComputeTotalDuration(2, float.PositiveInfinity);
+            float durTiny = RainbladeFlowerSystem.ComputeTotalDuration(3, 1e-6f);
             Check(
-                float.IsFinite(revZero)
-                    && revZero > 0f
-                    && float.IsFinite(holdNeg)
-                    && holdNeg > 0f
-                    && float.IsFinite(revNan)
-                    && revNan > 0f
-                    && float.IsFinite(holdInf)
-                    && holdInf > 0f
-                    && float.IsFinite(revTiny)
-                    && revTiny > 0f
-                    && float.IsFinite(holdTiny)
-                    && holdTiny > 0f,
+                float.IsFinite(durZero)
+                    && durZero > 0f
+                    && float.IsFinite(durNeg)
+                    && durNeg > 0f
+                    && float.IsFinite(durNan)
+                    && durNan > 0f
+                    && float.IsFinite(durInf)
+                    && durInf > 0f
+                    && float.IsFinite(durTiny)
+                    && durTiny > 0f,
                 "RainbladeFlowerSystem did not clamp invalid/non-positive speed scales."
             );
 
-            float auraZero = RainbladeFlowerSystem.AuraProgress(1f, 0f);
-            float auraNan = RainbladeFlowerSystem.AuraProgress(float.NaN, float.NaN);
+            var zeroDurState = RainbladeFlowerSystem.EvaluateTimelineAtAge(1f, 0f);
+            var negDurState = RainbladeFlowerSystem.EvaluateTimelineAtAge(1f, -1f);
+            var nanState = RainbladeFlowerSystem.EvaluateTimelineAtAge(float.NaN, float.NaN);
+            var infState = RainbladeFlowerSystem.EvaluateTimelineAtAge(
+                float.PositiveInfinity,
+                2.5f
+            );
+            var negAgeState = RainbladeFlowerSystem.EvaluateTimelineAtAge(-0.1f, 2.5f);
             Check(
-                float.IsFinite(auraZero)
-                    && auraZero is >= 0f and <= 1f
-                    && float.IsFinite(auraNan)
-                    && auraNan is >= 0f and <= 1f,
-                "RainbladeFlowerSystem.AuraProgress emitted non-finite progress."
+                !zeroDurState.Active
+                    && !negDurState.Active
+                    && !nanState.Active
+                    && !infState.Active
+                    && !negAgeState.Active,
+                "RainbladeFlowerSystem.EvaluateTimelineAtAge admitted invalid age/duration."
             );
         }
         finally

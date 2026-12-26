@@ -20,12 +20,11 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         internal int Owner;
         internal float Age;
         internal float TotalDuration;
-        internal float BreakupAt;
-        internal float RevealAt;
         internal float Diameter;
         internal float SlashAngle;
         internal bool HasTarget;
         internal bool CoreActive = true;
+        internal FlowerState State;
         internal AuraData Aura = null!;
     }
 
@@ -162,97 +161,6 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         return aura;
     }
 
-    private static void ConfigureTendrilForks(AuraRandom random, AuraStrand[] strands)
-    {
-        foreach (AuraStrand strand in strands)
-        {
-            strand.ForkSegment = RandomInt(
-                random,
-                RainbladeFlowerTuning.TendrilForkMinSegment,
-                RainbladeFlowerTuning.TendrilForkMaxSegment
-            );
-            strand.ForkAngleOffset =
-                RandomSign(random)
-                * Range(
-                    random,
-                    RainbladeFlowerTuning.TendrilForkMinAngle,
-                    RainbladeFlowerTuning.TendrilForkMaxAngle
-                );
-            strand.ForkLength = Range(
-                random,
-                RainbladeFlowerTuning.BoltForkMinLength,
-                RainbladeFlowerTuning.BoltForkMaxLength
-            );
-            strand.ForkKinks = CreateTendrilKinks(
-                random,
-                RainbladeFlowerTuning.TendrilForkSegments
-            );
-        }
-    }
-
-    private static float[] CreateTendrilKinks(AuraRandom random, int segments)
-    {
-        float[] kinks = new float[segments + 1];
-        for (int i = 1; i < segments; i++)
-            kinks[i] =
-                kinks[i - 1] * RainbladeFlowerTuning.TendrilKinkMemory
-                + Range(
-                    random,
-                    RainbladeFlowerTuning.TendrilMinKink,
-                    RainbladeFlowerTuning.TendrilMaxKink
-                ) * RandomSign(random);
-        return kinks;
-    }
-
-    private static AuraStrand CreateTendril(AuraRandom random, float angle) =>
-        new()
-        {
-            Angle = angle,
-            Reach = Range(
-                random,
-                RainbladeFlowerTuning.TendrilMinReach,
-                RainbladeFlowerTuning.TendrilMaxReach
-            ),
-            Width = Range(
-                random,
-                RainbladeFlowerTuning.TendrilMinWidth,
-                RainbladeFlowerTuning.TendrilMaxWidth
-            ),
-            Kinks = CreateTendrilKinks(random, RainbladeFlowerTuning.TendrilSegments),
-            Steps = CreateTendrilSteps(random),
-            Erosion = CreateTendrilErosion(random),
-            Curve = Range(
-                random,
-                -RainbladeFlowerTuning.TendrilCurveDrift,
-                RainbladeFlowerTuning.TendrilCurveDrift
-            ),
-        };
-
-    private static float[] CreateTendrilErosion(AuraRandom random)
-    {
-        float[] erosion = new float[RainbladeFlowerTuning.TendrilSegments];
-        for (int i = 0; i < erosion.Length; i++)
-            erosion[i] = random.Next();
-        return erosion;
-    }
-
-    private static float[] CreateTendrilSteps(AuraRandom random)
-    {
-        float[] steps = new float[RainbladeFlowerTuning.TendrilSegments + 1];
-        for (int i = 1; i < steps.Length; i++)
-            steps[i] =
-                steps[i - 1]
-                + Range(
-                    random,
-                    RainbladeFlowerTuning.TendrilMinStep,
-                    RainbladeFlowerTuning.TendrilMaxStep
-                );
-        float total = steps[^1];
-        for (int i = 1; i < steps.Length; i++)
-            steps[i] /= total;
-        return steps;
-    }
-
     private static readonly List<Flower> Flowers = new(8);
 
     public override void Load() => LoadDrawAssets();
@@ -299,8 +207,9 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
     )
     {
         float radius =
-            (diameterA + diameterB)
-            * RainbladeFlowerTuning.CoreRadiusScale
+            (PetalRadius(diameterA) + PetalRadius(diameterB))
+            * RainbladeFlowerTuning.CoreDiameterRatio
+            * RainbladeFlowerTuning.CoreDiamondHalfWidthRatio
             * RainbladeFlowerTuning.CoreHaloScale;
         return Vector2.DistanceSquared(centerA, centerB) <= radius * radius;
     }
@@ -308,17 +217,19 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
     internal static bool ShouldReplaceCore(
         bool active,
         float age,
-        float breakupAt,
         float totalDuration,
         Vector2 oldCenter,
         float oldDiameter,
         Vector2 newCenter,
         float newDiameter
-    ) =>
-        active
-        && age >= breakupAt
-        && age < totalDuration * RainbladeFlowerTuning.DiamondEndRatio
-        && CoreFootprintsOverlap(oldCenter, oldDiameter, newCenter, newDiameter);
+    )
+    {
+        float tick = NormalizedTick(age, totalDuration);
+        return active
+            && tick >= RainbladeFlowerTuning.PetalFadeStartTick
+            && tick < RainbladeFlowerTuning.DiamondEndTick
+            && CoreFootprintsOverlap(oldCenter, oldDiameter, newCenter, newDiameter);
+    }
 
     internal static void SpawnFromImpactCue(
         byte cue,
@@ -329,22 +240,11 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         uint generation,
         Vector2 size,
         float slashAngle,
-        float revealSpeedScale,
         float holdSpeedScale
     )
     {
         if (ShouldCreate(cue, target) && CanPresentOwner(owner))
-            Spawn(
-                owner,
-                variant,
-                center,
-                target,
-                generation,
-                size,
-                slashAngle,
-                revealSpeedScale,
-                holdSpeedScale
-            );
+            Spawn(owner, variant, center, target, generation, size, slashAngle, holdSpeedScale);
     }
 
     internal static float ComputeTotalDuration(byte variant, float holdSpeedScale)
@@ -361,35 +261,6 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         );
     }
 
-    internal static (float RevealAt, float BreakupAt) ComputeFlowerDurations(
-        byte variant,
-        float revealSpeedScale,
-        float holdSpeedScale
-    )
-    {
-        float safeRevealScale =
-            float.IsFinite(revealSpeedScale) && revealSpeedScale > 0f
-                ? MathF.Max(0.01f, revealSpeedScale)
-                : 1f;
-        float safeHoldScale =
-            float.IsFinite(holdSpeedScale) && holdSpeedScale > 0f
-                ? MathF.Max(0.01f, holdSpeedScale)
-                : 1f;
-        float revealAt = MathF.Max(
-            1e-3f,
-            RainbladeFlowerTuning.RevealSeconds
-                * RainbladeFlowerTuning.RevealScale(variant)
-                * safeRevealScale
-        );
-        float breakupAt = MathF.Max(
-            1e-3f,
-            RainbladeFlowerTuning.BreakupSeconds
-                * RainbladeFlowerTuning.HoldScale(variant)
-                * safeHoldScale
-        );
-        return (revealAt, breakupAt);
-    }
-
     private static void Spawn(
         int owner,
         byte variant,
@@ -398,15 +269,11 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         uint generation,
         Vector2 size,
         float slashAngle,
-        float revealSpeedScale,
         float holdSpeedScale
     )
     {
         float diameter = ClampDiameter(size) * RainbladeFlowerTuning.DiameterScale(variant);
         float totalDuration = ComputeTotalDuration(variant, holdSpeedScale);
-        float revealAt = totalDuration * RainbladeFlowerTuning.RevealRatio;
-        float breakupAt = totalDuration * RainbladeFlowerTuning.BreakupRatio;
-        _ = revealSpeedScale;
         ReplaceOverlappingCores(center, diameter);
         Flowers.Add(
             new Flower
@@ -420,8 +287,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
                 Diameter = diameter,
                 SlashAngle = slashAngle,
                 TotalDuration = totalDuration,
-                RevealAt = revealAt,
-                BreakupAt = breakupAt,
+                State = EvaluateTimelineAtAge(0f, totalDuration),
             }
         );
     }
@@ -435,7 +301,6 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
                 ShouldReplaceCore(
                     prior.CoreActive,
                     prior.Age,
-                    prior.BreakupAt,
                     prior.TotalDuration,
                     prior.Center,
                     prior.Diameter,
@@ -460,6 +325,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
             Flower flower = Flowers[i];
             FollowTarget(flower);
             flower.Age += 1f / RainbladeFlowerTuning.TicksPerSecond;
+            flower.State = EvaluateTimelineAtAge(flower.Age, flower.TotalDuration);
             ShedPetal(flower);
             if (flower.Age >= flower.TotalDuration)
                 Flowers.RemoveAt(i);
@@ -468,7 +334,11 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
 
     private static void FollowTarget(Flower flower)
     {
-        if (!flower.HasTarget || flower.Age >= flower.BreakupAt)
+        if (
+            !flower.HasTarget
+            || NormalizedTick(flower.Age, flower.TotalDuration)
+                >= RainbladeFlowerTuning.PetalFadeStartTick
+        )
         {
             flower.HasTarget = false;
             return;

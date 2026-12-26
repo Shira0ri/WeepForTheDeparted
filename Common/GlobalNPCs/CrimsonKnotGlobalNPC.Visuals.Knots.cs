@@ -313,13 +313,14 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     internal static bool IsKnotBoss(NPC npc) =>
         npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || npc.realLife >= 0;
 
-    internal static Vector2 ComputeKnotWorldPosition(NPC npc, out bool isBoss)
+    internal static Vector2 ComputeAnchorWorldPosition(NPC anchor, out bool isBoss)
     {
-        ArgumentNullException.ThrowIfNull(npc);
-        NPC anchor = ResolveKnotAnchor(npc) ?? npc;
-        isBoss = IsKnotBoss(anchor);
+        ArgumentNullException.ThrowIfNull(anchor);
         if (Main.dedServ || Main.screenWidth <= 0 || Main.screenHeight <= 0)
+        {
+            isBoss = IsKnotBoss(anchor);
             return KnotVisualPolicy.ComputeUnclampedWorldPosition(anchor.Center, anchor.height);
+        }
 
         Vector2 screenPos = Main.screenPosition;
         NPC drawTarget = ResolveIndicatorDrawTarget(
@@ -328,6 +329,12 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             BuildKnotScreenRect(screenPos)
         );
         return ComputeKnotDrawPosition(drawTarget, screenPos, out isBoss) + screenPos;
+    }
+
+    internal static Vector2 ComputeKnotWorldPosition(NPC npc, out bool isBoss)
+    {
+        ArgumentNullException.ThrowIfNull(npc);
+        return ComputeAnchorWorldPosition(ResolveKnotAnchor(npc) ?? npc, out isBoss);
     }
 
     internal static Vector2 ComputeKnotDrawPosition(NPC npc, Vector2 screenPos, out bool isBoss)

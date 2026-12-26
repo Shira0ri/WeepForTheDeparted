@@ -141,33 +141,40 @@ public sealed class ShaderLoader : ModSystem
     public static Effect? RainbladePetalShader =>
         Get(Slot.RainbladePetal, "Content/Shaders/RainbladePetal");
 
-    internal static void ConfigureRainbladePetal(
+    private static void BindRainbladePetal(Effect effect)
+    {
+        if (ReferenceEquals(cachedPetalEffect, effect))
+            return;
+        cachedPetalEffect = effect;
+        petalPlasma = effect.Parameters["uPlasma"];
+        petalErodeFront = effect.Parameters["uErodeFront"];
+        petalBurnFade = effect.Parameters["uBurnFade"];
+        petalTime = effect.Parameters["uTime"];
+        petalGlowPass = effect.Parameters["uGlowPass"];
+        petalOffset = effect.Parameters["uPetalOffset"];
+        petalSeed = effect.Parameters["uPetalSeed"];
+    }
+
+    internal static void ConfigureRainbladePetalFlower(
         Effect effect,
         float plasma,
         float erodeFront,
         float burnFade,
         float time,
-        bool glowPass,
-        float offset,
-        float seed
+        bool glowPass
     )
     {
-        if (!ReferenceEquals(cachedPetalEffect, effect))
-        {
-            cachedPetalEffect = effect;
-            petalPlasma = effect.Parameters["uPlasma"];
-            petalErodeFront = effect.Parameters["uErodeFront"];
-            petalBurnFade = effect.Parameters["uBurnFade"];
-            petalTime = effect.Parameters["uTime"];
-            petalGlowPass = effect.Parameters["uGlowPass"];
-            petalOffset = effect.Parameters["uPetalOffset"];
-            petalSeed = effect.Parameters["uPetalSeed"];
-        }
+        BindRainbladePetal(effect);
         petalPlasma?.SetValue(plasma);
         petalErodeFront?.SetValue(erodeFront);
         petalBurnFade?.SetValue(burnFade);
         petalTime?.SetValue(time);
         petalGlowPass?.SetValue(glowPass ? 1f : 0f);
+    }
+
+    internal static void ConfigureRainbladePetalInstance(Effect effect, float offset, float seed)
+    {
+        BindRainbladePetal(effect);
         petalOffset?.SetValue(offset);
         petalSeed?.SetValue(seed);
     }

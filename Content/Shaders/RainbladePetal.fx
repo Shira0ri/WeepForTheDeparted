@@ -1,7 +1,7 @@
 // RainbladePetal.fx — Crimson Knot petal dissolve & rim-preserving burn shader (ps_3_0 / FNA)
 //
-// Matches the approved v11 dissipation preview:
-//   - Petals remain intact during the 0..16t burst (uBurnFade = 0, uErodeFront = -0.10).
+// Dissipation behavior:
+//   - Petals remain intact during the 0..16t burst (uBurnFade = 0, uErodeFront = 0.18).
 //   - Starting at 16t, a live outward-scrolling anisotropic ink-tear noise field erodes
 //     each petal from root (u=0) toward the clockwise-hooked flame tip (u=1).
 //   - Center-before-rim hollowing lets outer rims and lotus cheeks linger slightly longer
@@ -16,7 +16,7 @@ sampler2D uImage0 : register(s0);
 sampler2D uNoise  : register(s1);
 
 float uPlasma;       // Brief impact flash (0..1) on early slash burst
-float uErodeFront;   // Root-to-tip dissolve front (-0.10 solid .. 0.44 halfway .. 1.04 gone)
+float uErodeFront;   // Root-to-tip dissolve front (0.18 open .. 0.44 halfway .. 1.04 gone)
 float uBurnFade;     // Ramp 0..1 over 16..18t so the tear edge appears cleanly with zero snap
 float uTime;         // Flower-local elapsed time (seconds) driving live outward ink scroll
 float uGlowPass;     // 0 = premultiplied body pass, 1 = additive rim/halo glow pass

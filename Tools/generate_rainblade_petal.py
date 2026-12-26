@@ -1,17 +1,11 @@
 """Original procedural Rainblade flower textures (Crimson Knot 5-petal + bold 4-pt diamond)."""
 from pathlib import Path
 import numpy as np
-from PIL import Image, ImageDraw, ImageFilter
-
-try:
-    from scipy.ndimage import distance_transform_edt as _edt
-except ImportError:
-    _edt = None
+from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
 TEXTURES = ROOT / 'Assets' / 'Textures'
 
-# High-res authoring canvas matches approved render_previews.py ratios 1:1.
 PETAL_HI_SIZE = (512, 420)
 PETAL_OUT_SIZE = (256, 210)
 PETAL_ROWS = 3
@@ -21,6 +15,9 @@ HALO_SIZE = 128
 PETAL_ROOT_X_HI = 26.0
 PETAL_TIP_X_HI = 492.0
 PETAL_LENGTH_HI = PETAL_TIP_X_HI - PETAL_ROOT_X_HI  # 466.0 -> 233.0 at PETAL_OUT_SIZE
+PETAL_WIDTH_SCALE = 0.30
+PETAL_SPINE_HOOK = 0.175
+PETAL_SPINE_POWER = 2.4
 
 # Control points in units of L relative to (rx, cy), +Y = clockwise in screen space.
 UPPER_REL = [
@@ -88,50 +85,100 @@ def rgba_unit(arr):
     return Image.fromarray(np.dstack((rgb, a)), 'RGBA')
 
 
+def _edt_1d(f):
+    """Exact 1D squared Euclidean distance transform (Felzenszwalb-Huttenlocher)."""
+    n = len(f)
+    v = [0] * n
+    z = [0.0] * (n + 1)
+    inf = float('inf')
+    neg_inf = float('-inf')
+    k = -1
+    for q in range(n):
+        fq = f[q]
+        if fq == inf:
+            continue
+        while k >= 0:
+            r = v[k]
+            s = ((fq + q * q) - (f[r] + r * r)) / (2.0 * (q - r))
+            if s <= z[k]:
+                k -= 1
+            else:
+                k += 1
+                v[k] = q
+                z[k] = s
+                z[k + 1] = inf
+                break
+        if k < 0:
+            k = 0
+            v[0] = q
+            z[0] = neg_inf
+            z[1] = inf
+    if k < 0:
+        return [inf] * n
+    out = [0.0] * n
+    k = 0
+    for q in range(n):
+        while z[k + 1] < q:
+            k += 1
+        r = v[k]
+        d = q - r
+        out[q] = d * d + f[r]
+    return out
+
+
+def exact_edt_2d(foreground):
+    """Exact deterministic 2D EDT from foreground pixels to nearest False pixel."""
+    h, w = foreground.shape
+    inf = float('inf')
+    grid = [[0.0 if not cell else inf for cell in row] for row in foreground.tolist()]
+    for y in range(h):
+        grid[y] = _edt_1d(grid[y])
+    col = [0.0] * h
+    for x in range(w):
+        for y in range(h):
+            col[y] = grid[y][x]
+        res = _edt_1d(col)
+        for y in range(h):
+            grid[y][x] = res[y]
+    return np.sqrt(np.asarray(grid, dtype=np.float64)).astype(np.float32)
+
+
 def _distance_transforms(mask):
-    if _edt is not None:
-        return (
-            _edt(mask > 0.5).astype(np.float32),
-            _edt(mask <= 0.5).astype(np.float32),
-        )
-    dist_in = np.zeros_like(mask)
-    cur = Image.fromarray((mask > 0.5).astype(np.uint8) * 255)
-    for _ in range(55):
-        cur = cur.filter(ImageFilter.MinFilter(3))
-        dist_in += (np.asarray(cur) > 128).astype(np.float32)
-    dist_out = np.zeros_like(mask)
-    cur2 = Image.fromarray((mask <= 0.5).astype(np.uint8) * 255)
-    for _ in range(30):
-        cur2 = cur2.filter(ImageFilter.MinFilter(3))
-        dist_out += (np.asarray(cur2) > 128).astype(np.float32)
-    return dist_in, dist_out
+    fg = mask > 0.5
+    return exact_edt_2d(fg), exact_edt_2d(~fg)
+
+
+def petal_outline_points(scale=1):
+    cy = PETAL_HI_SIZE[1] * scale * 0.5
+    rx = PETAL_ROOT_X_HI * scale
+    length = PETAL_LENGTH_HI * scale
+    upper = cubic([(rx + x * length, cy + y * length) for x, y in UPPER_REL], samples=90)
+    lower = cubic([(rx + x * length, cy + y * length) for x, y in LOWER_REL], samples=90)
+    return np.vstack([upper, lower[1:]])
+
+
+def build_petal_mask_only():
+    w, h = PETAL_HI_SIZE
+    ss = 2
+    all_pts = petal_outline_points(scale=ss)
+    img = Image.new('L', (w * ss, h * ss), 0)
+    ImageDraw.Draw(img).polygon([(float(x), float(y)) for x, y in all_pts], fill=255)
+    mask = np.asarray(img.resize((w, h), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
+    return mask, PETAL_ROOT_X_HI, h * 0.5, PETAL_LENGTH_HI
 
 
 def build_petal_mask():
-    w, h = PETAL_HI_SIZE
-    ss = 2
-    W, H = w * ss, h * ss
-    cy = H * 0.5
-    rx = PETAL_ROOT_X_HI * ss
-    L = PETAL_LENGTH_HI * ss
-
-    upper = cubic([(rx + x * L, cy + y * L) for x, y in UPPER_REL], samples=90)
-    lower = cubic([(rx + x * L, cy + y * L) for x, y in LOWER_REL], samples=90)
-    all_pts = np.vstack([upper, lower[1:]])
-
-    img = Image.new('L', (W, H), 0)
-    ImageDraw.Draw(img).polygon([(float(x), float(y)) for x, y in all_pts], fill=255)
-    mask = np.asarray(img.resize((w, h), Image.Resampling.LANCZOS), dtype=np.float32) / 255.0
+    mask, rx, cy_p, length = build_petal_mask_only()
     dist_in, dist_out = _distance_transforms(mask)
-    return mask, dist_in, dist_out, PETAL_ROOT_X_HI, h * 0.5, PETAL_LENGTH_HI
+    return mask, dist_in, dist_out, rx, cy_p, length
 
 
-def petal_variant(mask, dist_in, dist_out, rx, cy_p, L, variant):
+def _petal_shared_fields(mask, dist_in, dist_out, rx, cy_p, length):
     h, w = mask.shape
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    u = np.clip((xx - rx) / max(L, 1.0), 0.0, 1.0)
-    spine_y = cy_p + L * (0.175 * (u ** 2.4))
-    v = (yy - spine_y) / max(L * 0.30, 1.0)
+    u = np.clip((xx - rx) / max(length, 1.0), 0.0, 1.0)
+    spine_y = cy_p + length * (PETAL_SPINE_HOOK * (u ** PETAL_SPINE_POWER))
+    v = (yy - spine_y) / max(length * PETAL_WIDTH_SCALE, 1.0)
 
     outer_rim = np.exp(-((dist_in - 3.5) / 2.8) ** 2) * mask * smoothstep(0.18, 0.30, u)
     inner_contour = (
@@ -144,22 +191,35 @@ def petal_variant(mask, dist_in, dist_out, rx, cy_p, L, variant):
     sheen = np.exp(-((v + 0.24) / 0.25) ** 2) * smoothstep(0.14, 0.38, u) * smoothstep(0.95, 0.62, u)
     root_glow = np.exp(-((u / 0.30) ** 2))
     tip_hot = smoothstep(0.68, 0.98, u)
-    fine_ink = 0.012 * np.sin(v * 34.0 + u * 9.0 + variant * 1.1) * smoothstep(0.20, 0.45, u)
+    fine_mask = smoothstep(0.20, 0.45, u)
 
-    body = np.zeros((h, w, 4), dtype=np.float32)
-    body[..., 0] = (
+    base_body = np.zeros((h, w, 4), dtype=np.float32)
+    base_body[..., 0] = (
         0.26
         + 0.34 * root_glow
         + 0.16 * sheen
         - 0.13 * vein
-        + fine_ink
         + 0.42 * outer_rim
         + 0.30 * inner_contour
         + 0.22 * tip_hot * outer_rim
     )
-    body[..., 1] = 0.02 + 0.05 * root_glow + 0.02 * sheen + 0.15 * outer_rim + 0.10 * inner_contour + 0.14 * tip_hot * outer_rim
-    body[..., 2] = 0.03 + 0.04 * root_glow + 0.03 * sheen + 0.18 * outer_rim + 0.12 * inner_contour + 0.16 * tip_hot * outer_rim
-    body[..., 3] = mask
+    base_body[..., 1] = (
+        0.02
+        + 0.05 * root_glow
+        + 0.02 * sheen
+        + 0.15 * outer_rim
+        + 0.10 * inner_contour
+        + 0.14 * tip_hot * outer_rim
+    )
+    base_body[..., 2] = (
+        0.03
+        + 0.04 * root_glow
+        + 0.03 * sheen
+        + 0.18 * outer_rim
+        + 0.12 * inner_contour
+        + 0.16 * tip_hot * outer_rim
+    )
+    base_body[..., 3] = mask
 
     edge_halo = (
         np.exp(-(dist_out / 9.0) ** 2) * (1.0 - mask) * smoothstep(0.22, 0.34, u)
@@ -171,13 +231,11 @@ def petal_variant(mask, dist_in, dist_out, rx, cy_p, L, variant):
     glow[..., 1] = 0.14 + 0.34 * outer_rim + 0.24 * tip_hot
     glow[..., 2] = 0.20 + 0.32 * outer_rim + 0.22 * tip_hot
     glow[..., 3] = np.clip(edge_halo * 0.65, 0.0, 1.0)
-
-    body_img = _zero_transparent(rgba_unit(body).resize(PETAL_OUT_SIZE, Image.Resampling.LANCZOS))
     glow_img = _zero_transparent(
         rgba_unit(glow).resize(PETAL_OUT_SIZE, Image.Resampling.LANCZOS),
         clear_border=True,
     )
-    return body_img, glow_img
+    return base_body, u, v, fine_mask, glow_img
 
 
 def _zero_transparent(img, clear_border=False):
@@ -185,6 +243,7 @@ def _zero_transparent(img, clear_border=False):
     if clear_border:
         arr[0, :, :] = 0
         arr[-1, :, :] = 0
+        arr[:, 0, :] = 0
         arr[:, -1, :] = 0
     arr[arr[..., 3] == 0] = 0
     return Image.fromarray(arr, 'RGBA')
@@ -192,8 +251,10 @@ def _zero_transparent(img, clear_border=False):
 
 def build_core(size=CORE_SIZE):
     y, x = np.mgrid[0:size, 0:size].astype(np.float32)
-    dx = (x - size * 0.5) / (size * 0.5)
-    dy = (y - size * 0.5) / (size * 0.5)
+    half = (size - 1) * 0.5
+    dx = (x - half) / half
+    dy = (y - half) / half
+    edge_fade = 1.0 - smoothstep(0.86, 0.98, np.maximum(np.abs(dx), np.abs(dy)))
 
     d_val = (np.abs(dx) / DIAMOND_RX) ** DIAMOND_P + (np.abs(dy) / DIAMOND_RY) ** DIAMOND_P
     inner_void = 1.0 - smoothstep(0.76, 0.94, d_val)
@@ -210,29 +271,35 @@ def build_core(size=CORE_SIZE):
     body[..., 0] = r_col * (1.0 - inner_void) + 0.01 * inner_void
     body[..., 1] = g_col * (1.0 - inner_void) + 0.003 * inner_void
     body[..., 2] = b_col * (1.0 - inner_void) + 0.006 * inner_void
-    body[..., 3] = np.clip(np.maximum(diamond_mask, rim_crimson * 0.95), 0.0, 1.0)
+    body[..., 3] = np.clip(np.maximum(diamond_mask, rim_crimson * 0.95), 0.0, 1.0) * edge_fade
 
     glow = np.zeros((size, size, 4), dtype=np.float32)
     glow[..., 0] = 1.0
     glow[..., 1] = 0.16 + 0.52 * rim_hot
     glow[..., 2] = 0.22 + 0.58 * rim_hot
-    glow[..., 3] = np.clip(rim_hot * 0.90 + rim_crimson * 0.65 + outer_spill * 0.55, 0.0, 1.0)
+    glow[..., 3] = (
+        np.clip(rim_hot * 0.90 + rim_crimson * 0.65 + outer_spill * 0.55, 0.0, 1.0) * edge_fade
+    )
 
-    # White-rose pop-in burst flash matching approved render_pop_v7.py overlay.
     rim_flash = np.exp(-((d_val - 0.98) / 0.14) ** 2)
     core_star = np.exp(-((dx / 0.14) ** 2 + (dy / 0.20) ** 2))
     flash = np.zeros((size, size, 4), dtype=np.float32)
     flash[..., 0] = 1.0
     flash[..., 1] = 0.75 + 0.25 * core_star
     flash[..., 2] = 0.82 + 0.18 * core_star
-    flash[..., 3] = np.clip(rim_flash * 0.95 + core_star * 0.85, 0.0, 1.0)
+    flash[..., 3] = np.clip(rim_flash * 0.95 + core_star * 0.85, 0.0, 1.0) * edge_fade
 
-    return rgba_unit(body), rgba_unit(glow), rgba_unit(flash)
+    return (
+        _zero_transparent(rgba_unit(body), clear_border=True),
+        _zero_transparent(rgba_unit(glow), clear_border=True),
+        _zero_transparent(rgba_unit(flash), clear_border=True),
+    )
 
 
 def build_void_halo(size=HALO_SIZE):
     y, x = np.mgrid[:size, :size].astype(np.float32)
-    radius = np.hypot(x - size * 0.5, y - size * 0.5) / (size * 0.5)
+    half = (size - 1) * 0.5
+    radius = np.hypot(x - half, y - half) / half
     halo = np.zeros((size, size, 4), dtype=np.float32)
     halo[..., 3] = (1.0 - smoothstep(0.35, 1.0, radius)) * 0.80
     return rgba_unit(halo)
@@ -242,11 +309,19 @@ def render():
     pw, ph = PETAL_OUT_SIZE
     atlas = Image.new('RGBA', (pw, ph * PETAL_ROWS))
     glow_atlas = Image.new('RGBA', (pw, ph * PETAL_ROWS))
-    mask, dist_in, dist_out, rx, cy_p, L = build_petal_mask()
+    mask, dist_in, dist_out, rx, cy_p, length = build_petal_mask()
+    base_body, u, v, fine_mask, glow_img = _petal_shared_fields(
+        mask, dist_in, dist_out, rx, cy_p, length
+    )
+    phase = v * 34.0 + u * 9.0
     for i in range(PETAL_ROWS):
-        body, glow = petal_variant(mask, dist_in, dist_out, rx, cy_p, L, i)
-        atlas.paste(body, (0, i * ph))
-        glow_atlas.paste(glow, (0, i * ph))
+        body = base_body.copy()
+        body[..., 0] += 0.012 * np.sin(phase + i * 1.1) * fine_mask
+        body_img = _zero_transparent(
+            rgba_unit(body).resize(PETAL_OUT_SIZE, Image.Resampling.LANCZOS)
+        )
+        atlas.paste(body_img, (0, i * ph))
+        glow_atlas.paste(glow_img, (0, i * ph))
     core_body, core_glow, core_flash = build_core()
     return {
         'RainbladePetal.png': atlas,

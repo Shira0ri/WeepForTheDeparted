@@ -51,6 +51,9 @@ internal static class CrimsonKnotVisualTuning
     internal const int PrimaryGlowRed = 245;
     internal const int PrimaryGlowGreen = 36;
     internal const int PrimaryGlowBlue = 62;
+    internal static readonly Color GainSparkVioletColor = new(185, 45, 255);
+    internal static readonly Color GainSparkCrimsonColor = new(255, 30, 60);
+    internal static readonly Color GainPetalColor = new(245, 30, 55, 220);
     internal const float StackOffsetX = 25f;
     internal const float StackOffsetY = 22f;
     internal const float StackGlowBaseAlpha = 0.35f;

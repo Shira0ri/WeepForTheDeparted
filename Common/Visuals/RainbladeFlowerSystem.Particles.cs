@@ -9,10 +9,7 @@ public sealed partial class RainbladeFlowerSystem
 {
     private static void ShedPetal(Flower flower)
     {
-        float tick = NormalizedTick(flower.Age, flower.TotalDuration);
-        float release =
-            (tick - RainbladeFlowerTuning.PetalFadeStartTick)
-            / (RainbladeFlowerTuning.TotalTicks - RainbladeFlowerTuning.PetalFadeStartTick);
+        float release = flower.State.TendrilPhase;
         if (
             release <= 0f
             || release >= 1f

@@ -1,4 +1,5 @@
 """Asset contracts for the deterministic Crimson Knot Rainblade flower art."""
+import re
 import unittest
 import numpy as np
 from PIL import Image
@@ -28,28 +29,38 @@ class RainbladePetalTests(unittest.TestCase):
                     np.asarray(Image.open(petal.TEXTURES / name)),
                 )
 
+    def test_exact_edt_matches_brute_force(self):
+        fg = np.array(
+            [
+                [0, 0, 1, 1, 1],
+                [0, 1, 1, 1, 1],
+                [1, 1, 1, 1, 0],
+                [1, 1, 1, 0, 0],
+            ],
+            dtype=bool,
+        )
+        got = petal.exact_edt_2d(fg)
+        bg_y, bg_x = np.nonzero(~fg)
+        expected = np.zeros_like(got)
+        for y in range(fg.shape[0]):
+            for x in range(fg.shape[1]):
+                if fg[y, x]:
+                    expected[y, x] = np.sqrt(np.min((bg_y - y) ** 2 + (bg_x - x) ** 2))
+        np.testing.assert_allclose(got, expected, atol=1e-5)
+
     def test_petal_sector_and_rim_accents(self):
-        # Exact cubic Bezier polygon stays strictly inside +-36 deg sector beyond r=0.28L.
-        all_pts = np.vstack([
-            petal.cubic(
-                [(petal.PETAL_ROOT_X_HI + x * petal.PETAL_LENGTH_HI, petal.PETAL_HI_SIZE[1] * 0.5 + y * petal.PETAL_LENGTH_HI) for x, y in petal.UPPER_REL],
-                samples=90,
-            ),
-            petal.cubic(
-                [(petal.PETAL_ROOT_X_HI + x * petal.PETAL_LENGTH_HI, petal.PETAL_HI_SIZE[1] * 0.5 + y * petal.PETAL_LENGTH_HI) for x, y in petal.LOWER_REL],
-                samples=90,
-            )[1:],
-        ])
+        # Exact cubic Bezier polygon stays inside +-36.2 deg sector beyond r=0.28L.
+        all_pts = petal.petal_outline_points()
         pdx = (all_pts[:, 0] - petal.PETAL_ROOT_X_HI) / petal.PETAL_LENGTH_HI
         pdy = (all_pts[:, 1] - petal.PETAL_HI_SIZE[1] * 0.5) / petal.PETAL_LENGTH_HI
         pr = np.hypot(pdx, pdy)
         pang = np.degrees(np.abs(np.arctan2(pdy, np.maximum(pdx, 1e-6))))
         self.assertLessEqual(float(pang[pr > 0.28].max()), 36.2)
 
-        mask, _, _, rx, cy_p, L = petal.build_petal_mask()
+        mask, rx, cy_p, length = petal.build_petal_mask_only()
         ys, xs = np.nonzero(mask > 0.5)
-        dx = (xs - rx) / L
-        dy = (ys - cy_p) / L
+        dx = (xs - rx) / length
+        dy = (ys - cy_p) / length
         r = np.hypot(dx, dy)
         ang = np.degrees(np.abs(np.arctan2(dy, np.maximum(dx, 1e-6))))
         self.assertLessEqual(float(ang[r > 0.28].max()), 36.2)
@@ -65,9 +76,7 @@ class RainbladePetalTests(unittest.TestCase):
             glow = glows[row * ph : (row + 1) * ph]
             self.assertGreater(np.count_nonzero(body[:, :, 3] > 60), 12000)
             self.assertGreater(np.count_nonzero((body[:, :, 3] == 0) & (glow[:, :, 3] > 2)), 200)
-            self.assertEqual(glow[0, :, 3].max(), 0)
-            self.assertEqual(glow[-1, :, 3].max(), 0)
-            self.assertEqual(glow[:, -1, 3].max(), 0)
+            self._assert_zero_border(glow)
             self.assertTrue(np.all(glow[glow[:, :, 3] == 0] == 0))
             self.assertGreater(body[:, :, 1].max(), 35)
         np.testing.assert_array_equal(bodies[:ph, :, 3], bodies[ph : ph * 2, :, 3])
@@ -78,10 +87,11 @@ class RainbladePetalTests(unittest.TestCase):
         core = np.asarray(self.images['RainbladeCore.png'])
         core_glow = np.asarray(self.images['RainbladeCoreGlow.png'])
         core_flash = np.asarray(self.images['RainbladeCoreFlash.png'])
+        for arr in (core, core_glow, core_flash):
+            self._assert_zero_border(arr)
         mid = petal.CORE_SIZE // 2
         self.assertEqual(core[mid, mid, 3], 255)
         self.assertLess(int(core[mid, mid, :3].max()), 8)
-        self.assertEqual(core[0, 0, 3], 0)
         # Vertically taller 4-point diamond: top vertex reaches further than right vertex.
         top_ys = np.nonzero(core[:, mid, 3] > 128)[0]
         right_xs = np.nonzero(core[mid, :, 3] > 128)[0]
@@ -96,6 +106,45 @@ class RainbladePetalTests(unittest.TestCase):
             self.assertIn(name.removesuffix('.png'), draw)
         self.assertIn('BlendState.AlphaBlend', draw)
         self.assertIn('BlendState.Additive', draw)
+        self.assertIn('WeepBlendStates.PremultipliedAdditive', draw)
+
+    def test_generator_tuning_and_shader_parity(self):
+        pw, ph = petal.PETAL_OUT_SIZE
+        scale = pw / petal.PETAL_HI_SIZE[0]
+        root_x = petal.PETAL_ROOT_X_HI * scale
+        length = petal.PETAL_LENGTH_HI * scale
+        root_y = ph * 0.5
+
+        tuning = (petal.ROOT / 'Common/RainbladeFlowerTuning.cs').read_text()
+        for name, expected in (
+            ('CoreTextureSize', petal.CORE_SIZE),
+            ('CoreDiamondHalfWidthRatio', petal.DIAMOND_RX),
+            ('PetalVariantHeight', ph),
+            ('PetalTextureLength', length),
+            ('PetalTextureRootX', root_x),
+            ('PetalTextureRootY', root_y),
+        ):
+            match = re.search(rf'const\s+\w+\s+{name}\s*=\s*([0-9.]+)f?;', tuning)
+            self.assertIsNotNone(match, f'Missing {name} in RainbladeFlowerTuning.cs')
+            self.assertAlmostEqual(float(match.group(1)), float(expected), places=4)
+
+        fx = (petal.ROOT / 'Content/Shaders/RainbladePetal.fx').read_text()
+        self.assertIn(f'static const float kRootU = {root_x:.1f} / {pw:.1f};', fx)
+        self.assertIn(f'static const float kSpanU = {length:.1f} / {pw:.1f};', fx)
+        self.assertIn(f'static const float kAspectLOverH = {length:.1f} / {ph:.1f};', fx)
+        self.assertIn(
+            f'static const float kInvHalfWidthNorm = {ph:.1f} / ({length:.1f} * {petal.PETAL_WIDTH_SCALE:.2f});',
+            fx,
+        )
+        self.assertIn(f'frac(uv.y * {petal.PETAL_ROWS:.1f})', fx)
+        self.assertIn(f'{petal.PETAL_SPINE_HOOK:.3f}', fx)
+        self.assertIn(f'{petal.PETAL_SPINE_POWER:.1f}', fx)
+
+    def _assert_zero_border(self, arr):
+        self.assertEqual(arr[0, :, 3].max(), 0)
+        self.assertEqual(arr[-1, :, 3].max(), 0)
+        self.assertEqual(arr[:, 0, 3].max(), 0)
+        self.assertEqual(arr[:, -1, 3].max(), 0)
 
 
 if __name__ == '__main__':

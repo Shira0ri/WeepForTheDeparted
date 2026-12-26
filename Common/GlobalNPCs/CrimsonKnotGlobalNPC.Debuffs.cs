@@ -95,7 +95,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         data.MirageWeftDebuffReadyAt = decision.MirageReadyAt;
         data.LastRewardedThunderBarrage = decision.LastThunderBarrage;
         anchorData.SetContributor(data);
-        anchorData.AddCrimsonKnotOnAnchor(anchor, decision.KnotDelta, inflictor.whoAmI);
+        anchorData.AddCrimsonKnot(anchor, decision.KnotDelta, inflictor.whoAmI);
         anchor.netUpdate = decision.Sync || anchor.netUpdate;
         return true;
     }

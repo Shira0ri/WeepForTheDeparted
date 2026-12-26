@@ -138,10 +138,17 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     ? Vector2.Zero
                     : new Vector2(primaryTarget.width, primaryTarget.height),
                 angle,
-                IsFastUltimateEnabled ? ScaleUltTicks(5, minTicks: 1) / 5f : 1f,
-                IsFastUltimateEnabled ? ScaleUltTicks(36, minTicks: 2) / 36f : 1f
+                RainbladeFlowerDurationScale()
             );
         }
+    }
+
+    private float RainbladeFlowerDurationScale()
+    {
+        if (!IsFastUltimateEnabled)
+            return 1f;
+        int totalTicks = (int)MathF.Round(RainbladeFlowerTuning.TotalTicks);
+        return ScaleUltTicks(totalTicks, minTicks: 2) / (float)totalTicks;
     }
 
     private Vector2 GetRainbladeCutCenter(NPC? primaryTarget, NaughtPlayer naughtPlayer)

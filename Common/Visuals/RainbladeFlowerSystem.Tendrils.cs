@@ -8,6 +8,97 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 public sealed partial class RainbladeFlowerSystem
 {
+    private static void ConfigureTendrilForks(AuraRandom random, AuraStrand[] strands)
+    {
+        foreach (AuraStrand strand in strands)
+        {
+            strand.ForkSegment = RandomInt(
+                random,
+                RainbladeFlowerTuning.TendrilForkMinSegment,
+                RainbladeFlowerTuning.TendrilForkMaxSegment
+            );
+            strand.ForkAngleOffset =
+                RandomSign(random)
+                * Range(
+                    random,
+                    RainbladeFlowerTuning.TendrilForkMinAngle,
+                    RainbladeFlowerTuning.TendrilForkMaxAngle
+                );
+            strand.ForkLength = Range(
+                random,
+                RainbladeFlowerTuning.ForkMinLength,
+                RainbladeFlowerTuning.ForkMaxLength
+            );
+            strand.ForkKinks = CreateTendrilKinks(
+                random,
+                RainbladeFlowerTuning.TendrilForkSegments
+            );
+        }
+    }
+
+    private static float[] CreateTendrilKinks(AuraRandom random, int segments)
+    {
+        float[] kinks = new float[segments + 1];
+        for (int i = 1; i < segments; i++)
+            kinks[i] =
+                kinks[i - 1] * RainbladeFlowerTuning.TendrilKinkMemory
+                + Range(
+                    random,
+                    RainbladeFlowerTuning.TendrilMinKink,
+                    RainbladeFlowerTuning.TendrilMaxKink
+                ) * RandomSign(random);
+        return kinks;
+    }
+
+    private static AuraStrand CreateTendril(AuraRandom random, float angle) =>
+        new()
+        {
+            Angle = angle,
+            Reach = Range(
+                random,
+                RainbladeFlowerTuning.TendrilMinReach,
+                RainbladeFlowerTuning.TendrilMaxReach
+            ),
+            Width = Range(
+                random,
+                RainbladeFlowerTuning.TendrilMinWidth,
+                RainbladeFlowerTuning.TendrilMaxWidth
+            ),
+            Kinks = CreateTendrilKinks(random, RainbladeFlowerTuning.TendrilSegments),
+            Steps = CreateTendrilSteps(random),
+            Erosion = CreateTendrilErosion(random),
+            Curve = Range(
+                random,
+                -RainbladeFlowerTuning.TendrilCurveDrift,
+                RainbladeFlowerTuning.TendrilCurveDrift
+            ),
+        };
+
+    private static float[] CreateTendrilErosion(AuraRandom random)
+    {
+        float[] erosion = new float[RainbladeFlowerTuning.TendrilSegments];
+        for (int i = 0; i < erosion.Length; i++)
+            erosion[i] = random.Next();
+        return erosion;
+    }
+
+    private static float[] CreateTendrilSteps(AuraRandom random)
+    {
+        float[] steps = new float[RainbladeFlowerTuning.TendrilSegments + 1];
+        for (int i = 1; i < steps.Length; i++)
+            steps[i] =
+                steps[i - 1]
+                + Range(
+                    random,
+                    RainbladeFlowerTuning.TendrilMinStep,
+                    RainbladeFlowerTuning.TendrilMaxStep
+                );
+        float total = steps[^1];
+        for (int i = 1; i < steps.Length; i++)
+            steps[i] /= total;
+        return steps;
+    }
+
     private static Vector2 TendrilPoint(
         Vector2 center,
         float radius,

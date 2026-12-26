@@ -18,7 +18,10 @@ public sealed partial class RainbladeFlowerSystem
         float PopFlash,
         float HaloAlpha,
         float LightningPhase,
-        float TendrilPhase
+        float TendrilPhase,
+        float LockPhase,
+        float Plasma,
+        float ScrollTime
     );
 
     internal static float NormalizedTick(float age, float totalDuration)
@@ -56,60 +59,45 @@ public sealed partial class RainbladeFlowerSystem
             petalScale = 1f + RainbladeFlowerTuning.PetalDriftScale * dt;
         }
 
-        float fadeIn = MathHelper.Clamp(tick / RainbladeFlowerTuning.PetalFadeInTicks, 0f, 1f);
-        float fadeOutSpan = total - RainbladeFlowerTuning.PetalAlphaFadeStartTick;
-        float fadeOut =
-            1f
-            - MathHelper.Clamp(
-                (tick - RainbladeFlowerTuning.PetalAlphaFadeStartTick) / fadeOutSpan,
-                0f,
-                1f
-            );
+        float fadeIn = Ramp(tick, 0f, RainbladeFlowerTuning.PetalFadeInTicks);
+        float fadeOut = 1f - Ramp(tick, RainbladeFlowerTuning.PetalAlphaFadeStartTick, total);
         float petalAlpha = fadeIn * fadeOut;
 
         float erodeFront;
         if (tick <= petalFadeStart)
-            erodeFront = RainbladeFlowerTuning.ErodeIdleFront;
+            erodeFront = RainbladeFlowerTuning.ErodeOpenStart;
         else if (tick <= halfGone)
             erodeFront = MathHelper.Lerp(
                 RainbladeFlowerTuning.ErodeOpenStart,
                 RainbladeFlowerTuning.ErodeHalfGoneFront,
-                (tick - petalFadeStart) / (halfGone - petalFadeStart)
+                Ramp(tick, petalFadeStart, halfGone)
             );
         else
             erodeFront = MathHelper.Lerp(
                 RainbladeFlowerTuning.ErodeHalfGoneFront,
                 RainbladeFlowerTuning.ErodeEndFront,
-                (tick - halfGone) / (total - halfGone)
+                Ramp(tick, halfGone, total)
             );
 
-        float burnFade = MathHelper.Clamp(
-            (tick - petalFadeStart) / RainbladeFlowerTuning.PetalBurnRampTicks,
-            0f,
-            1f
+        float burnFade = Ramp(
+            tick,
+            petalFadeStart,
+            petalFadeStart + RainbladeFlowerTuning.PetalBurnRampTicks
         );
         float curlDeg =
-            RainbladeFlowerTuning.PetalCurlEarlyDegrees
-                * EaseOutCubic(MathHelper.Clamp(tick / petalGrowEnd, 0f, 1f))
-            + RainbladeFlowerTuning.PetalCurlLateDegrees
-                * MathHelper.Clamp((tick - petalGrowEnd) / (total - petalGrowEnd), 0f, 1f);
+            RainbladeFlowerTuning.PetalCurlEarlyDegrees * EaseOutCubic(Ramp(tick, 0f, petalGrowEnd))
+            + RainbladeFlowerTuning.PetalCurlLateDegrees * Ramp(tick, petalGrowEnd, total);
 
         (float dSx, float dSy, float dAlpha, float popFlash) = EvaluateDiamond(tick);
 
-        float haloIn = MathHelper.Clamp(tick / RainbladeFlowerTuning.HaloFadeInTicks, 0f, 1f);
-        float haloOut =
-            1f - MathHelper.Clamp((tick - petalFadeStart) / (diamondEnd - petalFadeStart), 0f, 1f);
+        float haloIn = Ramp(tick, 0f, RainbladeFlowerTuning.HaloFadeInTicks);
+        float haloOut = 1f - Ramp(tick, petalFadeStart, diamondEnd);
         float haloAlpha = haloIn * haloOut * RainbladeFlowerTuning.HaloPeakAlpha;
-        float lightningProgress = MathHelper.Clamp(
-            tick / RainbladeFlowerTuning.LightningEndTick,
-            0f,
-            1f
-        );
-        float tendrilProgress = MathHelper.Clamp(
-            (tick - petalFadeStart) / (total - petalFadeStart),
-            0f,
-            1f
-        );
+        float lightningProgress = Ramp(tick, 0f, RainbladeFlowerTuning.LightningEndTick);
+        float tendrilProgress = Ramp(tick, petalFadeStart, total);
+        float lockPhase = Ramp(tick, 0f, petalGrowEnd);
+        float plasma = 1f - Ramp(tick, 0f, RainbladeFlowerTuning.DiamondPopPeakTick);
+        float scrollTime = tick / RainbladeFlowerTuning.TicksPerSecond;
 
         return new FlowerState(
             true,
@@ -124,7 +112,10 @@ public sealed partial class RainbladeFlowerSystem
             popFlash,
             haloAlpha,
             lightningProgress,
-            tendrilProgress
+            tendrilProgress,
+            lockPhase,
+            plasma,
+            scrollTime
         );
     }
 
@@ -146,15 +137,13 @@ public sealed partial class RainbladeFlowerSystem
             float scale =
                 RainbladeFlowerTuning.DiamondStartScale
                 + (peakScale - RainbladeFlowerTuning.DiamondStartScale) * grow;
-            float alpha = MathHelper.Clamp(
-                tick / RainbladeFlowerTuning.DiamondAlphaFadeInTicks,
-                0f,
-                1f
-            );
+            float alpha = Ramp(tick, 0f, RainbladeFlowerTuning.DiamondAlphaFadeInTicks);
             float flash =
-                RainbladeFlowerTuning.DiamondFlashPeakStart
-                + (1f - RainbladeFlowerTuning.DiamondFlashPeakStart)
-                    * (1f - bt * RainbladeFlowerTuning.DiamondFlashPeakDrop);
+                (
+                    RainbladeFlowerTuning.DiamondFlashPeakStart
+                    + (1f - RainbladeFlowerTuning.DiamondFlashPeakStart)
+                        * (1f - bt * RainbladeFlowerTuning.DiamondFlashPeakDrop)
+                ) * alpha;
             return (scale, scale, alpha, flash);
         }
 
@@ -193,7 +182,7 @@ public sealed partial class RainbladeFlowerSystem
 
         if (tick < diamondEnd)
         {
-            float st = MathHelper.Clamp((tick - needleAt) / (diamondEnd - needleAt), 0f, 1f);
+            float st = Ramp(tick, needleAt, diamondEnd);
             float snap = st * st;
             float peakNeedleY = 1f + RainbladeFlowerTuning.DiamondPinchStretchY;
             float scaleX = MathF.Max(

@@ -51,19 +51,26 @@ internal static class KnotVisualPolicy
         Vector2 drawPos,
         int screenWidth,
         int screenHeight
-    ) =>
-        new(
-            MathHelper.Clamp(
-                drawPos.X,
-                CrimsonKnotVisualTuning.BossScreenMarginX,
-                screenWidth - CrimsonKnotVisualTuning.BossScreenMarginX
-            ),
-            MathHelper.Clamp(
-                drawPos.Y,
-                CrimsonKnotVisualTuning.BossScreenMarginY,
-                screenHeight - CrimsonKnotVisualTuning.BossScreenMarginY
-            )
-        );
+    )
+    {
+        float x =
+            screenWidth <= CrimsonKnotVisualTuning.BossScreenMarginX * 2f
+                ? screenWidth * 0.5f
+                : MathHelper.Clamp(
+                    drawPos.X,
+                    CrimsonKnotVisualTuning.BossScreenMarginX,
+                    screenWidth - CrimsonKnotVisualTuning.BossScreenMarginX
+                );
+        float y =
+            screenHeight <= CrimsonKnotVisualTuning.BossScreenMarginY * 2f
+                ? screenHeight * 0.5f
+                : MathHelper.Clamp(
+                    drawPos.Y,
+                    CrimsonKnotVisualTuning.BossScreenMarginY,
+                    screenHeight - CrimsonKnotVisualTuning.BossScreenMarginY
+                );
+        return new Vector2(x, y);
+    }
 
     internal static float ComputeVisualRadius(bool isBoss) =>
         CrimsonKnotVisualTuning.DisplaySize
@@ -75,12 +82,14 @@ internal static class KnotVisualPolicy
         float visualRadius,
         float minScale,
         float maxScale,
-        float sample01
+        float sample01,
+        out Vector2 radial
     )
     {
+        radial = new Vector2(MathF.Cos(angleRadians), MathF.Sin(angleRadians));
         float radius =
             visualRadius * MathHelper.Lerp(minScale, maxScale, MathHelper.Clamp(sample01, 0f, 1f));
-        return new Vector2(MathF.Cos(angleRadians), MathF.Sin(angleRadians)) * radius;
+        return radial * radius;
     }
 
     internal static Color GlowColor(KnotVisualMode mode) =>

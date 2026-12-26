@@ -53,17 +53,14 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             && Main.rand.NextBool(CrimsonKnotVisualTuning.AmbientDustChanceDenominator)
         )
         {
-            Vector2 flowerCenter = ComputeKnotWorldPosition(npc, out bool isBoss);
+            Vector2 flowerCenter = ComputeAnchorWorldPosition(npc, out bool isBoss);
             float flowerRadius = KnotVisualPolicy.ComputeVisualRadius(isBoss);
-            float angle = Main.rand.NextFloat(MathHelper.TwoPi);
-            Vector2 offset = KnotVisualPolicy.ComputeHaloOffset(
-                angle,
+            Vector2 offset = SampleHaloParticle(
                 flowerRadius,
                 CrimsonKnotVisualTuning.AmbientDustMinRadiusScale,
                 CrimsonKnotVisualTuning.AmbientDustMaxRadiusScale,
-                Main.rand.NextFloat()
+                out Vector2 radial
             );
-            Vector2 radial = angle.ToRotationVector2();
             Vector2 vel =
                 radial
                     * Main.rand.NextFloat(
@@ -264,7 +261,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             IReadOnlyList<NPC> targets = FindTopHpEnemies(npc.Center, 2, 1800f, npc.whoAmI);
             foreach (var target in targets)
             {
-                AddKnot(target, CrimsonKnotStacks, visualPos: null, naughtPlayer);
+                AddKnot(target, CrimsonKnotStacks, naughtPlayer);
                 SendTransfer(naughtPlayer, npc, target);
             }
 
@@ -294,7 +291,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         );
         if (singleTarget != null && singleTarget.whoAmI != npc.whoAmI)
         {
-            AddKnot(singleTarget, CrimsonKnotStacks, visualPos: null, naughtPlayer);
+            AddKnot(singleTarget, CrimsonKnotStacks, naughtPlayer);
             SendTransfer(naughtPlayer, npc, singleTarget);
             return singleTarget.whoAmI;
         }
@@ -324,7 +321,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             NPC survivor = Main.npc[survivorId];
             if (survivor.active)
             {
-                AddKnot(survivor, CrimsonKnotStacks, visualPos: null, naughtPlayer);
+                AddKnot(survivor, CrimsonKnotStacks, naughtPlayer);
                 SendTransfer(naughtPlayer, npc, survivor);
             }
         }

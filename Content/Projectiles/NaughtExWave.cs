@@ -318,7 +318,7 @@ public partial class NaughtExWave : WeepProjectile
         {
             naughtPlayer.AddSlashedDream(1);
             if (bestKnotTarget != null && bestKnotTarget.active)
-                CrimsonKnotGlobalNpc.AddKnot(bestKnotTarget, 1, visualPos: null, naughtPlayer);
+                CrimsonKnotGlobalNpc.AddKnot(bestKnotTarget, 1, naughtPlayer);
         }
     }
 
