@@ -195,7 +195,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 ? MathF.Max(0.01f, durationScale)
                 : 1f;
         float lockoutTicks =
-            (RainbladeFlowerTuning.DiamondEndTick + RainbladeFlowerTuning.PostDiamondLockoutTicks)
+            RainbladeFlowerTuning.SlashLockoutEndTick
             * RainbladeFlowerTuning.HoldScale(variant)
             * safeScale;
         return Math.Max(1, (int)MathF.Ceiling(lockoutTicks));

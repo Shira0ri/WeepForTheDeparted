@@ -90,7 +90,7 @@ public static class UltimateChoreographyTests
         int baseTicks = SlashedDreamUltimate.ComputeFlowerScaledTotalTicks(1f, 1f, false);
         float baseScale = SlashedDreamUltimate.ComputeFlowerDurationScale(baseTicks);
         int baseRealLockout = SlashedDreamUltimate.ComputeFlowerLockoutRealTicks(1, baseScale);
-        if (baseTicks != 150 || baseRealLockout != 152)
+        if (baseTicks != 150 || baseRealLockout != 30)
             throw new InvalidOperationException(
                 $"Baseline flower lockout mismatch: total={baseTicks}, lockout={baseRealLockout}."
             );
@@ -156,14 +156,31 @@ public static class UltimateChoreographyTests
                     );
 
                 float unlockAgeSec = realFrames / RainbladeFlowerTuning.TicksPerSecond;
+                float unlockTick = RainbladeFlowerSystem.NormalizedTick(unlockAgeSec, totalSec);
                 var stateAtUnlock = RainbladeFlowerSystem.EvaluateTimelineAtAge(
                     unlockAgeSec,
                     totalSec
                 );
-                if (stateAtUnlock.DiamondAlpha > 0f)
+                if (
+                    unlockTick < RainbladeFlowerTuning.PetalHalfGoneTick - 1e-4f
+                    || (
+                        stateAtUnlock.Active
+                        && stateAtUnlock.ErodeFront
+                            < RainbladeFlowerTuning.ErodeHalfGoneFront - 1e-4f
+                    )
+                )
                     throw new InvalidOperationException(
-                        $"Slash unlocked while Rainblade flower diamond was still visible (scaledTicks={scaledTicks}, hitstop={hitstop})."
+                        $"Slash unlocked before Rainblade flower reached halfway petal point (scaledTicks={scaledTicks}, hitstop={hitstop}, unlockTick={unlockTick})."
                     );
+                if (realFrames > hitstop + 1)
+                {
+                    float prevAgeSec = (realFrames - 1) / RainbladeFlowerTuning.TicksPerSecond;
+                    float prevTick = RainbladeFlowerSystem.NormalizedTick(prevAgeSec, totalSec);
+                    if (prevTick >= RainbladeFlowerTuning.PetalHalfGoneTick + 1e-4f)
+                        throw new InvalidOperationException(
+                            $"Slash stayed locked past halfway petal point (scaledTicks={scaledTicks}, hitstop={hitstop}, prevTick={prevTick})."
+                        );
+                }
             }
         }
     }
