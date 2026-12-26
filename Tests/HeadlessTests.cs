@@ -92,6 +92,15 @@ public static partial class HeadlessTests
             nameof(SlashedDreamUltimate.RunMissingOwnerRetirementTests),
             SlashedDreamUltimate.RunMissingOwnerRetirementTests
         );
+        Run(
+            nameof(NaughtPlayer.RunDashRollbackVelocityTests),
+            NaughtPlayer.RunDashRollbackVelocityTests
+        );
+        Run(
+            nameof(SlashedDreamUltimate.RunPhase2UltimateTests),
+            SlashedDreamUltimate.RunPhase2UltimateTests
+        );
+        Run("Phase2AuditFixTests.Run", Phase2AuditFixTests.Run);
         var owner = new NihilityDismember();
         Run(nameof(owner.OnWorldLoad), () => VerifyReset(owner.OnWorldLoad));
         Run(nameof(owner.ClearWorld), () => VerifyReset(owner.ClearWorld));

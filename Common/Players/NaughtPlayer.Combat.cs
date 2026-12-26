@@ -8,53 +8,6 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer : ModPlayer
 {
-    private (float additive, float ultimate, float peel, bool synergy) GetBladeDomainBonuses()
-    {
-        if (!ModLoader.TryGetMod("NowIAmBecomeBlade", out Mod blade))
-            return default;
-        try
-        {
-            if (
-                blade.Call("GetAllyDomainBonusesV1", Player)
-                    is ValueTuple<float, float, float, bool> value
-                && float.IsFinite(value.Item1)
-                && float.IsFinite(value.Item2)
-                && float.IsFinite(value.Item3)
-                && value.Item1 >= 0f
-                && value.Item2 >= 0f
-                && value.Item3 >= 0f
-            )
-                return value;
-        }
-        catch (Exception ex)
-            when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
-        {
-            // Optional cross-mod call; ignore incompatible Blade mod versions.
-        }
-        return default;
-    }
-
-    private static float? ConsumeBladeIncomingPeel(NPC target)
-    {
-        if (!ModLoader.TryGetMod("NowIAmBecomeBlade", out Mod blade))
-            return null;
-        try
-        {
-            if (
-                blade.Call("ConsumeIncomingPeelV2", target) is float value
-                && float.IsFinite(value)
-                && value >= 0f
-            )
-                return value;
-        }
-        catch (Exception ex)
-            when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
-        {
-            // Optional cross-mod call; ignore incompatible Blade mod versions.
-        }
-        return null;
-    }
-
     /// <summary>
     /// Returns true if the player currently carries Naught in hand, on the cursor, or in their inventory.
     /// Used by passive combat triggers (e.g. Red Oni boss spawn opener) that should fire even while holding a boss summon item.

@@ -183,7 +183,7 @@ public partial class NaughtPlayer
         )
         {
             Player.position = preview.Start;
-            Player.velocity = Vector2.Zero;
+            Player.velocity = preview.PreDashVelocity;
             dashPreview = null;
         }
         UltimateRecastCooldown = timers[(int)SyncTimer.UltimateRecastCooldown];

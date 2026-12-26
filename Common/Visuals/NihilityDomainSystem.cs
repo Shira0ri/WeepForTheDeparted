@@ -27,7 +27,6 @@ public partial class NihilityDomainSystem : ModSystem
     public static float DomainIntensity { get; set; }
     public static float NegativeFlash { get; set; }
     public static float AnomalyPulse { get; set; }
-    public static float TimeStopFactor { get; set; } = 1f;
     public static float MusicSilenceFactor { get; set; }
     public static float TargetMusicSilence { get; set; }
 
@@ -195,7 +194,6 @@ public partial class NihilityDomainSystem : ModSystem
         DomainIntensity = 0f;
         WaterlineWorldY = 0f;
         HasWaterline = false;
-        TimeStopFactor = 1f;
         TargetMusicSilence = 0f;
         ResetReflectionRipple();
 

@@ -15,7 +15,6 @@ namespace WeepForTheDeparted.Common.Systems;
 public sealed partial class AttributedNpcDebuffSystem : ModSystem
 {
     private const ulong NativeHitWindow = 30;
-    private static int balefireBindType;
 
     [ThreadStatic]
     private static DebuffSource activeSource;
@@ -114,17 +113,6 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
         On_NPC.StrikeNPC_HitInfo_bool_bool += ObserveNativeStrike;
     }
 
-    public override void PostSetupContent()
-    {
-        if (
-            ModLoader.TryGetMod("NowIAmBecomeBlade", out Mod blade)
-            && blade.TryFind<ModBuff>("BalefireBindDebuff", out var bind)
-        )
-        {
-            balefireBindType = bind.Type;
-        }
-    }
-
     public override void Unload()
     {
         On_NPC.AddBuff -= ObserveAddBuff;
@@ -136,7 +124,6 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
         On_Wiring.HitWireSingle -= ScopeWiring;
         On_MessageBuffer.GetData -= ObserveNativeReceive;
         On_NPC.StrikeNPC_HitInfo_bool_bool -= ObserveNativeStrike;
-        balefireBindType = 0;
         ClearWorld();
     }
 
@@ -169,8 +156,8 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
         }
     }
 
-    internal static bool IsBalefireBind(int debuffType) =>
-        balefireBindType > 0 && debuffType == balefireBindType;
+    internal static bool IsSharedDebuff(int debuffType) =>
+        LegacyBladeCompatBridge.IsSharedDebuff(debuffType);
 
     internal static int ReadRemaining(NPC target, int debuffType)
     {

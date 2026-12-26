@@ -43,6 +43,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         witherShaderActive = false;
         witherShaderNpcIndex = -1;
         savedWitherBatch = null;
+        savedWitherTechnique = null;
     }
 
     internal static void OnPlayerDisconnect(
@@ -352,22 +353,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         CrimsonKnotStacks -= count;
         PopTimer = MaxPopTimer;
         return count;
-    }
-
-    public override bool PreAI(NPC npc)
-    {
-        ArgumentNullException.ThrowIfNull(npc);
-        if (
-            Main.netMode == NetmodeID.SinglePlayer
-            && NihilityDomainSystem.IsDomainActive
-            && NihilityDomainSystem.TimeStopFactor < 0.9f
-            && Main.GameUpdateCount % 6 != 0
-        )
-        {
-            npc.velocity *= 0.8f;
-            return false;
-        }
-        return base.PreAI(npc);
     }
 
     public void PruneExpiredMarionetteDebuffs(NPC npc)

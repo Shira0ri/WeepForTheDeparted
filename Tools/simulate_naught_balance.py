@@ -189,6 +189,10 @@ def simulate_rotation(
     rail_def_pen: float = 0.50,
     rail_knot_bonus: float = 0.05,
     rail_hit_rate: float = 0.90,
+    is_post_ml: bool = False,
+    soul_override: str | None = None,
+    tide_override: str | None = None,
+    ruin_override: str | None = None,
 ) -> dict:
     """Simulate 180s of single-target Naught combat and return normalized weapon-damage units."""
     ef = node_flags(node)
@@ -201,10 +205,15 @@ def simulate_rotation(
         soul, tide, ruin = "RedOni", "AbyssGrip", "ThunderCore"
     else:
         # Charmed progression:
-        # Soul: RedOni (Pre-Boss) -> NamelessDecoy (A2..E1, E3+) or MirageWeft (E2+)
+        # Soul: RedOni (Pre-Boss) -> NamelessDecoy (A2..E1) -> MirageWeft (E2+)
         # Tide: AbyssGrip (Pre-Boss..A6) -> WitheredRiver (E1+)
         # Ruin: ThunderCore (Pre-Boss..E2) -> KarmaSever (E3..E5) -> SynchronizedExecution (E6)
-        soul = "RedOni" if idx == 0 else "NamelessDecoy"
+        if idx == 0:
+            soul = "RedOni"
+        elif idx < shb.UNLOCK_ORDER.index("E2"):
+            soul = "NamelessDecoy"
+        else:
+            soul = "MirageWeft"
         tide = "AbyssGrip" if idx < shb.UNLOCK_ORDER.index("E1") else "WitheredRiver"
         if idx < shb.UNLOCK_ORDER.index("E3"):
             ruin = "ThunderCore"
@@ -212,6 +221,13 @@ def simulate_rotation(
             ruin = "KarmaSever"
         else:
             ruin = "SynchronizedExecution"
+
+    if soul_override is not None:
+        soul = soul_override
+    if tide_override is not None:
+        tide = tide_override
+    if ruin_override is not None:
+        ruin = ruin_override
 
     # Effective speed scaling (mirrors Common/NaughtAttackSpeed.cs)
     melee_spd = max(0.01, 1.0 + atk_spd_bonus)
@@ -242,6 +258,7 @@ def simulate_rotation(
     eff_dash_cd = max(1, round((prof["DashCooldownTicks"] / dash_speed) * dash_cd_mult))
     eff_dash_recast = max(1, round(prof["DashRecastCooldownTicks"] / dash_speed))
     eff_clone_fuse = max(6, round(prof["CloneExpiryDelayTicks"] / anim_speed))
+    eff_mirage_cd = max(6, round(prof["MirageWeftHitCooldownTicks"] / anim_speed))
     dash_cd = 0
     dash_charges = int(prof["DashMaxCharges"])
     dash_recast_cd = 0
@@ -249,6 +266,10 @@ def simulate_rotation(
     dash_chain_active = False
     clones = 0
     clone_fuse = 0
+    mirage_hit_cd = 0
+    mirage_thread_active = False
+    ex_cd = 0
+    ex_procs = 0
 
     # Active Cross-Rift portals (list of [timer, finale_mult])
     active_rifts = []
@@ -258,6 +279,8 @@ def simulate_rotation(
     domain_cd = 0
     domain_shred_timer = 0
     domain_shred_ticks = 0
+    abyss_grip_applied = False
+    abyss_debuff_stack_sum = 0.0
 
     # Slashed Dream & Crimson Knot state
     dream = int(prof["RedOniOpenerFloor"]) if soul == "RedOni" else 0
@@ -278,7 +301,9 @@ def simulate_rotation(
     dmg_volley = 0.0
     dmg_rift_dot = 0.0
     dmg_ult = 0.0
+    dmg_ex = 0.0
     dmg_charm_procs = 0.0
+    dmg_true_ult_charm = 0.0
     ult_casts = 0
     rift_count = 0
 
@@ -303,10 +328,27 @@ def simulate_rotation(
         dream = min(14 if ef["e5"] else 12, dream + 1)
         knots = min(9, knots + 1)
 
+    def try_trigger_ex_followup():
+        nonlocal ex_cd, ex_procs, dmg_ex, dream, knots
+        if not is_post_ml or ex_cd > 0 or knots <= 0:
+            return
+        # Mirrors NaughtExWave.cs: GetNaughtDamage (no ability_spd_scale), isUltimate: true
+        ex_mult = (
+            prof["ExFollowUpAoeMult"]
+            + int(prof["ExFollowUpBounceCount"]) * prof["ExFollowUpBounceMult"]
+        )
+        dmg_ex += ex_mult * e4_mult(True, False) * thunder_mult()
+        ex_cd = int(prof["ExFollowUpCooldownTicks"])
+        ex_procs += 1
+        dream = min(14 if ef["e5"] else 12, dream + 1)
+        knots = min(9, knots + 1)
+
     def apply_hit_debuffs():
-        nonlocal domain_shred_timer, self_debuff_global_cd, self_debuff_domain_cd, self_debuff_tide_cd, self_debuff_sig_cd
+        nonlocal domain_shred_timer, abyss_grip_applied, self_debuff_global_cd, self_debuff_domain_cd, self_debuff_tide_cd, self_debuff_sig_cd
         global_cd = int(prof["SelfDebuffGlobalCooldownTicks"])
         cd_ticks = int(prof["SelfDebuffCooldownTicks"])
+        if tide == "AbyssGrip":
+            abyss_grip_applied = True
         if in_domain():
             domain_shred_timer = int(prof["DomainShredDurationTicks"])
             if self_debuff_global_cd <= 0 and self_debuff_domain_cd <= 0:
@@ -330,6 +372,7 @@ def simulate_rotation(
                 self_debuff_global_cd = global_cd
                 self_debuff_ext_cds[i] = cd_ticks
                 grant_debuff_proc()
+        try_trigger_ex_followup()
 
     for t in range(SIM_TICKS):
         # Red Oni 75% / 50% / 25% HP milestones spread across 180s fight
@@ -363,11 +406,24 @@ def simulate_rotation(
             self_debuff_tide_cd -= 1
         if self_debuff_sig_cd > 0:
             self_debuff_sig_cd -= 1
+        if mirage_hit_cd > 0:
+            mirage_hit_cd -= 1
+        if ex_cd > 0:
+            ex_cd -= 1
         for i in range(len(self_debuff_ext_cds)):
             if self_debuff_ext_cds[i] > 0:
                 self_debuff_ext_cds[i] -= 1
         if thunder_buff_timer > 0:
             thunder_buff_timer -= 1
+
+        if tide == "AbyssGrip" and abyss_grip_applied:
+            active_unique = 1  # AbyssGripDebuff itself
+            if domain_shred_timer > 0:
+                active_unique += 1  # NihilityDomainDebuff
+            if has_sig:
+                active_unique += 1  # MirageFizzleDebuff
+            active_unique += max(0, ext_debuffs)
+            abyss_debuff_stack_sum += min(int(prof["AbyssGripMaxDebuffs"]), active_unique)
 
         # E2 passive Slashed Dream
         if ef["e2"]:
@@ -383,6 +439,7 @@ def simulate_rotation(
         # Cast Ultimate [V] at 9+ Slashed Dream (SP time-stop: 0 boss-clock ticks elapsed)
         if dream >= 9:
             dream -= 9
+            ex_cd = 0  # ConfigureSpawnedUltimate resets ExFollowUpCooldown = 0
             ult_casts += 1
             rb_base = prof["E3RainbladeBaseMult"] if ef["e3"] else prof["RainbladeBaseMult"]
             rb_knot = prof["E3RainbladeKnotMult"] if ef["e3"] else prof["RainbladeKnotMult"]
@@ -406,6 +463,7 @@ def simulate_rotation(
                 # 9 staggered guaranteed-crit thunderbolts + 10s/12s +9% dmg buff + 1 Dream & 1 Knot
                 bolts = 9 * prof["ThunderCoreBoltMult"] * ability_spd_scale * guaranteed_crit_ratio * e4_mult(True, False)
                 dmg_charm_procs += bolts
+                dmg_true_ult_charm += bolts
                 thunder_buff_timer = int(prof["ThunderCoreBuffTicks"])
                 dream = min(14 if ef["e5"] else 12, dream + 1)
                 knots = min(9, knots + 1)
@@ -415,6 +473,14 @@ def simulate_rotation(
                 mirror_rb = 3.0 * eff_clones * prof["SyncMirrorRainbladeMult"] * ability_spd_scale * e4_mult(True, False)
                 cross_slash = prof["SyncCrossSlashMult"] * ability_spd_scale * guaranteed_crit_ratio * e4_mult(True, False)
                 dmg_charm_procs += mirror_rb + cross_slash
+                dmg_true_ult_charm += mirror_rb + cross_slash
+
+        # MirageWeft active thread damage while clones persist (spawned on dash, localNPCHitCooldown scaled by anim_speed).
+        # MirageWeftThread applies no debuff of its own; DebuffRewardSource.MirageWeft only gates existing debuff rewards.
+        if soul == "MirageWeft" and mirage_thread_active and clones > 0 and mirage_hit_cd <= 0:
+            mirage_hit_cd = eff_mirage_cd
+            dmg_charm_procs += prof["MirageWeftDamageMult"] * ability_spd_scale * thunder_mult()
+            try_trigger_ex_followup()
 
         # Lingering Cross-Rift DoT ticks
         interval = int(prof["OctoboltRiftLingerIntervalTicks"])
@@ -449,6 +515,7 @@ def simulate_rotation(
                 knot_gain = 1 + (1 if soul == "NamelessDecoy" else 0)
                 knots = min(9, knots + knot_gain)
                 clones = 0
+                mirage_thread_active = False
 
         # Trigger 4-dash Octobolt chain when charges ready
         can_start_chain = (not dash_chain_active) and dash_charges == int(prof["DashMaxCharges"]) and dash_cd == 0
@@ -460,6 +527,8 @@ def simulate_rotation(
             dash_cd = eff_dash_cd
             dash_active_ticks = DASH_DURATION
             clones += 1
+            if soul == "MirageWeft":
+                mirage_thread_active = True
             if dash_charges > 0:
                 dash_recast_cd = eff_dash_recast
             else:
@@ -515,44 +584,88 @@ def simulate_rotation(
     pure_lmb_hits_per_sec = (4.0 / (62.0 / 60.0)) * lmb_speed
     pure_lmb_total = pure_lmb_hits_per_sec * 1.10 * lmb_overcap * (SIM_TICKS / 60.0)
 
-    total_kit = dmg_lmb + dmg_dash + dmg_volley + dmg_rift_dot + dmg_ult + dmg_charm_procs
+    dmg_ult_with_ex = dmg_ult + dmg_ex
+    total_kit = dmg_lmb + dmg_dash + dmg_volley + dmg_rift_dot + dmg_ult_with_ex + dmg_charm_procs
     kit_mult = total_kit / pure_lmb_total
     shred_uptime = domain_shred_ticks / SIM_TICKS
-    eff_def_shred = prof["DomainDefenseShredFraction"] * shred_uptime
-    eff_def_shred += rail_def_pen * (dmg_hit4_rail / total_kit)
-    eff_dr_bypass = prof["DomainDrShredFraction"] * shred_uptime
+    domain_def_shred = prof["DomainDefenseShredFraction"] * shred_uptime
+    eff_def_shred = domain_def_shred + rail_def_pen * (dmg_hit4_rail / total_kit)
+    domain_dr_shred = prof["DomainDrShredFraction"] * shred_uptime
+    withered_dr_bypass = 0.0
+    karma_dr_bypass = 0.0
     eff_vuln = 0.0
 
     # Tide charm passive debuff multipliers
     if tide == "AbyssGrip":
-        # Avg ~2 unique debuffs (AbyssGrip + Domain/flask/LC)
-        eff_vuln += prof["AbyssGripPerDebuff"] * 2.0
+        avg_abyss_debuffs = abyss_debuff_stack_sum / SIM_TICKS
+        eff_vuln += prof["AbyssGripPerDebuff"] * avg_abyss_debuffs
     elif tide == "WitheredRiver":
-        eff_dr_bypass += prof["WitheredRiverDrPeel"]
+        withered_dr_bypass += prof["WitheredRiverDrPeel"]
     if ruin == "KarmaSever":
-        # 10% boss DR peel on Ult + 30%/35% Ult def pen; weighted by Ult share (~10%)
-        ult_share = dmg_ult / total_kit
-        eff_def_shred += prof["KarmaSeverUltDefPen"] * ult_share
-        eff_dr_bypass += prof["KarmaSeverBossDrPeel"] * ult_share
+        # True-ult strikes get full def pen + DR bypass; E6 inherited strikes (NaughtHeldSwing, NaughtSlashVisual,
+        # NaughtCycleSlash, OctoboltCrossRift — excluding NaughtDash) get KarmaSeverE6Scale DR bypass only.
+        dmg_true_ult = dmg_ult_with_ex + dmg_true_ult_charm
+        dmg_e6_inherited = dmg_lmb + dmg_volley + dmg_rift_dot
+        eff_def_shred += prof["KarmaSeverUltDefPen"] * (dmg_true_ult / total_kit)
+        karma_weight = dmg_true_ult
+        if ef["e6"]:
+            karma_weight += prof["KarmaSeverE6Scale"] * dmg_e6_inherited
+        karma_dr_bypass += prof["KarmaSeverBossDrPeel"] * (karma_weight / total_kit)
+
+    charm_dr_bypass = withered_dr_bypass + karma_dr_bypass
+    eff_dr_bypass = domain_dr_shred + charm_dr_bypass
 
     return {
         "node": node,
         "loadout": f"{soul or '-'}/{tide or '-'}/{ruin or '-'}",
         "kit_mult": kit_mult,
         "def_shred": eff_def_shred,
+        "domain_def_shred": domain_def_shred,
         "dr_bypass": eff_dr_bypass,
+        "domain_dr_shred": domain_dr_shred,
+        "withered_dr_bypass": withered_dr_bypass,
+        "karma_dr_bypass": karma_dr_bypass,
+        "charm_dr_bypass": charm_dr_bypass,
         "vuln": eff_vuln,
         "shred_uptime": shred_uptime,
         "ult_casts": ult_casts,
+        "ex_procs": ex_procs,
         "shares": {
             "lmb": dmg_lmb / total_kit * 100.0,
             "dash": dmg_dash / total_kit * 100.0,
             "volley": dmg_volley / total_kit * 100.0,
             "rift_dot": dmg_rift_dot / total_kit * 100.0,
-            "ult": dmg_ult / total_kit * 100.0,
+            "ult": dmg_ult_with_ex / total_kit * 100.0,
             "charm": dmg_charm_procs / total_kit * 100.0,
         },
     }
+
+
+def _stage_bonus_crit_pct(wb: dict, track: str, era: str, stage: str, node: str, has_sig: bool) -> float:
+    """Return total bonus crit percentage points from stage table, E1, and Light Cone passive."""
+    if track == "vanilla":
+        tbl_idx = VANILLA_STAGE_TO_TABLE_IDX[stage]
+        bonus_crit = float(wb["vanilla_crit"][tbl_idx])
+    else:
+        tbl_idx = CALAMITY_STAGE_TO_TABLE_IDX[(era, stage)]
+        bonus_crit = float(wb["calamity_crit"][tbl_idx])
+    if shb.UNLOCK_ORDER.index(node) >= shb.UNLOCK_ORDER.index("E1"):
+        bonus_crit += float(wb[track]["E1CritBonus"])
+    if has_sig:
+        if era == "calamity_post_ml" or (era == "vanilla" and stage == "Endgame"):
+            lc_tier = 2
+        elif era == "calamity_hm" or (era == "vanilla" and stage not in ("Gearing up", "Pre-bosses", "Pre-Skeletron", "Pre-Wall of Flesh")):
+            lc_tier = 1
+        else:
+            lc_tier = 0
+        bonus_crit += float(wb["lc_crit"][min(lc_tier, len(wb["lc_crit"]) - 1)])
+    return bonus_crit
+
+
+def _stage_crit_and_tier(wb: dict, track: str, era: str, stage: str, node: str, base_crit_pct: float, has_sig: bool) -> float:
+    """Compute effective crit probability (0..1) including table bonus crit, E1 crit, and Light Cone passive crit."""
+    # base_crit (4%) + Godly prefix (5%) = 9.0%
+    return min(1.0, (base_crit_pct + 9.0 + _stage_bonus_crit_pct(wb, track, era, stage, node, has_sig)) / 100.0)
 
 
 def build_sim_profile(
@@ -588,8 +701,9 @@ def build_sim_profile(
         era, stage = rep_stage[node]
         st = stats[(era, stage, "M")]
         atk_spd = st["atk_spd"]
-        crit_c = min(1.0, (st["crit_pct"] + 9.0) / 100.0)
+        crit_c = _stage_crit_and_tier(wb, track, era, stage, node, st["crit_pct"], has_sig)
         crit_d = 2.0 + st["crit_dmg_pct"]
+        is_post_ml = (era == "calamity_post_ml") or (era == "vanilla" and stage == "Endgame")
         sim = simulate_rotation(
             prof,
             node,
@@ -603,13 +717,18 @@ def build_sim_profile(
             rail_def_pen=wb["rail_def_pen"],
             rail_knot_bonus=wb["rail_knot_bonus"],
             rail_hit_rate=rail_hit_rate,
+            is_post_ml=is_post_ml,
         )
         sim_rows.append(sim)
         kit_nodes[node] = {
             "kit_mult": round(sim["kit_mult"], 3),
             "def_shred": round(sim["def_shred"], 4),
+            "domain_def_shred": round(sim.get("domain_def_shred", 0.0), 4),
             "vuln": round(sim["vuln"], 4),
             "dr_bypass": round(sim["dr_bypass"], 4),
+            "withered_dr_bypass": round(sim.get("withered_dr_bypass", 0.0), 4),
+            "karma_dr_bypass": round(sim.get("karma_dr_bypass", 0.0), 4),
+            "charm_dr_bypass": round(sim.get("charm_dr_bypass", 0.0), 4),
             "true_dmg_share": 0.0,
         }
 
@@ -646,6 +765,58 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
               for track, profile in profiles.items()}
     sim_by_node = {track: {row["node"]: row for row in rows} for track, rows in sim_rows.items()}
     rows = []
+    def _make_e6_sim(track_name: str, era_name: str, stage_name: str, post_ml: bool):
+        key = (era_name, stage_name, "M")
+        if key not in stats:
+            return None
+        s_st = stats[key]
+        s_crit_c = _stage_crit_and_tier(wb, track_name, era_name, stage_name, "E6", s_st["crit_pct"], has_sig)
+        return simulate_rotation(
+            wb[track_name],
+            "E6",
+            s_st["atk_spd"],
+            crit_chance=s_crit_c,
+            crit_dmg_mult=2.0 + s_st["crit_dmg_pct"],
+            scenario=scenario,
+            has_sig=has_sig,
+            ext_debuffs=ext_debuffs,
+            beat3_mult=wb["beat3_mult"],
+            rail_def_pen=wb["rail_def_pen"],
+            rail_knot_bonus=wb["rail_knot_bonus"],
+            rail_hit_rate=rail_hit_rate,
+            is_post_ml=post_ml,
+        )
+
+    def _kit_from_sim(sim_data: dict) -> dict:
+        return {
+            "kit_mult": round(sim_data["kit_mult"], 3),
+            "def_shred": round(sim_data["def_shred"], 4),
+            "domain_def_shred": round(sim_data.get("domain_def_shred", 0.0), 4),
+            "vuln": round(sim_data["vuln"], 4),
+            "dr_bypass": round(sim_data["dr_bypass"], 4),
+            "withered_dr_bypass": round(sim_data.get("withered_dr_bypass", 0.0), 4),
+            "karma_dr_bypass": round(sim_data.get("karma_dr_bypass", 0.0), 4),
+            "charm_dr_bypass": round(sim_data.get("charm_dr_bypass", 0.0), 4),
+            "true_dmg_share": 0.0,
+        }
+
+    def _zero_dr_armor_pen(kit_data: dict, boss_def: float, boss_dr: float) -> float:
+        if boss_dr > 0.0 or boss_def <= 0.0:
+            return 0.0
+        # WeepCompatibility.ApplyProportionalDrBypass uses post-shred defense (not ScalingArmorPenetration)
+        # and floors WitheredRiver and KarmaSever separately under the shared 25% DR bypass cap.
+        post_shred_def = boss_def * (1.0 - min(shb.CHRYSOS_CAPS["def_shred"], kit_data.get("domain_def_shred", 0.0)))
+        cap = shb.CHRYSOS_CAPS["dr_bypass"]
+        if "withered_dr_bypass" in kit_data or "karma_dr_bypass" in kit_data:
+            d1 = min(cap, max(0.0, kit_data.get("withered_dr_bypass", 0.0)))
+            d2 = min(max(0.0, cap - d1), max(0.0, kit_data.get("karma_dr_bypass", 0.0)))
+            return float(math.floor(post_shred_def * d1) + math.floor(post_shred_def * d2))
+        charm_bypass = max(0.0, kit_data.get("charm_dr_bypass", 0.0))
+        return float(math.floor(post_shred_def * min(cap, charm_bypass)))
+
+    vanilla_endgame_sim = _make_e6_sim("vanilla", "vanilla", "Endgame", True)
+    calamity_pre_ml_sim = _make_e6_sim("calamity", "calamity_hm", "Pre-Moon Lord", False)
+    prev_solved = {"vanilla": 0, "calamity": 0}
     for source in curve:
         era, stage = source["era"], source["stage"]
         st = dict(stats[(era, stage, "M")])
@@ -653,24 +824,45 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
         node = shb.STAGE_UNLOCK[(era, stage)]
         track = "vanilla" if era == "vanilla" else "calamity"
         profile = profiles[track]
-        kit = shb.resolve_kit_node(profile, node)
+        override_sim = None
+        if era == "vanilla" and stage == "Endgame":
+            override_sim = vanilla_endgame_sim
+        elif era == "calamity_hm" and stage == "Pre-Moon Lord":
+            override_sim = calamity_pre_ml_sim
+        if override_sim is not None:
+            rotation = override_sim
+            kit = _kit_from_sim(override_sim)
+        else:
+            kit = shb.resolve_kit_node(profile, node)
+            rotation = sim_by_node[track][node]
         if era == "vanilla":
             index = VANILLA_STAGE_TO_TABLE_IDX[stage]
             current_damage = wb["vanilla_dmg"][index]
-            bonus_crit = wb["vanilla_crit"][index]
         else:
             index = CALAMITY_STAGE_TO_TABLE_IDX[(era, stage)]
             current_damage = wb["calamity_dmg"][index]
-            bonus_crit = wb["calamity_crit"][index]
-        if shb.UNLOCK_ORDER.index(node) >= shb.UNLOCK_ORDER.index("E1"):
-            bonus_crit += wb["vanilla" if era == "vanilla" else "calamity"]["E1CritBonus"]
+        bonus_crit = _stage_bonus_crit_pct(wb, track, era, stage, node, has_sig)
         target = float(source[target_col])
-        extras = {"crit_pct": float(bonus_crit)}
-        lmb_dps = shb.eval_dps(current_damage, st, float(source["def"]), float(source["dr"]), profile, kit, extra=extras, is_lmb=True)
-        kit_dps = shb.eval_dps(current_damage, st, float(source["def"]), float(source["dr"]), profile, kit, extra=extras)
-        rotation = sim_by_node[track][node]
+        boss_def = float(source["def"])
+        boss_dr = float(source["dr"])
+        lmb_extras = {"crit_pct": float(bonus_crit)}
+        kit_extras = {"crit_pct": float(bonus_crit)}
+        dr_to_ap = _zero_dr_armor_pen(kit, boss_def, boss_dr)
+        if dr_to_ap > 0.0:
+            kit_extras["armor_pen"] = dr_to_ap
+        solved_damage = solved[track][(era, stage)]["base_dmg"]
+        if override_sim is not None:
+            desired_kit = target * 1.10
+            mnl_raw = source.get("mnl_dps")
+            if mnl_raw:
+                desired_kit = min(desired_kit, float(mnl_raw))
+            raw_solved = shb.solve_base_dmg(desired_kit, st, boss_def, boss_dr, profile, kit)
+            solved_damage = max(raw_solved, prev_solved[track])
+        prev_solved[track] = solved_damage
+        lmb_dps = shb.eval_dps(current_damage, st, boss_def, boss_dr, profile, kit, extra=lmb_extras, is_lmb=True)
+        kit_dps = shb.eval_dps(current_damage, st, boss_def, boss_dr, profile, kit, extra=kit_extras)
         rows.append({"era": era, "stage": stage, "node": node, "current_damage": current_damage,
-                     "solved_damage": solved[track][(era, stage)]["base_dmg"],
+                     "solved_damage": solved_damage,
                      "kit_pct": kit_dps / target * 100.0, "lmb_pct": lmb_dps / target * 100.0,
                      "rotation_shares": rotation["shares"]})
     provenance = {

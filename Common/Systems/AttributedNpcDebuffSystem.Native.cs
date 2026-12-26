@@ -146,7 +146,7 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
             receive.RequestedDuration = BinaryPrimitives.ReadInt16LittleEndian(packet[5..]);
             if (
                 !IsDebuff(receive.BuffType)
-                || IsBalefireBind(receive.BuffType)
+                || IsSharedDebuff(receive.BuffType)
                 || receive.RequestedDuration <= 0
             )
                 return null;

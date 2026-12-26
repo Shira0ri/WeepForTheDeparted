@@ -234,18 +234,18 @@ public partial class NaughtPlayer : ModPlayer
         Projectile? sourceProj
     )
     {
-        var bladeBonuses = GetBladeDomainBonuses();
+        var allyBonuses = LegacyBladeCompatBridge.GetDomainBonuses(Player);
         if (isInsideStrikeNPC)
-            modifiers.SourceDamage += bladeBonuses.additive;
+            modifiers.SourceDamage += allyBonuses.Additive;
 
         if (Main.netMode != NetmodeID.SinglePlayer && isTrueUlt)
             modifiers.FinalDamage *=
                 profile.MultiplayerLiveUltMult
-                + bladeBonuses.ultimate * profile.MultiplayerBladeUltWeight;
+                + allyBonuses.Ultimate * profile.MultiplayerBladeUltWeight;
         else if (isTrueUlt)
-            modifiers.FinalDamage *= 1f + bladeBonuses.ultimate;
+            modifiers.FinalDamage *= 1f + allyBonuses.Ultimate;
         else if (isE6InheritedUlt)
-            modifiers.FinalDamage *= 1f + bladeBonuses.ultimate * profile.BladeE6UltScale;
+            modifiers.FinalDamage *= 1f + allyBonuses.Ultimate * profile.BladeE6UltScale;
 
         if (
             HasEidolon4
@@ -279,7 +279,7 @@ public partial class NaughtPlayer : ModPlayer
         float witheredPeel = CrimsonKnotGlobalNpc.HasWitheredRiverDebuff(target)
             ? profile.WitheredRiverDrPeel
             : 0f;
-        float priorPeel = ConsumeBladeIncomingPeel(target) ?? witheredPeel;
+        float priorPeel = LegacyBladeCompatBridge.ConsumeIncomingPeel(target) ?? witheredPeel;
         WeepCompatibility.ApplyProportionalDrBypass(
             Player,
             target,

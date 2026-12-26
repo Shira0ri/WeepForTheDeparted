@@ -3,6 +3,7 @@ using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Common.UI;
 
@@ -179,7 +180,7 @@ internal static partial class AcheronUltOrbRenderer
                 sb,
                 ref batchOpen,
                 SpriteSortMode.Immediate,
-                BlendState.Additive,
+                WeepBlendStates.PremultipliedAdditive,
                 SamplerState.LinearClamp,
                 shader
             );
@@ -211,7 +212,7 @@ internal static partial class AcheronUltOrbRenderer
             sb,
             ref batchOpen,
             SpriteSortMode.Immediate,
-            BlendState.Additive,
+            WeepBlendStates.PremultipliedAdditive,
             SamplerState.LinearClamp,
             null
         );
@@ -272,7 +273,7 @@ internal static partial class AcheronUltOrbRenderer
                 sb,
                 ref batchOpen,
                 SpriteSortMode.Immediate,
-                BlendState.Additive,
+                WeepBlendStates.PremultipliedAdditive,
                 SamplerState.LinearClamp,
                 shader
             );
@@ -379,7 +380,7 @@ internal static partial class AcheronUltOrbRenderer
             sb,
             ref batchOpen,
             SpriteSortMode.Immediate,
-            BlendState.Additive,
+            WeepBlendStates.PremultipliedAdditive,
             SamplerState.LinearClamp,
             null
         );

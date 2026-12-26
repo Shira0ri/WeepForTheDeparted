@@ -59,7 +59,6 @@ internal static class ScreenBreakFinisherTuning
     internal static readonly Vector3 SnapshotEdgeTint = new(0.85f, 0.18f, 0.24f);
     internal const float ShardBaseOffset = 0.5f;
     internal const float ShardHalfWidth = 0.45f;
-    internal const int ShardFillLines = 10;
     internal const float ShardRimWidth = 1.5f;
     internal const float ShardEdgeLightPower = 2f;
     internal const float ShardDispersionOffset = 1f;

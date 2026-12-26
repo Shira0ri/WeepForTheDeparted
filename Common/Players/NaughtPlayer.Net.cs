@@ -80,7 +80,14 @@ public partial class NaughtPlayer
     private ushort[]? lastTimers;
     private bool replicaUltimate;
     private bool redOniJoinOpenerPending;
-    private (uint Sequence, uint Tick, Vector2 Start, Vector2 End, Vector2 Direction)? dashPreview;
+    private (
+        uint Sequence,
+        uint Tick,
+        Vector2 Start,
+        Vector2 End,
+        Vector2 Direction,
+        Vector2 PreDashVelocity
+    )? dashPreview;
 
     internal static void ResetNetworkSessions()
     {

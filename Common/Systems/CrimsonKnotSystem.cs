@@ -58,7 +58,11 @@ public partial class CrimsonKnotSystem : ModSystem
 
     public override void OnWorldUnload() => ClearWorld();
 
-    public override void Unload() => ClearWorld();
+    public override void Unload()
+    {
+        nonCombatMarkerDebuffs.Clear();
+        ClearWorld();
+    }
 
     public override void PreUpdateEntities()
     {
@@ -107,13 +111,45 @@ public partial class CrimsonKnotSystem : ModSystem
         }
     }
 
+    internal const int MinPropagatedDebuffDurationTicks = 3;
+    private static readonly HashSet<int> nonCombatMarkerDebuffs = new();
+
+    internal static void RegisterNonCombatMarkerDebuff(int buffType)
+    {
+        if (buffType > 0)
+            nonCombatMarkerDebuffs.Add(buffType);
+    }
+
+    internal static void UnregisterNonCombatMarkerDebuff(int buffType)
+    {
+        if (buffType > 0)
+            nonCombatMarkerDebuffs.Remove(buffType);
+    }
+
+    internal static bool IsNonCombatMarkerDebuff(int buffType) =>
+        buffType > 0 && nonCombatMarkerDebuffs.Contains(buffType);
+
+    internal static bool ShouldPropagateDebuff(
+        int debuffType,
+        int duration,
+        bool isDebuff,
+        bool isInternal,
+        bool alreadyShared
+    ) =>
+        debuffType > 0
+        && isDebuff
+        && duration >= MinPropagatedDebuffDurationTicks
+        && !isInternal
+        && !alreadyShared
+        && !IsNonCombatMarkerDebuff(debuffType);
+
     private static bool IsInternalWeepDebuff(int buffType)
     {
         return buffType == ModContent.BuffType<AbyssGripDebuff>()
             || buffType == ModContent.BuffType<WitheredRiverDebuff>()
             || buffType == ModContent.BuffType<ShadowCrucibleDebuff>()
             || buffType == ModContent.BuffType<RainleafCooldownBuff>()
-            || AttributedNpcDebuffSystem.IsBalefireBind(buffType);
+            || LegacyBladeCompatBridge.IsSharedDebuff(buffType);
     }
 
     private static void PropagateMarionetteDebuffs()
@@ -162,13 +198,16 @@ public partial class CrimsonKnotSystem : ModSystem
             {
                 int debuffType = sourceNpc.buffType[b];
                 int duration = sourceNpc.buffTime[b];
+                bool isDebuff =
+                    debuffType > 0 && debuffType < Main.debuff.Length && Main.debuff[debuffType];
                 if (
-                    debuffType <= 0
-                    || debuffType >= Main.debuff.Length
-                    || !Main.debuff[debuffType]
-                    || duration <= 0
-                    || IsInternalWeepDebuff(debuffType)
-                    || sourceData.MarionetteSharedDebuffs.Contains(debuffType)
+                    !ShouldPropagateDebuff(
+                        debuffType,
+                        duration,
+                        isDebuff,
+                        isDebuff && IsInternalWeepDebuff(debuffType),
+                        sourceData.MarionetteSharedDebuffs.Contains(debuffType)
+                    )
                 )
                     continue;
 

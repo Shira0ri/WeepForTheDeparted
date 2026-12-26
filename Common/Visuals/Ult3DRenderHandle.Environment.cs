@@ -25,7 +25,8 @@ public static partial class Ult3DRenderHandle
             silhouetteStrength: 0f
         );
 
-        Color vigCol = new Color(18, 2, 7, 138) * MathHelper.Clamp(intensity, 0f, 1f);
+        Color vigCol =
+            Color.FromNonPremultiplied(18, 2, 7, 138) * MathHelper.Clamp(intensity, 0f, 1f);
         vignetteQuadScratch[0] = new(new Vector3(-1f, 1f, 0f), vigCol, new Vector2(0f, 0f));
         vignetteQuadScratch[1] = new(new Vector3(1f, 1f, 0f), vigCol, new Vector2(1f, 0f));
         vignetteQuadScratch[2] = new(new Vector3(-1f, -1f, 0f), vigCol, new Vector2(0f, 1f));

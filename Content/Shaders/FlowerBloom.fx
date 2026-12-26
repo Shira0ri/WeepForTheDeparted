@@ -1,3 +1,9 @@
+// =============================================================================
+// FlowerBloom.fx — Premultiplied floral unfurl & glowing edge bloom (ps_3_0)
+// Drawn under WeepBlendStates.PremultipliedAdditive (One, One) in both
+// CrimsonBloomPrt and BloodLotusShockwave so HDR emission stays textbook
+// and alpha is never double-multiplied under SourceAlpha additive blending.
+// =============================================================================
 sampler2D uImage0 : register(s0);
 
 float uTime;
@@ -44,7 +50,8 @@ float4 PS_FlowerBloom(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : 
     // Fade out as progress nears 1
     float alpha = tex.a * (1.0 - smoothstep(0.60, 1.0, uProgress));
 
-    return float4(petalColor * alpha, alpha);
+    // Multiply premultiplied shader output by premultiplied vertex tint (Color.White * fade)
+    return float4(petalColor * alpha * sampleColor.rgb, alpha * sampleColor.a);
 }
 
 technique Technique1

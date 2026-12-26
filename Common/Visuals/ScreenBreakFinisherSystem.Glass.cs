@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -7,6 +8,203 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 public sealed partial class ScreenBreakFinisherSystem
 {
+    private static BasicEffect? facetEffect;
+    private static readonly VertexPositionColor[] facetVertexScratch = new VertexPositionColor[
+        ScreenBreakFinisherTuning.ShardCount * 3
+    ];
+
+    private static void DrawShards(SpriteBatch batch)
+    {
+        float fade =
+            1f
+            - age
+                / (float)(
+                    fast
+                        ? ScreenBreakFinisherTuning.FastAftermathTicks
+                        : ScreenBreakFinisherTuning.AftermathTicks
+                );
+        Vector2 screenCenter = new(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
+        int vertCount = BuildShardFacetVertices(screenCenter, fade);
+        if (vertCount >= 3)
+        {
+            var snap = ChrysosSpriteBatchSnapshot.Capture(batch);
+            if (snap.BeginCalled)
+                batch.End();
+            try
+            {
+                DrawShardFacets(vertCount);
+            }
+            finally
+            {
+                if (snap.BeginCalled && !batch.IsDisposed)
+                    snap.Restore(batch);
+            }
+        }
+        DrawShardEdges(batch, screenCenter, fade);
+    }
+
+    private static int BuildShardFacetVertices(Vector2 screenCenter, float fade)
+    {
+        int vertCount = 0;
+        for (int layer = 0; layer < 2; layer++)
+        {
+            for (int i = 0; i < Shards.Length; i++)
+            {
+                Shard shard = Shards[i];
+                if (shard.Foreground != (layer == 1))
+                    continue;
+                GetShardTriangle(
+                    screenCenter,
+                    shard,
+                    out Vector2 tip,
+                    out Vector2 left,
+                    out Vector2 right
+                );
+                Color fill =
+                    (
+                        shard.Foreground
+                            ? ScreenBreakFinisherTuning.ForegroundFill
+                            : ScreenBreakFinisherTuning.MidgroundFill
+                    ) * fade;
+                facetVertexScratch[vertCount++] = new VertexPositionColor(
+                    new Vector3(tip, 0f),
+                    fill
+                );
+                facetVertexScratch[vertCount++] = new VertexPositionColor(
+                    new Vector3(left, 0f),
+                    fill
+                );
+                facetVertexScratch[vertCount++] = new VertexPositionColor(
+                    new Vector3(right, 0f),
+                    fill
+                );
+            }
+        }
+        return vertCount;
+    }
+
+    private static void DrawShardEdges(SpriteBatch batch, Vector2 screenCenter, float fade)
+    {
+        using var scope = WeepSpriteBatchScope.Begin(
+            batch,
+            SpriteSortMode.Deferred,
+            BlendState.AlphaBlend,
+            SamplerState.LinearClamp,
+            transform: Matrix.Identity
+        );
+        if (!scope.IsValid)
+            return;
+        for (int layer = 0; layer < 2; layer++)
+        {
+            for (int i = 0; i < Shards.Length; i++)
+            {
+                Shard shard = Shards[i];
+                if (shard.Foreground != (layer == 1))
+                    continue;
+                GetShardTriangle(
+                    screenCenter,
+                    shard,
+                    out Vector2 tip,
+                    out Vector2 left,
+                    out Vector2 right
+                );
+                Color rim =
+                    (
+                        shard.Foreground
+                            ? ScreenBreakFinisherTuning.ForegroundRim
+                            : ScreenBreakFinisherTuning.MidgroundRim
+                    ) * fade;
+                DrawGlassEdge(batch, tip, left, right, rim);
+                DrawGlassEdge(batch, left, right, tip, rim);
+                DrawGlassEdge(batch, right, tip, left, rim);
+            }
+        }
+    }
+
+    private static void GetShardTriangle(
+        Vector2 screenCenter,
+        Shard shard,
+        out Vector2 tip,
+        out Vector2 left,
+        out Vector2 right
+    )
+    {
+        Vector2 center = screenCenter + shard.Position;
+        Vector2 axis = new(MathF.Cos(shard.Rotation), MathF.Sin(shard.Rotation));
+        Vector2 side = new(-axis.Y, axis.X);
+        tip = center + axis * shard.Size;
+        left =
+            center
+            - axis * shard.Size * ScreenBreakFinisherTuning.ShardBaseOffset
+            + side * shard.Size * ScreenBreakFinisherTuning.ShardHalfWidth;
+        right =
+            center
+            - axis * shard.Size * ScreenBreakFinisherTuning.ShardBaseOffset
+            - side * shard.Size * ScreenBreakFinisherTuning.ShardHalfWidth;
+    }
+
+    private static void DrawShardFacets(int vertCount)
+    {
+        if (
+            Main.screenWidth <= 0
+            || Main.screenHeight <= 0
+            || !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd)
+            || gd.IsDisposed
+        )
+            return;
+
+        if (facetEffect is null || facetEffect.IsDisposed)
+        {
+            facetEffect = new BasicEffect(gd)
+            {
+                VertexColorEnabled = true,
+                TextureEnabled = false,
+                LightingEnabled = false,
+            };
+        }
+
+        facetEffect.World = Matrix.Identity;
+        facetEffect.View = Matrix.Identity;
+        facetEffect.Projection = Matrix.CreateOrthographicOffCenter(
+            0f,
+            Main.screenWidth,
+            Main.screenHeight,
+            0f,
+            -1f,
+            1f
+        );
+
+        BlendState prevBlend = gd.BlendState;
+        RasterizerState prevRaster = gd.RasterizerState;
+        DepthStencilState prevDepth = gd.DepthStencilState;
+        try
+        {
+            gd.BlendState = BlendState.AlphaBlend;
+            gd.RasterizerState = RasterizerState.CullNone;
+            gd.DepthStencilState = DepthStencilState.None;
+            foreach (EffectPass pass in facetEffect.CurrentTechnique.Passes)
+            {
+                pass.Apply();
+                gd.DrawUserPrimitives(
+                    PrimitiveType.TriangleList,
+                    facetVertexScratch,
+                    0,
+                    vertCount / 3
+                );
+            }
+        }
+        finally
+        {
+            if (!gd.IsDisposed)
+            {
+                ChrysosRenderState.JanitorAfterPrimitives(gd);
+                gd.BlendState = prevBlend;
+                gd.RasterizerState = prevRaster;
+                gd.DepthStencilState = prevDepth;
+            }
+        }
+    }
+
     private static void DrawGlassEdge(
         SpriteBatch batch,
         Vector2 a,

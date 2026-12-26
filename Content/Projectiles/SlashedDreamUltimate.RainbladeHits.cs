@@ -169,6 +169,18 @@ public partial class SlashedDreamUltimate
         }
     }
 
+    internal static bool ShouldAwardKnotBonus(
+        int targetWhoAmI,
+        int anchorWhoAmI,
+        bool anchorInStrikeSet,
+        HashSet<int> uniqueKnotRoots
+    ) => (targetWhoAmI == anchorWhoAmI || !anchorInStrikeSet) && uniqueKnotRoots.Add(anchorWhoAmI);
+
+    private bool IsAnchorInStrikeRange(NPC anchor) =>
+        Owner != null
+        && IsValidUltimateTarget(anchor)
+        && Vector2.Distance(Owner.MountedCenter, anchor.Center) < 1800f;
+
     private void ApplyRainbladeTargetHit(
         NaughtPlayer? naughtPlayer,
         NaughtBalanceProfile profile,
@@ -183,7 +195,14 @@ public partial class SlashedDreamUltimate
     {
         NPC root = CrimsonKnotGlobalNpc.ResolveKnotAnchor(target) ?? target;
         var knotNPC = root.GetGlobalNPC<CrimsonKnotGlobalNpc>();
-        int detonated = uniqueKnotRoots.Add(root.whoAmI) ? knotNPC.DetonateKnots(3) : 0;
+        int detonated = ShouldAwardKnotBonus(
+            target.whoAmI,
+            root.whoAmI,
+            IsAnchorInStrikeRange(root),
+            uniqueKnotRoots
+        )
+            ? knotNPC.DetonateKnots(3)
+            : 0;
         totalKnotsDetonatedInUlt += detonated;
         if (detonated > 0 && naughtPlayer != null)
         {
@@ -214,6 +233,37 @@ public partial class SlashedDreamUltimate
         enemiesHit++;
     }
 
+    private readonly List<int> strikeCandidatesScratch = new(32);
+    private readonly List<int> strikeOrderedScratch = new(32);
+    private readonly List<int> strikeSegmentsScratch = new(32);
+
+    internal static void OrderStrikeTargetsAnchorsFirst(
+        IReadOnlyList<int> candidates,
+        Func<int, int> resolveAnchorWhoAmI,
+        List<int> ordered,
+        List<int> segmentsScratch
+    )
+    {
+        ordered.Clear();
+        segmentsScratch.Clear();
+        try
+        {
+            for (int i = 0; i < candidates.Count; i++)
+            {
+                int idx = candidates[i];
+                if (idx == resolveAnchorWhoAmI(idx))
+                    ordered.Add(idx);
+                else
+                    segmentsScratch.Add(idx);
+            }
+            ordered.AddRange(segmentsScratch);
+        }
+        finally
+        {
+            segmentsScratch.Clear();
+        }
+    }
+
     private void StrikeRainbladeTargets(
         NaughtPlayer? naughtPlayer,
         NaughtBalanceProfile profile,
@@ -228,27 +278,54 @@ public partial class SlashedDreamUltimate
         if (Owner == null)
             return;
 
-        for (int i = 0; i < Main.maxNPCs; i++)
+        strikeCandidatesScratch.Clear();
+        strikeOrderedScratch.Clear();
+        try
         {
-            NPC target = Main.npc[i];
-            if (IsValidUltimateTarget(target))
+            for (int i = 0; i < Main.maxNPCs; i++)
             {
-                float dist = Vector2.Distance(Owner.MountedCenter, target.Center);
-                if (dist < 1800f)
-                {
-                    ApplyRainbladeTargetHit(
-                        naughtPlayer,
-                        profile,
-                        index,
-                        baseDamage,
-                        target,
-                        uniqueKnotRoots,
-                        cutRoots,
-                        angle,
-                        ref enemiesHit
-                    );
-                }
+                NPC target = Main.npc[i];
+                if (
+                    IsValidUltimateTarget(target)
+                    && Vector2.Distance(Owner.MountedCenter, target.Center) < 1800f
+                )
+                    strikeCandidatesScratch.Add(i);
             }
+
+            // Process boss anchors before body segments so a lethal body-segment hit
+            // can never kill the boss before its anchor detonates Crimson Knots.
+            OrderStrikeTargetsAnchorsFirst(
+                strikeCandidatesScratch,
+                static whoAmI =>
+                    (
+                        CrimsonKnotGlobalNpc.ResolveKnotAnchor(Main.npc[whoAmI]) ?? Main.npc[whoAmI]
+                    ).whoAmI,
+                strikeOrderedScratch,
+                strikeSegmentsScratch
+            );
+
+            for (int i = 0; i < strikeOrderedScratch.Count; i++)
+            {
+                NPC target = Main.npc[strikeOrderedScratch[i]];
+                if (!IsValidUltimateTarget(target))
+                    continue;
+                ApplyRainbladeTargetHit(
+                    naughtPlayer,
+                    profile,
+                    index,
+                    baseDamage,
+                    target,
+                    uniqueKnotRoots,
+                    cutRoots,
+                    angle,
+                    ref enemiesHit
+                );
+            }
+        }
+        finally
+        {
+            strikeCandidatesScratch.Clear();
+            strikeOrderedScratch.Clear();
         }
     }
 

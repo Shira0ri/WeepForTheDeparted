@@ -30,8 +30,10 @@ static const float TWO_PI = 6.2831853;
 
 // -----------------------------------------------------------------------------
 // Technique 1: PetalFlash
-// Sweeps a bright additive wave from petal base (G=0) to horn tip (G=1),
+// Sweeps a bright premultiplied-additive wave from petal base (G=0) to tip (G=1),
 // emphasizing the sharp inner rim (B) and outer aura halo (R).
+// Drawn with WeepBlendStates.PremultipliedAdditive (One, One) so energy is
+// never squared by SourceAlpha.
 // -----------------------------------------------------------------------------
 float4 PS_PetalFlash(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
@@ -58,14 +60,14 @@ float4 PS_PetalFlash(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
 
     float3 col = lerp(uTintColor, uHotColor, saturate(innerRim * 0.8 + band * 0.5));
     float3 finalRgb = col * energy * sampleColor.rgb * sampleColor.a;
-    return float4(finalRgb, saturate(energy) * sampleColor.a);
+    return float4(finalRgb, 0.0);
 }
 
 // -----------------------------------------------------------------------------
 // Technique 2: ReadyEnergy
 // Clips dual-layer scrolling/polar noise strictly inside Ring_FullMask (s0).
-// Drawn with BlendState.Additive so violet (Ready) or crimson (Ult) energy
-// flows through all 9 petals without spilling outside the silhouette.
+// Drawn with WeepBlendStates.PremultipliedAdditive (One, One) so violet (Ready)
+// or crimson (Ult) energy flows cleanly without SourceAlpha alpha-squaring.
 // -----------------------------------------------------------------------------
 float4 PS_ReadyEnergy(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
@@ -94,7 +96,7 @@ float4 PS_ReadyEnergy(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : 
     float3 col = lerp(uTintColor, uHotColor, saturate(ribbons * 0.85));
 
     float3 finalRgb = col * energy * sampleColor.rgb * sampleColor.a;
-    return float4(finalRgb, saturate(energy) * sampleColor.a);
+    return float4(finalRgb, 0.0);
 }
 
 // -----------------------------------------------------------------------------

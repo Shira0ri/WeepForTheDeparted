@@ -93,6 +93,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     }
 
     private static ChrysosSpriteBatchSnapshot? savedWitherBatch;
+    private static EffectTechnique? savedWitherTechnique;
 
     private static void ApplyWitherBodyShader(
         NPC npc,
@@ -125,28 +126,60 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         shader.Parameters["uSeed"]?.SetValue(witherSeed);
 
         var snapshot = ChrysosSpriteBatchSnapshot.Capture(spriteBatch);
-        savedWitherBatch = snapshot;
-        if (snapshot.BeginCalled)
-            spriteBatch.End();
-        spriteBatch.Begin(
-            SpriteSortMode.Immediate,
-            BlendState.AlphaBlend,
-            Main.DefaultSamplerState,
-            DepthStencilState.None,
-            Main.Rasterizer,
-            null,
-            snapshot.BeginCalled
-                ? snapshot.TransformMatrix
-                : Main.GameViewMatrix.TransformationMatrix
-        );
+        EffectTechnique? previousTechnique = shader.CurrentTechnique;
+        bool batchRestarted = false;
+        try
+        {
+            savedWitherBatch = snapshot;
+            savedWitherTechnique = previousTechnique;
+            if (snapshot.BeginCalled)
+                spriteBatch.End();
+            spriteBatch.Begin(
+                SpriteSortMode.Immediate,
+                BlendState.AlphaBlend,
+                Main.DefaultSamplerState,
+                DepthStencilState.None,
+                Main.Rasterizer,
+                null,
+                snapshot.BeginCalled
+                    ? snapshot.TransformMatrix
+                    : Main.GameViewMatrix.TransformationMatrix
+            );
+            batchRestarted = true;
 
-        EffectTechnique? bodyTech = shader.Techniques["TechWitherBody"];
-        if (bodyTech != null)
-            shader.CurrentTechnique = bodyTech;
-        shader.CurrentTechnique.Passes[0].Apply();
+            EffectTechnique? bodyTech = shader.Techniques["TechWitherBody"];
+            if (bodyTech != null)
+                shader.CurrentTechnique = bodyTech;
+            shader.CurrentTechnique.Passes[0].Apply();
 
-        witherShaderActive = true;
-        witherShaderNpcIndex = npc.whoAmI;
+            witherShaderActive = true;
+            witherShaderNpcIndex = npc.whoAmI;
+        }
+        catch
+        {
+            witherShaderActive = false;
+            witherShaderNpcIndex = -1;
+            savedWitherBatch = null;
+            savedWitherTechnique = null;
+            if (previousTechnique != null && !shader.IsDisposed)
+                shader.CurrentTechnique = previousTechnique;
+            if (batchRestarted && !spriteBatch.IsDisposed)
+            {
+                try
+                {
+                    spriteBatch.End();
+                }
+                catch (InvalidOperationException ex)
+                {
+                    // Preserve the original exception when rollback End fails on a lost/disposed batch.
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[CrimsonKnotGlobalNpc] Wither batch rollback End skipped: {ex.Message}"
+                    );
+                }
+            }
+            WeepSpriteBatchScope.TryRestoreSnapshot(spriteBatch, in snapshot);
+            throw;
+        }
     }
 
     public override void PostDraw(
@@ -157,10 +190,64 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     )
     {
         ArgumentNullException.ThrowIfNull(spriteBatch);
-        if (witherShaderActive && (npc == null || witherShaderNpcIndex == npc.whoAmI))
-        {
-            EndWitherShaderBatch(spriteBatch);
-        }
+        if (!witherShaderActive || (npc != null && witherShaderNpcIndex != npc.whoAmI))
+            return;
+
+        EndWitherShaderBatch(spriteBatch);
+        if (npc != null && npc.active && !npc.IsABestiaryIconDummy)
+            DrawWitherBodyEmissive(npc, spriteBatch, screenPos, drawColor);
+    }
+
+    private static void DrawWitherBodyEmissive(
+        NPC npc,
+        SpriteBatch spriteBatch,
+        Vector2 screenPos,
+        Color drawColor
+    )
+    {
+        Effect? shader = ShaderLoader.WitheredRiverShader;
+        if (
+            shader is not { IsDisposed: false }
+            || shader.Techniques["TechWitherBodyEmissive"] is not { } emissiveTech
+            || npc.type <= NPCID.None
+            || npc.type >= TextureAssets.Npc.Length
+        )
+            return;
+
+        Texture2D tex = TextureAssets.Npc[npc.type].Value;
+        if (tex is not { IsDisposed: false, Width: > 0, Height: > 0 })
+            return;
+
+        Rectangle frame = npc.frame;
+        if (frame.Width <= 0 || frame.Height <= 0)
+            frame = tex.Bounds;
+
+        using var techniqueScope = new ChrysosEffectTechniqueScope(shader);
+        shader.CurrentTechnique = emissiveTech;
+        using var scope = WeepSpriteBatchScope.Begin(
+            spriteBatch,
+            SpriteSortMode.Immediate,
+            WeepBlendStates.PremultipliedAdditive,
+            Main.DefaultSamplerState,
+            shader
+        );
+        if (!scope.IsValid)
+            return;
+
+        SpriteEffects effects =
+            npc.spriteDirection == 1 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+        Vector2 drawPos = npc.Center - screenPos + new Vector2(0f, npc.gfxOffY);
+        spriteBatch.Draw(
+            tex,
+            drawPos,
+            frame,
+            npc.GetAlpha(drawColor),
+            npc.rotation,
+            frame.Size() * 0.5f,
+            npc.scale,
+            effects,
+            0f
+        );
     }
 
     private static void RestoreLeakedWitherBatch(SpriteBatch spriteBatch)
@@ -179,21 +266,16 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         witherShaderActive = false;
         witherShaderNpcIndex = -1;
         ChrysosSpriteBatchSnapshot? previous = savedWitherBatch;
+        EffectTechnique? prevTech = savedWitherTechnique;
         savedWitherBatch = null;
+        savedWitherTechnique = null;
+
+        if (prevTech != null && ShaderLoader.WitheredRiverShader is { IsDisposed: false } shader)
+            shader.CurrentTechnique = prevTech;
 
         spriteBatch.End();
         if (previous is { BeginCalled: true } snapshot)
             snapshot.Restore(spriteBatch);
-        else
-            spriteBatch.Begin(
-                SpriteSortMode.Deferred,
-                BlendState.AlphaBlend,
-                Main.DefaultSamplerState,
-                DepthStencilState.None,
-                Main.Rasterizer,
-                null,
-                Main.GameViewMatrix.TransformationMatrix
-            );
     }
 
     private static NPC? FindClosestDamageableSegment(NPC? anchor, Vector2 origin)

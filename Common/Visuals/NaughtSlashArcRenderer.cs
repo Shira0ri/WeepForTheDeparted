@@ -174,6 +174,35 @@ internal static partial class NaughtSlashArcRenderer
         fx.Parameters["uColDeep"]?.SetValue(def.ColDeep);
         fx.Parameters["uColEdge"]?.SetValue(def.ColEdge);
 
-        WeepRenderScope.DrawAxesQuad(device, fx, center, axisX * hx, axisY * hy);
+        DrawArcQuadTwoPass(device, fx, center, axisX * hx, axisY * hy);
+    }
+
+    private static void DrawArcQuadTwoPass(
+        GraphicsDevice device,
+        Effect fx,
+        Vector2 center,
+        Vector2 halfAxisX,
+        Vector2 halfAxisY
+    )
+    {
+        EffectTechnique? emissiveTech = fx.Techniques["EmissiveTech"];
+        if (emissiveTech is null)
+        {
+            WeepRenderScope.DrawAxesQuad(device, fx, center, halfAxisX, halfAxisY);
+            return;
+        }
+
+        using var techScope = new ChrysosEffectTechniqueScope(fx);
+        if (fx.Techniques["Technique1"] is { } baseTech)
+        {
+            fx.CurrentTechnique = baseTech;
+            device.BlendState = BlendState.AlphaBlend;
+            WeepRenderScope.DrawAxesQuad(device, fx, center, halfAxisX, halfAxisY);
+        }
+
+        fx.CurrentTechnique = emissiveTech;
+        device.BlendState = WeepBlendStates.PremultipliedAdditive;
+        WeepRenderScope.DrawAxesQuad(device, fx, center, halfAxisX, halfAxisY);
+        device.BlendState = BlendState.AlphaBlend;
     }
 }

@@ -403,7 +403,10 @@ float4 ForegroundWaterPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0)
     float audience = 1.0 - smoothstep(uAudienceRadius - 2.0 / safeResY, uAudienceRadius, length(audienceDelta));
     float mask = uOpacity * lerp(1.0, ripple, step(0.5, uRippleActive))
                           * lerp(1.0, audience, step(0.5, uAudienceActive));
-    float seamAlpha = seamGlow * mask;
+    // DomainSplit.x was already multiplied into the raymarch target (ray);
+    // apply it here only to the full-res waterline seam so soft tear edges are never squared.
+    float splitMask = DomainSplit(coords, uResolution).x;
+    float seamAlpha = seamGlow * mask * splitMask;
     float waterWeight = below * saturate(uForegroundWaterAlpha + seamGlow);
     float4 water = ray * waterWeight;
     float3 seamColor = HdrToDisplay(float3(0.62, 0.62, 0.62)) * seamAlpha;
@@ -412,7 +415,7 @@ float4 ForegroundWaterPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0)
     // The source is already display-mapped and premultiplied; scale noise by coverage.
     float ign = frac(52.9829189 * frac(dot(coords * uResolution, float2(0.06711056, 0.00583715))));
     finalColor = saturate(finalColor + (ign - 0.5) * (1.5 / 255.0) * finalAlpha);
-    return float4(finalColor, finalAlpha) * DomainSplit(coords, uResolution).x;
+    return float4(finalColor, finalAlpha);
 }
 
 technique ForegroundWaterTech

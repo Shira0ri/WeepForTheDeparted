@@ -16,6 +16,14 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate : WeepProjectile
 {
+    internal static void ApplyUltInvulnerability(Player player)
+    {
+        player.immune = true;
+        player.immuneTime = Math.Max(player.immuneTime, 2);
+        player.immuneAlpha = 0;
+        player.immuneNoBlink = true;
+    }
+
     private void LockCaster(NaughtPlayer naughtPlayer)
     {
         // Keep logical naughtPlayer.Player.position safely anchored at ultStartPos (zero tile clipping)
@@ -24,10 +32,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         naughtPlayer.Player.gravity = 0f;
         naughtPlayer.Player.gfxOffY = 0f;
         naughtPlayer.Player.fallStart = (int)(naughtPlayer.Player.position.Y / 16f);
-        naughtPlayer.Player.immune = Main.netMode != NetmodeID.SinglePlayer;
-        naughtPlayer.Player.immuneTime = Main.netMode != NetmodeID.SinglePlayer ? 2 : 0;
-        naughtPlayer.Player.immuneAlpha = 0;
-        naughtPlayer.Player.immuneNoBlink = true;
+        ApplyUltInvulnerability(naughtPlayer.Player);
         naughtPlayer.Player.itemAnimation = 2;
         naughtPlayer.Player.itemTime = 2;
         Projectile.Center = UltOrigin;

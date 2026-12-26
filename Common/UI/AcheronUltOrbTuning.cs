@@ -29,14 +29,14 @@ internal static class AcheronUltOrbTuning
 
     // Ready / Ult breathing & energy intensities
     internal const float GlowBreathSpeed = 4.2f;
-    internal const float ReadyGlowBreathBase = 0.30f;
-    internal const float ReadyGlowBreathAmp = 0.16f;
+    internal const float ReadyGlowBreathBase = 0.24f;
+    internal const float ReadyGlowBreathAmp = 0.14f;
     internal const float ReadyGlowMaxAlpha = 0.56f;
-    internal const float UltGlowBreathBase = 0.68f;
-    internal const float UltGlowBreathAmp = 0.32f;
-    internal const float UltGlowMaxAlpha = 1.25f;
+    internal const float UltGlowBreathBase = 0.55f;
+    internal const float UltGlowBreathAmp = 0.28f;
+    internal const float UltGlowMaxAlpha = 1.0f;
     internal const float ReadyEnergyBaseIntensity = 0.48f;
-    internal const float UltEnergyBaseIntensity = 1.15f;
+    internal const float UltEnergyBaseIntensity = 1.30f;
     internal const float OverflowGlowBoostPerStack = 0.05f;
 
     // Inner vortex rim Domain duration arc

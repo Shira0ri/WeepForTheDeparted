@@ -118,25 +118,7 @@ internal static class ScreenBreakFinisherTests
 
     private static void CheckFocal()
     {
-        Vector2 size = new(100, 100);
-        Check(
-            ScreenBreakFinisherSystem.ClampFocal(
-                new Vector2(-20, 200),
-                Vector2.Zero,
-                size,
-                Matrix.Identity
-            ) == new Vector2(.5f, .5f),
-            "focal always centered"
-        );
-        Check(
-            ScreenBreakFinisherSystem.ClampFocal(
-                new Vector2(float.NaN, 0),
-                Vector2.Zero,
-                size,
-                Matrix.Identity
-            ) == new Vector2(.5f),
-            "focal fallback"
-        );
+        Check(ScreenBreakFinisherSystem.ClampFocal() == new Vector2(.5f, .5f), "focal centered");
     }
 
     private static void CheckLifecycle(bool fast)
@@ -456,7 +438,7 @@ internal static class ScreenBreakFinisherTests
         {
             Terraria.Main.dedServ = Terraria.Main.gameMenu = false;
             Vector2 far = new(9000f, -4000f);
-            ScreenBreakFinisherSystem.Start(0, far, ushort.MaxValue, 0, MathF.PI);
+            ScreenBreakFinisherSystem.Start(0, far, ushort.MaxValue, 0);
             ScreenBreakFinisherSystem.UpdateProgress(0, 0.6f, far, false);
             var (line, splitParams) = ScreenBreakFinisherSystem.GetDomainSplit(new(1920, 1080));
             Check(

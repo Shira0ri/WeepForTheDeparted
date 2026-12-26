@@ -26,7 +26,7 @@ public sealed class WeepSnapshotSystem : ModSystem
         );
         text.AppendLine(
             CultureInfo.InvariantCulture,
-            $"domain active={NihilityDomainSystem.IsDomainActive} partial={NihilityDomainSystem.IsPartialDomain} intensity={NihilityDomainSystem.DomainIntensity} radius={NihilityDomainSystem.DomainRevealRadius} wave={NihilityDomainSystem.UltWaveRadius} timeFactor={NihilityDomainSystem.TimeStopFactor} frozen={NihilityTimeStopSystem.IsFrozen}"
+            $"domain active={NihilityDomainSystem.IsDomainActive} partial={NihilityDomainSystem.IsPartialDomain} intensity={NihilityDomainSystem.DomainIntensity} radius={NihilityDomainSystem.DomainRevealRadius} wave={NihilityDomainSystem.UltWaveRadius} frozen={NihilityTimeStopSystem.IsFrozen}"
         );
         foreach (NPC npc in Main.npc)
         {

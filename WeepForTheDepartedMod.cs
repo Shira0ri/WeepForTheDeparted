@@ -52,7 +52,7 @@ public class WeepForTheDepartedMod : Mod
                     int newRemainingTicks,
                     bool usedFallback,
                 ]
-            || !AttributedNpcDebuffSystem.IsBalefireBind(buffType)
+            || !AttributedNpcDebuffSystem.IsSharedDebuff(buffType)
             || !CrimsonKnotGlobalNpc.IsDebuffTarget(root)
             || previousRemainingTicks < 0
             || newRemainingTicks <= previousRemainingTicks

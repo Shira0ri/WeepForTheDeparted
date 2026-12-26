@@ -195,7 +195,7 @@ public partial class BloodLotusShockwave
                 using var scope = WeepSpriteBatchScope.Begin(
                     sb,
                     SpriteSortMode.Immediate,
-                    BlendState.Additive,
+                    WeepBlendStates.PremultipliedAdditive,
                     SamplerState.LinearClamp,
                     bloomShader
                 );

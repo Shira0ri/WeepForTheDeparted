@@ -29,7 +29,7 @@ public partial class SlashedDreamUltimate
         float c =
             (swingTimer - prePhaseEndTick) / (float)Math.Max(1, coilEndTick - prePhaseEndTick);
         PlayerPos3D = UltCoord3D.Lerp(preLowPos, coilLowPos, c);
-        VisualDrawDirection = -1;
+        VisualDrawDirection = -LockedFacingDir;
         PlayerLeanShear = MathHelper.Lerp(0.30f * LockedFacingDir, 0.14f, c);
         PlayerBodyTilt = -0.10f * c;
         PlayerWidthScale = 1f;
@@ -95,7 +95,7 @@ public partial class SlashedDreamUltimate
         float u = (swingTimer - coilEndTick) / (float)Math.Max(1, blurEndTick - coilEndTick);
         float dashEase = Ult3DProjection.EaseOutCubic(u);
         PlayerPos3D = UltCoord3D.Lerp(coilLowPos, skyApexPos, dashEase);
-        VisualDrawDirection = -1;
+        VisualDrawDirection = -LockedFacingDir;
         PlayerLeanShear = MathHelper.Lerp(0.10f, -0.38f, dashEase);
         PlayerBodyTilt = -0.22f * MathF.Sin(dashEase * MathHelper.PiOver2);
         PlayerWidthScale = 1.05f;
@@ -133,7 +133,7 @@ public partial class SlashedDreamUltimate
         float z = (swingTimer - blurEndTick) / (float)Math.Max(1, swingDuration - blurEndTick);
         float settle = Ult3DProjection.EaseOutCubic(z);
         PlayerPos3D = UltCoord3D.Lerp(skyApexPos, skyZanshinPos, settle);
-        VisualDrawDirection = -1;
+        VisualDrawDirection = -LockedFacingDir;
         PlayerLeanShear = MathHelper.Lerp(-0.38f, -0.22f, settle);
         PlayerBodyTilt = MathHelper.Lerp(-0.20f, -0.10f, settle);
         PlayerWidthScale = 1f;

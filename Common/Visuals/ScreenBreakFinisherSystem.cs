@@ -59,26 +59,14 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     internal static bool SoftenFlashes(WeepClientConfig? config) =>
         config?.SoftenScreenBreakFlashes ?? false;
 
-    internal static void BeginFracture(
-        int owner,
-        Vector2 focal,
-        ushort target,
-        uint generation,
-        float angle = 0f
-    )
+    internal static void BeginFracture(int owner, Vector2 focal, ushort target, uint generation)
     {
         if (!CanPresent(owner) || IsClassicSheathEnabled())
             return;
-        Start(owner, focal, target, generation, angle);
+        Start(owner, focal, target, generation);
     }
 
-    internal static void Start(
-        int owner,
-        Vector2 focal,
-        ushort target,
-        uint generation,
-        float angle = 0f
-    )
+    internal static void Start(int owner, Vector2 focal, ushort target, uint generation)
     {
         ClearAll();
         activeOwner = owner;
@@ -89,7 +77,6 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         HeldAudienceRadius = NihilityDomainSystem.ActiveAudienceMaxRadius;
         HeldPartialDomain = NihilityDomainSystem.IsPartialDomain;
         focalWorld = focal;
-        _ = angle;
         targetIndex = target;
         targetGeneration = generation;
         trackTarget = target < Main.maxNPCs;
@@ -450,6 +437,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         RenderTarget2D? oldBloomQuarterB = bloomQuarterB;
         ScreenBreakTexturePack? oldPack = texturePack;
         ChrysosPrismShardRenderer? oldRenderer = shardRenderer;
+        BasicEffect? oldFacetEffect = facetEffect;
         grabRt = workRt = origRt = null;
         bloomHalfA = bloomHalfB = bloomQuarterA = bloomQuarterB = null;
         texturePack = null;
@@ -457,6 +445,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         shardRenderer = null;
         shardGeometry = null;
         shardTransforms = null;
+        facetEffect = null;
         void DisposeOldResources()
         {
             oldGrab?.Dispose();
@@ -468,6 +457,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             oldBloomQuarterB?.Dispose();
             oldPack?.Dispose();
             oldRenderer?.Dispose();
+            oldFacetEffect?.Dispose();
         }
         if (!Main.dedServ)
             Main.QueueMainThreadAction(DisposeOldResources);

@@ -22,12 +22,7 @@ public sealed partial class ScreenBreakFinisherSystem
         audienceCenterParameter,
         audienceRadiusParameter;
 
-    internal static Vector2 ClampFocal(
-        Vector2 focal,
-        Vector2 viewOrigin,
-        Vector2 screenSize,
-        Matrix transform
-    ) => new(ScreenBreakFinisherTuning.FocalFallback);
+    internal static Vector2 ClampFocal() => new(ScreenBreakFinisherTuning.FocalFallback);
 
     internal static void DrawAfterDust(SpriteBatch batch, GraphicsDevice device)
     {
@@ -40,13 +35,7 @@ public sealed partial class ScreenBreakFinisherSystem
         Vector2 size = new(Main.screenWidth, Main.screenHeight);
         if (size.X <= 0f || size.Y <= 0f)
             return;
-        Vector2 focus = ClampFocal(
-            Envelope.FocalWorld,
-            Main.screenPosition,
-            size,
-            Main.GameViewMatrix.TransformationMatrix
-        );
-        DrawShader(batch, device, effect, focus, size);
+        DrawShader(batch, device, effect, size);
         if (Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size))
             DrawForeground(batch);
     }
@@ -97,15 +86,9 @@ public sealed partial class ScreenBreakFinisherSystem
             || size.Y <= 0f
         )
             return;
-        Vector2 focus = ClampFocal(
-            Envelope.FocalWorld,
-            Main.screenPosition,
-            size,
-            Main.GameViewMatrix.TransformationMatrix
-        );
         if (Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size))
             DrawForeground(batch);
-        DrawShader(batch, gd, effect, focus, size);
+        DrawShader(batch, gd, effect, size);
     }
 
     internal static bool ShouldUseSnapshot(ChrysosVfxQuality quality, bool fullCoverage) =>
@@ -212,9 +195,8 @@ public sealed partial class ScreenBreakFinisherSystem
         audienceRadiusParameter = effect.Parameters["uAudienceRadius"];
     }
 
-    private static void SetParameters(Effect effect, Vector2 focus, Vector2 size)
+    private static void SetParameters(Effect effect, Vector2 size)
     {
-        _ = focus;
         CacheParameters(effect);
         var (center, radius) = NihilityDomainSystem.ProjectMask(
             aftermath ? aftermathAudienceOrigin : NihilityDomainSystem.DomainRevealOrigin,
@@ -243,7 +225,6 @@ public sealed partial class ScreenBreakFinisherSystem
         SpriteBatch batch,
         GraphicsDevice device,
         Effect effect,
-        Vector2 focus,
         Vector2 size
     )
     {
@@ -264,7 +245,7 @@ public sealed partial class ScreenBreakFinisherSystem
             : LoadPackedTexture(secondaryName);
         if (primary is not { IsDisposed: false } || secondary is not { IsDisposed: false })
             return;
-        SetParameters(effect, focus, size);
+        SetParameters(effect, size);
         string techniqueName = "Technique1";
         if (aftermath)
             techniqueName = "Aftermath";
@@ -319,88 +300,7 @@ public sealed partial class ScreenBreakFinisherSystem
             || ChrysosScreenFractureSystem.HasSnapshotFor(snapshotHandle)
         )
             return;
-        using var scope = WeepSpriteBatchScope.Begin(
-            batch,
-            SpriteSortMode.Deferred,
-            BlendState.AlphaBlend,
-            SamplerState.LinearClamp,
-            transform: Matrix.Identity
-        );
-        if (!scope.IsValid)
-            return;
         DrawShards(batch);
-    }
-
-    private static void DrawShards(SpriteBatch batch)
-    {
-        float fade =
-            1f
-            - age
-                / (float)(
-                    fast
-                        ? ScreenBreakFinisherTuning.FastAftermathTicks
-                        : ScreenBreakFinisherTuning.AftermathTicks
-                );
-        for (int layer = 0; layer < 2; layer++)
-        {
-            for (int i = 0; i < Shards.Length; i++)
-            {
-                Shard shard = Shards[i];
-                if (shard.Foreground != (layer == 1))
-                    continue;
-                var center =
-                    new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f) + shard.Position;
-                Vector2 axis = new(MathF.Cos(shard.Rotation), MathF.Sin(shard.Rotation));
-                Vector2 side = new(-axis.Y, axis.X);
-                Vector2 tip = center + axis * shard.Size;
-                Vector2 left =
-                    center
-                    - axis * shard.Size * ScreenBreakFinisherTuning.ShardBaseOffset
-                    + side * shard.Size * ScreenBreakFinisherTuning.ShardHalfWidth;
-                Vector2 right =
-                    center
-                    - axis * shard.Size * ScreenBreakFinisherTuning.ShardBaseOffset
-                    - side * shard.Size * ScreenBreakFinisherTuning.ShardHalfWidth;
-                Color fill =
-                    (
-                        shard.Foreground
-                            ? ScreenBreakFinisherTuning.ForegroundFill
-                            : ScreenBreakFinisherTuning.MidgroundFill
-                    ) * fade;
-                Color rim =
-                    (
-                        shard.Foreground
-                            ? ScreenBreakFinisherTuning.ForegroundRim
-                            : ScreenBreakFinisherTuning.MidgroundRim
-                    ) * fade;
-                DrawFacet(batch, tip, left, right, fill, rim);
-            }
-        }
-    }
-
-    private static void DrawFacet(
-        SpriteBatch batch,
-        Vector2 tip,
-        Vector2 left,
-        Vector2 right,
-        Color fill,
-        Color rim
-    )
-    {
-        for (int i = 0; i < ScreenBreakFinisherTuning.ShardFillLines; i++)
-        {
-            float t = i / (float)ScreenBreakFinisherTuning.ShardFillLines;
-            Weep2DPrimitives.DrawLine(
-                batch,
-                Vector2.Lerp(tip, left, t),
-                Vector2.Lerp(tip, right, t),
-                fill,
-                ScreenBreakFinisherTuning.ShardRimWidth
-            );
-        }
-        DrawGlassEdge(batch, tip, left, right, rim);
-        DrawGlassEdge(batch, left, right, tip, rim);
-        DrawGlassEdge(batch, right, tip, left, rim);
     }
 
     private static void DrawFallbackAfterCapture(

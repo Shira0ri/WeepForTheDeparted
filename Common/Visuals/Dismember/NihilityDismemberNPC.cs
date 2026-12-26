@@ -155,10 +155,11 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         fx.Parameters["uMatrix"]?.SetValue(viewProjection);
         fx.Parameters["uSnapDims"]
             ?.SetValue(new Vector2(actor.SnapshotWidth, actor.SnapshotHeight));
-        fx.Parameters["uColdDesat"]?.SetValue(0.35f * chillProgress);
-        fx.Parameters["uBodyShade"]?.SetValue(1f - 0.15f * chillProgress);
-        fx.Parameters["uCoreColor"]?.SetValue(new Vector3(1.85f, 1.62f, 1.30f));
-        fx.Parameters["uRimColor"]?.SetValue(new Vector3(1.55f, 0.28f, 0.14f));
+        fx.Parameters["uColdDesat"]?.SetValue(NihilityDismemberTuning.ColdDesatMax * chillProgress);
+        fx.Parameters["uBodyShade"]
+            ?.SetValue(1f - NihilityDismemberTuning.BodyShadeDrop * chillProgress);
+        fx.Parameters["uCoreColor"]?.SetValue(NihilityDismemberTuning.CoreColor);
+        fx.Parameters["uRimColor"]?.SetValue(NihilityDismemberTuning.RimColor);
         fx.Parameters["uSnapshotTex"]?.SetValue(rt);
     }
 

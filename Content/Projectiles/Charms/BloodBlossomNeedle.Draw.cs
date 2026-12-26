@@ -51,16 +51,39 @@ public partial class BloodBlossomNeedle
         fx.Parameters["uNoiseTex"]?.SetValue(noise);
 
         int vertCount = BuildRibbonVertices(lifeFade);
+        int primCount = vertCount - 2;
+        using var techniqueScope = new ChrysosEffectTechniqueScope(fx);
 
-        foreach (EffectPass pass in fx.CurrentTechnique.Passes)
+        if (fx.Techniques["Technique1"] is { } baseTech)
         {
-            pass.Apply();
-            scope.Device.DrawUserPrimitives(
-                PrimitiveType.TriangleStrip,
-                ribbonScratch,
-                0,
-                vertCount - 2
-            );
+            fx.CurrentTechnique = baseTech;
+            scope.Device.BlendState = BlendState.AlphaBlend;
+            foreach (EffectPass pass in baseTech.Passes)
+            {
+                pass.Apply();
+                scope.Device.DrawUserPrimitives(
+                    PrimitiveType.TriangleStrip,
+                    ribbonScratch,
+                    0,
+                    primCount
+                );
+            }
+        }
+
+        if (fx.Techniques["EmissiveTech"] is { } emissiveTech)
+        {
+            fx.CurrentTechnique = emissiveTech;
+            scope.Device.BlendState = WeepBlendStates.PremultipliedAdditive;
+            foreach (EffectPass pass in emissiveTech.Passes)
+            {
+                pass.Apply();
+                scope.Device.DrawUserPrimitives(
+                    PrimitiveType.TriangleStrip,
+                    ribbonScratch,
+                    0,
+                    primCount
+                );
+            }
         }
     }
 

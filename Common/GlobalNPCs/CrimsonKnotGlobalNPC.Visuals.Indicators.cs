@@ -220,34 +220,65 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             return false;
 
         using var techniqueScope = new ChrysosEffectTechniqueScope(witherShader);
-        witherShader.CurrentTechnique = sealTech;
         witherShader.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
         witherShader.Parameters["uFade"]?.SetValue(fade);
         witherShader.Parameters["uFlash"]?.SetValue(flash);
         witherShader.Parameters["uSeed"]?.SetValue(seed);
 
-        using var scope = WeepSpriteBatchScope.Begin(
-            spriteBatch,
-            SpriteSortMode.Immediate,
-            BlendState.AlphaBlend,
-            SamplerState.LinearClamp,
-            witherShader
-        );
-        if (!scope.IsValid)
-            return false;
         float quadSize = radius * 2.55f;
         var pixelScale = new Vector2(quadSize / pixel.Width, quadSize / pixel.Height);
-        spriteBatch.Draw(
-            pixel,
-            center,
-            null,
-            Color.White,
-            0f,
-            pixel.Size() * 0.5f,
-            pixelScale,
-            SpriteEffects.None,
-            0f
-        );
+        Vector2 origin = pixel.Size() * 0.5f;
+
+        witherShader.CurrentTechnique = sealTech;
+        using (
+            var baseScope = WeepSpriteBatchScope.Begin(
+                spriteBatch,
+                SpriteSortMode.Immediate,
+                BlendState.AlphaBlend,
+                SamplerState.LinearClamp,
+                witherShader
+            )
+        )
+        {
+            if (!baseScope.IsValid)
+                return false;
+            spriteBatch.Draw(
+                pixel,
+                center,
+                null,
+                Color.White,
+                0f,
+                origin,
+                pixelScale,
+                SpriteEffects.None,
+                0f
+            );
+        }
+
+        if (witherShader.Techniques["TechWitherSealEmissive"] is { } emissiveTech)
+        {
+            witherShader.CurrentTechnique = emissiveTech;
+            using var glowScope = WeepSpriteBatchScope.Begin(
+                spriteBatch,
+                SpriteSortMode.Immediate,
+                WeepBlendStates.PremultipliedAdditive,
+                SamplerState.LinearClamp,
+                witherShader
+            );
+            if (glowScope.IsValid)
+                spriteBatch.Draw(
+                    pixel,
+                    center,
+                    null,
+                    Color.White,
+                    0f,
+                    origin,
+                    pixelScale,
+                    SpriteEffects.None,
+                    0f
+                );
+        }
+
         return true;
     }
 

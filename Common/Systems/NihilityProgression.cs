@@ -14,27 +14,64 @@ public static class NihilityProgression
 {
     public const string AcheronHeirKey = "Acheron";
 
-    private static bool IsProgressionOverrideAtMax()
+    internal static ChrysosVanillaStage GetCharmRequiredStage(string charmId) =>
+        charmId switch
+        {
+            // Starters
+            "RedOni" or "AbyssGrip" or "ThunderCore" => ChrysosVanillaStage.PreBoss,
+
+            // Pre-Hardmode
+            "NamelessDecoy" => ChrysosVanillaStage.PostKingSlime,
+            "FleetingStep" => ChrysosVanillaStage.PostEoC,
+            "BloodLotus" => ChrysosVanillaStage.PostEvilBoss,
+            "DepartedSiphon" => ChrysosVanillaStage.PostEvilBoss,
+            "BladesongRain" => ChrysosVanillaStage.PostSkeletron,
+            "WitheredRiver" => ChrysosVanillaStage.PostWallOfFlesh,
+
+            // Early-Mid Hardmode
+            "VoidHorizon" => ChrysosVanillaStage.PostQueenSlime,
+            "MirageWeft" => ChrysosVanillaStage.PostMech1,
+            "ShadowMarionette" => ChrysosVanillaStage.PostMech2,
+            "KarmaSever" => ChrysosVanillaStage.PostAllMechs,
+
+            // Late Hardmode
+            "Rainleaf" => ChrysosVanillaStage.PostPlantera,
+            "ShadowCrucible" => ChrysosVanillaStage.PostGolem,
+            "EmancipatorWill" => ChrysosVanillaStage.PostGolem,
+            "StillWater" => ChrysosVanillaStage.PostGolem,
+            "SynchronizedExecution" => ChrysosVanillaStage.PostCultist,
+
+            _ => (ChrysosVanillaStage)int.MaxValue,
+        };
+
+    internal static bool IsCharmUnlockedForStage(
+        string charmId,
+        ChrysosVanillaStage resolvedStage,
+        bool unlockAll = false
+    ) =>
+        string.IsNullOrEmpty(charmId)
+        || unlockAll
+        || resolvedStage >= GetCharmRequiredStage(charmId);
+
+    internal static bool IsCharmUnlockedForCalamityStage(
+        string charmId,
+        ChrysosCalamityStage resolvedStage,
+        bool unlockAll = false
+    )
     {
-        int ov = ModContent.GetInstance<ChrysosLedgerConfig>()?.ProgressionStageOverride ?? -1;
-        if (ov < 0)
+        if (string.IsNullOrEmpty(charmId) || unlockAll)
+            return true;
+
+        ChrysosVanillaStage reqVanilla = GetCharmRequiredStage(charmId);
+        if ((int)reqVanilla == int.MaxValue)
             return false;
 
-        int maxStage = ChrysosLedgerSystem.IsCalamityLoaded
-            ? (int)ChrysosCalamityStage.Endgame
-            : (int)ChrysosVanillaStage.PostMoonLord;
-        return ov >= maxStage;
+        int reqCalamity = MapVanillaToCalamityStageIndex(reqVanilla);
+        return (int)resolvedStage >= reqCalamity;
     }
 
-    public static bool IsCharmUnlocked(string charmId)
-    {
-        if (string.IsNullOrEmpty(charmId))
-            return true;
-
-        if (WeepConfig.Instance?.UnlockAllInscriptions == true || IsProgressionOverrideAtMax())
-            return true;
-
-        return charmId switch
+    private static bool IsCharmUnlockedByBossFlags(string charmId) =>
+        charmId switch
         {
             // Starters
             "RedOni" or "AbyssGrip" or "ThunderCore" => true,
@@ -62,6 +99,20 @@ public static class NihilityProgression
 
             _ => false,
         };
+
+    public static bool IsCharmUnlocked(string charmId)
+    {
+        if (string.IsNullOrEmpty(charmId) || WeepConfig.Instance?.UnlockAllInscriptions == true)
+            return true;
+
+        int stageOverride = ModContent.GetInstance<ChrysosLedgerConfig>()?.ProgressionStageOverride
+            ?? -1;
+        if (stageOverride >= 0)
+            return ChrysosLedgerSystem.IsCalamityLoaded
+                ? IsCharmUnlockedForCalamityStage(charmId, ChrysosLedgerSystem.CalamityStage)
+                : IsCharmUnlockedForStage(charmId, ChrysosLedgerSystem.VanillaStage);
+
+        return IsCharmUnlockedByBossFlags(charmId);
     }
 
     public static string GetCharmUnlockHint(string charmId)

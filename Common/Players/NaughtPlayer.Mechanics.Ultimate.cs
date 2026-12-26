@@ -154,18 +154,7 @@ public partial class NaughtPlayer : ModPlayer
             return;
 
         bladeUltimateCastId++;
-        if (!ModLoader.TryGetMod("NowIAmBecomeBlade", out Mod blade))
-            return;
-
-        try
-        {
-            _ = blade.Call("NotifyAllyUltimateCastV2", Player, Player.Center, bladeUltimateCastId);
-        }
-        catch (Exception ex)
-            when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
-        {
-            // Optional cross-mod call; ignore incompatible Blade mod versions.
-        }
+        LegacyBladeCompatBridge.NotifyAllyUltCast(Player, Player.Center, bladeUltimateCastId);
     }
 
     public void AddSlashedDream(int amount = 1)
@@ -215,7 +204,7 @@ public partial class NaughtPlayer : ModPlayer
             : ref alliedDebuffGlobalReadyAt;
 
         int defaultCooldown = isSelf ? SelfDebuffCooldownTicks : AlliedDebuffCooldownTicks;
-        int cooldown = AttributedNpcDebuffSystem.IsBalefireBind(debuffType)
+        int cooldown = LegacyBladeCompatBridge.IsSharedDebuff(debuffType)
             ? BalefireBindCooldownTicks
             : defaultCooldown;
         Dictionary<int, ulong> pool = isSelf ? selfDebuffCooldowns : alliedDebuffCooldowns;

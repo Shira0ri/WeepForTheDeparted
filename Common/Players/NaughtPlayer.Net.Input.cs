@@ -150,7 +150,14 @@ public partial class NaughtPlayer
         )
         {
             var path = NaughtDash.FindPath(Player, aim);
-            dashPreview = (inputSequence, WeepNet.Tick, Player.position, path.End, path.Direction);
+            dashPreview = (
+                inputSequence,
+                WeepNet.Tick,
+                Player.position,
+                path.End,
+                path.Direction,
+                Player.velocity
+            );
         }
     }
 

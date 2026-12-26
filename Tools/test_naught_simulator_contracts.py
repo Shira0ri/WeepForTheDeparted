@@ -91,6 +91,263 @@ class SimulatorContractTests(unittest.TestCase):
                         self.assertAlmostEqual(sum(res["shares"].values()), 100.0, places=6)
                         self.assertGreaterEqual(res["ult_casts"], 0)
 
+    def test_mirage_weft_active_at_e2_plus_and_deals_thread_damage(self):
+        wb = simulator.load_weep_balance()
+        for track in ("vanilla", "calamity"):
+            with self.subTest(track=track):
+                res_default = simulator.simulate_rotation(
+                    wb[track], "E2", atk_spd_bonus=0.25, crit_chance=0.40, scenario="charmed"
+                )
+                self.assertTrue(res_default["loadout"].startswith("MirageWeft/"))
+                # MirageWeft thread contributes charm damage even when ThunderCore also procs.
+                res_mw_karma = simulator.simulate_rotation(
+                    wb[track], "E3", atk_spd_bonus=0.25, crit_chance=0.40, scenario="charmed",
+                    soul_override="MirageWeft", ruin_override="KarmaSever",
+                )
+                res_nd_karma = simulator.simulate_rotation(
+                    wb[track], "E3", atk_spd_bonus=0.25, crit_chance=0.40, scenario="charmed",
+                    soul_override="NamelessDecoy", ruin_override="KarmaSever",
+                )
+                self.assertGreater(res_mw_karma["shares"]["charm"], 0.0)
+                self.assertEqual(res_nd_karma["shares"]["charm"], 0.0)
+                # MirageWeftThread applies no debuff of its own; toggling thread damage with identical dash CD
+                # must add thread damage without granting extra Ult casts via fabricated debuff procs.
+                prof_zero = copy.deepcopy(wb[track])
+                prof_zero["MirageWeftDamageMult"] = 0.0
+                prof_zero["MirageWeftDashCdMult"] = 1.0
+                prof_dmg = copy.deepcopy(prof_zero)
+                prof_dmg["MirageWeftDamageMult"] = wb[track]["MirageWeftDamageMult"]
+                res_zero = simulator.simulate_rotation(
+                    prof_zero, "E3", atk_spd_bonus=0.25, crit_chance=0.40, scenario="charmed",
+                    soul_override="MirageWeft", ruin_override="KarmaSever",
+                )
+                res_dmg = simulator.simulate_rotation(
+                    prof_dmg, "E3", atk_spd_bonus=0.25, crit_chance=0.40, scenario="charmed",
+                    soul_override="MirageWeft", ruin_override="KarmaSever",
+                )
+                self.assertEqual(res_zero["ult_casts"], res_dmg["ult_casts"])
+                self.assertGreater(res_dmg["kit_mult"], res_zero["kit_mult"])
+                self.assertGreater(res_dmg["shares"]["charm"], 0.0)
+
+    def test_post_ml_ex_followup_only_fires_when_post_ml_and_resets_on_ult(self):
+        wb = simulator.load_weep_balance()
+        pre_ml = simulator.simulate_rotation(
+            wb["calamity"], "E6", atk_spd_bonus=0.30, crit_chance=0.60, scenario="charmed", is_post_ml=False
+        )
+        post_ml = simulator.simulate_rotation(
+            wb["calamity"], "E6", atk_spd_bonus=0.30, crit_chance=0.60, scenario="charmed", is_post_ml=True
+        )
+        self.assertEqual(pre_ml["ex_procs"], 0)
+        self.assertGreater(post_ml["ex_procs"], 0)
+        self.assertGreater(post_ml["kit_mult"], pre_ml["kit_mult"])
+        self.assertGreater(post_ml["shares"]["ult"], pre_ml["shares"]["ult"])
+        # EX cooldown (1080 ticks = 18s -> max 10 natural procs in 180s) resets on Ult casts.
+        self.assertGreater(post_ml["ex_procs"], 180 * 60 // int(wb["calamity"]["ExFollowUpCooldownTicks"]))
+
+    def test_karma_sever_e6_scale_increases_charm_dr_bypass(self):
+        wb = simulator.load_weep_balance()
+        prof = copy.deepcopy(wb["calamity"])
+        prof["KarmaSeverE6Scale"] = 0.0
+        zero_scale = simulator.simulate_rotation(
+            prof, "E6", atk_spd_bonus=0.30, crit_chance=0.60, scenario="charmed",
+            tide_override="WitheredRiver", ruin_override="KarmaSever",
+        )
+        full_scale = simulator.simulate_rotation(
+            wb["calamity"], "E6", atk_spd_bonus=0.30, crit_chance=0.60, scenario="charmed",
+            tide_override="WitheredRiver", ruin_override="KarmaSever",
+        )
+        self.assertGreater(full_scale["charm_dr_bypass"], zero_scale["charm_dr_bypass"])
+        # E5 does NOT apply KarmaSeverE6Scale even when non-zero.
+        e5_zero = simulator.simulate_rotation(
+            prof, "E5", atk_spd_bonus=0.30, crit_chance=0.60, scenario="charmed",
+            tide_override="WitheredRiver", ruin_override="KarmaSever",
+        )
+        e5_full = simulator.simulate_rotation(
+            wb["calamity"], "E5", atk_spd_bonus=0.30, crit_chance=0.60, scenario="charmed",
+            tide_override="WitheredRiver", ruin_override="KarmaSever",
+        )
+        self.assertAlmostEqual(e5_full["charm_dr_bypass"], e5_zero["charm_dr_bypass"], places=6)
+        # NaughtDash is excluded from IsE6InheritedUltimateStrike: inflating DashSlashDamageMults must
+        # dilute karma_dr_bypass (not raise it toward KarmaSeverBossDrPeel * KarmaSeverE6Scale).
+        prof_big_dash = copy.deepcopy(wb["calamity"])
+        prof_big_dash["DashSlashDamageMults"] = [40.0, 40.0, 40.0, 40.0]
+        big_dash = simulator.simulate_rotation(
+            prof_big_dash, "E6", atk_spd_bonus=0.30, crit_chance=0.60, scenario="charmed",
+            tide_override="WitheredRiver", ruin_override="KarmaSever",
+        )
+        self.assertLess(big_dash["karma_dr_bypass"], full_scale["karma_dr_bypass"])
+
+    def test_abyss_grip_respects_max_debuffs_and_active_debuff_count(self):
+        wb = simulator.load_weep_balance()
+        prof = wb["vanilla"]
+        low_debuffs = simulator.simulate_rotation(
+            prof, "Pre-Boss", atk_spd_bonus=0.10, scenario="charmed", has_sig=False, ext_debuffs=0
+        )
+        three_debuffs = simulator.simulate_rotation(
+            prof, "Pre-Boss", atk_spd_bonus=0.10, scenario="charmed", has_sig=True, ext_debuffs=1
+        )
+        over_cap = simulator.simulate_rotation(
+            prof, "Pre-Boss", atk_spd_bonus=0.10, scenario="charmed", has_sig=True, ext_debuffs=5
+        )
+        per = prof["AbyssGripPerDebuff"]
+        max_d = prof["AbyssGripMaxDebuffs"]
+        self.assertGreater(three_debuffs["vuln"], per * 2.5)
+        self.assertLessEqual(three_debuffs["vuln"], per * max_d + 1e-9)
+        self.assertAlmostEqual(three_debuffs["vuln"], over_cap["vuln"], places=6)
+        self.assertLess(low_debuffs["vuln"], three_debuffs["vuln"])
+
+    def test_stage_crit_includes_table_e1_and_lc_crit_and_clamps_at_one(self):
+        wb = simulator.load_weep_balance()
+        no_sig_pre = simulator._stage_crit_and_tier(wb, "vanilla", "vanilla", "Gearing up", "Pre-Boss", 10.0, False)
+        sig_pre = simulator._stage_crit_and_tier(wb, "vanilla", "vanilla", "Gearing up", "Pre-Boss", 10.0, True)
+        self.assertAlmostEqual(no_sig_pre, (10.0 + 9.0 + wb["vanilla_crit"][0]) / 100.0, places=6)
+        self.assertAlmostEqual(sig_pre, (10.0 + 9.0 + wb["vanilla_crit"][0] + wb["lc_crit"][0]) / 100.0, places=6)
+        e6_idx = simulator.CALAMITY_STAGE_TO_TABLE_IDX[("calamity_post_ml", "Pre-Yharon")]
+        sig_e6 = simulator._stage_crit_and_tier(wb, "calamity", "calamity_post_ml", "Pre-Yharon", "E6", 20.0, True)
+        expected_e6 = (20.0 + 9.0 + wb["calamity_crit"][e6_idx] + wb["calamity"]["E1CritBonus"] + wb["lc_crit"][2]) / 100.0
+        self.assertAlmostEqual(sig_e6, expected_e6, places=6)
+        vanilla_ml_idx = simulator.VANILLA_STAGE_TO_TABLE_IDX["Pre-Moon Lord"]
+        vanilla_end_idx = simulator.VANILLA_STAGE_TO_TABLE_IDX["Endgame"]
+        self.assertAlmostEqual(
+            simulator._stage_bonus_crit_pct(wb, "vanilla", "vanilla", "Pre-Moon Lord", "E6", True),
+            wb["vanilla_crit"][vanilla_ml_idx] + wb["vanilla"]["E1CritBonus"] + wb["lc_crit"][1],
+            places=6,
+        )
+        self.assertAlmostEqual(
+            simulator._stage_bonus_crit_pct(wb, "vanilla", "vanilla", "Endgame", "E6", True),
+            wb["vanilla_crit"][vanilla_end_idx] + wb["vanilla"]["E1CritBonus"] + wb["lc_crit"][2],
+            places=6,
+        )
+        clamped = simulator._stage_crit_and_tier(wb, "calamity", "calamity_post_ml", "Pre-Yharon", "E6", 95.0, True)
+        self.assertEqual(clamped, 1.0)
+
+    def test_audit_rows_applies_zero_dr_armor_pen_fallback(self):
+        wb = simulator.load_weep_balance()
+        meta_stats = {("vanilla", "Pre-Wall of Flesh", "M"): {
+            "dmg_pct": 0.5, "dmg_true_melee": 0.0, "crit_pct": 20.0, "crit_dmg_pct": 0.0,
+            "atk_spd": 0.2, "armor_pen": 0.0, "minions": 1.0,
+        }}
+        curve = [{"era": "vanilla", "stage": "Pre-Wall of Flesh", "def": "40", "dr": "0.0", "true_melee_100": "200.0"}]
+        fake_kit = {
+            "kit_mult": 1.5, "def_shred": 0.35, "domain_def_shred": 0.0,
+            "vuln": 0.0, "dr_bypass": 0.15,
+            "withered_dr_bypass": 0.10, "karma_dr_bypass": 0.05,
+            "charm_dr_bypass": 0.15, "true_dmg_share": 0.0,
+        }
+        fake_prof = {"name": "t", "class": "M", "archetype": "true_melee", "track": "vanilla", "weapon_prefix": "godly",
+                     "base_crit": 4.0, "scales_atk_spd": True, "lmb_hits_per_sec": 3.871, "lmb_hit_mult": 1.10, "kit_nodes": {"A6": fake_kit}}
+        fake_sim = {"node": "A6", "shares": {"lmb": 50, "dash": 10, "volley": 10, "rift_dot": 5, "ult": 20, "charm": 5}}
+        captured_extras = []
+
+        def fake_eval(_dmg, _st, _def, _dr, _prof, _kit, extra=None, is_lmb=False):
+            captured_extras.append((is_lmb, dict(extra or {})))
+            return 100.0
+
+        fake_solver = SimpleNamespace(
+            UNLOCK_ORDER=["Pre-Boss", "A2", "A4", "A6", "E1", "E2", "E3", "E4", "E5", "E6"],
+            STAGE_UNLOCK={("vanilla", "Pre-Wall of Flesh"): "A6"},
+            ARCHETYPE_COL={"true_melee": ("true_melee_100", 0.60)},
+            CHRYSOS_CAPS={"def_shred": 0.40, "vuln": 0.35, "dr_bypass": 0.25},
+            load_inputs=lambda: (curve, meta_stats),
+            menacing_bonus=lambda _e, _s: 0.20,
+            resolve_kit_node=lambda _p, _n: fake_kit,
+            run_solver=lambda _p, use_menacing=True: [{"era": "vanilla", "stage": "Pre-Wall of Flesh", "base_dmg": 8}],
+            eval_dps=fake_eval,
+        )
+        with mock.patch.object(simulator, "shb", fake_solver):
+            simulator.audit_rows(
+                wb, {"vanilla": fake_prof, "calamity": fake_prof},
+                {"vanilla": [fake_sim], "calamity": [fake_sim]},
+                "charmed", 0.90, True, 1,
+            )
+        kit_call = next(extra for is_lmb, extra in captured_extras if not is_lmb)
+        lmb_call = next(extra for is_lmb, extra in captured_extras if is_lmb)
+        # Uses domain_def_shred (0.0, ignoring ScalingArmorPenetration 0.35) and floors separately:
+        # floor(40 * 0.10) + floor(40 * 0.05) = 4 + 2 = 6.
+        self.assertEqual(kit_call["armor_pen"], 6.0)
+        self.assertNotIn("armor_pen", lmb_call)
+        # Both kit and LMB receive matching table + LC crit (no E1 at A6).
+        expected_crit = wb["vanilla_crit"][simulator.VANILLA_STAGE_TO_TABLE_IDX["Pre-Wall of Flesh"]] + wb["lc_crit"][0]
+        self.assertAlmostEqual(kit_call["crit_pct"], expected_crit, places=6)
+        self.assertAlmostEqual(lmb_call["crit_pct"], expected_crit, places=6)
+        # Verify separate flooring differs from combined flooring (def=35 -> floor(3.5)+floor(1.75)=3+1=4 vs floor(5.25)=5).
+        self.assertEqual(simulator._stage_bonus_crit_pct(wb, "vanilla", "vanilla", "Pre-Wall of Flesh", "A6", True), expected_crit)
+        fake_kit_35 = dict(fake_kit, domain_def_shred=0.0)
+        curve_35 = [{"era": "vanilla", "stage": "Pre-Wall of Flesh", "def": "35", "dr": "0.0", "true_melee_100": "200.0"}]
+        captured_35 = []
+        fake_solver_35 = SimpleNamespace(
+            UNLOCK_ORDER=fake_solver.UNLOCK_ORDER, STAGE_UNLOCK=fake_solver.STAGE_UNLOCK,
+            ARCHETYPE_COL=fake_solver.ARCHETYPE_COL, CHRYSOS_CAPS=fake_solver.CHRYSOS_CAPS,
+            load_inputs=lambda: (curve_35, meta_stats), menacing_bonus=lambda _e, _s: 0.20,
+            resolve_kit_node=lambda _p, _n: fake_kit_35,
+            run_solver=lambda _p, use_menacing=True: [{"era": "vanilla", "stage": "Pre-Wall of Flesh", "base_dmg": 8}],
+            eval_dps=lambda _d, _st, _def, _dr, _p, _k, extra=None, is_lmb=False: captured_35.append((is_lmb, dict(extra or {}))) or 100.0,
+        )
+        with mock.patch.object(simulator, "shb", fake_solver_35):
+            simulator.audit_rows(
+                wb, {"vanilla": fake_prof, "calamity": fake_prof},
+                {"vanilla": [fake_sim], "calamity": [fake_sim]},
+                "charmed", 0.90, True, 1,
+            )
+        self.assertEqual(next(e for is_lmb, e in captured_35 if not is_lmb)["armor_pen"], 4.0)
+
+    def test_audit_rows_only_enables_ex_followup_for_post_ml_stages(self):
+        wb = simulator.load_weep_balance()
+        stats = {
+            ("calamity_hm", "Pre-Moon Lord", "M"): {
+                "dmg_pct": 0.8, "dmg_true_melee": 0.0, "crit_pct": 40.0, "crit_dmg_pct": 0.1,
+                "atk_spd": 0.3, "armor_pen": 12.0, "minions": 1.0,
+            },
+            ("calamity_post_ml", "Pre-Yharon", "M"): {
+                "dmg_pct": 1.3, "dmg_true_melee": 0.2, "crit_pct": 60.0, "crit_dmg_pct": 0.0,
+                "atk_spd": 0.2, "armor_pen": 12.0, "minions": 1.0,
+            },
+        }
+        curve = [
+            {"era": "calamity_hm", "stage": "Pre-Moon Lord", "def": "50", "dr": "15.0", "true_melee_100": "2081.0"},
+            {"era": "calamity_post_ml", "stage": "Pre-Yharon", "def": "90", "dr": "0.0", "true_melee_100": "21610.0"},
+        ]
+        post_ml_kit = {"kit_mult": 2.30, "def_shred": 0.2, "vuln": 0.0, "dr_bypass": 0.15, "charm_dr_bypass": 0.10, "true_dmg_share": 0.0}
+        fake_prof = {"name": "t", "class": "M", "archetype": "true_melee", "track": "calamity", "weapon_prefix": "godly",
+                     "base_crit": 4.0, "scales_atk_spd": True, "lmb_hits_per_sec": 3.871, "lmb_hit_mult": 1.10, "kit_nodes": {"E6": post_ml_kit}}
+        fake_sim = {"node": "E6", "shares": {"lmb": 40, "dash": 10, "volley": 10, "rift_dot": 5, "ult": 30, "charm": 5}}
+        seen_kits = []
+
+        def fake_eval(_dmg, _st, _def, _dr, _prof, kit, extra=None, is_lmb=False):
+            if not is_lmb:
+                seen_kits.append(kit["kit_mult"])
+            return 100.0
+
+        fake_solver = SimpleNamespace(
+            UNLOCK_ORDER=["Pre-Boss", "A2", "A4", "A6", "E1", "E2", "E3", "E4", "E5", "E6"],
+            STAGE_UNLOCK={
+                ("calamity_hm", "Pre-Moon Lord"): "E6",
+                ("calamity_post_ml", "Pre-Yharon"): "E6",
+            },
+            ARCHETYPE_COL={"true_melee": ("true_melee_100", 0.60)},
+            CHRYSOS_CAPS={"def_shred": 0.40, "vuln": 0.35, "dr_bypass": 0.25},
+            load_inputs=lambda: (curve, stats),
+            menacing_bonus=lambda _e, _s: 0.24,
+            resolve_kit_node=lambda _p, _n: post_ml_kit,
+            run_solver=lambda _p, use_menacing=True: [
+                {"era": "calamity_hm", "stage": "Pre-Moon Lord", "base_dmg": 80},
+                {"era": "calamity_post_ml", "stage": "Pre-Yharon", "base_dmg": 400},
+            ],
+            solve_base_dmg=lambda _target, _st, _def, _dr, _prof, kit: 99 if kit["kit_mult"] < 2.15 else 400,
+            eval_dps=fake_eval,
+        )
+        with mock.patch.object(simulator, "shb", fake_solver):
+            report = simulator.audit_rows(
+                wb, {"vanilla": fake_prof, "calamity": fake_prof},
+                {"vanilla": [fake_sim], "calamity": [fake_sim]},
+                "charmed", 0.90, True, 1,
+            )
+        # Pre-Moon Lord must use simulated pre-ML E6 (< 2.15) for both kit_mult and solved_damage.
+        self.assertLess(seen_kits[0], 2.15)
+        self.assertEqual(seen_kits[1], 2.30)
+        self.assertEqual(report["rows"][0]["solved_damage"], 99)
+        self.assertEqual(report["rows"][1]["solved_damage"], 400)
+
     def test_balance_profile_parser_parity_and_missing_const_or_lc_raises(self):
         import re
 

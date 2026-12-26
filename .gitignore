@@ -61,4 +61,5 @@ Tools/*
 !Tools/generate_rainblade_petal.py
 !Tools/test_rainblade_petal.py
 !Tools/BALANCE_SIMULATOR.md
+!Tools/naught-balance-baseline.json
 Directory.Build.targets

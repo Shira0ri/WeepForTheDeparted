@@ -36,8 +36,7 @@ public partial class SlashedDreamUltimate
             Owner.whoAmI,
             position,
             target == null ? ushort.MaxValue : (ushort)target.whoAmI,
-            target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0,
-            0f
+            target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0
         );
     }
 
@@ -151,7 +150,7 @@ public partial class SlashedDreamUltimate
         if (cue != 10 || Owner == null)
             return;
         finisherFocal = position;
-        ScreenBreakFinisherSystem.BeginFracture(Owner.whoAmI, position, target, generation, 0f);
+        ScreenBreakFinisherSystem.BeginFracture(Owner.whoAmI, position, target, generation);
     }
 
     private void PresentRainbladeFlowerCue(
