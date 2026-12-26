@@ -12,14 +12,18 @@ internal static class UltimateChoreographyDriver
         int cooldown,
         bool held,
         bool pressed,
-        bool pendingStrike
+        bool pendingStrike,
+        bool isSwinging
     )
     {
-        int nextTime = remainingTime - 1;
+        bool locked = pendingStrike || isSwinging || cooldown > 0;
+        int nextTime = locked ? remainingTime : Math.Max(0, remainingTime - 1);
         int nextHold = held ? holdTimer + 1 : 0;
         bool autoAdvance = stage >= 0 && stage < 4 && nextHold >= holdThreshold;
         bool advance =
-            !pendingStrike && ((pressed && cooldown <= 0) || autoAdvance || nextTime <= 0);
+            !pendingStrike
+            && cooldown <= 0
+            && (pressed || autoAdvance || (!locked && nextTime <= 0));
         return new UltimatePhaseFrameOutput(nextTime, nextHold, advance);
     }
 

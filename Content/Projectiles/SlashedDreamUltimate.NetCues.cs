@@ -65,7 +65,13 @@ public partial class SlashedDreamUltimate
         );
     }
 
-    private void SendImpact(WeepCueId cue, byte variant, Vector2 position, NPC? target)
+    private void SendImpact(
+        WeepCueId cue,
+        byte variant,
+        Vector2 position,
+        NPC? target,
+        int value = 0
+    )
     {
         if (Main.netMode == NetmodeID.Server && Owner != null)
             WeepCueRouter.Emit(
@@ -74,6 +80,7 @@ public partial class SlashedDreamUltimate
                 position,
                 CastId,
                 variant,
+                value: value,
                 target: target == null ? ushort.MaxValue : (ushort)target.whoAmI,
                 targetGeneration: target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0,
                 impactSize: target == null ? Vector2.Zero : new Vector2(target.width, target.height)
@@ -87,6 +94,7 @@ public partial class SlashedDreamUltimate
         ushort target,
         uint generation,
         Vector2 impactSize,
+        int value = 0,
         bool cameraFeedback = true
     )
     {
@@ -128,7 +136,8 @@ public partial class SlashedDreamUltimate
                 target,
                 generation,
                 impactSize,
-                angle
+                angle,
+                value
             );
         }
 
@@ -180,11 +189,18 @@ public partial class SlashedDreamUltimate
         ushort target,
         uint generation,
         Vector2 impactSize,
-        float angle
+        float angle,
+        int value
     )
     {
         if (Owner == null)
             return;
+        float durationScale =
+            value > 0
+                ? ComputeFlowerDurationScale(value)
+                : ComputeFlowerDurationScale(
+                    RainbladeFlowerScaledTotalTicks(Owner.GetModPlayer<NaughtPlayer>())
+                );
         RainbladeFlowerSystem.SpawnFromImpactCue(
             (byte)cue,
             variant,
@@ -194,7 +210,7 @@ public partial class SlashedDreamUltimate
             generation,
             impactSize,
             angle,
-            RainbladeFlowerDurationScale()
+            durationScale
         );
     }
 

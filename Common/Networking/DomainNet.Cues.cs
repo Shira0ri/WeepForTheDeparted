@@ -212,6 +212,7 @@ internal static partial class DomainNet
                     slot,
                     cast,
                     variant,
+                    value,
                     position,
                     target,
                     targetGeneration,
@@ -235,6 +236,7 @@ internal static partial class DomainNet
         int slot,
         uint cast,
         byte variant,
+        int value,
         Vector2 position,
         ushort target,
         uint targetGeneration,
@@ -257,7 +259,8 @@ internal static partial class DomainNet
                 position,
                 target,
                 targetGeneration,
-                impactSize
+                impactSize,
+                value
             );
     }
 

@@ -19,6 +19,9 @@ internal static class RainbladeFlowerTuning
     internal const float DiamondPinchStartTick = 86f;
     internal const float DiamondNeedleAtTick = 126f;
     internal const float DiamondEndTick = 134f;
+    internal const float PostDiamondLockoutSeconds = 0.30f;
+    internal const float PostDiamondLockoutTicks = PostDiamondLockoutSeconds * TicksPerSecond;
+    internal const float BladesongDurationScale = 0.65f;
     internal const float PetalAlphaFadeStartTick = 140f;
     internal const float LightningEndTick = PetalHalfGoneTick;
     internal const float TendrilEndTick = PetalHalfGoneTick;

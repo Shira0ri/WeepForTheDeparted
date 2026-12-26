@@ -1,4 +1,6 @@
 using System;
+using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Tests;
@@ -9,14 +11,19 @@ public static class UltimateChoreographyTests
     {
         TestUnsheath();
         TestReplicaTiming();
+        TestFlowerLockoutScalingAndHitstop();
         for (int stage = 0; stage < 4; stage++)
         {
-            Check(false, 100, 0, stage, 3, 0, false, false, false);
-            Check(true, 100, 2, stage, 3, 50, true, false, false);
-            Check(true, 100, 0, stage, 3, 0, false, true, false);
-            Check(false, 100, 0, stage, 3, 1, false, true, false);
-            Check(true, 1, 0, stage, 3, 99, false, false, false);
-            Check(false, 1, 2, stage, 3, 0, true, true, true);
+            Check(false, 99, 100, 0, stage, 3, 0, false, false, false, false);
+            Check(false, 100, 100, 2, stage, 3, 50, true, false, false, false);
+            Check(true, 99, 100, 2, stage, 3, 0, true, false, false, false);
+            Check(true, 99, 100, 0, stage, 3, 0, false, true, false, false);
+            Check(false, 100, 100, 0, stage, 3, 1, false, true, false, false);
+            Check(false, 1, 1, 0, stage, 3, 99, false, false, false, false);
+            Check(false, 1, 1, 0, stage, 3, 0, false, false, false, true);
+            Check(true, 0, 1, 0, stage, 3, 0, false, false, false, false);
+            Check(true, 0, 0, 0, stage, 3, 0, false, false, false, false);
+            Check(false, 1, 1, 2, stage, 3, 0, true, true, true, false);
         }
 
         var released = UltimateChoreographyDriver.EvaluateAdmission(
@@ -25,6 +32,7 @@ public static class UltimateChoreographyTests
             0,
             8,
             0,
+            false,
             false,
             false,
             false
@@ -77,8 +85,92 @@ public static class UltimateChoreographyTests
         }
     }
 
+    private static void TestFlowerLockoutScalingAndHitstop()
+    {
+        int baseTicks = SlashedDreamUltimate.ComputeFlowerScaledTotalTicks(1f, 1f, false);
+        float baseScale = SlashedDreamUltimate.ComputeFlowerDurationScale(baseTicks);
+        int baseRealLockout = SlashedDreamUltimate.ComputeFlowerLockoutRealTicks(1, baseScale);
+        if (baseTicks != 150 || baseRealLockout != 152)
+            throw new InvalidOperationException(
+                $"Baseline flower lockout mismatch: total={baseTicks}, lockout={baseRealLockout}."
+            );
+
+        int bladesongTicks = SlashedDreamUltimate.ComputeFlowerScaledTotalTicks(1f, 1f, true);
+        int speedAndBladesongTicks = SlashedDreamUltimate.ComputeFlowerScaledTotalTicks(
+            1.5f,
+            1f,
+            true
+        );
+        int fastUltTicks = SlashedDreamUltimate.ComputeFlowerScaledTotalTicks(1f, 4f, false);
+        int extremeTicks = SlashedDreamUltimate.ComputeFlowerScaledTotalTicks(1.5f, 10f, true);
+        if (
+            !(
+                bladesongTicks < baseTicks
+                && speedAndBladesongTicks < bladesongTicks
+                && fastUltTicks < speedAndBladesongTicks
+                && extremeTicks >= 2
+                && extremeTicks < fastUltTicks
+            )
+        )
+            throw new InvalidOperationException(
+                "Flower duration did not monotonically shorten with BladesongRain, attack speed, and Fast Ultimate."
+            );
+
+        int[] testTotalTicks =
+        [
+            baseTicks,
+            bladesongTicks,
+            speedAndBladesongTicks,
+            fastUltTicks,
+            extremeTicks,
+        ];
+        foreach (int scaledTicks in testTotalTicks)
+        {
+            float scale = SlashedDreamUltimate.ComputeFlowerDurationScale(scaledTicks);
+            float totalSec = RainbladeFlowerSystem.ComputeTotalDuration(1, scale);
+            foreach (int hitstop in new[] { 0, 1, 3, 5 })
+            {
+                int realLockout = SlashedDreamUltimate.ComputeFlowerLockoutRealTicks(1, scale);
+                int cooldown = SlashedDreamUltimate.ComputeFlowerLockoutCooldownTicks(
+                    1,
+                    scale,
+                    hitstop
+                );
+                // Simulate impact frame decrement, hitstop pause, then post-hitstop frames.
+                int remainingCooldown = cooldown - 1;
+                if (remainingCooldown <= 0)
+                    throw new InvalidOperationException(
+                        $"Flower lockout unlocked on the impact frame itself (scaledTicks={scaledTicks}, hitstop={hitstop})."
+                    );
+                int realFrames = hitstop;
+                while (remainingCooldown > 0)
+                {
+                    remainingCooldown--;
+                    realFrames++;
+                }
+
+                int expectedFrames = Math.Max(realLockout, hitstop + 1);
+                if (realFrames != expectedFrames)
+                    throw new InvalidOperationException(
+                        $"Hitstop-adjusted flower lockout mismatch: expected {expectedFrames}, got {realFrames} (scaledTicks={scaledTicks}, hitstop={hitstop})."
+                    );
+
+                float unlockAgeSec = realFrames / RainbladeFlowerTuning.TicksPerSecond;
+                var stateAtUnlock = RainbladeFlowerSystem.EvaluateTimelineAtAge(
+                    unlockAgeSec,
+                    totalSec
+                );
+                if (stateAtUnlock.DiamondAlpha > 0f)
+                    throw new InvalidOperationException(
+                        $"Slash unlocked while Rainblade flower diamond was still visible (scaledTicks={scaledTicks}, hitstop={hitstop})."
+                    );
+            }
+        }
+    }
+
     private static void Check(
         bool expected,
+        int expectedTime,
         int time,
         int hold,
         int stage,
@@ -86,7 +178,8 @@ public static class UltimateChoreographyTests
         int cooldown,
         bool held,
         bool pressed,
-        bool pending
+        bool pending,
+        bool swinging
     )
     {
         var output = UltimateChoreographyDriver.EvaluateAdmission(
@@ -97,9 +190,12 @@ public static class UltimateChoreographyTests
             cooldown,
             held,
             pressed,
-            pending
+            pending,
+            swinging
         );
-        if (output.AdvanceSlash != expected)
-            throw new InvalidOperationException($"Admission mismatch at stage {stage}.");
+        if (output.AdvanceSlash != expected || output.RemainingSlashingTime != expectedTime)
+            throw new InvalidOperationException(
+                $"Admission mismatch at stage {stage}: advance={output.AdvanceSlash} (expected {expected}), time={output.RemainingSlashingTime} (expected {expectedTime})."
+            );
     }
 }

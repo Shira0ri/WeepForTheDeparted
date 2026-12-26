@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -82,8 +83,19 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         NPC? primaryTarget = FindPrimaryTarget();
         Vector2 cutCenter = GetRainbladeCutCenter(primaryTarget, naughtPlayer);
-        SendImpact(WeepCueId.UltRainblade, (byte)index, cutCenter, primaryTarget);
-        PresentSinglePlayerRainblade(index, angle, cutCenter, primaryTarget);
+        int flowerTotalTicks = RainbladeFlowerScaledTotalTicks(naughtPlayer);
+        float flowerDurationScale = ComputeFlowerDurationScale(flowerTotalTicks);
+        if (primaryTarget != null)
+        {
+            int flowerCooldown = ComputeFlowerLockoutCooldownTicks(
+                (byte)index,
+                flowerDurationScale,
+                hitstopFrames
+            );
+            slashCooldown = Math.Max(slashCooldown, flowerCooldown);
+        }
+        SendImpact(WeepCueId.UltRainblade, (byte)index, cutCenter, primaryTarget, flowerTotalTicks);
+        PresentSinglePlayerRainblade(index, angle, cutCenter, primaryTarget, flowerDurationScale);
 
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
 
@@ -112,7 +124,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
         int index,
         float angle,
         Vector2 cutCenter,
-        NPC? primaryTarget
+        NPC? primaryTarget,
+        float flowerDurationScale
     )
     {
         if (Main.netMode == NetmodeID.SinglePlayer)
@@ -138,17 +151,64 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     ? Vector2.Zero
                     : new Vector2(primaryTarget.width, primaryTarget.height),
                 angle,
-                RainbladeFlowerDurationScale()
+                flowerDurationScale
             );
         }
     }
 
-    private float RainbladeFlowerDurationScale()
+    private int RainbladeFlowerScaledTotalTicks(NaughtPlayer? naughtPlayer)
     {
-        if (!IsFastUltimateEnabled)
-            return 1f;
+        float abilityAnimSpeed = naughtPlayer != null ? naughtPlayer.GetAbilityAnimSpeed() : 1f;
+        bool hasBladesong = naughtPlayer != null && naughtPlayer.HasBladesongRain;
+        return ComputeFlowerScaledTotalTicks(abilityAnimSpeed, cinematicSpeed, hasBladesong);
+    }
+
+    internal static int ComputeFlowerScaledTotalTicks(
+        float abilityAnimSpeed,
+        float cinematicSpeed,
+        bool hasBladesong
+    )
+    {
+        float combinedSpeed = ChrysosAnimSpeed.CombineWithCinematicSpeed(
+            abilityAnimSpeed,
+            cinematicSpeed
+        );
+        float bladesongScale = hasBladesong ? RainbladeFlowerTuning.BladesongDurationScale : 1f;
         int totalTicks = (int)MathF.Round(RainbladeFlowerTuning.TotalTicks);
-        return ScaleUltTicks(totalTicks, minTicks: 2) / (float)totalTicks;
+        return ChrysosAnimSpeed.ScaleDurationTicks(
+            (int)MathF.Round(totalTicks * bladesongScale),
+            combinedSpeed,
+            minTicks: 2
+        );
+    }
+
+    internal static float ComputeFlowerDurationScale(int scaledTotalTicks)
+    {
+        int clamped = Math.Clamp(scaledTotalTicks, 2, 1000);
+        return clamped / RainbladeFlowerTuning.TotalTicks;
+    }
+
+    internal static int ComputeFlowerLockoutRealTicks(byte variant, float durationScale)
+    {
+        float safeScale =
+            float.IsFinite(durationScale) && durationScale > 0f
+                ? MathF.Max(0.01f, durationScale)
+                : 1f;
+        float lockoutTicks =
+            (RainbladeFlowerTuning.DiamondEndTick + RainbladeFlowerTuning.PostDiamondLockoutTicks)
+            * RainbladeFlowerTuning.HoldScale(variant)
+            * safeScale;
+        return Math.Max(1, (int)MathF.Ceiling(lockoutTicks));
+    }
+
+    internal static int ComputeFlowerLockoutCooldownTicks(
+        byte variant,
+        float durationScale,
+        int hitstopTicks
+    )
+    {
+        int realTicks = ComputeFlowerLockoutRealTicks(variant, durationScale);
+        return Math.Max(2, realTicks - Math.Max(0, hitstopTicks) + 1);
     }
 
     private Vector2 GetRainbladeCutCenter(NPC? primaryTarget, NaughtPlayer naughtPlayer)

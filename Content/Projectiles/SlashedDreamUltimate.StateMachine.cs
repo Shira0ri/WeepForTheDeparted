@@ -198,7 +198,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
             slashCooldown,
             isHolding,
             justPressed,
-            hasPendingStrike
+            hasPendingStrike,
+            isSwinging
         );
         remainingSlashingTime = output.RemainingSlashingTime;
         holdTimer = output.HoldTimer;
