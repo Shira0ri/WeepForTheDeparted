@@ -61,18 +61,18 @@ float4 PetalPS(float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR0
     float dFront = (u - localFront) / 0.038;
     float burn = exp(-(dFront * dFront)) * uBurnFade * (0.65 + 0.55 * max(fbm, 0.0));
 
-    // Sample petal texture (premultiplied alpha in XNA/FNA content pipeline).
-    float4 texel = tex2D(uImage0, uv) * color;
+    // Uploaded mod PNG/.rawimg texels carry straight RGB; vertex color (Color.White * alpha) is premultiplied.
+    float4 raw = tex2D(uImage0, uv);
+    float outAlpha = raw.a * color.a;
 
-    // Body pass: preserve crisp baked outer rim & inner concentric contour; add burn edge & brief hit flash.
-    float3 bodyRgb = texel.rgb + float3(0.78, 0.24, 0.30) * (burn * texel.a);
-    bodyRgb = lerp(bodyRgb, float3(1.0, 0.56, 0.60) * texel.a, saturate(uPlasma) * 0.32);
-    float4 bodyOut = float4(saturate(bodyRgb) * erode, texel.a * erode);
+    // Body pass (BlendState.AlphaBlend = One, InvSrcAlpha): premultiply straight texel RGB by raw.a once.
+    float3 bodyRgb = raw.rgb * color.rgb * raw.a + float3(0.78, 0.24, 0.30) * (burn * outAlpha);
+    bodyRgb = lerp(bodyRgb, float3(1.0, 0.56, 0.60) * outAlpha, saturate(uPlasma) * 0.32);
+    float4 bodyOut = float4(saturate(bodyRgb) * erode, outAlpha * erode);
 
-    // Glow pass: unpremultiply once so FNA Additive (SrcAlpha) applies alpha & erode exactly once.
-    float3 glowBase = texel.rgb / max(texel.a, 0.0001);
-    float3 glowRgb = saturate(glowBase + float3(0.30, 0.30, 0.32) * burn);
-    float4 glowOut = float4(glowRgb, texel.a * erode);
+    // Glow pass (SrcAlpha, One additive): keep straight RGB straight so hardware applies outAlpha * erode once.
+    float3 glowRgb = saturate(raw.rgb + float3(0.30, 0.30, 0.32) * burn);
+    float4 glowOut = float4(glowRgb, outAlpha * erode);
 
     return lerp(bodyOut, glowOut, uGlowPass);
 }

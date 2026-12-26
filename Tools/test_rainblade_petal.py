@@ -106,7 +106,8 @@ class RainbladePetalTests(unittest.TestCase):
             self.assertIn(name.removesuffix('.png'), draw)
         self.assertIn('BlendState.AlphaBlend', draw)
         self.assertIn('BlendState.Additive', draw)
-        self.assertIn('WeepBlendStates.PremultipliedAdditive', draw)
+        self.assertIn('ChrysosRenderState.AdditivePreserveAlpha', draw)
+        self.assertNotIn('PremultipliedAdditive', draw)
 
     def test_generator_tuning_and_shader_parity(self):
         pw, ph = petal.PETAL_OUT_SIZE
@@ -139,6 +140,8 @@ class RainbladePetalTests(unittest.TestCase):
         self.assertIn(f'frac(uv.y * {petal.PETAL_ROWS:.1f})', fx)
         self.assertIn(f'{petal.PETAL_SPINE_HOOK:.3f}', fx)
         self.assertIn(f'{petal.PETAL_SPINE_POWER:.1f}', fx)
+        self.assertIn('raw.rgb * color.rgb * raw.a', fx)
+        self.assertNotIn('/ max(texel.a', fx)
 
     def _assert_zero_border(self, arr):
         self.assertEqual(arr[0, :, 3].max(), 0)

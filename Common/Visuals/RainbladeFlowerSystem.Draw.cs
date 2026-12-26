@@ -80,11 +80,11 @@ public sealed partial class RainbladeFlowerSystem
         DrawAuraPass(batch, BlendState.Additive, AuraPass.BackGlow);
         DrawAuraPass(batch, BlendState.AlphaBlend, AuraPass.Ink);
         DrawPetalPass(batch, device, BlendState.AlphaBlend, false);
-        DrawPetalPass(batch, device, BlendState.Additive, true);
-        DrawCorePass(batch, WeepBlendStates.PremultipliedAdditive, CoreLayer.Glow);
+        DrawPetalPass(batch, device, ChrysosRenderState.AdditivePreserveAlpha, true);
+        DrawCorePass(batch, ChrysosRenderState.AdditivePreserveAlpha, CoreLayer.Glow);
         DrawAuraPass(batch, BlendState.Additive, AuraPass.FrontGlow);
         DrawCorePass(batch, BlendState.AlphaBlend, CoreLayer.Body);
-        DrawCorePass(batch, WeepBlendStates.PremultipliedAdditive, CoreLayer.Flash);
+        DrawCorePass(batch, ChrysosRenderState.AdditivePreserveAlpha, CoreLayer.Flash);
     }
 
     private enum CoreLayer
@@ -362,12 +362,14 @@ public sealed partial class RainbladeFlowerSystem
             baseSize * state.DiamondScaleX / RainbladeFlowerTuning.CoreTextureSize,
             baseSize * state.DiamondScaleY / RainbladeFlowerTuning.CoreTextureSize
         );
+        // Straight-alpha additive layers use SrcAlpha, so keep vertex RGB at 1 to avoid squaring alpha.
+        Color tint = layer == CoreLayer.Body ? Color.White * alpha : new Color(1f, 1f, 1f, alpha);
         // Diamond & vertical needle always stay screen-vertical (rotation = 0f).
         batch.Draw(
             texture,
             flower.Center - Main.screenPosition,
             null,
-            Color.White * alpha,
+            tint,
             0f,
             new Vector2(RainbladeFlowerTuning.CoreTextureSize * 0.5f),
             scale,
