@@ -44,9 +44,7 @@ public class AcheronChrysosRegistration : ModSystem
         AcheronUltOrbRenderer.Load(Mod);
 
         ChrysosHudRegistry.Register(BuildHudDescriptor());
-        ChrysosLedgerRegistry.Register(
-            AcheronLedgerBuilder.BuildDescriptor(static () => _emblemAsset?.Value)
-        );
+        ChrysosLedgerRegistry.Register(AcheronLedgerBuilder.BuildDescriptor());
     }
 
     public override void OnWorldLoad() => ResetUiSessionState();

@@ -24,6 +24,14 @@ public static class NihilityLedgerTheme
     public static readonly Color VioletGlow = new Color(205, 75, 255);
     public static readonly Color HotWhite = new Color(255, 246, 242);
 
+    public static readonly Color CosmicSurface = new Color(12, 15, 29);
+    public static readonly Color CosmicSurfaceAlt = new Color(18, 22, 41);
+    public static readonly Color CosmicSurfaceHover = new Color(26, 31, 56);
+    public static readonly Color CosmicGold = new Color(235, 209, 150);
+    public static readonly Color CosmicCrimson = new Color(255, 92, 114);
+    public static readonly Color CosmicTextDim = new Color(172, 180, 206);
+    public static readonly Color CosmicTextMuted = new Color(112, 120, 148);
+
     public static void DrawBeveledBox(
         SpriteBatch sb,
         Rectangle rect,

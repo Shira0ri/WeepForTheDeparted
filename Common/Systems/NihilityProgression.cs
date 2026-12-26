@@ -169,7 +169,7 @@ public static class NihilityProgression
         };
     }
 
-    private static int MapVanillaToCalamityStageIndex(ChrysosVanillaStage stage)
+    internal static int MapVanillaToCalamityStageIndex(ChrysosVanillaStage stage)
     {
         return stage switch
         {

@@ -31,7 +31,7 @@ internal static partial class AcheronLedgerBuilder
         _lightConeCardArt = null;
     }
 
-    public static ChrysosLedgerDescriptor BuildDescriptor(Func<Texture2D?> getEmblemTexture)
+    public static ChrysosLedgerDescriptor BuildDescriptor()
     {
         return new ChrysosLedgerDescriptor
         {
@@ -40,6 +40,10 @@ internal static partial class AcheronLedgerBuilder
                 Language.GetTextValue(LedgerPrefix + "Header.DisplayName"),
             GetEpithet = static () => Language.GetTextValue(LedgerPrefix + "Header.Epithet"),
             GetRoleTag = static () => Language.GetTextValue(LedgerPrefix + "Header.RoleTag"),
+            GetPathName = static () => Language.GetTextValue(LedgerPrefix + "Header.PathName"),
+            GetCombatType = static () => Language.GetTextValue(LedgerPrefix + "Header.CombatType"),
+            GetIntroduction = static () =>
+                Language.GetTextValue(LedgerPrefix + "Header.Introduction"),
             WeaponItemType = ModContent.ItemType<Naught>(),
             Palette = new ChrysosLedgerPalette(
                 NihilityLedgerTheme.AcheronScarlet,
@@ -48,10 +52,11 @@ internal static partial class AcheronLedgerBuilder
             ),
             GetWeaponAcquisitionText = static () =>
                 Language.GetTextValue(LedgerPrefix + "Header.WeaponAcquisition"),
-            GetEmblemTexture = getEmblemTexture,
+            GetEmblemTexture = null,
             CustomStats = BuildCustomStats(),
             LightCone = BuildLightConeInfo(),
             Traces = BuildTraces(),
+            MiniStatTraces = BuildMiniStatTraces(),
             Eidolons = BuildEidolons(),
             CustomTab = AcheronCharmsTab.CreateTab(),
         };

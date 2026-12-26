@@ -25,10 +25,28 @@ internal static partial class AcheronLedgerBuilder
             Id = "Combo",
             GetName = static () => Language.GetTextValue(LedgerPrefix + "Traces.Combo.Name"),
             GetBadge = static () => Language.GetTextValue(LedgerPrefix + "Traces.Combo.Badge"),
+            GetCategoryLabel = static () =>
+                Language.GetTextValue(LedgerPrefix + "Traces.Combo.Category"),
+            GetTagLabel = static () => Language.GetTextValue(LedgerPrefix + "Traces.Combo.Tag"),
+            GetMetaLabel = static () =>
+                Language.GetTextValue(LedgerPrefix + "Traces.Combo.MetaLabel"),
+            GetMetaValue = static _ =>
+            {
+                NaughtBalanceProfile b = WeepBalance.Active;
+                float reachMult = NaughtPlayer.OdachiReachMultiplier;
+                float minTiles = SafeArrayAt(b.ComboBaseReachPx, 0, 0f) * reachMult / 16f;
+                float maxTiles = SafeArrayAt(b.ComboBaseReachPx, 3, 0f) * reachMult / 16f;
+                return Language.GetTextValue(
+                    LedgerPrefix + "Traces.Combo.MetaValue",
+                    minTiles,
+                    maxTiles
+                );
+            },
+            GetBriefDescription = static _ =>
+                Language.GetTextValue(LedgerPrefix + "Traces.Combo.Brief"),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
                 Language.GetTextValue(LedgerPrefix + "Traces.Combo.Cost"),
-            RelatedEidolons = new[] { "E3", "E6", "EX" },
             GetDescription = static p =>
             {
                 NaughtBalanceProfile b = WeepBalance.Active;
@@ -51,6 +69,22 @@ internal static partial class AcheronLedgerBuilder
             Id = "FlashStep",
             GetName = static () => Language.GetTextValue(LedgerPrefix + "Traces.FlashStep.Name"),
             GetBadge = static () => Language.GetTextValue(LedgerPrefix + "Traces.FlashStep.Badge"),
+            GetCategoryLabel = static () =>
+                Language.GetTextValue(LedgerPrefix + "Traces.FlashStep.Category"),
+            GetTagLabel = static () => Language.GetTextValue(LedgerPrefix + "Traces.FlashStep.Tag"),
+            GetMetaLabel = static () =>
+                Language.GetTextValue(LedgerPrefix + "Traces.FlashStep.MetaLabel"),
+            GetMetaValue = static _ =>
+                Language.GetTextValue(
+                    LedgerPrefix + "Traces.FlashStep.MetaValue",
+                    WeepBalance.Active.DashMaxCharges,
+                    WeepBalance.Active.DashCooldownTicks / 60f
+                ),
+            GetBriefDescription = static _ =>
+                Language.GetTextValue(
+                    LedgerPrefix + "Traces.FlashStep.Brief",
+                    WeepBalance.Active.DashMaxCharges
+                ),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
                 Language.GetTextValue(
@@ -58,7 +92,6 @@ internal static partial class AcheronLedgerBuilder
                     WeepBalance.Active.DashMaxCharges,
                     WeepBalance.Active.DashCooldownTicks / 60f
                 ),
-            RelatedEidolons = new[] { "E5", "E6" },
             GetDescription = FormatFlashStepDescription,
             GetLiveStatus = static p =>
             {
@@ -124,13 +157,28 @@ internal static partial class AcheronLedgerBuilder
             GetName = static () => Language.GetTextValue(LedgerPrefix + "Traces.CrimsonKnot.Name"),
             GetBadge = static () =>
                 Language.GetTextValue(LedgerPrefix + "Traces.CrimsonKnot.Badge"),
+            GetCategoryLabel = static () =>
+                Language.GetTextValue(LedgerPrefix + "Traces.CrimsonKnot.Category"),
+            GetTagLabel = static () =>
+                Language.GetTextValue(LedgerPrefix + "Traces.CrimsonKnot.Tag"),
+            GetMetaLabel = static () =>
+                Language.GetTextValue(LedgerPrefix + "Traces.CrimsonKnot.MetaLabel"),
+            GetMetaValue = static _ =>
+                Language.GetTextValue(
+                    LedgerPrefix + "Traces.CrimsonKnot.MetaValue",
+                    NaughtPlayer.MaxSlashedDream
+                ),
+            GetBriefDescription = static _ =>
+                Language.GetTextValue(
+                    LedgerPrefix + "Traces.CrimsonKnot.Brief",
+                    NaughtPlayer.MaxSlashedDream
+                ),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
                 Language.GetTextValue(
                     LedgerPrefix + "Traces.CrimsonKnot.Cost",
                     NaughtPlayer.MaxSlashedDream
                 ),
-            RelatedEidolons = new[] { "E1", "E2" },
             GetDescription = static _ =>
                 Language.GetTextValue(
                     LedgerPrefix + "Traces.CrimsonKnot.Description",
@@ -163,6 +211,21 @@ internal static partial class AcheronLedgerBuilder
             Id = "Ultimate",
             GetName = static () => Language.GetTextValue(LedgerPrefix + "Traces.Ultimate.Name"),
             GetBadge = static () => Language.GetTextValue(LedgerPrefix + "Traces.Ultimate.Badge"),
+            GetCategoryLabel = static () =>
+                Language.GetTextValue(LedgerPrefix + "Traces.Ultimate.Category"),
+            GetTagLabel = static () => Language.GetTextValue(LedgerPrefix + "Traces.Ultimate.Tag"),
+            GetMetaLabel = static () =>
+                Language.GetTextValue(LedgerPrefix + "Traces.Ultimate.MetaLabel"),
+            GetMetaValue = static _ =>
+                Language.GetTextValue(
+                    LedgerPrefix + "Traces.Ultimate.MetaValue",
+                    NaughtPlayer.MaxSlashedDream
+                ),
+            GetBriefDescription = static _ =>
+                Language.GetTextValue(
+                    LedgerPrefix + "Traces.Ultimate.Brief",
+                    NaughtPlayer.MaxSlashedDream
+                ),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
             {
@@ -176,7 +239,6 @@ internal static partial class AcheronLedgerBuilder
                     NaughtPlayer.MaxSlashedDream
                 );
             },
-            RelatedEidolons = new[] { "E3", "E4", "E5", "E6" },
             GetDescription = static _ =>
             {
                 NaughtBalanceProfile b = WeepBalance.Active;
@@ -232,6 +294,25 @@ internal static partial class AcheronLedgerBuilder
             Id = "Domain",
             GetName = static () => Language.GetTextValue(LedgerPrefix + "Traces.Domain.Name"),
             GetBadge = static () => Language.GetTextValue(LedgerPrefix + "Traces.Domain.Badge"),
+            GetCategoryLabel = static () =>
+                Language.GetTextValue(LedgerPrefix + "Traces.Domain.Category"),
+            GetTagLabel = static () => Language.GetTextValue(LedgerPrefix + "Traces.Domain.Tag"),
+            GetMetaLabel = static () =>
+                Language.GetTextValue(LedgerPrefix + "Traces.Domain.MetaLabel"),
+            GetMetaValue = static _ =>
+            {
+                NaughtBalanceProfile b = WeepBalance.Active;
+                return Language.GetTextValue(
+                    LedgerPrefix + "Traces.Domain.MetaValue",
+                    AcheronCharmsCatalog.FormatSeconds(b.DomainHoldDurationTicks),
+                    AcheronCharmsCatalog.FormatSeconds(b.DomainCooldownTicks)
+                );
+            },
+            GetBriefDescription = static _ =>
+                Language.GetTextValue(
+                    LedgerPrefix + "Traces.Domain.Brief",
+                    AcheronCharmsCatalog.FormatSeconds(WeepBalance.Active.DomainHoldDurationTicks)
+                ),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
             {
@@ -247,7 +328,6 @@ internal static partial class AcheronLedgerBuilder
                     AcheronCharmsCatalog.FormatSeconds(b.DomainCooldownTicks)
                 );
             },
-            RelatedEidolons = new[] { "E4" },
             GetDescription = static _ =>
             {
                 NaughtBalanceProfile b = WeepBalance.Active;

@@ -1,8 +1,11 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using ChrysosLib;
 using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Terraria;
+using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.UI;
 
 namespace WeepForTheDeparted.Tests;
@@ -17,6 +20,7 @@ public static class AcheronUiTests
         TestTruncateAndSafeArray();
         TestInspectorHoverPreviewScroll();
         TestLiveLocalizationResolvers();
+        TestNihilityLedgerWeaponOnlyLocalization();
     }
 
     private static void TestTabLayout()
@@ -202,9 +206,7 @@ public static class AcheronUiTests
         try
         {
             Main.dedServ = true;
-            ChrysosLedgerDescriptor ledger = AcheronLedgerBuilder.BuildDescriptor(static () =>
-                null
-            );
+            ChrysosLedgerDescriptor ledger = AcheronLedgerBuilder.BuildDescriptor();
             VerifyLedgerLiveLocalization(ledger);
         }
         finally
@@ -219,10 +221,24 @@ public static class AcheronUiTests
         Check(ledger.GetDisplayName is not null && ledger.DisplayName is null);
         Check(ledger.GetEpithet is not null && ledger.Epithet is null);
         Check(ledger.GetRoleTag is not null && ledger.RoleTag is null);
+        Check(ledger.GetPathName is not null && ledger.PathName is null);
+        Check(ledger.GetCombatType is not null && ledger.CombatType is null);
+        Check(ledger.GetIntroduction is not null && ledger.Introduction is null);
         Check(ledger.GetWeaponAcquisitionText is not null && ledger.WeaponAcquisitionText is null);
+        Check(ledger.GetEmblemTexture is null);
+        Check(
+            string.Equals(
+                ledger.HeirKey,
+                NihilityProgression.AcheronHeirKey,
+                StringComparison.Ordinal
+            )
+        );
         Check(!string.IsNullOrEmpty(ledger.GetDisplayName!()));
+        Check(!string.IsNullOrEmpty(ledger.GetPathName!()));
+        Check(!string.IsNullOrEmpty(ledger.GetCombatType!()));
         Check(!string.IsNullOrEmpty(ledger.GetEpithet!()));
         Check(!string.IsNullOrEmpty(ledger.GetRoleTag!()));
+        Check(!string.IsNullOrEmpty(ledger.GetIntroduction!()));
         Check(!string.IsNullOrEmpty(ledger.GetWeaponAcquisitionText!()));
 
         ChrysosLedgerLightConeInfo? lc = ledger.LightCone;
@@ -242,21 +258,9 @@ public static class AcheronUiTests
                     && !string.IsNullOrEmpty(stat.GetLabel())
             );
 
-        Check(ledger.Traces is { Count: > 0 });
-        foreach (ChrysosLedgerTraceNode trace in ledger.Traces!)
-        {
-            Check(!string.IsNullOrEmpty(trace.Id));
-            Check(
-                trace.GetName is not null
-                    && trace.Name is null
-                    && !string.IsNullOrEmpty(trace.GetName())
-            );
-            Check(
-                trace.GetBadge is not null
-                    && trace.Badge is null
-                    && !string.IsNullOrEmpty(trace.GetBadge())
-            );
-        }
+        Player dummy = new();
+        HashSet<string> traceIds = VerifyTraceNodes(ledger.Traces, dummy);
+        VerifyMiniStatTraces(ledger.MiniStatTraces, traceIds, dummy);
 
         Check(ledger.Eidolons is { Count: > 0 });
         foreach (ChrysosLedgerEidolonNode eidolon in ledger.Eidolons!)
@@ -274,6 +278,167 @@ public static class AcheronUiTests
         }
 
         Check(ledger.CustomTab is { GetLabel: not null, GetScreenTitle: not null });
+    }
+
+    private static HashSet<string> VerifyTraceNodes(
+        IReadOnlyList<ChrysosLedgerTraceNode>? traces,
+        Player dummy
+    )
+    {
+        var traceIds = new HashSet<string>(StringComparer.Ordinal);
+        Check(traces is { Count: 5 });
+        foreach (ChrysosLedgerTraceNode trace in traces!)
+        {
+            Check(!string.IsNullOrEmpty(trace.Id) && traceIds.Add(trace.Id));
+            Check(trace.RelatedEidolons is null || trace.RelatedEidolons.Count == 0);
+            Check(
+                trace.GetName is not null
+                    && trace.Name is null
+                    && !string.IsNullOrEmpty(trace.GetName())
+            );
+            Check(
+                trace.GetBadge is not null
+                    && trace.Badge is null
+                    && !string.IsNullOrEmpty(trace.GetBadge())
+            );
+            if (trace.Kind == ChrysosLedgerTraceKind.Kit)
+            {
+                Check(
+                    trace.GetCategoryLabel is not null
+                        && !string.IsNullOrEmpty(trace.GetCategoryLabel())
+                );
+                Check(trace.GetTagLabel is not null && !string.IsNullOrEmpty(trace.GetTagLabel()));
+                Check(
+                    trace.GetMetaLabel is not null && !string.IsNullOrEmpty(trace.GetMetaLabel())
+                );
+                Check(
+                    trace.GetMetaValue is not null
+                        && !string.IsNullOrEmpty(trace.GetMetaValue(dummy))
+                );
+                Check(
+                    trace.GetBriefDescription is not null
+                        && !string.IsNullOrEmpty(trace.GetBriefDescription(dummy))
+                );
+            }
+        }
+
+        return traceIds;
+    }
+
+    private static void VerifyMiniStatTraces(
+        IReadOnlyList<ChrysosLedgerMiniTrace>? minis,
+        HashSet<string> existingIds,
+        Player dummy
+    )
+    {
+        Check(minis is { Count: 10 });
+        var miniIds = new HashSet<string>(StringComparer.Ordinal);
+        int dmgCount = 0;
+        int critCount = 0;
+        foreach (ChrysosLedgerMiniTrace mini in minis!)
+        {
+            Check(
+                !string.IsNullOrEmpty(mini.Id)
+                    && miniIds.Add(mini.Id)
+                    && !existingIds.Contains(mini.Id)
+            );
+            Check(
+                mini.StatKind
+                    is ChrysosLedgerMiniStatKind.Damage
+                        or ChrysosLedgerMiniStatKind.CritDamage
+            );
+            if (mini.StatKind == ChrysosLedgerMiniStatKind.Damage)
+                dmgCount++;
+            else
+                critCount++;
+            Check(mini.GetName is not null && !string.IsNullOrEmpty(mini.GetName()));
+            Check(mini.GetBonusLabel is not null && !string.IsNullOrEmpty(mini.GetBonusLabel()));
+            Check(
+                mini.GetUnlockBossName is not null
+                    && !string.IsNullOrEmpty(mini.GetUnlockBossName())
+            );
+            Check(mini.IsUnlocked is not null);
+            Check(
+                mini.GetDescription is not null && !string.IsNullOrEmpty(mini.GetDescription(dummy))
+            );
+        }
+
+        Check(dmgCount == 5 && critCount == 5);
+        Check(
+            AcheronLedgerBuilder.GetStageTableValue(
+                isCalamity: false,
+                ChrysosVanillaStage.PostPlantera,
+                isCrit: false
+            ) == 53
+        );
+        Check(
+            AcheronLedgerBuilder.GetStageTableValue(
+                isCalamity: false,
+                ChrysosVanillaStage.PostMoonLord,
+                isCrit: true
+            ) == 7
+        );
+    }
+
+    private static void TestNihilityLedgerWeaponOnlyLocalization()
+    {
+        string path = Path.Combine(
+            AppContext.BaseDirectory,
+            "Localization",
+            "en-US_Mods.WeepForTheDeparted.hjson"
+        );
+        Check(File.Exists(path));
+        string[] lines = File.ReadAllLines(path);
+        bool inLedger = false;
+        bool sawDisplayName = false;
+        bool sawPathName = false;
+        bool sawCombatType = false;
+        int depth = 0;
+        foreach (string raw in lines)
+        {
+            string trimmed = raw.Trim();
+            if (!inLedger && trimmed.StartsWith("NihilityLedger:", StringComparison.Ordinal))
+            {
+                inLedger = true;
+                depth = CountBraceDelta(trimmed);
+                continue;
+            }
+
+            if (!inLedger)
+                continue;
+
+            Check(!trimmed.Contains("Acheron", StringComparison.OrdinalIgnoreCase));
+            sawDisplayName |= string.Equals(
+                trimmed,
+                "DisplayName: Naught",
+                StringComparison.Ordinal
+            );
+            sawPathName |= string.Equals(trimmed, "PathName: Nihility", StringComparison.Ordinal);
+            sawCombatType |= string.Equals(
+                trimmed,
+                "CombatType: True Melee",
+                StringComparison.Ordinal
+            );
+            depth += CountBraceDelta(trimmed);
+            if (depth <= 0)
+                break;
+        }
+
+        Check(inLedger && sawDisplayName && sawPathName && sawCombatType);
+    }
+
+    private static int CountBraceDelta(string line)
+    {
+        int delta = 0;
+        foreach (char c in line)
+        {
+            if (c == '{')
+                delta++;
+            else if (c == '}')
+                delta--;
+        }
+
+        return delta;
     }
 
     private static void Check(bool condition)

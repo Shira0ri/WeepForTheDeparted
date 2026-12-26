@@ -54,21 +54,26 @@ internal static partial class AcheronCharmsTab
         if (selected)
             bg =
                 Color.Lerp(
-                    NihilityLedgerTheme.LacquerBlack,
-                    NihilityLedgerTheme.DeepBurgundy,
-                    0.38f
-                ) * (0.94f * alpha);
+                    NihilityLedgerTheme.CosmicSurfaceAlt,
+                    NihilityLedgerTheme.CosmicCrimson,
+                    0.12f
+                ) * (0.88f * alpha);
         else
-            bg = NihilityLedgerTheme.LacquerBlack * ((hovered ? 0.88f : 0.74f) * alpha);
+            bg =
+                (
+                    hovered
+                        ? NihilityLedgerTheme.CosmicSurfaceHover
+                        : NihilityLedgerTheme.CosmicSurface
+                ) * ((hovered ? 0.84f : 0.72f) * alpha);
         Color border;
         if (selected)
-            border = NihilityLedgerTheme.AcheronScarlet * alpha;
+            border = NihilityLedgerTheme.CosmicCrimson * (0.90f * alpha);
         else if (hovered)
-            border = NihilityLedgerTheme.LacquerGold * (0.85f * alpha);
+            border = NihilityLedgerTheme.CosmicGold * (0.72f * alpha);
         else
-            border = NihilityLedgerTheme.LacquerBorder * alpha;
+            border = Color.White * (0.14f * alpha);
 
-        NihilityLedgerTheme.DrawBeveledBox(sb, rect, bg, border, selected ? 2f : 1f);
+        NihilityLedgerTheme.DrawBeveledBox(sb, rect, bg, border, 1f);
         DrawSocketSlotText(sb, font, rect, slot, selected, eqKey, hasEquipped, eqUnlocked, alpha);
         if (hasEquipped)
             DrawSocketClearButton(sb, font, layout.GetSocketClearRect(slot), mouse, alpha);
@@ -89,7 +94,7 @@ internal static partial class AcheronCharmsTab
         string header =
             $"{AcheronCharmsCatalog.GetSlotRoman(slot)} · {AcheronCharmsCatalog.GetSlotName(slot).ToUpperInvariant()}";
         Color headerCol =
-            (selected ? NihilityLedgerTheme.LacquerGold : NihilityLedgerTheme.TextDim) * alpha;
+            (selected ? NihilityLedgerTheme.CosmicGold : NihilityLedgerTheme.CosmicTextDim) * alpha;
         DrawClippedSingleLine(
             sb,
             font,
@@ -111,11 +116,11 @@ internal static partial class AcheronCharmsTab
 
         Color eqCol;
         if (!hasEquipped)
-            eqCol = NihilityLedgerTheme.TextDisabled * alpha;
+            eqCol = NihilityLedgerTheme.CosmicTextMuted * alpha;
         else if (eqUnlocked)
             eqCol = NihilityLedgerTheme.PaperWhite * alpha;
         else
-            eqCol = new Color(210, 120, 130) * alpha;
+            eqCol = new Color(220, 128, 142) * alpha;
         DrawClippedSingleLine(
             sb,
             font,
@@ -141,14 +146,14 @@ internal static partial class AcheronCharmsTab
         Color clearBg =
             (
                 clearRect.Contains(mouse)
-                    ? NihilityLedgerTheme.AcheronScarlet
-                    : NihilityLedgerTheme.DarkShadow
-            ) * (0.85f * alpha);
+                    ? NihilityLedgerTheme.CosmicCrimson * 0.85f
+                    : NihilityLedgerTheme.CosmicSurfaceAlt * 0.85f
+            ) * alpha;
         NihilityLedgerTheme.DrawBeveledBox(
             sb,
             clearRect,
             clearBg,
-            NihilityLedgerTheme.LacquerBorder * alpha,
+            Color.White * ((clearRect.Contains(mouse) ? 0.35f : 0.16f) * alpha),
             1f
         );
         Utils.DrawBorderStringFourWay(

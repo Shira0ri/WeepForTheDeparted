@@ -68,8 +68,8 @@ internal static partial class AcheronCharmsTab
         NihilityLedgerTheme.DrawBeveledBox(
             sb,
             layout.GridPanel,
-            NihilityLedgerTheme.VoidBg * (0.82f * alpha),
-            NihilityLedgerTheme.LacquerBorder * alpha,
+            NihilityLedgerTheme.CosmicSurface * (0.76f * alpha),
+            Color.White * (0.12f * alpha),
             1f
         );
 
@@ -85,7 +85,7 @@ internal static partial class AcheronCharmsTab
             new Vector2(layout.GridPanel.X + 12, layout.GridPanel.Y + 9),
             layout.GridPanel.Width - 24,
             0.76f,
-            NihilityLedgerTheme.LacquerGold * alpha,
+            NihilityLedgerTheme.CosmicGold * alpha,
             layout.GridPanel.Bottom
         );
 
@@ -153,7 +153,7 @@ internal static partial class AcheronCharmsTab
             out Color border,
             out Color titleCol
         );
-        NihilityLedgerTheme.DrawBeveledBox(sb, rect, bg, border, equipped ? 2f : 1f);
+        NihilityLedgerTheme.DrawBeveledBox(sb, rect, bg, border, 1f);
 
         DrawClippedSingleLine(
             sb,
@@ -165,7 +165,8 @@ internal static partial class AcheronCharmsTab
             titleCol
         );
         Color subCol =
-            (unlocked ? NihilityLedgerTheme.TextDim : NihilityLedgerTheme.TextDisabled) * alpha;
+            (unlocked ? NihilityLedgerTheme.CosmicTextDim : NihilityLedgerTheme.CosmicTextMuted)
+            * alpha;
         DrawClippedSingleLine(
             sb,
             font,
@@ -210,26 +211,30 @@ internal static partial class AcheronCharmsTab
         {
             bg =
                 Color.Lerp(
-                    NihilityLedgerTheme.LacquerBlack,
-                    NihilityLedgerTheme.DeepBurgundy,
-                    0.45f
-                ) * (0.95f * alpha);
-            border = NihilityLedgerTheme.LacquerGold * alpha;
-            titleCol = NihilityLedgerTheme.LacquerGold * alpha;
+                    NihilityLedgerTheme.CosmicSurfaceAlt,
+                    NihilityLedgerTheme.CosmicGold,
+                    hovered ? 0.14f : 0.08f
+                ) * (0.90f * alpha);
+            border = NihilityLedgerTheme.CosmicGold * ((hovered ? 0.96f : 0.82f) * alpha);
+            titleCol = NihilityLedgerTheme.CosmicGold * alpha;
             return;
         }
 
-        bg = hovered
-            ? new Color(34, 20, 28) * (0.92f * alpha)
-            : NihilityLedgerTheme.LacquerBlack * (0.80f * alpha);
+        bg =
+            (
+                hovered
+                    ? NihilityLedgerTheme.CosmicSurfaceHover
+                    : NihilityLedgerTheme.CosmicSurfaceAlt
+            ) * ((hovered ? 0.88f : 0.72f) * alpha);
         if (hovered)
             border =
-                (unlocked ? NihilityLedgerTheme.AcheronScarlet : NihilityLedgerTheme.TextDim)
+                (unlocked ? NihilityLedgerTheme.CosmicCrimson * 0.85f : Color.White * 0.24f)
                 * alpha;
         else
-            border = NihilityLedgerTheme.LacquerBorder * alpha;
+            border = Color.White * ((unlocked ? 0.14f : 0.08f) * alpha);
         titleCol =
-            (unlocked ? NihilityLedgerTheme.PaperWhite : NihilityLedgerTheme.TextDisabled) * alpha;
+            (unlocked ? NihilityLedgerTheme.PaperWhite : NihilityLedgerTheme.CosmicTextMuted)
+            * alpha;
     }
 
     private static void ResolveCharmCardBadge(
@@ -245,18 +250,18 @@ internal static partial class AcheronCharmsTab
         if (!unlocked)
         {
             badgeText = Text("LockedHint", NihilityProgression.GetCharmUnlockHint(key));
-            badgeCol = new Color(210, 110, 125) * alpha;
+            badgeCol = new Color(214, 128, 144) * alpha;
         }
         else if (equipped)
         {
             badgeText = hovered ? Text("EquippedUnequip") : Text("Equipped");
-            badgeCol = NihilityLedgerTheme.LacquerGold * alpha;
+            badgeCol = NihilityLedgerTheme.CosmicGold * alpha;
         }
         else
         {
             badgeText = hovered ? Text("ClickEquip") : Text("Unlocked");
             badgeCol =
-                (hovered ? NihilityLedgerTheme.AcheronScarlet : new Color(135, 225, 165)) * alpha;
+                (hovered ? NihilityLedgerTheme.CosmicCrimson : new Color(146, 224, 178)) * alpha;
         }
     }
 }

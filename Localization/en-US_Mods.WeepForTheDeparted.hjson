@@ -253,10 +253,18 @@ AcheronHud: {
 
 NihilityLedger: {
 	Header: {
-		DisplayName: Acheron
-		Epithet: Self-Annihilator · Emanator of Nihility
+		DisplayName: Naught
+		Epithet: Odachi of Nihility · Self-Annihilator Blade
 		RoleTag: Nihility · True Melee
+		PathName: Nihility
+		CombatType: True Melee
 		WeaponAcquisition: 10 Iron/Lead Bar + 5 Fallen Star + 15 Wood @ Anvil
+		Introduction:
+			'''
+			A long odachi drawn from the quiet edge of Nihility, growing sharper as fallen foes mark the world's progression.
+
+			Naught revolves around building [c/FF5672:Slashed Dream] through debuffs and [c/C896FF:Shadow Clone] cycles, opening [c/FF5672:Nihility Domain] to shred enemy defenses, and unleashing [c/FF5672:Slashed Dream Cries in Red] inside stopped time.
+			'''
 	}
 
 	LightCone: {
@@ -293,7 +301,12 @@ NihilityLedger: {
 		Combo: {
 			Name: 4-Hit Blade Combo
 			Badge: LMB
+			Category: Basic ATK
+			Tag: "[True Melee]"
+			MetaLabel: Reach
+			MetaValue: "{0:0.0}-{1:0.0} tiles"
 			Cost: LMB · True Melee Combo
+			Brief: Perform a 4-hit True Melee blade combo. The 4th strike triggers a long-range Sure-Hit cone; inside [c/FF5672:Nihility Domain], every strike becomes an omnidirectional Sure-Hit.
 			Description:
 				'''
 				Perform a 4-hit True Melee combo. The 4th strike triggers a long-range Sure-Hit in a focused forward cone (line of sight; always counts as a True Melee hit, or weapon hit in Vanilla, with full on-hit effects, never double-hits the same target). Inside [c/FF5672:Nihility Domain], every combo strike becomes a wider omnidirectional Sure-Hit ignoring walls and aim direction.
@@ -305,12 +318,17 @@ NihilityLedger: {
 		FlashStep: {
 			Name: Flash Step & Shadow Clones
 			Badge: RMB
+			Category: Skill
+			Tag: "[Dash / Clones]"
+			MetaLabel: Charges / CD
+			MetaValue: "{0} · {1:0.0}s"
 			Cost: RMB · {0} Charges · {1:0.0}s CD
+			Brief: Blink forward up to [c/F5D078:{0}] times, slicing enemies and leaving [c/C896FF:Shadow Clones] that converge into an [c/C896FF:Octobolt Cross-Rift] and grant [c/F5D078:+1] [c/FF5672:Slashed Dream] & [c/FF5672:Crimson Knot].
 			Description:
 				'''
 				Blink forward ([c/F5D078:{0:0.0}-{1:0.0} tiles]) up to [c/F5D078:{2}] times ([c/F5D078:{3}s] recast delay, [c/F5D078:{4}s] recast window, [c/F5D078:{5}s] CD from last charge).
 
-				Each dash slices enemies along your path ([c/F5D078:{6}%/{7}%/{8}%/{9}%] True Melee Damage) and leaves a [c/C896FF:Shadow Clone]. [c/F5D078:{10}s] after the final charge or recast expiry, the first clone chains converging cuts across active clones (scaling with clone count; at 3+ clones, [c/F5D078:{11}%] per cut into an [c/C896FF:Octobolt Cross-Rift] for [c/F5D078:{12}%] primary and [c/F5D078:{13}%] Blast AoE — [c/F5D078:{14}%] combined, [c/F5D078:{15}%] at E5) and grants [c/F5D078:+1] [c/FF5672:Slashed Dream] and [c/F5D078:+1] [c/FF5672:Crimson Knot].
+				Each dash slices enemies along your path ([c/F5D078:{6}%/{7}%/{8}%/{9}%] True Melee Damage) and leaves a [c/C896FF:Shadow Clone]. [c/F5D078:{10}s] after the final charge or recast expiry, the first clone chains converging cuts across active clones (scaling with clone count; at 3+ clones, [c/F5D078:{11}%] per cut into an [c/C896FF:Octobolt Cross-Rift] for [c/F5D078:{12}%] primary and [c/F5D078:{13}%] Blast AoE — [c/F5D078:{14}%] combined, [c/F5D078:{15}%] at E5) and grants [c/F5D078:+1] [c/FF5672:Slashed Dream] and [c/FF5672:Crimson Knot].
 				'''
 			LiveStatus: Flash Step: {0} · Active Clones: {1}
 		}
@@ -318,7 +336,12 @@ NihilityLedger: {
 		CrimsonKnot: {
 			Name: Crimson Knot & Debuff Harvest
 			Badge: PASSIVE
+			Category: Talent
+			Tag: "[Passive]"
+			MetaLabel: Max Stacks
+			MetaValue: "{0} Knots"
 			Cost: Passive · Up to {0} Stacks
+			Brief: Inflicting debuffs while Naught is active builds [c/FF5672:Slashed Dream] and marks targets with [c/FF5672:Crimson Knot] (up to [c/F5D078:{0}] stacks). Excess stacks store as Overflow Dream.
 			Description:
 				'''
 				Inflicting debuffs while Naught is active (held or stowed) generates [c/FF5672:Slashed Dream] and marks enemies with [c/FF5672:Crimson Knot] (max [c/F5D078:{0}] stacks).
@@ -331,7 +354,12 @@ NihilityLedger: {
 		Ultimate: {
 			Name: Slashed Dream Cries in Red
 			Badge: ULT
+			Category: Ultimate
+			Tag: "[AoE / Time-Freeze]"
+			MetaLabel: Energy Cost
+			MetaValue: "{0} Slashed Dream"
 			Cost: "[{0}] · {1} Slashed Dream"
+			Brief: At [c/F5D078:{0}] [c/FF5672:Slashed Dream], freeze time to unleash [c/F5D078:3] [c/FF5672:Rainblade] strikes and [c/FF5672:Stygian Resurge], detonating all [c/FF5672:Crimson Knots].
 			Description:
 				'''
 				Requires [c/F5D078:{0}] [c/FF5672:Slashed Dream]. Press [[c/F5D078:{1}]] anywhere to freeze time and deliver [c/F5D078:3] [c/FF5672:Rainblade] strikes followed by [c/FF5672:Stygian Resurge].
@@ -349,7 +377,12 @@ NihilityLedger: {
 		Domain: {
 			Name: Nihility Domain
 			Badge: SKILL
+			Category: Technique
+			Tag: "[Field / Shred]"
+			MetaLabel: Duration / CD
+			MetaValue: "{0}s · {1}s"
 			Cost: "[{0}] · {1}s Field · {2}s CD"
+			Brief: Open [c/FF5672:Nihility Domain] for [c/F5D078:{0}s], applying [c/FF5672:Crimson Nihility] DR/defense shred and turning every combo swing into an omnidirectional Sure-Hit.
 			Description:
 				'''
 				Press [[c/F5D078:{0}]] while Naught is active to open [c/FF5672:Nihility Domain] for [c/F5D078:{1}s] (extended for the duration of [c/FF5672:Ultimate]; [c/F5D078:{2}s] CD starts once closing finishes).
@@ -359,6 +392,15 @@ NihilityLedger: {
 				Counts for [c/FF5672:Slashed Dream], [c/FF5672:Crimson Knots], and other debuff effects under their normal cooldowns. Withered River extends the initial boss application. Partial Domain uses the red blade but does not apply the shred.
 				'''
 		}
+	}
+
+	MiniTraces: {
+		DamageName: DMG Scaling
+		CritName: CRIT Scaling
+		DamageBonus: "Base DMG: {0}"
+		CritBonus: "Bonus Crit: +{0}%"
+		DamageDescription: World-progression milestone reflecting Naught's base damage table at {0} (Base DMG: [c/F5D078:{1}], [c/B8A8C8:{2}] profile). UI reflection only — no separate combat bonus is stacked.
+		CritDescription: World-progression milestone reflecting Naught's bonus crit chance table at {0} (Bonus Crit: [c/F5D078:+{1}%], [c/B8A8C8:{2}] profile). UI reflection only — no separate combat bonus is stacked.
 	}
 
 	Eidolons: {
@@ -418,7 +460,7 @@ NihilityLedger: {
 				'''
 				Blade combos (including Sure-Hit), [c/C896FF:Shadow Clone] cycle slashes, and [c/C896FF:Octobolt Cross-Rift] count as [c/FF5672:Ultimate] damage (full E4 [c/F5D078:+{0}%], [c/F5D078:{1}%] Severance scaling for [c/F5D078:{2:0.#}%] Damage Reduction bypass or defense pierce). Clone cycle adds [c/F5D078:+1] converging cut before the [c/C896FF:Octobolt Cross-Rift].
 
-				[c/B8A8C8:"From the severance of thought, all is void. I sever all karma; my name is Acheron."]
+				[c/B8A8C8:"From the severance of thought, all is void. I sever all karma; the blade is Naught."]
 				'''
 		}
 

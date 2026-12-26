@@ -59,8 +59,8 @@ internal static partial class AcheronCharmsTab
         NihilityLedgerTheme.DrawBeveledBox(
             sb,
             layout.InspectorPanel,
-            NihilityLedgerTheme.VoidBg * (0.88f * alpha),
-            NihilityLedgerTheme.LacquerBorder * alpha,
+            NihilityLedgerTheme.CosmicSurface * (0.84f * alpha),
+            Color.White * (0.14f * alpha),
             1f
         );
 
@@ -108,7 +108,7 @@ internal static partial class AcheronCharmsTab
             new Vector2(x, layout.InspectorPanel.Y + 12),
             maxW,
             0.68f,
-            NihilityLedgerTheme.AcheronScarlet * alpha,
+            NihilityLedgerTheme.CosmicCrimson * alpha,
             layout.InspectorPanel.Bottom
         );
 
@@ -129,7 +129,7 @@ internal static partial class AcheronCharmsTab
             new Vector2(x, layout.InspectorPanel.Y + 58),
             maxW,
             0.68f,
-            NihilityLedgerTheme.TextDim * alpha,
+            NihilityLedgerTheme.CosmicTextDim * alpha,
             layout.InspectorPanel.Bottom
         );
 
@@ -165,17 +165,17 @@ internal static partial class AcheronCharmsTab
         if (!unlocked)
         {
             statusLine = Text("InspectorLocked", NihilityProgression.GetCharmUnlockHint(key));
-            statusCol = new Color(220, 115, 130) * alpha;
+            statusCol = new Color(224, 128, 144) * alpha;
         }
         else if (equipped)
         {
             statusLine = Text("InspectorEquipped");
-            statusCol = NihilityLedgerTheme.LacquerGold * alpha;
+            statusCol = NihilityLedgerTheme.CosmicGold * alpha;
         }
         else
         {
             statusLine = Text("InspectorUnlocked");
-            statusCol = new Color(135, 225, 165) * alpha;
+            statusCol = new Color(146, 224, 178) * alpha;
         }
     }
 
@@ -225,7 +225,7 @@ internal static partial class AcheronCharmsTab
                 loreText,
                 wrapWidth,
                 loreScale,
-                NihilityLedgerTheme.TextDim,
+                NihilityLedgerTheme.CosmicTextDim,
                 _loreWrapScratch
             );
             _cachedWrapFont = font;
@@ -381,7 +381,7 @@ internal static partial class AcheronCharmsTab
         sb.Draw(
             pixel,
             new Rectangle(trackX, viewport.Y, 3, viewport.Height),
-            NihilityLedgerTheme.LacquerBorder * (0.65f * alpha)
+            Color.White * (0.12f * alpha)
         );
 
         float ratio = viewport.Height / (viewport.Height + maxScroll);
@@ -391,7 +391,7 @@ internal static partial class AcheronCharmsTab
         sb.Draw(
             pixel,
             new Rectangle(trackX, thumbY, 3, thumbH),
-            NihilityLedgerTheme.AcheronScarlet * alpha
+            NihilityLedgerTheme.CosmicCrimson * (0.88f * alpha)
         );
     }
 
