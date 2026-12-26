@@ -3,6 +3,7 @@ using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Buffs;
 using WeepForTheDeparted.Content.Projectiles;
@@ -99,7 +100,7 @@ public class AcheronLightConePlayer : ModPlayer
         if (!HasDebuffOnTargetOrHead(target, fizzleType))
             return;
 
-        int distinctDebuffs = CountDistinctDebuffs(target);
+        int distinctDebuffs = CrimsonKnotGlobalNpc.CountUniqueDebuffs(target);
         float proximity = 1f;
         if (!bypassProximity)
         {
@@ -272,53 +273,5 @@ public class AcheronLightConePlayer : ModPlayer
         }
 
         return false;
-    }
-
-    private static int CountDistinctDebuffs(NPC target)
-    {
-        Span<int> seen = stackalloc int[NPC.maxBuffs * 2];
-        int count = 0;
-
-        CollectDebuffsFromNpc(target, seen, ref count);
-        if (
-            target.realLife >= 0
-            && target.realLife < Main.maxNPCs
-            && target.realLife != target.whoAmI
-        )
-        {
-            NPC head = Main.npc[target.realLife];
-            if (head.active)
-                CollectDebuffsFromNpc(head, seen, ref count);
-        }
-
-        return count;
-    }
-
-    private static void CollectDebuffsFromNpc(NPC npc, Span<int> seen, ref int count)
-    {
-        for (int i = 0; i < NPC.maxBuffs; i++)
-        {
-            int buffType = npc.buffType[i];
-            if (
-                buffType <= 0
-                || buffType >= Main.debuff.Length
-                || npc.buffTime[i] <= 0
-                || !Main.debuff[buffType]
-            )
-                continue;
-
-            bool alreadySeen = false;
-            for (int j = 0; j < count; j++)
-            {
-                if (seen[j] == buffType)
-                {
-                    alreadySeen = true;
-                    break;
-                }
-            }
-
-            if (!alreadySeen && count < seen.Length)
-                seen[count++] = buffType;
-        }
     }
 }

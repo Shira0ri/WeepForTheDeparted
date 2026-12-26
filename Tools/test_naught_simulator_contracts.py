@@ -356,6 +356,11 @@ class SimulatorContractTests(unittest.TestCase):
         self.assertGreater(len(expected_props), 0)
 
         wb = simulator.load_weep_balance()
+        self.assertEqual(len(wb["vanilla_dmg"]), 17)
+        self.assertEqual(len(wb["vanilla_crit"]), 17)
+        self.assertEqual(wb["vanilla_dmg"][4], wb["vanilla_dmg"][3])
+        self.assertEqual(wb["vanilla_dmg"][13], wb["vanilla_dmg"][12])
+        self.assertEqual(wb["vanilla_dmg"][14], wb["vanilla_dmg"][12])
         for track in ("vanilla", "calamity"):
             self.assertEqual(set(wb[track].keys()), expected_props)
 

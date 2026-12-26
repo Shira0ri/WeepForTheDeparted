@@ -36,9 +36,9 @@ internal static partial class AcheronCharmsTab
         return new ChrysosLedgerCustomTab
         {
             Id = "inscriptions",
-            Label = Text("Tab"),
+            GetLabel = static () => Text("Tab"),
             IconGlyph = "V",
-            ScreenTitle = Text("Title"),
+            GetScreenTitle = static () => Text("Title"),
             Draw = Draw,
             HandleClick = HandleClick,
             HandleScroll = HandleScroll,

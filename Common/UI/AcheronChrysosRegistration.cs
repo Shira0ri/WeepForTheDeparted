@@ -75,7 +75,7 @@ public class AcheronChrysosRegistration : ModSystem
         AcheronCharmsTab.Unload();
     }
 
-    private static ChrysosHudDescriptor BuildHudDescriptor()
+    internal static ChrysosHudDescriptor BuildHudDescriptor()
     {
         return new ChrysosHudDescriptor
         {
@@ -91,7 +91,8 @@ public class AcheronChrysosRegistration : ModSystem
             RimColor = NihilityLedgerTheme.LacquerGold,
             ReadyGoldColor = new Color(255, 86, 114),
             FluidProfile = ChrysosFluidProfile.Default,
-            UltChargeLabel = Language.GetTextValue(HudLocalizationPrefix + "UltChargeLabel"),
+            GetUltChargeLabel = static () =>
+                Language.GetTextValue(HudLocalizationPrefix + "UltChargeLabel"),
             GetCustomUltCharge = static player =>
             {
                 if (player == null || !player.active)

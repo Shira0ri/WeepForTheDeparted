@@ -1,5 +1,23 @@
-// Full-screen capture UVs: the four neighbors expand the silhouette, while the
-// interior is masked out so the normal entity and all its layers remain visible.
+// ============================================================================
+// WeepEntityChain.fx — Chained Entity Silhouette Rim & Phase Ghost Post-Process
+//
+// Sampler bindings:
+//   s0 (uImage0) : Isolated entity capture RenderTarget (LinearClamp).
+//
+// Coordinate space:
+//   uv (TEXCOORD0) in [0, 1]^2 full-screen capture UV; 4-neighbor dilation steps
+//   by uTexelSize, masking out the interior so the normal entity renders intact.
+//
+// Parameters:
+//   uTexelSize : 1 / capture RT resolution (xy)
+//   uTime      : Elapsed seconds for pulsing rim modulation
+//   uStrength  : Overall aura opacity multiplier
+//
+// Techniques:
+//   - AcheronPhaseTech (P0): Crimson phase silhouette rim + directional ghost
+//   - WitheredKnotTech (P0): Ash-crimson Withered Knot silhouette rim + ghost
+// ============================================================================
+
 sampler uImage0 : register(s0);
 float2 uTexelSize;
 float uTime;

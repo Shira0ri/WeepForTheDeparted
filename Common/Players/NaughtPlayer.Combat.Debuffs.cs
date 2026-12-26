@@ -296,7 +296,7 @@ public partial class NaughtPlayer : ModPlayer
                 IsTargetInAnyDomainForE4(target.Center)
             )
         )
-            modifiers.FinalDamage *= 1.08f;
+            modifiers.FinalDamage *= WeepBalance.E4UltimateDamageMult;
     }
 
     private void ApplyKarmaSeverModifiers(

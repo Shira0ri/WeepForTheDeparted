@@ -7,8 +7,6 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Common.Systems;
-using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Visuals.Particles;

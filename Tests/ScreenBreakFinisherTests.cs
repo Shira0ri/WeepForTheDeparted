@@ -365,6 +365,13 @@ internal static class ScreenBreakFinisherTests
             Check(ScreenBreakFinisherSystem.HasMeshResources, "mesh resources populated");
             ScreenBreakFinisherSystem.ResetMeshResources();
             Check(!ScreenBreakFinisherSystem.HasMeshResources, "mesh resources reset");
+            ScreenBreakFinisherSystem.SetShardGeometry(geometry);
+            Check(ScreenBreakFinisherSystem.HasMeshResources, "mesh resources repopulated");
+            ScreenBreakFinisherSystem.ResetResources();
+            Check(
+                !ScreenBreakFinisherSystem.HasMeshResources,
+                "ResetResources delegates to ResetMeshResources"
+            );
         }
         finally
         {

@@ -191,6 +191,9 @@ internal static partial class DomainNet
                     value
                 );
                 break;
+            case WeepCueId.MarionetteSharedHitSpark:
+                GlobalNPCs.CrimsonKnotGlobalNpc.PresentMarionetteSharedHitSparksClient(position);
+                break;
             case WeepCueId.DashHit:
                 WeepCueRouter.PlayCue(cueId, position, variant);
                 NaughtDash.PresentDashImpactClient(position);

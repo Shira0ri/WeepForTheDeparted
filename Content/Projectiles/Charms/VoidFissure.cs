@@ -25,10 +25,10 @@ public partial class VoidFissure : WeepProjectile
 
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
-    private static readonly uint[] lastPullTick = new uint[Main.maxNPCs];
-    private static readonly uint[] lastSlowTick = new uint[Main.maxNPCs];
-    private static readonly uint[] lastDamageTick = new uint[Main.maxNPCs];
-    private static readonly uint[] npcGenerations = new uint[Main.maxNPCs];
+    private static readonly uint[] lastPullTick = new uint[Main.maxPlayers * Main.maxNPCs];
+    private static readonly uint[] lastSlowTick = new uint[Main.maxPlayers * Main.maxNPCs];
+    private static readonly uint[] lastDamageTick = new uint[Main.maxPlayers * Main.maxNPCs];
+    private static readonly uint[] npcGenerations = new uint[Main.maxPlayers * Main.maxNPCs];
 
     internal DomainEligibilityParams DomainEligibilityParams { get; set; }
     private Vector2 anchorCenter;
@@ -206,25 +206,66 @@ public partial class VoidFissure : WeepProjectile
         );
     }
 
+    private static void SyncNpcGeneration(int slotIndex, uint generation)
+    {
+        if (npcGenerations[slotIndex] != generation)
+        {
+            npcGenerations[slotIndex] = generation;
+            lastPullTick[slotIndex] = lastSlowTick[slotIndex] = lastDamageTick[slotIndex] = 0;
+        }
+    }
+
+    private static bool TryConsumeDamageCooldownSlot(int slotIndex, uint tickStamp)
+    {
+        if (
+            lastDamageTick[slotIndex] != 0
+            && tickStamp - lastDamageTick[slotIndex] < HitCooldownTicks
+        )
+            return false;
+
+        lastDamageTick[slotIndex] = tickStamp;
+        return true;
+    }
+
+    internal static bool TryConsumeDamageCooldown(
+        int ownerSlot,
+        int npcIndex,
+        uint generation,
+        uint tickStamp
+    )
+    {
+        if ((uint)ownerSlot >= Main.maxPlayers || (uint)npcIndex >= Main.maxNPCs)
+            return false;
+
+        int slotIndex = ownerSlot * Main.maxNPCs + npcIndex;
+        SyncNpcGeneration(slotIndex, generation);
+        return TryConsumeDamageCooldownSlot(slotIndex, tickStamp);
+    }
+
     private void ProcessTargets(bool canStrike, NaughtPlayer? naughtPlayer, float damageRadius)
     {
+        if (!canStrike)
+            return;
+
+        int ownerSlot = CasterProjectile.Slot(Projectile);
+        if ((uint)ownerSlot >= Main.maxPlayers)
+            return;
+
         float pullRadiusSq = PullRadius * PullRadius;
         float dmgRadiusSq = damageRadius * damageRadius;
         uint currentTick = Main.GameUpdateCount;
         uint tickStamp = currentTick + 1u;
+        int slotBase = ownerSlot * Main.maxNPCs;
 
-        for (int i = 0; canStrike && i < Main.maxNPCs; i++)
+        for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC npc = Main.npc[i];
             if (!npc.active || npc.friendly)
                 continue;
 
+            int slotIndex = slotBase + i;
             uint generation = npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration;
-            if (npcGenerations[i] != generation)
-            {
-                npcGenerations[i] = generation;
-                lastPullTick[i] = lastSlowTick[i] = lastDamageTick[i] = 0;
-            }
+            SyncNpcGeneration(slotIndex, generation);
 
             bool isDummy = npc.type == NPCID.TargetDummy;
             if (npc.dontTakeDamage && !isDummy)
@@ -238,29 +279,24 @@ public partial class VoidFissure : WeepProjectile
             if (centerDistSq <= pullRadiusSq && IsValidCrowdControlTarget(npc))
             {
                 // Prevent multiple overlapping portals from multiplying pull velocity
-                if (lastPullTick[i] != tickStamp)
+                if (lastPullTick[slotIndex] != tickStamp)
                 {
-                    lastPullTick[i] = tickStamp;
+                    lastPullTick[slotIndex] = tickStamp;
                     ApplyVortexPull(npc, (float)Math.Sqrt(centerDistSq));
                     if (Main.netMode == NetmodeID.Server && currentTick % 10 == 0)
                         npc.netUpdate = true;
                 }
 
-                if (closestDistSq <= dmgRadiusSq && lastSlowTick[i] != tickStamp)
+                if (closestDistSq <= dmgRadiusSq && lastSlowTick[slotIndex] != tickStamp)
                 {
-                    lastSlowTick[i] = tickStamp;
+                    lastSlowTick[slotIndex] = tickStamp;
                     ApplyMovementSlow(npc);
                 }
             }
 
-            // 2. Continuous True Melee Damage (shared per-NPC cooldown prevents runaway overlap DPS)
-            if (
-                canStrike
-                && closestDistSq <= dmgRadiusSq
-                && (lastDamageTick[i] == 0 || tickStamp - lastDamageTick[i] >= HitCooldownTicks)
-            )
+            // 2. Continuous True Melee Damage (per-player / per-NPC cooldown prevents runaway overlap DPS)
+            if (closestDistSq <= dmgRadiusSq && TryConsumeDamageCooldownSlot(slotIndex, tickStamp))
             {
-                lastDamageTick[i] = tickStamp;
                 StrikePortalTarget(npc, naughtPlayer, closestPoint);
             }
         }

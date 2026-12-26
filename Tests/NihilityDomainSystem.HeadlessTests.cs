@@ -1,7 +1,10 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using WeepForTheDeparted.Common.Configs;
+using WeepForTheDeparted.Common.Visuals.Dismember;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -38,6 +41,7 @@ public partial class NihilityDomainSystem
             CheckAdmission(new Vector2(3000f, 0f), false);
             CheckAdmission(new Vector2(100f, 0f), true);
             CheckEntityChainAndDistortionRules();
+            CheckTrackDVisualPerfRules();
         }
         finally
         {
@@ -96,5 +100,119 @@ public partial class NihilityDomainSystem
             || WeepDualFieldDistortionSystem.ShouldQueueScreenBreak(false, true, true, true)
         )
             throw new InvalidOperationException("Distortion screen-break MP gating failed.");
+    }
+
+    private static void CheckTrackDVisualPerfRules()
+    {
+        Point fullSize = NihilityDomainRender.ComputeRaymarchTargetSize(
+            1920,
+            1080,
+            DomainVfxQuality.Full
+        );
+        Point reducedSize = NihilityDomainRender.ComputeRaymarchTargetSize(
+            1920,
+            1080,
+            DomainVfxQuality.Reduced
+        );
+        Point clampedSize = NihilityDomainRender.ComputeRaymarchTargetSize(
+            0,
+            -10,
+            DomainVfxQuality.Reduced
+        );
+        if (
+            fullSize != new Point(1920, 1080)
+            || reducedSize != new Point(1440, 810)
+            || clampedSize != new Point(1, 1)
+        )
+            throw new InvalidOperationException("Domain raymarch target size scaling changed.");
+
+        if (
+            DomainWaterWakeSystem.ShouldRenderWakeField(false, true, 0, 1920, 1080)
+            || DomainWaterWakeSystem.ShouldRenderWakeField(true, true, 2, 1920, 1080)
+            || DomainWaterWakeSystem.ShouldRenderWakeField(false, false, 2, 1920, 1080)
+            || DomainWaterWakeSystem.ShouldRenderWakeField(false, true, 2, 0, 1080)
+            || !DomainWaterWakeSystem.ShouldRenderWakeField(false, true, 1, 1920, 1080)
+        )
+            throw new InvalidOperationException("Water wake empty-frame skip predicate failed.");
+
+        CheckSlashSweepParity();
+        CheckDismemberTintRules();
+    }
+
+    private static void CheckSlashSweepParity()
+    {
+        NaughtSlashArcDef[] defs =
+        [
+            new()
+            {
+                SweepFrames = 12,
+                GatherFrames = 0,
+                CreepAmt = 0.15f,
+                BurstTaut = 0f,
+            },
+            new()
+            {
+                SweepFrames = 14,
+                GatherFrames = 4,
+                CreepAmt = 0.18f,
+                BurstTaut = 0.35f,
+            },
+            new()
+            {
+                SweepFrames = 16,
+                GatherFrames = 5,
+                CreepAmt = 0.12f,
+                BurstTaut = 0f,
+            },
+        ];
+        float[] ticks = [0f, 2f, 4.5f, 9f, 14f, 18f];
+        for (int i = 0; i < defs.Length; i++)
+        {
+            NaughtSlashArcDef def = defs[i];
+            for (int t = 0; t < ticks.Length; t++)
+            {
+                float tick = ticks[t];
+                float actual = NaughtSlashArcRenderer.Sweep(in def, tick);
+                float expected = ChrysosSlashKinematics.EvaluateSweep(
+                    tick,
+                    def.SweepFrames,
+                    def.GatherFrames,
+                    def.CreepAmt,
+                    def.BurstTaut
+                );
+                if (
+                    BitConverter.SingleToInt32Bits(actual)
+                    != BitConverter.SingleToInt32Bits(expected)
+                )
+                    throw new InvalidOperationException(
+                        "NaughtSlashArcRenderer.Sweep diverged from ChrysosSlashKinematics."
+                    );
+            }
+        }
+    }
+
+    private static void CheckDismemberTintRules()
+    {
+        Color sameLight = NihilityDismemberNpc.ComputeRelativeLightTint(
+            new Color(80, 120, 160, 255),
+            new Color(80, 120, 160, 255)
+        );
+        if (sameLight != Color.White)
+            throw new InvalidOperationException("Same-light dismember tint should stay white.");
+
+        Color hitTint = NihilityDismemberNpc.ComputeRelativeLightTint(
+            new Color(255, 100, 100, 255),
+            Color.White
+        );
+        if (hitTint != new Color(255, 100, 100, 255))
+            throw new InvalidOperationException("Fullbright hit-flash tint altered unexpectedly.");
+
+        Color fadedShard = NihilityDismemberNpc.ComputeShardTint(
+            new Color(200, 100, 50, 255),
+            0.5f,
+            pureMiniCut: false
+        );
+        if (fadedShard != new Color(100, 50, 25, 128))
+            throw new InvalidOperationException("Premultiplied shard tint mismatch.");
     }
 }

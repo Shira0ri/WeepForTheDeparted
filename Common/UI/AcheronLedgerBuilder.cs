@@ -36,18 +36,18 @@ internal static partial class AcheronLedgerBuilder
         return new ChrysosLedgerDescriptor
         {
             HeirKey = NihilityProgression.AcheronHeirKey,
-            DisplayName = Language.GetTextValue(LedgerPrefix + "Header.DisplayName"),
-            Epithet = Language.GetTextValue(LedgerPrefix + "Header.Epithet"),
-            RoleTag = Language.GetTextValue(LedgerPrefix + "Header.RoleTag"),
+            GetDisplayName = static () =>
+                Language.GetTextValue(LedgerPrefix + "Header.DisplayName"),
+            GetEpithet = static () => Language.GetTextValue(LedgerPrefix + "Header.Epithet"),
+            GetRoleTag = static () => Language.GetTextValue(LedgerPrefix + "Header.RoleTag"),
             WeaponItemType = ModContent.ItemType<Naught>(),
             Palette = new ChrysosLedgerPalette(
                 NihilityLedgerTheme.AcheronScarlet,
                 NihilityLedgerTheme.NihilityViolet,
                 NihilityLedgerTheme.DarkShadow
             ),
-            WeaponAcquisitionText = Language.GetTextValue(
-                LedgerPrefix + "Header.WeaponAcquisition"
-            ),
+            GetWeaponAcquisitionText = static () =>
+                Language.GetTextValue(LedgerPrefix + "Header.WeaponAcquisition"),
             GetEmblemTexture = getEmblemTexture,
             CustomStats = BuildCustomStats(),
             LightCone = BuildLightConeInfo(),
@@ -90,9 +90,10 @@ internal static partial class AcheronLedgerBuilder
         return new ChrysosLedgerLightConeInfo
         {
             AccessoryItemType = ModContent.ItemType<AlongThePassingShore>(),
-            Name = Language.GetTextValue(LedgerPrefix + "LightCone.Name"),
-            Subtitle = Language.GetTextValue(LedgerPrefix + "LightCone.Subtitle"),
-            AcquisitionText = Language.GetTextValue(LedgerPrefix + "LightCone.Acquisition"),
+            GetName = static () => Language.GetTextValue(LedgerPrefix + "LightCone.Name"),
+            GetSubtitle = static () => Language.GetTextValue(LedgerPrefix + "LightCone.Subtitle"),
+            GetAcquisitionText = static () =>
+                Language.GetTextValue(LedgerPrefix + "LightCone.Acquisition"),
             GetCardArt = static () => _lightConeCardArt?.Value,
             IsEquipped = static p => p.GetModPlayer<AcheronLightConePlayer>().Equipped,
             GetPassiveDescription = FormatLightConeDescription,
@@ -231,7 +232,7 @@ internal static partial class AcheronLedgerBuilder
     ) =>
         new()
         {
-            Label = Language.GetTextValue(LedgerPrefix + key),
+            GetLabel = () => Language.GetTextValue(LedgerPrefix + key),
             GetValue = getValue,
             AccentColor = accentColor,
         };

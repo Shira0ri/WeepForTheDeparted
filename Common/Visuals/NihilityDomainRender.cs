@@ -1,9 +1,11 @@
+using System;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
+using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -316,8 +318,29 @@ public static partial class NihilityDomainRender
         }
     }
 
-    private static (int Width, int Height) RaySize(Vector2 screenSize) =>
-        (System.Math.Max(1, (int)screenSize.X), System.Math.Max(1, (int)screenSize.Y));
+    internal static Point ComputeRaymarchTargetSize(
+        int screenWidth,
+        int screenHeight,
+        DomainVfxQuality quality
+    )
+    {
+        float scale = quality switch
+        {
+            DomainVfxQuality.Full => 1f,
+            DomainVfxQuality.Reduced => 0.75f,
+            _ => 0.5f,
+        };
+        int width = Math.Max(1, (int)MathF.Round(screenWidth * scale));
+        int height = Math.Max(1, (int)MathF.Round(screenHeight * scale));
+        return new Point(width, height);
+    }
+
+    private static Point RaySize(Vector2 screenSize)
+    {
+        DomainVfxQuality quality = WeepClientConfig.Instance?.DomainVfxQuality
+            ?? DomainVfxQuality.Full;
+        return ComputeRaymarchTargetSize((int)screenSize.X, (int)screenSize.Y, quality);
+    }
 
     private static void PreRenderRay(
         SpriteBatch sb,
@@ -327,12 +350,12 @@ public static partial class NihilityDomainRender
         bool overTiles
     )
     {
-        var (rayW, rayH) = RaySize(screenSize);
+        Point raySize = RaySize(screenSize);
         RenderTarget2D? target = ChrysosRenderTargetPool
             .Request(
                 overTiles ? OverOwner : BeforeOwner,
-                rayW,
-                rayH,
+                raySize.X,
+                raySize.Y,
                 usage: RenderTargetUsage.PreserveContents
             )
             .Target;
@@ -349,7 +372,7 @@ public static partial class NihilityDomainRender
         if (mainTech is null)
             return;
         shader.CurrentTechnique = mainTech;
-        bool drew = DrawFullscreenPass(sb, shader, canvas, rayW, rayH);
+        bool drew = DrawFullscreenPass(sb, shader, canvas, raySize.X, raySize.Y);
         if (overTiles)
         {
             overTarget = target;
@@ -370,14 +393,14 @@ public static partial class NihilityDomainRender
     )
     {
         RenderTarget2D? rayTarget = overTiles ? overTarget : beforeTarget;
-        var (rayW, rayH) = RaySize(screenSize);
+        Point raySize = RaySize(screenSize);
         if (
             !(overTiles ? overValid : beforeValid)
             || rayTarget is null
             || rayTarget.IsDisposed
             || rayTarget.IsContentLost
-            || rayTarget.Width != rayW
-            || rayTarget.Height != rayH
+            || rayTarget.Width != raySize.X
+            || rayTarget.Height != raySize.Y
         )
             return false;
 

@@ -36,4 +36,5 @@ internal enum WeepCueId : byte
     VoidFissureStrike = 39,
     CrucibleDetonation = 40,
     UltRainblade3Audio = 41,
+    MarionetteSharedHitSpark = 42,
 }

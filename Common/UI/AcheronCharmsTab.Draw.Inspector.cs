@@ -345,7 +345,7 @@ internal static partial class AcheronCharmsTab
                 font,
                 line,
                 pos,
-                Color.White * alpha,
+                Color.White,
                 0f,
                 Vector2.Zero,
                 scaleVec,

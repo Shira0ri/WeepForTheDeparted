@@ -1,3 +1,22 @@
+// ============================================================================
+// UltQuad.fx — Linear-Filtered Quad Silhouette & Fullscreen Vignette Utility
+//
+// Sampler bindings:
+//   quadLinearSamp (uQuadTex) : Source sprite/quad texture (LinearClamp, no mips).
+//
+// Coordinate space:
+//   Position (POSITION0) transformed by transformMatrix; TexCoords in [0, 1]^2.
+//
+// Parameters:
+//   transformMatrix     : World/screen-to-clip matrix
+//   uSilhouetteColor    : Solid silhouette tint RGB (premultiplied by tex.a)
+//   uSilhouetteStrength : Blend between raw texture (0) and silhouette (1)
+//
+// Techniques:
+//   - QuadLinearTech (P0): vs_3_0 / ps_3_0 linear quad + silhouette lerp
+//   - VignetteTech   (P0): vs_3_0 / ps_3_0 radial edge vignette
+// ============================================================================
+
 float4x4 transformMatrix;
 float4 uSilhouetteColor;
 float uSilhouetteStrength;

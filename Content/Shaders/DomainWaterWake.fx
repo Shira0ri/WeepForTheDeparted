@@ -1,5 +1,25 @@
-// Each fullscreen quad contributes one impulse to a signed floating-point field.
-// Coordinates are screen pixels, so the same field aligns with every consumer's screen UV.
+// ============================================================================
+// DomainWaterWake.fx — Dynamic Water Wake Impulse Accumulator (HalfVector4 RT)
+//
+// Sampler bindings:
+//   None (100% procedural; additively blended into the wake field RT).
+//
+// Coordinate space:
+//   uv (TEXCOORD0) in [0, 1]^2 mapped into screen-pixel coordinates via uRect
+//   (xy = origin, zw = size) relative to impulse center uCenter.
+//
+// Parameters:
+//   uRect / uCenter / uDirection : Screen rect, impulse origin, and slash axis
+//   uRadius / uStrength / uAge   : Ring/slash extent, amplitude, and normalized age
+//   uSquash / uMode / uDouble    : Perspective Y squash, 0=slash/1=ring, echo ring
+//
+// Output channels:
+//   RG = signed water slope impulse, B = crest energy, A = trough/trench shear.
+//
+// Techniques:
+//   - Wake (P0): ps_3_0 additive impulse writer
+// ============================================================================
+
 float4 uRect;
 float2 uCenter;
 float2 uDirection;

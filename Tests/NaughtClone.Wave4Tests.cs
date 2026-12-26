@@ -55,7 +55,9 @@ public partial class NaughtClone
         VerifyDashAndLotusTimeLeftSync();
         VerifyBloodLotusReplicaRotation();
         VerifyVoidFissureReadState();
+        VerifyVoidFissurePerPlayerCooldownIsolation();
         VerifyThunderCoreBoltReadState();
+        VerifyExWaveSplitOwnerGateAndSeedNormalization();
     }
 
     private static byte[] BuildOversizedClonePayload(
@@ -417,6 +419,130 @@ public partial class NaughtClone
         )
             throw new InvalidOperationException(
                 "VoidFissure.ReadState failed to snap Center, restore IsFallbackPortal flag, or reconstruct timeLeft."
+            );
+    }
+
+    private static void VerifyVoidFissurePerPlayerCooldownIsolation()
+    {
+        VoidFissure.ClearCooldowns();
+        try
+        {
+            if (
+                !VoidFissure.TryConsumeDamageCooldown(
+                    ownerSlot: 0,
+                    npcIndex: 5,
+                    generation: 1u,
+                    tickStamp: 100u
+                )
+            )
+                throw new InvalidOperationException(
+                    "Player 0 first VoidFissure strike on NPC 5 should succeed."
+                );
+
+            if (
+                VoidFissure.TryConsumeDamageCooldown(
+                    ownerSlot: 0,
+                    npcIndex: 5,
+                    generation: 1u,
+                    tickStamp: 110u
+                )
+            )
+                throw new InvalidOperationException(
+                    "Player 0 second VoidFissure strike within cooldown should be blocked."
+                );
+
+            if (
+                !VoidFissure.TryConsumeDamageCooldown(
+                    ownerSlot: 1,
+                    npcIndex: 5,
+                    generation: 1u,
+                    tickStamp: 100u
+                )
+            )
+                throw new InvalidOperationException(
+                    "Player 1 VoidFissure strike on same NPC 5 should not be blocked by Player 0."
+                );
+
+            if (
+                VoidFissure.TryConsumeDamageCooldown(
+                    ownerSlot: -1,
+                    npcIndex: 5,
+                    generation: 1u,
+                    tickStamp: 100u
+                )
+                || VoidFissure.TryConsumeDamageCooldown(
+                    ownerSlot: Main.maxPlayers,
+                    npcIndex: 5,
+                    generation: 1u,
+                    tickStamp: 100u
+                )
+            )
+                throw new InvalidOperationException(
+                    "Out-of-bounds ownerSlot should be rejected by VoidFissure cooldown."
+                );
+
+            VoidFissure.ClearCooldowns();
+            if (
+                !VoidFissure.TryConsumeDamageCooldown(
+                    ownerSlot: 0,
+                    npcIndex: 5,
+                    generation: 1u,
+                    tickStamp: 110u
+                )
+            )
+                throw new InvalidOperationException(
+                    "VoidFissure.ClearCooldowns did not reset per-player cooldowns."
+                );
+        }
+        finally
+        {
+            VoidFissure.ClearCooldowns();
+        }
+    }
+
+    private static void VerifyExWaveSplitOwnerGateAndSeedNormalization()
+    {
+        var liveOwner = new Player
+        {
+            active = true,
+            dead = false,
+            ghost = false,
+        };
+        var deadOwner = new Player
+        {
+            active = true,
+            dead = true,
+            ghost = false,
+        };
+        var ghostOwner = new Player
+        {
+            active = true,
+            dead = false,
+            ghost = true,
+        };
+        var inactiveOwner = new Player
+        {
+            active = false,
+            dead = false,
+            ghost = false,
+        };
+
+        if (
+            !NaughtExWave.CanOwnerExecuteSplit(liveOwner)
+            || NaughtExWave.CanOwnerExecuteSplit(deadOwner)
+            || NaughtExWave.CanOwnerExecuteSplit(ghostOwner)
+            || NaughtExWave.CanOwnerExecuteSplit(inactiveOwner)
+            || NaughtExWave.CanOwnerExecuteSplit(null)
+        )
+            throw new InvalidOperationException(
+                "NaughtExWave.CanOwnerExecuteSplit did not gate dead/ghost/inactive owners."
+            );
+
+        float normalizedNeg = NaughtExWave.NormalizeSeed(-0.35f);
+        float normalizedPos = NaughtExWave.NormalizeSeed(0.42f);
+        if (MathF.Abs(normalizedNeg - 0.65f) > 1e-5f || MathF.Abs(normalizedPos - 0.42f) > 1e-5f)
+            throw new InvalidOperationException(
+                $"NaughtExWave.NormalizeSeed returned unexpected values ({normalizedNeg}, {normalizedPos})."
             );
     }
 

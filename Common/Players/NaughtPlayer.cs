@@ -25,12 +25,12 @@ public partial class NaughtPlayer : ModPlayer
 
     // Slashed Dream Resource (0 to 9, max 9)
     internal int SlashedDream;
-    public const int MaxSlashedDream = 9;
+    public const int MaxSlashedDream = WeepBalance.MaxSlashedDream;
 
     // Basekit Overflow Dream points (up to 3 base, 5 with E5, refunded after Ultimate concludes)
     internal int OverflowDream;
-    public const int BaseMaxOverflowDream = 3;
-    public const int E5MaxOverflowDream = 5;
+    public const int BaseMaxOverflowDream = WeepBalance.BaseMaxOverflowDream;
+    public const int E5MaxOverflowDream = WeepBalance.E5MaxOverflowDream;
     public static int CurrentMaxOverflowDream =>
         HasEidolon5 ? E5MaxOverflowDream : BaseMaxOverflowDream;
 
@@ -59,7 +59,7 @@ public partial class NaughtPlayer : ModPlayer
         {
             float mult = 1f;
             if (HasEidolon3)
-                mult += 0.15f;
+                mult += WeepBalance.E3OdachiReachBonus;
             return mult;
         }
     }
@@ -123,14 +123,14 @@ public partial class NaughtPlayer : ModPlayer
     public static int VoidPhasingDuration => WeepBalance.Active.RainleafInvulnTicks;
     public static int VoidPhasingCooldownDuration => WeepBalance.Active.RainleafCooldownTicks;
     private int prevStatLife = -1;
-    public const int StillWaterFocusDuration = 900; // 15.0 seconds
+    public const int StillWaterFocusDuration = WeepBalance.StillWaterFocusDurationTicks;
     internal int StillWaterFocusTimer;
     public bool IsStillWaterActive =>
         HasStillWater && IsNaughtActive && StillWaterFocusTimer >= StillWaterFocusDuration;
     internal int ThunderCoreBuffTimer;
     public bool IsThunderCoreActive => ThunderCoreBuffTimer > 0;
-    public const int ThunderBoltTotalCount = 9;
-    public const int ThunderBoltIntervalTicks = 18; // 0.3s
+    public const int ThunderBoltTotalCount = WeepBalance.ThunderBoltTotalCount;
+    public const int ThunderBoltIntervalTicks = WeepBalance.ThunderBoltIntervalTicks;
     private int pendingThunderBolts;
     private int thunderBoltCooldown;
     private WeepNpcRef thunderPrimaryTarget;
@@ -150,7 +150,7 @@ public partial class NaughtPlayer : ModPlayer
     // Mark of the Red Oni per-encounter boss opener guard
     private bool redOniBossEncounterTriggered;
     private int noBossAliveTicks;
-    public const int RedOniEncounterResetTicks = 300; // 5.0s with no alive boss
+    public const int RedOniEncounterResetTicks = WeepBalance.RedOniEncounterResetTicks;
 
     private uint nextCloneSequence;
 
@@ -184,12 +184,12 @@ public partial class NaughtPlayer : ModPlayer
     public bool IsPropagatingMarionette => isPropagatingMarionette;
 
     // E2 (Mute Thunder): passive +1 Slashed Dream while wielding Naught in combat
-    public const int E2CombatTimeoutTicks = 360; // 6.0s
+    public const int E2CombatTimeoutTicks = WeepBalance.E2CombatTimeoutTicks;
     public static int E2SlashedDreamInterval => WeepBalance.Active.E2PassiveDreamIntervalTicks;
     private int e2CombatActivityTimer;
     private int e2PassiveDreamTimer;
 
-    public const int MarionetteCycleIntervalTicks = 900; // 15 seconds while ShadowMarionette is active
+    public const int MarionetteCycleIntervalTicks = WeepBalance.MarionetteCycleIntervalTicks;
     private int marionetteCycleTimer;
 
     private readonly Dictionary<int, ulong> selfDebuffCooldowns = new();
@@ -202,13 +202,13 @@ public partial class NaughtPlayer : ModPlayer
     public static int AlliedDebuffGlobalCooldownTicks =>
         WeepBalance.Active.AlliedDebuffGlobalCooldownTicks;
     public static int AlliedDebuffCooldownTicks => WeepBalance.Active.AlliedDebuffCooldownTicks;
-    public const int BalefireBindCooldownTicks = 540;
+    public const int BalefireBindCooldownTicks = WeepBalance.BalefireBindCooldownTicks;
     internal uint DebuffSession { get; private set; }
     internal ulong MirageWeftDebuffReadyAt { get; set; }
-    public const int AbyssGripDebuffDuration = 360;
-    public const int WitheredRiverDebuffDuration = 360;
+    public const int AbyssGripDebuffDuration = WeepBalance.AbyssGripDebuffDurationTicks;
+    public const int WitheredRiverDebuffDuration = WeepBalance.WitheredRiverDebuffDurationTicks;
 
-    public const int BaseCycleSlashCount = 4;
+    public const int BaseCycleSlashCount = WeepBalance.BaseCycleSlashCount;
     public const int CycleSlashIntervalTicks = WeepOctoboltTuning.CollectorFlowTravelTicks;
 
     internal uint LastCloneCycleFrame;
@@ -260,8 +260,8 @@ public partial class NaughtPlayer : ModPlayer
         }
         else if (IsSiphonMoveSpeedActive)
         {
-            Player.runAcceleration *= 1.15f;
-            Player.maxRunSpeed *= 1.15f;
+            Player.runAcceleration *= WeepBalance.SiphonMoveSpeedMult;
+            Player.maxRunSpeed *= WeepBalance.SiphonMoveSpeedMult;
         }
     }
 }

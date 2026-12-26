@@ -1,3 +1,33 @@
+// ============================================================================
+// ScreenBreakFinisher.fx — Multi-Pass Screen-Break Finisher & HDR Bloom Pipeline
+//
+// Sampler bindings (vary per pass; all LinearClamp):
+//   s0 (uPrimary)   : Scene grab / previous HDR pass RT / ImpactAtlas / fallback cavity
+//   s1 (uSecondary) : Snap1Emit / inner pane warp / cavity / encoded shards / cracks / bloom oct1
+//   s2 (uMask)      : Masks / outer pane warp / emit / shard bloom / bloom oct2
+//   s3 (uFourth)    : Cavity / outer pane shade / hairline trench / ungraded scene (audience)
+//
+// Coordinate space:
+//   uv (TEXCOORD0) in [0, 1]^2 screen UV; ScreenUV() projects uv along uSplitLine
+//   into canonical 16:9 (960x540) art UV space.
+//
+// Parameters:
+//   uScreenSize / uTexelSize         : Viewport pixel size and bloom RT inverse size
+//   uSplitLine / uBreakParams        : Projected fault origin/direction and tear weights
+//   uProgress / uTime / uSnap1Advance: Timeline progress, seconds, and Snap1 reveal
+//   uCrimsonStart / uCraterStart     : Phase transition thresholds
+//   uHotMix / uMelt / uPulse         : Rim heat, end-melt, and surge modulation
+//   uHdrEncodeScale / uSoften        : Shared HDR shard encoding scale & flash softening
+//   uAudienceActive / uAudienceCenter / uAudienceRadius : MP audience mask
+//
+// Techniques:
+//   Snap1PreBreak, RefractAndCavity, TrenchesAndBase, CompositeShards,
+//   CracksAndCollapse, HdrBloomExtract, HdrBloomBlurH, HdrBloomBlurV,
+//   FilmicTonemap, ImpactAtlas, Aftermath, Technique1 (fallback)
+// ============================================================================
+
+#include "ChrysosBlur.fxh"
+
 sampler2D uPrimary : register(s0);
 sampler2D uSecondary : register(s1);
 sampler2D uMask : register(s2);
@@ -131,7 +161,7 @@ float4 PS_Snap1PreBreak(float2 uv : TEXCOORD0) : COLOR0
     float facetDark = (1.0 - smoothstep(0.05, 0.22, masks.g)) * 0.16 * paneAmt * (1.0 - smoothstep(0.15, 0.95, rCenter));
     sceneRgb *= (1.0 - facetDark);
     float3 facetTint = lerp(float3(1.05, 0.20, 0.28), float3(1.45, 1.32, 1.38), smoothstep(0.45, 0.92, masks.g));
-    sceneRgb += facetTint * (facet * 0.26 * (0.45 + 0.55 * sin(u * 9.0 + rCenter * 6.0) * 0.5 + 0.25));
+    sceneRgb += facetTint * (facet * 0.26 * (0.45 + 0.55 * (sin(u * 9.0 + rCenter * 6.0) * 0.5 + 0.5)));
 
     // Carve razor-sharp 3-tier angular crystalline crack trenches.
     float clawSeed = smoothstep(0.18, 0.48, u);
@@ -369,26 +399,16 @@ float4 PS_HdrBloomExtract(float2 uv : TEXCOORD0) : COLOR0
     return float4(bright, 1.0);
 }
 
-// Pass 5B: Separable 9-tap Gaussian horizontal blur
+// Pass 5B: Separable 9-tap Gaussian horizontal blur (5 bilinear taps)
 float4 PS_HdrBloomBlurH(float2 uv : TEXCOORD0) : COLOR0
 {
-    float3 sum = tex2D(uPrimary, saturate(uv)).rgb * 0.227027;
-    sum += (tex2D(uPrimary, saturate(uv + float2(uTexelSize.x * 1.384615, 0.0))).rgb
-          + tex2D(uPrimary, saturate(uv - float2(uTexelSize.x * 1.384615, 0.0))).rgb) * 0.316216;
-    sum += (tex2D(uPrimary, saturate(uv + float2(uTexelSize.x * 3.230769, 0.0))).rgb
-          + tex2D(uPrimary, saturate(uv - float2(uTexelSize.x * 3.230769, 0.0))).rgb) * 0.070270;
-    return float4(sum, 1.0);
+    return float4(ChryGaussianBlur5RGB(uPrimary, uv, float2(uTexelSize.x, 0.0)), 1.0);
 }
 
-// Pass 5C: Separable 9-tap Gaussian vertical blur
+// Pass 5C: Separable 9-tap Gaussian vertical blur (5 bilinear taps)
 float4 PS_HdrBloomBlurV(float2 uv : TEXCOORD0) : COLOR0
 {
-    float3 sum = tex2D(uPrimary, saturate(uv)).rgb * 0.227027;
-    sum += (tex2D(uPrimary, saturate(uv + float2(0.0, uTexelSize.y * 1.384615))).rgb
-          + tex2D(uPrimary, saturate(uv - float2(0.0, uTexelSize.y * 1.384615))).rgb) * 0.316216;
-    sum += (tex2D(uPrimary, saturate(uv + float2(0.0, uTexelSize.y * 3.230769))).rgb
-          + tex2D(uPrimary, saturate(uv - float2(0.0, uTexelSize.y * 3.230769))).rgb) * 0.070270;
-    return float4(sum, 1.0);
+    return float4(ChryGaussianBlur5RGB(uPrimary, uv, float2(0.0, uTexelSize.y)), 1.0);
 }
 
 // Pass 6: Combine 2-octave HDR bloom + high-contrast filmic shoulder + peripheral vignette & desaturation + MP audience mask.

@@ -4,7 +4,6 @@ using Terraria.Graphics;
 using Terraria.Graphics.Renderers;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Projectiles;

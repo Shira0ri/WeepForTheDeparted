@@ -39,16 +39,23 @@ public sealed class NihilityDismemberDrawHook : ModSystem
         Color drawColor
     );
 
+    internal static bool IsHookActive { get; private set; }
+
     public override void Load()
     {
         if (Main.dedServ)
             return;
 
         if (FindLoaderMethod(nameof(NPCLoader.PreDraw)) is { } pre)
+        {
             MonoModHooks.Add(pre, (PreDrawHookFn)OnPreDraw);
+            IsHookActive = true;
+        }
         if (FindLoaderMethod(nameof(NPCLoader.PostDraw)) is { } post)
             MonoModHooks.Add(post, (PostDrawHookFn)OnPostDraw);
     }
+
+    public override void Unload() => IsHookActive = false;
 
     private static MethodInfo? FindLoaderMethod(string name) =>
         typeof(NPCLoader).GetMethod(
@@ -65,9 +72,13 @@ public sealed class NihilityDismemberDrawHook : ModSystem
         SpriteBatch spriteBatch,
         Vector2 screenPos,
         Color drawColor
-    ) =>
-        !NihilityDismemberNpc.TryDrawDismembered(npc, spriteBatch)
-        && orig(npc, spriteBatch, screenPos, drawColor);
+    )
+    {
+        if (NihilityDismemberRender.IsCapturingSnapshot || NihilityDismember.Actors.Count == 0)
+            return orig(npc, spriteBatch, screenPos, drawColor);
+        return !NihilityDismemberNpc.TryDrawDismembered(npc, spriteBatch, drawColor)
+            && orig(npc, spriteBatch, screenPos, drawColor);
+    }
 
     private static void OnPostDraw(
         PostDrawFn orig,
@@ -77,7 +88,11 @@ public sealed class NihilityDismemberDrawHook : ModSystem
         Color drawColor
     )
     {
-        if (NihilityDismemberNpc.CanTakeOverDraw(npc))
+        if (
+            !NihilityDismemberRender.IsCapturingSnapshot
+            && NihilityDismember.Actors.Count > 0
+            && NihilityDismemberNpc.CanTakeOverDraw(npc)
+        )
             return;
         orig(npc, spriteBatch, screenPos, drawColor);
     }

@@ -129,13 +129,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             )
                 continue;
 
-            anchorData.crucibleOwners.Add(ownerWhoAmI);
-            if (
-                anchorData.CrucibleOverlapCount == 0
-                || anchorData.CrucibleOwnerWhoAmI < 0
-                || ownerWhoAmI < anchorData.CrucibleOwnerWhoAmI
-            )
-                anchorData.CrucibleOwnerWhoAmI = ownerWhoAmI;
+            RegisterCrucibleOverlapOwner(anchorData, ownerWhoAmI);
             anchorData.CrucibleOverlapCount = Math.Min(
                 NaughtClone.MaxCrucibleClones,
                 anchorData.CrucibleOverlapCount + 1
@@ -154,6 +148,20 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                     desiredBuffTicks
                 );
         }
+    }
+
+    internal static void RegisterCrucibleOverlapOwner(
+        CrimsonKnotGlobalNpc anchorData,
+        int ownerWhoAmI,
+        Func<Player, NaughtPlayer?>? resolveOwner = null
+    )
+    {
+        anchorData.crucibleOwners.Add(ownerWhoAmI);
+        if (
+            anchorData.CrucibleOwnerWhoAmI < 0
+            || !TryGetValidCrucibleOwner(anchorData.CrucibleOwnerWhoAmI, out _, resolveOwner)
+        )
+            anchorData.CrucibleOwnerWhoAmI = ownerWhoAmI;
     }
 
     internal static bool IsEligibleCruciblePlayer(Player? player) =>

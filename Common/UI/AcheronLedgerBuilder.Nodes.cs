@@ -23,8 +23,8 @@ internal static partial class AcheronLedgerBuilder
         new()
         {
             Id = "Combo",
-            Name = Language.GetTextValue(LedgerPrefix + "Traces.Combo.Name"),
-            Badge = Language.GetTextValue(LedgerPrefix + "Traces.Combo.Badge"),
+            GetName = static () => Language.GetTextValue(LedgerPrefix + "Traces.Combo.Name"),
+            GetBadge = static () => Language.GetTextValue(LedgerPrefix + "Traces.Combo.Badge"),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
                 Language.GetTextValue(LedgerPrefix + "Traces.Combo.Cost"),
@@ -49,8 +49,8 @@ internal static partial class AcheronLedgerBuilder
         new()
         {
             Id = "FlashStep",
-            Name = Language.GetTextValue(LedgerPrefix + "Traces.FlashStep.Name"),
-            Badge = Language.GetTextValue(LedgerPrefix + "Traces.FlashStep.Badge"),
+            GetName = static () => Language.GetTextValue(LedgerPrefix + "Traces.FlashStep.Name"),
+            GetBadge = static () => Language.GetTextValue(LedgerPrefix + "Traces.FlashStep.Badge"),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
                 Language.GetTextValue(
@@ -121,8 +121,9 @@ internal static partial class AcheronLedgerBuilder
         new()
         {
             Id = "CrimsonKnot",
-            Name = Language.GetTextValue(LedgerPrefix + "Traces.CrimsonKnot.Name"),
-            Badge = Language.GetTextValue(LedgerPrefix + "Traces.CrimsonKnot.Badge"),
+            GetName = static () => Language.GetTextValue(LedgerPrefix + "Traces.CrimsonKnot.Name"),
+            GetBadge = static () =>
+                Language.GetTextValue(LedgerPrefix + "Traces.CrimsonKnot.Badge"),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
                 Language.GetTextValue(
@@ -160,8 +161,8 @@ internal static partial class AcheronLedgerBuilder
         new()
         {
             Id = "Ultimate",
-            Name = Language.GetTextValue(LedgerPrefix + "Traces.Ultimate.Name"),
-            Badge = Language.GetTextValue(LedgerPrefix + "Traces.Ultimate.Badge"),
+            GetName = static () => Language.GetTextValue(LedgerPrefix + "Traces.Ultimate.Name"),
+            GetBadge = static () => Language.GetTextValue(LedgerPrefix + "Traces.Ultimate.Badge"),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
             {
@@ -229,8 +230,8 @@ internal static partial class AcheronLedgerBuilder
         new()
         {
             Id = "Domain",
-            Name = Language.GetTextValue(LedgerPrefix + "Traces.Domain.Name"),
-            Badge = Language.GetTextValue(LedgerPrefix + "Traces.Domain.Badge"),
+            GetName = static () => Language.GetTextValue(LedgerPrefix + "Traces.Domain.Name"),
+            GetBadge = static () => Language.GetTextValue(LedgerPrefix + "Traces.Domain.Badge"),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
             {
@@ -295,8 +296,8 @@ internal static partial class AcheronLedgerBuilder
                 Index = 7,
                 Badge = "EX",
                 Crest = "EX",
-                Title = Language.GetTextValue(LedgerPrefix + "Eidolons.EX.Title"),
-                UnlockBossName = NihilityProgression.GetEidolonUnlockHint(6),
+                GetTitle = static () => Language.GetTextValue(LedgerPrefix + "Eidolons.EX.Title"),
+                GetUnlockBossName = static () => NihilityProgression.GetEidolonUnlockHint(6),
                 IsUnlocked = static () => NihilityProgression.IsEidolonUnlocked(6),
                 GetDescription = static _ =>
                 {
@@ -321,8 +322,8 @@ internal static partial class AcheronLedgerBuilder
         new()
         {
             Index = index,
-            Title = Language.GetTextValue($"{LedgerPrefix}Eidolons.{locKey}.Title"),
-            UnlockBossName = NihilityProgression.GetEidolonUnlockHint(unlockIndex),
+            GetTitle = () => Language.GetTextValue($"{LedgerPrefix}Eidolons.{locKey}.Title"),
+            GetUnlockBossName = () => NihilityProgression.GetEidolonUnlockHint(unlockIndex),
             IsUnlocked = () => NihilityProgression.IsEidolonUnlocked(unlockIndex),
             GetDescription = getDescription,
         };

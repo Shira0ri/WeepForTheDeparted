@@ -1,3 +1,27 @@
+// ============================================================================
+// CrimsonKnot.fx — Crimson Knot Mark Sprite, Core Haze, Sparks & Arc Flicker
+//
+// Sampler bindings:
+//   s0 (uImage0) : Straight-alpha Crimson Knot petal sprite texture (LinearClamp).
+//
+// Coordinate space:
+//   UV (TEXCOORD0) in [0, 1]^2 sprite quad UV; radial haze and spark masks are
+//   evaluated in centered [-1, 1]^2 space.
+//
+// Parameters:
+//   uTime        : Elapsed seconds for breathing, spark drift, and arc ticks
+//   uGlow        : Stack/resonance glow pulse [0..1]
+//   uFlash       : Diagonal white-pink transition flash decay [0..1]
+//   uAmbientGlow : Idle sinusoidal brightness modulation amplitude
+//   uGlowColor   : Core haze & spark accent RGB
+//   uCoreHaze    : Radial behind-flower haze opacity scalar
+//
+// Techniques:
+//   - Technique1 (P0): ps_3_0 premultiplied alpha output
+// ============================================================================
+
+#include "ChrysosMath.fxh"
+
 sampler2D uImage0 : register(s0);
 
 float uTime;
@@ -6,11 +30,6 @@ float uFlash;
 float uAmbientGlow;
 float3 uGlowColor;
 float uCoreHaze;
-
-float HashCell(float2 cell)
-{
-    return frac(sin(dot(cell, float2(127.1, 311.7))) * 43758.5453);
-}
 
 struct KnotPixelInput
 {
@@ -37,7 +56,7 @@ float4 PS_CrimsonKnot(KnotPixelInput input) : COLOR0
     float2 sparkleUv = input.UV + float2(0.0, uTime * 0.04);
     float2 sparkleCellScale = float2(18.0, 21.0);
     float2 sparkleCell = floor(sparkleUv * sparkleCellScale);
-    float sparkleHash = HashCell(sparkleCell + float2(sparkleTick * 7.0, sparkleTick * 13.0));
+    float sparkleHash = ChryHashCell(sparkleCell + float2(sparkleTick * 7.0, sparkleTick * 13.0));
     float2 sparklePoint = sparkleCell + float2(frac(sparkleHash * 17.0), frac(sparkleHash * 31.0));
     float sparkleDist = length(sparkleUv * sparkleCellScale - sparklePoint);
     float sparkle = (1.0 - smoothstep(0.04, 0.13, sparkleDist)) * step(0.992, sparkleHash) * radialMask;
@@ -45,9 +64,9 @@ float4 PS_CrimsonKnot(KnotPixelInput input) : COLOR0
 
     // Occasional razor-thin jagged lightning flicker arcing near the right/outer edge.
     float arcTick = floor(uTime * 6.0);
-    float arcGate = step(0.96, HashCell(float2(arcTick * 3.1, 11.7)));
+    float arcGate = step(0.96, ChryHashCell(float2(arcTick * 3.1, 11.7)));
     float arcY = floor(input.UV.y * 28.0);
-    float arcJitter = (HashCell(float2(arcY, arcTick)) - 0.5) * 0.055;
+    float arcJitter = (ChryHashCell(float2(arcY, arcTick)) - 0.5) * 0.055;
     float arcDist = abs(input.UV.x - (0.72 + arcJitter));
     float arcMask = (1.0 - smoothstep(0.004, 0.014, arcDist)) * radialMask * arcGate;
     float arcAlpha = arcMask * 0.75 * input.Color.a;

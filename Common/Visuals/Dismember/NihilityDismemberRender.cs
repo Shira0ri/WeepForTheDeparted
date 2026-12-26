@@ -21,9 +21,20 @@ public static partial class NihilityDismemberRender
     private const int MiniCutRecaptureInterval = 4;
     private const string ScreenBackupOwner = "WeepForTheDeparted.Dismember.ScreenBackup";
     private static readonly List<(int Slot, int CasterSlot, uint CastId)> staleKeys = new();
+    private static readonly Dictionary<
+        (int Slot, int CasterSlot, uint CastId),
+        Color
+    > captureColors = new();
+
+    internal static bool IsCapturingSnapshot { get; private set; }
+
+    internal static Color GetCaptureColor((int Slot, int CasterSlot, uint CastId) key) =>
+        captureColors.TryGetValue(key, out Color color) ? color : Color.White;
 
     internal static void ResetSession()
     {
+        IsCapturingSnapshot = false;
+        captureColors.Clear();
         staleKeys.Clear();
         ChrysosRenderTargetPool.Release(ScreenBackupOwner);
     }
@@ -223,6 +234,9 @@ public static partial class NihilityDismemberRender
             actor.HasSnapshot = true;
             actor.LastCaptureAge = actor.Age;
             actor.FailedCaptures = 0;
+            captureColors[actor.TargetKey] = npc.GetAlpha(
+                Lighting.GetColor(npc.Center.ToTileCoordinates())
+            );
             return;
         }
 
@@ -230,6 +244,7 @@ public static partial class NihilityDismemberRender
         {
             actor.SnapshotWidth = 0;
             actor.SnapshotHeight = 0;
+            captureColors.Remove(actor.TargetKey);
             NihilityDismember.RemoveAndReleaseTarget(actor.TargetKey);
         }
     }
@@ -267,6 +282,7 @@ public static partial class NihilityDismemberRender
 
         for (int i = 0; i < staleKeys.Count; i++)
         {
+            captureColors.Remove(staleKeys[i]);
             NihilityDismember.RemoveAndReleaseTarget(staleKeys[i]);
         }
         staleKeys.Clear();
@@ -287,6 +303,7 @@ public static partial class NihilityDismemberRender
         bool ended = false;
         try
         {
+            IsCapturingSnapshot = true;
             gd.SetRenderTarget(rt);
             gd.Clear(Color.Transparent);
             Main.screenPosition = camOrigin;
@@ -310,6 +327,7 @@ public static partial class NihilityDismemberRender
         }
         finally
         {
+            IsCapturingSnapshot = false;
             Main.screenPosition = savedScreenPos;
             if (started)
             {

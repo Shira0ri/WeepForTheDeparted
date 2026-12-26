@@ -13,6 +13,8 @@
 //   100% branchless ps_3_0 / vs_3_0 (step/lerp gating, no early returns).
 // ============================================================================
 
+#include "ChrysosSlash.fxh"
+
 float4x4 uTransform;
 
 float uTime;
@@ -114,17 +116,12 @@ ArcEval EvalArc(PSInput input)
     // Unflipped signed space [-1, 1]^2 for camera half-plane split
     float2 p0 = input.TexCoords * 2.0 - 1.0;
 
-    float farWeight = smoothstep(-0.14, 0.14, dot(p0, uFarAxis));
-    float nearSel   = step(0.5, uDepthPass);
-    float farSel    = step(0.5, -uDepthPass);
-    e.layerMask = lerp(lerp(1.0, 1.0 - farWeight, nearSel), farWeight, farSel);
-    e.layerDim  = lerp(1.0, uFarDim, farSel);
-    float layerGate = step(0.004, e.layerMask);
+    float layerGate = ChrySlashDepthSplit(p0, uFarAxis, uDepthPass, uFarDim, e.layerMask, e.layerDim);
 
     // Mirrored polar arc coordinates (branch cut sits outside uArcSpan)
     float2 p   = float2(p0.x, p0.y * uFlip);
     float r    = length(p);
-    float phi  = atan2(p.y, (abs(p.x) + abs(p.y) < 1e-5) ? 1e-5 : p.x);
+    float phi  = ChrySafeAtan2(p.y, p.x);
     float uRaw = phi / max(uArcSpan, 1e-3) + 0.5;
     float u    = saturate(uRaw);
 
@@ -154,23 +151,15 @@ ArcEval EvalArc(PSInput input)
     e.streak = b0.r * b0.a * 0.84 + b1.r * b1.a * 0.56;
 
     // Calligraphic ink advection for trailing wash
-    float2 inkUV = float2(u * 2.05 + uSeed * 2.8, vc * 1.08 + uSeed);
-    float2 warp  = float2(
-        tex2D(noiseSamp, inkUV * 0.54).r,
-        tex2D(noiseSamp, inkUV * 0.54 + float2(0.37, 0.43)).r
-    ) - 0.5;
-    float inkA = tex2D(noiseSamp, inkUV + warp * 0.30 + float2(-uFlowPhase * 0.20 - uTime * 0.024, 0.0)).r;
-    float inkB = tex2D(noiseSamp, float2(u * 4.9 + 0.41, vc * 2.15 + 0.17) + warp * 0.52 + float2(uFlowPhase * 0.33 + uTime * 0.038, 0.0)).r;
-    float inkRaw   = inkA * 0.62 + inkB * 0.38;
-    float inkBands = min(floor(inkRaw * 4.0), 3.0) / 3.0;
-    float inkWash  = lerp(inkRaw, inkBands, uBrushInk * 0.58);
+    float inkRaw;
+    float inkB;
+    float inkWash = ChrySlashInkWash(noiseSamp, u, vc, uSeed, uFlowPhase, uTime, uBrushInk, inkRaw, inkB);
 
     // 4-lane split-bristle comet-tail breakup near start end
-    float laneIdx    = min(floor(vc * 4.0), 3.0);
-    float laneJitter = tex2D(noiseSamp, float2(laneIdx * 0.25 + uSeed * 9.7, 0.51)).r - 0.5;
-    float tailZone   = 1.0 - smoothstep(0.06, 0.32, u);
-    float laneSub    = frac(vc * 4.0);
-    float laneSlot   = 1.0 - smoothstep(0.05, 0.17, min(laneSub, 1.0 - laneSub));
+    float laneJitter;
+    float tailZone;
+    float laneSlot;
+    ChrySlashSplitLanes(noiseSamp, u, vc, uSeed, 0.32, laneJitter, tailZone, laneSlot);
 
     // Sweep reveal & leading crest glow
     float sweepPos = uSweep * 1.09 - 0.04;
@@ -195,10 +184,7 @@ ArcEval EvalArc(PSInput input)
     float alpha = aRazor * aTail * e.endCap * e.reveal * e.survive;
 
     // Dry-brush streaks on mid-trailing zone (never enters razor core)
-    float dryN    = tex2D(noiseSamp, float2(u * 1.85 + uSeed * 7.3, vc * 6.9 + uSeed * 2.1)).r * 0.72
-                  + tex2D(noiseSamp, float2(u * 5.9 + uSeed, vc * 2.9 + 0.59)).r * 0.28;
-    float dryZone = smoothstep(0.35, 0.68, u) * smoothstep(0.22, 0.48, e.h);
-    alpha *= 1.0 - (1.0 - smoothstep(0.46, 0.58, dryN)) * dryZone * uDryBrush * 0.80;
+    alpha *= ChrySlashDryBrush(noiseSamp, u, vc, uSeed, e.h, uDryBrush);
 
     // Bristle groove splits during tail evaporation
     alpha *= 1.0 - laneSlot * tailZone * uSplitTail * saturate(uTailErode * 2.2) * 0.78;
@@ -210,15 +196,12 @@ ArcEval EvalArc(PSInput input)
     e.alpha = saturate(alpha) * uOpacity * e.layerMask;
 
     // 4-stop color ramp with razor tail widening
-    e.widen = max(0.0, uRazorTailWiden) * smoothstep(0.38, 0.97, u);
-    float3 col = lerp(uColCore, uColMid, smoothstep(0.02, 0.24 + e.widen * 0.16, e.h));
-    col = lerp(col, uColDeep, smoothstep(0.30, 0.66, e.h));
-    col = lerp(col, uColEdge, smoothstep(0.62, 1.00, e.h));
-
-    float3 inkShade = lerp(uColEdge * 1.44, uColDeep * 1.04, smoothstep(0.12, 0.60, inkWash));
-    inkShade += uColMid * smoothstep(0.72, 0.95, inkB) * 0.40;
-    col = lerp(col, inkShade, smoothstep(0.28, 0.68, e.h) * uBrushInk * 0.74);
-    e.baseCol = lerp(col, lerp(uColEdge, uColDeep * 0.60, e.h), uColorShift * 0.85);
+    e.baseCol = ChrySlashColorRamp(
+        e.h, u, 0.38, 0.97, uRazorTailWiden,
+        0.24, 0.30, 0.66,
+        uColCore, uColMid, uColDeep, uColEdge,
+        inkWash, inkB, uBrushInk, uColorShift, 0.60, 0.85,
+        e.widen);
     e.mask = layerGate * bandGate * vGate;
     return e;
 }

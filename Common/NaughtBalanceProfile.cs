@@ -6,7 +6,7 @@ namespace WeepForTheDeparted.Common;
 /// Immutable balance profile holding all mode-dependent ratios for Naught,
 /// basekit combat, all 18 Nihility Charms, and Eidolons (E1-E6 + EX).
 /// </summary>
-public sealed class NaughtBalanceProfile
+public sealed record NaughtBalanceProfile
 {
     // Weapon Scaling
     public int BaseSwordDamage { get; init; }

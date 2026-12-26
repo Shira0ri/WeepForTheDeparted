@@ -52,7 +52,7 @@
 | Ultimate phase splits | `Content/Projectiles/SlashedDreamUltimate.{Rainblade1Phases,Rainblade2Phases,Rainblade3Phases,StygianResurgePhases}.cs` | Extracted rainblade and resurge phase orchestration |
 | Ultimate support splits | `Content/Projectiles/SlashedDreamUltimate.{Camera,RainbladeHits,Resurge,Siphon,Stance}.cs` | Camera, shared hit processing, resurge combat, siphon and stance |
 | Charm projectiles | `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs` | Charm projectiles (`VoidFissure` target collection; `CrimsonKnotTransferBeam` client beam VFX) |
-| Shaders | `Content/Shaders/ShaderLoader.cs`, `Content/Shaders/*.fx` | Shader bindings and effect sources |
+| Shaders | `Content/Shaders/ShaderLoader.cs`, `Content/Shaders/*.fx`, `Content/Shaders/Include/*.fxh` | Shader bindings, effect sources, and shared Weep HLSL headers (`WeepDomainBreak.fxh`, `WeepWater.fxh`) |
 | Particles | `Content/Visuals/Particles/{WeepParticle*,*PRT}.cs` | `WeepParticle` replaces `IWeepSpawnSync`; spawn/cache plumbing and `*Prt` types (filenames retain `PRT`) |
 | HUD/ledger | `Common/UI/{AcheronChrysosRegistration,AcheronUltOrb*,AcheronLedgerBuilder*,AcheronCharmsCatalog*,AcheronCharmsTab*,AcheronCharmDef}.cs` | Non-Heir registration, custom ultimate orb, descriptors and inscriptions |
 | Catalog/layout splits | `Common/UI/{AcheronCharmsCatalog.Descriptions,AcheronCharmsTab.Layout}.cs` | Charm descriptions and tab layout |

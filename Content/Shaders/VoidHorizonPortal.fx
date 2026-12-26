@@ -7,6 +7,8 @@
 // ps_3_0 / vs_3_0
 // ============================================================================
 
+#include "ChrysosRaymarch.fxh"
+
 float4x4 transformMatrix;
 float uTime;
 float uOpen;     // 0..1 opening / collapsing scale factor
@@ -48,14 +50,6 @@ PSInput VertexShaderFunction(VSInput v)
     return o;
 }
 
-// Axis-angle rotation for tilted 3D void accretion disk.
-float3 RotateVoid(float3 v, float3 axis, float angle)
-{
-    float s = sin(angle);
-    float c = cos(angle);
-    return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c);
-}
-
 float4 PixelShaderFunction(PSInput input) : COLOR0
 {
     if (uOpen <= 0.005 || uFade <= 0.005)
@@ -68,7 +62,7 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
 
     float r = length(p);
     float2 dir = p / max(r, 1e-4);
-    float theta = atan2(p.y, (abs(p.x) + abs(p.y) < 1e-5) ? 1e-5 : p.x);
+    float theta = ChrySafeAtan2(p.y, p.x);
 
     // Polar swirl UV distortion for jagged rift rim & plasma halo
     float swirlAngle = (1.0 - saturate(r)) * 3.4 + uTime * 1.55 + uSeed;
@@ -96,10 +90,9 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     // 16-step 3D curved-ray raymarching for the interior void singularity & accretion torus
     float3 tiltAxis = float3(1.0, 0.0, 0.0);
     float tilt = 0.38 + 0.10 * sin(uTime * 0.6 + uSeed);
-    float3 rp = RotateVoid(float3(p / 0.24, -4.6), tiltAxis, tilt);
-    float3 rd = RotateVoid(float3(0.0, 0.0, 1.0), tiltAxis, tilt);
-    float jitter = frac(sin(dot(float3(input.TexCoords, uTime), float3(12.9898, 78.233, 51.9852))) * 43758.5453);
-    rp += rd * (jitter * 0.35);
+    float3 rp;
+    float3 rd;
+    ChryInitTiltedRay(p / 0.24, -4.6, tiltAxis, tilt, input.TexCoords, uTime, 0.35, rp, rd);
 
     float3 colAbyss = float3(0.018, 0.004, 0.032);
     float3 colVoidViolet = float3(0.68, 0.14, 1.15);
@@ -110,15 +103,11 @@ float4 PixelShaderFunction(PSInput input) : COLOR0
     float3 rayEmission = 0.0;
     [loop] for (int i = 0; i < 16; i++)
     {
-        float rr = max(length(rp), 0.001);
-        captured = max(captured, 1.0 - smoothstep(0.88, 1.05, rr));
-        float3 pull = -rp / rr * min(1.25 / (rr * rr), 0.16) * (1.0 - captured);
-        rp += pull + rd * (0.48 * (1.0 - captured));
+        ChryGeodesicStep(rp, rd, captured, 0.88, 1.05, 1.25, 0.16, 0.48);
 
-        float3 q = rp / float3(1.0, 0.24, 1.0);
-        float torus = length(float2(length(q.xz) - 1.95, q.y)) - 0.68;
-        float dens = saturate(-torus * 1.9) * (1.0 - captured);
-        float fil = 0.60 + 0.40 * sin(atan2(q.x, (abs(q.x) + abs(q.z) < 1e-5) ? 1e-5 : q.z) * 5.0 + length(q.xz) * 4.2 - uTime * 2.6 + uSeed);
+        float3 q;
+        float dens = ChryTorusDensity(rp, 0.24, 1.95, 0.68, 1.9, captured, q);
+        float fil = ChryTorusFilament(q, 0.60, 0.40, 5.0, 4.2, -uTime * 2.6 + uSeed);
         rayEmission += lerp(colVoidViolet, colCrimson, saturate(fil * 0.7)) * (dens * fil * 0.13);
     }
 

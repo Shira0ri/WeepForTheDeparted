@@ -462,44 +462,44 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         ResetResources();
     }
 
-    private static void ResetResources()
+    internal static void ResetResources()
     {
         ClearAll();
         cachedEffect = null;
         ResetCaptureCaches();
-        RenderTarget2D? oldGrab = grabRt;
-        RenderTarget2D? oldWork = workRt;
-        RenderTarget2D? oldOrig = origRt;
-        RenderTarget2D? oldBloomHalfA = bloomHalfA;
-        RenderTarget2D? oldBloomHalfB = bloomHalfB;
-        RenderTarget2D? oldBloomQuarterA = bloomQuarterA;
-        RenderTarget2D? oldBloomQuarterB = bloomQuarterB;
-        ScreenBreakTexturePack? oldPack = texturePack;
-        ChrysosPrismShardRenderer? oldRenderer = DetachMeshResources();
-        BasicEffect? oldFacetEffect = facetEffect;
+        ResetMeshResources();
+        IDisposable?[] oldResources =
+        [
+            grabRt,
+            workRt,
+            origRt,
+            bloomHalfA,
+            bloomHalfB,
+            bloomQuarterA,
+            bloomQuarterB,
+            texturePack,
+            facetEffect,
+        ];
         grabRt = workRt = origRt = null;
         bloomHalfA = bloomHalfB = bloomQuarterA = bloomQuarterB = null;
         texturePack = null;
         captureWidth = captureHeight = 0;
         facetEffect = null;
+        maskPixels = null;
+        maskWidth = maskHeight = 0;
+        bool hasAny = false;
+        for (int i = 0; i < oldResources.Length; i++)
+            hasAny |= oldResources[i] is not null;
+        if (!hasAny)
+            return;
         void DisposeOldResources()
         {
-            oldGrab?.Dispose();
-            oldWork?.Dispose();
-            oldOrig?.Dispose();
-            oldBloomHalfA?.Dispose();
-            oldBloomHalfB?.Dispose();
-            oldBloomQuarterA?.Dispose();
-            oldBloomQuarterB?.Dispose();
-            oldPack?.Dispose();
-            oldRenderer?.Dispose();
-            oldFacetEffect?.Dispose();
+            for (int i = 0; i < oldResources.Length; i++)
+                oldResources[i]?.Dispose();
         }
         if (!Main.dedServ)
             Main.QueueMainThreadAction(DisposeOldResources);
         else
             DisposeOldResources();
-        maskPixels = null;
-        maskWidth = maskHeight = 0;
     }
 }

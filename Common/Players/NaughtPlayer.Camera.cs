@@ -20,21 +20,36 @@ public partial class NaughtPlayer
     public float UltCameraZoom { get; private set; } = 1f;
     public float UltCameraVignetteIntensity { get; private set; }
 
+    private const float DefaultCameraStiffness = 7.5f;
+    private const float DefaultZoomStiffness = 6.5f;
+    private const float BeginCameraStiffness = 6.2f;
+    private const float BeginDesiredZoom = 1.04f;
+    private const float BeginZoomStiffness = 5.5f;
+    private const float BeginDesiredVignette = 0.28f;
+    private const float MinCameraStiffness = 2.5f;
+    private const float MaxCameraStiffness = 16f;
+    private const float MinTargetZoom = 0.95f;
+    private const float MaxTargetZoom = 1.09f;
+    private const float MinPunchZoom = 0.94f;
+    private const float MaxPunchZoom = 1.10f;
+    private const float MaxCameraRecoilPx = 34f;
+    private const int CameraReleaseDurationTicks = 18;
+
     private bool ultCameraHeld;
     private Vector2 ultBaseAnchorScreenPos;
     private Vector2 ultCamCurrentScreenPos;
     private Vector2 ultCamDesiredScreenPos;
     private Vector2 ultCamVelocity;
-    private float ultCamStiffness = 7.5f;
+    private float ultCamStiffness = DefaultCameraStiffness;
     private float ultCamDesiredZoom = 1f;
     private float ultCamZoomVel;
-    private float ultCamZoomStiffness = 6.5f;
+    private float ultCamZoomStiffness = DefaultZoomStiffness;
     private float ultCamDesiredVignette;
     private Vector2 ultReleaseStartScreenPos;
     private float ultReleaseStartZoom = 1f;
     private float ultReleaseStartVignette;
     private int ultCameraReleaseTicks;
-    private int ultCameraReleaseDuration = 18;
+    private int ultCameraReleaseDuration = CameraReleaseDurationTicks;
     private ulong lastUltCameraTick = ulong.MaxValue;
     public int OctoboltVignetteTimer { get; private set; }
     public float OctoboltVignetteAlpha =>
@@ -111,14 +126,14 @@ public partial class NaughtPlayer
         ultCamCurrentScreenPos = ClampScreenPosition(initialScreenPos);
         ultCamDesiredScreenPos = ultBaseAnchorScreenPos;
         ultCamVelocity = Vector2.Zero;
-        ultCamStiffness = 6.2f;
+        ultCamStiffness = BeginCameraStiffness;
         UltCameraRecoil = Vector2.Zero;
         UltCameraZoom = 1f;
-        ultCamDesiredZoom = 1.04f;
+        ultCamDesiredZoom = BeginDesiredZoom;
         ultCamZoomVel = 0f;
-        ultCamZoomStiffness = 5.5f;
+        ultCamZoomStiffness = BeginZoomStiffness;
         UltCameraVignetteIntensity = 0f;
-        ultCamDesiredVignette = 0.28f;
+        ultCamDesiredVignette = BeginDesiredVignette;
         ultCameraReleaseTicks = 0;
         lastUltCameraTick = Main.GameUpdateCount;
     }
@@ -132,9 +147,13 @@ public partial class NaughtPlayer
     )
     {
         ultCamDesiredScreenPos = ClampScreenPosition(desiredScreenPos);
-        ultCamStiffness = MathHelper.Clamp(posStiffness, 2.5f, 16f);
-        ultCamDesiredZoom = MathHelper.Clamp(desiredZoom, 0.95f, 1.09f);
-        ultCamZoomStiffness = MathHelper.Clamp(zoomStiffness, 2.5f, 16f);
+        ultCamStiffness = MathHelper.Clamp(posStiffness, MinCameraStiffness, MaxCameraStiffness);
+        ultCamDesiredZoom = MathHelper.Clamp(desiredZoom, MinTargetZoom, MaxTargetZoom);
+        ultCamZoomStiffness = MathHelper.Clamp(
+            zoomStiffness,
+            MinCameraStiffness,
+            MaxCameraStiffness
+        );
         ultCamDesiredVignette = MathHelper.Clamp(desiredVignette, 0f, 1f);
     }
 
@@ -161,7 +180,11 @@ public partial class NaughtPlayer
     {
         if (ultCameraHeld)
             return;
-        UltCameraZoom = MathHelper.Clamp(UltCameraZoom + immediateDelta, 0.94f, 1.10f);
+        UltCameraZoom = MathHelper.Clamp(
+            UltCameraZoom + immediateDelta,
+            MinPunchZoom,
+            MaxPunchZoom
+        );
         ultCamZoomVel += zoomVelocityKick;
     }
 
@@ -175,9 +198,9 @@ public partial class NaughtPlayer
         if (ultCameraHeld)
             return;
         UltCameraRecoil += impulse;
-        if (UltCameraRecoil.LengthSquared() > 34f * 34f)
+        if (UltCameraRecoil.LengthSquared() > MaxCameraRecoilPx * MaxCameraRecoilPx)
         {
-            UltCameraRecoil = Vector2.Normalize(UltCameraRecoil) * 34f;
+            UltCameraRecoil = Vector2.Normalize(UltCameraRecoil) * MaxCameraRecoilPx;
         }
     }
 
@@ -243,7 +266,7 @@ public partial class NaughtPlayer
         UltCameraRecoil = Vector2.Zero;
         ultCamVelocity = Vector2.Zero;
         ultCamZoomVel = 0f;
-        ultCameraReleaseDuration = 18;
+        ultCameraReleaseDuration = CameraReleaseDurationTicks;
         ultCameraReleaseTicks = ultCameraReleaseDuration;
         lastUltCameraTick = Main.GameUpdateCount;
     }

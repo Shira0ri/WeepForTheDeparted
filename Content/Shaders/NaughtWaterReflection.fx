@@ -1,3 +1,21 @@
+// ============================================================================
+// NaughtWaterReflection.fx — Nihility Domain Entity & Projectile Water Mirror
+//
+// Sampler bindings:
+//   s0 (Source)     : Isolated entity/projectile capture RT (LinearClamp).
+//   s2 (uCapillary) : Seamless capillary water-slope normal/height texture (LinearWrap).
+//   s3 (uWake)      : Screen-space dynamic water wake impulse field RT (LinearClamp).
+//
+// Coordinate space:
+//   uv (TEXCOORD0) in [0, 1]^2 screen UV; reflects below uSurfaceY with the exact
+//   same wave phases, capillary optics, and foot impulses as BlackHoleSky.fx.
+//
+// Techniques:
+//   - Technique1 (P0): ps_3_0 premultiplied alpha water mirror composite
+// ============================================================================
+
+#include "Include/WeepWater.fxh"
+
 sampler2D Source : register(s0);
 sampler2D uCapillary : register(s2);
 sampler2D uWake : register(s3);
@@ -29,50 +47,6 @@ float4 uFootRipple1;
 float4 uFootRipple2;
 float4 uFootRipple3;
 
-// Both water composites use identical screen-space field coordinates and optical response.
-// Logarithmic depth compresses capillary rows near the horizon; their spacing widens below.
-float4 WaterField(float2 uv, float depth)
-{
-    float rows = log2(1.0 + depth * 28.0) * 5.0;
-    float3 cap = tex2D(uCapillary, float2(uv.x * 3.0 + uTime * 0.015, rows - uTime * 0.04)).rgb;
-    float4 wake = tex2D(uWake, uv) * uWakeActive;
-    return float4((cap.rg - 0.5) * (1.5 + cap.b), 0.0, 0.0) + float4(wake.rg * 5.0, wake.b, wake.a);
-}
-
-// Slopes refract horizontally; wake shear is intentionally identical in both passes.
-float2 WaterOffset(float4 field, float depth)
-{
-    return float2(field.x * 0.009, field.y * 0.0015) * saturate(depth * 14.0);
-}
-
-float WaterAbsorption(float depth)
-{
-    return 0.70 * pow(max(saturate(1.0 - depth), 1e-4), 4.0);
-}
-
-float2 EvalFootRipple(float2 coords, float aspect, float4 impulse)
-{
-    if (impulse.w <= 0.001)
-        return float2(0.0, 0.0);
-    float2 d = coords - impulse.xy;
-    d.x *= aspect;
-    d.y *= 2.4;
-    float dist = length(d);
-    float ringDist = dist - impulse.z;
-    float env = exp(-abs(ringDist) * 32.0) * impulse.w;
-    float wave = sin(ringDist * 95.0) * env;
-    float dirX = d.x / max(dist, 0.001);
-    return float2(wave * dirX, abs(wave));
-}
-
-float2 EvalFootRipples(float2 coords, float aspect)
-{
-    return EvalFootRipple(coords, aspect, uFootRipple0)
-         + EvalFootRipple(coords, aspect, uFootRipple1)
-         + EvalFootRipple(coords, aspect, uFootRipple2)
-         + EvalFootRipple(coords, aspect, uFootRipple3);
-}
-
 float DistanceInScreenHeights(float2 a, float2 b)
 {
     float2 delta = a - b;
@@ -91,19 +65,20 @@ float4 WaterReflection(float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR0
     float fineResolved = 1.0 - smoothstep(1.0, 3.0, fwidth(finePhase));
     float fineWave = sin(finePhase) * fineResolved;
 
-    float4 field = WaterField(uv, depth);
+    float4 field = WeepWaterField(uCapillary, uWake, uv, depth, uTime, uWakeActive);
 
     // Mirror only the isolated visible source with the same compression and dual-scale waves as BlackHoleSky.
     float safeResY = max(uResolution.y, 1.0);
     float aspect = uResolution.x / safeResY;
-    float2 footRipple = EvalFootRipples(uv, aspect) * waterFade;
+    float2 footRipple = WeepEvalFootRipples(
+        uv, aspect, uFootRipple0, uFootRipple1, uFootRipple2, uFootRipple3) * waterFade;
     float2 sourceUV = float2(
         uv.x + depth * (sin(broadPhase) * uWaterUndulation.z
                       + fineWave * uWaterRipple.z * waterFade)
              + footRipple.x * 0.012,
         uSurfaceY - depth * uWaterSurface.x + footRipple.y * 0.004
     );
-    sourceUV += WaterOffset(field, depth);
+    sourceUV += WeepWaterOffset(field, depth);
     float2 edge = min(sourceUV, 1.0 - sourceUV);
     float coverage = saturate(min(edge.x, edge.y) / max(uEdgeFade, 1e-5));
     float attenuation = exp(-depth / max(uFade, 1e-5)) * (1.0 - saturate(depth));
@@ -117,7 +92,7 @@ float4 WaterReflection(float4 color : COLOR0, float2 uv : TEXCOORD0) : COLOR0
     reflected.r = lerp(reflected.r, upper.r, crest);
     reflected.gb = lerp(reflected.gb, lower.gb, crest);
     float ridge = saturate(field.z * (0.3 + length(field.xy))) * 0.22;
-    reflected.rgb = reflected.rgb * WaterAbsorption(depth) * float3(0.87, 0.93, 1.0)
+    reflected.rgb = reflected.rgb * WeepWaterAbsorption(depth) * float3(0.87, 0.93, 1.0)
                   * (1.0 - saturate(field.w)) + float3(1.0, 0.82, 0.86) * ridge * reflected.a;
     reflected *= coverage * attenuation * breakup;
 

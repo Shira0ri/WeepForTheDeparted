@@ -406,7 +406,7 @@ public sealed partial class ScreenBreakFinisherSystem
 
     internal static bool HasMeshResources => shardGeometry is not null || shardRenderer is not null;
 
-    internal static ChrysosPrismShardRenderer? DetachMeshResources()
+    private static ChrysosPrismShardRenderer? DetachMeshResources()
     {
         ChrysosPrismShardRenderer? oldRenderer = shardRenderer;
         shardRenderer = null;

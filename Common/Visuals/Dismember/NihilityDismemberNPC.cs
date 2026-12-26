@@ -25,19 +25,34 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         SpriteBatch spriteBatch,
         Vector2 screenPos,
         Color drawColor
-    ) => !TryDrawDismembered(npc, spriteBatch);
+    ) =>
+        NihilityDismemberDrawHook.IsHookActive
+        || NihilityDismemberRender.IsCapturingSnapshot
+        || NihilityDismember.Actors.Count == 0
+        || !TryDrawDismembered(npc, spriteBatch, drawColor);
 
     public static bool CanTakeOverDraw(NPC npc)
     {
         ArgumentNullException.ThrowIfNull(npc);
-        return TryResolveRenderState(npc, out _, out _, out _);
+        return NihilityDismember.Actors.Count > 0
+            && TryResolveRenderState(npc, out _, out _, out _);
     }
 
     public static bool TryDrawDismembered(NPC npc, SpriteBatch spriteBatch)
     {
         ArgumentNullException.ThrowIfNull(npc);
+        return TryDrawDismembered(
+            npc,
+            spriteBatch,
+            Lighting.GetColor(npc.Center.ToTileCoordinates())
+        );
+    }
+
+    public static bool TryDrawDismembered(NPC npc, SpriteBatch spriteBatch, Color drawColor)
+    {
+        ArgumentNullException.ThrowIfNull(npc);
         ArgumentNullException.ThrowIfNull(spriteBatch);
-        if (Main.dedServ)
+        if (Main.dedServ || NihilityDismember.Actors.Count == 0)
             return false;
 
         if (
@@ -54,8 +69,41 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         if (!scope.IsValid || scope.Device is null)
             return false;
 
-        RenderShards(scope.Device, scope.ViewProjection, actor, rt, fx);
+        Color litColor = npc.GetAlpha(drawColor);
+        Color captureColor = NihilityDismemberRender.GetCaptureColor(actor.TargetKey);
+        Color relativeTint = ComputeRelativeLightTint(litColor, captureColor);
+        RenderShards(scope.Device, scope.ViewProjection, actor, rt, fx, relativeTint);
         return true;
+    }
+
+    internal static Color ComputeRelativeLightTint(Color drawColor, Color captureColor)
+    {
+        static byte RelativeChannel(byte current, byte captured)
+        {
+            if (captured == 0)
+                return current;
+            int scaled = (current * byte.MaxValue + (captured / 2)) / captured;
+            return (byte)Math.Clamp(scaled, 0, byte.MaxValue);
+        }
+
+        return new Color(
+            RelativeChannel(drawColor.R, captureColor.R),
+            RelativeChannel(drawColor.G, captureColor.G),
+            RelativeChannel(drawColor.B, captureColor.B),
+            RelativeChannel(drawColor.A, captureColor.A)
+        );
+    }
+
+    internal static Color ComputeShardTint(Color drawColor, float opacity, bool pureMiniCut)
+    {
+        float alphaScale =
+            (drawColor.A / (float)byte.MaxValue) * (pureMiniCut ? 1f : Math.Clamp(opacity, 0f, 1f));
+        return new Color(
+            (byte)Math.Clamp((int)MathF.Round(drawColor.R * alphaScale), 0, byte.MaxValue),
+            (byte)Math.Clamp((int)MathF.Round(drawColor.G * alphaScale), 0, byte.MaxValue),
+            (byte)Math.Clamp((int)MathF.Round(drawColor.B * alphaScale), 0, byte.MaxValue),
+            (byte)Math.Clamp((int)MathF.Round(byte.MaxValue * alphaScale), 0, byte.MaxValue)
+        );
     }
 
     private static bool TryResolveRenderState(
@@ -65,9 +113,15 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out Effect? fx
     )
     {
-        actor = NihilityDismember.GetEntry(npc.whoAmI);
         rt = null;
         fx = null;
+        if (NihilityDismember.Actors.Count == 0)
+        {
+            actor = null;
+            return false;
+        }
+
+        actor = NihilityDismember.GetEntry(npc.whoAmI);
         if (
             actor == null
             || actor.TypeId != npc.type
@@ -93,10 +147,11 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         Matrix viewProjection,
         SeveredActor actor,
         RenderTarget2D rt,
-        Effect fx
+        Effect fx,
+        Color drawColor
     )
     {
-        BuildShardTriangles(actor);
+        BuildShardTriangles(actor, drawColor);
 
         int batchSize = SyncBatchBuffers(fx);
         int vertCount = shardVerts.Count;
@@ -252,14 +307,14 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         return baseRadius * sizeScale * plane.EffectiveScale * fadePinch;
     }
 
-    private static void BuildShardTriangles(SeveredActor actor)
+    private static void BuildShardTriangles(SeveredActor actor, Color drawColor)
     {
         shardVerts.Clear();
         float invW = 1f / actor.SnapshotWidth;
         float invH = 1f / actor.SnapshotHeight;
         Vector2 halfDims = new(actor.SnapshotWidth * 0.5f, actor.SnapshotHeight * 0.5f);
         bool pureMiniCut = actor.IsPureMiniCut;
-        Color tint = pureMiniCut ? Color.White : Color.White * actor.Opacity;
+        Color tint = ComputeShardTint(drawColor, actor.Opacity, pureMiniCut);
 
         for (int s = 0; s < actor.Shards.Count; s++)
         {

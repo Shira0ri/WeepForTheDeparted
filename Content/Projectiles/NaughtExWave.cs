@@ -278,7 +278,7 @@ public partial class NaughtExWave : WeepProjectile
 
     private void ExecuteDimensionalSplitAoe()
     {
-        if (!WeepNet.Authority || Owner is not { } owner || !owner.active)
+        if (!WeepNet.Authority || Owner is not { } owner || !CanOwnerExecuteSplit(owner))
             return;
 
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
@@ -403,7 +403,7 @@ public partial class NaughtExWave : WeepProjectile
 
     private void ExecuteRandomBounceHit()
     {
-        if (!WeepNet.Authority || Owner is not { } owner || !owner.active)
+        if (!WeepNet.Authority || Owner is not { } owner || !CanOwnerExecuteSplit(owner))
             return;
 
         NaughtBalanceProfile profile = WeepBalance.Active;
@@ -492,6 +492,9 @@ public partial class NaughtExWave : WeepProjectile
 
     internal static int ResolveSplitCueTimeLeft(int splitTimer, int splitDurationTicks) =>
         Math.Max(1, splitDurationTicks - Math.Max(0, splitTimer));
+
+    internal static bool CanOwnerExecuteSplit(Player? owner) =>
+        owner is { active: true, dead: false, ghost: false };
 
     internal static float NormalizeSeed(float value) => value < 0f ? value + 1f : value;
 

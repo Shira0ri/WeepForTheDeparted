@@ -21,6 +21,8 @@
 //   Inside portal/shard windows outside Domain, Src.A == 1.0 -> 100% opaque hole.
 // ============================================================================
 
+#include "ChrysosMath.fxh"
+
 float4x4 transformMatrix;
 float uTime;
 float uProgress;
@@ -69,19 +71,6 @@ PSInput VertexShaderFunction(VSInput v)
     return o;
 }
 
-float Hash21(float2 p)
-{
-    p = frac(p * float2(123.34, 456.21));
-    p += dot(p, p + 45.32);
-    return frac(p.x * p.y);
-}
-
-float SmoothMin(float a, float b, float k)
-{
-    float h = saturate(0.5 + 0.5 * (b - a) / max(k, 0.0001));
-    return lerp(b, a, h) - k * h * (1.0 - h);
-}
-
 // Porter-Duff premultiplied Over helper: composites top (premul rgb + a) over bottom (premul rgb + a)
 float4 PremulOver(float4 top, float4 bot)
 {
@@ -127,7 +116,7 @@ float EvalShatteredCrossSdf(float2 p, float openScale, float pinchCollapse)
     float sdfB = EvalShatteredBladeArm(qB, 0.89, 0.93, 0.290, uSeed * 2.9 + 0.43, openScale, pinchCollapse);
 
     float kWaist = 0.048 * openScale * pinchCollapse;
-    float crossSdf = SmoothMin(sdfA, sdfB, kWaist);
+    float crossSdf = ChrySMin(sdfA, sdfB, kWaist);
 
     // Wide angular shattered-glass central cavity (~0.48 radius) framing the full black hole & water floor.
     // Algebraic Chebyshev harmonics + abs() ridge kinks yield crisp crystalline fracture planes without atan2.
@@ -144,7 +133,7 @@ float EvalShatteredCrossSdf(float2 p, float openScale, float pinchCollapse)
     float cavityR = 0.475 * facet * openScale * lerp(0.18, 1.0, pinchCollapse);
     float cavitySdf = pLen - cavityR;
 
-    return SmoothMin(crossSdf, cavitySdf, kWaist * 0.72);
+    return ChrySMin(crossSdf, cavitySdf, kWaist * 0.72);
 }
 
 // Evaluates the Nihility Domain seen through the torn portal & shards, visually aligned
@@ -164,17 +153,6 @@ float EvalShatteredCrossSdf(float2 p, float openScale, float pinchCollapse)
 //   - Clean Domain-style obsidian mirror water floor with white horizon seam & highlight-scaled ripples
 //   - Gravitationally sheared pinpoint twinkling stars & falling rain needles
 // ----------------------------------------------------------------------------
-float SMinRift(float a, float b, float k)
-{
-    float h = saturate(0.5 + 0.5 * (b - a) / k);
-    return lerp(b, a, h) - k * h * (1.0 - h);
-}
-
-float3 HdrToDisplayRift(float3 hdr)
-{
-    return saturate(hdr / (1.0 + hdr * 0.42));
-}
-
 float3 EvalDomainWindow(float2 pWorld, float orbScale)
 {
     // Parallax shift: camera moving right shifts distant Domain content rightward inside the window
@@ -229,12 +207,11 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     hdr += (colCore * (photonExp.x * 1.95) + colSilver * (photonExp.y * 0.34)) * photonWeight * outsideCore;
 
     // 2) Continuous Omega-curve upper lensed arch (RIGHT -> LEFT, opposite front disk)
-    float omegaSdf = SMinRift(dist - R * 1.38, -d.y - R * 0.02, R * 0.42);
+    float omegaSdf = ChrySMin(dist - R * 1.38, -d.y - R * 0.02, R * 0.42);
     float omegaDist = abs(omegaSdf);
     float upperVis = (1.0 - smoothstep(-R * 0.02, R * 0.16, d.y)) * (1.0 - smoothstep(R * 1.5, R * 3.6, abs(d.x)));
 
-    float2 archVec = float2(-d.x, max(-d.y, 0.0));
-    float archAngle = dot(archVec, archVec) > 1e-10 ? atan2(archVec.y, archVec.x) : 0.0;
+    float archAngle = ChrySafeAtan2(max(-d.y, 0.0), -d.x);
     float arcCoord = archAngle * 1.45 + (d.x * invR) * 0.60;
     float flowSlow = tex2D(noiseSamp, float2(arcCoord * 0.65 + uTime * 0.36 + uSeed, omegaSdf * invR * 0.45)).r;
     float flowFast = tex2D(noiseSamp, float2(arcCoord * 1.15 + uTime * 0.68 + uSeed, omegaSdf * invR * 0.60 + 0.37)).r;
@@ -359,7 +336,7 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
     float reflectedHighlight = max(hdr.r, max(hdr.g, hdr.b));
     hdr *= 1.0 + waterRidge * 0.22 * saturate(reflectedHighlight * 1.25) * isWater;
 
-    float3 col = HdrToDisplayRift(hdr);
+    float3 col = ChryHdrToDisplay(hdr);
     col = saturate(col + float3(0.86, 0.84, 0.94) * (rainMask * 0.55));
     return col;
 }
@@ -370,14 +347,12 @@ float3 EvalDomainWindow(float2 pWorld, float orbScale)
 float4 ImpactShatterPS(PSInput input) : COLOR0
 {
     float2 p0 = (input.TexCoords - 0.5) * 2.0;
-    float ct = cos(uTilt);
-    float st = sin(uTilt);
-    float2 p = float2(p0.x * ct + p0.y * st, -p0.x * st + p0.y * ct);
+    float2 p = ChryRot2(p0, uTilt);
 
     float r = length(p);
     float radialFade = 1.0 - smoothstep(0.68, 0.99, r);
 
-    float theta = atan2(p.y, (abs(p.x) + abs(p.y) < 1e-5) ? 1e-5 : p.x);
+    float theta = ChrySafeAtan2(p.y, p.x);
     float nAng = tex2D(noiseSamp, float2(theta * 0.42 + uSeed, r * 0.28 + uSeed * 0.7)).r;
 
     // Phase 1 (0..0.38): Explosive white-lavender 8-point starburst flash
@@ -392,11 +367,11 @@ float4 ImpactShatterPS(PSInput input) : COLOR0
     float shatterMask = smoothstep(0.08, 0.24, uProgress) * (1.0 - smoothstep(0.72, 1.0, uProgress));
     float rayFreq = 26.0;
     float rayCell = floor((theta + 3.14159265) * rayFreq / 6.2831853 + nAng * 0.85);
-    float rayRnd = Hash21(float2(rayCell, floor(uSeed * 53.0)));
+    float rayRnd = ChryHash21(float2(rayCell, floor(uSeed * 53.0)));
     float rayLocal = abs(frac((theta + 3.14159265) * rayFreq / 6.2831853 + nAng * 0.85) - 0.5) * 2.0;
 
     float rayStart = 0.16 + 0.20 * rayRnd;
-    float rayEnd = 0.55 + 0.43 * Hash21(float2(rayCell + 19.3, floor(uSeed * 31.0)));
+    float rayEnd = 0.55 + 0.43 * ChryHash21(float2(rayCell + 19.3, floor(uSeed * 31.0)));
     float speedLineWhite = smoothstep(rayStart - 0.04, rayStart + 0.05, r)
                          * (1.0 - smoothstep(rayEnd - 0.12, rayEnd, r))
                          * (1.0 - smoothstep(0.10, 0.24, rayLocal + r * 0.14))
@@ -404,7 +379,7 @@ float4 ImpactShatterPS(PSInput input) : COLOR0
     float speedLineInk = smoothstep(rayStart - 0.06, rayStart + 0.03, r)
                        * (1.0 - smoothstep(rayEnd - 0.06, rayEnd + 0.06, r))
                        * (1.0 - smoothstep(0.22, 0.42, rayLocal + r * 0.10))
-                       * step(0.45, Hash21(float2(rayCell + 7.1, 13.7)));
+                       * step(0.45, ChryHash21(float2(rayCell + 7.1, 13.7)));
 
     // Two bold asymmetric X-cut razor diagonals aligned with the X-tear (0.62 and -0.92 rad)
     float cA = cos(0.62), sA = sin(0.62);

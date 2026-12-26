@@ -10,6 +10,8 @@
 // Premultiplied alpha output for BlendState.AlphaBlend.
 // ============================================================================
 
+#include "ChrysosRaymarch.fxh"
+
 float4x4 transformMatrix;
 float uTime;
 float uProgress;
@@ -77,9 +79,7 @@ float4 StarGlintPS(PSInput input) : COLOR0
     float pinch = lerp(1.0, 0.24, smoothstep(0.32, 1.0, uProgress));
     float scale = (0.76 + 0.34 * open) * lerp(1.0, 0.72, smoothstep(0.55, 1.0, uProgress));
 
-    float c = cos(uAngle);
-    float s = sin(uAngle);
-    float2 pr = float2(p.x * c + p.y * s, -p.x * s + p.y * c) / max(scale, 0.01);
+    float2 pr = ChryRot2(p, uAngle) / max(scale, 0.01);
 
     // Concave razor-blade spike widths tapering cleanly to needle points
     float reachH = 0.94;
@@ -165,15 +165,13 @@ float4 RazorBeamPS(PSInput input) : COLOR0
 float4 CrescentArcPS(PSInput input) : COLOR0
 {
     float2 p0 = (input.TexCoords - 0.5) * 2.0;
-    float c = cos(uAngle);
-    float s = sin(uAngle);
-    float2 p = float2(p0.x * c + p0.y * s, -p0.x * s + p0.y * c);
+    float2 p = ChryRot2(p0, uAngle);
     p.y *= uFlip;
 
     // Foreshorten perpendicular axis for tilted 3D oval collector ring (uEllipseY < 1)
     float2 pe = float2(p.x, p.y / max(uEllipseY, 0.25));
     float r = length(pe);
-    float theta = atan2(pe.y, (abs(pe.x) + abs(pe.y) < 1e-5) ? 1e-5 : pe.x);
+    float theta = ChrySafeAtan2(pe.y, pe.x);
 
     float halfSpan = max(uArcSpan * 0.5, 0.05);
     float angNorm = theta / halfSpan;
@@ -225,13 +223,6 @@ float4 CrescentArcPS(PSInput input) : COLOR0
 //   - uFlash    : accretion flare boost (1 at impact -> 0 decay)
 //   Premultiplied alpha output: solid #000000 void core masks additive/world behind it.
 // ----------------------------------------------------------------------------
-float3 RotateSlash3D(float3 v, float3 axis, float angle)
-{
-    float s = sin(angle);
-    float c = cos(angle);
-    return v * c + cross(axis, v) * s + axis * dot(axis, v) * (1.0 - c);
-}
-
 float4 DomainSingularityPS(PSInput input) : COLOR0
 {
     float2 p = (input.TexCoords - 0.5) * 2.0;
@@ -272,29 +263,22 @@ float4 DomainSingularityPS(PSInput input) : COLOR0
     float ringsAlpha = saturate(ringCrimson1 * 0.92 + ringWhite1 * 0.96 + ringEcho * 0.60);
 
     // 3) 16-step 3D curved-ray raymarched black hole + tilted volumetric accretion torus
-    float c = cos(uAngle);
-    float s = sin(uAngle);
-    float2 d = float2(p.x * c + p.y * s, -p.x * s + p.y * c);
+    float2 d = ChryRot2(p, uAngle);
     float3 tiltAxis = float3(1.0, 0.0, 0.0);
-    float3 rp = RotateSlash3D(float3(d / coreR, -4.6), tiltAxis, 0.26);
-    float3 rd = RotateSlash3D(float3(0.0, 0.0, 1.0), tiltAxis, 0.26);
-    float jitter = frac(sin(dot(float3(input.TexCoords, uTime), float3(12.9898, 78.233, 51.9852))) * 43758.5453);
-    rp += rd * (jitter * 0.32);
+    float3 rp;
+    float3 rd;
+    ChryInitTiltedRay(d / coreR, -4.6, tiltAxis, 0.26, input.TexCoords, uTime, 0.32, rp, rd);
 
     float captured = 0.0;
     float3 torusRgb = 0.0;
     float torusDens = 0.0;
     [loop] for (int i = 0; i < 16; i++)
     {
-        float rr = max(length(rp), 0.001);
-        captured = max(captured, 1.0 - smoothstep(0.90, 1.06, rr));
-        float3 pull = -rp / rr * min(1.30 / (rr * rr), 0.16) * (1.0 - captured);
-        rp += pull + rd * (0.46 * (1.0 - captured));
+        ChryGeodesicStep(rp, rd, captured, 0.90, 1.06, 1.30, 0.16, 0.46);
 
-        float3 q = rp / float3(1.0, 0.20, 1.0);
-        float torus = length(float2(length(q.xz) - 2.15, q.y)) - 0.72;
-        float dens = saturate(-torus * 1.85) * (1.0 - captured);
-        float fil = 0.62 + 0.38 * sin(atan2(q.x, (abs(q.x) + abs(q.z) < 1e-5) ? 1e-5 : q.z) * 6.0 + length(q.xz) * 4.5 - uTime * 3.0 + uSeed);
+        float3 q;
+        float dens = ChryTorusDensity(rp, 0.20, 2.15, 0.72, 1.85, captured, q);
+        float fil = ChryTorusFilament(q, 0.62, 0.38, 6.0, 4.5, -uTime * 3.0 + uSeed);
         torusRgb += lerp(uColDeep, uColBright, fil) * (dens * fil * 0.16) + uColHot * (dens * dens * 0.08);
         torusDens += dens * 0.14;
     }

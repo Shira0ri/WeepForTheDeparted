@@ -61,22 +61,22 @@ DASH_DURATION = 7
 RIFT_RIP_OPEN_END = 18
 RIFT_LIFETIME = 120
 
-# VanillaBaseDamageTable (14 entries) -> ClassSetupData Vanilla stages (11 entries)
-# ChrysosVanillaStage: 0 PreBoss, 1 PostKS, 2 PostEoC, 3 PostEvil, 4 PostSkeletron,
-# 5 PostWoF, 6 PostQS, 7 PostMech1, 8 PostMech2, 9 PostAllMechs, 10 PostPlantera,
-# 11 PostGolem, 12 PostCultist, 13 PostML
+# VanillaBaseDamageTable (17 entries) -> ClassSetupData Vanilla stages (11 entries)
+# ChrysosVanillaStage: 0 PreBoss, 1 PostKS, 2 PostEoC, 3 PostEvil, 4 PostQueenBee,
+# 5 PostSkeletron, 6 PostWoF, 7 PostQS, 8 PostMech1, 9 PostMech2, 10 PostAllMechs,
+# 11 PostPlantera, 12 PostGolem, 13 PostFishron, 14 PostEmpress, 15 PostCultist, 16 PostML
 VANILLA_STAGE_TO_TABLE_IDX = {
     "Gearing up": 0,
     "Pre-bosses": 0,
     "Pre-Skeletron": 3,
-    "Pre-Wall of Flesh": 4,
-    "Gearing up in Hardmode": 5,
-    "Pre-3 mechanical bosses": 5,
-    "Pre-Plantera": 9,
-    "Pre-Golem": 10,
-    "Pre-Lunatic Cultist": 11,
-    "Pre-Moon Lord": 12,
-    "Endgame": 13,
+    "Pre-Wall of Flesh": 5,
+    "Gearing up in Hardmode": 6,
+    "Pre-3 mechanical bosses": 6,
+    "Pre-Plantera": 10,
+    "Pre-Golem": 11,
+    "Pre-Lunatic Cultist": 12,
+    "Pre-Moon Lord": 15,
+    "Endgame": 16,
 }
 
 # CalamityBaseDamageTable (22 entries) -> ClassSetupData Calamity stages (21 entries)
@@ -116,12 +116,21 @@ def parse_cs_int_array(text: str, name: str) -> list[int]:
     return [int(x) for x in re.findall(r"-?\d+", m.group(1))]
 
 
-def parse_profile_block(text: str, name: str) -> dict:
-    m = re.search(rf"NaughtBalanceProfile\s+{name}\s*=\s*new\(\)\s*\{{(.*?)\}};", text, re.S)
+def parse_profile_block(text: str, name: str, profiles: dict | None = None) -> dict:
+    m = re.search(
+        rf"NaughtBalanceProfile\s+{name}\s*=\s*(?:new\(\)|(\w+)\s+with)\s*\{{(.*?)\}};",
+        text,
+        re.S,
+    )
     if not m:
         raise ValueError(f"Could not find profile {name}")
-    body = m.group(1)
+    base_name, body = m.group(1), m.group(2)
     out = {}
+    if base_name is not None:
+        if not profiles or base_name not in profiles:
+            raise ValueError(f"Profile {name} inherits from unknown base profile {base_name}")
+        for k, v in profiles[base_name].items():
+            out[k] = list(v) if isinstance(v, list) else v
     for k, v in re.findall(r"\b(\w+)\s*=\s*([-+]?\d+(?:\.\d+)?)f?(?=\s*(?:,|//|$|\}))", body, re.M):
         out[k] = float(v) if "." in v else int(v)
     for k, v in re.findall(r"(\w+)\s*=\s*ImmutableArray\.Create\(([^)]+)\)", body):
@@ -148,13 +157,15 @@ def load_weep_balance() -> dict:
             raise ValueError(f"Could not find const {name}")
         return float(m.group(1))
 
+    vanilla_profile = parse_profile_block(text, "Vanilla")
+    calamity_profile = parse_profile_block(text, "Calamity", {"Vanilla": vanilla_profile})
     return {
         "vanilla_dmg": parse_cs_int_array(text, "VanillaBaseDamageTable"),
         "vanilla_crit": parse_cs_int_array(text, "VanillaBonusCritTable"),
         "calamity_dmg": parse_cs_int_array(text, "CalamityBaseDamageTable"),
         "calamity_crit": parse_cs_int_array(text, "CalamityBonusCritTable"),
-        "vanilla": parse_profile_block(text, "Vanilla"),
-        "calamity": parse_profile_block(text, "Calamity"),
+        "vanilla": vanilla_profile,
+        "calamity": calamity_profile,
         "lc_dmg": parse_lc_arr("PassiveMeleeDamageBonus"),
         "lc_crit": parse_lc_arr("PassiveCritChanceBonus"),
         "lc_fizzle": parse_lc_arr("MaxFizzleFinalDamageBonus"),

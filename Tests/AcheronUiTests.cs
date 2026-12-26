@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
+using Terraria;
 using WeepForTheDeparted.Common.UI;
 
 namespace WeepForTheDeparted.Tests;
@@ -14,6 +16,7 @@ public static class AcheronUiTests
         TestUltOrbAnimation();
         TestTruncateAndSafeArray();
         TestInspectorHoverPreviewScroll();
+        TestLiveLocalizationResolvers();
     }
 
     private static void TestTabLayout()
@@ -179,6 +182,98 @@ public static class AcheronUiTests
         {
             AcheronCharmsTab.ResetSessionState();
         }
+    }
+
+    private static void TestLiveLocalizationResolvers()
+    {
+        ChrysosHudDescriptor hud = AcheronChrysosRegistration.BuildHudDescriptor();
+        Check(hud.GetUltChargeLabel is not null && hud.UltChargeLabel is null);
+        Check(!string.IsNullOrEmpty(hud.GetUltChargeLabel!()));
+
+        ChrysosLedgerCustomTab tab = AcheronCharmsTab.CreateTab();
+        Check(!string.IsNullOrEmpty(tab.Id));
+        Check(tab.GetLabel is not null && tab.Label is null);
+        Check(tab.GetScreenTitle is not null && tab.ScreenTitle is null);
+        Check(
+            !string.IsNullOrEmpty(tab.GetLabel!()) && !string.IsNullOrEmpty(tab.GetScreenTitle!())
+        );
+
+        bool prevDedServ = Main.dedServ;
+        try
+        {
+            Main.dedServ = true;
+            ChrysosLedgerDescriptor ledger = AcheronLedgerBuilder.BuildDescriptor(static () =>
+                null
+            );
+            VerifyLedgerLiveLocalization(ledger);
+        }
+        finally
+        {
+            Main.dedServ = prevDedServ;
+            AcheronLedgerBuilder.Unload();
+        }
+    }
+
+    private static void VerifyLedgerLiveLocalization(ChrysosLedgerDescriptor ledger)
+    {
+        Check(ledger.GetDisplayName is not null && ledger.DisplayName is null);
+        Check(ledger.GetEpithet is not null && ledger.Epithet is null);
+        Check(ledger.GetRoleTag is not null && ledger.RoleTag is null);
+        Check(ledger.GetWeaponAcquisitionText is not null && ledger.WeaponAcquisitionText is null);
+        Check(!string.IsNullOrEmpty(ledger.GetDisplayName!()));
+        Check(!string.IsNullOrEmpty(ledger.GetEpithet!()));
+        Check(!string.IsNullOrEmpty(ledger.GetRoleTag!()));
+        Check(!string.IsNullOrEmpty(ledger.GetWeaponAcquisitionText!()));
+
+        ChrysosLedgerLightConeInfo? lc = ledger.LightCone;
+        Check(lc is not null);
+        Check(lc!.GetName is not null && lc.Name is null);
+        Check(lc.GetSubtitle is not null && lc.Subtitle is null);
+        Check(lc.GetAcquisitionText is not null && lc.AcquisitionText is null);
+        Check(!string.IsNullOrEmpty(lc.GetName!()));
+        Check(!string.IsNullOrEmpty(lc.GetSubtitle!()));
+        Check(!string.IsNullOrEmpty(lc.GetAcquisitionText!()));
+
+        Check(ledger.CustomStats is { Count: > 0 });
+        foreach (ChrysosLedgerStatLine stat in ledger.CustomStats!)
+            Check(
+                stat.GetLabel is not null
+                    && stat.Label is null
+                    && !string.IsNullOrEmpty(stat.GetLabel())
+            );
+
+        Check(ledger.Traces is { Count: > 0 });
+        foreach (ChrysosLedgerTraceNode trace in ledger.Traces!)
+        {
+            Check(!string.IsNullOrEmpty(trace.Id));
+            Check(
+                trace.GetName is not null
+                    && trace.Name is null
+                    && !string.IsNullOrEmpty(trace.GetName())
+            );
+            Check(
+                trace.GetBadge is not null
+                    && trace.Badge is null
+                    && !string.IsNullOrEmpty(trace.GetBadge())
+            );
+        }
+
+        Check(ledger.Eidolons is { Count: > 0 });
+        foreach (ChrysosLedgerEidolonNode eidolon in ledger.Eidolons!)
+        {
+            Check(
+                eidolon.GetTitle is not null
+                    && eidolon.Title is null
+                    && !string.IsNullOrEmpty(eidolon.GetTitle())
+            );
+            Check(
+                eidolon.GetUnlockBossName is not null
+                    && eidolon.UnlockBossName is null
+                    && !string.IsNullOrEmpty(eidolon.GetUnlockBossName())
+            );
+        }
+
+        Check(ledger.CustomTab is { GetLabel: not null, GetScreenTitle: not null });
     }
 
     private static void Check(bool condition)

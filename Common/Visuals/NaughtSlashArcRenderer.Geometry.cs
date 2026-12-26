@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 using ChrysosLib;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
 
@@ -23,33 +24,14 @@ internal static partial class NaughtSlashArcRenderer
         public float FlowOffset;
     }
 
-    private static float OvershootBack(float t)
-    {
-        t = ChrysosEasing.Clamp01(t);
-        const float c1 = 1.70158f;
-        float x = t - 1f;
-        return 1f + (c1 + 1f) * x * x * x + c1 * x * x;
-    }
-
-    public static float Sweep(in NaughtSlashArcDef def, float localTick)
-    {
-        float totalNorm = localTick / MathF.Max(def.SweepFrames, 1f);
-        if (def.GatherFrames <= 0)
-            return ChrysosEasing.CubicOut(totalNorm);
-
-        float chamberSplit = def.GatherFrames / MathF.Max(def.SweepFrames, 1f);
-        if (totalNorm < chamberSplit)
-            return def.CreepAmt
-                * ChrysosEasing.CubicOut(totalNorm / MathF.Max(chamberSplit, 1e-3f));
-
-        float burstT = ChrysosEasing.Clamp01(
-            (totalNorm - chamberSplit) / MathF.Max(1f - chamberSplit, 1e-3f)
+    public static float Sweep(in NaughtSlashArcDef def, float localTick) =>
+        ChrysosSlashKinematics.EvaluateSweep(
+            localTick,
+            def.SweepFrames,
+            def.GatherFrames,
+            def.CreepAmt,
+            def.BurstTaut
         );
-        if (def.BurstTaut > 0f)
-            return MathHelper.Lerp(MathF.Max(def.CreepAmt, def.BurstTaut), 1f, burstT * burstT);
-
-        return def.CreepAmt + (1f - def.CreepAmt) * ChrysosEasing.QuadOut(burstT);
-    }
 
     private static float EvaluateDissolve(in NaughtSlashArcDef def, float localTick) =>
         ChrysosEasing.SmoothStep((localTick - def.ErodeStart) / MathF.Max(def.ErodeFrames, 1f));
@@ -62,21 +44,19 @@ internal static partial class NaughtSlashArcRenderer
     private static float EvaluateAlpha(in NaughtSlashArcDef def, float localTick) =>
         def.Opacity * (1f - ChrysosEasing.Clamp01((localTick - (def.Life - 6f)) / 6f));
 
-    private static float EvaluateFrontCrest(in NaughtSlashArcDef def, float localTick)
-    {
-        if (def.BurstTaut > 0f && localTick >= def.GatherFrames && localTick < def.SweepFrames)
-            return def.FrontGlow * 1.45f;
-
-        if (localTick <= def.SweepFrames + 1f)
-            return def.FrontGlow;
-
-        return def.FrontGlow * MathF.Max(0f, 1f - (localTick - def.SweepFrames - 1f) / 5f);
-    }
+    private static float EvaluateFrontCrest(in NaughtSlashArcDef def, float localTick) =>
+        def.FrontGlow
+        * ChrysosSlashKinematics.EvaluateFrontGlowMultiplier(
+            localTick,
+            def.SweepFrames,
+            def.GatherFrames,
+            def.BurstTaut
+        );
 
     private static FrameState EvaluateFrameState(in NaughtSlashArcDef def, float localTick)
     {
         float lifeProgress = ChrysosEasing.Clamp01(localTick / MathF.Max(def.Life, 1f));
-        float lateThinning = 1f - 0.40f * ChrysosEasing.SmoothStep((lifeProgress - 0.45f) / 0.55f);
+        float lateThinning = ChrysosSlashKinematics.EvaluateLateThinning(lifeProgress, 0.40f);
 
         float radiusScale;
         float tiltOffset;
@@ -132,29 +112,16 @@ internal static partial class NaughtSlashArcRenderer
         out float widthScale
     )
     {
-        float burstWindow = MathF.Max(def.SweepFrames - def.GatherFrames, 1f);
-        float burstT =
-            def.GatherFrames > 0
-                ? ChrysosEasing.Clamp01((localTick - def.GatherFrames) / burstWindow)
-                : ChrysosEasing.Clamp01(localTick / MathF.Max(def.SweepFrames, 1f));
-
-        if (localTick < def.GatherFrames)
-        {
-            float chamberT = ChrysosEasing.Clamp01(localTick / MathF.Max(def.GatherFrames, 1f));
-            radiusScale = MathHelper.Lerp(0.64f, 0.82f, chamberT);
-            widthScale = 0.68f;
-        }
-        else if (localTick >= def.SweepFrames)
-        {
-            radiusScale = 1f + (localTick < def.SweepFrames + 1f ? def.LandPop : 0f);
-            widthScale = 1.12f;
-        }
-        else
-        {
-            radiusScale = MathHelper.Lerp(0.88f, 1f, burstT);
-            widthScale = MathHelper.Lerp(0.66f, 1.12f, burstT);
-        }
-
+        ChrysosSlashKinematics.EvaluateTautRadiusWidth(
+            localTick,
+            def.SweepFrames,
+            def.GatherFrames,
+            0.64f,
+            0.82f,
+            def.LandPop,
+            out radiusScale,
+            out widthScale
+        );
         widthScale *= lateThinning;
     }
 
@@ -168,26 +135,18 @@ internal static partial class NaughtSlashArcRenderer
         out float widthScale
     )
     {
-        float chamberRadius = 0.64f;
+        ChrysosSlashKinematics.EvaluateOvershootRadiusWidth(
+            localTick,
+            def.SweepFrames,
+            def.GatherFrames,
+            0.64f,
+            0.82f,
+            0f,
+            out float baseRadius,
+            out _
+        );
         float burstSpan = MathF.Max(def.SweepFrames - def.GatherFrames + 2f, 1f);
-        float burstT;
-        if (def.GatherFrames > 0)
-        {
-            chamberRadius = MathHelper.Lerp(
-                0.64f,
-                0.82f,
-                ChrysosEasing.Clamp01(localTick / def.GatherFrames)
-            );
-            burstT = ChrysosEasing.Clamp01((localTick - def.GatherFrames) / burstSpan);
-        }
-        else
-        {
-            burstT = ChrysosEasing.Clamp01(localTick / MathF.Max(def.SweepFrames + 2f, 1f));
-        }
-
-        radiusScale =
-            MathHelper.Lerp(chamberRadius, 1f, OvershootBack(burstT))
-            + 0.02f * ChrysosEasing.SmoothStep(lifeProgress / 0.35f);
+        radiusScale = baseRadius + 0.02f * ChrysosEasing.SmoothStep(lifeProgress / 0.35f);
         tiltOffset = def.Flip * 0.04f * ChrysosEasing.CubicOut((localTick - def.SweepFrames) / 3f);
         float expandT = ChrysosEasing.CubicOut((localTick - def.GatherFrames) / burstSpan);
         widthScale = MathHelper.Lerp(0.68f, 1.12f, expandT) * lateThinning;
@@ -224,14 +183,19 @@ internal static partial class NaughtSlashArcRenderer
 
     public static Vector2 StaticPointAt(in NaughtSlashArcDef def, Vector2 center, float u)
     {
-        Vector2 ax = def.Rot.ToRotationVector2();
-        Vector2 ay = new(-ax.Y, ax.X);
         float wFrac = BandThicknessFraction(u, def.Thick);
         float midRadius = OuterRimFrac - wFrac * 0.5f;
-        float phi = def.Flip * (u - 0.5f) * def.Span;
-        return center
-            + ax * (MathF.Cos(phi) * midRadius * def.HalfX)
-            + ay * (MathF.Sin(phi) * midRadius * def.HalfY);
+        return ChrysosSlashKinematics.SampleArcPoint(
+            center,
+            new Vector2(def.HalfX, def.HalfY),
+            def.Rot,
+            0f,
+            1f,
+            def.Span,
+            def.Flip,
+            u,
+            midRadius
+        );
     }
 
     public static NaughtSlashBandSample SampleBand(
@@ -266,12 +230,17 @@ internal static partial class NaughtSlashArcRenderer
     )
     {
         FrameState pose = EvaluateFrameState(in def, localTick);
-        Vector2 ax = (def.Rot + pose.TiltOffset).ToRotationVector2();
-        Vector2 ay = new(-ax.Y, ax.X);
-        float phi = def.Flip * (u - 0.5f) * def.Span;
-        return center
-            + ax * (MathF.Cos(phi) * OuterRimFrac * def.HalfX * pose.RadiusScale)
-            + ay * (MathF.Sin(phi) * OuterRimFrac * def.HalfY * pose.RadiusScale);
+        return ChrysosSlashKinematics.SampleArcPoint(
+            center,
+            new Vector2(def.HalfX * pose.RadiusScale, def.HalfY * pose.RadiusScale),
+            def.Rot + pose.TiltOffset,
+            0f,
+            1f,
+            def.Span,
+            def.Flip,
+            u,
+            OuterRimFrac
+        );
     }
 
     public static bool IntersectsArc(

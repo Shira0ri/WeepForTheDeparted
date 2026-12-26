@@ -1,3 +1,31 @@
+// ============================================================================
+// NihilityDomain.fx — Nihility Domain Scene Color Grade & Core Bloom Composite
+//
+// Sampler bindings:
+//   s0 (uImage0)    : Terraria screen target (LinearClamp).
+//   s1 (uBreakMask) : Screen-Break Finisher fracture mask RT (LinearClamp).
+//   s2 (uInkWash)   : Tileable ink-grain noise texture (LinearWrap; B channel).
+//   s3 (uBloomMap)  : Blurred HDR core bloom RT (BloomComposite pass only).
+//
+// Coordinate space:
+//   coords (TEXCOORD0) in [0, 1]^2 screen UV; radial masks use aspect-corrected
+//   screen-height units via uScreenSize.
+//
+// Parameters:
+//   uOpacity / uFallbackGrade / uMaskAmbient : Domain grade blend & ambient dim
+//   uSplitLine / uBreakParams                : Screen-Break fault projection & weights
+//   uNegativeFlash / uAnomalyPulse           : Activation flash & slash chromatic shift
+//   uRippleCenter / uRippleRadius / uRippleActive     : Expanding/contracting wave mask
+//   uAudienceCenter / uAudienceRadius / uAudienceActive : MP audience boundary mask
+//   uVoidCenter / uVoidRadius / uBloomIntensity       : Core bloom singularity exclusion
+//
+// Techniques:
+//   - Technique1     (P0): Monochrome + selective crimson/violet domain grade
+//   - BloomComposite (P0): Masked HDR core bloom composite outside event horizon
+// ============================================================================
+
+#include "Include/WeepDomainBreak.fxh"
+
 sampler2D uImage0 : register(s0);
 sampler2D uBreakMask : register(s1);
 sampler2D uInkWash : register(s2);
@@ -21,38 +49,9 @@ float2 uAudienceCenter;
 float uAudienceRadius;
 float uMaskAmbient;
 
-// The line is in projected screen space; distances are measured in screen-height units.
-// A piecewise-linear fault offsets each lip without temporal shimmer.
-float4 BreakSample(float2 uv, float2 resolution)
-{
-    float safeY = max(resolution.y, 1.0);
-    float2 delta = uv - uSplitLine.xy;
-    float aspect = resolution.x / safeY;
-    delta.x *= aspect;
-    float2 dir = uSplitLine.zw;
-    float2 local = float2(dot(delta, dir), dot(delta, float2(-dir.y, dir.x)));
-    float2 maskUV = float2(local.x / max(aspect, 0.001), local.y) + 0.5;
-    float inside = step(0.0, maskUV.x) * step(maskUV.x, 1.0)
-                 * step(0.0, maskUV.y) * step(maskUV.y, 1.0);
-    float4 sampled = tex2D(uBreakMask, saturate(maskUV));
-    return float4(sampled.rg * inside, lerp(float2(0.5, 0.5), sampled.ba, inside));
-}
-float2 DomainSplit(float2 uv, float2 resolution)
-{
-    if (uBreakParams.w <= 0.001)
-        return float2(1.0, 0.0);
-    float4 mask = BreakSample(uv, resolution);
-    float tear = saturate(max(mask.r * uBreakParams.x, mask.g * uBreakParams.y));
-    return float2(1.0 - tear, 0.0);
-}
-float2 RefractBreak(float2 uv, float2 resolution)
-{
-    return uv;
-}
-
 float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
 {
-    float2 uv = RefractBreak(coords, uScreenSize);
+    float2 uv = coords;
     float safeW = max(uScreenSize.x, 1.0);
     float safeH = max(uScreenSize.y, 1.0);
     float aspect = safeW / safeH;
@@ -66,10 +65,9 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
 
     // Chromatic anomaly pulse during slashes (hoisted unconditional taps avoid branch derivatives).
     float shift = (pulse > 0.001) ? (3.5 / safeW) * pulse : 0.0;
-    float3 centerSrc = tex2D(uImage0, uv).rgb;
     float shiftedR = tex2D(uImage0, saturate(uv + float2(shift, 0.0))).r;
     float shiftedB = tex2D(uImage0, saturate(uv - float2(shift, 0.0))).b;
-    float3 src = (pulse > 0.001) ? float3(shiftedR, centerSrc.g, shiftedB) : centerSrc;
+    float3 src = (pulse > 0.001) ? float3(shiftedR, original.g, shiftedB) : original;
 
     // Luminance calculation
     float luma = dot(src, float3(0.299, 0.587, 0.114));
@@ -148,7 +146,7 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
         waveMask = saturate(uOpacity * waveEdge);
     }
 
-    float2 split = DomainSplit(coords, uScreenSize);
+    float2 split = WeepDomainSplit(uBreakMask, coords, uScreenSize, uSplitLine, uBreakParams);
     waveMask *= split.x;
     // Ahead of wave: 100% normal bright vanilla world (src).
     // Inside wave: 100% graded domain world (domainGraded).
@@ -176,7 +174,7 @@ float4 PS_CoreBloom(float2 coords : TEXCOORD0) : COLOR0
 {
     float3 scene = tex2D(uImage0, coords).rgb;
     float3 bloom = tex2D(uBloomMap, coords).rgb;
-    float4 breakMask = BreakSample(coords, uScreenSize);
+    float4 breakMask = WeepBreakSample(uBreakMask, coords, uScreenSize, uSplitLine);
     float split = 1.0 - saturate(max(breakMask.r * uBreakParams.x, breakMask.g * uBreakParams.y))
         * step(0.001, uBreakParams.w);
     float safeH = max(uScreenSize.y, 1.0);

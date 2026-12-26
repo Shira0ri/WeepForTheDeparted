@@ -1,7 +1,9 @@
 using System;
+using ChrysosLib;
 using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Systems;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
@@ -58,6 +60,8 @@ public partial class CrimsonKnotGlobalNpc
         VerifyCrucibleOwnersAndPerFrameReset(global);
         VerifyCrucibleOwnerAndSegmentClear(global, npc);
         VerifyTruncatedExtraAiAndMarionetteIsolation(global, npc);
+        VerifyStickyValidCrucibleOwner(global);
+        VerifyNihilityProgressionAndBalanceStageTable();
     }
 
     private static void VerifyTruncatedExtraAiAndMarionetteIsolation(
@@ -246,5 +250,120 @@ public partial class CrimsonKnotGlobalNpc
             Main.netMode = savedMode;
             Main.npc = savedNpcs;
         }
+    }
+
+    private static void VerifyStickyValidCrucibleOwner(CrimsonKnotGlobalNpc global)
+    {
+        Player[] savedPlayers = Main.player;
+        bool savedDownedGolem = NPC.downedGolemBoss;
+        try
+        {
+            NPC.downedGolemBoss = true;
+            Main.player = new Player[Main.maxPlayers];
+            for (int i = 0; i < Main.player.Length; i++)
+                Main.player[i] = new Player { whoAmI = i };
+
+            Main.player[1].active = true;
+            Main.player[3].active = true;
+            var owner1 = (NaughtPlayer)new NaughtPlayer().NewInstance(Main.player[1]);
+            owner1.EquippedCharms[1] = "ShadowCrucible";
+            var owner3 = (NaughtPlayer)new NaughtPlayer().NewInstance(Main.player[3]);
+            owner3.EquippedCharms[1] = "ShadowCrucible";
+            NaughtPlayer? Resolve(Player p) =>
+                p.whoAmI switch
+                {
+                    1 => owner1,
+                    3 => owner3,
+                    _ => null,
+                };
+
+            global.ClearCrucibleState();
+            RegisterCrucibleOverlapOwner(global, 3, Resolve);
+            if (global.CrucibleOwnerWhoAmI != 3)
+                throw new InvalidOperationException(
+                    "RegisterCrucibleOverlapOwner did not assign initial valid owner."
+                );
+
+            // Lower-slot player must NOT steal active valid owner's charge.
+            RegisterCrucibleOverlapOwner(global, 1, Resolve);
+            if (global.CrucibleOwnerWhoAmI != 3 || !global.crucibleOwners.Contains(1))
+                throw new InvalidOperationException(
+                    "Lower-slot player stole active valid Crucible owner."
+                );
+
+            // Once current owner dies, lower-slot valid owner may take over.
+            Main.player[3].dead = true;
+            RegisterCrucibleOverlapOwner(global, 1, Resolve);
+            if (global.CrucibleOwnerWhoAmI != 1)
+                throw new InvalidOperationException(
+                    "RegisterCrucibleOverlapOwner did not reassign after previous owner died."
+                );
+        }
+        finally
+        {
+            NPC.downedGolemBoss = savedDownedGolem;
+            Main.player = savedPlayers;
+        }
+    }
+
+    private static void VerifyNihilityProgressionAndBalanceStageTable()
+    {
+        if (
+            WeepBalance.VanillaBaseDamageTable.Length != 17
+            || WeepBalance.VanillaBonusCritTable.Length != 17
+        )
+            throw new InvalidOperationException(
+                "Vanilla stage tables must have 17 entries matching ChrysosVanillaStage (0..16)."
+            );
+
+        if (
+            NihilityProgression.GetCharmRequiredStage("DepartedSiphon")
+                != ChrysosVanillaStage.PostQueenBee
+            || NihilityProgression.GetCharmRequiredStage("EmancipatorWill")
+                != ChrysosVanillaStage.PostFishron
+            || NihilityProgression.GetCharmRequiredStage("StillWater")
+                != ChrysosVanillaStage.PostEmpress
+        )
+            throw new InvalidOperationException(
+                "Optional-boss charm stage mapping mismatch for NET-15."
+            );
+
+        if (
+            NihilityProgression.IsCharmUnlockedForStage(
+                "DepartedSiphon",
+                ChrysosVanillaStage.PostEvilBoss
+            )
+            || !NihilityProgression.IsCharmUnlockedForStage(
+                "DepartedSiphon",
+                ChrysosVanillaStage.PostQueenBee
+            )
+            || NihilityProgression.IsCharmUnlockedForStage(
+                "EmancipatorWill",
+                ChrysosVanillaStage.PostGolem
+            )
+            || !NihilityProgression.IsCharmUnlockedForStage(
+                "EmancipatorWill",
+                ChrysosVanillaStage.PostFishron
+            )
+            || NihilityProgression.IsCharmUnlockedForStage(
+                "StillWater",
+                ChrysosVanillaStage.PostFishron
+            )
+            || !NihilityProgression.IsCharmUnlockedForStage(
+                "StillWater",
+                ChrysosVanillaStage.PostEmpress
+            )
+        )
+            throw new InvalidOperationException(
+                "Optional-boss charm unlock gating failed for PostQueenBee/PostFishron/PostEmpress."
+            );
+
+        if (
+            WeepBalance.Calamity.DashCooldownTicks != WeepBalance.Vanilla.DashCooldownTicks
+            || WeepBalance.Calamity.BaseSwordDamage == WeepBalance.Vanilla.BaseSwordDamage
+        )
+            throw new InvalidOperationException(
+                "WeepBalance.Calamity profile inheritance check failed."
+            );
     }
 }

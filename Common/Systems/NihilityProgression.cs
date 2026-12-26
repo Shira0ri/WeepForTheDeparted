@@ -24,7 +24,7 @@ public static class NihilityProgression
             "NamelessDecoy" => ChrysosVanillaStage.PostKingSlime,
             "FleetingStep" => ChrysosVanillaStage.PostEoC,
             "BloodLotus" => ChrysosVanillaStage.PostEvilBoss,
-            "DepartedSiphon" => ChrysosVanillaStage.PostEvilBoss,
+            "DepartedSiphon" => ChrysosVanillaStage.PostQueenBee,
             "BladesongRain" => ChrysosVanillaStage.PostSkeletron,
             "WitheredRiver" => ChrysosVanillaStage.PostWallOfFlesh,
 
@@ -37,8 +37,8 @@ public static class NihilityProgression
             // Late Hardmode
             "Rainleaf" => ChrysosVanillaStage.PostPlantera,
             "ShadowCrucible" => ChrysosVanillaStage.PostGolem,
-            "EmancipatorWill" => ChrysosVanillaStage.PostGolem,
-            "StillWater" => ChrysosVanillaStage.PostGolem,
+            "EmancipatorWill" => ChrysosVanillaStage.PostFishron,
+            "StillWater" => ChrysosVanillaStage.PostEmpress,
             "SynchronizedExecution" => ChrysosVanillaStage.PostCultist,
 
             _ => (ChrysosVanillaStage)int.MaxValue,
@@ -177,6 +177,7 @@ public static class NihilityProgression
             ChrysosVanillaStage.PostKingSlime => (int)ChrysosCalamityStage.PostDesertScourge,
             ChrysosVanillaStage.PostEoC => (int)ChrysosCalamityStage.PostEoC,
             ChrysosVanillaStage.PostEvilBoss => (int)ChrysosCalamityStage.PostEvilBoss,
+            ChrysosVanillaStage.PostQueenBee => (int)ChrysosCalamityStage.PostEvilBoss,
             ChrysosVanillaStage.PostSkeletron => (int)ChrysosCalamityStage.PostSkeletron,
             ChrysosVanillaStage.PostWallOfFlesh => (int)ChrysosCalamityStage.PostWallOfFlesh,
             ChrysosVanillaStage.PostQueenSlime => (int)ChrysosCalamityStage.PostWallOfFlesh,
@@ -185,6 +186,8 @@ public static class NihilityProgression
             ChrysosVanillaStage.PostAllMechs => (int)ChrysosCalamityStage.PostAllMechs,
             ChrysosVanillaStage.PostPlantera => (int)ChrysosCalamityStage.PostPlantera,
             ChrysosVanillaStage.PostGolem => (int)ChrysosCalamityStage.PostGolem,
+            ChrysosVanillaStage.PostFishron => (int)ChrysosCalamityStage.PostGolem,
+            ChrysosVanillaStage.PostEmpress => (int)ChrysosCalamityStage.PostGolem,
             ChrysosVanillaStage.PostCultist => (int)ChrysosCalamityStage.PostCultist,
             _ => (int)ChrysosCalamityStage.PostMoonLord,
         };
@@ -259,6 +262,7 @@ public static class NihilityProgression
                 ChrysosVanillaStage.PostKingSlime => "Post-King Slime",
                 ChrysosVanillaStage.PostEoC => "Post-Eye of Cthulhu",
                 ChrysosVanillaStage.PostEvilBoss => "Post-Evil Boss",
+                ChrysosVanillaStage.PostQueenBee => "Post-Queen Bee",
                 ChrysosVanillaStage.PostSkeletron => "Post-Skeletron",
                 ChrysosVanillaStage.PostWallOfFlesh => "Hardmode",
                 ChrysosVanillaStage.PostQueenSlime => "Post-Queen Slime",
@@ -267,6 +271,8 @@ public static class NihilityProgression
                 ChrysosVanillaStage.PostAllMechs => "Post-All Mechs",
                 ChrysosVanillaStage.PostPlantera => "Post-Plantera",
                 ChrysosVanillaStage.PostGolem => "Post-Golem",
+                ChrysosVanillaStage.PostFishron => "Post-Duke Fishron",
+                ChrysosVanillaStage.PostEmpress => "Post-Empress of Light",
                 ChrysosVanillaStage.PostCultist => "Post-Cultist",
                 _ => "Post-Moon Lord",
             };

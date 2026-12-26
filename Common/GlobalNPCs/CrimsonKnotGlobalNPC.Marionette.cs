@@ -256,18 +256,20 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         )
             target.velocity.X *= 0.65f;
 
+        WeepCueRouter.Emit(naughtPlayer, WeepCueId.MarionetteSharedHitSpark, target.Center);
         if (!Main.dedServ)
+            PresentMarionetteSharedHitSparksClient(target.Center);
+    }
+
+    internal static void PresentMarionetteSharedHitSparksClient(Vector2 position)
+    {
+        if (Main.dedServ)
+            return;
+
+        for (int s = 0; s < 3; s++)
         {
-            for (int s = 0; s < 3; s++)
-            {
-                Vector2 vel = Main.rand.NextVector2Circular(3.2f, 3.2f);
-                WeepParticles.Spawn<VoidSparkPrt>(
-                    target.Center,
-                    vel,
-                    new Color(245, 30, 65),
-                    0.72f
-                );
-            }
+            Vector2 vel = Main.rand.NextVector2Circular(3.2f, 3.2f);
+            WeepParticles.Spawn<VoidSparkPrt>(position, vel, new Color(245, 30, 65), 0.72f);
         }
     }
 

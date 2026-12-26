@@ -227,14 +227,24 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
         );
     }
 
+    internal static bool ShouldRenderWakeField(
+        bool gameMenu,
+        bool domainActive,
+        int wakeCount,
+        int screenWidth,
+        int screenHeight
+    ) => !gameMenu && domainActive && wakeCount > 0 && screenWidth > 0 && screenHeight > 0;
+
     internal static void PreDraw(GameTime time)
     {
         if (
-            Main.gameMenu
-            || !NihilityDomainSystem.IsDomainActive
-            || Wakes.Count == 0
-            || Main.screenWidth <= 0
-            || Main.screenHeight <= 0
+            !ShouldRenderWakeField(
+                Main.gameMenu,
+                NihilityDomainSystem.IsDomainActive,
+                Wakes.Count,
+                Main.screenWidth,
+                Main.screenHeight
+            )
             || !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device)
             || ShaderLoader.DomainWaterWakeShader is not { } shader
         )
