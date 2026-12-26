@@ -40,6 +40,18 @@ public sealed partial class RainbladeFlowerSystem
             )
         );
 
+    internal static float LightningProgress(float age, float totalDuration) =>
+        MathHelper.Clamp(
+            NormalizedTick(age, totalDuration) / RainbladeFlowerTuning.LightningEndTick,
+            0f,
+            1f
+        );
+
+    internal static float LightningOpacity(float lightningProgress) =>
+        lightningProgress >= 1f
+            ? 0f
+            : 1f - Smooth(RainbladeFlowerTuning.LightningFadeOutStart, 1f, lightningProgress);
+
     internal static bool BoltSegmentVisible(float progress, float seed, float position) =>
         progress < 1f
         && MathHelper.Clamp(
@@ -50,22 +62,19 @@ public sealed partial class RainbladeFlowerSystem
         )
             <= seed + RainbladeFlowerTuning.ErosionPositionBias * position;
 
-    internal static float TendrilProgress(float age, float revealAt, float breakupAt)
+    internal static float TendrilProgress(float age, float totalDuration)
     {
-        if (!float.IsFinite(age) || !float.IsFinite(revealAt))
+        if (!float.IsFinite(age) || !float.IsFinite(totalDuration) || totalDuration <= 0f)
             return 1f;
-        float safeReveal = MathF.Max(1e-3f, revealAt);
-        if (age < safeReveal)
+        float tick = NormalizedTick(age, totalDuration);
+        if (tick < RainbladeFlowerTuning.PetalFadeStartTick)
             return 0f;
-        float holdScale =
-            float.IsFinite(breakupAt) && breakupAt > 0f
-                ? MathF.Min(1f, breakupAt / RainbladeFlowerTuning.BreakupSeconds)
-                : 1f;
-        float duration = MathF.Max(
-            RainbladeFlowerTuning.TendrilMinDurationSeconds,
-            RainbladeFlowerTuning.TendrilDurationSeconds * holdScale
+        return MathHelper.Clamp(
+            (tick - RainbladeFlowerTuning.PetalFadeStartTick)
+                / (RainbladeFlowerTuning.TotalTicks - RainbladeFlowerTuning.PetalFadeStartTick),
+            0f,
+            1f
         );
-        return MathHelper.Clamp((age - safeReveal) / duration, 0f, 1f);
     }
 
     internal static bool TendrilSegmentVisible(float progress, float seed, float position) =>
@@ -231,51 +240,67 @@ public sealed partial class RainbladeFlowerSystem
 
     private static void DrawAura(SpriteBatch batch, Flower flower, AuraPass pass)
     {
-        float revealAt = MathF.Max(1e-3f, flower.RevealAt);
-        float bloom = MathHelper.Clamp(flower.Age / revealAt, 0f, 1f);
+        float tick = NormalizedTick(flower.Age, flower.TotalDuration);
+        FlowerState state = EvaluateTimeline(tick);
+        if (!state.Active)
+            return;
         Vector2 center = flower.Center - Main.screenPosition;
         float radius = PetalRadius(flower.Diameter);
-        if (bloom < 1f)
+
+        // Electric lightning, needles, sparks & lock ring cut off cleanly by 30t (0.50s baseline).
+        float lightningU = state.LightningPhase;
+        if (lightningU < 1f && pass != AuraPass.Ink)
         {
-            if (pass == AuraPass.FrontGlow)
+            float lightningFade = LightningOpacity(lightningU);
+            float lockU = MathHelper.Clamp(tick / RainbladeFlowerTuning.PetalGrowEndTick, 0f, 1f);
+            if (pass == AuraPass.FrontGlow && lockU < 1f)
             {
                 float ringRadius =
                     radius
                     * MathHelper.Lerp(
                         RainbladeFlowerTuning.LockStartRadius,
                         RainbladeFlowerTuning.LockEndRadius,
-                        bloom
+                        lockU
                     );
                 Weep2DPrimitives.DrawCircle(
                     batch,
                     center,
                     ringRadius,
-                    RainbladeFlowerTuning.BoltPink * (1f - bloom),
+                    RainbladeFlowerTuning.BoltPink * (1f - lockU),
                     RainbladeFlowerTuning.LockWidth,
                     RainbladeFlowerTuning.LockSegments
                 );
             }
-            if (pass == AuraPass.Ink)
-                return;
             int split = flower.Aura.Bolts.Length / 2;
             int first = pass == AuraPass.BackGlow ? 0 : split;
             int end = pass == AuraPass.BackGlow ? split : flower.Aura.Bolts.Length;
             for (int i = first; i < end; i++)
-                DrawBolt(batch, center, radius, bloom, flower.Aura.Bolts[i]);
+                DrawBolt(batch, center, radius, lightningU, lightningFade, flower.Aura.Bolts[i]);
             if (pass == AuraPass.FrontGlow)
-                DrawSparks(batch, center, radius, bloom, flower.Aura);
-            return;
+                DrawSparks(batch, center, radius, lightningU, lightningFade, flower.Aura);
         }
-        float u = TendrilProgress(flower.Age, flower.RevealAt, flower.BreakupAt);
-        if (u >= 1f || pass == AuraPass.FrontGlow)
+
+        // Ink tendrils span the scaled petal dissipation phase (16t -> 150t baseline).
+        if (
+            tick < RainbladeFlowerTuning.PetalFadeStartTick
+            || state.TendrilPhase >= 1f
+            || pass == AuraPass.FrontGlow
+        )
             return;
         float sproutScale = MathHelper.Lerp(
             RainbladeFlowerTuning.TendrilSproutStartScale,
             1f,
-            Smooth(0f, RainbladeFlowerTuning.TendrilSproutEnd, u)
+            Smooth(0f, RainbladeFlowerTuning.TendrilSproutEnd, state.TendrilPhase)
         );
         for (int i = 0; i < flower.Aura.Tendrils.Length; i++)
-            DrawTendril(batch, center, radius * sproutScale, u, flower.Aura.Tendrils[i], pass);
+            DrawTendril(
+                batch,
+                center,
+                radius * sproutScale,
+                state.TendrilPhase,
+                flower.Aura.Tendrils[i],
+                pass
+            );
     }
 
     private static Vector2 BoltPoint(
@@ -321,9 +346,13 @@ public sealed partial class RainbladeFlowerSystem
         Vector2 center,
         float radius,
         float u,
+        float fade,
         AuraStrand bolt
     )
     {
+        Color coreColor = BoltColor(u) * fade;
+        Color bloomColor =
+            RainbladeFlowerTuning.AuraBloom * (RainbladeFlowerTuning.BloomOpacity * fade);
         for (int i = 0; i < RainbladeFlowerTuning.BoltSegments; i++)
         {
             float s = (float)i / RainbladeFlowerTuning.BoltSegments;
@@ -342,8 +371,8 @@ public sealed partial class RainbladeFlowerSystem
                 batch,
                 start,
                 end,
-                BoltColor(u),
-                RainbladeFlowerTuning.AuraBloom * RainbladeFlowerTuning.BloomOpacity,
+                coreColor,
+                bloomColor,
                 width,
                 width * RainbladeFlowerTuning.BoltGlowWidth
             );
@@ -355,7 +384,7 @@ public sealed partial class RainbladeFlowerSystem
                         + (bolt.Angle + bolt.ForkAngleOffset).ToRotationVector2()
                             * radius
                             * bolt.ForkLength,
-                    BoltColor(u),
+                    coreColor,
                     width * RainbladeFlowerTuning.ForkWidth
                 );
         }
@@ -366,6 +395,7 @@ public sealed partial class RainbladeFlowerSystem
         Vector2 center,
         float radius,
         float u,
+        float fade,
         AuraData aura
     )
     {
@@ -377,7 +407,8 @@ public sealed partial class RainbladeFlowerSystem
                     batch,
                     center + axis * radius * RainbladeFlowerTuning.NeedleStartRadius,
                     center + axis * radius * aura.NeedleRadii[i],
-                    RainbladeFlowerTuning.BoltWhite * (1f - u / RainbladeFlowerTuning.NeedleEnd),
+                    RainbladeFlowerTuning.BoltWhite
+                        * ((1f - u / RainbladeFlowerTuning.NeedleEnd) * fade),
                     radius * RainbladeFlowerTuning.NeedleWidth
                 );
             }
@@ -399,7 +430,7 @@ public sealed partial class RainbladeFlowerSystem
                 batch,
                 start,
                 start + axis * radius * RainbladeFlowerTuning.SparkLength,
-                BoltColor(u) * MathF.Sin(MathHelper.Pi * t),
+                BoltColor(u) * (MathF.Sin(MathHelper.Pi * t) * fade),
                 radius * RainbladeFlowerTuning.NeedleWidth
             );
         }

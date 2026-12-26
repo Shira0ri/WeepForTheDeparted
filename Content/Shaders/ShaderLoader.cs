@@ -42,9 +42,12 @@ public sealed class ShaderLoader : ModSystem
     private static readonly bool[] attempted = new bool[(int)Slot.Count];
     private static Effect? cachedPetalEffect;
     private static EffectParameter? petalPlasma;
-    private static EffectParameter? petalDissolve;
+    private static EffectParameter? petalErodeFront;
+    private static EffectParameter? petalBurnFade;
     private static EffectParameter? petalTime;
     private static EffectParameter? petalGlowPass;
+    private static EffectParameter? petalOffset;
+    private static EffectParameter? petalSeed;
     private static Effect? cachedKnotEffect;
     private static EffectParameter? knotTime;
     private static EffectParameter? knotGlow;
@@ -103,9 +106,12 @@ public sealed class ShaderLoader : ModSystem
     {
         cachedPetalEffect = null;
         petalPlasma = null;
-        petalDissolve = null;
+        petalErodeFront = null;
+        petalBurnFade = null;
         petalTime = null;
         petalGlowPass = null;
+        petalOffset = null;
+        petalSeed = null;
     }
 
     private static void ResetCrimsonKnotBindings()
@@ -138,23 +144,32 @@ public sealed class ShaderLoader : ModSystem
     internal static void ConfigureRainbladePetal(
         Effect effect,
         float plasma,
-        float dissolve,
+        float erodeFront,
+        float burnFade,
         float time,
-        bool glowPass
+        bool glowPass,
+        float offset,
+        float seed
     )
     {
         if (!ReferenceEquals(cachedPetalEffect, effect))
         {
             cachedPetalEffect = effect;
             petalPlasma = effect.Parameters["uPlasma"];
-            petalDissolve = effect.Parameters["uDissolve"];
+            petalErodeFront = effect.Parameters["uErodeFront"];
+            petalBurnFade = effect.Parameters["uBurnFade"];
             petalTime = effect.Parameters["uTime"];
             petalGlowPass = effect.Parameters["uGlowPass"];
+            petalOffset = effect.Parameters["uPetalOffset"];
+            petalSeed = effect.Parameters["uPetalSeed"];
         }
         petalPlasma?.SetValue(plasma);
-        petalDissolve?.SetValue(dissolve);
+        petalErodeFront?.SetValue(erodeFront);
+        petalBurnFade?.SetValue(burnFade);
         petalTime?.SetValue(time);
         petalGlowPass?.SetValue(glowPass ? 1f : 0f);
+        petalOffset?.SetValue(offset);
+        petalSeed?.SetValue(seed);
     }
 
     public static Effect? CrimsonKnotShader => Get(Slot.CrimsonKnot, "Content/Shaders/CrimsonKnot");

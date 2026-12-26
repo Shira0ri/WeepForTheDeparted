@@ -13,10 +13,10 @@ internal static class RainbladeFlowerTests
     {
         CheckDiameterClampAndSpan();
         CheckVariantTuning();
-        CheckSymmetry();
-        CheckPetalDepth();
+        CheckSymmetryAndUniformScale();
         CheckImpactAdmission();
-        CheckReleaseAndCorePhases();
+        CheckV11TimelineMilestones();
+        CheckAnimationSpeedScaling();
         CheckCoreReplacementFootprint();
         CheckImpactTargetPayload();
         CheckAuraPhases();
@@ -43,7 +43,7 @@ internal static class RainbladeFlowerTests
         }
     }
 
-    private static void CheckSymmetry()
+    private static void CheckSymmetryAndUniformScale()
     {
         for (int i = 0; i < RainbladeFlowerTuning.PetalAngles.Length; i++)
         {
@@ -60,10 +60,6 @@ internal static class RainbladeFlowerTests
             )
                 throw new InvalidOperationException("Petal silhouettes differ across spokes.");
         }
-    }
-
-    private static void CheckPetalDepth()
-    {
         bool[] seen = new bool[RainbladeFlowerTuning.PetalAngles.Length];
         foreach (int index in RainbladeFlowerTuning.PetalOrder)
         {
@@ -72,11 +68,11 @@ internal static class RainbladeFlowerTests
             seen[index] = true;
         }
         if (RainbladeFlowerTuning.PetalOrder.Length != seen.Length)
-            throw new InvalidOperationException("Expected two back and three front petals.");
-        CheckNear(RainbladeFlowerTuning.BackPetalCount, 2f);
-        CheckNear(RainbladeFlowerTuning.BackPetalScale, 0.93f);
-        CheckNear(RainbladeFlowerTuning.BackPetalValue, 0.80f);
-        CheckNear(RainbladeFlowerTuning.BackPetalGlow, 0.72f);
+            throw new InvalidOperationException("Expected five petals in draw order.");
+        CheckNear(RainbladeFlowerTuning.BackPetalCount, 0f);
+        CheckNear(RainbladeFlowerTuning.BackPetalScale, 1f);
+        CheckNear(RainbladeFlowerTuning.BackPetalValue, 1f);
+        CheckNear(RainbladeFlowerTuning.BackPetalGlow, 1f);
     }
 
     private static void CheckImpactAdmission()
@@ -95,34 +91,115 @@ internal static class RainbladeFlowerTests
             );
     }
 
-    private static void CheckReleaseAndCorePhases()
+    private static void CheckV11TimelineMilestones()
     {
-        CheckNear(RainbladeFlowerSystem.BloomScale(0f, 0f), 0f);
-        CheckNear(RainbladeFlowerSystem.BloomScale(1f, 0f), 1.12f);
-        CheckNear(RainbladeFlowerSystem.BloomScale(1f, 1f), 1f);
-        CheckNear(
-            RainbladeFlowerTuning.CoreTailSeconds / RainbladeFlowerTuning.PetalTailSeconds,
-            0.4f
-        );
-        CheckNear(RainbladeFlowerSystem.ReleaseDistance(0f), 0f);
-        CheckNear(RainbladeFlowerSystem.ReleaseAlpha(0f), 1f);
-        CheckNear(RainbladeFlowerSystem.ReleaseAlpha(0.5f), 0.5f);
-        CheckNear(RainbladeFlowerSystem.ReleaseAlpha(1f), 0f);
-        CheckNear(RainbladeFlowerSystem.CoreDiamondFactor(0f), 1f);
-        CheckNear(RainbladeFlowerSystem.CoreDiamondFactor(1f), 0f);
-        float coreFade = RainbladeFlowerSystem.CoreFadeFactor(0.9f);
-        if (!float.IsFinite(coreFade) || coreFade <= 0f)
-            throw new InvalidOperationException("Rainblade core faded before its authored tail.");
-        CheckNear(RainbladeFlowerSystem.CoreFadeFactor(1f), 0f);
-        float halfRelease = RainbladeFlowerSystem.ReleaseDistance(0.5f);
-        float finalRelease = RainbladeFlowerSystem.ReleaseDistance(1f);
-        if (
-            !float.IsFinite(halfRelease)
-            || !float.IsFinite(finalRelease)
-            || halfRelease <= 0f
-            || halfRelease >= finalRelease
-        )
-            throw new InvalidOperationException("Rainblade petals do not release continuously.");
+        CheckNear(RainbladeFlowerTuning.TotalSeconds, 2.50f);
+
+        var t0 = RainbladeFlowerSystem.EvaluateTimeline(0f);
+        var t6 = RainbladeFlowerSystem.EvaluateTimeline(6f);
+        var t16 = RainbladeFlowerSystem.EvaluateTimeline(16f);
+        var t30 = RainbladeFlowerSystem.EvaluateTimeline(30f);
+        var t60 = RainbladeFlowerSystem.EvaluateTimeline(60f);
+        var t86 = RainbladeFlowerSystem.EvaluateTimeline(86f);
+        var t100 = RainbladeFlowerSystem.EvaluateTimeline(100f);
+        var t126 = RainbladeFlowerSystem.EvaluateTimeline(126f);
+        var t134 = RainbladeFlowerSystem.EvaluateTimeline(134f);
+        var t140 = RainbladeFlowerSystem.EvaluateTimeline(140f);
+        var t150 = RainbladeFlowerSystem.EvaluateTimeline(150f);
+        var past = RainbladeFlowerSystem.EvaluateTimeline(151f);
+
+        if (!t0.Active || past.Active)
+            throw new InvalidOperationException("Timeline active bounds mismatch.");
+
+        // 0t -> 6t: diamond bursts > 2.0x with pop flash; petals start at 72%.
+        CheckNear(t0.PetalScale, 0.72f);
+        if (t6.DiamondScaleX <= 2.0f || t6.DiamondScaleY <= 2.0f || t6.PopFlash <= 0.5f)
+            throw new InvalidOperationException("Diamond pop peak did not exceed 2.0x at 6t.");
+        CheckNear(t6.DiamondScaleX, 2.35f);
+
+        // 6t -> 16t: recoil lands at 1.0x right as petals reach 100% and begin opening.
+        CheckNear(t16.DiamondScaleX, 1f);
+        CheckNear(t16.DiamondScaleY, 1f);
+        CheckNear(t16.PetalScale, 1f);
+        CheckNear(t16.ErodeFront, -0.10f);
+
+        // 16t -> 30t: brisk opening reaches halfway (0.44); lightning cuts off at 30t.
+        CheckNear(t30.ErodeFront, 0.44f);
+        CheckNear(t30.LightningPhase, 1f);
+        CheckNear(RainbladeFlowerSystem.LightningOpacity(t30.LightningPhase), 0f);
+        if (RainbladeFlowerSystem.LightningOpacity(t16.LightningPhase) <= 0.5f)
+            throw new InvalidOperationException("Lightning faded too early before halfway mark.");
+
+        CheckV11LateMilestones(t30, t60, t86, t100, t126, t134, t140, t150);
+    }
+
+    private static void CheckV11LateMilestones(
+        RainbladeFlowerSystem.FlowerState t30,
+        RainbladeFlowerSystem.FlowerState t60,
+        RainbladeFlowerSystem.FlowerState t86,
+        RainbladeFlowerSystem.FlowerState t100,
+        RainbladeFlowerSystem.FlowerState t126,
+        RainbladeFlowerSystem.FlowerState t134,
+        RainbladeFlowerSystem.FlowerState t140,
+        RainbladeFlowerSystem.FlowerState t150
+    )
+    {
+        // 30t -> 150t: 100% uniform linear erosion slope (0.005/tick).
+        float slopeA = (t60.ErodeFront - t30.ErodeFront) / 30f;
+        float slopeB = (t100.ErodeFront - t60.ErodeFront) / 40f;
+        float slopeC = (t150.ErodeFront - t100.ErodeFront) / 50f;
+        CheckNear(slopeA, 0.005f, 0.0002f);
+        CheckNear(slopeB, 0.005f, 0.0002f);
+        CheckNear(slopeC, 0.005f, 0.0002f);
+        CheckNear(t140.PetalAlpha, 1f);
+        CheckNear(t150.PetalAlpha, 0f);
+
+        // 86t -> 126t: decisive 40t horizontal pinch into razor screen-vertical needle.
+        CheckNear(t86.DiamondScaleX, 1f);
+        CheckNear(t126.DiamondScaleX, 0.045f);
+        CheckNear(t126.DiamondScaleY, 1.30f);
+
+        // 134t -> 150t: diamond gone while ragged hooked petal tips remain for exactly 16t.
+        CheckNear(t134.DiamondAlpha, 0f);
+        if (t134.PetalAlpha <= 0.9f || t134.ErodeFront >= 1.0f)
+            throw new InvalidOperationException("Petals vanished before diamond tail ended.");
+    }
+
+    private static void CheckAnimationSpeedScaling()
+    {
+        float baseDur = RainbladeFlowerSystem.ComputeTotalDuration(1, 1f);
+        float fastDur = RainbladeFlowerSystem.ComputeTotalDuration(1, 0.5f);
+        float slowDur = RainbladeFlowerSystem.ComputeTotalDuration(1, 1.6f);
+        CheckNear(baseDur, 2.50f);
+        CheckNear(fastDur, 1.25f);
+        CheckNear(slowDur, 4.00f);
+
+        float[] ratios = { 0.04f, 16f / 150f, 0.20f, 86f / 150f, 126f / 150f, 134f / 150f, 1f };
+        foreach (float ratio in ratios)
+        {
+            var sBase = RainbladeFlowerSystem.EvaluateTimelineAtAge(baseDur * ratio, baseDur);
+            var sFast = RainbladeFlowerSystem.EvaluateTimelineAtAge(fastDur * ratio, fastDur);
+            var sSlow = RainbladeFlowerSystem.EvaluateTimelineAtAge(slowDur * ratio, slowDur);
+            CheckStateEqual(sBase, sFast);
+            CheckStateEqual(sBase, sSlow);
+        }
+    }
+
+    private static void CheckStateEqual(
+        RainbladeFlowerSystem.FlowerState a,
+        RainbladeFlowerSystem.FlowerState b
+    )
+    {
+        if (a.Active != b.Active)
+            throw new InvalidOperationException("Speed scaling changed active state.");
+        CheckNear(a.PetalScale, b.PetalScale);
+        CheckNear(a.PetalAlpha, b.PetalAlpha);
+        CheckNear(a.ErodeFront, b.ErodeFront);
+        CheckNear(a.DiamondScaleX, b.DiamondScaleX);
+        CheckNear(a.DiamondScaleY, b.DiamondScaleY);
+        CheckNear(a.DiamondAlpha, b.DiamondAlpha);
+        CheckNear(a.LightningPhase, b.LightningPhase);
+        CheckNear(a.TendrilPhase, b.TendrilPhase);
     }
 
     private static void CheckCoreReplacementFootprint()
@@ -145,8 +222,9 @@ internal static class RainbladeFlowerTests
         if (
             RainbladeFlowerSystem.ShouldReplaceCore(
                 true,
-                0.5f,
-                0.6f,
+                0.2f,
+                0.267f,
+                2.5f,
                 Vector2.Zero,
                 100f,
                 Vector2.Zero,
@@ -154,8 +232,9 @@ internal static class RainbladeFlowerTests
             )
             || !RainbladeFlowerSystem.ShouldReplaceCore(
                 true,
-                0.7f,
-                0.6f,
+                1.0f,
+                0.267f,
+                2.5f,
                 Vector2.Zero,
                 100f,
                 Vector2.Zero,
@@ -163,8 +242,9 @@ internal static class RainbladeFlowerTests
             )
             || RainbladeFlowerSystem.ShouldReplaceCore(
                 false,
-                0.7f,
-                0.6f,
+                1.0f,
+                0.267f,
+                2.5f,
                 Vector2.Zero,
                 100f,
                 Vector2.Zero,
@@ -172,8 +252,9 @@ internal static class RainbladeFlowerTests
             )
             || RainbladeFlowerSystem.ShouldReplaceCore(
                 true,
-                2f,
-                0.6f,
+                2.3f,
+                0.267f,
+                2.5f,
                 Vector2.Zero,
                 100f,
                 Vector2.Zero,
@@ -217,10 +298,9 @@ internal static class RainbladeFlowerTests
             RainbladeFlowerSystem.AuraProgress(0.6f * RainbladeFlowerTuning.AuraLifeScale, 0.6f),
             1f
         );
-        CheckNear(
-            RainbladeFlowerSystem.AuraProgress(0.3f, 0.3f),
-            RainbladeFlowerSystem.AuraProgress(0.6f, 0.6f)
-        );
+        CheckNear(RainbladeFlowerSystem.LightningProgress(0f, 2.5f), 0f);
+        CheckNear(RainbladeFlowerSystem.LightningProgress(0.5f, 2.5f), 1f);
+        CheckNear(RainbladeFlowerSystem.LightningProgress(0.25f, 1.25f), 1f);
         CheckNear(RainbladeFlowerSystem.TendrilRoot(0f), RainbladeFlowerTuning.TendrilRoot);
         CheckNear(RainbladeFlowerSystem.TendrilRoot(1f), RainbladeFlowerTuning.TendrilDetachedRoot);
         float tendrilRoot = RainbladeFlowerSystem.TendrilRoot(0f);
@@ -238,34 +318,13 @@ internal static class RainbladeFlowerTests
         )
             throw new InvalidOperationException("Aura bolt erosion did not break up and clear.");
         CheckNear(
-            RainbladeFlowerSystem.TendrilProgress(
-                RainbladeFlowerTuning.RevealSeconds,
-                RainbladeFlowerTuning.RevealSeconds,
-                RainbladeFlowerTuning.BreakupSeconds
-            ),
+            RainbladeFlowerSystem.TendrilProgress(RainbladeFlowerTuning.BreakupSeconds, 2.5f),
             0f
         );
-        CheckNear(
-            RainbladeFlowerSystem.TendrilProgress(
-                RainbladeFlowerTuning.RevealSeconds + RainbladeFlowerTuning.TendrilDurationSeconds,
-                RainbladeFlowerTuning.RevealSeconds,
-                RainbladeFlowerTuning.BreakupSeconds
-            ),
-            1f
-        );
-        if (
-            RainbladeFlowerTuning.RevealSeconds + RainbladeFlowerTuning.TendrilDurationSeconds
-                >= RainbladeFlowerTuning.BreakupSeconds
-            || RainbladeFlowerSystem.TendrilProgress(
-                RainbladeFlowerTuning.RevealSeconds + 0.08f,
-                RainbladeFlowerTuning.RevealSeconds,
-                RainbladeFlowerTuning.BreakupSeconds * 0.5f
-            ) < 1f
-            || !float.IsFinite(RainbladeFlowerSystem.TendrilProgress(float.NaN, 0.08f, 0.6f))
-        )
-            throw new InvalidOperationException(
-                "Tendril lightning lingered instead of clearing fast."
-            );
+        CheckNear(RainbladeFlowerSystem.TendrilProgress(2.5f, 2.5f), 1f);
+        CheckNear(RainbladeFlowerSystem.TendrilProgress(1.25f, 1.25f), 1f);
+        if (!float.IsFinite(RainbladeFlowerSystem.TendrilProgress(float.NaN, 2.5f)))
+            throw new InvalidOperationException("TendrilProgress emitted non-finite value.");
         if (
             !RainbladeFlowerSystem.TendrilSegmentVisible(0.3f, 0.1f, 0f)
             || RainbladeFlowerSystem.TendrilSegmentVisible(0.8f, 0.1f, 0f)
@@ -373,9 +432,11 @@ internal static class RainbladeFlowerTests
             throw new InvalidOperationException("Tendril steps are evenly spaced.");
     }
 
-    private static void CheckNear(float actual, float expected)
+    private static void CheckNear(float actual, float expected, float tolerance = 0.01f)
     {
-        if (!float.IsFinite(actual) || MathF.Abs(actual - expected) > 0.01f)
-            throw new InvalidOperationException("Rainblade flower geometry or phase changed.");
+        if (!float.IsFinite(actual) || MathF.Abs(actual - expected) > tolerance)
+            throw new InvalidOperationException(
+                $"Rainblade flower value mismatch: expected {expected}, got {actual}."
+            );
     }
 }

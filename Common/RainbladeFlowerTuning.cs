@@ -7,37 +7,110 @@ internal static class RainbladeFlowerTuning
     internal const float MinDiameter = 48f;
     internal const float MaxDiameter = 160f;
     internal const float TargetDiameterScale = 1.25f;
-    internal const float RevealSeconds = 0.08f;
-    internal const float BreakupSeconds = 0.60f;
-    internal const float PetalTailSeconds = 0.86f;
-    internal const float CoreTailSeconds = 0.344f;
-    internal const float CoreFadeSeconds = 0.20f;
-    internal const float BloomOvershoot = 0.12f;
-    internal const float SettleRadians = 0.122173f;
+
+    // Exact approved v11 2.50s (150t @ 60 tps) choreography baseline.
+    internal const float TicksPerSecond = 60f;
+    internal const float TotalTicks = 150f;
+    internal const float TotalSeconds = TotalTicks / TicksPerSecond;
+    internal const float DiamondPopPeakTick = 6f;
+    internal const float PetalGrowEndTick = 16f;
+    internal const float PetalFadeStartTick = 16f;
+    internal const float PetalHalfGoneTick = 30f;
+    internal const float DiamondPinchStartTick = 86f;
+    internal const float DiamondNeedleAtTick = 126f;
+    internal const float DiamondEndTick = 134f;
+    internal const float PetalAlphaFadeStartTick = 140f;
+    internal const float LightningEndTick = PetalHalfGoneTick;
+
+    // Normalized phase ratios (scale proportionally with TotalDuration / animation speed).
+    internal const float RevealRatio = PetalGrowEndTick / TotalTicks;
+    internal const float BreakupRatio = PetalFadeStartTick / TotalTicks;
+    internal const float LightningEndRatio = LightningEndTick / TotalTicks;
+    internal const float DiamondEndRatio = DiamondEndTick / TotalTicks;
+
+    // Seconds derived from the 1.0x (2.50s) baseline.
+    internal const float RevealSeconds = PetalGrowEndTick / TicksPerSecond;
+    internal const float BreakupSeconds = PetalFadeStartTick / TicksPerSecond;
+    internal const float PetalTailSeconds = (TotalTicks - PetalFadeStartTick) / TicksPerSecond;
+    internal const float CoreTailSeconds = (DiamondEndTick - PetalFadeStartTick) / TicksPerSecond;
+    internal const float CoreFadeSeconds = (DiamondEndTick - DiamondNeedleAtTick) / TicksPerSecond;
+    internal const float LightningEndSeconds = LightningEndTick / TicksPerSecond;
+
+    // Petal scale, erosion & curl keyframes (v11).
+    internal const float PetalStartScale = 0.72f;
+    internal const float PetalDriftScale = 0.07f;
+    internal const float PetalFadeInTicks = 1.5f;
+    internal const float PetalBurnRampTicks = 2.0f;
+    internal const float ErodeIdleFront = -0.10f;
+    internal const float ErodeOpenStart = 0.18f;
+    internal const float ErodeHalfGoneFront = 0.44f;
+    internal const float ErodeEndFront = 1.04f;
+    internal const float PetalCurlEarlyDegrees = 4.0f;
+    internal const float PetalCurlLateDegrees = 6.5f;
+    internal const float PetalBaseTiltDegrees = 18.0f;
+
+    // Diamond pop, recoil, pinch & snap keyframes (v11).
+    internal const float DiamondStartScale = 0.08f;
+    internal const float DiamondPopPeakScale = 2.35f;
+    internal const float DiamondPopGrowPower = 2.1f;
+    internal const float DiamondRecoilPower = 2.2f;
+    internal const float DiamondAlphaFadeInTicks = 0.8f;
+    internal const float DiamondFlashPeakStart = 0.50f;
+    internal const float DiamondFlashPeakDrop = 0.40f;
+    internal const float DiamondFlashRecoilStart = 0.70f;
+    internal const float DiamondFlashRecoilPower = 1.6f;
+    internal const float DiamondPinchSmoothWeight = 0.35f;
+    internal const float DiamondPinchPower = 1.85f;
+    internal const float DiamondPinchMinX = 0.045f;
+    internal const float DiamondPinchStretchY = 0.30f;
+    internal const float DiamondPinchStretchPower = 1.2f;
+    internal const float DiamondSnapMinX = 0.001f;
+    internal const float DiamondSnapMinY = 0.02f;
+    internal const float DiamondSnapShrinkY = 0.80f;
+
+    // Backing void halo (v11).
+    internal const float HaloFadeInTicks = 2.5f;
+    internal const float HaloPeakAlpha = 0.76f;
+    internal const float BackingScale = 1.38f;
+
     internal const float LockStartRadius = 1.25f;
     internal const float LockEndRadius = 0.45f;
     internal const float LockWidth = 1.1f;
     internal const int LockSegments = 48;
-    internal const float ReleaseRadiusFraction = 0.25f;
-    internal const float CoreRadiusScale = 0.075f;
-    internal const float PetalWidthScale = 0.30f;
-    internal const float PetalVariantHeight = 128f;
-    internal const float CoreTextureSize = 128f;
-    internal const float CoreTextureDiameterScale = 4.2f;
-    internal const float PetalTextureLength = 240f;
-    internal const float PetalTextureHalfWidth = 56.5f;
-    internal const float PetalTextureRootX = 8f;
-    internal const float PetalTextureRootY = 64f;
-    internal const float CoreRevealSeconds = 0.025f;
-    internal const float CoreHaloScale = 1.45f;
-    internal const float PlaneCompression = 0.94f;
-    internal const float PetalDepthShade = 0.08f;
-    internal const int BackPetalCount = 2;
-    internal const float BackPetalScale = 0.93f;
-    internal const float BackPetalValue = 0.80f;
-    internal const float BackPetalGlow = 0.72f;
-    internal const float BackingScale = 1.8f;
     internal const float SeamIntensity = 0.4f;
+
+    // Texture metrics matching Tools/generate_rainblade_petal.py output dimensions.
+    internal const float CoreRadiusScale = 0.075f;
+    internal const float CoreHaloScale = 1.45f;
+    internal const float CoreTextureSize = 256f;
+    internal const float CoreDiameterRatio = 0.42f;
+    internal const float CoreFlashDrawThreshold = 0.02f;
+    internal const float CoreFlashAlphaScale = 0.95f;
+    internal const float PetalVariantHeight = 210f;
+    internal const float PetalTextureLength = 233f;
+    internal const float PetalTextureRootX = 13f;
+    internal const float PetalTextureRootY = 105f;
+    internal const float PetalGlowAlpha = 0.88f;
+
+    // All 5 petals draw at equal 1.0x scale on a subtle slash-compressed plane.
+    internal const float PlaneCompression = 0.94f;
+    internal const float PetalDepthShade = 0f;
+    internal const int BackPetalCount = 0;
+    internal const float BackPetalScale = 1f;
+    internal const float BackPetalValue = 1f;
+    internal const float BackPetalGlow = 1f;
+
+    // Per-petal organic dissolve stagger & noise seed offsets (matches render_pacing_preview.py).
+    internal static readonly float[] PetalErodeOffsets =
+    {
+        -0.055f,
+        0.045f,
+        -0.025f,
+        0.060f,
+        -0.040f,
+    };
+    internal static readonly float[] PetalNoiseSeeds = { 0.11f, 0.37f, 0.63f, 0.89f, 1.17f };
+
     internal const int ShredInterval = 3;
     internal const int ShredLifetime = 28;
     internal const float ShredSpeed = 2.5f;
@@ -48,9 +121,6 @@ internal static class RainbladeFlowerTuning
     internal const float ShredWidth = 0.18f;
     internal const float ShredLength = 0.65f;
     internal static readonly Color ShredColor = new(120, 7, 17, 220);
-    internal const float ReleaseCurl = 0.15f;
-    internal const float ReleasePinch = 0.65f;
-    internal const float ReleaseWind = 0.10f;
     internal const float TendrilExitStart = 0.35f;
     internal const float TendrilWhipAngle = 0.18f;
     internal const float TendrilWhipReach = 0.32f;
@@ -86,7 +156,7 @@ internal static class RainbladeFlowerTuning
         TendrilForkMaxSegment = 7,
         BoltSegments = 12;
     internal const int NeedleCount = 8;
-    internal static readonly float FlowerTiltMax = MathHelper.ToRadians(12f);
+    internal static readonly float FlowerTiltMax = MathHelper.ToRadians(8f);
     internal static readonly float BoltJitter = MathHelper.ToRadians(22f);
     internal static readonly float NeedleJitter = MathHelper.ToRadians(14f);
     internal static readonly float SparkJitter = MathHelper.ToRadians(14f);
@@ -104,7 +174,7 @@ internal static class RainbladeFlowerTuning
         ValleyJitter = 12f;
     internal const float TendrilMinReach = 1.55f,
         TendrilMaxReach = 2.40f;
-    internal const float TendrilDurationSeconds = 0.15f,
+    internal const float TendrilDurationSeconds = PetalTailSeconds,
         TendrilMinDurationSeconds = 0.06f,
         TendrilSproutStartScale = 0.65f;
     internal const float TendrilRoot = 0.42f,
@@ -151,6 +221,7 @@ internal static class RainbladeFlowerTuning
         BoltAgeTaper = 0.55f;
     internal const float BoltMinimumWidth = 1.25f,
         BoltGlowWidth = 3.2f;
+    internal const float LightningFadeOutStart = 0.72f;
     internal const float ErosionStart = 0.50f,
         ErosionEnd = 0.86f,
         ErosionPositionBias = 0.25f;

@@ -17,6 +17,7 @@ public sealed partial class RainbladeFlowerSystem
     private static Asset<Texture2D>? petalGlowAsset;
     private static Asset<Texture2D>? coreAsset;
     private static Asset<Texture2D>? coreGlowAsset;
+    private static Asset<Texture2D>? coreFlashAsset;
 
     private static void LoadDrawAssets()
     {
@@ -38,6 +39,9 @@ public sealed partial class RainbladeFlowerSystem
         coreGlowAsset = ModContent.Request<Texture2D>(
             "WeepForTheDeparted/Assets/Textures/RainbladeCoreGlow"
         );
+        coreFlashAsset = ModContent.Request<Texture2D>(
+            "WeepForTheDeparted/Assets/Textures/RainbladeCoreFlash"
+        );
     }
 
     private static void UnloadDrawAssets()
@@ -47,6 +51,7 @@ public sealed partial class RainbladeFlowerSystem
         petalGlowAsset = null;
         coreAsset = null;
         coreGlowAsset = null;
+        coreFlashAsset = null;
     }
 
     internal static bool HasAnyDrawable()
@@ -76,9 +81,17 @@ public sealed partial class RainbladeFlowerSystem
         DrawAuraPass(batch, BlendState.AlphaBlend, AuraPass.Ink);
         DrawPetalPass(batch, device, BlendState.AlphaBlend, false);
         DrawPetalPass(batch, device, BlendState.Additive, true);
-        DrawPass(batch, BlendState.Additive, true, true);
+        DrawCorePass(batch, BlendState.Additive, CoreLayer.Glow);
         DrawAuraPass(batch, BlendState.Additive, AuraPass.FrontGlow);
-        DrawPass(batch, BlendState.AlphaBlend, false, true);
+        DrawCorePass(batch, BlendState.AlphaBlend, CoreLayer.Body);
+        DrawCorePass(batch, BlendState.Additive, CoreLayer.Flash);
+    }
+
+    private enum CoreLayer
+    {
+        Glow,
+        Body,
+        Flash,
     }
 
     private static void DrawPetalPass(
@@ -94,6 +107,9 @@ public sealed partial class RainbladeFlowerSystem
             || effect is not { IsDisposed: false }
         )
             effect = null;
+        var asset = glow ? petalGlowAsset : petalAsset;
+        if (asset is not { IsLoaded: true, Value: { IsDisposed: false } texture })
+            return;
         try
         {
             for (int i = 0; i < Flowers.Count; i++)
@@ -101,49 +117,22 @@ public sealed partial class RainbladeFlowerSystem
                 Flower flower = Flowers[i];
                 if (!CanPresent(flower))
                     continue;
-                Vector2 center = flower.Center - Main.screenPosition;
-                Matrix plane =
-                    Matrix.CreateTranslation(-center.X, -center.Y, 0f)
-                    * Matrix.CreateRotationZ(-flower.SlashAngle)
-                    * Matrix.CreateScale(1f, RainbladeFlowerTuning.PlaneCompression, 1f)
-                    * Matrix.CreateRotationZ(flower.SlashAngle)
-                    * Matrix.CreateTranslation(center.X, center.Y, 0f);
-                batch.Begin(
-                    SpriteSortMode.Immediate,
+                float tick = NormalizedTick(flower.Age, flower.TotalDuration);
+                FlowerState state = EvaluateTimeline(tick);
+                if (!state.Active || state.PetalAlpha <= 0.01f)
+                    continue;
+                DrawSingleFlowerPetals(
+                    batch,
+                    device,
                     blend,
-                    Main.DefaultSamplerState,
-                    DepthStencilState.None,
-                    Main.Rasterizer,
                     effect,
-                    plane * Main.GameViewMatrix.TransformationMatrix
+                    noise,
+                    texture,
+                    flower,
+                    state,
+                    tick,
+                    glow
                 );
-                try
-                {
-                    float revealAt = MathF.Max(1e-3f, flower.RevealAt);
-                    float reveal = MathHelper.Clamp(flower.Age / revealAt, 0f, 1f);
-                    float release = MathHelper.Clamp(
-                        (flower.Age - flower.BreakupAt) / RainbladeFlowerTuning.PetalTailSeconds,
-                        0f,
-                        1f
-                    );
-                    if (effect != null && noise != null)
-                    {
-                        ShaderLoader.ConfigureRainbladePetal(
-                            effect,
-                            1f - reveal,
-                            release,
-                            Main.GlobalTimeWrappedHourly,
-                            glow
-                        );
-                        device.Textures[1] = noise;
-                        device.SamplerStates[1] = SamplerState.LinearWrap;
-                    }
-                    DrawFlower(batch, flower, glow, false);
-                }
-                finally
-                {
-                    batch.End();
-                }
             }
         }
         finally
@@ -153,6 +142,76 @@ public sealed partial class RainbladeFlowerSystem
                 device.Textures[1] = null;
                 device.SamplerStates[1] = SamplerState.LinearClamp;
             }
+        }
+    }
+
+    private static void DrawSingleFlowerPetals(
+        SpriteBatch batch,
+        GraphicsDevice device,
+        BlendState blend,
+        Effect? effect,
+        Texture2D? noise,
+        Texture2D texture,
+        Flower flower,
+        in FlowerState state,
+        float tick,
+        bool glow
+    )
+    {
+        Vector2 center = flower.Center - Main.screenPosition;
+        Matrix plane =
+            Matrix.CreateTranslation(-center.X, -center.Y, 0f)
+            * Matrix.CreateRotationZ(-flower.SlashAngle)
+            * Matrix.CreateScale(1f, RainbladeFlowerTuning.PlaneCompression, 1f)
+            * Matrix.CreateRotationZ(flower.SlashAngle)
+            * Matrix.CreateTranslation(center.X, center.Y, 0f);
+        float radius = PetalRadius(flower.Diameter) * state.PetalScale;
+        float baseTilt =
+            MathHelper.ToRadians(RainbladeFlowerTuning.PetalBaseTiltDegrees)
+            + flower.Aura.FlowerTilt
+            + state.CurlRadians;
+        float alpha = state.PetalAlpha * (glow ? RainbladeFlowerTuning.PetalGlowAlpha : 1f);
+        float plasma =
+            1f - MathHelper.Clamp(tick / RainbladeFlowerTuning.DiamondPopPeakTick, 0f, 1f);
+        float scrollTime = tick / RainbladeFlowerTuning.TicksPerSecond;
+
+        batch.Begin(
+            SpriteSortMode.Immediate,
+            blend,
+            Main.DefaultSamplerState,
+            DepthStencilState.None,
+            Main.Rasterizer,
+            effect,
+            plane * Main.GameViewMatrix.TransformationMatrix
+        );
+        try
+        {
+            for (int order = 0; order < RainbladeFlowerTuning.PetalOrder.Length; order++)
+            {
+                int i = RainbladeFlowerTuning.PetalOrder[order];
+                if (effect != null && noise != null)
+                {
+                    ShaderLoader.ConfigureRainbladePetal(
+                        effect,
+                        plasma,
+                        state.ErodeFront,
+                        state.BurnFade,
+                        scrollTime,
+                        glow,
+                        RainbladeFlowerTuning.PetalErodeOffsets[i],
+                        RainbladeFlowerTuning.PetalNoiseSeeds[i]
+                    );
+                    effect.CurrentTechnique.Passes[0].Apply();
+                    device.Textures[1] = noise;
+                    device.SamplerStates[1] = SamplerState.LinearWrap;
+                }
+                float rotation = RainbladeFlowerTuning.PetalAngles[i] + baseTilt;
+                DrawPetal(batch, texture, center, rotation, radius, alpha, i);
+            }
+        }
+        finally
+        {
+            batch.End();
         }
     }
 
@@ -179,19 +238,16 @@ public sealed partial class RainbladeFlowerSystem
                 Flower flower = Flowers[i];
                 if (!CanPresent(flower))
                     continue;
-                float revealAt = MathF.Max(1e-3f, flower.RevealAt);
-                float reveal = MathHelper.Clamp(flower.Age / revealAt, 0f, 1f);
-                float release = MathHelper.Clamp(
-                    (flower.Age - flower.BreakupAt) / RainbladeFlowerTuning.PetalTailSeconds,
-                    0f,
-                    1f
-                );
-                float scale = flower.Diameter * RainbladeFlowerTuning.BackingScale / texture.Width;
+                FlowerState state = EvaluateTimelineAtAge(flower.Age, flower.TotalDuration);
+                if (!state.Active || state.HaloAlpha <= 0.01f)
+                    continue;
+                float span = PetalRadius(flower.Diameter) * 2f;
+                float scale = span * RainbladeFlowerTuning.BackingScale / texture.Width;
                 batch.Draw(
                     texture,
                     flower.Center - Main.screenPosition,
                     null,
-                    Color.White * (reveal * (1f - release)),
+                    Color.White * state.HaloAlpha,
                     0f,
                     texture.Size() * 0.5f,
                     scale,
@@ -206,8 +262,17 @@ public sealed partial class RainbladeFlowerSystem
         }
     }
 
-    private static void DrawPass(SpriteBatch batch, BlendState blend, bool glow, bool coreOnly)
+    private static void DrawCorePass(SpriteBatch batch, BlendState blend, CoreLayer layer)
     {
+        Asset<Texture2D>? asset = layer switch
+        {
+            CoreLayer.Glow => coreGlowAsset,
+            CoreLayer.Flash => coreFlashAsset,
+            _ => coreAsset,
+        };
+        if (asset is not { IsLoaded: true, Value: { IsDisposed: false } texture })
+            return;
+
         batch.Begin(
             SpriteSortMode.Deferred,
             blend,
@@ -222,8 +287,8 @@ public sealed partial class RainbladeFlowerSystem
             for (int i = 0; i < Flowers.Count; i++)
             {
                 Flower flower = Flowers[i];
-                if (CanPresent(flower))
-                    DrawFlower(batch, flower, glow, coreOnly);
+                if (CanPresent(flower) && flower.CoreActive)
+                    DrawCore(batch, texture, flower, layer);
             }
         }
         finally
@@ -234,104 +299,12 @@ public sealed partial class RainbladeFlowerSystem
 
     private static bool CanPresent(Flower flower) => CanPresentOwner(flower.Owner);
 
-    private static void DrawFlower(SpriteBatch batch, Flower flower, bool glow, bool coreOnly)
-    {
-        float revealAt = MathF.Max(1e-3f, flower.RevealAt);
-        float breakupAt = MathF.Max(1e-3f, flower.BreakupAt);
-        float reveal = MathHelper.Clamp(flower.Age / revealAt, 0f, 1f);
-        float hold = MathHelper.Clamp(flower.Age / breakupAt, 0f, 1f);
-        float release = MathHelper.Clamp(
-            (flower.Age - flower.BreakupAt) / RainbladeFlowerTuning.PetalTailSeconds,
-            0f,
-            1f
-        );
-        Vector2 center = flower.Center - Main.screenPosition;
-        if (!coreOnly)
-            DrawPetals(
-                batch,
-                center,
-                PetalRadius(flower.Diameter),
-                reveal,
-                hold,
-                release,
-                glow,
-                flower.Aura.FlowerTilt,
-                flower.SlashAngle
-            );
-        if (coreOnly)
-            DrawCore(batch, center, flower, glow);
-    }
-
-    private static void DrawPetals(
-        SpriteBatch batch,
-        Vector2 center,
-        float radius,
-        float reveal,
-        float hold,
-        float release,
-        bool glow,
-        float tilt,
-        float slashAngle
-    )
-    {
-        var asset = glow ? petalGlowAsset : petalAsset;
-        if (asset is not { IsLoaded: true, Value: { IsDisposed: false } texture })
-            return;
-        for (int order = 0; order < RainbladeFlowerTuning.PetalOrder.Length; order++)
-        {
-            int i = RainbladeFlowerTuning.PetalOrder[order];
-            bool back = order < RainbladeFlowerTuning.BackPetalCount;
-            float depthScale = back ? RainbladeFlowerTuning.BackPetalScale : 1f;
-            float backValue = glow
-                ? RainbladeFlowerTuning.BackPetalGlow
-                : RainbladeFlowerTuning.BackPetalValue;
-            Vector2 axis = (RainbladeFlowerTuning.PetalAngles[i] + tilt).ToRotationVector2();
-            Vector2 tangent = new(-axis.Y, axis.X);
-            Vector2 origin =
-                center
-                + radius
-                    * (
-                        axis * ReleaseDistance(release)
-                        + tangent * RainbladeFlowerTuning.ReleaseWind * release
-                    );
-            float length =
-                radius
-                * BloomScale(reveal, hold)
-                * RainbladeFlowerTuning.PetalLengths[i]
-                * depthScale;
-            float width =
-                radius
-                * RainbladeFlowerTuning.PetalWidthScale
-                * RainbladeFlowerTuning.PetalWidths[i]
-                * depthScale
-                * BloomScale(reveal, hold)
-                * (1f - RainbladeFlowerTuning.ReleasePinch * release);
-            DrawPetal(
-                batch,
-                texture,
-                origin,
-                axis.ToRotation()
-                    - RainbladeFlowerTuning.SettleRadians * hold
-                    + RainbladeFlowerTuning.ReleaseCurl * release,
-                length,
-                width,
-                (
-                    1f
-                    - RainbladeFlowerTuning.PetalDepthShade
-                        * (1f - MathF.Sin(axis.ToRotation() - slashAngle))
-                ) * (back ? backValue : 1f),
-                i
-            );
-        }
-    }
-
     private static void DrawPetal(
         SpriteBatch batch,
         Texture2D texture,
         Vector2 origin,
         float rotation,
-        float length,
-        float halfWidth,
+        float radius,
         float alpha,
         int index
     )
@@ -343,10 +316,8 @@ public sealed partial class RainbladeFlowerSystem
             texture.Width,
             (int)RainbladeFlowerTuning.PetalVariantHeight
         );
-        Vector2 scale = new(
-            length / RainbladeFlowerTuning.PetalTextureLength,
-            halfWidth / RainbladeFlowerTuning.PetalTextureHalfWidth
-        );
+        // Uniform X/Y scale preserves exact Crimson Knot petal aspect ratio.
+        float uniformScale = radius / RainbladeFlowerTuning.PetalTextureLength;
         batch.Draw(
             texture,
             origin,
@@ -357,7 +328,7 @@ public sealed partial class RainbladeFlowerSystem
                 RainbladeFlowerTuning.PetalTextureRootX,
                 RainbladeFlowerTuning.PetalTextureRootY
             ),
-            scale,
+            new Vector2(uniformScale, uniformScale),
             RainbladeFlowerTuning.PetalFlip[index]
                 ? SpriteEffects.FlipVertically
                 : SpriteEffects.None,
@@ -365,42 +336,40 @@ public sealed partial class RainbladeFlowerSystem
         );
     }
 
-    private static void DrawCore(SpriteBatch batch, Vector2 center, Flower flower, bool glow)
+    private static void DrawCore(
+        SpriteBatch batch,
+        Texture2D texture,
+        Flower flower,
+        CoreLayer layer
+    )
     {
+        FlowerState state = EvaluateTimelineAtAge(flower.Age, flower.TotalDuration);
+        if (!state.Active || state.DiamondAlpha <= 0.01f)
+            return;
+        float alpha =
+            layer == CoreLayer.Flash
+                ? state.PopFlash * RainbladeFlowerTuning.CoreFlashAlphaScale
+                : state.DiamondAlpha;
         if (
-            !flower.CoreActive
-            || flower.Age >= flower.BreakupAt + RainbladeFlowerTuning.CoreTailSeconds
+            layer == CoreLayer.Flash
+            && state.PopFlash <= RainbladeFlowerTuning.CoreFlashDrawThreshold
         )
             return;
-        float release = MathHelper.Clamp(
-            (flower.Age - flower.BreakupAt) / RainbladeFlowerTuning.CoreTailSeconds,
-            0f,
-            1f
+        float baseSize =
+            PetalRadius(flower.Diameter) * 2f * RainbladeFlowerTuning.CoreDiameterRatio;
+        Vector2 scale = new(
+            baseSize * state.DiamondScaleX / RainbladeFlowerTuning.CoreTextureSize,
+            baseSize * state.DiamondScaleY / RainbladeFlowerTuning.CoreTextureSize
         );
-        float reveal = MathHelper.Clamp(
-            flower.Age / RainbladeFlowerTuning.CoreRevealSeconds,
-            0f,
-            1f
-        );
-        float factor = CoreDiamondFactor(release);
-        float opacity = glow ? CoreFadeFactor(release) : factor;
-        float sizeFactor = factor;
-        var asset = glow ? coreGlowAsset : coreAsset;
-        if (asset is not { IsLoaded: true, Value: { IsDisposed: false } texture })
-            return;
-        float size =
-            flower.Diameter
-            * RainbladeFlowerTuning.CoreRadiusScale
-            * RainbladeFlowerTuning.CoreTextureDiameterScale
-            * sizeFactor;
+        // Diamond & vertical needle always stay screen-vertical (rotation = 0f).
         batch.Draw(
             texture,
-            center,
+            flower.Center - Main.screenPosition,
             null,
-            Color.White * (reveal * opacity),
+            Color.White * alpha,
             0f,
-            new Vector2(RainbladeFlowerTuning.CoreTextureSize / 2f),
-            size / RainbladeFlowerTuning.CoreTextureSize,
+            new Vector2(RainbladeFlowerTuning.CoreTextureSize * 0.5f),
+            scale,
             SpriteEffects.None,
             0f
         );
