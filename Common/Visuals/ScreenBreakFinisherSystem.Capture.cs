@@ -213,7 +213,7 @@ public sealed partial class ScreenBreakFinisherSystem
         else
             DrawDirectShardFallback(device);
         if (
-            !RunCracksAndCollapsePass(effect, device, workRt!)
+            !RunCracksAndCollapsePass(effect, device, workRt!, cavity)
             || !RunHdrBloomPasses(effect, device, grabRt!)
             || !RunFilmicPass(effect, device, grabRt!, finalTexture)
         )
@@ -277,7 +277,8 @@ public sealed partial class ScreenBreakFinisherSystem
     private static bool RunCracksAndCollapsePass(
         Effect effect,
         GraphicsDevice device,
-        RenderTarget2D current
+        RenderTarget2D current,
+        Texture2D cavity
     ) =>
         RunPass(
             device,
@@ -287,7 +288,7 @@ public sealed partial class ScreenBreakFinisherSystem
             "CracksAndCollapse",
             LoadPackedTexture("ScreenBreakCracks"),
             LoadPackedTexture("ScreenBreakSnap1Emit"),
-            null
+            cavity
         );
 
     private static bool RunHdrBloomPasses(

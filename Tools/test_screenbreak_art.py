@@ -98,14 +98,18 @@ class ScreenBreakArtTests(unittest.TestCase):
     def test_binary_schema_and_face_classes(self):
         payload = (self.generated.parent / 'Data' / 'ScreenBreakShards.bin').read_bytes()
         magic, version, count, focal = struct.unpack_from('<4sIIf', payload)
-        self.assertEqual((magic, version, count, focal), (b'CS3D', 2, 60, 820.0))
+        self.assertEqual((magic, version, count, focal), (b'CS3D', 2, 33, 820.0))
         offset = 16
         faces = set()
-        hero_world_vertices = 0
         for shard_id in range(count):
             record = struct.unpack_from('<i3f3f16fHH', payload, offset)
             offset += struct.calcsize('<i3f3f16fHH')
             self.assertEqual(record[0], shard_id)
+            pull_snap, pull_suck, z_snap, z_suck = record[12:16]
+            self.assertGreater(pull_snap, 0.0)
+            self.assertGreater(pull_suck, 0.0)
+            self.assertGreater(z_snap, 0.0)
+            self.assertGreater(z_suck, 0.0)
             vertex_count, triangle_count = record[-2:]
             self.assertGreaterEqual(vertex_count, 10)
             self.assertGreaterEqual(triangle_count, 15)
@@ -116,8 +120,7 @@ class ScreenBreakArtTests(unittest.TestCase):
                 self.assertLessEqual(u, 1.0)
                 self.assertGreaterEqual(v, 0.0)
                 self.assertLessEqual(v, 1.0)
-                if world_mask > 0.5:
-                    hero_world_vertices += 1
+                self.assertEqual(world_mask, 0.0)
             for _ in range(triangle_count):
                 i0, i1, i2, face = struct.unpack_from('<3HB', payload, offset)
                 offset += struct.calcsize('<3HB')
@@ -125,7 +128,6 @@ class ScreenBreakArtTests(unittest.TestCase):
                 faces.add(face)
         self.assertEqual(offset, len(payload))
         self.assertEqual(faces, {0, 1, 2})
-        self.assertGreater(hero_world_vertices, 10)
 
     def test_deterministic_regeneration(self):
         second = Path(self.temp.name) / 'Second'

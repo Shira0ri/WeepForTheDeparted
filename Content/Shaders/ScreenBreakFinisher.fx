@@ -86,7 +86,7 @@ float3 HotCrimsonRamp(float energy)
 float3 EvalDynRimSpec(float hot)
 {
     float h = pow(max(hot, 1e-5), 1.35);
-    return float3(1.60 + 2.80 * hot, 0.055 + 3.25 * h, 0.075 + 3.55 * h);
+    return float3(1.45 + 3.05 * hot, 0.045 + 3.35 * h, 0.065 + 3.60 * h);
 }
 
 // Edge-localized RGB chromatic aberration tightly along fracture masks and seams.
@@ -268,7 +268,7 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
     return float4(max(sceneRgb, 0.0), 1.0);
 }
 
-// Phase 2 Pass 2: Discontinuous rift rim (BEFORE foreground shards!),
+// Phase 2 Pass 2: Restored v70 obsidian cavity + cohesive arterial ruby underglow (before 3D shards),
 // and crisp dark hairline outer seams with single-sided grazing glass highlights.
 float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
 {
@@ -279,21 +279,16 @@ float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
     float4 emit = tex2D(uMask, saturate(art)) * inside;
     float4 trench = tex2D(uFourth, saturate(art)) * inside;
 
-    float holdDecay = 1.0 - 0.22 * smoothstep(12.729, 13.520, uTime);
-    float afterglow = smoothstep(12.650, 12.850, uTime) * (1.0 - smoothstep(13.44, 13.615, uTime));
-    float ridgeSurge = 1.0 + 0.38 * smoothstep(13.575, 13.697, uTime);
+    float surgeRamp = smoothstep(12.562, 12.729, uTime);
+    float holdDecay = 1.0 - 0.24 * smoothstep(12.729, 13.520, uTime);
 
-    // Restore abyssal cavity and the fracture bridge before rendering the rim.
-    float cavOcc = saturate(cavity.r * (1.0 - 0.72 * uMelt));
-    float faultOcc = saturate(emit.a * 0.70 * (1.0 - 0.55 * uMelt));
-    scene.rgb = lerp(scene.rgb, float3(0.006, 0.001, 0.002), max(cavOcc, faultOcc));
+    // Restored v70 obsidian cavity + fault bridge + arterial ruby underglow
+    float cavOcc = saturate(cavity.r * (1.0 - 0.80 * uMelt));
+    float faultOcc = saturate(emit.a * 0.65 * (1.0 - 0.55 * uMelt));
+    scene.rgb = lerp(scene.rgb, float3(0.020, 0.002, 0.004), max(cavOcc, faultOcc));
 
-    // Discontinuous, noise-modulated, variable-width rift rim drawn BEFORE 3D shards so foreground shards occlude it!
-    float hot = saturate(uHotMix);
-    float3 dynRimSpec = EvalDynRimSpec(hot);
-    float rimGain = (0.72 + 0.36 * hot + 0.18 * uPulse + 0.08 * afterglow) * holdDecay * (1.0 - 0.45 * uMelt);
-    float rimSpecGain = (0.58 + 0.72 * hot + 0.18 * uPulse) * ridgeSurge * holdDecay * (1.0 - 0.55 * uMelt);
-    scene.rgb += HotCrimsonRamp(cavity.b * 1.85 * rimGain) + dynRimSpec * (cavity.a * rimSpecGain);
+    float rubyFloor = cavity.g * 2.0 * (0.42 + 0.22 * surgeRamp + 0.10 * uPulse) * holdDecay * (1.0 - 0.35 * uMelt);
+    scene.rgb += float3(1.35, 0.042, 0.060) * rubyFloor;
 
     // Crisp hairline outer glass seams + radial propagation + tight single-sided crimson/silver highlights
     float rFront = trench.a * 3.2;
@@ -312,7 +307,7 @@ float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
     return float4(max(scene.rgb, 0.0), 1.0);
 }
 
-// Phase 2 Pass 3: Composite 60 wafer-thin CS3D v2 razor shards OVER the discontinuous rift rim + tight outside-only crimson halo.
+// Phase 2 Pass 3: Composite 33 v70 beveled obsidian shards + tight outside-only arterial crimson halo.
 float4 PS_CompositeShards(float2 uv : TEXCOORD0) : COLOR0
 {
     float2 art = ScreenUV(uv);
@@ -323,35 +318,35 @@ float4 PS_CompositeShards(float2 uv : TEXCOORD0) : COLOR0
 
     float3 shard = encoded.rgb * uHdrEncodeScale;
     float shardAlpha = saturate(encoded.a);
-    float holdDecay = 1.0 - 0.22 * smoothstep(12.729, 13.520, uTime);
+    float holdDecay = 1.0 - 0.24 * smoothstep(12.729, 13.520, uTime);
     float surgeRamp = smoothstep(12.562, 12.729, uTime);
     float afterglow = smoothstep(12.650, 12.850, uTime) * (1.0 - smoothstep(13.44, 13.615, uTime));
 
-    // Strictly protect dark obsidian faces from bloom fog; emit crisp crimson halo strictly outside shard silhouettes.
-    float obsidianProtect = 1.0 - 0.96 * shardAlpha * (1.0 - smoothstep(0.08, 0.55, shard.r));
-    float shardHalo = max(0.0, bloom.g - shardAlpha) * 0.42;
-    float shimmer = 1.0 + 0.04 * sin(uTime * 38.0) * (0.35 + 0.65 * afterglow);
-    float bloomScalar = (0.24 * bloom.r * uHdrEncodeScale * obsidianProtect
-                       + shardHalo * (0.58 + 0.22 * surgeRamp) * holdDecay)
+    // Strictly protect dark obsidian faces from bloom fog; emit arterial crimson halo outside shard edges.
+    float obsidianProtect = 1.0 - 0.94 * shardAlpha * (1.0 - smoothstep(0.08, 0.45, shard.r));
+    float shardHalo = max(0.0, bloom.g - shardAlpha) * 0.55;
+    float shimmer = 1.0 + 0.05 * sin(uTime * 38.0) * (0.35 + 0.65 * afterglow);
+    float bloomScalar = (0.29 * bloom.r * uHdrEncodeScale * obsidianProtect
+                       + shardHalo * (0.65 + 0.25 * surgeRamp) * holdDecay)
                       * shimmer * (1.0 - 0.45 * uMelt);
 
-    // Preserve crisp dark obsidian + world-mapped hero slabs (only melt crimson at the very end into ImpactAtlas).
-    float endMelt = smoothstep(0.55, 1.0, uMelt);
-    float3 shardFinal = lerp(shard, float3(1.65, 0.08, 0.12) * shardAlpha, endMelt * 0.72);
-    scene.rgb = scene.rgb * (1.0 - shardAlpha) + shardFinal + float3(1.10, 0.032, 0.048) * bloomScalar;
+    float3 shardFinal = lerp(shard, float3(1.55, 0.28, 0.31) * shardAlpha, saturate(uMelt));
+    scene.rgb = scene.rgb * (1.0 - shardAlpha) + shardFinal + float3(1.0, 0.036, 0.054) * bloomScalar;
     return float4(max(scene.rgb, 0.0), 1.0);
 }
 
-// Phase 2 Pass 4: Crisp hairline tempered-glass cracks and red-channel shoulder.
+// Phase 2 Pass 4: Restored v70 Layer 4 — unified silhouette rim (AFTER 3D shards), bold hole-rooted glass cracks, and red-channel crater shoulder.
+// Bindings: s0 = current scene, s1 = ScreenBreakCracks, s2 = ScreenBreakSnap1Emit, s3 = ScreenBreakCavity.
 float4 PS_CracksAndCollapse(float2 uv : TEXCOORD0) : COLOR0
 {
     float2 art = ScreenUV(uv);
     float inside = InBounds(art);
     float4 scene = tex2D(uPrimary, uv);
+    float4 crack = tex2D(uSecondary, saturate(art)) * inside;
+    float4 cavity = tex2D(uFourth, saturate(art)) * inside;
 
     if (uProgress >= uCraterStart)
     {
-        float4 crack = tex2D(uSecondary, saturate(art)) * inside;
         float2 dH = (art - 0.5) * float2(16.0 / 9.0, 1.0);
         float rH = length(dH);
         float rNorm = rH / 0.510;
@@ -361,24 +356,39 @@ float4 PS_CracksAndCollapse(float2 uv : TEXCOORD0) : COLOR0
         float tearReach = 0.55 + 1.45 * uExp;
         float tearMask = 1.0 - smoothstep(tearReach - 0.14, tearReach + 0.22, rNorm);
 
-        float holdDecay = 1.0 - 0.22 * smoothstep(12.729, 13.520, uTime);
+        float holdDecay = 1.0 - 0.24 * smoothstep(12.729, 13.520, uTime);
         float surgeRamp = smoothstep(12.562, 12.729, uTime);
         float afterglow = smoothstep(12.650, 12.850, uTime) * (1.0 - smoothstep(13.44, 13.615, uTime));
         float ridgeSurge = 1.0 + 0.40 * smoothstep(13.575, 13.697, uTime);
 
-        // Darken hairline crack trenches FIRST, then add radially attenuated crimson & silver grazing highlights.
+        // Darken bold v70 glass crack trenches FIRST (already clipped outside cavity silhouette).
         float occ = saturate(crack.r * tearMask * (1.0 - 0.55 * uMelt));
-        scene.rgb = lerp(scene.rgb, float3(0.010, 0.002, 0.004), occ);
+        scene.rgb = lerp(scene.rgb, float3(0.020, 0.002, 0.004), occ);
 
+        // Restored v70 strictly crimson rim core + Sobel-lit white specular bevel + hole-rooted cracks.
         float hot = saturate(uHotMix);
+        float hotWall = pow(max(hot, 1e-5), 1.4);
+        float3 dynRimCore = float3(1.10 + 0.55 * hot, 0.032 + 0.095 * hotWall, 0.048 + 0.125 * hotWall);
         float3 dynRimSpec = EvalDynRimSpec(hot);
-        float tearGain = (0.85 + 0.26 * surgeRamp + 0.16 * uPulse + 0.08 * afterglow) * holdDecay * (1.0 - 0.45 * uMelt);
-        float tearCrestGain = (0.48 + 0.62 * hot + 0.14 * uPulse) * ridgeSurge * holdDecay * (1.0 - 0.65 * uMelt);
-        float glintGain = (0.85 + 0.28 * surgeRamp) * holdDecay * (1.0 - 0.65 * uMelt);
 
-        scene.rgb += float3(1.08, 0.032, 0.048) * (crack.g * 2.15 * tearMask * tearGain);
+        float rimFgGain = (0.76 + 0.34 * hot + 0.16 * uPulse + 0.08 * afterglow) * holdDecay * (1.0 - 0.45 * uMelt);
+        float rimSpecGain = (0.45 + 0.65 * hot + 0.14 * uPulse) * ridgeSurge * holdDecay * (1.0 - 0.60 * uMelt);
+        float tearGain = (0.92 + 0.28 * surgeRamp + 0.18 * uPulse + 0.10 * afterglow) * holdDecay * (1.0 - 0.45 * uMelt);
+        float tearCrestGain = (0.48 + 0.62 * hot + 0.14 * uPulse) * ridgeSurge * holdDecay * (1.0 - 0.65 * uMelt);
+        float glintGain = (0.78 + 0.28 * surgeRamp) * holdDecay * (1.0 - 0.70 * uMelt);
+
+        scene.rgb += dynRimCore * (cavity.b * 2.0 * rimFgGain);
+        scene.rgb += dynRimSpec * (cavity.a * rimSpecGain);
+        scene.rgb += float3(1.0, 0.036, 0.054) * (crack.g * 2.5 * tearMask * tearGain);
         scene.rgb += dynRimSpec * (crack.b * tearMask * tearCrestGain);
-        scene.rgb += float3(0.94, 0.96, 1.00) * (crack.a * tearMask * glintGain);
+        scene.rgb += float3(0.92, 0.94, 0.98) * (crack.a * tearMask * glintGain);
+
+        // Restored v70 red-channel crater shoulder so hot crimson stays saturated around the burst.
+        float red = scene.r;
+        float shoulder = 2.35 + 0.28 * uPulse + 0.85 * smoothstep(2.70, 4.2, red) + 1.40 * uMelt;
+        float limit = min(1.0, shoulder / max(red, 1e-5));
+        float craterZone = (1.0 - smoothstep(0.72, 1.15, rNorm)) * (1.0 - 0.85 * uMelt);
+        scene.rgb *= 1.0 + (limit - 1.0) * craterZone;
     }
     return float4(max(scene.rgb, 0.0), 1.0);
 }
