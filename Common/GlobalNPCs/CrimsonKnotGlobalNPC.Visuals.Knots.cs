@@ -52,12 +52,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
         try
         {
-            var screenRect = new Rectangle(
-                (int)screenPos.X - 100,
-                (int)screenPos.Y - 100,
-                Main.screenWidth + 200,
-                Main.screenHeight + 200
-            );
+            var screenRect = BuildKnotScreenRect(screenPos);
             int crucibleDebuffType = ModContent.BuffType<ShadowCrucibleDebuff>();
             NPC? primaryAnchor = ResolvePresentedPrimaryAnchor(out bool presentedUltimate);
             for (int i = 0; i < Main.maxNPCs; i++)
@@ -124,10 +119,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             return;
 
         NPC drawTarget = ResolveIndicatorDrawTarget(anchor, screenPos, screenRect);
-        bool isBoss =
-            drawTarget.boss
-            || NPCID.Sets.ShouldBeCountedAsBoss[drawTarget.type]
-            || drawTarget.realLife >= 0;
+        bool isBoss = IsKnotBoss(drawTarget);
         if (!isBoss && !drawTarget.Hitbox.Intersects(screenRect))
             return;
 
@@ -310,16 +302,45 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         knotData.KnotVisualStacks = stacks;
     }
 
+    internal static Rectangle BuildKnotScreenRect(Vector2 screenPos) =>
+        new(
+            (int)screenPos.X - CrimsonKnotVisualTuning.ScreenRectPadding,
+            (int)screenPos.Y - CrimsonKnotVisualTuning.ScreenRectPadding,
+            Main.screenWidth + CrimsonKnotVisualTuning.ScreenRectPadding * 2,
+            Main.screenHeight + CrimsonKnotVisualTuning.ScreenRectPadding * 2
+        );
+
+    internal static bool IsKnotBoss(NPC npc) =>
+        npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || npc.realLife >= 0;
+
+    internal static Vector2 ComputeKnotWorldPosition(NPC npc, out bool isBoss)
+    {
+        ArgumentNullException.ThrowIfNull(npc);
+        NPC anchor = ResolveKnotAnchor(npc) ?? npc;
+        isBoss = IsKnotBoss(anchor);
+        if (Main.dedServ || Main.screenWidth <= 0 || Main.screenHeight <= 0)
+            return KnotVisualPolicy.ComputeUnclampedWorldPosition(anchor.Center, anchor.height);
+
+        Vector2 screenPos = Main.screenPosition;
+        NPC drawTarget = ResolveIndicatorDrawTarget(
+            anchor,
+            screenPos,
+            BuildKnotScreenRect(screenPos)
+        );
+        return ComputeKnotDrawPosition(drawTarget, screenPos, out isBoss) + screenPos;
+    }
+
     internal static Vector2 ComputeKnotDrawPosition(NPC npc, Vector2 screenPos, out bool isBoss)
     {
-        float halfHeight = Math.Min(npc.height * 0.5f, 90f);
-        Vector2 drawPos = npc.Center - new Vector2(0f, halfHeight + 36f) - screenPos;
-        isBoss = npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || npc.realLife >= 0;
+        Vector2 drawPos =
+            KnotVisualPolicy.ComputeUnclampedWorldPosition(npc.Center, npc.height) - screenPos;
+        isBoss = IsKnotBoss(npc);
         if (isBoss)
-        {
-            drawPos.X = MathHelper.Clamp(drawPos.X, 40f, Main.screenWidth - 40f);
-            drawPos.Y = MathHelper.Clamp(drawPos.Y, 48f, Main.screenHeight - 48f);
-        }
+            drawPos = KnotVisualPolicy.ClampBossDrawPosition(
+                drawPos,
+                Main.screenWidth,
+                Main.screenHeight
+            );
         return drawPos;
     }
 

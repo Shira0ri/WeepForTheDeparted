@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using WeepForTheDeparted.Common;
 
@@ -39,6 +40,48 @@ internal static class KnotVisualPolicy
 
     internal static float Pulse(int timer, int duration) =>
         MathHelper.Clamp(timer / (float)duration, 0f, 1f);
+
+    internal static Vector2 ComputeUnclampedWorldPosition(Vector2 npcCenter, int npcHeight)
+    {
+        float halfHeight = Math.Min(npcHeight * 0.5f, CrimsonKnotVisualTuning.MaxHalfHeightOffset);
+        return npcCenter - new Vector2(0f, halfHeight + CrimsonKnotVisualTuning.VerticalClearance);
+    }
+
+    internal static Vector2 ClampBossDrawPosition(
+        Vector2 drawPos,
+        int screenWidth,
+        int screenHeight
+    ) =>
+        new(
+            MathHelper.Clamp(
+                drawPos.X,
+                CrimsonKnotVisualTuning.BossScreenMarginX,
+                screenWidth - CrimsonKnotVisualTuning.BossScreenMarginX
+            ),
+            MathHelper.Clamp(
+                drawPos.Y,
+                CrimsonKnotVisualTuning.BossScreenMarginY,
+                screenHeight - CrimsonKnotVisualTuning.BossScreenMarginY
+            )
+        );
+
+    internal static float ComputeVisualRadius(bool isBoss) =>
+        CrimsonKnotVisualTuning.DisplaySize
+        * 0.5f
+        * (isBoss ? CrimsonKnotVisualTuning.BossScale : 1f);
+
+    internal static Vector2 ComputeHaloOffset(
+        float angleRadians,
+        float visualRadius,
+        float minScale,
+        float maxScale,
+        float sample01
+    )
+    {
+        float radius =
+            visualRadius * MathHelper.Lerp(minScale, maxScale, MathHelper.Clamp(sample01, 0f, 1f));
+        return new Vector2(MathF.Cos(angleRadians), MathF.Sin(angleRadians)) * radius;
+    }
 
     internal static Color GlowColor(KnotVisualMode mode) =>
         mode switch

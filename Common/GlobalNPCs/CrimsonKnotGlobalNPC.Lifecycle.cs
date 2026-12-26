@@ -47,18 +47,41 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     private void SpawnAmbientDebuffDust(NPC npc, bool hasWitheredRiver)
     {
-        if (CrimsonKnotStacks > 0 && Main.rand.NextBool(6))
+        if (
+            CrimsonKnotStacks > 0
+            && ResolveKnotAnchor(npc)?.whoAmI == npc.whoAmI
+            && Main.rand.NextBool(CrimsonKnotVisualTuning.AmbientDustChanceDenominator)
+        )
         {
-            Vector2 dustPos =
-                npc.position
-                + new Vector2(Main.rand.NextFloat(npc.width), Main.rand.NextFloat(npc.height));
+            Vector2 flowerCenter = ComputeKnotWorldPosition(npc, out bool isBoss);
+            float flowerRadius = KnotVisualPolicy.ComputeVisualRadius(isBoss);
+            float angle = Main.rand.NextFloat(MathHelper.TwoPi);
+            Vector2 offset = KnotVisualPolicy.ComputeHaloOffset(
+                angle,
+                flowerRadius,
+                CrimsonKnotVisualTuning.AmbientDustMinRadiusScale,
+                CrimsonKnotVisualTuning.AmbientDustMaxRadiusScale,
+                Main.rand.NextFloat()
+            );
+            Vector2 radial = angle.ToRotationVector2();
+            Vector2 vel =
+                radial
+                    * Main.rand.NextFloat(
+                        CrimsonKnotVisualTuning.AmbientDustOutwardSpeedMin,
+                        CrimsonKnotVisualTuning.AmbientDustOutwardSpeedMax
+                    )
+                - Vector2.UnitY
+                    * Main.rand.NextFloat(
+                        CrimsonKnotVisualTuning.AmbientDustUpwardSpeedMin,
+                        CrimsonKnotVisualTuning.AmbientDustUpwardSpeedMax
+                    );
             var d = Dust.NewDustPerfect(
-                dustPos,
+                flowerCenter + offset,
                 DustID.Shadowflame,
-                -Vector2.UnitY * Main.rand.NextFloat(0.4f, 1.0f),
-                120,
+                vel,
+                CrimsonKnotVisualTuning.AmbientDustAlpha,
                 default,
-                0.9f
+                CrimsonKnotVisualTuning.AmbientDustScale
             );
             d.noGravity = true;
         }
@@ -241,7 +264,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             IReadOnlyList<NPC> targets = FindTopHpEnemies(npc.Center, 2, 1800f, npc.whoAmI);
             foreach (var target in targets)
             {
-                AddKnot(target, CrimsonKnotStacks, target.Center, naughtPlayer);
+                AddKnot(target, CrimsonKnotStacks, visualPos: null, naughtPlayer);
                 SendTransfer(naughtPlayer, npc, target);
             }
 
@@ -271,7 +294,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         );
         if (singleTarget != null && singleTarget.whoAmI != npc.whoAmI)
         {
-            AddKnot(singleTarget, CrimsonKnotStacks, singleTarget.Center, naughtPlayer);
+            AddKnot(singleTarget, CrimsonKnotStacks, visualPos: null, naughtPlayer);
             SendTransfer(naughtPlayer, npc, singleTarget);
             return singleTarget.whoAmI;
         }
@@ -301,7 +324,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             NPC survivor = Main.npc[survivorId];
             if (survivor.active)
             {
-                AddKnot(survivor, CrimsonKnotStacks, survivor.Center, naughtPlayer);
+                AddKnot(survivor, CrimsonKnotStacks, visualPos: null, naughtPlayer);
                 SendTransfer(naughtPlayer, npc, survivor);
             }
         }

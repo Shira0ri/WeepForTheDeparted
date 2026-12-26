@@ -188,12 +188,6 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
             );
             QueueDisc(position, WeepDistortionTuning.UltimateRadius);
         }
-        var screen = new Rectangle(
-            (int)Main.screenPosition.X,
-            (int)Main.screenPosition.Y,
-            Main.screenWidth,
-            Main.screenHeight
-        );
         foreach (NPC npc in Main.ActiveNPCs)
         {
             if (
@@ -201,14 +195,7 @@ public sealed class WeepDualFieldDistortionSystem : ModSystem
                 || knot.CrimsonKnotStacks <= 0
             )
                 continue;
-            NPC target = CrimsonKnotGlobalNpc.ResolveIndicatorDrawTarget(
-                npc,
-                Main.screenPosition,
-                screen
-            );
-            Vector2 marker =
-                CrimsonKnotGlobalNpc.ComputeKnotDrawPosition(target, Main.screenPosition, out _)
-                + Main.screenPosition;
+            Vector2 marker = CrimsonKnotGlobalNpc.ComputeKnotWorldPosition(npc, out _);
             QueueDisc(marker, WeepDistortionTuning.KnotRadius);
         }
     }

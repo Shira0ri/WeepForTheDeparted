@@ -12,6 +12,7 @@ internal static class KnotVisualPolicyTests
         VerifyStackIndependentPalette();
         VerifyBrightnessPulseDoesNotChangeScale();
         VerifySpawnResetClearsVisualFeedback();
+        VerifyFlowerAnchorAndHaloMath();
     }
 
     private static void VerifyStackIndependentPalette()
@@ -113,5 +114,78 @@ internal static class KnotVisualPolicyTests
             || knot.KnotVisualState != KnotVisualMode.Purple
         )
             throw new InvalidOperationException("NPC slot reuse retained knot visual state.");
+    }
+
+    private static void VerifyFlowerAnchorAndHaloMath()
+    {
+        Vector2 smallNpcPos = KnotVisualPolicy.ComputeUnclampedWorldPosition(
+            new Vector2(200f, 300f),
+            40
+        );
+        if (MathF.Abs(smallNpcPos.X - 200f) > 0.001f || MathF.Abs(smallNpcPos.Y - 244f) > 0.001f)
+            throw new InvalidOperationException("Small NPC knot position offset mismatch.");
+
+        Vector2 tallNpcPos = KnotVisualPolicy.ComputeUnclampedWorldPosition(
+            new Vector2(200f, 300f),
+            400
+        );
+        float expectedTallY =
+            300f
+            - (
+                CrimsonKnotVisualTuning.MaxHalfHeightOffset
+                + CrimsonKnotVisualTuning.VerticalClearance
+            );
+        if (
+            MathF.Abs(tallNpcPos.X - 200f) > 0.001f
+            || MathF.Abs(tallNpcPos.Y - expectedTallY) > 0.001f
+        )
+            throw new InvalidOperationException("Tall NPC knot offset must cap half-height.");
+
+        Vector2 clamped = KnotVisualPolicy.ClampBossDrawPosition(
+            new Vector2(-50f, 9999f),
+            1920,
+            1080
+        );
+        if (
+            MathF.Abs(clamped.X - CrimsonKnotVisualTuning.BossScreenMarginX) > 0.001f
+            || MathF.Abs(clamped.Y - (1080f - CrimsonKnotVisualTuning.BossScreenMarginY)) > 0.001f
+        )
+            throw new InvalidOperationException("Boss knot draw position clamp mismatch.");
+
+        float normalRadius = KnotVisualPolicy.ComputeVisualRadius(isBoss: false);
+        float bossRadius = KnotVisualPolicy.ComputeVisualRadius(isBoss: true);
+        if (
+            MathF.Abs(normalRadius - CrimsonKnotVisualTuning.DisplaySize * 0.5f) > 0.001f
+            || MathF.Abs(bossRadius - normalRadius * CrimsonKnotVisualTuning.BossScale) > 0.001f
+        )
+            throw new InvalidOperationException("Knot visual radius scaling mismatch.");
+
+        Vector2 innerOffset = KnotVisualPolicy.ComputeHaloOffset(
+            0f,
+            normalRadius,
+            CrimsonKnotVisualTuning.AmbientDustMinRadiusScale,
+            CrimsonKnotVisualTuning.AmbientDustMaxRadiusScale,
+            -0.5f
+        );
+        Vector2 outerOffset = KnotVisualPolicy.ComputeHaloOffset(
+            MathHelper.PiOver2,
+            normalRadius,
+            CrimsonKnotVisualTuning.AmbientDustMinRadiusScale,
+            CrimsonKnotVisualTuning.AmbientDustMaxRadiusScale,
+            2.0f
+        );
+        if (
+            MathF.Abs(
+                innerOffset.X - normalRadius * CrimsonKnotVisualTuning.AmbientDustMinRadiusScale
+            ) > 0.001f
+            || MathF.Abs(innerOffset.Y) > 0.001f
+            || MathF.Abs(outerOffset.X) > 0.001f
+            || MathF.Abs(
+                outerOffset.Y - normalRadius * CrimsonKnotVisualTuning.AmbientDustMaxRadiusScale
+            ) > 0.001f
+        )
+            throw new InvalidOperationException(
+                "Knot halo offset must clamp sample01 into [minScale, maxScale]."
+            );
     }
 }

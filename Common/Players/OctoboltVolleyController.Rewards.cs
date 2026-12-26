@@ -106,7 +106,7 @@ internal sealed partial class OctoboltVolleyController
         if (knotTarget != null)
         {
             int knotStacks = 1 + (owner.HasNamelessDecoy ? 1 : 0);
-            CrimsonKnotGlobalNpc.AddKnot(knotTarget, knotStacks, knotTarget.Center, owner);
+            CrimsonKnotGlobalNpc.AddKnot(knotTarget, knotStacks, visualPos: null, owner);
             WeepCueRouter.EmitTransferBeam(owner, origin, knotTarget);
         }
 

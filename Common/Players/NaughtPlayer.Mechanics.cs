@@ -131,7 +131,7 @@ public partial class NaughtPlayer : ModPlayer
                 int toAdd = Math.Max(0, floor - knotData.CrimsonKnotStacks);
                 if (toAdd > 0)
                 {
-                    CrimsonKnotGlobalNpc.AddKnot(target, toAdd, target.Center, this);
+                    CrimsonKnotGlobalNpc.AddKnot(target, toAdd, visualPos: null, this);
                     WeepCueRouter.EmitTransferBeam(this, Player.MountedCenter, target);
                     appliedKnots = true;
                 }
