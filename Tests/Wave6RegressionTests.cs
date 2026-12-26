@@ -32,7 +32,7 @@ public static class Wave6RegressionTests
         AcheronCharmDef[] catalog = AcheronCharmsCatalog.AllCharms;
         IReadOnlyList<string[]> order = NaughtPlayer.CharmOrderTable;
         Check(order.Count == 3, "CharmOrderTable must contain 3 slots.");
-        Check(catalog.Length == 15, "AcheronCharmsCatalog must contain 15 inscriptions.");
+        Check(catalog.Length > 0, "AcheronCharmsCatalog must contain inscriptions.");
 
         var catalogBySlot = new List<string>[] { new(), new(), new() };
         for (int i = 0; i < catalog.Length; i++)
@@ -45,19 +45,15 @@ public static class Wave6RegressionTests
         for (int slot = 0; slot < 3; slot++)
         {
             string[] netOrder = order[slot];
+            List<string> expected = catalogBySlot[slot];
             Check(
-                netOrder.Length == 6 && string.IsNullOrEmpty(netOrder[0]),
-                $"CharmOrderTable[{slot}] must start with empty key and have 5 charms."
+                netOrder.Length == expected.Count + 1 && string.IsNullOrEmpty(netOrder[0]),
+                $"CharmOrderTable[{slot}] must start with empty key and match catalog slot count ({expected.Count})."
             );
-            Check(catalogBySlot[slot].Count == 5, $"Catalog slot {slot} must have 5 charms.");
-            for (int k = 0; k < 5; k++)
+            for (int k = 0; k < expected.Count; k++)
             {
                 Check(
-                    string.Equals(
-                        catalogBySlot[slot][k],
-                        netOrder[k + 1],
-                        StringComparison.Ordinal
-                    ),
+                    string.Equals(expected[k], netOrder[k + 1], StringComparison.Ordinal),
                     $"Catalog/CharmOrder mismatch at slot {slot}, index {k}."
                 );
             }

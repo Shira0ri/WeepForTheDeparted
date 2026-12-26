@@ -1,10 +1,13 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using ChrysosLib;
 using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Terraria;
+using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.UI;
 
@@ -49,24 +52,36 @@ public static class AcheronUiTests
     private static void TestCatalogInvariants()
     {
         AcheronCharmDef[] all = AcheronCharmsCatalog.AllCharms;
-        Check(all.Length == 15);
+        Check(all.Length > 0);
         var seen = new HashSet<string>(StringComparer.Ordinal);
         int[] counts = new int[3];
+        var catalogEntries = new List<object>(all.Length);
+        ChrysosCalamityStage[] calamityStages = Enum.GetValues<ChrysosCalamityStage>()
+            .OrderBy(static s => (int)s)
+            .ToArray();
+
         foreach (AcheronCharmDef charm in all)
         {
             Check(!string.IsNullOrEmpty(charm.Key) && seen.Add(charm.Key));
             Check((uint)charm.Slot < 3);
             counts[charm.Slot]++;
+            Check(
+                AcheronCharmsCatalog.TryFind(charm.Key, out AcheronCharmDef found)
+                    && string.Equals(found.Key, charm.Key, StringComparison.Ordinal)
+                    && found.Slot == charm.Slot
+            );
+            catalogEntries.Add(
+                new
+                {
+                    charm.Key,
+                    charm.Slot,
+                    VanillaStage = NihilityProgression.GetCharmRequiredStage(charm.Key),
+                    CalamityStage = FindFirstCalamityUnlockStage(charm.Key, calamityStages),
+                }
+            );
         }
 
-        Check(counts[0] == 5 && counts[1] == 5 && counts[2] == 5);
-        Check(
-            AcheronCharmsCatalog.TryFind("NamelessDecoy", out AcheronCharmDef found)
-                && found.Slot == 0
-        );
-        Check(!AcheronCharmsCatalog.TryFind("RedOni", out _));
-        Check(!AcheronCharmsCatalog.TryFind("AbyssGrip", out _));
-        Check(!AcheronCharmsCatalog.TryFind("ThunderCore", out _));
+        Check(counts[0] == counts[1] && counts[1] == counts[2]);
         Check(!AcheronCharmsCatalog.TryFind("Missing", out _));
         Check(!AcheronCharmsCatalog.TryFind(string.Empty, out _));
         Check(AcheronCharmsCatalog.ToPercent(0.35f) == 35);
@@ -82,6 +97,32 @@ public static class AcheronUiTests
             )
         );
         Check(string.Equals(AcheronCharmsCatalog.FormatTiles(16f), "1", StringComparison.Ordinal));
+
+        SnapshotAssert.MatchJson(
+            "AcheronCatalog",
+            new
+            {
+                PerSlotCounts = counts,
+                Charms = catalogEntries,
+                NetOrderTable = NaughtPlayer.CharmOrderTable,
+            }
+        );
+    }
+
+    private static ChrysosCalamityStage FindFirstCalamityUnlockStage(
+        string charmKey,
+        ChrysosCalamityStage[] sortedStages
+    )
+    {
+        int index = Array.FindIndex(sortedStages, stage =>
+            NihilityProgression.IsCharmUnlockedForCalamityStage(charmKey, stage)
+        );
+        if (index >= 0)
+            return sortedStages[index];
+
+        throw new InvalidOperationException(
+            $"Charm '{charmKey}' never unlocked at any ChrysosCalamityStage."
+        );
     }
 
     private static void TestUltOrbAnimation()
@@ -284,6 +325,20 @@ public static class AcheronUiTests
         }
 
         Check(ledger.CustomTab is { GetLabel: not null, GetScreenTitle: not null });
+
+        SnapshotAssert.MatchJson(
+            "AcheronLedger",
+            new
+            {
+                ledger.HeirKey,
+                Traces = ledger.Traces!.Select(static t => new { t.Id, t.Kind }).ToArray(),
+                MiniStatTraces = ledger
+                    .MiniStatTraces!.Select(static m => new { m.Id, m.StatKind })
+                    .ToArray(),
+                EidolonCount = ledger.Eidolons.Count,
+                CustomStatCount = ledger.CustomStats.Count,
+            }
+        );
     }
 
     private static HashSet<string> VerifyTraceNodes(
@@ -292,7 +347,7 @@ public static class AcheronUiTests
     )
     {
         var traceIds = new HashSet<string>(StringComparer.Ordinal);
-        Check(traces is { Count: 8 });
+        Check(traces is { Count: > 0 });
         int kitCount = 0;
         int ascCount = 0;
         foreach (ChrysosLedgerTraceNode trace in traces!)
@@ -340,17 +395,7 @@ public static class AcheronUiTests
             }
         }
 
-        Check(kitCount == 5 && ascCount == 3);
-        Check(
-            string.Equals(traces[0].Id, "Combo", StringComparison.Ordinal)
-                && string.Equals(traces[1].Id, "FlashStep", StringComparison.Ordinal)
-                && string.Equals(traces[2].Id, "Ultimate", StringComparison.Ordinal)
-                && string.Equals(traces[3].Id, "CrimsonKnot", StringComparison.Ordinal)
-                && string.Equals(traces[4].Id, "Domain", StringComparison.Ordinal)
-                && string.Equals(traces[5].Id, "RedOni", StringComparison.Ordinal)
-                && string.Equals(traces[6].Id, "AbyssGrip", StringComparison.Ordinal)
-                && string.Equals(traces[7].Id, "ThunderCore", StringComparison.Ordinal)
-        );
+        Check(kitCount > 0 && ascCount > 0);
 
         return traceIds;
     }
@@ -361,7 +406,7 @@ public static class AcheronUiTests
         Player dummy
     )
     {
-        Check(minis is { Count: 10 });
+        Check(minis is { Count: > 0 });
         var miniIds = new HashSet<string>(StringComparer.Ordinal);
         int dmgCount = 0;
         int critCount = 0;
@@ -393,21 +438,36 @@ public static class AcheronUiTests
             );
         }
 
-        Check(dmgCount == 5 && critCount == 5);
-        Check(
-            AcheronLedgerBuilder.GetStageTableValue(
-                isCalamity: false,
-                ChrysosVanillaStage.PostPlantera,
-                isCrit: false
-            ) == 53
-        );
-        Check(
-            AcheronLedgerBuilder.GetStageTableValue(
-                isCalamity: false,
-                ChrysosVanillaStage.PostMoonLord,
-                isCrit: true
-            ) == 7
-        );
+        Check(dmgCount > 0 && critCount > 0);
+        VerifyStageTableValueParity();
+    }
+
+    private static void VerifyStageTableValueParity()
+    {
+        foreach (ChrysosVanillaStage stage in Enum.GetValues<ChrysosVanillaStage>())
+        {
+            int idx = (int)stage;
+            Check(
+                AcheronLedgerBuilder.GetStageTableValue(isCalamity: false, stage, isCrit: false)
+                    == WeepBalance.VanillaBaseDamageTable[idx]
+            );
+            Check(
+                AcheronLedgerBuilder.GetStageTableValue(isCalamity: false, stage, isCrit: true)
+                    == WeepBalance.VanillaBonusCritTable[idx]
+            );
+
+            int calRaw = NihilityProgression.MapVanillaToCalamityStageIndex(stage);
+            int calDmgIdx = Math.Clamp(calRaw, 0, WeepBalance.CalamityBaseDamageTable.Length - 1);
+            int calCritIdx = Math.Clamp(calRaw, 0, WeepBalance.CalamityBonusCritTable.Length - 1);
+            Check(
+                AcheronLedgerBuilder.GetStageTableValue(isCalamity: true, stage, isCrit: false)
+                    == WeepBalance.CalamityBaseDamageTable[calDmgIdx]
+            );
+            Check(
+                AcheronLedgerBuilder.GetStageTableValue(isCalamity: true, stage, isCrit: true)
+                    == WeepBalance.CalamityBonusCritTable[calCritIdx]
+            );
+        }
     }
 
     private static void TestNihilityLedgerWeaponOnlyLocalization()

@@ -1,0 +1,125 @@
+{
+  "PerSlotCounts": [
+    5,
+    5,
+    5
+  ],
+  "Charms": [
+    {
+      "Key": "NamelessDecoy",
+      "Slot": 0,
+      "VanillaStage": "PostKingSlime",
+      "CalamityStage": "PostDesertScourge"
+    },
+    {
+      "Key": "FleetingStep",
+      "Slot": 0,
+      "VanillaStage": "PostEoC",
+      "CalamityStage": "PostEoC"
+    },
+    {
+      "Key": "MirageWeft",
+      "Slot": 0,
+      "VanillaStage": "PostMech1",
+      "CalamityStage": "PostMech1"
+    },
+    {
+      "Key": "Rainleaf",
+      "Slot": 0,
+      "VanillaStage": "PostPlantera",
+      "CalamityStage": "PostPlantera"
+    },
+    {
+      "Key": "StillWater",
+      "Slot": 0,
+      "VanillaStage": "PostEmpress",
+      "CalamityStage": "PostGolem"
+    },
+    {
+      "Key": "BloodLotus",
+      "Slot": 1,
+      "VanillaStage": "PostEvilBoss",
+      "CalamityStage": "PostEvilBoss"
+    },
+    {
+      "Key": "ShadowMarionette",
+      "Slot": 1,
+      "VanillaStage": "PostMech2",
+      "CalamityStage": "PostMech2"
+    },
+    {
+      "Key": "WitheredRiver",
+      "Slot": 1,
+      "VanillaStage": "PostWallOfFlesh",
+      "CalamityStage": "PostWallOfFlesh"
+    },
+    {
+      "Key": "ShadowCrucible",
+      "Slot": 1,
+      "VanillaStage": "PostGolem",
+      "CalamityStage": "PostGolem"
+    },
+    {
+      "Key": "DepartedSiphon",
+      "Slot": 1,
+      "VanillaStage": "PostQueenBee",
+      "CalamityStage": "PostEvilBoss"
+    },
+    {
+      "Key": "KarmaSever",
+      "Slot": 2,
+      "VanillaStage": "PostAllMechs",
+      "CalamityStage": "PostAllMechs"
+    },
+    {
+      "Key": "VoidHorizon",
+      "Slot": 2,
+      "VanillaStage": "PostQueenSlime",
+      "CalamityStage": "PostWallOfFlesh"
+    },
+    {
+      "Key": "BladesongRain",
+      "Slot": 2,
+      "VanillaStage": "PostSkeletron",
+      "CalamityStage": "PostSkeletron"
+    },
+    {
+      "Key": "SynchronizedExecution",
+      "Slot": 2,
+      "VanillaStage": "PostCultist",
+      "CalamityStage": "PostCultist"
+    },
+    {
+      "Key": "EmancipatorWill",
+      "Slot": 2,
+      "VanillaStage": "PostFishron",
+      "CalamityStage": "PostGolem"
+    }
+  ],
+  "NetOrderTable": [
+    [
+      "",
+      "NamelessDecoy",
+      "FleetingStep",
+      "MirageWeft",
+      "Rainleaf",
+      "StillWater"
+    ],
+    [
+      "",
+      "BloodLotus",
+      "ShadowMarionette",
+      "WitheredRiver",
+      "ShadowCrucible",
+      "DepartedSiphon"
+    ],
+    [
+      "",
+      "KarmaSever",
+      "VoidHorizon",
+      "BladesongRain",
+      "SynchronizedExecution",
+      "EmancipatorWill"
+    ]
+  ]
+}

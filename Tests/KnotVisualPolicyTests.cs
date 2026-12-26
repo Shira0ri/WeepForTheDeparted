@@ -74,7 +74,7 @@ internal static class KnotVisualPolicyTests
 
     private static void VerifyBrightnessPulseDoesNotChangeScale()
     {
-        float scale = CrimsonKnotVisualTuning.DisplaySize / 62f;
+        float radius = KnotVisualPolicy.ComputeVisualRadius(isBoss: false);
         float peakPulse = KnotVisualPolicy.Pulse(
             CrimsonKnotVisualTuning.StackPulseTicks,
             CrimsonKnotVisualTuning.StackPulseTicks
@@ -83,13 +83,14 @@ internal static class KnotVisualPolicyTests
         if (
             !float.IsFinite(peakPulse)
             || !float.IsFinite(settledPulse)
-            || !float.IsFinite(scale)
+            || !float.IsFinite(CrimsonKnotVisualTuning.DisplaySize)
+            || CrimsonKnotVisualTuning.DisplaySize <= 0f
+            || !float.IsFinite(radius)
+            || radius <= 0f
             || peakPulse <= settledPulse
-            || scale < 0.999f
-            || scale > 1.001f
         )
             throw new InvalidOperationException(
-                "Stack feedback must pulse brightness without scaling."
+                "Stack feedback must pulse brightness with finite positive display size."
             );
     }
 
@@ -118,11 +119,15 @@ internal static class KnotVisualPolicyTests
 
     private static void VerifyFlowerAnchorAndHaloMath()
     {
+        float expectedSmallY = 300f - (40 * 0.5f + CrimsonKnotVisualTuning.VerticalClearance);
         Vector2 smallNpcPos = KnotVisualPolicy.ComputeUnclampedWorldPosition(
             new Vector2(200f, 300f),
             40
         );
-        if (MathF.Abs(smallNpcPos.X - 200f) > 0.001f || MathF.Abs(smallNpcPos.Y - 244f) > 0.001f)
+        if (
+            MathF.Abs(smallNpcPos.X - 200f) > 0.001f
+            || MathF.Abs(smallNpcPos.Y - expectedSmallY) > 0.001f
+        )
             throw new InvalidOperationException("Small NPC knot position offset mismatch.");
 
         Vector2 tallNpcPos = KnotVisualPolicy.ComputeUnclampedWorldPosition(

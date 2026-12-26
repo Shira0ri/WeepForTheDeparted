@@ -1,9 +1,11 @@
 using System;
+using System.Linq;
 using ChrysosLib;
 using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
+using WeepForTheDeparted.Common.UI;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
@@ -308,55 +310,39 @@ public partial class CrimsonKnotGlobalNpc
 
     private static void VerifyNihilityProgressionAndBalanceStageTable()
     {
+        int vanillaStageCount = Enum.GetValues<ChrysosVanillaStage>().Length;
         if (
-            WeepBalance.VanillaBaseDamageTable.Length != 17
-            || WeepBalance.VanillaBonusCritTable.Length != 17
+            WeepBalance.VanillaBaseDamageTable.Length != vanillaStageCount
+            || WeepBalance.VanillaBonusCritTable.Length != vanillaStageCount
         )
             throw new InvalidOperationException(
-                "Vanilla stage tables must have 17 entries matching ChrysosVanillaStage (0..16)."
+                $"Vanilla stage tables must have {vanillaStageCount} entries matching ChrysosVanillaStage."
             );
 
-        if (
-            NihilityProgression.GetCharmRequiredStage("DepartedSiphon")
-                != ChrysosVanillaStage.PostQueenBee
-            || NihilityProgression.GetCharmRequiredStage("EmancipatorWill")
-                != ChrysosVanillaStage.PostFishron
-            || NihilityProgression.GetCharmRequiredStage("StillWater")
-                != ChrysosVanillaStage.PostEmpress
-        )
-            throw new InvalidOperationException(
-                "Optional-boss charm stage mapping mismatch for NET-15."
-            );
+        foreach (string charmKey in AcheronCharmsCatalog.AllCharms.Select(static c => c.Key))
+        {
+            ChrysosVanillaStage req = NihilityProgression.GetCharmRequiredStage(charmKey);
+            if (!Enum.IsDefined(req))
+                throw new InvalidOperationException(
+                    $"Charm '{charmKey}' has undefined required ChrysosVanillaStage {req}."
+                );
 
-        if (
-            NihilityProgression.IsCharmUnlockedForStage(
-                "DepartedSiphon",
-                ChrysosVanillaStage.PostEvilBoss
+            if (!NihilityProgression.IsCharmUnlockedForStage(charmKey, req))
+                throw new InvalidOperationException(
+                    $"Charm '{charmKey}' was locked at its required stage {req}."
+                );
+
+            if (
+                req > ChrysosVanillaStage.PreBoss
+                && NihilityProgression.IsCharmUnlockedForStage(
+                    charmKey,
+                    (ChrysosVanillaStage)((int)req - 1)
+                )
             )
-            || !NihilityProgression.IsCharmUnlockedForStage(
-                "DepartedSiphon",
-                ChrysosVanillaStage.PostQueenBee
-            )
-            || NihilityProgression.IsCharmUnlockedForStage(
-                "EmancipatorWill",
-                ChrysosVanillaStage.PostGolem
-            )
-            || !NihilityProgression.IsCharmUnlockedForStage(
-                "EmancipatorWill",
-                ChrysosVanillaStage.PostFishron
-            )
-            || NihilityProgression.IsCharmUnlockedForStage(
-                "StillWater",
-                ChrysosVanillaStage.PostFishron
-            )
-            || !NihilityProgression.IsCharmUnlockedForStage(
-                "StillWater",
-                ChrysosVanillaStage.PostEmpress
-            )
-        )
-            throw new InvalidOperationException(
-                "Optional-boss charm unlock gating failed for PostQueenBee/PostFishron/PostEmpress."
-            );
+                throw new InvalidOperationException(
+                    $"Charm '{charmKey}' unlocked before its required stage {req}."
+                );
+        }
 
         if (
             WeepBalance.Calamity.DashCooldownTicks != WeepBalance.Vanilla.DashCooldownTicks

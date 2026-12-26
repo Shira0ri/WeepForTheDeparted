@@ -6,6 +6,12 @@ Run from the consumer repository:
 dotnet run --project Tests/Runner/HeadlessRunner.csproj -c Debug --nologo
 ```
 
+Golden JSON snapshots live under `Tests/Snapshots/` (`AcheronCatalog.snapshot.json` for charm slot counts, ordered charm keys/stage gates, and `CharmOrderTable`; `AcheronLedger.snapshot.json` for heir key, ordered trace/mini-trace manifests, eidolon count, and custom stat count). To regenerate snapshots after an intentional change, pass `--update-snapshots` (or `-u`) or set `WEEP_UPDATE_SNAPSHOTS=1`:
+
+```powershell
+dotnet run --project Tests/Runner/HeadlessRunner.csproj -c Debug --nologo -- --update-snapshots
+```
+
 The test library source-links consumer production C# against installed managed tML/FNA references and the existing read-only ChrysosLib DLL, and copies `ScreenBreakShards.bin`, `ScreenBreakTextures.bin`, and `Localization/en-US_Mods.WeepForTheDeparted.hjson` to the output directory. Test-only partials reach actual private methods without shipping test hooks or copied algorithms. The fixture initializes `Terraria.Program.SavePath` and registers a real `CasterProjectile` content prototype; it does not load a mod or launch a host.
 
 Coverage includes:

@@ -13,55 +13,71 @@ namespace WeepForTheDeparted.Tests;
 
 public static partial class HeadlessTests
 {
-    public static void RunAll()
+    public static void RunAll() => RunAll(updateSnapshots: false);
+
+    public static void RunAll(bool updateSnapshots)
     {
-        Terraria.Program.SavePath = AppContext.BaseDirectory;
-        Run(nameof(VerifyPublicReferenceContracts), VerifyPublicReferenceContracts);
-        Run(nameof(NaughtPlayer.RunModalInputTests), NaughtPlayer.RunModalInputTests);
-        Run("Wave4RegressionTests.Run", Wave4RegressionTests.Run);
-        Run("Wave5RegressionTests.Run", Wave5RegressionTests.Run);
-        Run("Wave6RegressionTests.Run", Wave6RegressionTests.Run);
-        Run("Wave7RegressionTests.Run", Wave7RegressionTests.Run);
-        Run(
-            nameof(NaughtPlayer.RunRemoteInputTransitionTests),
-            NaughtPlayer.RunRemoteInputTransitionTests
-        );
-        Run(
-            nameof(VerifyExplicitSparkColorKeepsRandomSequence),
-            VerifyExplicitSparkColorKeepsRandomSequence
-        );
-        Run(
-            nameof(NihilityDismemberRender.RunCaptureAdmissionTests),
-            NihilityDismemberRender.RunCaptureAdmissionTests
-        );
-        Run(
-            nameof(DomainWaterWakeSystem.RunWakeLifecycleTests),
-            DomainWaterWakeSystem.RunWakeLifecycleTests
-        );
-        Run(nameof(DomainStarSystem.RunAuthoredStarTests), DomainStarSystem.RunAuthoredStarTests);
-        Run(nameof(DomainStarSystem.RunStarLensingTests), DomainStarSystem.RunStarLensingTests);
-        Run("NaughtReflectionTests.Run", NaughtReflectionTests.Run);
-        Run("NaughtDomainAttackVisualTests.Run", NaughtDomainAttackVisualTests.Run);
-        Run(nameof(DomainNet.RunAttackVisualSnapshotTests), DomainNet.RunAttackVisualSnapshotTests);
-        Run(nameof(DomainNet.RunBladeSpriteTests), DomainNet.RunBladeSpriteTests);
-        Run(nameof(DomainNet.RunDomainWaveTimingTests), DomainNet.RunDomainWaveTimingTests);
-        Run(
-            nameof(SlashedDreamUltimate.RunWaveDurationTests),
-            SlashedDreamUltimate.RunWaveDurationTests
-        );
-        Run(
-            nameof(NaughtPlayer.RunDomainRewardCooldownTests),
-            NaughtPlayer.RunDomainRewardCooldownTests
-        );
-        Run(
-            nameof(NihilityDomainSystem.RunActiveDomainAdmissionTests),
-            NihilityDomainSystem.RunActiveDomainAdmissionTests
-        );
-        Run(nameof(WeepCueRouter.RunAuthoredCueTests), WeepCueRouter.RunAuthoredCueTests);
-        Run("RainbladeFlowerTests.Run", RainbladeFlowerTests.Run);
-        Run(nameof(NihilityDismember.RunShardCapTests), NihilityDismember.RunShardCapTests);
-        Run(nameof(DismemberNet.RunCutAgeTests), DismemberNet.RunCutAgeTests);
-        RunCombatAndVisualSuites();
+        SnapshotAssert.UpdateSnapshots = updateSnapshots;
+        try
+        {
+            Terraria.Program.SavePath = AppContext.BaseDirectory;
+            Run(nameof(VerifyPublicReferenceContracts), VerifyPublicReferenceContracts);
+            Run(nameof(NaughtPlayer.RunModalInputTests), NaughtPlayer.RunModalInputTests);
+            Run("Wave4RegressionTests.Run", Wave4RegressionTests.Run);
+            Run("Wave5RegressionTests.Run", Wave5RegressionTests.Run);
+            Run("Wave6RegressionTests.Run", Wave6RegressionTests.Run);
+            Run("Wave7RegressionTests.Run", Wave7RegressionTests.Run);
+            Run(
+                nameof(NaughtPlayer.RunRemoteInputTransitionTests),
+                NaughtPlayer.RunRemoteInputTransitionTests
+            );
+            Run(
+                nameof(VerifyExplicitSparkColorKeepsRandomSequence),
+                VerifyExplicitSparkColorKeepsRandomSequence
+            );
+            Run(
+                nameof(NihilityDismemberRender.RunCaptureAdmissionTests),
+                NihilityDismemberRender.RunCaptureAdmissionTests
+            );
+            Run(
+                nameof(DomainWaterWakeSystem.RunWakeLifecycleTests),
+                DomainWaterWakeSystem.RunWakeLifecycleTests
+            );
+            Run(
+                nameof(DomainStarSystem.RunAuthoredStarTests),
+                DomainStarSystem.RunAuthoredStarTests
+            );
+            Run(nameof(DomainStarSystem.RunStarLensingTests), DomainStarSystem.RunStarLensingTests);
+            Run("NaughtReflectionTests.Run", NaughtReflectionTests.Run);
+            Run("NaughtDomainAttackVisualTests.Run", NaughtDomainAttackVisualTests.Run);
+            Run(
+                nameof(DomainNet.RunAttackVisualSnapshotTests),
+                DomainNet.RunAttackVisualSnapshotTests
+            );
+            Run(nameof(DomainNet.RunBladeSpriteTests), DomainNet.RunBladeSpriteTests);
+            Run(nameof(DomainNet.RunDomainWaveTimingTests), DomainNet.RunDomainWaveTimingTests);
+            Run(
+                nameof(SlashedDreamUltimate.RunWaveDurationTests),
+                SlashedDreamUltimate.RunWaveDurationTests
+            );
+            Run(
+                nameof(NaughtPlayer.RunDomainRewardCooldownTests),
+                NaughtPlayer.RunDomainRewardCooldownTests
+            );
+            Run(
+                nameof(NihilityDomainSystem.RunActiveDomainAdmissionTests),
+                NihilityDomainSystem.RunActiveDomainAdmissionTests
+            );
+            Run(nameof(WeepCueRouter.RunAuthoredCueTests), WeepCueRouter.RunAuthoredCueTests);
+            Run("RainbladeFlowerTests.Run", RainbladeFlowerTests.Run);
+            Run(nameof(NihilityDismember.RunShardCapTests), NihilityDismember.RunShardCapTests);
+            Run(nameof(DismemberNet.RunCutAgeTests), DismemberNet.RunCutAgeTests);
+            RunCombatAndVisualSuites();
+        }
+        finally
+        {
+            SnapshotAssert.UpdateSnapshots = false;
+        }
     }
 
     private static void RunCombatAndVisualSuites()

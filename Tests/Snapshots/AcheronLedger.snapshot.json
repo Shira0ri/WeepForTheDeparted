@@ -1,0 +1,81 @@
+{
+  "HeirKey": "Acheron",
+  "Traces": [
+    {
+      "Id": "Combo",
+      "Kind": "Kit"
+    },
+    {
+      "Id": "FlashStep",
+      "Kind": "Kit"
+    },
+    {
+      "Id": "Ultimate",
+      "Kind": "Kit"
+    },
+    {
+      "Id": "CrimsonKnot",
+      "Kind": "Kit"
+    },
+    {
+      "Id": "Domain",
+      "Kind": "Kit"
+    },
+    {
+      "Id": "RedOni",
+      "Kind": "Ascension"
+    },
+    {
+      "Id": "AbyssGrip",
+      "Kind": "Ascension"
+    },
+    {
+      "Id": "ThunderCore",
+      "Kind": "Ascension"
+    }
+  ],
+  "MiniStatTraces": [
+    {
+      "Id": "MiniCrit_EoC",
+      "StatKind": "CritDamage"
+    },
+    {
+      "Id": "MiniDmg_Skeletron",
+      "StatKind": "Damage"
+    },
+    {
+      "Id": "MiniCrit_WoF",
+      "StatKind": "CritDamage"
+    },
+    {
+      "Id": "MiniDmg_WoF",
+      "StatKind": "Damage"
+    },
+    {
+      "Id": "MiniCrit_Mech2",
+      "StatKind": "CritDamage"
+    },
+    {
+      "Id": "MiniDmg_AllMechs",
+      "StatKind": "Damage"
+    },
+    {
+      "Id": "MiniDmg_Plantera",
+      "StatKind": "Damage"
+    },
+    {
+      "Id": "MiniCrit_Golem",
+      "StatKind": "CritDamage"
+    },
+    {
+      "Id": "MiniDmg_Cultist",
+      "StatKind": "Damage"
+    },
+    {
+      "Id": "MiniCrit_MoonLord",
+      "StatKind": "CritDamage"
+    }
+  ],
+  "EidolonCount": 7,
+  "CustomStatCount": 7
+}

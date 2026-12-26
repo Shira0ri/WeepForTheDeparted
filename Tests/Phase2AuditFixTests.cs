@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -62,73 +63,92 @@ internal static class Phase2AuditFixTests
 
     private static void CheckCharmStageThresholdUnlocks()
     {
-        Check(
-            !NihilityProgression.IsCharmUnlockedForStage("RedOni", ChrysosVanillaStage.PostMoonLord)
-                && !NihilityProgression.IsCharmUnlockedForStage(
-                    "AbyssGrip",
-                    ChrysosVanillaStage.PostMoonLord
+        ChrysosCalamityStage[] calamityStages = Enum.GetValues<ChrysosCalamityStage>()
+            .OrderBy(static s => (int)s)
+            .ToArray();
+        ChrysosCalamityStage maxCalamityStage = calamityStages[^1];
+
+        foreach (string charmKey in AcheronCharmsCatalog.AllCharms.Select(static c => c.Key))
+        {
+            ChrysosVanillaStage req = NihilityProgression.GetCharmRequiredStage(charmKey);
+            Check(
+                (int)req != int.MaxValue && Enum.IsDefined(req),
+                $"Charm '{charmKey}' has undefined required stage {req}."
+            );
+            Check(
+                NihilityProgression.IsCharmUnlockedForStage(charmKey, req)
+                    && NihilityProgression.IsCharmUnlockedForStage(
+                        charmKey,
+                        ChrysosVanillaStage.PostMoonLord
+                    ),
+                $"Charm '{charmKey}' must unlock at {req} and PostMoonLord."
+            );
+            if (req > ChrysosVanillaStage.PreBoss)
+            {
+                Check(
+                    !NihilityProgression.IsCharmUnlockedForStage(
+                        charmKey,
+                        (ChrysosVanillaStage)((int)req - 1)
+                    ),
+                    $"Charm '{charmKey}' unlocked before required stage {req}."
+                );
+            }
+
+            Check(
+                NihilityProgression.IsCharmUnlockedForStage(
+                    charmKey,
+                    ChrysosVanillaStage.PreBoss,
+                    unlockAll: true
                 )
-                && !NihilityProgression.IsCharmUnlockedForStage(
-                    "ThunderCore",
-                    ChrysosVanillaStage.PostMoonLord
-                )
-                && !NihilityProgression.IsCharmUnlockedForStage(
-                    "NamelessDecoy",
-                    ChrysosVanillaStage.PreBoss
-                )
-                && NihilityProgression.IsCharmUnlockedForStage(
-                    "NamelessDecoy",
-                    ChrysosVanillaStage.PostKingSlime
-                )
-                && !NihilityProgression.IsCharmUnlockedForStage(
-                    "MirageWeft",
-                    ChrysosVanillaStage.PostWallOfFlesh
-                ),
-            "PreBoss/early-HM charm unlock thresholds mismatch."
-        );
+                    && NihilityProgression.IsCharmUnlockedForCalamityStage(
+                        charmKey,
+                        ChrysosCalamityStage.PreBoss,
+                        unlockAll: true
+                    ),
+                $"unlockAll must bypass stage thresholds for '{charmKey}'."
+            );
+
+            bool unlockedYet = false;
+            foreach (ChrysosCalamityStage calStage in calamityStages)
+            {
+                bool unlocked = NihilityProgression.IsCharmUnlockedForCalamityStage(
+                    charmKey,
+                    calStage
+                );
+                if (unlockedYet)
+                {
+                    Check(
+                        unlocked,
+                        $"Calamity unlock curve regressed for '{charmKey}' at {calStage}."
+                    );
+                }
+
+                unlockedYet = unlocked;
+            }
+
+            Check(
+                unlockedYet,
+                $"Charm '{charmKey}' must be unlocked at max Calamity stage {maxCalamityStage}."
+            );
+        }
+
+        string[] retiredOrUnknown = ["RedOni", "AbyssGrip", "ThunderCore", "__UnknownCharm__"];
+        foreach (string id in retiredOrUnknown)
+        {
+            Check(
+                !NihilityProgression.IsCharmUnlockedForStage(id, ChrysosVanillaStage.PostMoonLord)
+                    && !NihilityProgression.IsCharmUnlockedForCalamityStage(id, maxCalamityStage),
+                $"Retired/unknown charm '{id}' must stay locked when unlockAll is false."
+            );
+        }
 
         Check(
-            NihilityProgression.IsCharmUnlockedForStage("MirageWeft", ChrysosVanillaStage.PostMech1)
-                && !NihilityProgression.IsCharmUnlockedForStage(
-                    "ShadowMarionette",
-                    ChrysosVanillaStage.PostMech1
-                )
-                && NihilityProgression.IsCharmUnlockedForStage(
-                    "ShadowMarionette",
-                    ChrysosVanillaStage.PostMech2
-                )
-                && NihilityProgression.IsCharmUnlockedForStage(
-                    "KarmaSever",
-                    ChrysosVanillaStage.PostAllMechs
-                )
-                && !NihilityProgression.IsCharmUnlockedForStage(
-                    "Rainleaf",
-                    ChrysosVanillaStage.PostAllMechs
+            NihilityProgression.IsCharmUnlockedForStage(string.Empty, ChrysosVanillaStage.PreBoss)
+                && NihilityProgression.IsCharmUnlockedForCalamityStage(
+                    string.Empty,
+                    ChrysosCalamityStage.PreBoss
                 ),
-            "Mech tier mid-game stage override thresholds mismatch."
-        );
-        Check(
-            NihilityProgression.IsCharmUnlockedForCalamityStage(
-                "VoidHorizon",
-                ChrysosCalamityStage.PostWallOfFlesh
-            )
-                && !NihilityProgression.IsCharmUnlockedForCalamityStage(
-                    "VoidHorizon",
-                    ChrysosCalamityStage.PostSkeletron
-                )
-                && !NihilityProgression.IsCharmUnlockedForCalamityStage(
-                    "MirageWeft",
-                    ChrysosCalamityStage.PostWallOfFlesh
-                ),
-            "VoidHorizon Calamity override should unlock at PostWallOfFlesh (pre-Mech1)."
-        );
-        Check(
-            NihilityProgression.IsCharmUnlockedForStage(
-                "SynchronizedExecution",
-                ChrysosVanillaStage.PreBoss,
-                unlockAll: true
-            ),
-            "unlockAll config must bypass stage threshold."
+            "Empty charm ID must always be unlocked."
         );
         CheckRetiredStarterCharmMigration();
     }
@@ -149,19 +169,18 @@ internal static class Phase2AuditFixTests
             "Retired base-kit charms must clear to empty inscription slots on LoadData."
         );
 
+        string slot0 = AcheronCharmsCatalog.AllCharms.First(static c => c.Slot == 0).Key;
+        string slot1 = AcheronCharmsCatalog.AllCharms.First(static c => c.Slot == 1).Key;
+        string slot2 = AcheronCharmsCatalog.AllCharms.First(static c => c.Slot == 2).Key;
         var keptTag = new TagCompound
         {
-            ["EquippedCharms"] = new List<string> { "NamelessDecoy", "BloodLotus", "KarmaSever" },
+            ["EquippedCharms"] = new List<string> { slot0, slot1, slot2 },
         };
         migrated.LoadData(keptTag);
         Check(
-            string.Equals(migrated.EquippedCharms[0], "NamelessDecoy", StringComparison.Ordinal)
-                && string.Equals(migrated.EquippedCharms[1], "BloodLotus", StringComparison.Ordinal)
-                && string.Equals(
-                    migrated.EquippedCharms[2],
-                    "KarmaSever",
-                    StringComparison.Ordinal
-                ),
+            string.Equals(migrated.EquippedCharms[0], slot0, StringComparison.Ordinal)
+                && string.Equals(migrated.EquippedCharms[1], slot1, StringComparison.Ordinal)
+                && string.Equals(migrated.EquippedCharms[2], slot2, StringComparison.Ordinal),
             "Valid equipped inscriptions must round-trip across LoadData."
         );
     }

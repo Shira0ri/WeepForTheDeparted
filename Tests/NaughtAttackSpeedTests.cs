@@ -7,15 +7,20 @@ internal static class NaughtAttackSpeedTests
 {
     internal static void Run()
     {
-        NaughtBalanceProfile profile = WeepBalance.Vanilla;
-        TestLmbSwing(profile);
-        TestSizeScaling(profile);
-        TestFlashStep(profile);
-        TestAbilityAnim(profile);
-        TestNonFiniteBaseReach(profile);
+        RunForProfile(WeepBalance.Vanilla, "Vanilla");
+        RunForProfile(WeepBalance.Calamity, "Calamity");
     }
 
-    private static void TestNonFiniteBaseReach(NaughtBalanceProfile profile)
+    private static void RunForProfile(NaughtBalanceProfile profile, string profileName)
+    {
+        TestLmbSwing(profile, profileName);
+        TestSizeScaling(profile, profileName);
+        TestFlashStep(profile, profileName);
+        TestAbilityAnim(profile, profileName);
+        TestNonFiniteBaseReach(profile, profileName);
+    }
+
+    private static void TestNonFiniteBaseReach(NaughtBalanceProfile profile, string profileName)
     {
         var nanSize = NaughtAttackSpeed.ComputeSizeScaling(1.50f, float.NaN, profile);
         if (
@@ -24,94 +29,172 @@ internal static class NaughtAttackSpeedTests
             || !float.IsFinite(nanSize.OvercapDamageMult)
         )
             throw new InvalidOperationException(
-                "ComputeSizeScaling propagated NaN from non-finite baseReachPx."
+                $"[{profileName}] ComputeSizeScaling propagated NaN from non-finite baseReachPx."
             );
     }
 
-    private static void TestLmbSwing(NaughtBalanceProfile profile)
+    private static void TestLmbSwing(NaughtBalanceProfile profile, string profileName)
     {
-        var slowSwing = NaughtAttackSpeed.ComputeLmbSwing(0.40f, profile);
-        AssertNear(slowSwing.AnimSpeed, 0.70f, "LMB slow floor");
-        AssertNear(slowSwing.OvercapDamageMult, 1.00f, "LMB slow overcap");
+        float belowFloor = profile.LmbSwingSpeedFloor * 0.5f;
+        var slowSwing = NaughtAttackSpeed.ComputeLmbSwing(belowFloor, profile);
+        AssertNear(slowSwing.AnimSpeed, profile.LmbSwingSpeedFloor, $"{profileName} LMB floor");
+        AssertNear(slowSwing.OvercapDamageMult, 1.00f, $"{profileName} LMB slow overcap");
 
-        var fastSwing = NaughtAttackSpeed.ComputeLmbSwing(1.80f, profile);
-        AssertNear(fastSwing.AnimSpeed, 1.80f, "LMB mid speed");
-        AssertNear(fastSwing.OvercapDamageMult, 1.00f, "LMB mid overcap");
+        float midSpeed = (profile.LmbSwingSpeedFloor + profile.LmbSwingSpeedCap) * 0.5f;
+        var fastSwing = NaughtAttackSpeed.ComputeLmbSwing(midSpeed, profile);
+        AssertNear(fastSwing.AnimSpeed, midSpeed, $"{profileName} LMB mid speed");
+        AssertNear(fastSwing.OvercapDamageMult, 1.00f, $"{profileName} LMB mid overcap");
 
-        var overcapSwing = NaughtAttackSpeed.ComputeLmbSwing(4.50f, profile);
-        AssertNear(overcapSwing.AnimSpeed, 2.25f, "LMB speed cap");
-        AssertNear(overcapSwing.OvercapDamageMult, 2.00f, "LMB 1:1 overcap damage");
+        var overcapSwing = NaughtAttackSpeed.ComputeLmbSwing(
+            2f * profile.LmbSwingSpeedCap,
+            profile
+        );
+        AssertNear(overcapSwing.AnimSpeed, profile.LmbSwingSpeedCap, $"{profileName} LMB cap");
+        AssertNear(overcapSwing.OvercapDamageMult, 2.00f, $"{profileName} LMB 1:1 overcap");
     }
 
-    private static void TestSizeScaling(NaughtBalanceProfile profile)
+    private static void TestSizeScaling(NaughtBalanceProfile profile, string profileName)
     {
-        var slowSize = NaughtAttackSpeed.ComputeSizeScaling(0.70f, 150f, profile);
-        AssertNear(slowSize.SizeScale, 1.00f, "Size never shrinks below 1x");
-        AssertNear(slowSize.ScaledReachPx, 150f, "Size slow reach");
-        AssertNear(slowSize.OvercapDamageMult, 1.00f, "Size slow overcap");
+        const float baseReach = 150f;
+        var slowSize = NaughtAttackSpeed.ComputeSizeScaling(0.70f, baseReach, profile);
+        AssertNear(slowSize.SizeScale, 1.00f, $"{profileName} Size never shrinks below 1x");
+        AssertNear(slowSize.ScaledReachPx, baseReach, $"{profileName} Size slow reach");
+        AssertNear(slowSize.OvercapDamageMult, 1.00f, $"{profileName} Size slow overcap");
 
-        var midSize = NaughtAttackSpeed.ComputeSizeScaling(2.00f, 150f, profile);
-        AssertNear(midSize.SizeScale, 1.50f, "Size +50% slope at 2x speed");
-        AssertNear(midSize.ScaledReachPx, 225f, "Size mid reach");
-        AssertNear(midSize.OvercapDamageMult, 1.00f, "Size mid overcap");
+        float midScale = 1f + profile.AttackSpeedSizeFactor;
+        var midSize = NaughtAttackSpeed.ComputeSizeScaling(2.00f, baseReach, profile);
+        if (baseReach * midScale <= profile.MaxScaledReachPx)
+        {
+            AssertNear(midSize.SizeScale, midScale, $"{profileName} Size slope at 2x speed");
+            AssertNear(
+                midSize.ScaledReachPx,
+                baseReach * midScale,
+                $"{profileName} Size mid reach"
+            );
+            AssertNear(midSize.OvercapDamageMult, 1.00f, $"{profileName} Size mid overcap");
+        }
 
-        var cappedSize = NaughtAttackSpeed.ComputeSizeScaling(5.00f, 480f, profile);
-        AssertNear(cappedSize.ScaledReachPx, 960f, "Size 960px cap");
-        AssertNear(cappedSize.SizeScale, 2.00f, "Size effective scale at cap");
-        AssertNear(cappedSize.OvercapDamageMult, 1.50f, "Size 1:1 overcap damage");
+        const float highSpeed = 5.00f;
+        float capBaseReach = profile.MaxScaledReachPx * 0.5f;
+        float desiredScale = 1f + (highSpeed - 1f) * profile.AttackSpeedSizeFactor;
+        float desiredReach = capBaseReach * desiredScale;
+        float expectedOvercap =
+            desiredReach > profile.MaxScaledReachPx ? desiredReach / profile.MaxScaledReachPx : 1f;
+        float expectedEffectiveScale =
+            MathF.Min(desiredReach, profile.MaxScaledReachPx) / capBaseReach;
+        var cappedSize = NaughtAttackSpeed.ComputeSizeScaling(highSpeed, capBaseReach, profile);
+        AssertNear(
+            cappedSize.ScaledReachPx,
+            MathF.Min(desiredReach, profile.MaxScaledReachPx),
+            $"{profileName} Size reach cap"
+        );
+        AssertNear(
+            cappedSize.SizeScale,
+            expectedEffectiveScale,
+            $"{profileName} Size effective scale at cap"
+        );
+        AssertNear(
+            cappedSize.OvercapDamageMult,
+            expectedOvercap,
+            $"{profileName} Size 1:1 overcap damage"
+        );
     }
 
-    private static void TestFlashStep(NaughtBalanceProfile profile)
+    private static void TestFlashStep(NaughtBalanceProfile profile, string profileName)
     {
         var baseDash = NaughtAttackSpeed.ComputeFlashStep(1.00f, 1.00f, profile);
-        AssertEqual(baseDash.CooldownTicks, 1080, "Dash base cooldown");
-        AssertEqual(baseDash.RecastCooldownTicks, 15, "Dash base recast");
-        AssertNear(baseDash.OvercapDamageMult, 1.00f, "Dash base overcap");
+        AssertEqual(
+            baseDash.CooldownTicks,
+            profile.DashCooldownTicks,
+            $"{profileName} Dash base cooldown"
+        );
+        AssertEqual(
+            baseDash.RecastCooldownTicks,
+            profile.DashRecastCooldownTicks,
+            $"{profileName} Dash base recast"
+        );
+        AssertNear(baseDash.OvercapDamageMult, 1.00f, $"{profileName} Dash base overcap");
 
-        var capDash = NaughtAttackSpeed.ComputeFlashStep(2.00f, 1.00f, profile);
-        AssertEqual(capDash.CooldownTicks, 540, "Dash 9s attack-speed floor");
-        AssertEqual(capDash.RecastCooldownTicks, 8, "Dash 2x recast");
-        AssertNear(capDash.OvercapDamageMult, 1.00f, "Dash cap overcap");
+        var capDash = NaughtAttackSpeed.ComputeFlashStep(profile.FlashStepSpeedCap, 1.00f, profile);
+        AssertEqual(
+            capDash.CooldownTicks,
+            Math.Max(1, (int)MathF.Round(profile.DashCooldownTicks / profile.FlashStepSpeedCap)),
+            $"{profileName} Dash attack-speed floor"
+        );
+        AssertEqual(
+            capDash.RecastCooldownTicks,
+            NaughtAttackSpeed.ScaleDurationTicks(
+                profile.DashRecastCooldownTicks,
+                profile.FlashStepSpeedCap,
+                minTicks: 1
+            ),
+            $"{profileName} Dash cap recast"
+        );
+        AssertNear(capDash.OvercapDamageMult, 1.00f, $"{profileName} Dash cap overcap");
 
+        float overcapSpeed = profile.FlashStepSpeedCap * 1.5f;
         var fleetingOvercapDash = NaughtAttackSpeed.ComputeFlashStep(
-            3.00f,
+            overcapSpeed,
             profile.FleetingStepDashCdMult,
             profile
         );
+        int expectedFleetingCd = Math.Max(
+            1,
+            (int)
+                MathF.Round(
+                    (profile.DashCooldownTicks / profile.FlashStepSpeedCap)
+                        * profile.FleetingStepDashCdMult
+                )
+        );
         AssertEqual(
             fleetingOvercapDash.CooldownTicks,
-            (int)MathF.Round(540f * profile.FleetingStepDashCdMult),
-            "Fleeting Step reduces below 9s separately"
+            expectedFleetingCd,
+            $"{profileName} Fleeting Step reduces below cap separately"
         );
-        AssertNear(fleetingOvercapDash.OvercapDamageMult, 1.50f, "Dash 1:1 overcap damage");
+        AssertNear(
+            fleetingOvercapDash.OvercapDamageMult,
+            1.50f,
+            $"{profileName} Dash 1:1 overcap damage"
+        );
     }
 
-    private static void TestAbilityAnim(NaughtBalanceProfile profile)
+    private static void TestAbilityAnim(NaughtBalanceProfile profile, string profileName)
     {
-        var midAbility = NaughtAttackSpeed.ComputeAbilityAnim(1.50f, profile);
-        AssertNear(midAbility.AnimSpeed, 1.50f, "Ability anim mid speed");
-        AssertNear(midAbility.OvercapDamageMult, 1.00f, "Ability anim mid overcap");
+        float midSpeed = (1f + profile.AbilityAnimSpeedCap) * 0.5f;
+        var midAbility = NaughtAttackSpeed.ComputeAbilityAnim(midSpeed, profile);
+        AssertNear(midAbility.AnimSpeed, midSpeed, $"{profileName} Ability anim mid speed");
+        AssertNear(midAbility.OvercapDamageMult, 1.00f, $"{profileName} Ability anim mid overcap");
 
-        var overcapAbility = NaughtAttackSpeed.ComputeAbilityAnim(3.50f, profile);
-        AssertNear(overcapAbility.AnimSpeed, 1.75f, "Ability anim cap");
-        AssertNear(overcapAbility.OvercapDamageMult, 2.00f, "Ability anim 1:1 overcap");
-
-        float expectedOvercapDmg = (1f + 0.75f * profile.AbilityAttackSpeedFactor) * 2.00f;
+        float overcapSpeed = 2f * profile.AbilityAnimSpeedCap;
+        var overcapAbility = NaughtAttackSpeed.ComputeAbilityAnim(overcapSpeed, profile);
         AssertNear(
-            NaughtAttackSpeed.ComputeAbilityDamageScale(3.50f, profile),
+            overcapAbility.AnimSpeed,
+            profile.AbilityAnimSpeedCap,
+            $"{profileName} Ability anim cap"
+        );
+        AssertNear(overcapAbility.OvercapDamageMult, 2.00f, $"{profileName} Ability anim overcap");
+
+        float expectedOvercapDmg =
+            (
+                1f
+                + MathF.Max(0f, profile.AbilityAnimSpeedCap - 1f) * profile.AbilityAttackSpeedFactor
+            ) * 2.00f;
+        AssertNear(
+            NaughtAttackSpeed.ComputeAbilityDamageScale(overcapSpeed, profile),
             expectedOvercapDmg,
-            "Ability damage scale with overcap"
+            $"{profileName} Ability damage scale with overcap"
         );
 
+        int expectedScaled = Math.Max(12, (int)MathF.Round(34f / profile.AbilityAnimSpeedCap));
         AssertEqual(
-            NaughtAttackSpeed.ScaleDurationTicks(34, 1.75f, minTicks: 12),
-            19,
-            "Scaled duration"
+            NaughtAttackSpeed.ScaleDurationTicks(34, profile.AbilityAnimSpeedCap, minTicks: 12),
+            expectedScaled,
+            $"{profileName} Scaled duration"
         );
         AssertEqual(
-            NaughtAttackSpeed.ScaleDurationTicks(14, 1.75f, minTicks: 12),
+            NaughtAttackSpeed.ScaleDurationTicks(14, profile.AbilityAnimSpeedCap, minTicks: 12),
             12,
-            "Scaled duration min clamp"
+            $"{profileName} Scaled duration min clamp"
         );
     }
 
