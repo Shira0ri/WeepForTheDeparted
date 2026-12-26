@@ -636,6 +636,4 @@ InscriptionsUI: {
 	SocketLocked: "{0} [Locked]"
 }
 
-Conditions: {
-	SinglePlayerOnly: Only craftable in Single Player
-}
+Conditions.SinglePlayerOnly: Only craftable in Single Player
