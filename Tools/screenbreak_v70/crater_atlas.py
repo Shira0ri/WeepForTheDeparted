@@ -509,6 +509,16 @@ def prebake_crater_atlas(seed=204):
 
     def _add_shard(poly, z0, thickness, bevel_inset, bevel_depth, tilt_rx, tilt_ry, tier):
         nonlocal shard_id
+        # Subtle smoked-obsidian front reflection mask (modulated live by Fresnel viewing angle).
+        if tier in ("rim", "corridor"):
+            wmask = float(rng.uniform(0.32, 0.46))
+        elif tier == "mid_out":
+            wmask = float(rng.uniform(0.28, 0.40))
+        elif tier == "mid_in":
+            wmask = float(rng.uniform(0.22, 0.32))
+        else:
+            wmask = float(rng.uniform(0.16, 0.25))
+
         sh = mesh3d.build_beveled_prism_mesh(
             poly,
             z0=z0,
@@ -518,7 +528,7 @@ def prebake_crater_atlas(seed=204):
             tilt_rx=tilt_rx,
             tilt_ry=tilt_ry,
             shard_id=shard_id,
-            world_mask=0.0,
+            world_mask=wmask,
         )
         shards.append(sh)
 
