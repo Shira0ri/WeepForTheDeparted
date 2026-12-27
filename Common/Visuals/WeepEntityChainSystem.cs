@@ -15,8 +15,7 @@ using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-[Autoload(Side = ModSide.Client)]
-public sealed class WeepEntityChainSystem : ModSystem
+internal static class WeepEntityChainSystem
 {
     private const string PlayerKey = "Weep.Entity.Player";
 
@@ -39,7 +38,7 @@ public sealed class WeepEntityChainSystem : ModSystem
     private static bool capturing;
     private static bool playerQueued;
 
-    public override void Load()
+    internal static void Load()
     {
         if (Main.dedServ)
             return;
@@ -47,7 +46,7 @@ public sealed class WeepEntityChainSystem : ModSystem
         On_Main.DrawPlayers_AfterProjectiles += DrawPlayers;
     }
 
-    public override void Unload()
+    internal static void Unload()
     {
         if (!Main.dedServ)
         {
@@ -59,18 +58,14 @@ public sealed class WeepEntityChainSystem : ModSystem
         _cachedPassArray = null;
     }
 
-    public override void ClearWorld() => Reset();
-
-    public override void OnWorldUnload() => Reset();
-
-    private static void Reset()
+    internal static void Reset()
     {
         Npcs.Clear();
         capturing = false;
         playerQueued = false;
     }
 
-    public override void PostUpdateEverything() => QueueEntities();
+    internal static void Update() => QueueEntities();
 
     private static void QueueEntities()
     {

@@ -229,7 +229,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         using var scope = WeepSpriteBatchScope.Begin(
             spriteBatch,
             SpriteSortMode.Immediate,
-            WeepBlendStates.PremultipliedAdditive,
+            ChrysosRenderState.PremultipliedAdditive,
             Main.DefaultSamplerState,
             shader
         );

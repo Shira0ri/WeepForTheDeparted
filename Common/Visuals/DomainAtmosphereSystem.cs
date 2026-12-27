@@ -9,8 +9,7 @@ using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-[Autoload(Side = ModSide.Client)]
-public sealed partial class DomainAtmosphereSystem : ModSystem
+public static partial class DomainAtmosphereSystem
 {
     private enum ParticleKind
     {
@@ -46,17 +45,8 @@ public sealed partial class DomainAtmosphereSystem : ModSystem
     private static int timer;
     private static Vector2 previousScreenPosition;
 
-    public override void Load() =>
-        ChrysosWorldRenderSystem.RegisterWorldPass(
-            ChrysosWorldRenderPass.AfterDust,
-            Draw,
-            isActive: HasWork,
-            weight: DomainAtmosphereTuning.PassWeight
-        );
-
-    public override void Unload()
+    internal static void Unload()
     {
-        ChrysosWorldRenderSystem.UnregisterWorldPass(ChrysosWorldRenderPass.AfterDust, Draw);
         Reset();
         DisposeTextures();
     }
@@ -80,22 +70,16 @@ public sealed partial class DomainAtmosphereSystem : ModSystem
         });
     }
 
-    public override void ClearWorld() => Reset();
-
-    public override void OnWorldLoad() => Reset();
-
-    public override void OnWorldUnload() => Reset();
-
-    private static void Reset()
+    internal static void Reset()
     {
         Array.Clear(Particles, 0, Particles.Length);
         cursor = timer = 0;
         previousScreenPosition = Main.screenPosition;
     }
 
-    private static bool HasWork() => !Main.gameMenu && NihilityDomainSystem.IsDomainActive;
+    internal static bool HasWork() => !Main.gameMenu && NihilityDomainSystem.IsDomainActive;
 
-    public override void PostUpdateEverything() => UpdateAtmosphere();
+    internal static void Update() => UpdateAtmosphere();
 
     private static void UpdateAtmosphere()
     {
@@ -357,7 +341,7 @@ public sealed partial class DomainAtmosphereSystem : ModSystem
         cursor = (cursor + 1) % Particles.Length;
     }
 
-    private static void Draw(SpriteBatch batch, GraphicsDevice device)
+    internal static void Draw(SpriteBatch batch, GraphicsDevice device)
     {
         EnsureTextures(device);
         DrawParticles(batch, false);

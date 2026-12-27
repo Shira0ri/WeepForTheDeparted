@@ -4,7 +4,7 @@ using WeepForTheDeparted.Common.Configs;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class DomainWaterWakeSystem
+public static partial class DomainWaterWakeSystem
 {
     internal static void RunWakeLifecycleTests()
     {
@@ -29,15 +29,15 @@ public sealed partial class DomainWaterWakeSystem
             CheckPreserved();
             Reset();
             CheckReset();
-            var system = new DomainWaterWakeSystem();
+            var hub = new WeepWorldRenderHub();
             Add(new Wake { Position = Vector2.One, Age = 1 });
-            system.OnWorldUnload();
+            hub.OnWorldUnload();
             CheckReset();
             Add(new Wake { Position = Vector2.One, Age = 1 });
-            system.OnWorldLoad();
+            hub.OnWorldLoad();
             CheckReset();
             Add(new Wake { Position = Vector2.One, Age = 1 });
-            system.ClearWorld();
+            hub.ClearWorld();
             CheckReset();
         }
         finally

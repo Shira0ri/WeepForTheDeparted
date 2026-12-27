@@ -61,7 +61,7 @@ public class CrimsonBloomPrt : WeepParticle
             using var scope = WeepSpriteBatchScope.Begin(
                 sb,
                 SpriteSortMode.Immediate,
-                WeepBlendStates.PremultipliedAdditive,
+                ChrysosRenderState.PremultipliedAdditive,
                 effect: shader
             );
             if (!scope.IsValid)

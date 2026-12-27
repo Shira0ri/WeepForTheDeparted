@@ -173,7 +173,7 @@ internal static partial class AcheronUltOrbRenderer
             sb,
             ref batchOpen,
             SpriteSortMode.Immediate,
-            WeepBlendStates.PremultipliedAdditive,
+            ChrysosRenderState.PremultipliedAdditive,
             SamplerState.LinearClamp,
             shader
         );
@@ -212,7 +212,7 @@ internal static partial class AcheronUltOrbRenderer
             sb,
             ref batchOpen,
             SpriteSortMode.Immediate,
-            WeepBlendStates.PremultipliedAdditive,
+            ChrysosRenderState.PremultipliedAdditive,
             SamplerState.LinearClamp,
             null
         );
@@ -273,7 +273,7 @@ internal static partial class AcheronUltOrbRenderer
                 sb,
                 ref batchOpen,
                 SpriteSortMode.Immediate,
-                WeepBlendStates.PremultipliedAdditive,
+                ChrysosRenderState.PremultipliedAdditive,
                 SamplerState.LinearClamp,
                 shader
             );
@@ -380,7 +380,7 @@ internal static partial class AcheronUltOrbRenderer
             sb,
             ref batchOpen,
             SpriteSortMode.Immediate,
-            WeepBlendStates.PremultipliedAdditive,
+            ChrysosRenderState.PremultipliedAdditive,
             SamplerState.LinearClamp,
             null
         );

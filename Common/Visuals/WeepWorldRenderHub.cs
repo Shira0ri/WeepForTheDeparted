@@ -38,6 +38,10 @@ public sealed class WeepWorldRenderHub : ModSystem
     {
         RegisterTilePasses();
         RegisterPlayerAndInfernoPasses();
+        WeepEntityChainSystem.Load();
+        NaughtWaterReflectionSystem.Load();
+        DomainWaterWakeSystem.Load();
+        RainbladeFlowerSystem.Load();
     }
 
     private static void RegisterTilePasses()
@@ -142,12 +146,25 @@ public sealed class WeepWorldRenderHub : ModSystem
             isActive: RainbladeFlowerSystem.HasAnyDrawable,
             weight: 1.5f
         );
+
+        ChrysosWorldRenderSystem.RegisterWorldPass(
+            ChrysosWorldRenderPass.AfterDust,
+            DomainAtmosphereSystem.Draw,
+            isActive: DomainAtmosphereSystem.HasWork,
+            weight: DomainAtmosphereTuning.PassWeight
+        );
     }
 
     public override void Unload()
     {
         UnregisterTilePasses();
         UnregisterOtherPasses();
+        WeepEntityChainSystem.Unload();
+        NaughtWaterReflectionSystem.Unload();
+        DomainAtmosphereSystem.Unload();
+        DomainWaterWakeSystem.Unload();
+        NihilityAfterimageRenderer.ResetState();
+        RainbladeFlowerSystem.Unload();
         ScreenBreakFinisherSystem.ClearAll();
         ClearBuckets();
         cachedRiftType =
@@ -218,28 +235,36 @@ public sealed class WeepWorldRenderHub : ModSystem
             ChrysosWorldRenderPass.AfterDust,
             RainbladeFlowerSystem.DrawAfterDust
         );
+        ChrysosWorldRenderSystem.UnregisterWorldPass(
+            ChrysosWorldRenderPass.AfterDust,
+            DomainAtmosphereSystem.Draw
+        );
     }
 
-    public override void OnWorldLoad()
+    public override void PostDrawTiles() => NaughtWaterReflectionSystem.PostDrawTiles();
+
+    private static void ResetVisualSession()
     {
         ScreenBreakFinisherSystem.ClearAll();
         ClearBuckets();
         NaughtSlashRenderSystem.ClearAll();
+        NaughtWaterReflectionSystem.ResetWorld();
+        DomainAtmosphereSystem.Reset();
+        DomainWaterWakeSystem.Reset();
+        NihilityAfterimageRenderer.ResetState();
+        RainbladeFlowerSystem.Reset();
+        WeepEntityChainSystem.Reset();
     }
+
+    public override void OnWorldLoad() => ResetVisualSession();
 
     public override void OnWorldUnload()
     {
-        ScreenBreakFinisherSystem.ClearAll();
-        ClearBuckets();
-        NaughtSlashRenderSystem.ClearAll();
+        ResetVisualSession();
         Ult3DRenderHandle.ResetSessionHealth();
     }
 
-    public override void ClearWorld()
-    {
-        OnWorldLoad();
-        Ult3DRenderHandle.ResetSessionHealth();
-    }
+    public override void ClearWorld() => OnWorldUnload();
 
     public override void PostUpdateProjectiles()
     {
@@ -248,6 +273,13 @@ public sealed class WeepWorldRenderHub : ModSystem
 
     public override void PostUpdateEverything()
     {
+        DomainAtmosphereSystem.Update();
+        DomainWaterWakeSystem.Update();
+        NaughtWaterReflectionSystem.Update();
+        RainbladeFlowerSystem.Update();
+        WeepDualFieldDistortionSystem.Update();
+        WeepEntityChainSystem.Update();
+
         if (Main.gameMenu)
         {
             ClearBuckets();

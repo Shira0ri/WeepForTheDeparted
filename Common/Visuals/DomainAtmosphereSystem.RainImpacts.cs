@@ -5,7 +5,7 @@ using Terraria;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class DomainAtmosphereSystem
+public static partial class DomainAtmosphereSystem
 {
     private static bool IsRainEffect(ParticleKind kind) =>
         kind is ParticleKind.Rain or ParticleKind.Splash or ParticleKind.ImpactRing;

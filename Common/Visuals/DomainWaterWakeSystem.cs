@@ -11,8 +11,7 @@ using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-[Autoload(Side = ModSide.Client)]
-public sealed partial class DomainWaterWakeSystem : ModSystem
+public static partial class DomainWaterWakeSystem
 {
     private const string Owner = "Weep.DomainWaterWake";
     private static readonly List<Wake> Wakes = new();
@@ -93,12 +92,12 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
         Wakes.Add(wake);
     }
 
-    public override void Load()
+    internal static void Load()
     {
         Main.OnResolutionChanged += ResolutionChanged;
     }
 
-    public override void Unload()
+    internal static void Unload()
     {
         Main.OnResolutionChanged -= ResolutionChanged;
         Reset();
@@ -122,15 +121,9 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
         });
     }
 
-    public override void ClearWorld() => Reset();
-
-    public override void OnWorldLoad() => Reset();
-
-    public override void OnWorldUnload() => Reset();
-
     private static void ResolutionChanged(Vector2 size) => ReleaseRenderTarget();
 
-    private static void Reset()
+    internal static void Reset()
     {
         Wakes.Clear();
         rainTimer = stepTimer = 0;
@@ -145,7 +138,7 @@ public sealed partial class DomainWaterWakeSystem : ModSystem
         ChrysosRenderTargetPool.Release(Owner);
     }
 
-    public override void PostUpdateEverything()
+    internal static void Update()
     {
         if (Main.gameMenu || !NihilityDomainSystem.IsDomainActive)
         {

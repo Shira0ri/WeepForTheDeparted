@@ -73,7 +73,7 @@ public partial class BloodBlossomNeedle
         if (fx.Techniques["EmissiveTech"] is { } emissiveTech)
         {
             fx.CurrentTechnique = emissiveTech;
-            scope.Device.BlendState = WeepBlendStates.PremultipliedAdditive;
+            scope.Device.BlendState = ChrysosRenderState.PremultipliedAdditive;
             foreach (EffectPass pass in emissiveTech.Passes)
             {
                 pass.Apply();

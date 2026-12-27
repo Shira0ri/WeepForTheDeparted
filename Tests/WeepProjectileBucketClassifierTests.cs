@@ -113,22 +113,32 @@ public static class WeepProjectileBucketClassifierTests
     private static void VerifyClientAutoloadAndLifecycle()
     {
         RequireClientAutoload(typeof(WeepWorldRenderHub));
-        RequireClientAutoload(typeof(NihilityAfterimageRenderer));
         RequireClientAutoload(typeof(NihilityAfterimageTintPlayer));
         RequireDeclaredMethods(
             typeof(WeepWorldRenderHub),
             "Load",
             "Unload",
+            "PostDrawTiles",
             "OnWorldLoad",
             "OnWorldUnload",
-            "ClearWorld"
+            "ClearWorld",
+            "PostUpdateEverything"
         );
-        RequireDeclaredMethods(
-            typeof(NihilityAfterimageRenderer),
-            "OnModUnload",
-            "OnWorldUnload",
-            "ClearWorld"
-        );
+        RequireNotModSystem(typeof(WeepEntityChainSystem));
+        RequireNotModSystem(typeof(NaughtWaterReflectionSystem));
+        RequireNotModSystem(typeof(DomainAtmosphereSystem));
+        RequireNotModSystem(typeof(DomainWaterWakeSystem));
+        RequireNotModSystem(typeof(NihilityAfterimageRenderer));
+        RequireNotModSystem(typeof(RainbladeFlowerSystem));
+        RequireNotModSystem(typeof(WeepDualFieldDistortionSystem));
+    }
+
+    private static void RequireNotModSystem(Type type)
+    {
+        if (typeof(ModSystem).IsAssignableFrom(type))
+            throw new InvalidOperationException(
+                $"{type.Name} should be driven by WeepWorldRenderHub instead of registering a separate ModSystem."
+            );
     }
 
     private static void RequireDeclaredMethods(Type type, params string[] hooks)

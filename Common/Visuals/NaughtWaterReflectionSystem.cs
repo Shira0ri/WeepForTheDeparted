@@ -9,41 +9,34 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-[Autoload(Side = ModSide.Client)]
-public sealed partial class NaughtWaterReflectionSystem : ModSystem
+public static partial class NaughtWaterReflectionSystem
 {
     private const string SourceOwner = "WeepForTheDeparted.WaterReflection.Source";
     private static RenderTarget2D? _source;
     private static bool _captured;
     private static Vector2 _captureScreenPosition;
 
-    public override void Load()
+    internal static void Load()
     {
         On_Main.CheckMonoliths += CaptureBeforeWorld;
         On_PlayerDrawLayers.DrawPlayer_RenderAllLayers += DrawCapturedPlayerLayers;
     }
 
-    public override void Unload()
+    internal static void Unload()
     {
         On_Main.CheckMonoliths -= CaptureBeforeWorld;
         On_PlayerDrawLayers.DrawPlayer_RenderAllLayers -= DrawCapturedPlayerLayers;
         ResetWorld();
     }
 
-    public override void PostDrawTiles()
+    internal static void PostDrawTiles()
     {
         NihilityDomainRender.DrawForegroundWater(Main.spriteBatch);
         if (NihilityDomainSystem.WorldDarkenAmount <= 0.005f)
             CompositeAfterTerrain();
     }
 
-    public override void ClearWorld() => ResetWorld();
-
-    public override void OnWorldLoad() => ResetWorld();
-
-    public override void OnWorldUnload() => ResetWorld();
-
-    public override void PostUpdateEverything()
+    internal static void Update()
     {
         Player player = Main.LocalPlayer;
         if (Main.gameMenu || !player.active || player.dead || player.ghost)
@@ -58,7 +51,7 @@ public sealed partial class NaughtWaterReflectionSystem : ModSystem
             ReleaseSource();
     }
 
-    private static void ResetWorld()
+    internal static void ResetWorld()
     {
         NaughtParticleReflection.Clear();
         NaughtDustReflection.Clear();

@@ -10,7 +10,7 @@ using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class NaughtWaterReflectionSystem
+public static partial class NaughtWaterReflectionSystem
 {
     internal static void CompositeAfterTerrain()
     {

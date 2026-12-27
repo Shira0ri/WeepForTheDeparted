@@ -203,7 +203,7 @@ internal static partial class NaughtSlashArcRenderer
             }
 
             fx.CurrentTechnique = emissiveTech;
-            device.BlendState = WeepBlendStates.PremultipliedAdditive;
+            device.BlendState = ChrysosRenderState.PremultipliedAdditive;
             WeepRenderScope.DrawAxesQuad(device, fx, center, halfAxisX, halfAxisY);
         }
         finally

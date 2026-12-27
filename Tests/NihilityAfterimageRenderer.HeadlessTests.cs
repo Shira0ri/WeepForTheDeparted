@@ -8,7 +8,7 @@ using Terraria.DataStructures;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class NihilityAfterimageRenderer
+public static partial class NihilityAfterimageRenderer
 {
     internal static void RunRimTests()
     {

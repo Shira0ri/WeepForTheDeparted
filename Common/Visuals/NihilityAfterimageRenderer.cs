@@ -10,8 +10,7 @@ namespace WeepForTheDeparted.Common.Visuals;
 /// Client-only offscreen mannequin renderer for Naught shadow clones and 2.5D Ultimate ghosts.
 /// Preserves the owner's full vanity, armor, accessories, and dyes during a scoped draw pass.
 /// </summary>
-[Autoload(Side = ModSide.Client)]
-public sealed partial class NihilityAfterimageRenderer : ModSystem
+public static partial class NihilityAfterimageRenderer
 {
     private enum GhostPassMode : byte
     {
@@ -43,19 +42,13 @@ public sealed partial class NihilityAfterimageRenderer : ModSystem
     private static int lastSyncOwner = -1;
     private static uint lastSyncTick;
 
-    private static void ResetState()
+    internal static void ResetState()
     {
         mannequin = null;
         activePass = default;
         lastSyncOwner = -1;
         lastSyncTick = 0;
     }
-
-    public override void OnModUnload() => ResetState();
-
-    public override void OnWorldUnload() => ResetState();
-
-    public override void ClearWorld() => ResetState();
 
     private static bool SyncItemSlots(Item[] src, Item[] dst)
     {

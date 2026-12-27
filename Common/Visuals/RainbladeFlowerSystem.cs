@@ -10,8 +10,7 @@ using WeepForTheDeparted.Common.Networking;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-[Autoload(Side = ModSide.Client)]
-public sealed partial class RainbladeFlowerSystem : ModSystem
+public static partial class RainbladeFlowerSystem
 {
     private sealed class Flower
     {
@@ -264,7 +263,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         }
     }
 
-    public override void Load() => LoadDrawAssets();
+    internal static void Load() => LoadDrawAssets();
 
     internal static bool IsEnabled() =>
         WeepClientConfig.Instance?.EnableRainbladeFlowerEffects ?? true;
@@ -414,7 +413,7 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         }
     }
 
-    public override void PostUpdateEverything()
+    internal static void Update()
     {
         if (Main.gameMenu)
         {
@@ -465,13 +464,9 @@ public sealed partial class RainbladeFlowerSystem : ModSystem
         return owner.active && (owner.whoAmI == Main.myPlayer || DomainNet.CanPresent(owner));
     }
 
-    public override void ClearWorld() => Flowers.Clear();
+    internal static void Reset() => Flowers.Clear();
 
-    public override void OnWorldLoad() => Flowers.Clear();
-
-    public override void OnWorldUnload() => Flowers.Clear();
-
-    public override void Unload()
+    internal static void Unload()
     {
         Flowers.Clear();
         UnloadDrawAssets();

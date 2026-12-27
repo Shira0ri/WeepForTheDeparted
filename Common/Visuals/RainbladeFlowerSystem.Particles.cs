@@ -5,7 +5,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class RainbladeFlowerSystem
+public static partial class RainbladeFlowerSystem
 {
     private static void ShedPetal(Flower flower)
     {

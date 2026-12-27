@@ -12,10 +12,9 @@ using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-[Autoload(Side = ModSide.Client)]
-public sealed class WeepDualFieldDistortionSystem : ModSystem
+internal static class WeepDualFieldDistortionSystem
 {
-    public override void PostUpdateEverything()
+    internal static void Update()
     {
         if (Main.dedServ || Main.gameMenu)
             return;

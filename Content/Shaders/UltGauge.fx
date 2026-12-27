@@ -32,7 +32,7 @@ static const float TWO_PI = 6.2831853;
 // Technique 1: PetalFlash
 // Sweeps a bright premultiplied-additive wave from petal base (G=0) to tip (G=1),
 // emphasizing the sharp inner rim (B) and outer aura halo (R).
-// Drawn with WeepBlendStates.PremultipliedAdditive (One, One) so energy is
+// Drawn with ChrysosRenderState.PremultipliedAdditive (One, One) so energy is
 // never squared by SourceAlpha.
 // -----------------------------------------------------------------------------
 float4 PS_PetalFlash(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
@@ -66,7 +66,7 @@ float4 PS_PetalFlash(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : C
 // -----------------------------------------------------------------------------
 // Technique 2: ReadyEnergy
 // Clips dual-layer scrolling/polar noise strictly inside Ring_FullMask (s0).
-// Drawn with WeepBlendStates.PremultipliedAdditive (One, One) so violet (Ready)
+// Drawn with ChrysosRenderState.PremultipliedAdditive (One, One) so violet (Ready)
 // or crimson (Ult) energy flows cleanly without SourceAlpha alpha-squaring.
 // -----------------------------------------------------------------------------
 float4 PS_ReadyEnergy(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0

@@ -6,7 +6,7 @@ using Terraria.DataStructures;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class NihilityAfterimageRenderer
+public static partial class NihilityAfterimageRenderer
 {
     private static readonly Vector2[] OctoboltRimDirs =
     [

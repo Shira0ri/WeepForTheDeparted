@@ -1,6 +1,6 @@
 // =============================================================================
 // FlowerBloom.fx — Premultiplied floral unfurl & glowing edge bloom (ps_3_0)
-// Drawn under WeepBlendStates.PremultipliedAdditive (One, One) in both
+// Drawn under ChrysosRenderState.PremultipliedAdditive (One, One) in both
 // CrimsonBloomPrt and BloodLotusShockwave so HDR emission stays textbook
 // and alpha is never double-multiplied under SourceAlpha additive blending.
 // =============================================================================

@@ -10,7 +10,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class NaughtWaterReflectionSystem
+public static partial class NaughtWaterReflectionSystem
 {
     private static void CaptureBeforeWorld(On_Main.orig_CheckMonoliths orig)
     {

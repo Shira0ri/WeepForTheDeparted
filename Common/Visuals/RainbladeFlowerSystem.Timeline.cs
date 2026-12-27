@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class RainbladeFlowerSystem
+public static partial class RainbladeFlowerSystem
 {
     internal readonly record struct FlowerState(
         bool Active,

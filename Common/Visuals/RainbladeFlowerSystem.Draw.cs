@@ -10,7 +10,7 @@ using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class RainbladeFlowerSystem
+public static partial class RainbladeFlowerSystem
 {
     private static Asset<Texture2D>? voidHaloAsset;
     private static Asset<Texture2D>? inkSplashAsset;

@@ -2,7 +2,7 @@ using Terraria.DataStructures;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class NaughtWaterReflectionSystem
+public static partial class NaughtWaterReflectionSystem
 {
     private static void DrawCapturedPlayerLayers(
         On_PlayerDrawLayers.orig_DrawPlayer_RenderAllLayers orig,

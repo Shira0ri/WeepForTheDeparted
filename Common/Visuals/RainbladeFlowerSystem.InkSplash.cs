@@ -7,7 +7,7 @@ using WeepForTheDeparted.Common;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class RainbladeFlowerSystem
+public static partial class RainbladeFlowerSystem
 {
     private static void CreateInkSplash(AuraRandom random, AuraData aura)
     {
