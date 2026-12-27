@@ -11,25 +11,58 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate
 {
+    internal static Matrix ResolveResurgeViewTransform(
+        NaughtPlayer? np,
+        Vector2 screenSize,
+        out float zoom
+    )
+    {
+        Matrix viewTransform = Main.dedServ
+            ? Matrix.Identity
+            : ScreenBreakFinisherSystem.AdjustViewTransformZoom(
+                Main.GameViewMatrix?.TransformationMatrix ?? Matrix.Identity,
+                screenSize,
+                np?.UltCameraAppliedZoom ?? 1f,
+                1.00f
+            );
+        float scaleX = MathF.Abs(viewTransform.M11);
+        zoom =
+            !Main.dedServ && scaleX > 0.1f && float.IsFinite(scaleX) ? MathF.Max(scaleX, 0.5f) : 1f;
+        return viewTransform;
+    }
+
     internal static Vector2 ComputeResurgeFrameScreenPos(
-        Vector2 safeFrameOrigin,
+        Vector2 targetWorld,
+        int facingDir,
+        Vector2 screenSize,
+        Matrix targetViewTransform
+    )
+    {
+        Vector2 epicenterScreen = ScreenBreakFinisherSystem.GetEpicenterScreenPos(
+            screenSize,
+            facingDir
+        );
+        Vector2 localOffset =
+            MathF.Abs(targetViewTransform.Determinant()) <= 1e-6f
+                ? epicenterScreen
+                : Vector2.Transform(epicenterScreen, Matrix.Invert(targetViewTransform));
+        return NaughtPlayer.ClampScreenPosition(targetWorld - localOffset);
+    }
+
+    internal static Vector2 ComputeResurgeFrameScreenPos(
+        Vector2 targetWorld,
         int facingDir,
         Vector2 screenSize,
         float zoom
     )
     {
-        float playerFrameX =
-            facingDir >= 0
-                ? ScreenBreakFinisherTuning.PlayerFrameRightX
-                : 1f - ScreenBreakFinisherTuning.PlayerFrameRightX;
         float safeZoom = zoom > 0.1f && float.IsFinite(zoom) ? zoom : 1f;
-        Vector2 halfScreen = screenSize * 0.5f;
-        Vector2 screenOffset = new(
-            (playerFrameX - 0.5f) * screenSize.X,
-            (ScreenBreakFinisherTuning.PlayerFrameY - 0.5f) * screenSize.Y
-        );
-        Vector2 desiredCenter = safeFrameOrigin - screenOffset / safeZoom;
-        return NaughtPlayer.ClampScreenPosition(desiredCenter - halfScreen);
+        Vector2 half = screenSize * 0.5f;
+        Matrix viewTransform =
+            Matrix.CreateTranslation(-half.X, -half.Y, 0f)
+            * Matrix.CreateScale(safeZoom, safeZoom, 1f)
+            * Matrix.CreateTranslation(half.X, half.Y, 0f);
+        return ComputeResurgeFrameScreenPos(targetWorld, facingDir, screenSize, viewTransform);
     }
 
     private Vector2 ComputeCombatAnchorScreenPos()
@@ -60,27 +93,37 @@ public partial class SlashedDreamUltimate
             return;
         }
 
-        if (isSwinging && swingType == 3 && swingTimer >= coilEndTick)
-        {
-            np.HoldUltCamera();
-            return;
-        }
-
         if (isSwinging && swingType == 3)
         {
-            float zoom = Main.GameViewMatrix?.Zoom.X ?? 1f;
+            Vector2 screenSize = new(Main.screenWidth, Main.screenHeight);
+            Matrix targetView = ResolveResurgeViewTransform(np, screenSize, out _);
+            Vector2 anchor = resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin;
             Vector2 resurgeScreen = ComputeResurgeFrameScreenPos(
-                SafeFrameOrigin,
+                anchor,
                 LockedFacingDir,
-                new Vector2(Main.screenWidth, Main.screenHeight),
-                zoom
+                screenSize,
+                targetView
             );
-            np.SetUltCameraTarget(
-                resurgeScreen,
-                posStiffness: IsFastUltimateEnabled ? 16f : 11.5f,
-                desiredZoom: 1.00f,
-                zoomStiffness: 10.0f,
-                desiredVignette: 0.52f
+            if (swingTimer >= coilEndTick)
+            {
+                np.HoldUltCameraAt(resurgeScreen, zoom: 1.00f, vignette: 0.52f);
+                return;
+            }
+
+            if (!resurgeCamStartCaptured)
+            {
+                resurgeCamStartCaptured = true;
+                resurgeCamStartScreenPos = np.UltLockedScreenPos;
+                resurgeCamStartZoom = np.UltCameraZoom;
+                resurgeCamStartVignette = np.UltCameraVignetteIntensity;
+            }
+
+            float t = MathHelper.Clamp(swingTimer / (float)Math.Max(1, coilEndTick), 0f, 1f);
+            float ease = Ult3DProjection.EaseOutCubic(t);
+            np.SetUltCameraExact(
+                Vector2.Lerp(resurgeCamStartScreenPos, resurgeScreen, ease),
+                MathHelper.Lerp(resurgeCamStartZoom, 1.00f, ease),
+                MathHelper.Lerp(resurgeCamStartVignette, 0.52f, ease)
             );
             return;
         }

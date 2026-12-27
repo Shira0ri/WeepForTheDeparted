@@ -115,7 +115,8 @@ internal static partial class DismemberNet
                 Vector2.Zero,
                 0f,
                 0f,
-                1f
+                1f,
+                Vector2.Zero
             );
             WriteAndReceiveUltimate(oldState);
             var newSession = oldState with { Session = 2, Cast = 1, Revision = 1 };
@@ -163,6 +164,7 @@ internal static partial class DismemberNet
         w.Write(state.SheathZ);
         w.Write(state.SheathLean);
         w.Write(state.CinematicSpeed);
+        w.WriteVector(state.ResurgeAnchor);
         w.Flush();
         stream.Position = 0;
         using var r = new BinaryReader(stream);
@@ -272,7 +274,8 @@ internal static partial class DismemberNet
             Vector2.Zero,
             0f,
             0f,
-            1f
+            1f,
+            Vector2.Zero
         );
         if (
             !UltimateNet.IsValidState(valid)

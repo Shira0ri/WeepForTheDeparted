@@ -28,6 +28,11 @@ public sealed class UltCameraSystem : ModSystem
         if (Math.Abs(zoom - 1f) > 0.0005f)
         {
             Transform.Zoom *= zoom;
+            np.RecordUltCameraAppliedZoom(zoom);
+        }
+        else
+        {
+            np.RecordUltCameraAppliedZoom(1f);
         }
     }
 

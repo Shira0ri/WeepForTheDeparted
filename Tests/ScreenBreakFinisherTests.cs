@@ -536,6 +536,33 @@ internal static class ScreenBreakFinisherTests
             "resurge facing cue variant round-trip"
         );
 
+        var leftNpc = new Terraria.NPC
+        {
+            position = new Vector2(18000f, 8000f),
+            width = 32,
+            height = 32,
+        };
+        var rightNpc = new Terraria.NPC
+        {
+            position = new Vector2(22000f, 8000f),
+            width = 32,
+            height = 32,
+        };
+        var nearNpc = new Terraria.NPC
+        {
+            position = new Vector2(19986f, 8000f),
+            width = 32,
+            height = 32,
+        };
+        Vector2 origin = new(20000f, 8000f);
+        Check(
+            SlashedDreamUltimate.ResolveResurgeFacingDir(1, origin, leftNpc) == -1
+                && SlashedDreamUltimate.ResolveResurgeFacingDir(-1, origin, rightNpc) == 1
+                && SlashedDreamUltimate.ResolveResurgeFacingDir(-1, origin, nearNpc) == -1
+                && SlashedDreamUltimate.ResolveResurgeFacingDir(1, origin, null) == 1,
+            "resurge facing re-orients toward primary target and preserves facing on null/near"
+        );
+
         int prevMaxX = Terraria.Main.maxTilesX;
         int prevMaxY = Terraria.Main.maxTilesY;
         int prevW = Terraria.Main.screenWidth;
@@ -544,37 +571,9 @@ internal static class ScreenBreakFinisherTests
         {
             Terraria.Main.maxTilesX = 4200;
             Terraria.Main.maxTilesY = 1200;
-            Terraria.Main.screenWidth = 1920;
-            Terraria.Main.screenHeight = 1080;
-            Vector2 screenSize = new(1920f, 1080f);
-            Vector2 half = screenSize * 0.5f;
-            Vector2 origin = new(20000f, 8000f);
-
-            foreach (int facing in new[] { 1, -1 })
-            {
-                foreach (float zoom in new[] { 1.0f, 1.5f })
-                {
-                    Vector2 camPos = SlashedDreamUltimate.ComputeResurgeFrameScreenPos(
-                        origin,
-                        facing,
-                        screenSize,
-                        zoom
-                    );
-                    Vector2 playerOnScreen = half + (origin - (camPos + half)) * zoom;
-                    float expectedX =
-                        (
-                            facing >= 0
-                                ? ScreenBreakFinisherTuning.PlayerFrameRightX
-                                : 1f - ScreenBreakFinisherTuning.PlayerFrameRightX
-                        ) * screenSize.X;
-                    float expectedY = ScreenBreakFinisherTuning.PlayerFrameY * screenSize.Y;
-                    Check(
-                        MathF.Abs(playerOnScreen.X - expectedX) < 0.1f
-                            && MathF.Abs(playerOnScreen.Y - expectedY) < 0.1f,
-                        $"camera frames player at expected v70 hold slot for facing={facing}, zoom={zoom}"
-                    );
-                }
-            }
+            Vector2 targetWorld = new(21250f, 7640f);
+            CheckResurgeSeamCollinearity(targetWorld);
+            CheckResurgeEdgeGravityAnd3DProjection(targetWorld);
         }
         finally
         {
@@ -582,6 +581,162 @@ internal static class ScreenBreakFinisherTests
             Terraria.Main.maxTilesY = prevMaxY;
             Terraria.Main.screenWidth = prevW;
             Terraria.Main.screenHeight = prevH;
+        }
+    }
+
+    private static void CheckResurgeSeamCollinearity(Vector2 targetWorld)
+    {
+        Vector2[] viewports = [new(1920f, 1080f), new(2560f, 1080f), new(1600f, 1200f)];
+        foreach (Vector2 screenSize in viewports)
+        {
+            Terraria.Main.screenWidth = (int)screenSize.X;
+            Terraria.Main.screenHeight = (int)screenSize.Y;
+            Vector2 half = screenSize * 0.5f;
+
+            foreach (int facing in new[] { 1, -1 })
+            {
+                foreach (float zoom in new[] { 1.0f, 1.5f, 2.0f })
+                {
+                    Matrix targetView =
+                        Matrix.CreateTranslation(-half.X, -half.Y, 0f)
+                        * Matrix.CreateScale(zoom, zoom, 1f)
+                        * Matrix.CreateTranslation(half.X, half.Y, 0f);
+                    Matrix inflatedView =
+                        Matrix.CreateTranslation(-half.X, -half.Y, 0f)
+                        * Matrix.CreateScale(zoom * 1.06f, zoom * 1.06f, 1f)
+                        * Matrix.CreateTranslation(half.X, half.Y, 0f);
+                    Matrix adjusted = ScreenBreakFinisherSystem.AdjustViewTransformZoom(
+                        inflatedView,
+                        screenSize,
+                        1.06f,
+                        1.00f
+                    );
+                    Vector2 camPos = SlashedDreamUltimate.ComputeResurgeFrameScreenPos(
+                        targetWorld,
+                        facing,
+                        screenSize,
+                        adjusted
+                    );
+                    var targetOnScreen = Vector2.Transform(targetWorld - camPos, targetView);
+                    Vector2 expectedEpicenter = ScreenBreakFinisherSystem.GetEpicenterScreenPos(
+                        screenSize,
+                        facing
+                    );
+                    Check(
+                        Vector2.Distance(targetOnScreen, expectedEpicenter) < 0.1f,
+                        $"camera frames targetWorld on epicenter for {screenSize.X}x{screenSize.Y}, facing={facing}, zoom={zoom}"
+                    );
+
+                    var (windup, flashEnd, settle, epicenter, seamAngle) =
+                        SlashedDreamUltimate.ComputeResurgeSeamPointsForViewport(
+                            camPos,
+                            screenSize,
+                            adjusted,
+                            facing,
+                            targetWorld
+                        );
+                    Check(
+                        Vector2.Distance(epicenter, targetWorld) < 0.1f,
+                        $"seam epicenter matches targetWorld for {screenSize.X}x{screenSize.Y}, facing={facing}, zoom={zoom}"
+                    );
+                    Vector2 seamDir = new(MathF.Cos(seamAngle), MathF.Sin(seamAngle));
+                    Vector2 seamPerp = new(-seamDir.Y, seamDir.X);
+                    float windupPerp = MathF.Abs(Vector2.Dot(windup - epicenter, seamPerp));
+                    float settlePerp = MathF.Abs(Vector2.Dot(settle - epicenter, seamPerp));
+                    float flashPerp = MathF.Abs(Vector2.Dot(flashEnd - epicenter, seamPerp));
+                    Check(
+                        windupPerp < 0.1f && settlePerp < 0.1f && flashPerp < 0.1f,
+                        $"windup/settle/flashEnd collinear with seam for {screenSize.X}x{screenSize.Y}, facing={facing}, zoom={zoom}"
+                    );
+                    Check(
+                        (windup.X - epicenter.X) * facing < -50f
+                            && (settle.X - epicenter.X) * facing > 50f
+                            && (flashEnd.X - settle.X) * facing > 0f,
+                        $"windup behind and settle/overshoot ahead of target for facing={facing}"
+                    );
+                }
+            }
+        }
+    }
+
+    private static void CheckResurgeEdgeGravityAnd3DProjection(Vector2 targetWorld)
+    {
+        Terraria.Main.screenWidth = 1920;
+        Terraria.Main.screenHeight = 1080;
+        Vector2 edgeTarget = new(120f, 120f);
+        Vector2 edgeCam = SlashedDreamUltimate.ComputeResurgeFrameScreenPos(
+            edgeTarget,
+            1,
+            new Vector2(1920f, 1080f),
+            1.0f
+        );
+        var (edgeWindup, _, edgeSettle, edgeEpicenter, edgeAngle) =
+            SlashedDreamUltimate.ComputeResurgeSeamPointsForViewport(
+                edgeCam,
+                new Vector2(1920f, 1080f),
+                Matrix.Identity,
+                1,
+                edgeTarget
+            );
+        Vector2 edgePerp = new(-MathF.Sin(edgeAngle), MathF.Cos(edgeAngle));
+        Check(
+            MathF.Abs(Vector2.Dot(edgeWindup - edgeEpicenter, edgePerp)) < 0.1f
+                && MathF.Abs(Vector2.Dot(edgeSettle - edgeEpicenter, edgePerp)) < 0.1f,
+            "world-edge clamped resurge keeps dash collinear with ScreenBreak seam"
+        );
+
+        Vector2 flipHalf = new(960f, 540f);
+        Matrix flipTarget =
+            Matrix.CreateTranslation(-flipHalf.X, -flipHalf.Y, 0f)
+            * Matrix.CreateScale(1.5f, -1.5f, 1f)
+            * Matrix.CreateTranslation(flipHalf.X, flipHalf.Y, 0f);
+        Matrix flipInflated =
+            Matrix.CreateTranslation(-flipHalf.X, -flipHalf.Y, 0f)
+            * Matrix.CreateScale(1.5f * 1.05f, -1.5f * 1.05f, 1f)
+            * Matrix.CreateTranslation(flipHalf.X, flipHalf.Y, 0f);
+        Matrix flipAdjusted = ScreenBreakFinisherSystem.AdjustViewTransformZoom(
+            flipInflated,
+            new Vector2(1920f, 1080f),
+            1.05f,
+            1.00f
+        );
+        Vector2 flipCam = SlashedDreamUltimate.ComputeResurgeFrameScreenPos(
+            targetWorld,
+            1,
+            new Vector2(1920f, 1080f),
+            flipAdjusted
+        );
+        var flipProjected = Vector2.Transform(targetWorld - flipCam, flipTarget);
+        Check(
+            Vector2.Distance(
+                flipProjected,
+                ScreenBreakFinisherSystem.GetEpicenterScreenPos(new Vector2(1920f, 1080f), 1)
+            ) < 0.1f,
+            "gravity-flipped resurge camera frames targetWorld on epicenter"
+        );
+
+        var ult = new SlashedDreamUltimate();
+        Vector2 farWorld = new(1400f, -520f);
+        foreach (
+            float z in new[]
+            {
+                ScreenBreakFinisherTuning.ResurgeWindupZ,
+                0f,
+                ScreenBreakFinisherTuning.ResurgeOvershootZ,
+            }
+        )
+        {
+            UltCoord3D coord = ult.WorldPosTo3DAtZ(farWorld, z);
+            Vector2 projected = Ult3DProjection.Project(
+                coord,
+                ult.SafeFrameOrigin,
+                ult.LockedFacingDir,
+                out _
+            );
+            Check(
+                Vector2.Distance(projected, farWorld) < 0.05f,
+                $"WorldPosTo3DAtZ round-trips at far offset for z={z}"
+            );
         }
     }
 

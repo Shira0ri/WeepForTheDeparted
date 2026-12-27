@@ -13,21 +13,21 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate
 {
-    private UltCoord3D MirroredScreen3D(float rightWhenFacingRight, float up, float z)
+    internal UltCoord3D WorldPosTo3DAtZ(Vector2 worldPos, float z)
     {
         float clampedZ = MathHelper.Clamp(z, Ult3DProjection.MinZ, Ult3DProjection.MaxZ);
         float persp = Ult3DProjection.GetPerspectiveScale(clampedZ);
-        float dir = LockedFacingDir >= 0 ? 1f : -1f;
-        float f = (rightWhenFacingRight - clampedZ * Ult3DProjection.ZHorizontalSkew * dir) / persp;
-        float u = (up + clampedZ * Ult3DProjection.ZVerticalHorizonBias) / persp;
+        float dir = LockedFacingDir < 0 ? -1f : 1f;
+        float f =
+            ((worldPos.X - SafeFrameOrigin.X) - clampedZ * Ult3DProjection.ZHorizontalSkew)
+            / (dir * persp);
+        float u =
+            (-(worldPos.Y - SafeFrameOrigin.Y) + clampedZ * Ult3DProjection.ZVerticalHorizonBias)
+            / persp;
         return new UltCoord3D(f, u, clampedZ);
     }
 
-    private UltCoord3D WorldPosToFlat3D(Vector2 worldPos)
-    {
-        float dir = LockedFacingDir < 0 ? -1f : 1f;
-        return new((worldPos.X - SafeFrameOrigin.X) * dir, -(worldPos.Y - SafeFrameOrigin.Y), 0f);
-    }
+    private UltCoord3D WorldPosToFlat3D(Vector2 worldPos) => WorldPosTo3DAtZ(worldPos, 0f);
 
     private UltCoord3D WorldDirToFlat3D(Vector2 worldDir)
     {
@@ -113,17 +113,48 @@ public partial class SlashedDreamUltimate
         }
     }
 
-    private void EvaluateResurgeWindup(UltCoord3D windupPoisedPos)
+    private void EvaluateResurgeWindup(UltCoord3D prevPos, Vector2 windupWorld)
     {
         float c = swingTimer / (float)Math.Max(1, coilEndTick);
         float riseEase = Ult3DProjection.EaseOutCubic(MathHelper.Clamp(c * 1.4f, 0f, 1f));
-        PlayerPos3D = UltCoord3D.Lerp(stageStartPos3D, windupPoisedPos, riseEase);
+        Vector2 stageStartWorld = Ult3DProjection.Project(
+            stageStartPos3D,
+            SafeFrameOrigin,
+            LockedFacingDir,
+            out _
+        );
+        var posWorld = Vector2.Lerp(stageStartWorld, windupWorld, riseEase);
+        float posZ = MathHelper.Lerp(
+            stageStartPos3D.Z,
+            ScreenBreakFinisherTuning.ResurgeWindupZ,
+            riseEase
+        );
+        PlayerPos3D = WorldPosTo3DAtZ(posWorld, posZ);
         VisualDrawDirection = LockedFacingDir;
         PlayerLeanShear = MathHelper.Lerp(stageStartLean, -0.08f * LockedFacingDir, riseEase);
         PlayerBodyTilt = MathHelper.Lerp(-0.08f, 0f, riseEase) * LockedFacingDir;
         PlayerWidthScale = 1f;
         PlayerSquashY = MathHelper.Lerp(0.78f, 1.0f, riseEase);
         PlayerStretchAmount = 0f;
+
+        Vector2 prevWorld = Ult3DProjection.Project(
+            prevPos,
+            SafeFrameOrigin,
+            LockedFacingDir,
+            out _
+        );
+        float stepDist = Vector2.Distance(prevWorld, posWorld);
+        if (stepDist >= ScreenBreakFinisherTuning.ResurgeWindupEchoMinStepPx)
+        {
+            int echoCount = stepDist >= 110f ? 3 : 2;
+            EmitDashEchoes(
+                prevPos,
+                PlayerPos3D,
+                count: echoCount,
+                starkLead: false,
+                initialAlpha: 0.42f
+            );
+        }
 
         UltCoord3D drawBackDir = UltCoord3D
             .Lerp(
@@ -142,6 +173,10 @@ public partial class SlashedDreamUltimate
 
         if (swingTimer == Math.Min(2, Math.Max(1, coilEndTick - 1)))
         {
+            UltCoord3D windupPoisedPos = WorldPosTo3DAtZ(
+                windupWorld,
+                ScreenBreakFinisherTuning.ResurgeWindupZ
+            );
             SpawnWaterRipple(
                 new UltCoord3D(windupPoisedPos.F, WaterPlaneU, windupPoisedPos.Z),
                 120f,
@@ -155,39 +190,24 @@ public partial class SlashedDreamUltimate
         EmitResurgeWindupGleam(c);
     }
 
-    private void SpawnResurgeRibbon(UltCoord3D windupPoisedPos, UltCoord3D flashEndPos)
+    private void SpawnResurgeRibbon(
+        Vector2 windupWorld,
+        Vector2 flashEndWorld,
+        Vector2 epicenterWorld,
+        float worldSeamAngle,
+        float zoom
+    )
     {
         if (!Main.dedServ && !realRibbonSpawned)
         {
             realRibbonSpawned = true;
-            bool isLocalOwner = Owner != null && Owner.whoAmI == Main.myPlayer;
-            NaughtPlayer? np = isLocalOwner ? Owner!.GetModPlayer<NaughtPlayer>() : null;
-            np?.HoldUltCamera();
-            bool projectFromViewport =
-                isLocalOwner
-                || (Owner != null && ScreenBreakFinisherSystem.IsPresentingFor(Owner.whoAmI));
-            Vector2 fallbackEpicenter = SafeFrameOrigin + new Vector2(LockedFacingDir * 160f, 0f);
-            Vector2 screenOrigin = np is { UltCameraLocked: true }
-                ? np.UltLockedScreenPos
-                : Main.screenPosition;
-            var (epicenterWorld, worldSeamAngle) = projectFromViewport
-                ? ScreenBreakFinisherSystem.GetResurgeSeamWorld(
-                    screenOrigin,
-                    new Vector2(Main.screenWidth, Main.screenHeight),
-                    Main.GameViewMatrix?.TransformationMatrix ?? Matrix.Identity,
-                    LockedFacingDir,
-                    fallbackEpicenter
-                )
-                : (fallbackEpicenter, ScreenBreakFinisherSystem.GetSeamAngle(LockedFacingDir));
             float dirSign = LockedFacingDir < 0 ? -1f : 1f;
             Vector2 baseSeamDir = new(MathF.Cos(worldSeamAngle), MathF.Sin(worldSeamAngle));
             Vector2 sweepDir = dirSign < 0f ? -baseSeamDir : baseSeamDir;
             Vector2 perpDown = new(-sweepDir.Y * dirSign, sweepDir.X * dirSign);
-            float zoom = projectFromViewport
-                ? MathF.Max(Main.GameViewMatrix?.Zoom.X ?? 1f, 0.5f)
-                : 1f;
-            float arcRadius = 6400f / zoom;
-            float halfSpan = MathF.Max(Main.screenWidth, 960) * 0.85f / zoom;
+            float safeZoom = MathF.Max(zoom, 0.5f);
+            float arcRadius = 6400f / safeZoom;
+            float halfSpan = MathF.Max(Main.screenWidth, 960) * 0.85f / safeZoom;
             float halfArc = MathF.Atan2(halfSpan, arcRadius);
             Vector2 arcCenterWorld = epicenterWorld + perpDown * arcRadius;
 
@@ -201,8 +221,8 @@ public partial class SlashedDreamUltimate
                     EndAngle = halfArc,
                     RadiusStart = arcRadius,
                     RadiusEnd = arcRadius,
-                    WidthStart = 160f / zoom,
-                    WidthEnd = 95f / zoom,
+                    WidthStart = 160f / safeZoom,
+                    WidthEnd = 95f / safeZoom,
                     ZBiasEnd = 0f,
                     Thick = 0.72f,
                     Seed = 0.95f,
@@ -215,6 +235,14 @@ public partial class SlashedDreamUltimate
                     IsResurge = true,
                     DepthDimBias = 0f,
                 }
+            );
+            UltCoord3D windupPoisedPos = WorldPosTo3DAtZ(
+                windupWorld,
+                ScreenBreakFinisherTuning.ResurgeWindupZ
+            );
+            UltCoord3D flashEndPos = WorldPosTo3DAtZ(
+                flashEndWorld,
+                ScreenBreakFinisherTuning.ResurgeOvershootZ
             );
             SpawnWaterRipple(
                 new UltCoord3D(windupPoisedPos.F, WaterPlaneU, windupPoisedPos.Z),
@@ -235,13 +263,22 @@ public partial class SlashedDreamUltimate
 
     private void EvaluateResurgeDash(
         UltCoord3D prevPos,
-        UltCoord3D windupPoisedPos,
-        UltCoord3D flashEndPos
+        Vector2 windupWorld,
+        Vector2 flashEndWorld,
+        Vector2 epicenterWorld,
+        float worldSeamAngle,
+        float ribbonZoom
     )
     {
         float u = (swingTimer - coilEndTick) / (float)Math.Max(1, blurEndTick - coilEndTick);
         float dashEase = Ult3DProjection.EaseOutCubic(u);
-        PlayerPos3D = UltCoord3D.Lerp(windupPoisedPos, flashEndPos, dashEase);
+        var posWorld = Vector2.Lerp(windupWorld, flashEndWorld, dashEase);
+        float posZ = MathHelper.Lerp(
+            ScreenBreakFinisherTuning.ResurgeWindupZ,
+            ScreenBreakFinisherTuning.ResurgeOvershootZ,
+            dashEase
+        );
+        PlayerPos3D = WorldPosTo3DAtZ(posWorld, posZ);
         VisualDrawDirection = LockedFacingDir;
         PlayerLeanShear = 0.52f * LockedFacingDir;
         PlayerBodyTilt = 0.14f * LockedFacingDir;
@@ -251,7 +288,7 @@ public partial class SlashedDreamUltimate
         EmitDashEchoes(prevPos, PlayerPos3D, count: 5, starkLead: true, initialAlpha: 0.85f);
         EmitWaterSprayAlongPath(prevPos, PlayerPos3D, 6);
 
-        SpawnResurgeRibbon(windupPoisedPos, flashEndPos);
+        SpawnResurgeRibbon(windupWorld, flashEndWorld, epicenterWorld, worldSeamAngle, ribbonZoom);
 
         UltCoord3D cleaveBladeDir = UltCoord3D
             .Lerp(
@@ -270,15 +307,20 @@ public partial class SlashedDreamUltimate
     }
 
     private void EvaluateResurgeZanshin(
-        UltCoord3D windupPoisedPos,
-        UltCoord3D flashEndPos,
-        UltCoord3D finalSettlePos
+        Vector2 windupWorld,
+        Vector2 flashEndWorld,
+        Vector2 finalSettleWorld,
+        Vector2 epicenterWorld,
+        float worldSeamAngle,
+        float ribbonZoom
     )
     {
-        SpawnResurgeRibbon(windupPoisedPos, flashEndPos);
+        SpawnResurgeRibbon(windupWorld, flashEndWorld, epicenterWorld, worldSeamAngle, ribbonZoom);
         float z = (swingTimer - blurEndTick) / (float)Math.Max(1, swingDuration - blurEndTick);
         float settle = Ult3DProjection.EaseOutCubic(z);
-        PlayerPos3D = UltCoord3D.Lerp(flashEndPos, finalSettlePos, settle);
+        var posWorld = Vector2.Lerp(flashEndWorld, finalSettleWorld, settle);
+        float posZ = MathHelper.Lerp(ScreenBreakFinisherTuning.ResurgeOvershootZ, 0f, settle);
+        PlayerPos3D = WorldPosTo3DAtZ(posWorld, posZ);
         VisualDrawDirection = LockedFacingDir;
         PlayerLeanShear =
             MathHelper.Lerp(0.46f, ScreenBreakFinisherTuning.HoldLean, settle) * LockedFacingDir;

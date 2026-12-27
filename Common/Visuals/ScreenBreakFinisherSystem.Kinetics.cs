@@ -109,15 +109,52 @@ public sealed partial class ScreenBreakFinisherSystem
         );
     }
 
+    internal static Vector2 GetSeamArtUv(float canonicalArtX)
+    {
+        float dxPx =
+            (canonicalArtX - ScreenBreakFinisherTuning.CanonicalEpicenterX)
+            * ScreenBreakFinisherTuning.CanonicalWidth;
+        float yPx =
+            ScreenBreakFinisherTuning.CanonicalEpicenterY
+                * ScreenBreakFinisherTuning.CanonicalHeight
+            + dxPx * MathF.Tan(ScreenBreakFinisherTuning.SlashAngleRad);
+        return new Vector2(canonicalArtX, yPx / ScreenBreakFinisherTuning.CanonicalHeight);
+    }
+
+    internal static Vector2 GetSeamScreenPos(
+        float canonicalArtX,
+        Vector2 screenSize,
+        int facingDir
+    ) => ArtUvToScreenUv(GetSeamArtUv(canonicalArtX), screenSize, facingDir) * screenSize;
+
     internal static Vector2 GetEpicenterScreenPos(Vector2 screenSize, int facingDir) =>
-        ArtUvToScreenUv(
-            new Vector2(
-                ScreenBreakFinisherTuning.CanonicalEpicenterX,
-                ScreenBreakFinisherTuning.CanonicalEpicenterY
-            ),
-            screenSize,
-            facingDir
-        ) * screenSize;
+        GetSeamScreenPos(ScreenBreakFinisherTuning.CanonicalEpicenterX, screenSize, facingDir);
+
+    internal static Matrix AdjustViewTransformZoom(
+        Matrix viewTransform,
+        Vector2 screenSize,
+        float currentUltZoom,
+        float targetUltZoom
+    )
+    {
+        if (
+            screenSize.X <= 0f
+            || screenSize.Y <= 0f
+            || currentUltZoom <= 0.01f
+            || !float.IsFinite(currentUltZoom)
+            || targetUltZoom <= 0.01f
+            || !float.IsFinite(targetUltZoom)
+            || MathF.Abs(currentUltZoom - targetUltZoom) < 0.0005f
+        )
+            return viewTransform;
+
+        float ratio = targetUltZoom / currentUltZoom;
+        Vector2 half = screenSize * 0.5f;
+        return viewTransform
+            * Matrix.CreateTranslation(-half.X, -half.Y, 0f)
+            * Matrix.CreateScale(ratio, ratio, 1f)
+            * Matrix.CreateTranslation(half.X, half.Y, 0f);
+    }
 
     internal static Vector2 ScreenPosToWorld(
         Vector2 screenPos,

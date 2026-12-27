@@ -124,6 +124,14 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private bool resurgeWindupFlashSpawned;
     private UltCoord3D stageStartPos3D = UltCoord3D.Zero;
     private float stageStartLean;
+    private Vector2 resurgeAnchorWorld;
+    private bool resurgeAnchorInitialized;
+    private bool resurgeAnchorLocked;
+    private UltCoord3D resurgeSettlePos3D = UltCoord3D.Zero;
+    private Vector2 resurgeCamStartScreenPos;
+    private float resurgeCamStartZoom = 1f;
+    private float resurgeCamStartVignette = 0.36f;
+    private bool resurgeCamStartCaptured;
 
     // Pending delayed impact strike state
     private bool hasPendingStrike;

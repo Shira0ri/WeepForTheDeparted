@@ -178,7 +178,7 @@ public partial class SlashedDreamUltimate
         ult.EvaluateRainblade3Dash(default, default, default);
         int leftR3Facing = ult.VisualDrawDirection;
         float leftR3Lean = ult.PlayerLeanShear;
-        ult.EvaluateResurgeDash(default, default, default);
+        ult.EvaluateResurgeDash(default, default, default, default, 0f, 1f);
         int leftResurgeFacing = ult.VisualDrawDirection;
         float leftResurgeLean = ult.PlayerLeanShear;
 
@@ -190,7 +190,7 @@ public partial class SlashedDreamUltimate
         ult.EvaluateRainblade3Dash(default, default, default);
         int rightR3Facing = ult.VisualDrawDirection;
         float rightR3Lean = ult.PlayerLeanShear;
-        ult.EvaluateResurgeDash(default, default, default);
+        ult.EvaluateResurgeDash(default, default, default, default, 0f, 1f);
         int rightResurgeFacing = ult.VisualDrawDirection;
         float rightResurgeLean = ult.PlayerLeanShear;
 

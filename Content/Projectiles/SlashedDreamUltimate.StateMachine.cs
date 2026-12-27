@@ -251,7 +251,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             sheathClickDone = true;
             Cue(WeepCueId.UltSheathClick);
             SpawnWaterRipple(
-                new UltCoord3D(0f, WaterPlaneU, 0f),
+                new UltCoord3D(PlayerPos3D.F, WaterPlaneU, PlayerPos3D.Z),
                 120f,
                 30,
                 0.70f,

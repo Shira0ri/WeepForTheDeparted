@@ -25,7 +25,7 @@ public partial class SlashedDreamUltimate
             0f,
             1f
         );
-        PlayerPos3D = UltCoord3D.Lerp(sheathStartPos3D, UltCoord3D.Zero, settle);
+        PlayerPos3D = UltCoord3D.Lerp(sheathStartPos3D, resurgeSettlePos3D, settle);
         PlayerVel3D = PlayerPos3D - prevPos;
         VisualDrawDirection = LockedFacingDir;
         PlayerLeanShear = MathHelper.Lerp(

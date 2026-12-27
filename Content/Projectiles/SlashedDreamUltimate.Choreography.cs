@@ -274,7 +274,7 @@ public partial class SlashedDreamUltimate
         float settleT = Ult3DProjection.EaseOutCubic(
             MathHelper.Clamp(sheathTimer / (float)Math.Max(1, SheathSettleDuration), 0f, 1f)
         );
-        PlayerPos3D = UltCoord3D.Lerp(sheathStartPos3D, UltCoord3D.Zero, settleT);
+        PlayerPos3D = UltCoord3D.Lerp(sheathStartPos3D, resurgeSettlePos3D, settleT);
         PlayerVel3D = PlayerPos3D - prevPos;
         VisualDrawDirection = LockedFacingDir;
         PlayerLeanShear = MathHelper.Lerp(sheathStartLean, 0.14f * LockedFacingDir, settleT);

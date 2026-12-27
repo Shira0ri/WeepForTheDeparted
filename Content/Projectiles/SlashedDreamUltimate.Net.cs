@@ -16,7 +16,7 @@ public partial class SlashedDreamUltimate
     private uint netRevision,
         replicaRevision,
         lastPublishTick;
-    private (byte Phase, int Stage, bool Hitstop, byte Flags) lastPublished;
+    private (byte Phase, int Stage, bool Hitstop, byte Flags, int Facing) lastPublished;
     private bool replicaReady;
     private bool musicStartedForAudience;
 
@@ -32,7 +32,12 @@ public partial class SlashedDreamUltimate
         }
     }
     private byte NetFlags =>
-        (byte)((sheathClickDone ? 1 : 0) | (sheathDamageDone ? 2 : 0) | (IsPartialDomain ? 4 : 0));
+        (byte)(
+            (sheathClickDone ? 1 : 0)
+            | (sheathDamageDone ? 2 : 0)
+            | (IsPartialDomain ? 4 : 0)
+            | (resurgeAnchorLocked ? 8 : 0)
+        );
 
     internal override void WriteState(BinaryWriter writer)
     {
@@ -60,7 +65,7 @@ public partial class SlashedDreamUltimate
 
         CastId = CasterProjectile.Generation(Projectile);
         byte phase = ended ? (byte)0 : NetPhase;
-        var transition = (phase, SlashStage, hitstopFrames > 0, NetFlags);
+        var transition = (phase, SlashStage, hitstopFrames > 0, NetFlags, LockedFacingDir);
         if (
             toWho < 0
             && !ended
@@ -114,6 +119,7 @@ public partial class SlashedDreamUltimate
         packet.Write(sheathStartPos3D.Z);
         packet.Write(sheathStartLean);
         packet.Write(cinematicSpeed);
+        packet.WriteVector(resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin);
     }
 
     private void SampleReplica(NaughtPlayer naught)
@@ -227,6 +233,7 @@ public partial class SlashedDreamUltimate
         sheathClickDone = (state.Flags & 1) != 0;
         sheathDamageDone = (state.Flags & 2) != 0;
         IsPartialDomain = (state.Flags & 4) != 0;
+        resurgeAnchorLocked = (state.Flags & 8) != 0;
         stageStartPos3D = new(state.StageXY.X, state.StageXY.Y, state.StageZ);
         stageStartLean = state.StageLean;
         sheathStartPos3D = new(state.SheathXY.X, state.SheathXY.Y, state.SheathZ);
@@ -244,7 +251,27 @@ public partial class SlashedDreamUltimate
 
         Vector2 screenAnchor = ComputeCombatAnchorScreenPos();
         SafeFrameOrigin = Ult3DProjection.ComputeSafeFrameOrigin(UltOrigin, screenAnchor);
+        ApplyReplicaResurgeState(state, newSwing);
         if (startCamera)
             naught.BeginUltCamera(Main.screenPosition, screenAnchor);
+    }
+
+    private void ApplyReplicaResurgeState(UltimateNet.State state, bool newSwing)
+    {
+        if (newSwing && swingType == 3)
+            resurgeCamStartCaptured = false;
+        if (state.Stage >= 4 || resurgeAnchorLocked)
+        {
+            resurgeAnchorWorld = state.ResurgeAnchor;
+            resurgeAnchorInitialized = true;
+        }
+        if (
+            isSheathing
+            && (state.Stage >= 4 || resurgeAnchorLocked)
+            && resurgeSettlePos3D.F == 0f
+            && resurgeSettlePos3D.U == 0f
+            && resurgeSettlePos3D.Z == 0f
+        )
+            resurgeSettlePos3D = sheathStartPos3D;
     }
 }

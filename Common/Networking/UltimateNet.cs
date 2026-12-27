@@ -42,7 +42,8 @@ internal static class UltimateNet
         Vector2 SheathXY,
         float SheathZ,
         float SheathLean,
-        float CinematicSpeed
+        float CinematicSpeed,
+        Vector2 ResurgeAnchor
     );
 
     internal const ushort MaxSlashingRemaining = 540;
@@ -124,7 +125,8 @@ internal static class UltimateNet
             r.ReadFiniteVector(),
             r.ReadSingle(),
             r.ReadSingle(),
-            r.ReadSingle()
+            r.ReadSingle(),
+            r.ReadFiniteVector()
         );
 
     internal static bool IsValidState(State state) =>
@@ -135,7 +137,7 @@ internal static class UltimateNet
         && state.Stage <= 4
         && state.Facing is -1 or 1
         && state.SwingType <= 3
-        && state.Flags <= 7
+        && state.Flags <= 15
         && state.Timer <= 1200
         && state.SwingTimer <= 120
         && state.SwingDuration <= 120

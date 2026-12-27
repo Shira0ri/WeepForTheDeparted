@@ -6,6 +6,7 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -297,9 +298,49 @@ public partial class SlashedDreamUltimate : WeepProjectile
         );
     }
 
+    internal static int ResolveResurgeFacingDir(
+        int currentFacing,
+        Vector2 referenceWorld,
+        NPC? primary
+    )
+    {
+        if (primary != null)
+        {
+            float dx = primary.Center.X - referenceWorld.X;
+            if (MathF.Abs(dx) > 4f)
+                return dx >= 0f ? 1 : -1;
+        }
+
+        return currentFacing >= 0 ? 1 : -1;
+    }
+
     private void BeginResurgeSwing(bool isHolding, float animSpeed)
     {
-        // Stygian Resurge: Calm Lethal Windup in Foreground Right (+Z) -> Instant Flash-Step Cleave Right (+Z) to Left (-Z)
+        // Stygian Resurge: Calm Lethal Windup on Seam -> Instant Flash-Step Cleave Through Primary Target
+        NPC? primary = FindPrimaryTarget();
+        int nextFacing = ResolveResurgeFacingDir(LockedFacingDir, UltOrigin, primary);
+        if (nextFacing != LockedFacingDir)
+        {
+            Vector2 prevWorld = Ult3DProjection.Project(
+                stageStartPos3D,
+                SafeFrameOrigin,
+                LockedFacingDir,
+                out _
+            );
+            LockedFacingDir = nextFacing;
+            VisualDrawDirection = nextFacing;
+            stageStartPos3D = WorldPosTo3DAtZ(prevWorld, stageStartPos3D.Z);
+            PlayerPos3D = stageStartPos3D;
+            if (Owner != null)
+                Owner.direction = nextFacing;
+        }
+
+        resurgeAnchorWorld = primary != null ? primary.Center : SafeFrameOrigin;
+        resurgeAnchorInitialized = true;
+        resurgeAnchorLocked = false;
+        resurgeCamStartCaptured = false;
+        resurgeSettlePos3D = UltCoord3D.Zero;
+
         bool fastUlt = IsFastUltimateEnabled;
         int duration = NaughtAttackSpeed.ScaleDurationTicks(
             isHolding ? 28 : 46,

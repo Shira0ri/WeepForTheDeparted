@@ -10,7 +10,13 @@ internal static class ScreenBreakFinisherTuning
     internal const float CanonicalEpicenterX = 340f / CanonicalWidth;
     internal const float CanonicalEpicenterY = 228f / CanonicalHeight;
     internal const float PlayerFrameRightX = 0.72f;
-    internal const float PlayerFrameY = 0.62f;
+    internal const float ResurgeWindupArtX = 110f / CanonicalWidth;
+    internal const float ResurgeHoldArtX = PlayerFrameRightX;
+    internal const float ResurgeOvershootArtX = 709f / CanonicalWidth;
+    internal const float ResurgeWindupZ = -110f;
+    internal const float ResurgeOvershootZ = 6f;
+    internal const float ResurgeWindupEchoMinStepPx = 28f;
+    internal const float ResurgeFallbackWorldScale = 1.5f;
     internal const float UltLetterboxFraction = 0.08f;
     internal const int UltLetterboxFadeInTicks = 8;
     internal const int UltLetterboxHoldTicks = 20;

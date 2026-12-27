@@ -293,25 +293,7 @@ public partial class SlashedDreamUltimate
         float seamAngle;
         if (cue == WeepCueId.UltResurge)
         {
-            int resurgeFacing = DecodeResurgeFacingVariant(variant);
-            bool projectFromViewport =
-                Owner != null
-                && (
-                    Owner.whoAmI == Main.myPlayer
-                    || ScreenBreakFinisherSystem.IsPresentingFor(Owner.whoAmI)
-                );
-            if (projectFromViewport)
-            {
-                (seamCenter, seamAngle) = ScreenBreakFinisherSystem.GetResurgeSeamWorld(
-                    resurgeFacing,
-                    position
-                );
-            }
-            else
-            {
-                seamCenter = position;
-                seamAngle = ScreenBreakFinisherSystem.GetSeamAngle(resurgeFacing);
-            }
+            (seamCenter, seamAngle) = ResolveResurgeImpactSeam(variant, position, ref zoom);
         }
         else
         {
@@ -345,5 +327,38 @@ public partial class SlashedDreamUltimate
                 cue == WeepCueId.UltResurge,
                 suppressPetals: RainbladeFlowerSystem.ShouldCreate((byte)cue, target)
             );
+    }
+
+    private (Vector2 SeamCenter, float SeamAngle) ResolveResurgeImpactSeam(
+        byte variant,
+        Vector2 position,
+        ref float zoom
+    )
+    {
+        int resurgeFacing = DecodeResurgeFacingVariant(variant);
+        bool projectFromViewport =
+            Owner != null
+            && (
+                Owner.whoAmI == Main.myPlayer
+                || ScreenBreakFinisherSystem.IsPresentingFor(Owner.whoAmI)
+            );
+        if (!projectFromViewport)
+            return (position, ScreenBreakFinisherSystem.GetSeamAngle(resurgeFacing));
+
+        Vector2 screenSize = new(Main.screenWidth, Main.screenHeight);
+        NaughtPlayer? np =
+            Owner!.whoAmI == Main.myPlayer ? Owner.GetModPlayer<NaughtPlayer>() : null;
+        Matrix viewTransform = ResolveResurgeViewTransform(np, screenSize, out float resolvedZoom);
+        Vector2 screenOrigin = np is { UltCameraLocked: true }
+            ? np.UltLockedScreenPos
+            : Main.screenPosition;
+        zoom = resolvedZoom;
+        return ScreenBreakFinisherSystem.GetResurgeSeamWorld(
+            screenOrigin,
+            screenSize,
+            viewTransform,
+            resurgeFacing,
+            position
+        );
     }
 }

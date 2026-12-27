@@ -18,7 +18,11 @@ public partial class NaughtPlayer
     public Vector2 UltCameraVelocity => ultCamVelocity;
     public Vector2 UltCameraRecoil { get; private set; }
     public float UltCameraZoom { get; private set; } = 1f;
+    public float UltCameraAppliedZoom { get; private set; } = 1f;
     public float UltCameraVignetteIntensity { get; private set; }
+
+    internal void RecordUltCameraAppliedZoom(float zoom) =>
+        UltCameraAppliedZoom = float.IsFinite(zoom) && Math.Abs(zoom - 1f) > 0.0005f ? zoom : 1f;
 
     private const float DefaultCameraStiffness = 7.5f;
     private const float DefaultZoomStiffness = 6.5f;
@@ -129,6 +133,7 @@ public partial class NaughtPlayer
         ultCamStiffness = BeginCameraStiffness;
         UltCameraRecoil = Vector2.Zero;
         UltCameraZoom = 1f;
+        UltCameraAppliedZoom = 1f;
         ultCamDesiredZoom = BeginDesiredZoom;
         ultCamZoomVel = 0f;
         ultCamZoomStiffness = BeginZoomStiffness;
@@ -157,18 +162,49 @@ public partial class NaughtPlayer
         ultCamDesiredVignette = MathHelper.Clamp(desiredVignette, 0f, 1f);
     }
 
+    public void SetUltCameraExact(Vector2 screenPos, float zoom, float vignette)
+    {
+        ultCameraHeld = false;
+        Vector2 clamped = ClampScreenPosition(screenPos);
+        ultCamCurrentScreenPos = clamped;
+        ultCamDesiredScreenPos = clamped;
+        ultCamVelocity = Vector2.Zero;
+        UltCameraRecoil = Vector2.Zero;
+        float clampedZoom = MathHelper.Clamp(zoom, MinTargetZoom, MaxTargetZoom);
+        UltCameraZoom = clampedZoom;
+        ultCamDesiredZoom = clampedZoom;
+        ultCamZoomVel = 0f;
+        float clampedVignette = MathHelper.Clamp(vignette, 0f, 1f);
+        UltCameraVignetteIntensity = clampedVignette;
+        ultCamDesiredVignette = clampedVignette;
+    }
+
+    public void HoldUltCameraAt(Vector2 screenPos, float zoom = 1f, float? vignette = null)
+    {
+        ultCameraHeld = true;
+        Vector2 clamped = ClampScreenPosition(screenPos);
+        ultCamCurrentScreenPos = clamped;
+        ultCamDesiredScreenPos = clamped;
+        ultCamVelocity = Vector2.Zero;
+        UltCameraRecoil = Vector2.Zero;
+        float clampedZoom = MathHelper.Clamp(zoom, MinTargetZoom, MaxTargetZoom);
+        UltCameraZoom = clampedZoom;
+        ultCamDesiredZoom = clampedZoom;
+        ultCamZoomVel = 0f;
+        if (vignette.HasValue)
+        {
+            float clampedVignette = MathHelper.Clamp(vignette.Value, 0f, 1f);
+            UltCameraVignetteIntensity = clampedVignette;
+            ultCamDesiredVignette = clampedVignette;
+        }
+    }
+
     public void HoldUltCamera()
     {
         if (ultCameraHeld)
             return;
 
-        ultCameraHeld = true;
-        ultCamCurrentScreenPos = ClampScreenPosition(ultCamCurrentScreenPos + UltCameraRecoil);
-        ultCamDesiredScreenPos = ultCamCurrentScreenPos;
-        ultCamVelocity = Vector2.Zero;
-        UltCameraRecoil = Vector2.Zero;
-        ultCamDesiredZoom = UltCameraZoom;
-        ultCamZoomVel = 0f;
+        HoldUltCameraAt(ultCamCurrentScreenPos + UltCameraRecoil, UltCameraZoom);
     }
 
     public void UpdateUltBaseAnchor(Vector2 baseAnchorScreenPos)
@@ -252,6 +288,7 @@ public partial class NaughtPlayer
             ultCamVelocity = Vector2.Zero;
             ultCamZoomVel = 0f;
             UltCameraZoom = 1f;
+            UltCameraAppliedZoom = 1f;
             ultCamDesiredZoom = 1f;
             UltCameraVignetteIntensity = 0f;
             ultCamDesiredVignette = 0f;
