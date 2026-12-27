@@ -12,7 +12,7 @@ using WeepForTheDeparted.Common.Visuals.Ult3D;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public partial class SlashedDreamUltimate : WeepProjectile
+public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
 {
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtUltBlade";
 
@@ -209,6 +209,13 @@ public partial class SlashedDreamUltimate : WeepProjectile
     internal List<UltSlashRibbon3D> ActiveRibbons => Scene.ActiveRibbons;
     internal List<UltCleaveSeam3D> ActiveSeams => Scene.ActiveSeams;
     internal List<UltGleamFlash3D> ActiveGleams => Scene.ActiveGleams;
+
+    bool IUltSceneProvider.IsRenderActive => Projectile.active;
+    int IUltSceneProvider.RenderOwnerSlot => OwnerSlot;
+    Player? IUltSceneProvider.RenderOwner => Owner;
+    Ult3DScene IUltSceneProvider.Scene => Scene;
+
+    void IUltSceneProvider.SyncScene() => SyncScene();
 
     internal void SyncScene() =>
         Scene.SyncFrame(

@@ -4,7 +4,6 @@ using ReLogic.Content;
 using Terraria;
 using Terraria.DataStructures;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Common.Players;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -23,7 +22,7 @@ public class NaughtSheathLayer : PlayerDrawLayer
     public override Position GetDefaultPosition() => new BeforeParent(PlayerDrawLayers.ArmOverItem);
 
     public override bool GetDefaultVisibility(PlayerDrawSet drawInfo) =>
-        !drawInfo.headOnlyRender && NaughtPlayer.CanDrawIdleSheath(drawInfo.drawPlayer);
+        !drawInfo.headOnlyRender && WeepVisualHost.CanDrawIdleSheathOrDefault(drawInfo.drawPlayer);
 
     protected override void Draw(ref PlayerDrawSet drawInfo)
     {

@@ -1,12 +1,9 @@
-using System.Collections.Generic;
 using ChrysosLib.Rendering;
 using Terraria;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals.Dismember;
 using WeepForTheDeparted.Common.Visuals.Ult3D;
 using WeepForTheDeparted.Common.Visuals.Water;
-using WeepForTheDeparted.Content.Projectiles;
 using WeepProjectileBucket = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileBucket;
 using WeepProjectileSnapshot = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileSnapshot;
 
@@ -19,25 +16,9 @@ namespace WeepForTheDeparted.Common.Visuals;
 [Autoload(Side = ModSide.Client)]
 public sealed class WeepWorldRenderHub : ModSystem
 {
-    private static readonly List<OctoboltCrossRift> ActiveRiftsScratch = new(8);
-    private static readonly List<NaughtCycleSlash> ActiveCycleSlashesScratch = new(8);
-    private static readonly List<INaughtSwingRenderable> ActiveSwingsScratch = new(8);
-    private static readonly List<INaughtMirrorRenderable> ActiveMirrorsScratch = new(16);
-    private static readonly List<Ult3DScene> ActiveUltScenesScratch = new(4);
-    private static int cachedRiftType = -1;
-    private static int cachedCycleSlashType = -1;
-    private static int cachedSwingType = -1;
-    private static int cachedMirrorType = -1;
-    private static int cachedUltType = -1;
-
-    internal static IReadOnlyList<OctoboltCrossRift> ActiveRifts => ActiveRiftsScratch;
-    internal static IReadOnlyList<NaughtCycleSlash> ActiveCycleSlashes => ActiveCycleSlashesScratch;
-    internal static IReadOnlyList<INaughtSwingRenderable> ActiveSwings => ActiveSwingsScratch;
-    internal static IReadOnlyList<INaughtMirrorRenderable> ActiveMirrors => ActiveMirrorsScratch;
-    internal static IReadOnlyList<Ult3DScene> ActiveUltScenes => ActiveUltScenesScratch;
-
     public override void Load()
     {
+        Ult3DRenderHandle.SetLogger(Mod.Logger);
         RegisterTilePasses();
         RegisterPlayerAndInfernoPasses();
         WeepEntityChainSystem.Load();
@@ -97,7 +78,8 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
             Ult3DRenderHandle.DrawBeforePlayers,
-            isActive: static () => !Main.gameMenu && ActiveUltScenesScratch.Count > 0,
+            isActive: static () =>
+                !Main.gameMenu && WeepVisualFrameBuckets.ActiveUltScenes.Count > 0,
             weight: 1.2f
         );
     }
@@ -123,7 +105,8 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
             Ult3DRenderHandle.DrawAfterPlayers,
-            isActive: static () => !Main.gameMenu && ActiveUltScenesScratch.Count > 0,
+            isActive: static () =>
+                !Main.gameMenu && WeepVisualFrameBuckets.ActiveUltScenes.Count > 0,
             weight: 1.2f
         );
 
@@ -167,15 +150,11 @@ public sealed class WeepWorldRenderHub : ModSystem
         RainbladeFlowerSystem.Unload();
         ScreenBreakFinisherSystem.ClearAll();
         DomainPresentation.ClearBreakState();
-        ClearBuckets();
-        cachedRiftType =
-            cachedCycleSlashType =
-            cachedSwingType =
-            cachedMirrorType =
-            cachedUltType =
-                -1;
+        WeepVisualFrameBuckets.ClearAll();
+        OctoboltVfxRenderer.ResetActiveScope();
         NaughtSlashRenderSystem.ClearAll();
         Ult3DRenderHandle.DisposeAllResources();
+        Ult3DRenderHandle.SetLogger(null);
     }
 
     private static void UnregisterTilePasses()
@@ -242,13 +221,18 @@ public sealed class WeepWorldRenderHub : ModSystem
         );
     }
 
-    public override void PostDrawTiles() => DomainWater.PostDrawTiles();
+    public override void PostDrawTiles()
+    {
+        NihilityDomainRender.DrawForegroundWater(Main.spriteBatch);
+        DomainWater.PostDrawTiles();
+    }
 
     private static void ResetVisualSession()
     {
         ScreenBreakFinisherSystem.ClearAll();
         DomainPresentation.ClearBreakState();
-        ClearBuckets();
+        WeepVisualFrameBuckets.ClearAll();
+        OctoboltVfxRenderer.ResetActiveScope();
         NaughtSlashRenderSystem.ClearAll();
         DomainWater.ResetWorld();
         DomainAtmosphereSystem.Reset();
@@ -276,7 +260,7 @@ public sealed class WeepWorldRenderHub : ModSystem
     {
         if (Main.gameMenu)
         {
-            ClearBuckets();
+            WeepVisualFrameBuckets.ClearAll();
             DomainPresentation.ClearBreakState();
             NihilityDismember.ResetSession();
         }
@@ -293,18 +277,9 @@ public sealed class WeepWorldRenderHub : ModSystem
         WeepEntityChainSystem.Update();
     }
 
-    private static void ClearBuckets()
-    {
-        ActiveRiftsScratch.Clear();
-        ActiveCycleSlashesScratch.Clear();
-        ActiveSwingsScratch.Clear();
-        ActiveMirrorsScratch.Clear();
-        ActiveUltScenesScratch.Clear();
-    }
-
     private static void RefreshProjectileBuckets()
     {
-        ClearBuckets();
+        WeepVisualFrameBuckets.Clear();
         if (Main.gameMenu)
             return;
 
@@ -317,15 +292,27 @@ public sealed class WeepWorldRenderHub : ModSystem
         if (!projectile.active)
             return;
 
-        var kind = GetProjectileKind(projectile);
+        ModProjectile? modProj = projectile.ModProjectile;
+        if (modProj is null)
+            return;
+
+        WeepProjectileBucket kind = modProj switch
+        {
+            IRiftRenderable => WeepProjectileBucket.Rift,
+            ICycleSlashRenderable => WeepProjectileBucket.CycleSlash,
+            INaughtSwingRenderable => WeepProjectileBucket.Swing,
+            INaughtMirrorRenderable => WeepProjectileBucket.Mirror,
+            IUltSceneProvider => WeepProjectileBucket.Ultimate,
+            _ => WeepProjectileBucket.None,
+        };
         if (kind == WeepProjectileBucket.None)
             return;
 
-        Player? owner = projectile.ModProjectile switch
+        Player? owner = modProj switch
         {
-            NaughtHeldSwing swing => swing.Owner,
-            NaughtSlashVisual visual => visual.Owner,
-            SlashedDreamUltimate ult => ult.Owner,
+            INaughtSwingRenderable swing => swing.RenderOwner,
+            INaughtMirrorRenderable mirror => mirror.RenderOwner,
+            IUltSceneProvider ult => ult.RenderOwner,
             _ => null,
         };
         var snapshot = new WeepProjectileSnapshot(
@@ -335,54 +322,27 @@ public sealed class WeepWorldRenderHub : ModSystem
             owner?.active ?? false,
             owner?.dead ?? false,
             owner?.ghost ?? false,
-            owner == null || DomainNet.CanPresent(owner)
+            owner == null || WeepVisualHost.CanPresentPlayerOrDefault(owner)
         );
         switch (WeepProjectileBucketClassifier.Classify(snapshot))
         {
             case WeepProjectileBucket.Rift:
-                ActiveRiftsScratch.Add((OctoboltCrossRift)projectile.ModProjectile);
+                WeepVisualFrameBuckets.AddRift((IRiftRenderable)modProj);
                 break;
             case WeepProjectileBucket.CycleSlash:
-                ActiveCycleSlashesScratch.Add((NaughtCycleSlash)projectile.ModProjectile);
+                WeepVisualFrameBuckets.AddCycleSlash((ICycleSlashRenderable)modProj);
                 break;
             case WeepProjectileBucket.Swing:
-                ActiveSwingsScratch.Add((NaughtHeldSwing)projectile.ModProjectile);
+                WeepVisualFrameBuckets.AddSwing((INaughtSwingRenderable)modProj);
                 break;
             case WeepProjectileBucket.Mirror:
-                ActiveMirrorsScratch.Add((NaughtSlashVisual)projectile.ModProjectile);
+                WeepVisualFrameBuckets.AddMirror((INaughtMirrorRenderable)modProj);
                 break;
             case WeepProjectileBucket.Ultimate:
-                var ultimate = (SlashedDreamUltimate)projectile.ModProjectile;
+                var ultimate = (IUltSceneProvider)modProj;
                 ultimate.SyncScene();
-                ActiveUltScenesScratch.Add(ultimate.Scene);
+                WeepVisualFrameBuckets.AddUltScene(ultimate.Scene);
                 break;
         }
-    }
-
-    private static void EnsureProjectileTypesCached()
-    {
-        if (cachedRiftType >= 0)
-            return;
-        cachedRiftType = ModContent.ProjectileType<OctoboltCrossRift>();
-        cachedCycleSlashType = ModContent.ProjectileType<NaughtCycleSlash>();
-        cachedSwingType = ModContent.ProjectileType<NaughtHeldSwing>();
-        cachedMirrorType = ModContent.ProjectileType<NaughtSlashVisual>();
-        cachedUltType = ModContent.ProjectileType<SlashedDreamUltimate>();
-    }
-
-    private static WeepProjectileBucket GetProjectileKind(Projectile p)
-    {
-        EnsureProjectileTypesCached();
-        if (p.type == cachedRiftType && p.ModProjectile is OctoboltCrossRift)
-            return WeepProjectileBucket.Rift;
-        if (p.type == cachedCycleSlashType && p.ModProjectile is NaughtCycleSlash)
-            return WeepProjectileBucket.CycleSlash;
-        if (p.type == cachedSwingType && p.ModProjectile is NaughtHeldSwing)
-            return WeepProjectileBucket.Swing;
-        if (p.type == cachedMirrorType && p.ModProjectile is NaughtSlashVisual)
-            return WeepProjectileBucket.Mirror;
-        if (p.type == cachedUltType && p.ModProjectile is SlashedDreamUltimate)
-            return WeepProjectileBucket.Ultimate;
-        return WeepProjectileBucket.None;
     }
 }

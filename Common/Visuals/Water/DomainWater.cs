@@ -15,45 +15,29 @@ public static partial class DomainWater
     private static bool _captured;
     private static Vector2 _captureScreenPosition;
 
-    internal static bool HasWaterline => NihilityDomainSystem.HasWaterline;
+    internal static bool HasWaterline => DomainPresentation.CurrentLive.HasWaterline;
 
-    internal static float WaterlineWorldY => NihilityDomainSystem.WaterlineWorldY;
+    internal static float WaterlineWorldY => DomainPresentation.CurrentLive.WaterlineWorldY;
 
     internal static float ProjectWaterlineUV(
         float waterlineWorldY,
         Vector2 screenPosition,
         Vector2 screenSize,
         Matrix matrix
-    )
-    {
-        if (screenSize.Y <= 0f)
-            return NihilityDomainVisualTuning.HorizonY;
-        var projected = Vector2.Transform(
-            new Vector2(screenSize.X * 0.5f, waterlineWorldY - screenPosition.Y),
-            matrix
-        );
-        return projected.Y / screenSize.Y;
-    }
+    ) => DomainPresentation.ProjectWaterlineUV(waterlineWorldY, screenPosition, screenSize, matrix);
 
     internal static float ProjectWaterlineUV(
         in DomainPresentationFrame frame,
         Vector2 screenPosition,
         Vector2 screenSize,
         Matrix matrix
-    ) =>
-        frame.HasWaterline
-            ? ProjectWaterlineUV(frame.WaterlineWorldY, screenPosition, screenSize, matrix)
-            : NihilityDomainVisualTuning.HorizonY;
+    ) => DomainPresentation.ProjectWaterlineUV(in frame, screenPosition, screenSize, matrix);
 
     internal static float ProjectWaterlineUV(
         Vector2 screenPosition,
         Vector2 screenSize,
         Matrix matrix
-    )
-    {
-        DomainPresentationFrame frame = DomainPresentation.ResolveFrame();
-        return ProjectWaterlineUV(in frame, screenPosition, screenSize, matrix);
-    }
+    ) => DomainPresentation.ProjectWaterlineUV(screenPosition, screenSize, matrix);
 
     internal static void Load()
     {
@@ -72,7 +56,6 @@ public static partial class DomainWater
 
     internal static void PostDrawTiles()
     {
-        NihilityDomainRender.DrawForegroundWater(Main.spriteBatch);
         if (DomainPresentation.ResolveFrame().OverTilesOpacity <= 0.005f)
             CompositeAfterTerrain();
     }

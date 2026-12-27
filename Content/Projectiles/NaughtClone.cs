@@ -11,8 +11,13 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public partial class NaughtClone : WeepProjectile
+public partial class NaughtClone : WeepProjectile, IDomainWaterReflectable
 {
+    int IDomainWaterReflectable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
+
+    bool IDomainWaterReflectable.DrawWaterReflection(ref Color lightColor) =>
+        PreDraw(ref lightColor);
+
     public const int DefaultLifetime = 540; // 9 seconds @ 60 ticks/sec
     public const int MaxMarionetteClones = 5;
     public const float MarionetteTetherRange = 350f;

@@ -6,12 +6,20 @@ using Terraria.ID;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms;
 
-public partial class BloodLotusShockwave : WeepProjectile
+public partial class BloodLotusShockwave : WeepProjectile, IDistortionEmitter
 {
+    bool IDistortionEmitter.TryGetDistortionRing(out Vector2 worldCenter, out float radius)
+    {
+        worldCenter = Projectile.Center;
+        radius = Projectile.width * WeepDistortionTuning.Half;
+        return true;
+    }
+
     public override string Texture => "WeepForTheDeparted/Content/Visuals/BloodLotusBloom";
 
     private const int MaxLifetime = 35;

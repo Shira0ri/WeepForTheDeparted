@@ -352,6 +352,7 @@ public class NaughtSlashVisual : WeepProjectile, INaughtMirrorRenderable
 
     bool INaughtMirrorRenderable.IsRenderActive => Projectile.active;
     int INaughtMirrorRenderable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
+    Player? INaughtMirrorRenderable.RenderOwner => Owner;
 
     void INaughtMirrorRenderable.DrawArc(GraphicsDevice device, Effect fx) => DrawArc(device, fx);
 

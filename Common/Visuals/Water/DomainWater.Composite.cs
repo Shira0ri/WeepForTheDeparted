@@ -5,7 +5,6 @@ using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
-using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals.Water;
@@ -125,10 +124,10 @@ public static partial class DomainWater
         shader.Parameters["uEdgeFade"]?.SetValue(NihilityDomainVisualTuning.EdgeFade);
         shader.Parameters["uLightCenter"]?.SetValue(new Vector2(playerScreenX, surfaceY));
         float light =
-            Math.Abs(NihilityDomainSystem.NegativeFlash)
-            + Math.Abs(NihilityDomainSystem.AnomalyPulse);
-        if (Main.LocalPlayer.TryGetModPlayer<NaughtPlayer>(out var naught))
-            light += naught.UltCameraVignetteIntensity + naught.OctoboltVignetteAlpha;
+            Math.Abs(frame.NegativeFlash)
+            + Math.Abs(frame.AnomalyPulse)
+            + WeepVisualHost.GetUltCameraVignetteIntensityOrDefault(Main.LocalPlayer)
+            + WeepVisualHost.GetOctoboltVignetteAlphaOrDefault(Main.LocalPlayer);
         shader
             .Parameters["uCinematicLight"]
             ?.SetValue(MathHelper.Clamp(light, 0f, 1f) * NihilityDomainVisualTuning.CinematicLight);
@@ -144,7 +143,7 @@ public static partial class DomainWater
         Matrix matrix
     )
     {
-        var (revealCenter, revealRadius) = NihilityDomainSystem.ProjectMask(
+        var (revealCenter, revealRadius) = DomainPresentation.ProjectMask(
             frame.RevealOrigin,
             frame.RevealRadius,
             Main.screenPosition,
@@ -156,7 +155,7 @@ public static partial class DomainWater
         shader.Parameters["uRippleRadius"]?.SetValue(revealRadius);
         shader.Parameters["uPurpleResonance"]?.SetValue(0f);
         bool audienceActive = Main.netMode == NetmodeID.MultiplayerClient;
-        var (audienceCenter, audienceRadius) = NihilityDomainSystem.ProjectMask(
+        var (audienceCenter, audienceRadius) = DomainPresentation.ProjectMask(
             frame.AudienceOrigin,
             frame.AudienceRadius,
             Main.screenPosition,

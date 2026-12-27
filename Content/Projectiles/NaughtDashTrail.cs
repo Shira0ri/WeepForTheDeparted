@@ -9,8 +9,13 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public class NaughtDashTrail : WeepProjectile
+public class NaughtDashTrail : WeepProjectile, IDomainWaterReflectable
 {
+    int IDomainWaterReflectable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
+
+    bool IDomainWaterReflectable.DrawWaterReflection(ref Color lightColor) =>
+        PreDraw(ref lightColor);
+
     public const int TrailLifetime = WeepOctoboltTuning.DashTrailLifetime;
 
     public override string Texture => "ChrysosLib/Assets/Textures/NoiseSoft01";

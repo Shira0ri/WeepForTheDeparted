@@ -173,9 +173,11 @@ public sealed partial class ScreenBreakFinisherSystem
     {
         if (size.X <= 0f || size.Y <= 0f || !float.IsFinite(size.X) || !float.IsFinite(size.Y))
             return false;
-        var (center, radius) = NihilityDomainSystem.ProjectMask(
-            aftermath ? aftermathAudienceOrigin : NihilityDomainSystem.DomainRevealOrigin,
-            aftermath ? aftermathAudienceRadius : NihilityDomainSystem.ActiveAudienceMaxRadius,
+        var (center, radius) = DomainPresentation.ProjectMask(
+            aftermath ? aftermathAudienceOrigin : DomainPresentation.CurrentLive.DomainRevealOrigin,
+            aftermath
+                ? aftermathAudienceRadius
+                : DomainPresentation.CurrentLive.ActiveAudienceMaxRadius,
             Main.screenPosition,
             size,
             Main.GameViewMatrix.TransformationMatrix
@@ -203,9 +205,11 @@ public sealed partial class ScreenBreakFinisherSystem
     private static void SetParameters(Effect effect, Vector2 size)
     {
         CacheParameters(effect);
-        var (center, radius) = NihilityDomainSystem.ProjectMask(
-            aftermath ? aftermathAudienceOrigin : NihilityDomainSystem.DomainRevealOrigin,
-            aftermath ? aftermathAudienceRadius : NihilityDomainSystem.ActiveAudienceMaxRadius,
+        var (center, radius) = DomainPresentation.ProjectMask(
+            aftermath ? aftermathAudienceOrigin : DomainPresentation.CurrentLive.DomainRevealOrigin,
+            aftermath
+                ? aftermathAudienceRadius
+                : DomainPresentation.CurrentLive.ActiveAudienceMaxRadius,
             Main.screenPosition,
             size,
             Main.GameViewMatrix.TransformationMatrix

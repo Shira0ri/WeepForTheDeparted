@@ -42,9 +42,21 @@ internal static class DomainPresentation
         float UltWaveRadius,
         float ActiveAudienceMaxRadius,
         bool HasWaterline = false,
-        float WaterlineWorldY = 0f
+        float WaterlineWorldY = 0f,
+        float NegativeFlash = 0f,
+        float AnomalyPulse = 0f,
+        int SelectedCaster = -1,
+        float DomainRevealProgress = 0f
     );
 
+    private static LiveSnapshot EmptyLive() =>
+        new()
+        {
+            ActiveAudienceMaxRadius = WeepVisualHost.DefaultDomainMaxRadius,
+            SelectedCaster = -1,
+        };
+
+    private static LiveSnapshot activeLive = EmptyLive();
     private static HoldSnapshot? activeHold;
     private static BreakOverlay activeBreakOverlay;
 
@@ -52,17 +64,33 @@ internal static class DomainPresentation
 
     internal static HoldSnapshot? ActiveHold => activeHold;
 
+    internal static ref readonly LiveSnapshot CurrentLive => ref activeLive;
+
+    internal static Vector3 FallbackRed =>
+        Vector3.Lerp(
+            Vector3.One,
+            new Vector3(1.18f, 1f, 1.04f),
+            WeepCompatibility.HasNotQuiteNitrate
+                ? 0f
+                : activeLive.DomainIntensity
+                    * MathHelper.Clamp(activeLive.DomainRevealRadius / 1200f, 0f, 1f)
+        );
+
+    internal static void PublishLive(in LiveSnapshot live) => activeLive = live;
+
+    internal static void ClearLive() => activeLive = EmptyLive();
+
     internal static HoldSnapshot BeginBreakHold()
     {
         var snapshot = new HoldSnapshot(
-            NihilityDomainSystem.DomainRevealOrigin,
-            NihilityDomainSystem.UltWaveOrigin,
-            NihilityDomainSystem.ActiveAudienceMaxRadius,
-            NihilityDomainSystem.UltWaveMaxRadius,
-            NihilityDomainSystem.ActiveAudienceMaxRadius,
-            NihilityDomainSystem.IsPartialDomain,
-            NihilityDomainSystem.HasWaterline,
-            NihilityDomainSystem.WaterlineWorldY
+            activeLive.DomainRevealOrigin,
+            activeLive.UltWaveOrigin,
+            activeLive.ActiveAudienceMaxRadius,
+            activeLive.ActiveAudienceMaxRadius,
+            activeLive.ActiveAudienceMaxRadius,
+            activeLive.IsPartialDomain,
+            activeLive.HasWaterline,
+            activeLive.WaterlineWorldY
         );
         activeHold = snapshot;
         return snapshot;
@@ -80,28 +108,14 @@ internal static class DomainPresentation
         activeBreakOverlay = default;
     }
 
-    internal static DomainPresentationFrame ResolveFrame()
+    internal static void ClearAll()
     {
-        var live = new LiveSnapshot(
-            NihilityDomainSystem.IsDomainActive,
-            NihilityDomainSystem.IsPartialDomain,
-            NihilityDomainSystem.DomainIntensity,
-            NihilityDomainSystem.WorldDarkenAmount,
-            NihilityDomainSystem.DomainRevealActive,
-            NihilityDomainSystem.DomainClosingActive,
-            NihilityDomainSystem.DomainRevealOrigin,
-            NihilityDomainSystem.DomainRevealRadius,
-            NihilityDomainSystem.UltWaveActive,
-            NihilityDomainSystem.UltWaveClosingActive,
-            NihilityDomainSystem.UltWaveProgress,
-            NihilityDomainSystem.UltWaveOrigin,
-            NihilityDomainSystem.UltWaveRadius,
-            NihilityDomainSystem.ActiveAudienceMaxRadius,
-            NihilityDomainSystem.HasWaterline,
-            NihilityDomainSystem.WaterlineWorldY
-        );
-        return ResolveFrame(in live, activeHold);
+        ClearLive();
+        ClearBreakState();
     }
+
+    internal static DomainPresentationFrame ResolveFrame() =>
+        ResolveFrame(in activeLive, activeHold);
 
     internal static DomainPresentationFrame ResolveFrame(in LiveSnapshot live, HoldSnapshot? hold)
     {
@@ -124,7 +138,11 @@ internal static class DomainPresentation
                 AudienceOrigin: held.DomainOrigin,
                 AudienceRadius: held.AudienceRadius,
                 HasWaterline: held.HasWaterline,
-                WaterlineWorldY: held.WaterlineWorldY
+                WaterlineWorldY: held.WaterlineWorldY,
+                NegativeFlash: live.NegativeFlash,
+                AnomalyPulse: live.AnomalyPulse,
+                SelectedCaster: live.SelectedCaster,
+                DomainRevealProgress: live.DomainRevealProgress
             );
         }
 
@@ -152,9 +170,131 @@ internal static class DomainPresentation
             AudienceOrigin: live.DomainRevealOrigin,
             AudienceRadius: live.ActiveAudienceMaxRadius,
             HasWaterline: live.HasWaterline,
-            WaterlineWorldY: live.WaterlineWorldY
+            WaterlineWorldY: live.WaterlineWorldY,
+            NegativeFlash: live.NegativeFlash,
+            AnomalyPulse: live.AnomalyPulse,
+            SelectedCaster: live.SelectedCaster,
+            DomainRevealProgress: live.DomainRevealProgress
         );
     }
+
+    internal static (Vector2 Center, float Radius) ProjectMask(
+        Vector2 worldCenter,
+        float radius,
+        Vector2 viewOrigin,
+        Vector2 targetSize,
+        Matrix matrix
+    )
+    {
+        if (
+            targetSize.X <= 0f
+            || targetSize.Y <= 0f
+            || !float.IsFinite(targetSize.X)
+            || !float.IsFinite(targetSize.Y)
+            || !float.IsFinite(worldCenter.X)
+            || !float.IsFinite(worldCenter.Y)
+            || !float.IsFinite(viewOrigin.X)
+            || !float.IsFinite(viewOrigin.Y)
+            || !float.IsFinite(radius)
+        )
+            return (new Vector2(0.5f, 0.5f), 0f);
+
+        var center = Vector2.Transform(worldCenter - viewOrigin, matrix);
+        float scale = Vector2.TransformNormal(Vector2.UnitY, matrix).Length();
+        if (!float.IsFinite(scale))
+            scale = 1f;
+        return (center / targetSize, Math.Max(0f, radius * scale) / targetSize.Y);
+    }
+
+    internal static float ProjectWaterlineUV(
+        float waterlineWorldY,
+        Vector2 screenPosition,
+        Vector2 screenSize,
+        Matrix matrix
+    )
+    {
+        if (screenSize.Y <= 0f)
+            return NihilityDomainVisualTuning.HorizonY;
+        var projected = Vector2.Transform(
+            new Vector2(screenSize.X * 0.5f, waterlineWorldY - screenPosition.Y),
+            matrix
+        );
+        return projected.Y / screenSize.Y;
+    }
+
+    internal static float ProjectWaterlineUV(
+        in DomainPresentationFrame frame,
+        Vector2 screenPosition,
+        Vector2 screenSize,
+        Matrix matrix
+    ) =>
+        frame.HasWaterline
+            ? ProjectWaterlineUV(frame.WaterlineWorldY, screenPosition, screenSize, matrix)
+            : NihilityDomainVisualTuning.HorizonY;
+
+    internal static float ProjectWaterlineUV(
+        Vector2 screenPosition,
+        Vector2 screenSize,
+        Matrix matrix
+    )
+    {
+        DomainPresentationFrame frame = ResolveFrame();
+        return ProjectWaterlineUV(in frame, screenPosition, screenSize, matrix);
+    }
+
+    internal static bool IsPositionInsideDomain(Vector2 worldPos) =>
+        IsPositionInsideDomain(
+            worldPos,
+            activeLive.IsDomainActive,
+            activeLive.DomainRevealOrigin,
+            activeLive.DomainRevealRadius
+        );
+
+    internal static bool IsPositionInsideDomain(
+        Vector2 worldPos,
+        bool isDomainActive,
+        Vector2 revealOrigin,
+        float revealRadius
+    )
+    {
+        if (!isDomainActive || revealRadius <= 16f)
+            return false;
+
+        return Vector2.DistanceSquared(worldPos, revealOrigin) <= revealRadius * revealRadius;
+    }
+
+    internal static bool IsPositionInActiveDomain(Vector2 worldPos) =>
+        IsPositionInActiveDomain(
+            worldPos,
+            activeLive.IsDomainActive,
+            activeLive.IsPartialDomain,
+            activeLive.DomainRevealActive,
+            activeLive.DomainClosingActive,
+            activeLive.DomainRevealOrigin,
+            activeLive.DomainRevealRadius
+        );
+
+    internal static bool IsPositionInActiveDomain(
+        Vector2 worldPos,
+        bool isDomainActive,
+        bool isPartialDomain,
+        bool domainRevealActive,
+        bool domainClosingActive,
+        Vector2 revealOrigin,
+        float revealRadius
+    ) =>
+        (
+            Main.netMode == NetmodeID.SinglePlayer
+            && isDomainActive
+            && !isPartialDomain
+            && !domainRevealActive
+            && !domainClosingActive
+        ) || IsPositionInsideDomain(worldPos, isDomainActive, revealOrigin, revealRadius);
+
+    internal static bool IsPositionInsideFullDomain(Vector2 worldPos) =>
+        activeLive.IsDomainActive
+        && !activeLive.IsPartialDomain
+        && IsPositionInsideDomain(worldPos);
 
     internal static (Vector2 Center, float Radius)? ProjectAudienceMask(
         in DomainPresentationFrame frame,
@@ -164,13 +304,46 @@ internal static class DomainPresentation
     ) =>
         Main.netMode != NetmodeID.MultiplayerClient
             ? null
-            : NihilityDomainSystem.ProjectMask(
+            : ProjectMask(
                 frame.AudienceOrigin,
                 frame.AudienceRadius,
                 screenPosition,
                 screenSize,
                 matrix
             );
+
+    internal static void BindSharedDomainParams(
+        Effect effect,
+        Vector2 screenSize,
+        in DomainPresentationFrame frame
+    )
+    {
+        BindBreakShaderParams(effect, screenSize);
+        effect.Parameters["uScreenSize"]?.SetValue(screenSize);
+        effect.Parameters["uOpacity"]?.SetValue(frame.FilterOpacity);
+        Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
+        var (rippleUV, rippleRadiusNorm) = ProjectMask(
+            frame.RevealOrigin,
+            frame.RevealRadius,
+            Main.screenPosition,
+            screenSize,
+            matrix
+        );
+        var (audienceUV, audienceRadius) = ProjectMask(
+            frame.AudienceOrigin,
+            frame.AudienceRadius,
+            Main.screenPosition,
+            screenSize,
+            matrix
+        );
+        bool multiplayer = Main.netMode == NetmodeID.MultiplayerClient;
+        effect.Parameters["uAudienceActive"]?.SetValue(multiplayer ? 1f : 0f);
+        effect.Parameters["uAudienceCenter"]?.SetValue(audienceUV);
+        effect.Parameters["uAudienceRadius"]?.SetValue(audienceRadius);
+        effect.Parameters["uRippleCenter"]?.SetValue(rippleUV);
+        effect.Parameters["uRippleRadius"]?.SetValue(rippleRadiusNorm);
+        effect.Parameters["uRippleActive"]?.SetValue(frame.RevealMaskActive ? 1.0f : 0.0f);
+    }
 
     internal static void BindBreakShaderParams(Effect effect, Vector2 screenSize)
     {

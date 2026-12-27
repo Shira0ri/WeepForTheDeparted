@@ -15,6 +15,32 @@ internal static partial class OctoboltVfxRenderer
     private static readonly VertexPositionColorTexture[] quadScratch =
         new VertexPositionColorTexture[4];
     private static readonly ChrysosVertex2D[] seamQuadScratch = new ChrysosVertex2D[4];
+    private static PassScope activeScope;
+    private static bool hasActiveScope;
+
+    internal static bool HasActiveScope => hasActiveScope;
+
+    internal static ref PassScope ActiveScopeRef => ref activeScope;
+
+    internal static void SetActiveScope(PassScope scope)
+    {
+        activeScope = scope;
+        hasActiveScope = scope.IsValid;
+    }
+
+    internal static PassScope TakeActiveScope()
+    {
+        PassScope captured = activeScope;
+        activeScope = default;
+        hasActiveScope = false;
+        return captured;
+    }
+
+    internal static void ResetActiveScope()
+    {
+        activeScope = default;
+        hasActiveScope = false;
+    }
 
     internal partial struct PassScope : IDisposable
     {

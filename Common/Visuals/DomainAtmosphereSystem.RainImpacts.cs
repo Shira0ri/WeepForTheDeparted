@@ -2,7 +2,6 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Common.Visuals.Water;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -13,9 +12,9 @@ public static partial class DomainAtmosphereSystem
 
     private static bool TryRainImpact(ref Particle particle, Vector2 next)
     {
-        if (!DomainWater.HasWaterline)
+        if (!DomainPresentation.CurrentLive.HasWaterline)
             return false;
-        float waterY = DomainWater.WaterlineWorldY;
+        float waterY = DomainPresentation.CurrentLive.WaterlineWorldY;
         Vector2 tipOffset =
             particle.Velocity.SafeNormalize(Vector2.UnitY)
             * (particle.Length * particle.Parallax * 0.5f);
@@ -27,14 +26,14 @@ public static partial class DomainAtmosphereSystem
         float fraction = span > 0f ? MathHelper.Clamp((waterY - previousTip.Y) / span, 0f, 1f) : 0f;
         Vector2 impact = new(MathHelper.Lerp(previousTip.X, nextTip.X, fraction), waterY);
         particle.Life = 0;
-        if (NihilityDomainSystem.IsPositionInActiveDomain(impact))
+        if (DomainPresentation.IsPositionInActiveDomain(impact))
             SpawnRainImpact(impact);
         return true;
     }
 
     private static void SpawnRainImpact(Vector2 position)
     {
-        DomainWater.EnqueueRainDrop(position);
+        WeepVisualFrameBuckets.EnqueueRainDrop(position);
         Add(
             position,
             Vector2.Zero,
@@ -98,7 +97,11 @@ public static partial class DomainAtmosphereSystem
             particle.Position - Main.screenPosition,
             null,
             particle.Color
-                * (particle.Alpha * (1f - progress) * NihilityDomainSystem.DomainIntensity),
+                * (
+                    particle.Alpha
+                    * (1f - progress)
+                    * DomainPresentation.CurrentLive.DomainIntensity
+                ),
             0f,
             new Vector2(texture.Width, texture.Height) * 0.5f,
             scale,

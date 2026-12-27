@@ -3,15 +3,12 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
 /// <summary>
 /// Client-only split-depth render coordinator for the Octobolt Cross-Rift finale.
-/// Registered and bucket-fed by WeepWorldRenderHub.
+/// Registered by WeepWorldRenderHub and fed by WeepVisualFrameBuckets.
 /// </summary>
 public static class OctoboltPortalRenderSystem
 {
@@ -29,16 +26,16 @@ public static class OctoboltPortalRenderSystem
 
     internal static bool HasAnyPortalBackground()
     {
-        IReadOnlyList<OctoboltCrossRift> rifts = WeepWorldRenderHub.ActiveRifts;
+        IReadOnlyList<IRiftRenderable> rifts = WeepVisualFrameBuckets.ActiveRifts;
         for (int i = 0; i < rifts.Count; i++)
         {
-            OctoboltCrossRift rift = rifts[i];
+            IRiftRenderable rift = rifts[i];
             if (
-                rift.Projectile.active
-                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(rift.Projectile))
+                rift.IsRenderActive
+                && WeepRenderScope.AllowsOwner(rift.RenderOwnerSlot)
                 && rift.IsPortalVisible
                 && rift.PortalBackgroundFactor > 0.01f
-                && IsWithinViewport(rift.Projectile.Center, rift.VisualHalfSize * 1.65f)
+                && IsWithinViewport(rift.RiftWorldCenter, rift.RiftVisualHalfSize * 1.65f)
             )
             {
                 return true;
@@ -50,28 +47,28 @@ public static class OctoboltPortalRenderSystem
 
     internal static bool HasAnyForegroundRift()
     {
-        IReadOnlyList<OctoboltCrossRift> rifts = WeepWorldRenderHub.ActiveRifts;
+        IReadOnlyList<IRiftRenderable> rifts = WeepVisualFrameBuckets.ActiveRifts;
         for (int i = 0; i < rifts.Count; i++)
         {
-            OctoboltCrossRift rift = rifts[i];
+            IRiftRenderable rift = rifts[i];
             if (
-                rift.Projectile.active
-                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(rift.Projectile))
+                rift.IsRenderActive
+                && WeepRenderScope.AllowsOwner(rift.RenderOwnerSlot)
                 && rift.IsAnyVisualVisible
-                && IsWithinViewport(rift.Projectile.Center, rift.VisualHalfSize * 1.65f)
+                && IsWithinViewport(rift.RiftWorldCenter, rift.RiftVisualHalfSize * 1.65f)
             )
             {
                 return true;
             }
         }
 
-        IReadOnlyList<NaughtCycleSlash> slashes = WeepWorldRenderHub.ActiveCycleSlashes;
+        IReadOnlyList<ICycleSlashRenderable> slashes = WeepVisualFrameBuckets.ActiveCycleSlashes;
         for (int i = 0; i < slashes.Count; i++)
         {
-            NaughtCycleSlash slash = slashes[i];
+            ICycleSlashRenderable slash = slashes[i];
             if (
-                slash.Projectile.active
-                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(slash.Projectile))
+                slash.IsRenderActive
+                && WeepRenderScope.AllowsOwner(slash.RenderOwnerSlot)
                 && slash.IsSlashVfxVisible
             )
             {
@@ -85,10 +82,10 @@ public static class OctoboltPortalRenderSystem
     internal static float GetLocalVignetteAlpha()
     {
         Player? local = Main.LocalPlayer;
-        if (local == null || !local.active || !local.TryGetModPlayer<NaughtPlayer>(out var np))
+        if (local == null || !local.active)
             return 0f;
 
-        return np.OctoboltVignetteAlpha;
+        return WeepVisualHost.GetOctoboltVignetteAlphaOrDefault(local);
     }
 
     internal static void DrawMiniDomainPortals(
@@ -100,27 +97,28 @@ public static class OctoboltPortalRenderSystem
         if (!scope.IsValid)
             return;
 
+        OctoboltVfxRenderer.SetActiveScope(scope);
         try
         {
-            IReadOnlyList<OctoboltCrossRift> rifts = WeepWorldRenderHub.ActiveRifts;
+            IReadOnlyList<IRiftRenderable> rifts = WeepVisualFrameBuckets.ActiveRifts;
             for (int i = 0; i < rifts.Count; i++)
             {
-                OctoboltCrossRift rift = rifts[i];
+                IRiftRenderable rift = rifts[i];
                 if (
-                    rift.Projectile.active
-                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(rift.Projectile))
+                    rift.IsRenderActive
+                    && WeepRenderScope.AllowsOwner(rift.RenderOwnerSlot)
                     && rift.IsPortalVisible
                     && rift.PortalBackgroundFactor > 0.01f
-                    && IsWithinViewport(rift.Projectile.Center, rift.VisualHalfSize * 1.65f)
+                    && IsWithinViewport(rift.RiftWorldCenter, rift.RiftVisualHalfSize * 1.65f)
                 )
                 {
-                    rift.DrawPortalBackground(ref scope);
+                    rift.DrawPortalBackground();
                 }
             }
         }
         finally
         {
-            scope.End();
+            OctoboltVfxRenderer.TakeActiveScope().End();
         }
     }
 
@@ -130,40 +128,42 @@ public static class OctoboltPortalRenderSystem
         if (!scope.IsValid)
             return;
 
+        OctoboltVfxRenderer.SetActiveScope(scope);
         try
         {
-            IReadOnlyList<NaughtCycleSlash> slashes = WeepWorldRenderHub.ActiveCycleSlashes;
+            IReadOnlyList<ICycleSlashRenderable> slashes =
+                WeepVisualFrameBuckets.ActiveCycleSlashes;
             for (int i = 0; i < slashes.Count; i++)
             {
-                NaughtCycleSlash slash = slashes[i];
+                ICycleSlashRenderable slash = slashes[i];
                 if (
-                    slash.Projectile.active
-                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(slash.Projectile))
+                    slash.IsRenderActive
+                    && WeepRenderScope.AllowsOwner(slash.RenderOwnerSlot)
                     && slash.IsSlashVfxVisible
                 )
                 {
-                    slash.DrawSlashVfxDirect(ref scope);
+                    slash.DrawSlashVfxDirect();
                 }
             }
 
-            IReadOnlyList<OctoboltCrossRift> rifts = WeepWorldRenderHub.ActiveRifts;
+            IReadOnlyList<IRiftRenderable> rifts = WeepVisualFrameBuckets.ActiveRifts;
             for (int i = 0; i < rifts.Count; i++)
             {
-                OctoboltCrossRift rift = rifts[i];
+                IRiftRenderable rift = rifts[i];
                 if (
-                    rift.Projectile.active
-                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(rift.Projectile))
+                    rift.IsRenderActive
+                    && WeepRenderScope.AllowsOwner(rift.RenderOwnerSlot)
                     && rift.IsAnyVisualVisible
-                    && IsWithinViewport(rift.Projectile.Center, rift.VisualHalfSize * 1.65f)
+                    && IsWithinViewport(rift.RiftWorldCenter, rift.RiftVisualHalfSize * 1.65f)
                 )
                 {
-                    rift.DrawForegroundOverlay(ref scope);
+                    rift.DrawForegroundOverlay();
                 }
             }
         }
         finally
         {
-            scope.End();
+            OctoboltVfxRenderer.TakeActiveScope().End();
         }
     }
 

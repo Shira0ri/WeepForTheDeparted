@@ -5,9 +5,6 @@ using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
-using WeepForTheDeparted.Common.Visuals.Water;
-using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -20,42 +17,41 @@ internal static class WeepVolumetricMist
         QueueDomain();
         foreach (Projectile projectile in Main.ActiveProjectiles)
         {
-            if (projectile.ModProjectile is VoidFissure)
-                QueueFissure(projectile.Center, VoidFissure.PullRadius);
-            else if (projectile.ModProjectile is OctoboltCrossRift rift && rift.IsAnyVisualVisible)
-                QueueFissure(projectile.Center, rift.VisualHalfSize);
+            if (
+                projectile.ModProjectile is IVolumetricMistEmitter emitter
+                && emitter.TryGetVolumetricMistRegion(out Vector2 center, out float radius)
+            )
+                QueueFissure(center, radius);
         }
     }
 
     private static void QueueDomain()
     {
-        if (!NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainIntensity <= 0f)
+        DomainPresentation.LiveSnapshot live = DomainPresentation.CurrentLive;
+        if (!live.IsDomainActive || live.DomainIntensity <= 0f)
             return;
         if (Main.screenWidth <= 0 || Main.screenHeight <= 0)
             return;
         bool limited =
-            NihilityDomainSystem.IsPartialDomain
-            || NihilityDomainSystem.DomainRevealActive
-            || NihilityDomainSystem.DomainClosingActive
+            live.IsPartialDomain
+            || live.DomainRevealActive
+            || live.DomainClosingActive
             || Main.netMode == NetmodeID.MultiplayerClient;
         float worldRadius =
-            NihilityDomainSystem.IsPartialDomain
-            || NihilityDomainSystem.DomainRevealActive
-            || NihilityDomainSystem.DomainClosingActive
-                ? NihilityDomainSystem.DomainRevealRadius
-                : NihilityDomainSystem.ActiveAudienceMaxRadius;
-        Vector2 worldOrigin = NihilityDomainSystem.DomainRevealOrigin;
+            live.IsPartialDomain || live.DomainRevealActive || live.DomainClosingActive
+                ? live.DomainRevealRadius
+                : live.ActiveAudienceMaxRadius;
+        Vector2 worldOrigin = live.DomainRevealOrigin;
         if (!IsValidCircle(worldOrigin, worldRadius))
             return;
-        float lighting = NihilityDomainSystem.IsFullDomainActive
-            ? 0f
-            : WeepMistTuning.WorldLighting;
+        float lighting =
+            live.IsDomainActive && !live.IsPartialDomain ? 0f : WeepMistTuning.WorldLighting;
         ChrysosVolumetricMistSystem.QueueMistRegion(
             new ChrysosVolumetricMistParams(
                 batch => DrawDomainMask(batch, limited, worldOrigin, worldRadius),
                 WeepMistTuning.DomainColor,
                 WeepMistTuning.LightDirection,
-                WeepMistTuning.DomainDensity * NihilityDomainSystem.DomainIntensity,
+                WeepMistTuning.DomainDensity * live.DomainIntensity,
                 lighting
             )
         );
@@ -107,7 +103,7 @@ internal static class WeepVolumetricMist
             return;
         Matrix transform = Main.GameViewMatrix.TransformationMatrix;
         float horizon =
-            DomainWater.ProjectWaterlineUV(Main.screenPosition, size, transform) * size.Y;
+            DomainPresentation.ProjectWaterlineUV(Main.screenPosition, size, transform) * size.Y;
         float band = size.Y * WeepMistTuning.DomainBandHeight;
         var center = Vector2.Transform(worldOrigin - Main.screenPosition, transform);
         float radius = worldRadius * Vector2.TransformNormal(Vector2.UnitY, transform).Length();
@@ -167,9 +163,11 @@ internal static class WeepVolumetricMist
             || approxCenter.Y - approxRadius - preCullMargin > Main.screenHeight
         )
             return;
+        ref readonly DomainPresentation.LiveSnapshot live = ref DomainPresentation.CurrentLive;
         bool overridden =
-            NihilityDomainSystem.IsFullDomainActive
-            && NihilityDomainSystem.IsPositionInActiveDomain(worldCenter);
+            live.IsDomainActive
+            && !live.IsPartialDomain
+            && DomainPresentation.IsPositionInActiveDomain(worldCenter);
         ChrysosVolumetricMistSystem.QueueMistRegion(
             new ChrysosVolumetricMistParams(
                 batch => DrawWorldFissureMask(batch, worldCenter, worldRadius),

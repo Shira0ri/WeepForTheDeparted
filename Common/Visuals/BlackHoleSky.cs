@@ -1,7 +1,6 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria.Graphics.Effects;
-using WeepForTheDeparted.Common.Networking;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -37,9 +36,11 @@ public class BlackHoleSky : CustomSky
 
     public override bool IsActive() => _isActive || _opacity > 0.001f;
 
-    public override float GetCloudAlpha() =>
-        !NihilityDomainSystem.IsPartialDomain
-        && DomainNet.ViewportInside(NihilityDomainSystem.DomainRevealOrigin)
-            ? 1f - _opacity * MathHelper.Clamp(NihilityDomainSystem.DomainIntensity, 0f, 1f)
+    public override float GetCloudAlpha()
+    {
+        DomainPresentationFrame frame = DomainPresentation.ResolveFrame();
+        return !frame.IsPartial && WeepVisualHost.ViewportInsideOrDefault(frame.RevealOrigin)
+            ? 1f - _opacity * MathHelper.Clamp(frame.DomainIntensity, 0f, 1f)
             : 1f;
+    }
 }

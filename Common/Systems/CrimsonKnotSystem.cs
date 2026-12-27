@@ -8,6 +8,7 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Buffs;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Projectiles.Charms;
@@ -26,6 +27,19 @@ public partial class CrimsonKnotSystem : ModSystem
 
     private int vanillaEoWPeakTotalLife;
     private readonly Dictionary<uint, byte> vanillaEoWMilestones = new();
+
+    public override void Load()
+    {
+        WeepVisualHost.GetNpcGeneration = static npc =>
+            npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knot) ? knot.SpawnGeneration : 0u;
+        WeepVisualHost.DrawAllKnots = CrimsonKnotGlobalNpc.DrawAllKnots;
+        WeepVisualHost.TryGetWitheredRiverVisualState =
+            CrimsonKnotGlobalNpc.TryGetWitheredRiverVisualState;
+        WeepVisualHost.ResolveKnotAnchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor;
+        WeepVisualHost.GetKnotStackCount = static npc =>
+            npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knot) ? knot.CrimsonKnotStacks : 0;
+        WeepVisualHost.ComputeKnotWorldPosition = CrimsonKnotGlobalNpc.ComputeKnotWorldPosition;
+    }
 
     public override void PostSetupContent()
     {
@@ -60,6 +74,7 @@ public partial class CrimsonKnotSystem : ModSystem
 
     public override void Unload()
     {
+        WeepVisualHost.ClearNpcCallbacks();
         nonCombatMarkerDebuffs.Clear();
         ClearWorld();
     }

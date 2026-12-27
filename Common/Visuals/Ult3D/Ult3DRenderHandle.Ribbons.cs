@@ -370,7 +370,7 @@ public static partial class Ult3DRenderHandle
         }
 
         Vector3 hot = baseHot * palDim;
-        Vector3 tint = NihilityDomainSystem.FallbackRed * palDim;
+        Vector3 tint = DomainPresentation.FallbackRed * palDim;
         fx.Parameters["uColHot"]?.SetValue(hot);
         fx.Parameters["uColBright"]?.SetValue(baseBright * tint);
         fx.Parameters["uColDeep"]?.SetValue(baseDeep * tint);

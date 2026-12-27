@@ -14,47 +14,62 @@ internal static partial class DomainNet
         Field savedOwner = fields[0];
         Field savedOther = fields[1];
         Projectile[] savedProjectiles = Main.projectile;
+        var savedContainsFull = WeepVisualHost.ContainsFull;
+        var savedContains = WeepVisualHost.Contains;
+        var savedHasUlt = WeepVisualHost.HasActiveUltimateForOwner;
         try
         {
+            WeepVisualHost.ContainsFull = ContainsFull;
+            WeepVisualHost.Contains = Contains;
+            WeepVisualHost.HasActiveUltimateForOwner = static owner =>
+                CasterProjectile.Find<Content.Projectiles.SlashedDreamUltimate>(owner) != null;
             Main.projectile = new Projectile[Main.maxProjectiles + 1];
             for (int i = 0; i < Main.projectile.Length; i++)
                 Main.projectile[i] = new Projectile { active = false };
-            fields[0] = new Field { Phase = 2, Origin = Vector2.Zero };
-            fields[1] = null!;
-            Main.netMode = NetmodeID.SinglePlayer;
-            CheckAttackSnapshot(0, Vector2.Zero, true);
-            CheckAttackSnapshot(1, Vector2.Zero, false);
-            CheckAttackSnapshot(-1, Vector2.Zero, false);
-            CheckAttackSnapshot(Main.maxPlayers, Vector2.Zero, false);
-            CheckAttackSnapshot(0, new Vector2(MaxRadius + 1f, 0f), true);
-            Main.netMode = NetmodeID.Server;
-            CheckAttackSnapshot(0, new Vector2(MaxRadius, 0f), true);
-            CheckAttackSnapshot(0, new Vector2(MaxRadius + 1f, 0f), false);
-            Main.netMode = NetmodeID.SinglePlayer;
-            fields[0].IsPartial = true;
-            CheckAttackSnapshot(0, Vector2.Zero, false);
-            fields[0].IsPartial = false;
-            fields[0].Phase = 1;
-            fields[0].PhaseDuration = DomainWaveTuning.BaseOpenDurationTicks;
-            fields[0].Start = WeepNet.Tick;
-            CheckAttackSnapshot(0, Vector2.Zero, false);
-            fields[0].Phase = 3;
-            fields[0].PhaseDuration = DomainWaveTuning.BaseCloseDurationTicks;
-            fields[0].StartRadius = MaxRadius;
-            CheckAttackSnapshot(0, Vector2.Zero, true);
-            fields[0].StartRadius = 0f;
-            CheckAttackSnapshot(0, Vector2.Zero, false);
-            fields[0].Phase = 0;
-            CheckAttackSnapshot(0, Vector2.Zero, false);
+            RunAttackVisualSnapshotChecks();
             VerifyRevealSurgeCurve();
         }
         finally
         {
             Main.netMode = savedNetMode;
+            WeepVisualHost.ContainsFull = savedContainsFull;
+            WeepVisualHost.Contains = savedContains;
+            WeepVisualHost.HasActiveUltimateForOwner = savedHasUlt;
             fields[0] = savedOwner;
             fields[1] = savedOther;
             Main.projectile = savedProjectiles;
         }
+    }
+
+    private static void RunAttackVisualSnapshotChecks()
+    {
+        fields[0] = new Field { Phase = 2, Origin = Vector2.Zero };
+        fields[1] = null!;
+        Main.netMode = NetmodeID.SinglePlayer;
+        CheckAttackSnapshot(0, Vector2.Zero, true);
+        CheckAttackSnapshot(1, Vector2.Zero, false);
+        CheckAttackSnapshot(-1, Vector2.Zero, false);
+        CheckAttackSnapshot(Main.maxPlayers, Vector2.Zero, false);
+        CheckAttackSnapshot(0, new Vector2(MaxRadius + 1f, 0f), true);
+        Main.netMode = NetmodeID.Server;
+        CheckAttackSnapshot(0, new Vector2(MaxRadius, 0f), true);
+        CheckAttackSnapshot(0, new Vector2(MaxRadius + 1f, 0f), false);
+        Main.netMode = NetmodeID.SinglePlayer;
+        fields[0].IsPartial = true;
+        CheckAttackSnapshot(0, Vector2.Zero, false);
+        fields[0].IsPartial = false;
+        fields[0].Phase = 1;
+        fields[0].PhaseDuration = DomainWaveTuning.BaseOpenDurationTicks;
+        fields[0].Start = WeepNet.Tick;
+        CheckAttackSnapshot(0, Vector2.Zero, false);
+        fields[0].Phase = 3;
+        fields[0].PhaseDuration = DomainWaveTuning.BaseCloseDurationTicks;
+        fields[0].StartRadius = MaxRadius;
+        CheckAttackSnapshot(0, Vector2.Zero, true);
+        fields[0].StartRadius = 0f;
+        CheckAttackSnapshot(0, Vector2.Zero, false);
+        fields[0].Phase = 0;
+        CheckAttackSnapshot(0, Vector2.Zero, false);
     }
 
     private static void VerifyRevealSurgeCurve()

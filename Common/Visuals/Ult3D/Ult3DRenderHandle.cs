@@ -1,13 +1,13 @@
 using System;
 using System.Collections.Generic;
 using ChrysosLib.Rendering;
+using log4net;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals.Ult3D;
@@ -38,8 +38,11 @@ public static partial class Ult3DRenderHandle
     private static long beforePassSucceededTick = -1;
     private static bool ribbonCacheValidForFrame;
     private static uint ribbonCacheTick;
+    private static ILog? logger;
     private const int ErrorRetryCooldownTicks = 60;
     private const int MaxConsecutiveRenderErrors = 5;
+
+    internal static void SetLogger(ILog? modLogger) => logger = modLogger;
 
     public static bool IsUltShaderAndRenderHealthy { get; private set; } = true;
     internal static int RenderErrorCooldown => renderErrorCooldown;
@@ -101,12 +104,10 @@ public static partial class Ult3DRenderHandle
         ribbonCache.Clear();
         if (consecutiveRenderErrors >= MaxConsecutiveRenderErrors)
             IsUltShaderAndRenderHealthy = false;
-        ModContent
-            .GetInstance<WeepForTheDepartedMod>()
-            ?.Logger.Warn(
-                $"[Ult3DRenderHandle] {passName} failure ({consecutiveRenderErrors}/{MaxConsecutiveRenderErrors}).",
-                ex
-            );
+        logger?.Warn(
+            $"[Ult3DRenderHandle] {passName} failure ({consecutiveRenderErrors}/{MaxConsecutiveRenderErrors}).",
+            ex
+        );
     }
 
     internal static void DisposeAllResources()
@@ -126,7 +127,7 @@ public static partial class Ult3DRenderHandle
     private static void CollectActiveUltimates()
     {
         activeScenesScratch.Clear();
-        IReadOnlyList<Ult3DScene> scenes = WeepWorldRenderHub.ActiveUltScenes;
+        IReadOnlyList<Ult3DScene> scenes = WeepVisualFrameBuckets.ActiveUltScenes;
         for (int i = 0; i < scenes.Count; i++)
         {
             Ult3DScene scene = scenes[i];
@@ -382,14 +383,13 @@ public static partial class Ult3DRenderHandle
         DrawCleavedSeams(gd, transformMatrix, scene);
 
         // 7. Subtle Dark-Crimson Edge Vignette Anchoring Smooth Camera Glides
-        if (
-            !WeepRenderScope.IsReflectionCapture
-            && scene.Owner.whoAmI == Main.myPlayer
-            && scene.Owner.TryGetModPlayer<NaughtPlayer>(out var np)
-            && np.UltCameraVignetteIntensity > 0.01f
-        )
+        float vignetteIntensity =
+            !WeepRenderScope.IsReflectionCapture && scene.Owner.whoAmI == Main.myPlayer
+                ? WeepVisualHost.GetUltCameraVignetteIntensityOrDefault(scene.Owner)
+                : 0f;
+        if (vignetteIntensity > 0.01f)
         {
-            DrawFramingVignette(gd, ultQuad, np.UltCameraVignetteIntensity);
+            DrawFramingVignette(gd, ultQuad, vignetteIntensity);
         }
 
         // 8. Scabbard Mouth / Blade Condensation Anamorphic Gleam Flashes

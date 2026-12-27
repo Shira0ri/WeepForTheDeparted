@@ -108,7 +108,7 @@ public static partial class DomainWater
             : DomainWaterWakeTuning.ReducedDownsample;
 
     private static bool CanEnqueueWake(Vector2 position) =>
-        !Main.dedServ && !Main.gameMenu && NihilityDomainSystem.IsPositionInActiveDomain(position);
+        !Main.dedServ && !Main.gameMenu && DomainPresentation.IsPositionInActiveDomain(position);
 
     private static void AddWake(Wake wake)
     {
@@ -180,6 +180,10 @@ public static partial class DomainWater
         UpdateFootsteps();
         if (rainTimer > 0)
             rainTimer--;
+        var drops = WeepVisualFrameBuckets.PendingRainDrops;
+        for (int i = 0; i < drops.Count; i++)
+            EnqueueRainDrop(drops[i]);
+        WeepVisualFrameBuckets.ClearPendingRainDrops();
     }
 
     private static void UpdateFootsteps()

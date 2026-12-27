@@ -12,8 +12,10 @@ internal static partial class DomainNet
     {
         int savedNetMode = Main.netMode;
         Field saved = fields[0];
+        var savedContains = WeepVisualHost.Contains;
         try
         {
+            WeepVisualHost.Contains = Contains;
             fields[0] = new Field { Phase = 2, Origin = Vector2.Zero };
             Main.netMode = NetmodeID.SinglePlayer;
             CheckBladeSprite(0, Vector2.Zero, true);
@@ -35,6 +37,7 @@ internal static partial class DomainNet
         finally
         {
             Main.netMode = savedNetMode;
+            WeepVisualHost.Contains = savedContains;
             fields[0] = saved;
         }
     }

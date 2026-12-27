@@ -368,7 +368,12 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     {
         Effect? knotShader = ShaderLoader.CrimsonKnotShader;
         if (knotShader != null)
-            ShaderLoader.ConfigureCrimsonKnotShader(knotShader, pulse, flash, mode);
+            ShaderLoader.ConfigureCrimsonKnotShader(
+                knotShader,
+                pulse,
+                flash,
+                KnotVisualPolicy.GlowColor(mode)
+            );
 
         using var scope = WeepSpriteBatchScope.Begin(
             spriteBatch,

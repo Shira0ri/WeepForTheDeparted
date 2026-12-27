@@ -9,7 +9,7 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 /// <summary>
 /// Client-only render coordinator bracketing Terraria player drawing for slash renderables.
-/// Registered and bucket-fed by WeepWorldRenderHub.
+/// Registered by WeepWorldRenderHub and fed by WeepVisualFrameBuckets.
 /// </summary>
 internal static class NaughtSlashRenderSystem
 {
@@ -92,13 +92,13 @@ internal static class NaughtSlashRenderSystem
             return false;
 
         return lingeringSlashes.Count > 0
-            || WeepWorldRenderHub.ActiveSwings.Count > 0
-            || WeepWorldRenderHub.ActiveMirrors.Count > 0;
+            || WeepVisualFrameBuckets.ActiveSwings.Count > 0
+            || WeepVisualFrameBuckets.ActiveMirrors.Count > 0;
     }
 
     internal static void DrawFarPass(SpriteBatch sb, GraphicsDevice device)
     {
-        IReadOnlyList<INaughtSwingRenderable> swings = WeepWorldRenderHub.ActiveSwings;
+        IReadOnlyList<INaughtSwingRenderable> swings = WeepVisualFrameBuckets.ActiveSwings;
         if (swings.Count == 0 && lingeringSlashes.Count == 0)
             return;
 
@@ -196,8 +196,8 @@ internal static class NaughtSlashRenderSystem
 
     internal static void DrawNearSlashPass(SpriteBatch sb, GraphicsDevice device)
     {
-        IReadOnlyList<INaughtSwingRenderable> swings = WeepWorldRenderHub.ActiveSwings;
-        IReadOnlyList<INaughtMirrorRenderable> mirrors = WeepWorldRenderHub.ActiveMirrors;
+        IReadOnlyList<INaughtSwingRenderable> swings = WeepVisualFrameBuckets.ActiveSwings;
+        IReadOnlyList<INaughtMirrorRenderable> mirrors = WeepVisualFrameBuckets.ActiveMirrors;
         if (swings.Count == 0 && mirrors.Count == 0 && lingeringSlashes.Count == 0)
             return;
 
@@ -256,7 +256,7 @@ internal static class NaughtSlashRenderSystem
 
     internal static void DrawNearBladePass(SpriteBatch sb, GraphicsDevice device)
     {
-        IReadOnlyList<INaughtSwingRenderable> swings = WeepWorldRenderHub.ActiveSwings;
+        IReadOnlyList<INaughtSwingRenderable> swings = WeepVisualFrameBuckets.ActiveSwings;
         if (swings.Count == 0)
             return;
 

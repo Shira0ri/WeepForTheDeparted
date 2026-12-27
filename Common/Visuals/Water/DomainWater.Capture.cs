@@ -4,9 +4,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.DataStructures;
-using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals.Ult3D;
-using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Shaders;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -152,15 +150,14 @@ public static partial class DomainWater
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
             Projectile projectile = Main.projectile[i];
-            if (!projectile.active || CasterProjectile.Slot(projectile) != Main.myPlayer)
-                continue;
             if (
-                projectile.ModProjectile
-                is not (NaughtClone or NaughtCycleSlash or NaughtDashTrail or NaughtExWave)
+                !projectile.active
+                || projectile.ModProjectile is not IDomainWaterReflectable reflectable
+                || reflectable.RenderOwnerSlot != Main.myPlayer
             )
                 continue;
             Color light = Lighting.GetColor(projectile.Center.ToTileCoordinates());
-            projectile.ModProjectile.PreDraw(ref light);
+            reflectable.DrawWaterReflection(ref light);
         }
     }
 

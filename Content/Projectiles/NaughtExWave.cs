@@ -9,6 +9,7 @@ using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -19,8 +20,13 @@ namespace WeepForTheDeparted.Content.Projectiles;
 /// deals 1 AoE True Ultimate hit + 6 staggered random bounce hits, and grants +1 Slashed Dream
 /// and +1 Crimson Knot on the highest-knot target in range.
 /// </summary>
-public partial class NaughtExWave : WeepProjectile
+public partial class NaughtExWave : WeepProjectile, IDomainWaterReflectable
 {
+    int IDomainWaterReflectable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
+
+    bool IDomainWaterReflectable.DrawWaterReflection(ref Color lightColor) =>
+        PreDraw(ref lightColor);
+
     public const int PhaseWave = 0;
     public const int PhaseSplit = 1;
     public const float InitialSpeed = 34f;

@@ -195,13 +195,29 @@ internal static class ScreenBreakFinisherTests
 
     private static void CheckHeldDomainSnapshot()
     {
-        Vector2 oldOrigin = NihilityDomainSystem.DomainRevealOrigin;
+        DomainPresentation.LiveSnapshot oldLive = DomainPresentation.CurrentLive;
         try
         {
-            float expectedRadius = NihilityDomainSystem.ActiveAudienceMaxRadius;
-            NihilityDomainSystem.DomainRevealOrigin = new Vector2(123f, 456f);
+            const float expectedRadius = 2800f;
+            var live = new DomainPresentation.LiveSnapshot(
+                IsDomainActive: true,
+                IsPartialDomain: false,
+                DomainIntensity: 1f,
+                WorldDarkenAmount: 1f,
+                DomainRevealActive: false,
+                DomainClosingActive: false,
+                DomainRevealOrigin: new Vector2(123f, 456f),
+                DomainRevealRadius: expectedRadius,
+                UltWaveActive: false,
+                UltWaveClosingActive: false,
+                UltWaveProgress: 1f,
+                UltWaveOrigin: new Vector2(123f, 456f),
+                UltWaveRadius: expectedRadius,
+                ActiveAudienceMaxRadius: expectedRadius
+            );
+            DomainPresentation.PublishLive(in live);
             ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
-            NihilityDomainSystem.DomainRevealOrigin = Vector2.Zero;
+            DomainPresentation.ClearLive();
             DomainPresentationFrame heldFrame = DomainPresentation.ResolveFrame();
             Check(
                 heldFrame.IsHeldByBreak && heldFrame.RevealOrigin == new Vector2(123f, 456f),
@@ -227,7 +243,7 @@ internal static class ScreenBreakFinisherTests
         finally
         {
             ScreenBreakFinisherSystem.ClearAll();
-            NihilityDomainSystem.DomainRevealOrigin = oldOrigin;
+            DomainPresentation.PublishLive(in oldLive);
         }
     }
 

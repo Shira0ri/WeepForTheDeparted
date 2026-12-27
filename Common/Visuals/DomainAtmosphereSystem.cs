@@ -4,8 +4,6 @@ using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Common.Visuals.Water;
-using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -111,7 +109,9 @@ public static partial class DomainAtmosphereSystem
 
     private static void UpdateParticles()
     {
-        bool suspendRain = NihilityDomainSystem.UltWaveActive || HasActiveUltimate();
+        bool suspendRain =
+            DomainPresentation.CurrentLive.UltWaveActive
+            || WeepVisualFrameBuckets.HasActiveUltimate;
         for (int i = 0; i < Particles.Length; i++)
         {
             ref Particle p = ref Particles[i];
@@ -139,14 +139,6 @@ public static partial class DomainAtmosphereSystem
         }
     }
 
-    private static bool HasActiveUltimate()
-    {
-        foreach (Projectile projectile in Main.ActiveProjectiles)
-            if (projectile.ModProjectile is SlashedDreamUltimate)
-                return true;
-        return false;
-    }
-
     private static Vector2 ScreenToWorld(Vector2 screen)
     {
         Matrix transform = Main.GameViewMatrix.TransformationMatrix;
@@ -156,7 +148,7 @@ public static partial class DomainAtmosphereSystem
     }
 
     private static float Horizon() =>
-        DomainWater.ProjectWaterlineUV(
+        DomainPresentation.ProjectWaterlineUV(
             Main.screenPosition,
             new Vector2(Main.screenWidth, Main.screenHeight),
             Main.GameViewMatrix.TransformationMatrix
@@ -184,7 +176,10 @@ public static partial class DomainAtmosphereSystem
                     : 0f
             )
         );
-        if (DomainWater.HasWaterline && pos.Y >= DomainWater.WaterlineWorldY)
+        if (
+            DomainPresentation.CurrentLive.HasWaterline
+            && pos.Y >= DomainPresentation.CurrentLive.WaterlineWorldY
+        )
             return;
         Add(
             pos,
@@ -371,7 +366,7 @@ public static partial class DomainAtmosphereSystem
                         || p.Kind == ParticleKind.Splash
                         || p.Kind == ParticleKind.ImpactRing
                     ) == luminous
-                    && NihilityDomainSystem.IsPositionInActiveDomain(p.Position)
+                    && DomainPresentation.IsPositionInActiveDomain(p.Position)
                 )
                     DrawParticle(batch, p);
         }
@@ -409,7 +404,7 @@ public static partial class DomainAtmosphereSystem
             );
         Vector2 scale = new(p.Length * p.Parallax / texture.Width, width / texture.Height);
         Vector2 origin = new(texture.Width * 0.5f, texture.Height * 0.5f);
-        float alpha = p.Alpha * fade * NihilityDomainSystem.DomainIntensity;
+        float alpha = p.Alpha * fade * DomainPresentation.CurrentLive.DomainIntensity;
         if (p.Kind == ParticleKind.Spray && p.Bleed >= DomainAtmosphereTuning.BleedThreshold)
             batch.Draw(
                 texture,

@@ -1,6 +1,5 @@
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Common.GlobalNPCs;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -23,6 +22,6 @@ internal static class CrimsonKnotDrawAdapter
         if (!scope.IsValid)
             return;
 
-        CrimsonKnotGlobalNpc.DrawAllKnots(spriteBatch, Main.screenPosition);
+        WeepVisualHost.DrawAllKnots?.Invoke(spriteBatch, Main.screenPosition);
     }
 }

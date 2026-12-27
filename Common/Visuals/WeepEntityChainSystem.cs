@@ -7,9 +7,6 @@ using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
-using Terraria.ModLoader;
-using WeepForTheDeparted.Common.GlobalNPCs;
-using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals.Dismember;
 using WeepForTheDeparted.Content.Shaders;
 
@@ -82,8 +79,8 @@ internal static class WeepEntityChainSystem
             player.active
             && !player.dead
             && (
-                NihilityDomainSystem.IsPositionInsideDomain(player.Center)
-                || player.GetModPlayer<NaughtPlayer>().IsInUltimate
+                DomainPresentation.IsPositionInsideDomain(player.Center)
+                || WeepVisualHost.IsPlayerInUltimateOrDefault(player)
             )
         )
             playerQueued = QueuePlayer(player, shader);
@@ -182,16 +179,14 @@ internal static class WeepEntityChainSystem
             || npc.type >= TextureAssets.Npc.Length
         )
             return;
-        bool withered = CrimsonKnotGlobalNpc.TryGetWitheredRiverVisualState(
-            npc,
-            out float fade,
-            out _,
-            out _
-        );
-        NPC anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(npc) ?? npc;
+        float fade = 0f;
+        bool withered =
+            WeepVisualHost.TryGetWitheredRiverVisualState is { } getWithered
+            && getWithered(npc, out fade, out _, out _);
+        NPC anchor = WeepVisualHost.ResolveKnotAnchorOrSelf(npc);
         bool highKnot =
-            anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var data)
-            && data.CrimsonKnotStacks >= WeepEntityChainTuning.HighKnotStacks;
+            WeepVisualHost.GetKnotStackCountOrDefault(anchor)
+            >= WeepEntityChainTuning.HighKnotStacks;
         if (!withered && !highKnot)
             return;
         float strength = highKnot

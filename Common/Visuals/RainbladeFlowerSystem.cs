@@ -5,8 +5,6 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Configs;
-using WeepForTheDeparted.Common.GlobalNPCs;
-using WeepForTheDeparted.Common.Networking;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -272,7 +270,10 @@ public static partial class RainbladeFlowerSystem
         ShouldCreate(cue, target, IsEnabled());
 
     internal static bool ShouldCreate(byte cue, ushort target, bool enabled) =>
-        !Main.dedServ && enabled && cue == (byte)WeepCueId.UltRainblade && target < Main.maxNPCs;
+        !Main.dedServ
+        && enabled
+        && cue == WeepVisualHost.UltRainbladeCueId
+        && target < Main.maxNPCs;
 
     internal static float ClampDiameter(Vector2 size) =>
         MathHelper.Clamp(
@@ -449,7 +450,7 @@ public static partial class RainbladeFlowerSystem
         if (
             target.active
             && target.life > 0
-            && target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration == flower.Generation
+            && WeepVisualHost.GetNpcGenerationOrDefault(target) == flower.Generation
         )
             flower.Center = target.Center;
         else
@@ -461,7 +462,8 @@ public static partial class RainbladeFlowerSystem
         if (ownerIndex < 0 || ownerIndex >= Main.maxPlayers)
             return false;
         Player owner = Main.player[ownerIndex];
-        return owner.active && (owner.whoAmI == Main.myPlayer || DomainNet.CanPresent(owner));
+        return owner.active
+            && (owner.whoAmI == Main.myPlayer || WeepVisualHost.CanPresentPlayerOrDefault(owner));
     }
 
     internal static void Reset() => Flowers.Clear();

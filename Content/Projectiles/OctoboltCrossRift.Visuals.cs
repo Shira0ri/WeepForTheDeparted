@@ -3,12 +3,49 @@ using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public partial class OctoboltCrossRift
+public partial class OctoboltCrossRift : IRiftRenderable, IVolumetricMistEmitter
 {
+    bool IRiftRenderable.IsRenderActive => Projectile.active;
+    int IRiftRenderable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
+    Vector2 IRiftRenderable.RiftWorldCenter => Projectile.Center;
+    float IRiftRenderable.RiftVisualHalfSize => VisualHalfSize;
+    bool IRiftRenderable.IsPortalVisible => IsPortalVisible;
+    float IRiftRenderable.PortalBackgroundFactor => PortalBackgroundFactor;
+    bool IRiftRenderable.IsAnyVisualVisible => IsAnyVisualVisible;
+
+    void IRiftRenderable.DrawPortalBackground()
+    {
+        if (OctoboltVfxRenderer.HasActiveScope)
+            DrawPortalBackground(ref OctoboltVfxRenderer.ActiveScopeRef);
+    }
+
+    void IRiftRenderable.DrawForegroundOverlay()
+    {
+        if (OctoboltVfxRenderer.HasActiveScope)
+            DrawForegroundOverlay(ref OctoboltVfxRenderer.ActiveScopeRef);
+    }
+
+    bool IVolumetricMistEmitter.TryGetVolumetricMistRegion(
+        out Vector2 worldCenter,
+        out float worldRadius
+    )
+    {
+        if (!IsAnyVisualVisible)
+        {
+            worldCenter = default;
+            worldRadius = 0f;
+            return false;
+        }
+        worldCenter = Projectile.Center;
+        worldRadius = VisualHalfSize;
+        return true;
+    }
+
     // All rendering is coordinated split-depth by OctoboltPortalRenderSystem (NPCsOverTiles + BeforePlayers)
     // so boss-scale 520-820 px visuals never suffer vanilla tiny-hitbox offscreen culling pop-out.
     public override bool PreDraw(ref Color lightColor) => false;

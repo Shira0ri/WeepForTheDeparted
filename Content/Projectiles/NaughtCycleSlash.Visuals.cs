@@ -8,8 +8,23 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public partial class NaughtCycleSlash
+public partial class NaughtCycleSlash : ICycleSlashRenderable, IDomainWaterReflectable
 {
+    bool ICycleSlashRenderable.IsRenderActive => Projectile.active;
+    int ICycleSlashRenderable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
+    bool ICycleSlashRenderable.IsSlashVfxVisible => IsSlashVfxVisible;
+
+    void ICycleSlashRenderable.DrawSlashVfxDirect()
+    {
+        if (OctoboltVfxRenderer.HasActiveScope)
+            DrawSlashVfxDirect(ref OctoboltVfxRenderer.ActiveScopeRef);
+    }
+
+    int IDomainWaterReflectable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
+
+    bool IDomainWaterReflectable.DrawWaterReflection(ref Color lightColor) =>
+        PreDraw(ref lightColor);
+
     private static float FlowEase(float rawU)
     {
         float clamped = MathHelper.Clamp(rawU, 0f, 1f);

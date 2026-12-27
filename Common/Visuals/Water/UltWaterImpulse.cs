@@ -14,7 +14,7 @@ internal static class UltWaterImpulse
 
     internal static void BindToShader(Effect shader, Vector2 screenSize, Matrix viewMatrix)
     {
-        PackActive(WeepWorldRenderHub.ActiveUltScenes, screenSize, viewMatrix, Scratch);
+        PackActive(WeepVisualFrameBuckets.ActiveUltScenes, screenSize, viewMatrix, Scratch);
         shader.Parameters["uFootRipple0"]?.SetValue(Scratch[0]);
         shader.Parameters["uFootRipple1"]?.SetValue(Scratch[1]);
         shader.Parameters["uFootRipple2"]?.SetValue(Scratch[2]);

@@ -452,9 +452,11 @@ public sealed partial class ScreenBreakFinisherSystem
     {
         CacheParameters(effect);
         var (splitLine, _) = GetDomainSplit(size);
-        var (center, radius) = NihilityDomainSystem.ProjectMask(
-            aftermath ? aftermathAudienceOrigin : NihilityDomainSystem.DomainRevealOrigin,
-            aftermath ? aftermathAudienceRadius : NihilityDomainSystem.ActiveAudienceMaxRadius,
+        var (center, radius) = DomainPresentation.ProjectMask(
+            aftermath ? aftermathAudienceOrigin : DomainPresentation.CurrentLive.DomainRevealOrigin,
+            aftermath
+                ? aftermathAudienceRadius
+                : DomainPresentation.CurrentLive.ActiveAudienceMaxRadius,
             Main.screenPosition,
             size,
             Main.GameViewMatrix.TransformationMatrix

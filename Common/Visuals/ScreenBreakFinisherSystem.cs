@@ -7,8 +7,6 @@ using Terraria.Graphics.Effects;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Configs;
-using WeepForTheDeparted.Common.GlobalNPCs;
-using WeepForTheDeparted.Common.Networking;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -222,7 +220,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         owner >= 0
         && owner < Main.maxPlayers
         && Main.player[owner] is { active: true } player
-        && DomainNet.CanPresent(player);
+        && WeepVisualHost.CanPresentPlayerOrDefault(player);
 
     private static void FollowTarget()
     {
@@ -233,7 +231,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             target != null
             && target.active
             && target.life > 0
-            && target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration == targetGeneration
+            && WeepVisualHost.GetNpcGenerationOrDefault(target) == targetGeneration
         )
             focalWorld = target.Center;
         else

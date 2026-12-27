@@ -111,7 +111,12 @@ public partial class BloodLotusShockwave
         if (knotShader is { IsDisposed: false })
         {
             float flash = progress < 0.25f ? (1f - progress / 0.25f) * 0.45f : 0f;
-            ShaderLoader.ConfigureCrimsonKnotShader(knotShader, 0.30f, flash, KnotVisualMode.Red);
+            ShaderLoader.ConfigureCrimsonKnotShader(
+                knotShader,
+                0.30f,
+                flash,
+                KnotVisualPolicy.GlowColor(KnotVisualMode.Red)
+            );
         }
         else
         {

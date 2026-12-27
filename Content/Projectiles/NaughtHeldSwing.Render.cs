@@ -61,6 +61,7 @@ public partial class NaughtHeldSwing : WeepProjectile, INaughtSwingRenderable
 
     bool INaughtSwingRenderable.IsRenderActive => Projectile.active;
     int INaughtSwingRenderable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
+    Player? INaughtSwingRenderable.RenderOwner => Owner;
     bool INaughtSwingRenderable.NeedsFarBladeDraw => NeedsFarBladeDraw;
 
     void INaughtSwingRenderable.DrawArcLayers(GraphicsDevice device, Effect fx, bool farPass) =>

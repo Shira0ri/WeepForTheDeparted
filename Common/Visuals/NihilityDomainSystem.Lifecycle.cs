@@ -14,10 +14,8 @@ using Terraria.Graphics.Effects;
 using Terraria.Graphics.Shaders;
 using Terraria.ID;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals.Dismember;
 using WeepForTheDeparted.Common.Visuals.Water;
-using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -66,9 +64,7 @@ public partial class NihilityDomainSystem : ModSystem
             when (ex is AssetLoadException or InvalidOperationException or ObjectDisposedException)
         {
             domainFilter = null;
-            ModContent
-                .GetInstance<WeepForTheDepartedMod>()
-                ?.Logger.Warn("Failed to register NihilityDomain filter.", ex);
+            Mod.Logger.Warn("Failed to register NihilityDomain filter.", ex);
         }
     }
 
@@ -87,20 +83,13 @@ public partial class NihilityDomainSystem : ModSystem
         if (Main.dedServ)
             return;
 
-        if (Main.projectile is not null)
-        {
-            for (int i = 0; i < Main.projectile.Length; i++)
-            {
-                Projectile projectile = Main.projectile[i];
-                if (projectile is { active: true, ModProjectile: SlashedDreamUltimate ultimate })
-                    ultimate.StopUltMusic();
-            }
-        }
+        UltMusicSystem.StopAll();
         DeactivateDomain();
         UpdateDomainFilter(0f);
         (domainFilter?.GetShader() as NihilityDomainShaderData)?.RestoreAuxiliaryState();
         NegativeFlash = AnomalyPulse = MusicSilenceFactor = 0f;
         visibleCaster = -1;
+        DomainPresentation.ClearAll();
         DomainStarSystem.Clear();
         NihilityDomainRender.ReleaseTargets();
         ChrysosRenderTargetPool.Release(NihilityDomainBloom.ScratchOwner);
@@ -298,7 +287,7 @@ public partial class NihilityDomainSystem : ModSystem
         if (
             Main.netMode == NetmodeID.MultiplayerClient
             && domainFilter.GetShader() is not NihilityDomainShaderData
-            && !DomainNet.ViewportInside(DomainRevealOrigin)
+            && !WeepVisualHost.ViewportInsideOrDefault(DomainRevealOrigin)
         )
             opacity = 0f;
 
@@ -422,7 +411,7 @@ public partial class NihilityDomainSystem : ModSystem
                     && npc.Hitbox.Intersects(screenRect)
                     && (
                         Main.netMode == NetmodeID.SinglePlayer
-                        || DomainNet.IsNearby(npc.Center, DomainRevealOrigin)
+                        || WeepVisualHost.IsNearbyOrDefault(npc.Center, DomainRevealOrigin)
                     )
                 )
                 {
@@ -445,7 +434,7 @@ public partial class NihilityDomainSystem : ModSystem
         if (
             Main.dedServ
             || !frame.HasAmbientDarkening
-            || !DomainNet.ViewportInside(frame.RevealOrigin)
+            || !WeepVisualHost.ViewportInsideOrDefault(frame.RevealOrigin)
         )
             return;
 
@@ -474,6 +463,7 @@ public partial class NihilityDomainSystem : ModSystem
         ApplySpectatorField();
         WeepVolumetricMist.Queue();
         UpdateMusicAndFlashes();
+        PublishLivePresentation();
 
         UpdateDomainFilter(DomainPresentation.ResolveFrame().FilterOpacity);
     }

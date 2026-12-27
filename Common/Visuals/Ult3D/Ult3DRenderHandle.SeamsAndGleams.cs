@@ -161,11 +161,11 @@ public static partial class Ult3DRenderHandle
         Vector3 seamHot = UltRenderTuning.SeamHot;
         fx.Parameters["uColHot"]?.SetValue(seamHot);
         fx.Parameters["uColBright"]
-            ?.SetValue(UltRenderTuning.SeamBright * NihilityDomainSystem.FallbackRed);
+            ?.SetValue(UltRenderTuning.SeamBright * DomainPresentation.FallbackRed);
         fx.Parameters["uColDeep"]
-            ?.SetValue(UltRenderTuning.SeamDeep * NihilityDomainSystem.FallbackRed);
+            ?.SetValue(UltRenderTuning.SeamDeep * DomainPresentation.FallbackRed);
         fx.Parameters["uColDark"]
-            ?.SetValue(UltRenderTuning.SeamDark * NihilityDomainSystem.FallbackRed);
+            ?.SetValue(UltRenderTuning.SeamDark * DomainPresentation.FallbackRed);
         fx.Parameters["uColGlint"]?.SetValue(seamHot);
     }
 

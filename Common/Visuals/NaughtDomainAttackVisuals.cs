@@ -1,8 +1,6 @@
 using System;
 using Microsoft.Xna.Framework;
 using Terraria;
-using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -12,11 +10,11 @@ internal static class NaughtDomainAttackVisuals
     internal static bool Capture(int owner, Vector2 position) =>
         owner >= 0
         && owner < Main.maxPlayers
-        && DomainNet.ContainsFull(owner, position)
-        && CasterProjectile.Find<SlashedDreamUltimate>(owner) == null;
+        && WeepVisualHost.ContainsFullOrDefault(owner, position)
+        && !WeepVisualHost.HasActiveUltimateForOwnerOrDefault(owner);
 
     internal static string BladeTexturePath(int owner, Vector2 position) =>
-        owner >= 0 && owner < Main.maxPlayers && DomainNet.Contains(owner, position)
+        owner >= 0 && owner < Main.maxPlayers && WeepVisualHost.ContainsOrDefault(owner, position)
             ? "WeepForTheDeparted/Content/Items/Weapons/NaughtUltBlade"
             : "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";
 

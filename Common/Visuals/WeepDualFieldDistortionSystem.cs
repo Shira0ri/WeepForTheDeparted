@@ -5,10 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
-using Terraria.ModLoader;
-using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Visuals.Ult3D;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -25,19 +22,10 @@ internal static class WeepDualFieldDistortionSystem
             QueueExclusions();
     }
 
-    private static bool QueueProjectile(Projectile projectile)
-    {
-        float radius;
-        switch (projectile.ModProjectile)
-        {
-            case BloodLotusShockwave:
-                radius = projectile.width * WeepDistortionTuning.Half;
-                break;
-            default:
-                return false;
-        }
-        return QueueRing(projectile.Center, radius);
-    }
+    private static bool QueueProjectile(Projectile projectile) =>
+        projectile.ModProjectile is IDistortionEmitter emitter
+        && emitter.TryGetDistortionRing(out Vector2 worldCenter, out float radius)
+        && QueueRing(worldCenter, radius);
 
     internal static bool TryBuildScreenBreakRing(
         int screenWidth,
@@ -206,7 +194,7 @@ internal static class WeepDualFieldDistortionSystem
         Player player = Main.LocalPlayer;
         if (player.active && !player.dead && !player.ghost)
             QueueDisc(player.Center, WeepDistortionTuning.PlayerRadius);
-        var scenes = WeepWorldRenderHub.ActiveUltScenes;
+        var scenes = WeepVisualFrameBuckets.ActiveUltScenes;
         for (int i = 0; i < scenes.Count; i++)
         {
             Ult3DScene scene = scenes[i];
@@ -215,15 +203,15 @@ internal static class WeepDualFieldDistortionSystem
             Vector2 position = scene.ProjectPlayerWorld(out _);
             QueueDisc(position, WeepDistortionTuning.UltimateRadius);
         }
-        foreach (NPC npc in Main.ActiveNPCs)
+        if (WeepVisualHost.ComputeKnotWorldPosition is { } computeKnotPos)
         {
-            if (
-                !npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knot)
-                || knot.CrimsonKnotStacks <= 0
-            )
-                continue;
-            Vector2 marker = CrimsonKnotGlobalNpc.ComputeKnotWorldPosition(npc, out _);
-            QueueDisc(marker, WeepDistortionTuning.KnotRadius);
+            foreach (NPC npc in Main.ActiveNPCs)
+            {
+                if (WeepVisualHost.GetKnotStackCountOrDefault(npc) <= 0)
+                    continue;
+                Vector2 marker = computeKnotPos(npc, out _);
+                QueueDisc(marker, WeepDistortionTuning.KnotRadius);
+            }
         }
     }
 

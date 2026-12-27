@@ -9,12 +9,23 @@ using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms;
 
-public partial class VoidFissure : WeepProjectile
+public partial class VoidFissure : WeepProjectile, IVolumetricMistEmitter
 {
+    bool IVolumetricMistEmitter.TryGetVolumetricMistRegion(
+        out Vector2 worldCenter,
+        out float worldRadius
+    )
+    {
+        worldCenter = Projectile.Center;
+        worldRadius = PullRadius;
+        return true;
+    }
+
     public const int PortalLifetime = 540; // 9.0 seconds @ 60 ticks/sec
     public const float PullRadius = 220f;
     public const float CoreHoldRadius = 26f;

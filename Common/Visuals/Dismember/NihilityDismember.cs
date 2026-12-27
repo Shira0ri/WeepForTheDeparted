@@ -6,8 +6,6 @@ using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Common.GlobalNPCs;
-using WeepForTheDeparted.Common.Networking;
 
 namespace WeepForTheDeparted.Common.Visuals.Dismember;
 
@@ -63,7 +61,7 @@ public partial class NihilityDismember : ModSystem
                 actor.CastId != 0
                 && (
                     Main.netMode == NetmodeID.SinglePlayer
-                    || actor.CasterSlot == DomainNet.SelectedCaster
+                    || actor.CasterSlot == DomainPresentation.CurrentLive.SelectedCaster
                 )
             )
                 return actor;
@@ -155,9 +153,7 @@ public partial class NihilityDismember : ModSystem
 
         int clampedHold = Math.Clamp(holdTicks, 0, durationTicks);
         float safeScale = float.IsFinite(scale) && scale > 0f ? scale : DefaultMiniCutScale;
-        uint generation = npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knot)
-            ? knot.SpawnGeneration
-            : 0u;
+        uint generation = WeepVisualHost.GetNpcGenerationOrDefault(npc);
 
         SeveredActor? actor = FindActor(npc.whoAmI, caster: MiniCutCasterSlot, cast: 0);
         if (actor == null || actor.TypeId != npc.type || actor.GenerationId != generation)
@@ -430,7 +426,7 @@ public partial class NihilityDismember : ModSystem
     {
         if (overrideGen != 0 && part.whoAmI == rootSlot)
             return overrideGen;
-        return part.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knot) ? knot.SpawnGeneration : 0u;
+        return WeepVisualHost.GetNpcGenerationOrDefault(part);
     }
 
     private static void EmitSeverBurst(SeveredActor actor, SeverPlane plane)
@@ -526,7 +522,7 @@ public partial class NihilityDismember : ModSystem
 
         return IsCaptureGenerationMatch(
             actor.GenerationId,
-            npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knot) ? knot.SpawnGeneration : 0u,
+            WeepVisualHost.GetNpcGenerationOrDefault(npc),
             Main.netMode == NetmodeID.MultiplayerClient
         );
     }

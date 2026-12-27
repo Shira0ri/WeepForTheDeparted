@@ -75,7 +75,7 @@ public static partial class NihilityDomainRender
 
     internal static void DrawForegroundWater(SpriteBatch spriteBatch)
     {
-        if (NihilityDomainSystem.WorldDarkenAmount >= 0.995f)
+        if (DomainPresentation.CurrentLive.WorldDarkenAmount >= 0.995f)
             return;
         DrawDomainRevealLayer(
             spriteBatch,
@@ -99,7 +99,7 @@ public static partial class NihilityDomainRender
         if (screenSize.X <= 0f || screenSize.Y <= 0f)
             return;
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
-        var (revealUV, revealRadiusNorm) = NihilityDomainSystem.ProjectMask(
+        var (revealUV, revealRadiusNorm) = DomainPresentation.ProjectMask(
             frame.RevealOrigin,
             frame.RevealRadius,
             Main.screenPosition,
@@ -131,7 +131,7 @@ public static partial class NihilityDomainRender
         if (screenSize.X <= 0f || screenSize.Y <= 0f)
             return;
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
-        var (ultUV, ultRadiusNorm) = NihilityDomainSystem.ProjectMask(
+        var (ultUV, ultRadiusNorm) = DomainPresentation.ProjectMask(
             frame.WaveOrigin,
             frame.WaveRadius,
             Main.screenPosition,
@@ -177,7 +177,7 @@ public static partial class NihilityDomainRender
             screenSize,
             matrix
         );
-        float horizonY = DomainWater.ProjectWaterlineUV(
+        float horizonY = DomainPresentation.ProjectWaterlineUV(
             in frame,
             Main.screenPosition,
             screenSize,

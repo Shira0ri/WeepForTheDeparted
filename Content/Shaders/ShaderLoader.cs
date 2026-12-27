@@ -1,11 +1,11 @@
 using System;
 using ChrysosLib.Rendering;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
-using WeepForTheDeparted.Common.GlobalNPCs;
 
 namespace WeepForTheDeparted.Content.Shaders;
 
@@ -40,6 +40,7 @@ public sealed class ShaderLoader : ModSystem
 
     private static readonly Asset<Effect>?[] slots = new Asset<Effect>?[(int)Slot.Count];
     private static readonly bool[] attempted = new bool[(int)Slot.Count];
+    private static Mod? ownerMod;
     private static Effect? cachedPetalEffect;
     private static EffectParameter? petalPlasma;
     private static EffectParameter? petalErodeFront;
@@ -56,6 +57,8 @@ public sealed class ShaderLoader : ModSystem
     private static EffectParameter? knotGlowColor;
     private static EffectParameter? knotCoreHaze;
 
+    public override void Load() => ownerMod = Mod;
+
     private static Asset<Effect>? GetAsset(Slot slot, string relativePath)
     {
         if (Main.dedServ)
@@ -64,7 +67,7 @@ public sealed class ShaderLoader : ModSystem
         int index = (int)slot;
         if (!attempted[index])
         {
-            WeepForTheDepartedMod? mod = ModContent.GetInstance<WeepForTheDepartedMod>();
+            Mod? mod = ownerMod;
             if (mod is null)
                 return null;
             attempted[index] = true;
@@ -94,6 +97,7 @@ public sealed class ShaderLoader : ModSystem
 
     public override void Unload()
     {
+        ownerMod = null;
         Array.Clear(slots);
         Array.Clear(attempted);
         ResetCrimsonKnotBindings();
@@ -185,7 +189,7 @@ public sealed class ShaderLoader : ModSystem
         Effect effect,
         float pulse,
         float flash,
-        KnotVisualMode mode
+        Color glowColor
     )
     {
         ArgumentNullException.ThrowIfNull(effect);
@@ -204,7 +208,7 @@ public sealed class ShaderLoader : ModSystem
         knotGlow?.SetValue(pulse * CrimsonKnotVisualTuning.PulseGlow);
         knotFlash?.SetValue(flash * CrimsonKnotVisualTuning.FlashGlow);
         knotAmbient?.SetValue(CrimsonKnotVisualTuning.AmbientGlow);
-        knotGlowColor?.SetValue(KnotVisualPolicy.GlowColor(mode).ToVector3());
+        knotGlowColor?.SetValue(glowColor.ToVector3());
         knotCoreHaze?.SetValue(CrimsonKnotVisualTuning.CoreHazeIntensity);
     }
 
