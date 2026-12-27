@@ -45,14 +45,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforeTiles,
             NihilityDomainRender.DrawBeforeTiles,
-            isActive: static () =>
-                (
-                    ScreenBreakFinisherSystem.IsHoldingDomainFull()
-                    || (
-                        NihilityDomainSystem.IsDomainActive
-                        && NihilityDomainSystem.DomainIntensity > 0.005f
-                    )
-                ),
+            isActive: static () => DomainPresentation.ResolveFrame().HasBeforeTilesLayer,
             weight: 1.1f
         );
 
@@ -68,11 +61,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,
             NihilityDomainRender.DrawNPCsOverTiles,
-            isActive: static () =>
-                (
-                    ScreenBreakFinisherSystem.IsHoldingDomainFull()
-                    || NihilityDomainSystem.WorldDarkenAmount > 0.005f
-                ),
+            isActive: static () => DomainPresentation.ResolveFrame().HasOverTilesLayer,
             weight: 1.1f
         );
 

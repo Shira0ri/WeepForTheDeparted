@@ -105,8 +105,7 @@ internal static class NihilityDomainBloom
                 effect
             );
             began = true;
-            device.Textures[1] = ScreenBreakFinisherSystem.DomainBreakMask;
-            device.SamplerStates[1] = SamplerState.LinearClamp;
+            DomainPresentation.BindBreakMaskTexture(device);
             device.Textures[3] = bloom;
             device.SamplerStates[3] = SamplerState.LinearClamp;
             batch.Draw(

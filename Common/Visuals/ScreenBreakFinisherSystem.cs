@@ -44,12 +44,10 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     private static int stale;
     private static float progress;
     private static bool endCaptureRan;
-    internal static Vector2 HeldDomainOrigin { get; private set; }
-    internal static Vector2 HeldWaveOrigin { get; private set; }
-    internal static float HeldDomainRadius { get; private set; }
-    internal static float HeldWaveRadius { get; private set; }
-    internal static float HeldAudienceRadius { get; private set; }
-    internal static bool HeldPartialDomain { get; private set; }
+    private static readonly Func<Texture2D?> BreakMaskGetter = static () => DomainBreakMask;
+    private static readonly Func<Vector2, Vector2, bool> TearTester = IsPointInDomainTear;
+    private static Vector2 heldAudienceOrigin;
+    private static float heldAudienceRadius;
 
     internal static bool IsClassicSheathEnabled() => ClassicSheath(WeepClientConfig.Instance);
 
@@ -85,16 +83,14 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         ClearAll();
         activeOwner = owner;
         activeFacingDir = facingDir < 0 ? -1 : 1;
-        HeldDomainOrigin = NihilityDomainSystem.DomainRevealOrigin;
-        HeldWaveOrigin = NihilityDomainSystem.UltWaveOrigin;
-        HeldDomainRadius = NihilityDomainSystem.ActiveAudienceMaxRadius;
-        HeldWaveRadius = NihilityDomainSystem.UltWaveMaxRadius;
-        HeldAudienceRadius = NihilityDomainSystem.ActiveAudienceMaxRadius;
-        HeldPartialDomain = NihilityDomainSystem.IsPartialDomain;
+        DomainPresentation.HoldSnapshot hold = DomainPresentation.BeginBreakHold();
+        heldAudienceOrigin = hold.DomainOrigin;
+        heldAudienceRadius = hold.AudienceRadius;
         focalWorld = focal;
         targetIndex = target;
         targetGeneration = generation;
         trackTarget = target < Main.maxNPCs;
+        SyncBreakOverlay();
     }
 
     internal static void UpdateProgress(
@@ -111,6 +107,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         fast = isFastUlt;
         stale = 0;
         FollowTarget();
+        SyncBreakOverlay();
     }
 
     internal static bool ShouldTriggerDetonationJuice(
@@ -142,11 +139,12 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         FollowTarget();
         if (!trackTarget)
             focalWorld = focal;
-        aftermathAudienceOrigin = HeldDomainOrigin;
-        aftermathAudienceRadius = HeldAudienceRadius;
+        aftermathAudienceOrigin = heldAudienceOrigin;
+        aftermathAudienceRadius = heldAudienceRadius;
         aftermath = true;
         age = 0;
         trackTarget = false;
+        DomainPresentation.ClearBreakOverlay();
         SpawnShards();
         bool isMp = Main.netMode == NetmodeID.MultiplayerClient;
         bool inAudience =
@@ -392,6 +390,8 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             return;
         }
         age++;
+        if (!IsHoldingDomainFull())
+            DomainPresentation.EndBreakHold();
         if (
             age
             >= (
@@ -420,6 +420,24 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             Tick();
     }
 
+    private static void SyncBreakOverlay()
+    {
+        if (activeOwner < 0 || aftermath)
+        {
+            DomainPresentation.ClearBreakOverlay();
+            return;
+        }
+        var (splitLine, _) = GetDomainSplit(Vector2.One);
+        DomainPresentation.SetBreakOverlay(
+            new DomainPresentation.BreakOverlay(
+                splitLine,
+                GetDomainBreakWeights(),
+                BreakMaskGetter,
+                TearTester
+            )
+        );
+    }
+
     internal static void ClearAll()
     {
         endCaptureRan = false;
@@ -429,9 +447,9 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         snapshotHandle = 0;
         activeOwner = -1;
         activeFacingDir = 1;
-        HeldDomainOrigin = HeldWaveOrigin = Vector2.Zero;
-        HeldDomainRadius = HeldWaveRadius = HeldAudienceRadius = 0f;
-        HeldPartialDomain = false;
+        heldAudienceOrigin = Vector2.Zero;
+        heldAudienceRadius = 0f;
+        DomainPresentation.ClearBreakState();
         focalWorld = Vector2.Zero;
         aftermathAudienceOrigin = Vector2.Zero;
         aftermathAudienceRadius = 0f;

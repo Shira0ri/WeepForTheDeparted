@@ -66,11 +66,11 @@ public class NihilityDomainShaderData : ScreenShaderData
         if (effect is { IsDisposed: false })
         {
             var screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
-            BindSharedParams(effect, screenSize);
+            DomainPresentationFrame frame = DomainPresentation.ResolveFrame();
+            BindSharedParams(effect, screenSize, in frame);
             if (ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
             {
-                gd.Textures[1] = ScreenBreakFinisherSystem.DomainBreakMask;
-                gd.SamplerStates[1] = SamplerState.LinearClamp;
+                DomainPresentation.BindBreakMaskTexture(gd);
                 gd.Textures[2] = ChrysosShaderLoader.WaterCapillaryPack
                     is { IsLoaded: true, Value: { IsDisposed: false } capillary }
                     ? capillary
@@ -82,7 +82,7 @@ public class NihilityDomainShaderData : ScreenShaderData
             effect
                 .Parameters["uFallbackGrade"]
                 ?.SetValue(WeepCompatibility.HasNotQuiteNitrate ? 0f : 1f);
-            effect.Parameters["uMaskAmbient"]?.SetValue(ComputeMaskAmbient());
+            effect.Parameters["uMaskAmbient"]?.SetValue(ComputeMaskAmbient(in frame));
         }
 
         base.Apply();
@@ -90,68 +90,48 @@ public class NihilityDomainShaderData : ScreenShaderData
 
     internal static void BindSharedParams(Effect effect, Vector2 screenSize)
     {
-        var (splitLine, _) = ScreenBreakFinisherSystem.GetDomainSplit(screenSize);
-        effect.Parameters["uSplitLine"]?.SetValue(splitLine);
-        effect
-            .Parameters["uBreakParams"]
-            ?.SetValue(ScreenBreakFinisherSystem.GetDomainBreakWeights());
-        effect.Parameters["uScreenSize"]?.SetValue(screenSize);
-        effect.Parameters["uOpacity"]?.SetValue(GetCurrentOpacity());
-        ApplyDomainMasks(effect, screenSize);
+        DomainPresentationFrame frame = DomainPresentation.ResolveFrame();
+        BindSharedParams(effect, screenSize, in frame);
     }
 
-    private static float GetCurrentOpacity()
+    internal static void BindSharedParams(
+        Effect effect,
+        Vector2 screenSize,
+        in DomainPresentationFrame frame
+    )
     {
-        float currentOpacity =
-            (NihilityDomainSystem.IsDomainActive || NihilityDomainSystem.DomainClosingActive)
-                ? NihilityDomainSystem.DomainIntensity
-                : 0f;
-        if (ScreenBreakFinisherSystem.IsHoldingDomainFull())
-            currentOpacity = 1f;
-        return currentOpacity;
+        DomainPresentation.BindBreakShaderParams(effect, screenSize);
+        effect.Parameters["uScreenSize"]?.SetValue(screenSize);
+        effect.Parameters["uOpacity"]?.SetValue(frame.FilterOpacity);
+        ApplyDomainMasks(effect, screenSize, in frame);
     }
 
-    private static float ComputeMaskAmbient()
+    private static float ComputeMaskAmbient(in DomainPresentationFrame frame)
     {
         if (Main.netMode != NetmodeID.MultiplayerClient)
             return 0f;
-        bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
-        Vector2 origin = held
-            ? ScreenBreakFinisherSystem.HeldDomainOrigin
-            : NihilityDomainSystem.DomainRevealOrigin;
-        if (DomainNet.ViewportInside(origin))
+        if (DomainNet.ViewportInside(frame.RevealOrigin))
             return 0f;
         return WeepCompatibility.HasNotQuiteNitrate ? 0.50f : 0.28f;
     }
 
-    private static void ApplyDomainMasks(Effect effect, Vector2 screenSize)
+    private static void ApplyDomainMasks(
+        Effect effect,
+        Vector2 screenSize,
+        in DomainPresentationFrame frame
+    )
     {
-        bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
-        bool waveActive = held
-            ? ScreenBreakFinisherSystem.HeldPartialDomain
-            : NihilityDomainSystem.DomainRevealActive
-                || NihilityDomainSystem.DomainClosingActive
-                || NihilityDomainSystem.IsPartialDomain;
-
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
         var (rippleUV, rippleRadiusNorm) = NihilityDomainSystem.ProjectMask(
-            held
-                ? ScreenBreakFinisherSystem.HeldDomainOrigin
-                : NihilityDomainSystem.DomainRevealOrigin,
-            held
-                ? ScreenBreakFinisherSystem.HeldDomainRadius
-                : NihilityDomainSystem.DomainRevealRadius,
+            frame.RevealOrigin,
+            frame.RevealRadius,
             Main.screenPosition,
             screenSize,
             matrix
         );
         var (audienceUV, audienceRadius) = NihilityDomainSystem.ProjectMask(
-            held
-                ? ScreenBreakFinisherSystem.HeldDomainOrigin
-                : NihilityDomainSystem.DomainRevealOrigin,
-            held
-                ? ScreenBreakFinisherSystem.HeldAudienceRadius
-                : NihilityDomainSystem.ActiveAudienceMaxRadius,
+            frame.AudienceOrigin,
+            frame.AudienceRadius,
             Main.screenPosition,
             screenSize,
             matrix
@@ -162,6 +142,6 @@ public class NihilityDomainShaderData : ScreenShaderData
         effect.Parameters["uAudienceRadius"]?.SetValue(audienceRadius);
         effect.Parameters["uRippleCenter"]?.SetValue(rippleUV);
         effect.Parameters["uRippleRadius"]?.SetValue(rippleRadiusNorm);
-        effect.Parameters["uRippleActive"]?.SetValue(waveActive ? 1.0f : 0.0f);
+        effect.Parameters["uRippleActive"]?.SetValue(frame.RevealMaskActive ? 1.0f : 0.0f);
     }
 }

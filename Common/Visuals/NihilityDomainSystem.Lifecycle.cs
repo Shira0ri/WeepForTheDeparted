@@ -440,23 +440,21 @@ public partial class NihilityDomainSystem : ModSystem
 
     public override void ModifySunLightColor(ref Color tileColor, ref Color backgroundColor)
     {
-        bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
-        Vector2 origin = held ? ScreenBreakFinisherSystem.HeldDomainOrigin : DomainRevealOrigin;
+        DomainPresentationFrame frame = DomainPresentation.ResolveFrame();
         if (
             Main.dedServ
-            || (held ? ScreenBreakFinisherSystem.HeldPartialDomain : IsPartialDomain)
-            || (!held && ((!IsDomainActive && !DomainClosingActive) || DomainIntensity <= 0.005f))
-            || !DomainNet.ViewportInside(origin)
+            || !frame.HasAmbientDarkening
+            || !DomainNet.ViewportInside(frame.RevealOrigin)
         )
             return;
 
         // Dim ambient lighting with the reveal and closing waves.
         float waveDim =
-            !held && (DomainRevealActive || DomainClosingActive)
-                ? MathHelper.Clamp(DomainRevealRadius / 1200f, 0f, 1f)
+            !frame.IsHeldByBreak && (frame.DomainRevealActive || frame.DomainClosingActive)
+                ? MathHelper.Clamp(frame.RevealRadius / 1200f, 0f, 1f)
                 : 1f;
 
-        float effectIntensity = (held ? 1f : DomainIntensity) * waveDim;
+        float effectIntensity = frame.FilterOpacity * waveDim;
         if (effectIntensity <= 0.005f)
             return;
 
@@ -476,10 +474,7 @@ public partial class NihilityDomainSystem : ModSystem
         WeepVolumetricMist.Queue();
         UpdateMusicAndFlashes();
 
-        float filterOpacity = (IsDomainActive || DomainClosingActive) ? DomainIntensity : 0f;
-        if (ScreenBreakFinisherSystem.IsHoldingDomainFull())
-            filterOpacity = 1f;
-        UpdateDomainFilter(filterOpacity);
+        UpdateDomainFilter(DomainPresentation.ResolveFrame().FilterOpacity);
     }
 
     private static void UpdateMusicAndFlashes()

@@ -155,7 +155,7 @@ public static partial class DomainStarSystem
     {
         if (
             position.Y < horizonY
-            && !ScreenBreakFinisherSystem.IsPointInDomainTear(position * screenSize, screenSize)
+            && !DomainPresentation.IsPointInBreakTear(position * screenSize, screenSize)
         )
             DrawLensedStar(
                 sb,
@@ -248,10 +248,7 @@ public static partial class DomainStarSystem
             Color refCol = col * 0.42f;
             if (
                 WithinAudience(new Vector2(refX, refY) / screenSize, aspect, audience)
-                && !ScreenBreakFinisherSystem.IsPointInDomainTear(
-                    new Vector2(refX, refY),
-                    screenSize
-                )
+                && !DomainPresentation.IsPointInBreakTear(new Vector2(refX, refY), screenSize)
             )
             {
                 DrawStarLensingGlow(

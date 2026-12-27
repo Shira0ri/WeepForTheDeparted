@@ -19,11 +19,7 @@ public static partial class NihilityDomainRender
     )
     {
         NaughtWaterReflectionSystem.BindWakeState(shader);
-        var (splitLine, _) = ScreenBreakFinisherSystem.GetDomainSplit(screenSize);
-        shader.Parameters["uSplitLine"]?.SetValue(splitLine);
-        shader
-            .Parameters["uBreakParams"]
-            ?.SetValue(ScreenBreakFinisherSystem.GetDomainBreakWeights());
+        DomainPresentation.BindBreakShaderParams(shader, screenSize);
         shader.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
         shader.Parameters["uResolution"]?.SetValue(screenSize);
         shader

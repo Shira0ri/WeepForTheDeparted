@@ -91,35 +91,16 @@ public static partial class NihilityDomainRender
         bool drawReflectedStars
     )
     {
-        bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
-        if (
-            Main.dedServ
-            || (
-                !held
-                && (
-                    !NihilityDomainSystem.IsDomainActive
-                    || NihilityDomainSystem.DomainIntensity
-                        <= NihilityDomainVisualTuning.VisibilityThreshold
-                )
-            )
-        )
+        DomainPresentationFrame frame = DomainPresentation.ResolveFrame();
+        if (Main.dedServ || !frame.HasBeforeTilesLayer)
             return;
         var screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
         if (screenSize.X <= 0f || screenSize.Y <= 0f)
             return;
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
-        bool revealActive = held
-            ? ScreenBreakFinisherSystem.HeldPartialDomain
-            : NihilityDomainSystem.DomainRevealActive
-                || NihilityDomainSystem.DomainClosingActive
-                || NihilityDomainSystem.IsPartialDomain;
         var (revealUV, revealRadiusNorm) = NihilityDomainSystem.ProjectMask(
-            held
-                ? ScreenBreakFinisherSystem.HeldDomainOrigin
-                : NihilityDomainSystem.DomainRevealOrigin,
-            held
-                ? ScreenBreakFinisherSystem.HeldDomainRadius
-                : NihilityDomainSystem.DomainRevealRadius,
+            frame.RevealOrigin,
+            frame.RevealRadius,
             Main.screenPosition,
             screenSize,
             matrix
@@ -128,10 +109,11 @@ public static partial class NihilityDomainRender
             spriteBatch,
             screenSize,
             matrix,
-            held ? 1f : NihilityDomainSystem.DomainIntensity,
+            in frame,
+            frame.RevealOpacity,
             revealUV,
             revealRadiusNorm,
-            revealActive,
+            frame.RevealMaskActive,
             foregroundWaterAlpha,
             drawSkyStars,
             drawReflectedStars,
@@ -141,24 +123,16 @@ public static partial class NihilityDomainRender
 
     internal static void DrawNPCsOverTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)
     {
-        bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
-        if (Main.dedServ || (!held && NihilityDomainSystem.WorldDarkenAmount <= 0.005f))
+        DomainPresentationFrame frame = DomainPresentation.ResolveFrame();
+        if (Main.dedServ || !frame.HasOverTilesLayer)
             return;
         var screenSize = new Vector2(Main.screenWidth, Main.screenHeight);
         if (screenSize.X <= 0f || screenSize.Y <= 0f)
             return;
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
-        bool ultWaveActive = held
-            ? ScreenBreakFinisherSystem.HeldPartialDomain
-            : NihilityDomainSystem.IsPartialDomain
-                || (
-                    NihilityDomainSystem.UltWaveActive
-                    && NihilityDomainSystem.UltWaveProgress < 0.98f
-                )
-                || NihilityDomainSystem.UltWaveClosingActive;
         var (ultUV, ultRadiusNorm) = NihilityDomainSystem.ProjectMask(
-            held ? ScreenBreakFinisherSystem.HeldWaveOrigin : NihilityDomainSystem.UltWaveOrigin,
-            held ? ScreenBreakFinisherSystem.HeldWaveRadius : NihilityDomainSystem.UltWaveRadius,
+            frame.WaveOrigin,
+            frame.WaveRadius,
             Main.screenPosition,
             screenSize,
             matrix
@@ -167,10 +141,11 @@ public static partial class NihilityDomainRender
             spriteBatch,
             screenSize,
             matrix,
-            held ? 1f : NihilityDomainSystem.WorldDarkenAmount,
+            in frame,
+            frame.OverTilesOpacity,
             ultUV,
             ultRadiusNorm,
-            ultWaveActive,
+            frame.WaveMaskActive,
             foregroundWaterAlpha: 0f,
             drawSkyStars: true,
             drawReflectedStars: true,
@@ -184,6 +159,7 @@ public static partial class NihilityDomainRender
         SpriteBatch spriteBatch,
         Vector2 screenSize,
         Matrix matrix,
+        in DomainPresentationFrame frame,
         float opacity,
         Vector2 rippleCenter,
         float rippleRadius,
@@ -194,7 +170,12 @@ public static partial class NihilityDomainRender
         bool overTiles
     )
     {
-        var audience = AudienceMask(Main.screenPosition, screenSize, matrix);
+        var audience = DomainPresentation.ProjectAudienceMask(
+            in frame,
+            Main.screenPosition,
+            screenSize,
+            matrix
+        );
         float horizonY = NihilityDomainSystem.ProjectWaterlineUV(
             Main.screenPosition,
             screenSize,
@@ -243,24 +224,6 @@ public static partial class NihilityDomainRender
             drawSkyStars,
             drawReflectedStars
         );
-    }
-
-    private static (Vector2 Center, float Radius)? AudienceMask(
-        Vector2 screenPosition,
-        Vector2 screenSize,
-        Matrix matrix
-    )
-    {
-        if (Main.netMode != NetmodeID.MultiplayerClient)
-            return null;
-        bool held = ScreenBreakFinisherSystem.IsHoldingDomainFull();
-        Vector2 origin = held
-            ? ScreenBreakFinisherSystem.HeldDomainOrigin
-            : NihilityDomainSystem.DomainRevealOrigin;
-        float radius = held
-            ? ScreenBreakFinisherSystem.HeldAudienceRadius
-            : NihilityDomainSystem.ActiveAudienceMaxRadius;
-        return NihilityDomainSystem.ProjectMask(origin, radius, screenPosition, screenSize, matrix);
     }
 
     private static void DrawBlackHolePipeline(
@@ -488,9 +451,7 @@ public static partial class NihilityDomainRender
             || device.IsDisposed
         )
             return;
-        Texture2D? breakMask = ScreenBreakFinisherSystem.DomainBreakMask;
-        device.Textures[1] = breakMask is { IsDisposed: false } ? breakMask : null;
-        device.SamplerStates[1] = SamplerState.LinearClamp;
+        DomainPresentation.BindBreakMaskTexture(device);
         NaughtWaterReflectionSystem.BindWaterTextures();
     }
 }

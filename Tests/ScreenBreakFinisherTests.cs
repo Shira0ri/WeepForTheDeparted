@@ -201,21 +201,27 @@ internal static class ScreenBreakFinisherTests
             NihilityDomainSystem.DomainRevealOrigin = new Vector2(123f, 456f);
             ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0);
             NihilityDomainSystem.DomainRevealOrigin = Vector2.Zero;
+            DomainPresentationFrame heldFrame = DomainPresentation.ResolveFrame();
             Check(
-                ScreenBreakFinisherSystem.HeldDomainOrigin == new Vector2(123f, 456f),
+                heldFrame.IsHeldByBreak && heldFrame.RevealOrigin == new Vector2(123f, 456f),
                 "held domain origin snapshot"
             );
             Check(
-                MathF.Abs(ScreenBreakFinisherSystem.HeldDomainRadius - expectedRadius) < .0001f,
+                MathF.Abs(heldFrame.RevealRadius - expectedRadius) < .0001f,
                 "held domain radius snapshot"
             );
             ScreenBreakFinisherSystem.Cancel(1);
             Check(
-                ScreenBreakFinisherSystem.IsHoldingDomainFull(),
+                ScreenBreakFinisherSystem.IsHoldingDomainFull()
+                    && DomainPresentation.IsHoldingDomainFull,
                 "other owner cannot cancel hold"
             );
             ScreenBreakFinisherSystem.Cancel(0);
-            Check(!ScreenBreakFinisherSystem.IsHoldingDomainFull(), "owner cancels hold");
+            Check(
+                !ScreenBreakFinisherSystem.IsHoldingDomainFull()
+                    && !DomainPresentation.IsHoldingDomainFull,
+                "owner cancels hold"
+            );
         }
         finally
         {

@@ -41,6 +41,7 @@ public partial class NihilityDomainSystem
             CheckAdmission(new Vector2(3000f, 0f), false);
             CheckAdmission(new Vector2(100f, 0f), true);
             CheckEntityChainAndDistortionRules();
+            CheckDomainPresentationFrameRules();
             CheckTrackDVisualPerfRules();
         }
         finally
@@ -63,6 +64,61 @@ public partial class NihilityDomainSystem
             throw new InvalidOperationException(
                 "Authored SP held-full admission or MP finite admission changed."
             );
+    }
+
+    private static void CheckDomainPresentationFrameRules()
+    {
+        var live = new DomainPresentation.LiveSnapshot(
+            IsDomainActive: true,
+            IsPartialDomain: false,
+            DomainIntensity: 0.6f,
+            WorldDarkenAmount: 0.4f,
+            DomainRevealActive: true,
+            DomainClosingActive: false,
+            DomainRevealOrigin: new Vector2(10f, 20f),
+            DomainRevealRadius: 300f,
+            UltWaveActive: true,
+            UltWaveClosingActive: false,
+            UltWaveProgress: 0.5f,
+            UltWaveOrigin: new Vector2(30f, 40f),
+            UltWaveRadius: 150f,
+            ActiveAudienceMaxRadius: 1800f
+        );
+        DomainPresentationFrame liveFrame = DomainPresentation.ResolveFrame(in live, null);
+        if (
+            liveFrame.IsHeldByBreak
+            || liveFrame.RevealOrigin != new Vector2(10f, 20f)
+            || MathF.Abs(liveFrame.RevealOpacity - 0.6f) > 0.0001f
+            || !liveFrame.RevealMaskActive
+            || !liveFrame.WaveMaskActive
+            || !liveFrame.HasBeforeTilesLayer
+            || !liveFrame.HasOverTilesLayer
+        )
+            throw new InvalidOperationException("Live DomainPresentationFrame resolution failed.");
+
+        var hold = new DomainPresentation.HoldSnapshot(
+            DomainOrigin: new Vector2(99f, 88f),
+            WaveOrigin: new Vector2(77f, 66f),
+            DomainRadius: 2400f,
+            WaveRadius: 2200f,
+            AudienceRadius: 2400f,
+            IsPartial: true
+        );
+        DomainPresentationFrame heldFrame = DomainPresentation.ResolveFrame(
+            new DomainPresentation.LiveSnapshot(),
+            hold
+        );
+        if (
+            !heldFrame.IsHeldByBreak
+            || heldFrame.RevealOrigin != new Vector2(99f, 88f)
+            || heldFrame.WaveOrigin != new Vector2(77f, 66f)
+            || MathF.Abs(heldFrame.RevealOpacity - 1f) > 0.0001f
+            || MathF.Abs(heldFrame.FilterOpacity - 1f) > 0.0001f
+            || !heldFrame.RevealMaskActive
+            || !heldFrame.WaveMaskActive
+            || heldFrame.HasAmbientDarkening
+        )
+            throw new InvalidOperationException("Held DomainPresentationFrame resolution failed.");
     }
 
     private static void CheckEntityChainAndDistortionRules()
