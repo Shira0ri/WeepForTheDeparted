@@ -1,6 +1,6 @@
 using System.Runtime.InteropServices;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
 [StructLayout(LayoutKind.Auto)]
 internal struct UltWaterRipple3D

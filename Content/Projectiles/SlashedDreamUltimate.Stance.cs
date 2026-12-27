@@ -5,6 +5,7 @@ using Terraria;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Ult3D;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;

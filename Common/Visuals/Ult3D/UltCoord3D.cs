@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
 /// <summary>
 /// Combat-local 3D coordinate relative to the Ultimate cast anchor:

@@ -3,66 +3,14 @@ using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Ult3D;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate
 {
-    private void UpdateVisualBuffers()
-    {
-        for (int i = Afterimages.Count - 1; i >= 0; i--)
-        {
-            var g = Afterimages[i];
-            g.Age++;
-            if (g.Age >= g.MaxAge)
-                Afterimages.RemoveAt(i);
-            else
-                Afterimages[i] = g;
-        }
-
-        for (int i = BladeGhosts.Count - 1; i >= 0; i--)
-        {
-            var bg = BladeGhosts[i];
-            bg.Age++;
-            if (bg.Age >= bg.MaxAge)
-                BladeGhosts.RemoveAt(i);
-            else
-                BladeGhosts[i] = bg;
-        }
-
-        for (int i = WaterRipples.Count - 1; i >= 0; i--)
-        {
-            var wr = WaterRipples[i];
-            wr.Age++;
-            if (wr.Age >= wr.MaxAge)
-                WaterRipples.RemoveAt(i);
-            else
-                WaterRipples[i] = wr;
-        }
-
-        for (int i = ActiveRibbons.Count - 1; i >= 0; i--)
-        {
-            var rib = ActiveRibbons[i];
-            rib.Age++;
-            if (rib.Age >= rib.MaxAge)
-                ActiveRibbons.RemoveAt(i);
-            else
-                ActiveRibbons[i] = rib;
-        }
-
-        for (int i = ActiveSeams.Count - 1; i >= 0; i--)
-        {
-            var seam = ActiveSeams[i];
-            seam.Age++;
-            if (!seam.PersistUntilSnap && seam.Age >= seam.MaxAge)
-                ActiveSeams.RemoveAt(i);
-            else
-                ActiveSeams[i] = seam;
-        }
-
-        ActiveGleams.Clear();
-    }
+    private void UpdateVisualBuffers() => Scene.AdvanceBuffers();
 
     private void UpdateChoreographyAndPlayerPose()
     {

@@ -4,9 +4,8 @@ using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Content.Projectiles;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
 public static partial class Ult3DRenderHandle
 {
@@ -33,7 +32,7 @@ public static partial class Ult3DRenderHandle
         ribbonCacheValidForFrame = false;
     }
 
-    internal static void PruneInactiveRibbonCache(IReadOnlyList<SlashedDreamUltimate> activeUlts)
+    internal static void PruneInactiveRibbonCache(IReadOnlyList<Ult3DScene> activeScenes)
     {
         if (ribbonCache.Count == 0)
             return;
@@ -46,7 +45,7 @@ public static partial class Ult3DRenderHandle
             while (keys.MoveNext())
             {
                 (int WhoAmI, int Index) key = keys.Current;
-                if (!IsRibbonKeyActive(activeUlts, key))
+                if (!IsRibbonKeyActive(activeScenes, key))
                     staleRibbonKeysScratch.Add(key);
             }
         }
@@ -61,18 +60,18 @@ public static partial class Ult3DRenderHandle
     }
 
     private static bool IsRibbonKeyActive(
-        IReadOnlyList<SlashedDreamUltimate> activeUlts,
+        IReadOnlyList<Ult3DScene> activeScenes,
         (int WhoAmI, int Index) key
     )
     {
-        for (int i = 0; i < activeUlts.Count; i++)
+        for (int i = 0; i < activeScenes.Count; i++)
         {
-            SlashedDreamUltimate ult = activeUlts[i];
+            Ult3DScene scene = activeScenes[i];
             if (
-                ult.Projectile.active
-                && ult.Projectile.whoAmI == key.WhoAmI
+                scene.IsActive
+                && scene.RenderId == key.WhoAmI
                 && key.Index >= 0
-                && key.Index < ult.ActiveRibbons.Count
+                && key.Index < scene.ActiveRibbons.Count
             )
                 return true;
         }
@@ -95,7 +94,7 @@ public static partial class Ult3DRenderHandle
     private static void DrawSlashRibbonsSplit(
         GraphicsDevice gd,
         Matrix transformMatrix,
-        SlashedDreamUltimate ult,
+        Ult3DScene scene,
         Vector2 origin,
         int facing,
         float playerZ,
@@ -108,15 +107,15 @@ public static partial class Ult3DRenderHandle
             || fx.CurrentTechnique is not { Passes.Count: > 0 } technique
             || cachedBrushTex is not { IsDisposed: false }
             || cachedNoiseTex is not { IsDisposed: false }
-            || ult.ActiveRibbons.Count == 0
+            || scene.ActiveRibbons.Count == 0
         )
             return;
 
         ConfigureRibbonPass(gd, fx, transformMatrix);
 
-        for (int r = 0; r < ult.ActiveRibbons.Count; r++)
+        for (int r = 0; r < scene.ActiveRibbons.Count; r++)
         {
-            UltSlashRibbon3D rib = ult.ActiveRibbons[r];
+            UltSlashRibbon3D rib = scene.ActiveRibbons[r];
             float progress = MathHelper.Clamp(rib.Age / (float)Math.Max(1, rib.MaxAge), 0f, 1f);
             if (progress >= 1f)
                 continue;
@@ -125,7 +124,7 @@ public static partial class Ult3DRenderHandle
             if (opacity <= 0.01f)
                 continue;
 
-            var key = (ult.Projectile.whoAmI, r);
+            var key = (scene.RenderId, r);
             if (!ribbonCache.TryGetValue(key, out CachedRibbonGeometry? cached))
             {
                 cached = new CachedRibbonGeometry();

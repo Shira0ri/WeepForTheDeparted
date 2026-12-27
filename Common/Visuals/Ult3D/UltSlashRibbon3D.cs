@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
 [StructLayout(LayoutKind.Auto)]
 internal struct UltSlashRibbon3D

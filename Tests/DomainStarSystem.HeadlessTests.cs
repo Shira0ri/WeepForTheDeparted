@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Utilities;
+using WeepForTheDeparted.Common.Visuals.Ult3D;
 
 namespace WeepForTheDeparted.Common.Visuals;
 

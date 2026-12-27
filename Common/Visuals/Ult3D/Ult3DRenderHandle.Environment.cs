@@ -3,9 +3,8 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
-using WeepForTheDeparted.Content.Projectiles;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
 public static partial class Ult3DRenderHandle
 {
@@ -40,19 +39,19 @@ public static partial class Ult3DRenderHandle
 
     private static void DrawAfterimages(
         SpriteBatch sb,
-        SlashedDreamUltimate ult,
+        Ult3DScene scene,
         Vector2 origin,
         int facing
     )
     {
-        if (ult.Owner == null || ult.Afterimages.Count == 0)
+        if (scene.Owner == null || scene.Afterimages.Count == 0)
             return;
 
         sortedAfterimagesScratch.Clear();
-        sortedAfterimagesScratch.AddRange(ult.Afterimages);
+        sortedAfterimagesScratch.AddRange(scene.Afterimages);
         sortedAfterimagesScratch.Sort(static (a, b) => a.Pos3D.Z.CompareTo(b.Pos3D.Z));
 
-        NihilityAfterimageRenderer.SyncAppearance(ult.Owner);
+        NihilityAfterimageRenderer.SyncAppearance(scene.Owner);
 
         bool batchBegan = false;
         try
@@ -71,7 +70,7 @@ public static partial class Ult3DRenderHandle
             batchBegan = true;
 
             for (int i = 0; i < sortedAfterimagesScratch.Count; i++)
-                DrawAfterimage(ult, sortedAfterimagesScratch[i], origin, facing);
+                DrawAfterimage(scene, sortedAfterimagesScratch[i], origin, facing);
 
             sb.End();
             batchBegan = false;
@@ -95,13 +94,13 @@ public static partial class Ult3DRenderHandle
     }
 
     private static void DrawAfterimage(
-        SlashedDreamUltimate ult,
+        Ult3DScene scene,
         UltAfterimage3D ghost,
         Vector2 origin,
         int facing
     )
     {
-        if (ult.Owner == null)
+        if (scene.Owner == null)
             return;
 
         float life = 1f - MathHelper.Clamp(ghost.Age / (float)Math.Max(1, ghost.MaxAge), 0f, 1f);
@@ -125,7 +124,7 @@ public static partial class Ult3DRenderHandle
             : Color.Lerp(new Color(145, 16, 42), new Color(238, 30, 62), depthRatio);
 
         NihilityAfterimageRenderer.RenderUltGhost(
-            ult.Owner,
+            scene.Owner,
             projectedCenter,
             perspScale,
             ghost,

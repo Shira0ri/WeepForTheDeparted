@@ -7,7 +7,7 @@ using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
-using WeepForTheDeparted.Content.Projectiles;
+using WeepForTheDeparted.Common.Visuals.Ult3D;
 using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -206,16 +206,13 @@ internal static class WeepDualFieldDistortionSystem
         Player player = Main.LocalPlayer;
         if (player.active && !player.dead && !player.ghost)
             QueueDisc(player.Center, WeepDistortionTuning.PlayerRadius);
-        foreach (Projectile projectile in Main.ActiveProjectiles)
+        var scenes = WeepWorldRenderHub.ActiveUltScenes;
+        for (int i = 0; i < scenes.Count; i++)
         {
-            if (projectile.ModProjectile is not SlashedDreamUltimate ultimate)
+            Ult3DScene scene = scenes[i];
+            if (!scene.IsActive)
                 continue;
-            Vector2 position = Ult3DProjection.Project(
-                ultimate.PlayerPos3D,
-                ultimate.SafeFrameOrigin,
-                ultimate.LockedFacingDir,
-                out _
-            );
+            Vector2 position = scene.ProjectPlayerWorld(out _);
             QueueDisc(position, WeepDistortionTuning.UltimateRadius);
         }
         foreach (NPC npc in Main.ActiveNPCs)

@@ -2,7 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
 /// <summary>
 /// 2.5D perspective projection and Acheron motion-curve helpers for SlashedDreamUltimate.

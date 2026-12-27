@@ -5,6 +5,7 @@ using Terraria.Audio;
 using Terraria.ID;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Ult3D;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 

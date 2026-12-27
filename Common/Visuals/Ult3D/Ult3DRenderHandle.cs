@@ -7,22 +7,20 @@ using ReLogic.Content;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Shaders;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
 /// <summary>
-/// Client ModSystem rendering 2.5D perspective layers for SlashedDreamUltimate in two passes
+/// Client 2.5D perspective renderer consuming Ult3DScene snapshots in two passes
 /// bracketing Terraria's native player draw via ChrysosWorldRenderSystem:
-/// - DrawBeforePlayers: water ripples, far (-Z) SlashShader ribbons, Z-sorted NihilityAfterimageRenderer afterimages, and far 3D blade.
+/// - DrawBeforePlayers: far (-Z) SlashShader ribbons, Z-sorted NihilityAfterimageRenderer afterimages, and far 3D blade.
 /// - DrawAfterPlayers: front 3D blade/sheath, near (+Z) SlashShader ribbons, cleaved reality seams, crimson vignette, and gleam flashes.
 /// </summary>
 public static partial class Ult3DRenderHandle
 {
-    private static readonly List<SlashedDreamUltimate> activeUltsScratch = new();
+    private static readonly List<Ult3DScene> activeScenesScratch = new();
     private static readonly List<UltAfterimage3D> sortedAfterimagesScratch = new();
     private static readonly List<ChrysosVertex2D> farRibbonVertsScratch = new();
     private static readonly List<ChrysosVertex2D> nearRibbonVertsScratch = new();
@@ -122,22 +120,19 @@ public static partial class Ult3DRenderHandle
         farRibbonVertsScratch.Clear();
         nearRibbonVertsScratch.Clear();
         sortedAfterimagesScratch.Clear();
-        activeUltsScratch.Clear();
+        activeScenesScratch.Clear();
         ribbonCache.Clear();
     }
 
     private static void CollectActiveUltimates()
     {
-        activeUltsScratch.Clear();
-        IReadOnlyList<SlashedDreamUltimate> ults = WeepWorldRenderHub.ActiveUlts;
-        for (int i = 0; i < ults.Count; i++)
+        activeScenesScratch.Clear();
+        IReadOnlyList<Ult3DScene> scenes = WeepWorldRenderHub.ActiveUltScenes;
+        for (int i = 0; i < scenes.Count; i++)
         {
-            SlashedDreamUltimate ult = ults[i];
-            if (
-                ult.Projectile.active
-                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(ult.Projectile))
-            )
-                activeUltsScratch.Add(ult);
+            Ult3DScene scene = scenes[i];
+            if (scene.IsActive && WeepRenderScope.AllowsOwner(scene.OwnerSlot))
+                activeScenesScratch.Add(scene);
         }
     }
 
@@ -215,7 +210,7 @@ public static partial class Ult3DRenderHandle
             return;
 
         CollectActiveUltimates();
-        if (activeUltsScratch.Count == 0)
+        if (activeScenesScratch.Count == 0)
             return;
 
         Effect? ultQuad = ShaderLoader.UltQuadShader;
@@ -234,14 +229,14 @@ public static partial class Ult3DRenderHandle
 
         try
         {
-            for (int i = 0; i < activeUltsScratch.Count; i++)
+            for (int i = 0; i < activeScenesScratch.Count; i++)
             {
                 RenderUltimateBehindPlayer(
                     spriteBatch,
                     graphicsDevice,
                     ultQuad,
                     transformMatrix,
-                    activeUltsScratch[i]
+                    activeScenesScratch[i]
                 );
             }
             RecordBeforePassSuccess(Main.GameUpdateCount);
@@ -259,7 +254,7 @@ public static partial class Ult3DRenderHandle
             return;
 
         CollectActiveUltimates();
-        if (activeUltsScratch.Count == 0)
+        if (activeScenesScratch.Count == 0)
             return;
 
         Effect? ultQuad = ShaderLoader.UltQuadShader;
@@ -277,14 +272,14 @@ public static partial class Ult3DRenderHandle
 
         try
         {
-            for (int i = 0; i < activeUltsScratch.Count; i++)
+            for (int i = 0; i < activeScenesScratch.Count; i++)
             {
                 RenderUltimateFrontOfPlayer(
                     spriteBatch,
                     graphicsDevice,
                     ultQuad,
                     transformMatrix,
-                    activeUltsScratch[i]
+                    activeScenesScratch[i]
                 );
             }
             RecordAfterPassSuccess(Main.GameUpdateCount);
@@ -297,7 +292,7 @@ public static partial class Ult3DRenderHandle
         finally
         {
             ClearRibbonCache();
-            PruneInactiveRibbonCache(activeUltsScratch);
+            PruneInactiveRibbonCache(activeScenesScratch);
         }
     }
 
@@ -306,15 +301,15 @@ public static partial class Ult3DRenderHandle
         GraphicsDevice gd,
         Effect ultQuad,
         Matrix transformMatrix,
-        SlashedDreamUltimate ult
+        Ult3DScene scene
     )
     {
-        if (ult.Owner == null)
+        if (scene.Owner == null)
             return;
 
-        Vector2 origin = ult.SafeFrameOrigin;
-        int facing = ult.LockedFacingDir;
-        float playerZ = ult.PlayerPos3D.Z;
+        Vector2 origin = scene.SafeFrameOrigin;
+        int facing = scene.LockedFacingDir;
+        float playerZ = scene.PlayerPos3D.Z;
 
         gd.RasterizerState = RasterizerState.CullNone;
         gd.DepthStencilState = DepthStencilState.None;
@@ -323,7 +318,7 @@ public static partial class Ult3DRenderHandle
         DrawSlashRibbonsSplit(
             gd,
             transformMatrix,
-            ult,
+            scene,
             origin,
             facing,
             playerZ,
@@ -331,12 +326,12 @@ public static partial class Ult3DRenderHandle
         );
 
         // 3. Z-sorted 3D Afterimage Ghosts via native NihilityAfterimageRenderer directly onto screenTarget
-        DrawAfterimages(sb, ult, origin, facing);
+        DrawAfterimages(sb, scene, origin, facing);
 
         // 4a. Blade behind player when mid-Z sits further back than player Z
-        if (!ult.IsSheathPoseActive && ult.BladeMidZ < playerZ - 6f)
+        if (!scene.IsSheathPoseActive && scene.BladeMidZ < playerZ - 6f)
         {
-            DrawBladeGhostsAndSword(gd, ultQuad, transformMatrix, ult, origin, facing);
+            DrawBladeGhostsAndSword(gd, ultQuad, transformMatrix, scene, origin, facing);
         }
     }
 
@@ -345,30 +340,30 @@ public static partial class Ult3DRenderHandle
         GraphicsDevice gd,
         Effect ultQuad,
         Matrix transformMatrix,
-        SlashedDreamUltimate ult
+        Ult3DScene scene
     )
     {
-        if (ult.Owner == null)
+        if (scene.Owner == null)
             return;
 
-        Vector2 origin = ult.SafeFrameOrigin;
-        int facing = ult.LockedFacingDir;
-        float playerZ = ult.PlayerPos3D.Z;
+        Vector2 origin = scene.SafeFrameOrigin;
+        int facing = scene.LockedFacingDir;
+        float playerZ = scene.PlayerPos3D.Z;
 
         gd.RasterizerState = RasterizerState.CullNone;
         gd.DepthStencilState = DepthStencilState.None;
 
         // 4b. Blade / Sheath in front of native player
-        bool drawBladeBehind = !ult.IsSheathPoseActive && ult.BladeMidZ < playerZ - 6f;
+        bool drawBladeBehind = !scene.IsSheathPoseActive && scene.BladeMidZ < playerZ - 6f;
         if (!drawBladeBehind)
         {
-            if (ult.IsSheathPoseActive)
+            if (scene.IsSheathPoseActive)
             {
-                DrawSheathAndHilt3D(sb, ult, origin, facing);
+                DrawSheathAndHilt3D(sb, scene, origin, facing);
             }
             else
             {
-                DrawBladeGhostsAndSword(gd, ultQuad, transformMatrix, ult, origin, facing);
+                DrawBladeGhostsAndSword(gd, ultQuad, transformMatrix, scene, origin, facing);
             }
         }
 
@@ -376,7 +371,7 @@ public static partial class Ult3DRenderHandle
         DrawSlashRibbonsSplit(
             gd,
             transformMatrix,
-            ult,
+            scene,
             origin,
             facing,
             playerZ,
@@ -384,13 +379,13 @@ public static partial class Ult3DRenderHandle
         );
 
         // 6. Monumental Cleaved Reality Seams (Stygian Resurge & dimensional scars)
-        DrawCleavedSeams(gd, transformMatrix, ult);
+        DrawCleavedSeams(gd, transformMatrix, scene);
 
         // 7. Subtle Dark-Crimson Edge Vignette Anchoring Smooth Camera Glides
         if (
             !WeepRenderScope.IsReflectionCapture
-            && ult.Owner.whoAmI == Main.myPlayer
-            && ult.Owner.TryGetModPlayer<NaughtPlayer>(out var np)
+            && scene.Owner.whoAmI == Main.myPlayer
+            && scene.Owner.TryGetModPlayer<NaughtPlayer>(out var np)
             && np.UltCameraVignetteIntensity > 0.01f
         )
         {
@@ -398,6 +393,6 @@ public static partial class Ult3DRenderHandle
         }
 
         // 8. Scabbard Mouth / Blade Condensation Anamorphic Gleam Flashes
-        DrawGleamFlashes(sb, ult);
+        DrawGleamFlashes(sb, scene);
     }
 }

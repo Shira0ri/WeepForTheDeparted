@@ -3,8 +3,7 @@ using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Content.Projectiles;
+using WeepForTheDeparted.Common.Visuals.Ult3D;
 
 namespace WeepForTheDeparted.Common.Visuals.Water;
 
@@ -15,7 +14,7 @@ internal static class UltWaterImpulse
 
     internal static void BindToShader(Effect shader, Vector2 screenSize, Matrix viewMatrix)
     {
-        PackActive(WeepWorldRenderHub.ActiveUlts, screenSize, viewMatrix, Scratch);
+        PackActive(WeepWorldRenderHub.ActiveUltScenes, screenSize, viewMatrix, Scratch);
         shader.Parameters["uFootRipple0"]?.SetValue(Scratch[0]);
         shader.Parameters["uFootRipple1"]?.SetValue(Scratch[1]);
         shader.Parameters["uFootRipple2"]?.SetValue(Scratch[2]);
@@ -23,7 +22,7 @@ internal static class UltWaterImpulse
     }
 
     internal static int PackActive(
-        IReadOnlyList<SlashedDreamUltimate> ults,
+        IReadOnlyList<Ult3DScene> scenes,
         Vector2 screenSize,
         Matrix viewMatrix,
         Span<Vector4> output,
@@ -31,22 +30,22 @@ internal static class UltWaterImpulse
     )
     {
         output.Clear();
-        if (screenSize.X <= 0f || screenSize.Y <= 0f || ults.Count == 0)
+        if (screenSize.X <= 0f || screenSize.Y <= 0f || scenes.Count == 0)
             return 0;
         Func<int, bool> ownerFilter = allowsOwner ?? WeepRenderScope.AllowsOwner;
         int written = 0;
-        for (int u = 0; u < ults.Count && written < output.Length; u++)
+        for (int u = 0; u < scenes.Count && written < output.Length; u++)
         {
-            SlashedDreamUltimate ult = ults[u];
-            if (!ult.Projectile.active || !ownerFilter(CasterProjectile.Slot(ult.Projectile)))
+            Ult3DScene scene = scenes[u];
+            if (!scene.IsActive || !ownerFilter(scene.OwnerSlot))
                 continue;
-            Vector2 origin = ult.SafeFrameOrigin;
-            int facing = ult.LockedFacingDir;
-            for (int r = ult.WaterRipples.Count - 1; r >= 0 && written < output.Length; r--)
+            Vector2 origin = scene.SafeFrameOrigin;
+            int facing = scene.LockedFacingDir;
+            for (int r = scene.WaterRipples.Count - 1; r >= 0 && written < output.Length; r--)
             {
                 if (
                     TryPackRipple(
-                        ult.WaterRipples[r],
+                        scene.WaterRipples[r],
                         origin,
                         facing,
                         screenSize,

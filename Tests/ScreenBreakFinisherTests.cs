@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Ult3D;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Tests;

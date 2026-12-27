@@ -2,20 +2,19 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Content.Projectiles;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
 public static partial class Ult3DRenderHandle
 {
     private static void DrawSheathAndHilt3D(
         SpriteBatch sb,
-        SlashedDreamUltimate ult,
+        Ult3DScene scene,
         Vector2 origin,
         int facing
     )
     {
-        if (ult.Owner == null)
+        if (scene.Owner == null)
             return;
 
         Texture2D? sheathTex = cachedSheathTex;
@@ -29,26 +28,26 @@ public static partial class Ult3DRenderHandle
             return;
 
         Vector2 playerWorld = Ult3DProjection.Project(
-            ult.PlayerPos3D,
+            scene.PlayerPos3D,
             origin,
             facing,
             out float perspScale
         );
         Vector2 drawOrigin = new(90f, 90f);
-        int dir = ult.VisualDrawDirection >= 0 ? 1 : -1;
-        bool inverted = ult.Owner.gravDir < 0f;
+        int dir = scene.VisualDrawDirection >= 0 ? 1 : -1;
+        bool inverted = scene.Owner.gravDir < 0f;
         SpriteEffects effects = dir < 0 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
         if (inverted)
             effects |= SpriteEffects.FlipVertically;
 
         float baseAngle = MathHelper.ToRadians(205f);
         float sheathRot = (dir > 0 ? baseAngle : -baseAngle) * (inverted ? -1f : 1f);
-        Vector2 slideDir = new(dir * 0.94f, -0.34f * ult.Owner.gravDir);
-        Vector2 hipOffset = new Vector2(dir * -6f, 2f * ult.Owner.gravDir) * perspScale;
+        Vector2 slideDir = new(dir * 0.94f, -0.34f * scene.Owner.gravDir);
+        Vector2 hipOffset = new Vector2(dir * -6f, 2f * scene.Owner.gravDir) * perspScale;
         Vector2 sheathWorldPos = playerWorld + hipOffset;
         Vector2 sheathScreenPos = sheathWorldPos - Main.screenPosition;
 
-        float slideDist = ult.CurrentSheathSlideDist * perspScale;
+        float slideDist = scene.CurrentSheathSlideDist * perspScale;
         float slideProgress = MathHelper.Clamp(
             slideDist / (22f * Math.Max(0.25f, perspScale)),
             0f,

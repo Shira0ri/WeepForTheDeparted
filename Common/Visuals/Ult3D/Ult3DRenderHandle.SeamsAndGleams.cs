@@ -5,9 +5,8 @@ using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
-using WeepForTheDeparted.Content.Projectiles;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
 public static partial class Ult3DRenderHandle
 {
@@ -16,7 +15,7 @@ public static partial class Ult3DRenderHandle
     private static void DrawCleavedSeams(
         GraphicsDevice gd,
         Matrix transformMatrix,
-        SlashedDreamUltimate ult
+        Ult3DScene scene
     )
     {
         Effect? fx = ChrysosShaderLoader.SlashShader?.Value;
@@ -24,7 +23,7 @@ public static partial class Ult3DRenderHandle
             fx is not { IsDisposed: false }
             || cachedBrushTex is not { IsDisposed: false }
             || cachedNoiseTex is not { IsDisposed: false }
-            || ult.ActiveSeams.Count == 0
+            || scene.ActiveSeams.Count == 0
         )
             return;
 
@@ -45,9 +44,9 @@ public static partial class Ult3DRenderHandle
         fx.Parameters["uGlint"]?.SetValue(0f);
         fx.Parameters["uColBurn"]?.SetValue(new Vector3(1.15f, 0.24f, 0.36f));
 
-        for (int i = 0; i < ult.ActiveSeams.Count; i++)
+        for (int i = 0; i < scene.ActiveSeams.Count; i++)
         {
-            UltCleaveSeam3D seam = ult.ActiveSeams[i];
+            UltCleaveSeam3D seam = scene.ActiveSeams[i];
             float progress = MathHelper.Clamp(seam.Age / (float)Math.Max(1, seam.MaxAge), 0f, 1f);
             if (!seam.PersistUntilSnap && progress >= 1f)
                 continue;
@@ -183,9 +182,9 @@ public static partial class Ult3DRenderHandle
         fx.Parameters["uColGlint"]?.SetValue(seamHot);
     }
 
-    private static void DrawGleamFlashes(SpriteBatch sb, SlashedDreamUltimate ult)
+    private static void DrawGleamFlashes(SpriteBatch sb, Ult3DScene scene)
     {
-        if (ult.ActiveGleams.Count == 0)
+        if (scene.ActiveGleams.Count == 0)
             return;
 
         Texture2D? flareTex = TextureAssets.Extra[ExtrasID.SharpTears]?.Value;
@@ -206,9 +205,9 @@ public static partial class Ult3DRenderHandle
                 WeepRenderScope.WorldTransform
             );
             began = true;
-            for (int i = 0; i < ult.ActiveGleams.Count; i++)
+            for (int i = 0; i < scene.ActiveGleams.Count; i++)
             {
-                UltGleamFlash3D g = ult.ActiveGleams[i];
+                UltGleamFlash3D g = scene.ActiveGleams[i];
                 if (g.Alpha <= 0.002f)
                     continue;
 

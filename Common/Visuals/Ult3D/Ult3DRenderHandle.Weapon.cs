@@ -3,9 +3,8 @@ using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Content.Projectiles;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
 public static partial class Ult3DRenderHandle
 {
@@ -16,7 +15,7 @@ public static partial class Ult3DRenderHandle
         GraphicsDevice gd,
         Effect ultQuad,
         Matrix transformMatrix,
-        SlashedDreamUltimate ult,
+        Ult3DScene scene,
         Vector2 origin,
         int facing
     )
@@ -28,15 +27,24 @@ public static partial class Ult3DRenderHandle
         gd.SamplerStates[0] = SamplerState.LinearClamp;
         var bladeQuad = bladeQuadScratch;
 
-        DrawBladeGhosts(gd, ultQuad, transformMatrix, ult, origin, facing, bladeQuad, bladeTexture);
+        DrawBladeGhosts(
+            gd,
+            ultQuad,
+            transformMatrix,
+            scene,
+            origin,
+            facing,
+            bladeQuad,
+            bladeTexture
+        );
 
-        float midZ = (ult.Hilt3D.Z + ult.Tip3D.Z) * 0.5f;
+        float midZ = scene.BladeMidZ;
         float farFactor = MathHelper.Clamp(-midZ / 340f, 0f, 1f);
         DrawBladeAura(
             gd,
             ultQuad,
             transformMatrix,
-            ult,
+            scene,
             origin,
             facing,
             bladeQuad,
@@ -48,10 +56,10 @@ public static partial class Ult3DRenderHandle
         gd.BlendState = BlendState.AlphaBlend;
         var mainTint = Color.Lerp(Color.White, new Color(165, 115, 145), farFactor * 0.45f);
         BuildBlade3DQuad(
-            ult.Hilt3D,
-            ult.Tip3D,
-            ult.BladeBroadsideNormal3D,
-            ult.VisualDrawDirection,
+            scene.Hilt3D,
+            scene.Tip3D,
+            scene.BladeBroadsideNormal3D,
+            scene.VisualDrawDirection,
             origin,
             facing,
             mainTint,
@@ -74,7 +82,7 @@ public static partial class Ult3DRenderHandle
         GraphicsDevice gd,
         Effect ultQuad,
         Matrix transformMatrix,
-        SlashedDreamUltimate ult,
+        Ult3DScene scene,
         Vector2 origin,
         int facing,
         VertexPositionColorTexture[] bladeQuad,
@@ -82,9 +90,9 @@ public static partial class Ult3DRenderHandle
     )
     {
         // 1. Trailing blade motion ghosts
-        for (int i = 0; i < ult.BladeGhosts.Count; i++)
+        for (int i = 0; i < scene.BladeGhosts.Count; i++)
         {
-            UltBladeGhost3D bg = ult.BladeGhosts[i];
+            UltBladeGhost3D bg = scene.BladeGhosts[i];
             float life = 1f - MathHelper.Clamp(bg.Age / (float)Math.Max(1, bg.MaxAge), 0f, 1f);
             float alpha = life * life * bg.Opacity;
             if (alpha <= 0.01f)
@@ -119,7 +127,7 @@ public static partial class Ult3DRenderHandle
         GraphicsDevice gd,
         Effect ultQuad,
         Matrix transformMatrix,
-        SlashedDreamUltimate ult,
+        Ult3DScene scene,
         Vector2 origin,
         int facing,
         VertexPositionColorTexture[] bladeQuad,
@@ -128,7 +136,7 @@ public static partial class Ult3DRenderHandle
     )
     {
         // 2. Crimson/White blade aura glow pass
-        float auraAlpha = ult.BladeGlowIntensity * (1f - farFactor * 0.35f);
+        float auraAlpha = scene.BladeGlowIntensity * (1f - farFactor * 0.35f);
         if (auraAlpha > 0.02f)
         {
             gd.BlendState = ChrysosRenderState.PremultipliedAdditive;
@@ -139,10 +147,10 @@ public static partial class Ult3DRenderHandle
                     MathHelper.Clamp(auraAlpha - 0.5f, 0f, 0.8f)
                 ) * auraAlpha;
             BuildBlade3DQuad(
-                ult.Hilt3D,
-                ult.Tip3D,
-                ult.BladeBroadsideNormal3D,
-                ult.VisualDrawDirection,
+                scene.Hilt3D,
+                scene.Tip3D,
+                scene.BladeBroadsideNormal3D,
+                scene.VisualDrawDirection,
                 origin,
                 facing,
                 auraCol,

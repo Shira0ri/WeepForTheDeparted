@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Dismember;
+using WeepForTheDeparted.Common.Visuals.Ult3D;
 using WeepForTheDeparted.Common.Visuals.Water;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -164,16 +165,17 @@ public partial class SlashedDreamUltimate
                 Opacity = 0.8f,
             }
         );
+        ult.SyncScene();
         Span<Vector4> output = stackalloc Vector4[UltWaterImpulse.MaxImpulses];
         int denied = UltWaterImpulse.PackActive(
-            [ult],
+            [ult.Scene],
             new Vector2(1920f, 1080f),
             Matrix.Identity,
             output,
             static slot => slot == 0
         );
         int allowed = UltWaterImpulse.PackActive(
-            [ult],
+            [ult.Scene],
             new Vector2(1920f, 1080f),
             Matrix.Identity,
             output,
@@ -198,10 +200,11 @@ public partial class SlashedDreamUltimate
             };
             var ult = (SlashedDreamUltimate)new SlashedDreamUltimate().NewInstance(proj);
             ult.ActiveRibbons.Add(default);
+            ult.SyncScene();
             Ult3DRenderHandle.MarkRibbonCacheFrame(7, 0, 1);
             Ult3DRenderHandle.MarkRibbonCacheFrame(7, 1, 1);
             Ult3DRenderHandle.MarkRibbonCacheFrame(9, 0, 1);
-            Ult3DRenderHandle.PruneInactiveRibbonCache([ult]);
+            Ult3DRenderHandle.PruneInactiveRibbonCache([ult.Scene]);
             if (Ult3DRenderHandle.RibbonCacheEntryCount != 1)
                 throw new InvalidOperationException(
                     $"Expected 1 retained ribbon cache entry, got {Ult3DRenderHandle.RibbonCacheEntryCount}."

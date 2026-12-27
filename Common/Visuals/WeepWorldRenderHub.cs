@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals.Dismember;
+using WeepForTheDeparted.Common.Visuals.Ult3D;
 using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepProjectileBucket = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileBucket;
@@ -22,7 +23,7 @@ public sealed class WeepWorldRenderHub : ModSystem
     private static readonly List<NaughtCycleSlash> ActiveCycleSlashesScratch = new(8);
     private static readonly List<INaughtSwingRenderable> ActiveSwingsScratch = new(8);
     private static readonly List<INaughtMirrorRenderable> ActiveMirrorsScratch = new(16);
-    private static readonly List<SlashedDreamUltimate> ActiveUltsScratch = new(4);
+    private static readonly List<Ult3DScene> ActiveUltScenesScratch = new(4);
     private static int cachedRiftType = -1;
     private static int cachedCycleSlashType = -1;
     private static int cachedSwingType = -1;
@@ -33,7 +34,7 @@ public sealed class WeepWorldRenderHub : ModSystem
     internal static IReadOnlyList<NaughtCycleSlash> ActiveCycleSlashes => ActiveCycleSlashesScratch;
     internal static IReadOnlyList<INaughtSwingRenderable> ActiveSwings => ActiveSwingsScratch;
     internal static IReadOnlyList<INaughtMirrorRenderable> ActiveMirrors => ActiveMirrorsScratch;
-    internal static IReadOnlyList<SlashedDreamUltimate> ActiveUlts => ActiveUltsScratch;
+    internal static IReadOnlyList<Ult3DScene> ActiveUltScenes => ActiveUltScenesScratch;
 
     public override void Load()
     {
@@ -96,7 +97,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
             Ult3DRenderHandle.DrawBeforePlayers,
-            isActive: static () => !Main.gameMenu && ActiveUltsScratch.Count > 0,
+            isActive: static () => !Main.gameMenu && ActiveUltScenesScratch.Count > 0,
             weight: 1.2f
         );
     }
@@ -122,7 +123,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         ChrysosWorldRenderSystem.RegisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
             Ult3DRenderHandle.DrawAfterPlayers,
-            isActive: static () => !Main.gameMenu && ActiveUltsScratch.Count > 0,
+            isActive: static () => !Main.gameMenu && ActiveUltScenesScratch.Count > 0,
             weight: 1.2f
         );
 
@@ -294,7 +295,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         ActiveCycleSlashesScratch.Clear();
         ActiveSwingsScratch.Clear();
         ActiveMirrorsScratch.Clear();
-        ActiveUltsScratch.Clear();
+        ActiveUltScenesScratch.Clear();
     }
 
     private static void RefreshProjectileBuckets()
@@ -347,7 +348,9 @@ public sealed class WeepWorldRenderHub : ModSystem
                 ActiveMirrorsScratch.Add((NaughtSlashVisual)projectile.ModProjectile);
                 break;
             case WeepProjectileBucket.Ultimate:
-                ActiveUltsScratch.Add((SlashedDreamUltimate)projectile.ModProjectile);
+                var ultimate = (SlashedDreamUltimate)projectile.ModProjectile;
+                ultimate.SyncScene();
+                ActiveUltScenesScratch.Add(ultimate.Scene);
                 break;
         }
     }

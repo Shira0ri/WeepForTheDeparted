@@ -1,6 +1,6 @@
 using Microsoft.Xna.Framework;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
 internal static class UltRenderTuning
 {

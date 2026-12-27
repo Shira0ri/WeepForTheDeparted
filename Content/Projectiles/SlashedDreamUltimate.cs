@@ -8,6 +8,7 @@ using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Ult3D;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -200,12 +201,32 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private int readyStanceTicks;
     private UltPlayerPose? playerPose;
 
-    internal readonly List<UltAfterimage3D> Afterimages = new();
-    internal readonly List<UltBladeGhost3D> BladeGhosts = new();
-    internal readonly List<UltWaterRipple3D> WaterRipples = new();
-    internal readonly List<UltSlashRibbon3D> ActiveRibbons = new();
-    internal readonly List<UltCleaveSeam3D> ActiveSeams = new();
-    internal readonly List<UltGleamFlash3D> ActiveGleams = new();
+    internal readonly Ult3DScene Scene = new();
+
+    internal List<UltAfterimage3D> Afterimages => Scene.Afterimages;
+    internal List<UltBladeGhost3D> BladeGhosts => Scene.BladeGhosts;
+    internal List<UltWaterRipple3D> WaterRipples => Scene.WaterRipples;
+    internal List<UltSlashRibbon3D> ActiveRibbons => Scene.ActiveRibbons;
+    internal List<UltCleaveSeam3D> ActiveSeams => Scene.ActiveSeams;
+    internal List<UltGleamFlash3D> ActiveGleams => Scene.ActiveGleams;
+
+    internal void SyncScene() =>
+        Scene.SyncFrame(
+            Projectile.whoAmI,
+            Projectile.active,
+            OwnerSlot,
+            Owner,
+            SafeFrameOrigin,
+            LockedFacingDir,
+            PlayerPos3D,
+            VisualDrawDirection,
+            Hilt3D,
+            Tip3D,
+            BladeBroadsideNormal3D,
+            BladeGlowIntensity,
+            IsSheathPoseActive,
+            CurrentSheathSlideDist
+        );
 
     private const float BaseBladeLength3D = 156f;
     private const float WaterPlaneU = -21f;
@@ -306,6 +327,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         // Evaluate current frame's 3D choreography pose, blade transform, gleams, ripples, & afterimages
         UpdateChoreographyAndPlayerPose();
         Owner.direction = VisualDrawDirection >= 0 ? 1 : -1;
+        SyncScene();
         UpdateUltCameraDirector(naughtPlayer);
     }
 
