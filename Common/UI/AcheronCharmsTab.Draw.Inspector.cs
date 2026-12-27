@@ -477,37 +477,6 @@ internal static partial class AcheronCharmsTab
         List<TextSnippet[]> dst
     )
     {
-        dst.Clear();
-        if (string.IsNullOrEmpty(text))
-            return;
-
-        float invScale = scale > 0.01f ? 1f / scale : 1f;
-        int unscaledMaxWidth = Math.Max(40, (int)MathF.Floor(maxWidth * invScale));
-        string[] paragraphs = text.Replace("\r", string.Empty, StringComparison.Ordinal)
-            .Split('\n');
-        for (int p = 0; p < paragraphs.Length; p++)
-        {
-            string para = paragraphs[p];
-            if (string.IsNullOrEmpty(para))
-            {
-                dst.Add(Array.Empty<TextSnippet>());
-                continue;
-            }
-
-            List<List<TextSnippet>> wrapped = Utils.WordwrapStringSmart(
-                para,
-                baseColor,
-                font,
-                unscaledMaxWidth,
-                200
-            );
-            for (int l = 0; l < wrapped.Count; l++)
-            {
-                List<TextSnippet> snips = wrapped[l];
-                dst.Add(
-                    snips == null || snips.Count == 0 ? Array.Empty<TextSnippet>() : snips.ToArray()
-                );
-            }
-        }
+        ChrysosLedgerRichText.WrapRichText(text, font, maxWidth, scale, baseColor, dst, 200);
     }
 }
