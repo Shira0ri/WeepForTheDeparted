@@ -260,7 +260,7 @@ public partial class NaughtExWave
         fx.Parameters["uWorldViewProjection"]?.SetValue(scope.ViewProjection);
 
         NaughtSlashArcDef arcDef = NaughtDomainAttackVisuals.Tint(
-            NaughtSlashArcRenderer.BuildBeatDef(
+            NaughtSlashArcGeometry.BuildBeatDef(
                 beat: 3,
                 slashAimAngle,
                 facing,

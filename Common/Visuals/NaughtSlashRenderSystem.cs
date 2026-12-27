@@ -4,14 +4,12 @@ using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
 /// <summary>
-/// Client-only render coordinator bracketing Terraria player drawing for NaughtHeldSwing
-/// and NaughtSlashVisual. Registered and bucket-fed by WeepWorldRenderHub.
+/// Client-only render coordinator bracketing Terraria player drawing for slash renderables.
+/// Registered and bucket-fed by WeepWorldRenderHub.
 /// </summary>
 internal static class NaughtSlashRenderSystem
 {
@@ -100,7 +98,7 @@ internal static class NaughtSlashRenderSystem
 
     internal static void DrawFarPass(SpriteBatch sb, GraphicsDevice device)
     {
-        IReadOnlyList<NaughtHeldSwing> swings = WeepWorldRenderHub.ActiveSwings;
+        IReadOnlyList<INaughtSwingRenderable> swings = WeepWorldRenderHub.ActiveSwings;
         if (swings.Count == 0 && lingeringSlashes.Count == 0)
             return;
 
@@ -110,7 +108,7 @@ internal static class NaughtSlashRenderSystem
 
     private static void DrawFarArcLayers(
         GraphicsDevice device,
-        IReadOnlyList<NaughtHeldSwing> swings
+        IReadOnlyList<INaughtSwingRenderable> swings
     )
     {
         if (
@@ -128,8 +126,8 @@ internal static class NaughtSlashRenderSystem
                 for (int i = 0; i < swings.Count; i++)
                 {
                     if (
-                        swings[i].Projectile.active
-                        && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
+                        swings[i].IsRenderActive
+                        && WeepRenderScope.AllowsOwner(swings[i].RenderOwnerSlot)
                     )
                         swings[i].DrawArcLayers(device, fx!, farPass: true);
                 }
@@ -155,14 +153,17 @@ internal static class NaughtSlashRenderSystem
         }
     }
 
-    private static void DrawFarBladeLayers(SpriteBatch sb, IReadOnlyList<NaughtHeldSwing> swings)
+    private static void DrawFarBladeLayers(
+        SpriteBatch sb,
+        IReadOnlyList<INaughtSwingRenderable> swings
+    )
     {
         bool anyFarBlade = false;
         for (int i = 0; i < swings.Count; i++)
         {
             if (
-                swings[i].Projectile.active
-                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
+                swings[i].IsRenderActive
+                && WeepRenderScope.AllowsOwner(swings[i].RenderOwnerSlot)
                 && swings[i].NeedsFarBladeDraw
             )
             {
@@ -188,18 +189,15 @@ internal static class NaughtSlashRenderSystem
 
         for (int i = 0; i < swings.Count; i++)
         {
-            if (
-                swings[i].Projectile.active
-                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
-            )
+            if (swings[i].IsRenderActive && WeepRenderScope.AllowsOwner(swings[i].RenderOwnerSlot))
                 swings[i].DrawBladeLayer(sb, nearSide: false);
         }
     }
 
     internal static void DrawNearSlashPass(SpriteBatch sb, GraphicsDevice device)
     {
-        IReadOnlyList<NaughtHeldSwing> swings = WeepWorldRenderHub.ActiveSwings;
-        IReadOnlyList<NaughtSlashVisual> mirrors = WeepWorldRenderHub.ActiveMirrors;
+        IReadOnlyList<INaughtSwingRenderable> swings = WeepWorldRenderHub.ActiveSwings;
+        IReadOnlyList<INaughtMirrorRenderable> mirrors = WeepWorldRenderHub.ActiveMirrors;
         if (swings.Count == 0 && mirrors.Count == 0 && lingeringSlashes.Count == 0)
             return;
 
@@ -219,8 +217,8 @@ internal static class NaughtSlashRenderSystem
             for (int i = 0; i < swings.Count; i++)
             {
                 if (
-                    swings[i].Projectile.active
-                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
+                    swings[i].IsRenderActive
+                    && WeepRenderScope.AllowsOwner(swings[i].RenderOwnerSlot)
                 )
                     swings[i].DrawArcLayers(device, fx!, farPass: false);
             }
@@ -244,8 +242,8 @@ internal static class NaughtSlashRenderSystem
             for (int i = 0; i < mirrors.Count; i++)
             {
                 if (
-                    mirrors[i].Projectile.active
-                    && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(mirrors[i].Projectile))
+                    mirrors[i].IsRenderActive
+                    && WeepRenderScope.AllowsOwner(mirrors[i].RenderOwnerSlot)
                 )
                     mirrors[i].DrawArc(device, fx!);
             }
@@ -258,7 +256,7 @@ internal static class NaughtSlashRenderSystem
 
     internal static void DrawNearBladePass(SpriteBatch sb, GraphicsDevice device)
     {
-        IReadOnlyList<NaughtHeldSwing> swings = WeepWorldRenderHub.ActiveSwings;
+        IReadOnlyList<INaughtSwingRenderable> swings = WeepWorldRenderHub.ActiveSwings;
         if (swings.Count == 0)
             return;
 
@@ -276,16 +274,11 @@ internal static class NaughtSlashRenderSystem
 
         for (int i = 0; i < swings.Count; i++)
         {
-            if (
-                swings[i].Projectile.active
-                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
-            )
+            if (swings[i].IsRenderActive && WeepRenderScope.AllowsOwner(swings[i].RenderOwnerSlot))
+            {
                 swings[i].DrawBladeLayer(sb, nearSide: true);
-            if (
-                swings[i].Projectile.active
-                && WeepRenderScope.AllowsOwner(CasterProjectile.Slot(swings[i].Projectile))
-            )
                 swings[i].DrawSureHitDebug(sb);
+            }
         }
     }
 }

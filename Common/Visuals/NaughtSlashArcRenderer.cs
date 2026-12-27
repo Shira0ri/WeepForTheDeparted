@@ -10,9 +10,10 @@ using WeepForTheDeparted.Content.Shaders;
 namespace WeepForTheDeparted.Common.Visuals;
 
 /// <summary>
-/// Clean-room 2-layer polar crescent renderer & shared parametric 3D-ellipse source.
+/// Clean-room 2-layer polar crescent GPU renderer.
+/// Pure deterministic arc geometry and beat presets live in NaughtSlashArcGeometry.
 /// </summary>
-internal static partial class NaughtSlashArcRenderer
+internal static class NaughtSlashArcRenderer
 {
     public static bool BeginDraw(
         GraphicsDevice device,
@@ -139,11 +140,14 @@ internal static partial class NaughtSlashArcRenderer
         if (localTick < 0f || localTick >= def.Life)
             return;
 
-        float alpha = EvaluateAlpha(in def, localTick) * opacityScale;
+        float alpha = NaughtSlashArcGeometry.EvaluateAlpha(in def, localTick) * opacityScale;
         if (alpha <= 0.012f)
             return;
 
-        FrameState pose = EvaluateFrameState(in def, localTick);
+        NaughtSlashArcGeometry.FrameState pose = NaughtSlashArcGeometry.EvaluateFrameState(
+            in def,
+            localTick
+        );
         Vector2 axisX = (def.Rot + pose.TiltOffset).ToRotationVector2();
         Vector2 axisY = new(-axisX.Y, axisX.X);
         float hx = def.HalfX * pose.RadiusScale;
@@ -152,13 +156,16 @@ internal static partial class NaughtSlashArcRenderer
 
         fx.Parameters["uArcSpan"]?.SetValue(def.Span > 0f ? def.Span : 1f);
         fx.Parameters["uBandThick"]?.SetValue(def.Thick * pose.WidthScale * thickScale);
-        fx.Parameters["uSweep"]?.SetValue(Sweep(in def, localTick));
-        fx.Parameters["uErode"]?.SetValue(EvaluateDissolve(in def, localTick));
+        fx.Parameters["uSweep"]?.SetValue(NaughtSlashArcGeometry.Sweep(in def, localTick));
+        fx.Parameters["uErode"]
+            ?.SetValue(NaughtSlashArcGeometry.EvaluateDissolve(in def, localTick));
         fx.Parameters["uTailErode"]?.SetValue(pose.TailRetract);
         fx.Parameters["uFlash"]?.SetValue(pose.FlashAmount);
-        fx.Parameters["uFrontGlow"]?.SetValue(EvaluateFrontCrest(in def, localTick) * frontScale);
+        fx.Parameters["uFrontGlow"]
+            ?.SetValue(NaughtSlashArcGeometry.EvaluateFrontCrest(in def, localTick) * frontScale);
         fx.Parameters["uFlowPhase"]?.SetValue(pose.FlowOffset);
-        fx.Parameters["uColorShift"]?.SetValue(coreOnly ? 0f : EvaluateCooling(in def, localTick));
+        fx.Parameters["uColorShift"]
+            ?.SetValue(coreOnly ? 0f : NaughtSlashArcGeometry.EvaluateCooling(in def, localTick));
         fx.Parameters["uOpacity"]?.SetValue(alpha);
         fx.Parameters["uFlip"]?.SetValue(def.Flip);
         fx.Parameters["uSeed"]?.SetValue(def.Seed);

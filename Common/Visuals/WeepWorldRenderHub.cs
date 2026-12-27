@@ -20,8 +20,8 @@ public sealed class WeepWorldRenderHub : ModSystem
 {
     private static readonly List<OctoboltCrossRift> ActiveRiftsScratch = new(8);
     private static readonly List<NaughtCycleSlash> ActiveCycleSlashesScratch = new(8);
-    private static readonly List<NaughtHeldSwing> ActiveSwingsScratch = new(8);
-    private static readonly List<NaughtSlashVisual> ActiveMirrorsScratch = new(16);
+    private static readonly List<INaughtSwingRenderable> ActiveSwingsScratch = new(8);
+    private static readonly List<INaughtMirrorRenderable> ActiveMirrorsScratch = new(16);
     private static readonly List<SlashedDreamUltimate> ActiveUltsScratch = new(4);
     private static int cachedRiftType = -1;
     private static int cachedCycleSlashType = -1;
@@ -31,8 +31,8 @@ public sealed class WeepWorldRenderHub : ModSystem
 
     internal static IReadOnlyList<OctoboltCrossRift> ActiveRifts => ActiveRiftsScratch;
     internal static IReadOnlyList<NaughtCycleSlash> ActiveCycleSlashes => ActiveCycleSlashesScratch;
-    internal static IReadOnlyList<NaughtHeldSwing> ActiveSwings => ActiveSwingsScratch;
-    internal static IReadOnlyList<NaughtSlashVisual> ActiveMirrors => ActiveMirrorsScratch;
+    internal static IReadOnlyList<INaughtSwingRenderable> ActiveSwings => ActiveSwingsScratch;
+    internal static IReadOnlyList<INaughtMirrorRenderable> ActiveMirrors => ActiveMirrorsScratch;
     internal static IReadOnlyList<SlashedDreamUltimate> ActiveUlts => ActiveUltsScratch;
 
     public override void Load()

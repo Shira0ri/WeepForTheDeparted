@@ -129,7 +129,7 @@ internal static class NaughtReflectionTests
         try
         {
             NaughtSlashRenderSystem.ClearAll();
-            NaughtSlashArcDef def = NaughtSlashArcRenderer.BuildBeatDef(0, 0f, 1, 100f, 0f);
+            NaughtSlashArcDef def = NaughtSlashArcGeometry.BuildBeatDef(0, 0f, 1, 100f, 0f);
             NaughtSlashRenderSystem.AddLingering(in def, new Vector2(float.NaN, 0f), 0f, 1f, 0);
             NaughtSlashRenderSystem.AddLingering(
                 in def,

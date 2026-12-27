@@ -33,7 +33,7 @@ internal static class NaughtDomainAttackVisualTests
             throw new InvalidOperationException("White-hot highlights must stay near white.");
         for (int beat = 0; beat < 4; beat++)
         {
-            NaughtSlashArcDef normal = NaughtSlashArcRenderer.BuildBeatDef(
+            NaughtSlashArcDef normal = NaughtSlashArcGeometry.BuildBeatDef(
                 beat,
                 0.3f,
                 1,
@@ -74,7 +74,7 @@ internal static class NaughtDomainAttackVisualTests
             Flip = 1f,
         };
         if (
-            NaughtSlashArcRenderer.IntersectsArc(
+            NaughtSlashArcGeometry.IntersectsArc(
                 in def,
                 Vector2.Zero,
                 Vector2.Zero,
@@ -84,7 +84,7 @@ internal static class NaughtDomainAttackVisualTests
         )
             throw new InvalidOperationException("Zero-sweep arc should not intersect.");
         const float smallTick = 1.2f;
-        NaughtSlashBandSample sample = NaughtSlashArcRenderer.SampleBand(
+        NaughtSlashBandSample sample = NaughtSlashArcGeometry.SampleBand(
             in def,
             Vector2.Zero,
             0.04f,
@@ -93,7 +93,7 @@ internal static class NaughtDomainAttackVisualTests
         var hitBox = new Rectangle((int)sample.Center.X - 8, (int)sample.Center.Y - 8, 16, 16);
         var farBox = new Rectangle(1000, 1000, 16, 16);
         if (
-            !NaughtSlashArcRenderer.IntersectsArc(
+            !NaughtSlashArcGeometry.IntersectsArc(
                 in def,
                 Vector2.Zero,
                 Vector2.Zero,
@@ -103,7 +103,7 @@ internal static class NaughtDomainAttackVisualTests
         )
             throw new InvalidOperationException("Small-sweep arc missed its 0.04 band sample.");
         if (
-            NaughtSlashArcRenderer.IntersectsArc(
+            NaughtSlashArcGeometry.IntersectsArc(
                 in def,
                 Vector2.Zero,
                 Vector2.Zero,

@@ -54,9 +54,9 @@ public partial class NaughtHeldSwing
 
             if (lt >= a.Def.GatherFrames && lt <= a.Def.SweepFrames)
             {
-                float sweepP = NaughtSlashArcRenderer.Sweep(in a.Def, lt);
+                float sweepP = NaughtSlashArcGeometry.Sweep(in a.Def, lt);
                 Vector2 center = CenterOf(Owner, a);
-                Vector2 tip = NaughtSlashArcRenderer.OuterPointAt(
+                Vector2 tip = NaughtSlashArcGeometry.OuterPointAt(
                     in a.Def,
                     center,
                     MathHelper.Clamp(sweepP, 0.05f, 0.95f),
@@ -116,7 +116,7 @@ public partial class NaughtHeldSwing
         if (!Main.dedServ && Main.rand.NextBool(2))
         {
             float u = Main.rand.NextFloat(0.15f, MathF.Max(0.20f, sweepP));
-            Vector2 sparkPos = NaughtSlashArcRenderer.OuterPointAt(in a.Def, center, u, lt);
+            Vector2 sparkPos = NaughtSlashArcGeometry.OuterPointAt(in a.Def, center, u, lt);
             float dirSign = MathF.Sign(a.Def.Flip);
             Vector2 tangent = (sparkPos - center)
                 .SafeNormalize(Vector2.UnitX)

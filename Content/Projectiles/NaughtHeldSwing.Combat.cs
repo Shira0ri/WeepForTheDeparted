@@ -26,7 +26,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         return new ActiveSlash
         {
             Def = NaughtDomainAttackVisuals.Tint(
-                NaughtSlashArcRenderer.BuildBeatDef(beat, aim, facing, reachPx, seed),
+                NaughtSlashArcGeometry.BuildBeatDef(beat, aim, facing, reachPx, seed),
                 beatDomainRed
             ),
             DomainRed = beatDomainRed,
@@ -118,7 +118,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         if (lt < a.Def.DamageStart || lt > a.Def.DamageEnd)
             return false;
 
-        return NaughtSlashArcRenderer.IntersectsArc(
+        return NaughtSlashArcGeometry.IntersectsArc(
             in a.Def,
             CenterOf(Owner, a),
             Owner.MountedCenter,
@@ -216,7 +216,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         DelegateMethods.tileCutIgnore = owner.GetTileCutIgnorance(false, isTrap);
         for (int k = 0; k < 12; k++)
         {
-            Vector2 tip = NaughtSlashArcRenderer.StaticPointAt(in def, arcCenter, k / 11f);
+            Vector2 tip = NaughtSlashArcGeometry.StaticPointAt(in def, arcCenter, k / 11f);
             Utils.PlotTileLine(rayOrigin, tip, 36f, DelegateMethods.CutTiles);
         }
     }

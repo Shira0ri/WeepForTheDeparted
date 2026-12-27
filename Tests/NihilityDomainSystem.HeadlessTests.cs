@@ -229,7 +229,7 @@ public partial class NihilityDomainSystem
             for (int t = 0; t < ticks.Length; t++)
             {
                 float tick = ticks[t];
-                float actual = NaughtSlashArcRenderer.Sweep(in def, tick);
+                float actual = NaughtSlashArcGeometry.Sweep(in def, tick);
                 float expected = ChrysosSlashKinematics.EvaluateSweep(
                     tick,
                     def.SweepFrames,
@@ -242,7 +242,7 @@ public partial class NihilityDomainSystem
                     != BitConverter.SingleToInt32Bits(expected)
                 )
                     throw new InvalidOperationException(
-                        "NaughtSlashArcRenderer.Sweep diverged from ChrysosSlashKinematics."
+                        "NaughtSlashArcGeometry.Sweep diverged from ChrysosSlashKinematics."
                     );
             }
         }

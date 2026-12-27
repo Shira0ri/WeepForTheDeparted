@@ -196,19 +196,19 @@ public static class Wave6RegressionTests
                 Opacity = 1f,
             };
 
-            NaughtSlashBandSample negSample = NaughtSlashArcRenderer.SampleBand(
+            NaughtSlashBandSample negSample = NaughtSlashArcGeometry.SampleBand(
                 in def,
                 Vector2.Zero,
                 -0.5f,
                 4f
             );
-            NaughtSlashBandSample overSample = NaughtSlashArcRenderer.SampleBand(
+            NaughtSlashBandSample overSample = NaughtSlashArcGeometry.SampleBand(
                 in def,
                 Vector2.Zero,
                 1.5f,
                 4f
             );
-            Vector2 negStatic = NaughtSlashArcRenderer.StaticPointAt(in def, Vector2.Zero, -0.25f);
+            Vector2 negStatic = NaughtSlashArcGeometry.StaticPointAt(in def, Vector2.Zero, -0.25f);
             Check(
                 float.IsFinite(negSample.Center.X)
                     && float.IsFinite(negSample.Center.Y)
@@ -218,7 +218,7 @@ public static class Wave6RegressionTests
                     && float.IsFinite(overSample.Width)
                     && float.IsFinite(negStatic.X)
                     && float.IsFinite(negStatic.Y),
-                "NaughtSlashArcRenderer.Geometry produced NaN for out-of-range u."
+                "NaughtSlashArcGeometry.Geometry produced NaN for out-of-range u."
             );
 
             NaughtSlashRenderSystem.ClearAll();

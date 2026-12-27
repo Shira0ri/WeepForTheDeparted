@@ -9,7 +9,7 @@ using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public partial class NaughtHeldSwing : WeepProjectile
+public partial class NaughtHeldSwing : WeepProjectile, INaughtSwingRenderable
 {
     private const int RingCapacity = 8;
     private const int SmearTicks = 3;
@@ -58,6 +58,18 @@ public partial class NaughtHeldSwing : WeepProjectile
         naughtBladeAsset = null;
         naughtUltBladeAsset = null;
     }
+
+    bool INaughtSwingRenderable.IsRenderActive => Projectile.active;
+    int INaughtSwingRenderable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
+    bool INaughtSwingRenderable.NeedsFarBladeDraw => NeedsFarBladeDraw;
+
+    void INaughtSwingRenderable.DrawArcLayers(GraphicsDevice device, Effect fx, bool farPass) =>
+        DrawArcLayers(device, fx, farPass);
+
+    void INaughtSwingRenderable.DrawBladeLayer(SpriteBatch sb, bool nearSide) =>
+        DrawBladeLayer(sb, nearSide);
+
+    void INaughtSwingRenderable.DrawSureHitDebug(SpriteBatch sb) => DrawSureHitDebug(sb);
 
     internal bool NeedsFarBladeDraw =>
         (bladeOpacity > 0.01f && 1f - FrontLayerWeight(bladeDepth) > 0.02f) || HasLiveSmears();

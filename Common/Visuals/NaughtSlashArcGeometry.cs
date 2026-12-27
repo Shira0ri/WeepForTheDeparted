@@ -7,14 +7,14 @@ using Terraria;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-internal static partial class NaughtSlashArcRenderer
+internal static partial class NaughtSlashArcGeometry
 {
     private const float CameraFocalZ = 900f;
     private const float NearClipZ = 220f;
     private const float OuterRimFrac = 0.90f;
 
     [StructLayout(LayoutKind.Auto)]
-    private struct FrameState
+    internal struct FrameState
     {
         public float RadiusScale;
         public float TiltOffset;
@@ -33,18 +33,18 @@ internal static partial class NaughtSlashArcRenderer
             def.BurstTaut
         );
 
-    private static float EvaluateDissolve(in NaughtSlashArcDef def, float localTick) =>
+    internal static float EvaluateDissolve(in NaughtSlashArcDef def, float localTick) =>
         ChrysosEasing.SmoothStep((localTick - def.ErodeStart) / MathF.Max(def.ErodeFrames, 1f));
 
-    private static float EvaluateCooling(in NaughtSlashArcDef def, float localTick) =>
+    internal static float EvaluateCooling(in NaughtSlashArcDef def, float localTick) =>
         ChrysosEasing.Clamp01(
             (localTick - def.ColorShiftDelay) / MathF.Max(def.ColorShiftFrames, 1f)
         );
 
-    private static float EvaluateAlpha(in NaughtSlashArcDef def, float localTick) =>
+    internal static float EvaluateAlpha(in NaughtSlashArcDef def, float localTick) =>
         def.Opacity * (1f - ChrysosEasing.Clamp01((localTick - (def.Life - 6f)) / 6f));
 
-    private static float EvaluateFrontCrest(in NaughtSlashArcDef def, float localTick) =>
+    internal static float EvaluateFrontCrest(in NaughtSlashArcDef def, float localTick) =>
         def.FrontGlow
         * ChrysosSlashKinematics.EvaluateFrontGlowMultiplier(
             localTick,
@@ -53,7 +53,7 @@ internal static partial class NaughtSlashArcRenderer
             def.BurstTaut
         );
 
-    private static FrameState EvaluateFrameState(in NaughtSlashArcDef def, float localTick)
+    internal static FrameState EvaluateFrameState(in NaughtSlashArcDef def, float localTick)
     {
         float lifeProgress = ChrysosEasing.Clamp01(localTick / MathF.Max(def.Life, 1f));
         float lateThinning = ChrysosSlashKinematics.EvaluateLateThinning(lifeProgress, 0.40f);

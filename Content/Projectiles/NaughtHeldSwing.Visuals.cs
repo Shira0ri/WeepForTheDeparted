@@ -53,7 +53,7 @@ public partial class NaughtHeldSwing : WeepProjectile
     )
     {
         Vector2 arcOrigin = owner.MountedCenter + aim.ToRotationVector2() * def.OffsetAlongAim;
-        Vector2 bladePt = NaughtSlashArcRenderer.StaticPointAt(
+        Vector2 bladePt = NaughtSlashArcGeometry.StaticPointAt(
             in def,
             arcOrigin,
             MathHelper.Clamp(u, BladeArcMinU, BladeArcMaxU)
@@ -87,7 +87,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         MathHelper.Clamp(
             MathHelper.Lerp(
                 1f,
-                NaughtSlashArcRenderer.PerspectiveK(depth * bladeDepthAmpPx),
+                NaughtSlashArcGeometry.PerspectiveK(depth * bladeDepthAmpPx),
                 0.55f
             ),
             0.86f,
@@ -117,7 +117,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         bladeFacing = active.Facing;
         bladeOpacity = 1f;
 
-        float depthAmp = NaughtSlashArcRenderer.DepthAmp(in active.Def);
+        float depthAmp = NaughtSlashArcGeometry.DepthAmp(in active.Def);
         bladeDepthAmpPx = depthAmp > 0f ? depthAmp * 0.9f : 150f;
 
         float sweepDir = ResolveSweepDirection(Owner, in active.Def, active.Aim, active.Facing);
@@ -216,7 +216,7 @@ public partial class NaughtHeldSwing : WeepProjectile
             bladeInBurst = true;
             bladeLanding = localTick + speedMult > active.Def.SweepFrames;
             float sweepFrac = ChrysosEasing.Clamp01(
-                NaughtSlashArcRenderer.Sweep(in active.Def, localTick)
+                NaughtSlashArcGeometry.Sweep(in active.Def, localTick)
             );
             float bladeU = MathHelper.Clamp(sweepFrac * 1.04f, BladeArcMinU, BladeArcMaxU);
             targetRot =
@@ -224,7 +224,7 @@ public partial class NaughtHeldSwing : WeepProjectile
                 + (bladeLanding ? sweepDir * 0.07f : 0f);
             targetDepth =
                 depthAmp > 0f
-                    ? NaughtSlashArcRenderer.DepthAt(in active.Def, bladeU) / depthAmp
+                    ? NaughtSlashArcGeometry.DepthAt(in active.Def, bladeU) / depthAmp
                     : MathHelper.Lerp(-0.4f, 0.9f, sweepFrac);
             return;
         }
@@ -239,7 +239,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         targetRot = restRot + MathF.Sin(ComboAge * 0.85f) * 0.011f;
         targetDepth =
             depthAmp > 0f
-                ? NaughtSlashArcRenderer.DepthAt(in active.Def, BladeArcMaxU) / depthAmp
+                ? NaughtSlashArcGeometry.DepthAt(in active.Def, BladeArcMaxU) / depthAmp
                 : 0.85f;
     }
 

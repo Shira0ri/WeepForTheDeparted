@@ -14,7 +14,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public class NaughtSlashVisual : WeepProjectile
+public class NaughtSlashVisual : WeepProjectile, INaughtMirrorRenderable
 {
     public int FlipDirection
     {
@@ -284,7 +284,7 @@ public class NaughtSlashVisual : WeepProjectile
         float lt = Math.Max(0, MaxTime - Projectile.timeLeft);
         Rectangle greedyBox = targetHitbox;
         greedyBox.Inflate(24, 24);
-        return NaughtSlashArcRenderer.IntersectsArc(
+        return NaughtSlashArcGeometry.IntersectsArc(
             in def,
             Projectile.Center,
             Projectile.Center,
@@ -316,7 +316,7 @@ public class NaughtSlashVisual : WeepProjectile
         DelegateMethods.tileCutIgnore = owner.GetTileCutIgnorance(false, isTrap);
         for (int k = 0; k < 12; k++)
         {
-            Vector2 tip = NaughtSlashArcRenderer.StaticPointAt(in def, center, k / 11f);
+            Vector2 tip = NaughtSlashArcGeometry.StaticPointAt(in def, center, k / 11f);
             Utils.PlotTileLine(center, tip, 36f, DelegateMethods.CutTiles);
         }
     }
@@ -349,6 +349,11 @@ public class NaughtSlashVisual : WeepProjectile
     }
 
     public override bool PreDraw(ref Color lightColor) => false;
+
+    bool INaughtMirrorRenderable.IsRenderActive => Projectile.active;
+    int INaughtMirrorRenderable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
+
+    void INaughtMirrorRenderable.DrawArc(GraphicsDevice device, Effect fx) => DrawArc(device, fx);
 
     internal void DrawArc(GraphicsDevice device, Effect fx)
     {

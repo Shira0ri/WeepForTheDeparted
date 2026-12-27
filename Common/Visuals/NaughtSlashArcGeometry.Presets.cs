@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-internal static partial class NaughtSlashArcRenderer
+internal static partial class NaughtSlashArcGeometry
 {
     private readonly record struct BeatPreset(
         int SweepTicks,
