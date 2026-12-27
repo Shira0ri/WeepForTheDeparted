@@ -4,7 +4,6 @@ using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Projectiles;
 
@@ -78,7 +77,8 @@ public static partial class DomainAtmosphereSystem
         previousScreenPosition = Main.screenPosition;
     }
 
-    internal static bool HasWork() => !Main.gameMenu && NihilityDomainSystem.IsDomainActive;
+    internal static bool HasWork() =>
+        !Main.gameMenu && DomainPresentation.ResolveFrame().IsDomainActive;
 
     internal static void Update() => UpdateAtmosphere();
 

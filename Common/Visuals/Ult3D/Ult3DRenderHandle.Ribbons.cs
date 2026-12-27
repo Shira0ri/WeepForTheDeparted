@@ -15,12 +15,14 @@ public static partial class Ult3DRenderHandle
         public readonly List<ChrysosVertex2D> Near = new();
     }
 
-    private static readonly Dictionary<(int WhoAmI, int Index), CachedRibbonGeometry> ribbonCache =
-        new();
+    private static readonly Dictionary<
+        (int RenderId, int Index),
+        CachedRibbonGeometry
+    > ribbonCache = new();
 
     internal static int RibbonCacheEntryCount => ribbonCache.Count;
 
-    private static readonly List<(int WhoAmI, int Index)> staleRibbonKeysScratch = new();
+    private static readonly List<(int RenderId, int Index)> staleRibbonKeysScratch = new();
 
     internal static void ClearRibbonCache()
     {
@@ -38,13 +40,13 @@ public static partial class Ult3DRenderHandle
             return;
 
         staleRibbonKeysScratch.Clear();
-        Dictionary<(int WhoAmI, int Index), CachedRibbonGeometry>.KeyCollection.Enumerator keys =
+        Dictionary<(int RenderId, int Index), CachedRibbonGeometry>.KeyCollection.Enumerator keys =
             ribbonCache.Keys.GetEnumerator();
         try
         {
             while (keys.MoveNext())
             {
-                (int WhoAmI, int Index) key = keys.Current;
+                (int RenderId, int Index) key = keys.Current;
                 if (!IsRibbonKeyActive(activeScenes, key))
                     staleRibbonKeysScratch.Add(key);
             }
@@ -61,7 +63,7 @@ public static partial class Ult3DRenderHandle
 
     private static bool IsRibbonKeyActive(
         IReadOnlyList<Ult3DScene> activeScenes,
-        (int WhoAmI, int Index) key
+        (int RenderId, int Index) key
     )
     {
         for (int i = 0; i < activeScenes.Count; i++)
@@ -69,7 +71,7 @@ public static partial class Ult3DRenderHandle
             Ult3DScene scene = activeScenes[i];
             if (
                 scene.IsActive
-                && scene.RenderId == key.WhoAmI
+                && scene.RenderId == key.RenderId
                 && key.Index >= 0
                 && key.Index < scene.ActiveRibbons.Count
             )
@@ -78,9 +80,9 @@ public static partial class Ult3DRenderHandle
         return false;
     }
 
-    internal static void MarkRibbonCacheFrame(int whoAmI, int index, uint currentTick)
+    internal static void MarkRibbonCacheFrame(int renderId, int index, uint currentTick)
     {
-        var key = (whoAmI, index);
+        var key = (renderId, index);
         if (!ribbonCache.TryGetValue(key, out CachedRibbonGeometry? cached))
         {
             cached = new CachedRibbonGeometry();
@@ -111,7 +113,7 @@ public static partial class Ult3DRenderHandle
         )
             return;
 
-        ConfigureRibbonPass(gd, fx, transformMatrix);
+        ConfigureSlashShaderPass(gd, fx, transformMatrix, frontGlow: 0.85f);
 
         for (int r = 0; r < scene.ActiveRibbons.Count; r++)
         {
@@ -160,7 +162,12 @@ public static partial class Ult3DRenderHandle
         gd.SamplerStates[1] = SamplerState.LinearClamp;
     }
 
-    private static void ConfigureRibbonPass(GraphicsDevice gd, Effect fx, Matrix transformMatrix)
+    private static void ConfigureSlashShaderPass(
+        GraphicsDevice gd,
+        Effect fx,
+        Matrix transformMatrix,
+        float? frontGlow
+    )
     {
         gd.BlendState = BlendState.AlphaBlend;
         gd.RasterizerState = RasterizerState.CullNone;
@@ -175,7 +182,8 @@ public static partial class Ult3DRenderHandle
         fx.Parameters["uFarSel"]?.SetValue(0f);
         fx.Parameters["uFarDim"]?.SetValue(0f);
         fx.Parameters["uFarDirLocal"]?.SetValue(new Vector2(0f, -1f));
-        fx.Parameters["uFrontGlow"]?.SetValue(0.85f);
+        if (frontGlow.HasValue)
+            fx.Parameters["uFrontGlow"]?.SetValue(frontGlow.Value);
         fx.Parameters["uFlip"]?.SetValue(1f);
         fx.Parameters["uGlint"]?.SetValue(0f);
         fx.Parameters["uColBurn"]?.SetValue(new Vector3(1.15f, 0.24f, 0.36f));
@@ -335,62 +343,38 @@ public static partial class Ult3DRenderHandle
 
     private static void ApplyRibbonPalette(Effect fx, UltSlashRibbon3D rib, float palDim)
     {
+        Vector3 baseHot;
+        Vector3 baseBright;
+        Vector3 baseDeep;
+        Vector3 baseDark;
         if (rib.IsPreemptive)
         {
-            Vector3 hot = UltRenderTuning.PreemptiveRibbonHot * palDim;
-            fx.Parameters["uColHot"]?.SetValue(hot);
-            fx.Parameters["uColBright"]
-                ?.SetValue(
-                    UltRenderTuning.PreemptiveRibbonBright
-                        * palDim
-                        * NihilityDomainSystem.FallbackRed
-                );
-            fx.Parameters["uColDeep"]
-                ?.SetValue(
-                    UltRenderTuning.PreemptiveRibbonDeep * palDim * NihilityDomainSystem.FallbackRed
-                );
-            fx.Parameters["uColDark"]
-                ?.SetValue(
-                    UltRenderTuning.PreemptiveRibbonDark * palDim * NihilityDomainSystem.FallbackRed
-                );
-            fx.Parameters["uColGlint"]?.SetValue(hot);
+            baseHot = UltRenderTuning.PreemptiveRibbonHot;
+            baseBright = UltRenderTuning.PreemptiveRibbonBright;
+            baseDeep = UltRenderTuning.PreemptiveRibbonDeep;
+            baseDark = UltRenderTuning.PreemptiveRibbonDark;
         }
         else if (rib.IsResurge)
         {
-            Vector3 hot = UltRenderTuning.ResurgeRibbonHot * palDim;
-            fx.Parameters["uColHot"]?.SetValue(hot);
-            fx.Parameters["uColBright"]
-                ?.SetValue(
-                    UltRenderTuning.ResurgeRibbonBright * palDim * NihilityDomainSystem.FallbackRed
-                );
-            fx.Parameters["uColDeep"]
-                ?.SetValue(
-                    UltRenderTuning.ResurgeRibbonDeep * palDim * NihilityDomainSystem.FallbackRed
-                );
-            fx.Parameters["uColDark"]
-                ?.SetValue(
-                    UltRenderTuning.ResurgeRibbonDark * palDim * NihilityDomainSystem.FallbackRed
-                );
-            fx.Parameters["uColGlint"]?.SetValue(hot);
+            baseHot = UltRenderTuning.ResurgeRibbonHot;
+            baseBright = UltRenderTuning.ResurgeRibbonBright;
+            baseDeep = UltRenderTuning.ResurgeRibbonDeep;
+            baseDark = UltRenderTuning.ResurgeRibbonDark;
         }
         else
         {
-            Vector3 hot = UltRenderTuning.StandardRibbonHot;
-            hot *= palDim;
-            fx.Parameters["uColHot"]?.SetValue(hot);
-            fx.Parameters["uColBright"]
-                ?.SetValue(
-                    UltRenderTuning.StandardRibbonBright * palDim * NihilityDomainSystem.FallbackRed
-                );
-            fx.Parameters["uColDeep"]
-                ?.SetValue(
-                    UltRenderTuning.StandardRibbonDeep * palDim * NihilityDomainSystem.FallbackRed
-                );
-            fx.Parameters["uColDark"]
-                ?.SetValue(
-                    UltRenderTuning.StandardRibbonDark * palDim * NihilityDomainSystem.FallbackRed
-                );
-            fx.Parameters["uColGlint"]?.SetValue(hot);
+            baseHot = UltRenderTuning.StandardRibbonHot;
+            baseBright = UltRenderTuning.StandardRibbonBright;
+            baseDeep = UltRenderTuning.StandardRibbonDeep;
+            baseDark = UltRenderTuning.StandardRibbonDark;
         }
+
+        Vector3 hot = baseHot * palDim;
+        Vector3 tint = NihilityDomainSystem.FallbackRed * palDim;
+        fx.Parameters["uColHot"]?.SetValue(hot);
+        fx.Parameters["uColBright"]?.SetValue(baseBright * tint);
+        fx.Parameters["uColDeep"]?.SetValue(baseDeep * tint);
+        fx.Parameters["uColDark"]?.SetValue(baseDark * tint);
+        fx.Parameters["uColGlint"]?.SetValue(hot);
     }
 }

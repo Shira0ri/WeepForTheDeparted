@@ -18,14 +18,17 @@ public static partial class Ult3DRenderHandle
             return;
         gd.BlendState = BlendState.AlphaBlend;
         gd.SamplerStates[0] = SamplerState.LinearClamp;
-        ApplyUltQuadPass(
-            ultQuad,
-            "VignetteTech",
-            Matrix.Identity,
-            magicPixel,
-            Color.Black,
-            silhouetteStrength: 0f
-        );
+        if (
+            !ApplyUltQuadPass(
+                ultQuad,
+                "VignetteTech",
+                Matrix.Identity,
+                magicPixel,
+                Color.Black,
+                silhouetteStrength: 0f
+            )
+        )
+            return;
 
         Color vigCol =
             Color.FromNonPremultiplied(18, 2, 7, 138) * MathHelper.Clamp(intensity, 0f, 1f);
@@ -72,12 +75,12 @@ public static partial class Ult3DRenderHandle
             for (int i = 0; i < sortedAfterimagesScratch.Count; i++)
                 DrawAfterimage(scene, sortedAfterimagesScratch[i], origin, facing);
 
-            sb.End();
             batchBegan = false;
+            sb.End();
         }
         catch
         {
-            if (batchBegan)
+            if (batchBegan && !sb.IsDisposed)
             {
                 try
                 {

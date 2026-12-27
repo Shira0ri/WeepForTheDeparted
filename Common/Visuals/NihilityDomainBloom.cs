@@ -76,9 +76,11 @@ internal static class NihilityDomainBloom
 
         GraphicsDevice device = context.Device;
         var size = new Vector2(scene.Width, scene.Height);
+        DomainPresentationFrame frame = DomainPresentation.ResolveFrame();
         // Bind all PS_CoreBloom uniforms explicitly so bloom remains correct even if Apply() did not run.
-        NihilityDomainShaderData.BindSharedParams(effect, size);
+        NihilityDomainShaderData.BindSharedParams(effect, size, in frame);
         float horizon = DomainWater.ProjectWaterlineUV(
+            in frame,
             Main.screenPosition,
             size,
             Main.GameViewMatrix.TransformationMatrix

@@ -2,7 +2,6 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using Terraria.GameContent;
 using Terraria.ID;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -189,9 +188,7 @@ internal static class DomainPresentation
         if (device.IsDisposed)
             return;
         Texture2D? breakMask = activeBreakOverlay.GetMask?.Invoke();
-        device.Textures[slot] = breakMask is { IsDisposed: false }
-            ? breakMask
-            : TextureAssets.MagicPixel?.Value;
+        device.Textures[slot] = breakMask is { IsDisposed: false } ? breakMask : null;
         device.SamplerStates[slot] = SamplerState.LinearClamp;
     }
 

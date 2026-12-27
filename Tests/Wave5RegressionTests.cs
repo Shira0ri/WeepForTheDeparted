@@ -386,7 +386,7 @@ public static class Wave5RegressionTests
         {
             Ult3DRenderHandle.ResetSessionHealth();
 
-            Ult3DRenderHandle.MarkRibbonCacheFrame(whoAmI: 1, index: 0, currentTick: 100);
+            Ult3DRenderHandle.MarkRibbonCacheFrame(renderId: 1, index: 0, currentTick: 100);
             Check(
                 Ult3DRenderHandle.RibbonCacheEntryCount == 1
                     && Ult3DRenderHandle.RibbonCacheValidForFrame,

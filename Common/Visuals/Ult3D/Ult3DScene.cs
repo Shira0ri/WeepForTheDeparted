@@ -75,6 +75,20 @@ public sealed class Ult3DScene
             out perspectiveScale
         );
 
+    internal void Clear()
+    {
+        RenderId = -1;
+        IsActive = false;
+        OwnerSlot = -1;
+        Owner = null;
+        Afterimages.Clear();
+        BladeGhosts.Clear();
+        WaterRipples.Clear();
+        ActiveRibbons.Clear();
+        ActiveSeams.Clear();
+        ActiveGleams.Clear();
+    }
+
     internal void AdvanceBuffers()
     {
         for (int i = Afterimages.Count - 1; i >= 0; i--)

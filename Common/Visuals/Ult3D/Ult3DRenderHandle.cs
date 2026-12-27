@@ -121,7 +121,6 @@ public static partial class Ult3DRenderHandle
         nearRibbonVertsScratch.Clear();
         sortedAfterimagesScratch.Clear();
         activeScenesScratch.Clear();
-        ribbonCache.Clear();
     }
 
     private static void CollectActiveUltimates()
@@ -167,7 +166,7 @@ public static partial class Ult3DRenderHandle
         return asset is { IsLoaded: true, Value: { IsDisposed: false } tex } ? tex : null;
     }
 
-    private static void ApplyUltQuadPass(
+    private static bool ApplyUltQuadPass(
         Effect ultQuad,
         string techniqueName,
         Matrix transformMatrix,
@@ -177,7 +176,7 @@ public static partial class Ult3DRenderHandle
     )
     {
         if (ultQuad.IsDisposed)
-            return;
+            return false;
         using var techniqueScope = new ChrysosEffectTechniqueScope(ultQuad);
         EffectTechnique? tech = ultQuad.Techniques[techniqueName];
         if (tech != null)
@@ -186,7 +185,7 @@ public static partial class Ult3DRenderHandle
         EffectTechnique? activeTech = ultQuad.CurrentTechnique;
         Texture2D? quadTex = texture ?? TextureAssets.MagicPixel?.Value;
         if (activeTech is not { Passes.Count: > 0 } || quadTex is not { IsDisposed: false })
-            return;
+            return false;
 
         ultQuad.Parameters["transformMatrix"]?.SetValue(transformMatrix);
         ultQuad.Parameters["uQuadTex"]?.SetValue(quadTex);
@@ -202,6 +201,7 @@ public static partial class Ult3DRenderHandle
             );
         ultQuad.Parameters["uSilhouetteStrength"]?.SetValue(silhouetteStrength);
         activeTech.Passes[0].Apply();
+        return true;
     }
 
     internal static void DrawBeforePlayers(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)

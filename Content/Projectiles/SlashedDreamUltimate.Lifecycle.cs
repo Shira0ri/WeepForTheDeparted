@@ -228,12 +228,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (Main.netMode == NetmodeID.SinglePlayer)
             NihilityDismember.ReassembleFactor = 0f;
         pendingResurgeHits.Clear();
-        Afterimages.Clear();
-        BladeGhosts.Clear();
-        WaterRipples.Clear();
-        ActiveRibbons.Clear();
-        ActiveSeams.Clear();
-        ActiveGleams.Clear();
+        Scene.Clear();
 
         ApplyPostUltimateSiphonHaste();
     }

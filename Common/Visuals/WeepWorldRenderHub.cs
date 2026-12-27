@@ -166,6 +166,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         NihilityAfterimageRenderer.ResetState();
         RainbladeFlowerSystem.Unload();
         ScreenBreakFinisherSystem.ClearAll();
+        DomainPresentation.ClearBreakState();
         ClearBuckets();
         cachedRiftType =
             cachedCycleSlashType =
@@ -246,6 +247,7 @@ public sealed class WeepWorldRenderHub : ModSystem
     private static void ResetVisualSession()
     {
         ScreenBreakFinisherSystem.ClearAll();
+        DomainPresentation.ClearBreakState();
         ClearBuckets();
         NaughtSlashRenderSystem.ClearAll();
         DomainWater.ResetWorld();
@@ -272,21 +274,23 @@ public sealed class WeepWorldRenderHub : ModSystem
 
     public override void PostUpdateEverything()
     {
+        if (Main.gameMenu)
+        {
+            ClearBuckets();
+            DomainPresentation.ClearBreakState();
+            NihilityDismember.ResetSession();
+        }
+        else
+        {
+            RefreshProjectileBuckets();
+        }
+
         DomainPresentationFrame domainFrame = DomainPresentation.ResolveFrame();
         DomainAtmosphereSystem.Update();
         DomainWater.Update(in domainFrame);
         RainbladeFlowerSystem.Update();
         WeepDualFieldDistortionSystem.Update();
         WeepEntityChainSystem.Update();
-
-        if (Main.gameMenu)
-        {
-            ClearBuckets();
-            NihilityDismember.ResetSession();
-            return;
-        }
-
-        RefreshProjectileBuckets();
     }
 
     private static void ClearBuckets()

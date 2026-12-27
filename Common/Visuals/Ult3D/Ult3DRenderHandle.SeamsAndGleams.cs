@@ -21,28 +21,14 @@ public static partial class Ult3DRenderHandle
         Effect? fx = ChrysosShaderLoader.SlashShader?.Value;
         if (
             fx is not { IsDisposed: false }
+            || fx.CurrentTechnique is not { Passes.Count: > 0 } technique
             || cachedBrushTex is not { IsDisposed: false }
             || cachedNoiseTex is not { IsDisposed: false }
             || scene.ActiveSeams.Count == 0
         )
             return;
 
-        gd.BlendState = BlendState.AlphaBlend;
-        gd.RasterizerState = RasterizerState.CullNone;
-        gd.DepthStencilState = DepthStencilState.None;
-        gd.Textures[0] = cachedBrushTex;
-        gd.SamplerStates[0] = ChrysosRenderState.LinearWrapUClampV;
-        gd.Textures[1] = cachedNoiseTex;
-        gd.SamplerStates[1] = SamplerState.LinearWrap;
-
-        fx.Parameters["uWorldViewProjection"]?.SetValue(transformMatrix);
-        fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-        fx.Parameters["uFarSel"]?.SetValue(0f);
-        fx.Parameters["uFarDim"]?.SetValue(0f);
-        fx.Parameters["uFarDirLocal"]?.SetValue(new Vector2(0f, -1f));
-        fx.Parameters["uFlip"]?.SetValue(1f);
-        fx.Parameters["uGlint"]?.SetValue(0f);
-        fx.Parameters["uColBurn"]?.SetValue(new Vector3(1.15f, 0.24f, 0.36f));
+        ConfigureSlashShaderPass(gd, fx, transformMatrix, frontGlow: null);
 
         for (int i = 0; i < scene.ActiveSeams.Count; i++)
         {
@@ -51,7 +37,7 @@ public static partial class Ult3DRenderHandle
             if (!seam.PersistUntilSnap && progress >= 1f)
                 continue;
 
-            DrawCleavedSeam(gd, fx, seam, progress);
+            DrawCleavedSeam(gd, fx, technique, seam, progress);
         }
 
         gd.Textures[1] = null;
@@ -61,6 +47,7 @@ public static partial class Ult3DRenderHandle
     private static void DrawCleavedSeam(
         GraphicsDevice gd,
         Effect fx,
+        EffectTechnique technique,
         UltCleaveSeam3D seam,
         float progress
     )
@@ -108,7 +95,7 @@ public static partial class Ult3DRenderHandle
 
         PopulateSeamQuad(start, end, halfPerp);
 
-        foreach (EffectPass pass in fx.CurrentTechnique.Passes)
+        foreach (EffectPass pass in technique.Passes)
         {
             pass.Apply();
             gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, seamQuadScratch, 0, 2);
@@ -188,7 +175,11 @@ public static partial class Ult3DRenderHandle
             return;
 
         Texture2D? flareTex = TextureAssets.Extra[ExtrasID.SharpTears]?.Value;
+        if (flareTex is { IsDisposed: true })
+            flareTex = null;
         Texture2D? glowTex = TextureAssets.Extra[ExtrasID.ThePerfectGlow]?.Value;
+        if (glowTex is { IsDisposed: true })
+            glowTex = null;
         if (flareTex == null && glowTex == null)
             return;
 

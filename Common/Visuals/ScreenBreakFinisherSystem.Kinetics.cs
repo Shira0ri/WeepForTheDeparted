@@ -70,6 +70,114 @@ public sealed partial class ScreenBreakFinisherSystem
         }
     }
 
+    internal static (Vector4 Line, Vector2 Params) GetDomainSplit(Vector2 size)
+    {
+        if (!HasAnyDrawable() || aftermath || size.X <= 0f || size.Y <= 0f)
+            return (Vector4.Zero, Vector2.Zero);
+        float width = ScreenBreakFinisherTuning.SplitMaxHalfWidth * progress * progress;
+        float flipX = activeFacingDir < 0 ? -1f : 1f;
+        return (
+            new Vector4(
+                ScreenBreakFinisherTuning.FocalFallback,
+                ScreenBreakFinisherTuning.FocalFallback,
+                flipX,
+                0f
+            ),
+            new Vector2(width, 1f)
+        );
+    }
+
+    internal static Vector4 GetDomainBreakWeights()
+    {
+        if (!HasAnyDrawable() || aftermath)
+            return Vector4.Zero;
+        float seam = MathHelper.SmoothStep(
+            0f,
+            1f,
+            MathHelper.Clamp(progress / ScreenBreakFinisherTuning.CraterStart, 0f, 1f)
+        );
+        float crater = MathHelper.SmoothStep(
+            0f,
+            1f,
+            MathHelper.Clamp(
+                (progress - ScreenBreakFinisherTuning.CraterStart)
+                    / (
+                        ScreenBreakFinisherTuning.CrimsonStart
+                        - ScreenBreakFinisherTuning.CraterStart
+                    ),
+                0f,
+                1f
+            )
+        );
+        return new Vector4(seam, crater, crater * ScreenBreakFinisherTuning.RefractionStrength, 1f);
+    }
+
+    internal static bool IsPointInDomainTear(Vector2 screenPos, Vector2 screenSize)
+    {
+        var weights = GetDomainBreakWeights();
+        if (
+            weights.W <= 0f
+            || screenSize.X <= 0f
+            || screenSize.Y <= 0f
+            || !float.IsFinite(screenSize.X)
+            || !float.IsFinite(screenSize.Y)
+            || !float.IsFinite(screenPos.X)
+            || !float.IsFinite(screenPos.Y)
+        )
+            return false;
+        Vector2 uv = ScreenUvToArtUv(screenPos / screenSize, screenSize, activeFacingDir);
+        if (
+            !float.IsFinite(uv.X)
+            || !float.IsFinite(uv.Y)
+            || uv.X < 0f
+            || uv.X >= 1f
+            || uv.Y < 0f
+            || uv.Y >= 1f
+        )
+            return false;
+        if (maskPixels is null)
+        {
+            ScreenBreakTexturePack pack = EnsureTexturePack();
+            maskWidth = pack.Width;
+            maskHeight = pack.Height;
+            maskPixels = pack.MaskPixels;
+        }
+        return SampleMaskTear(maskPixels, maskWidth, maskHeight, uv, weights);
+    }
+
+    internal static bool SampleMaskTear(
+        Color[]? pixels,
+        int width,
+        int height,
+        Vector2 uv,
+        Vector4 weights
+    )
+    {
+        if (
+            pixels is null
+            || width <= 0
+            || height <= 0
+            || !float.IsFinite(uv.X)
+            || !float.IsFinite(uv.Y)
+            || uv.X < 0f
+            || uv.X >= 1f
+            || uv.Y < 0f
+            || uv.Y >= 1f
+        )
+            return false;
+        int x = Math.Clamp((int)(uv.X * width), 0, width - 1);
+        int y = Math.Clamp((int)(uv.Y * height), 0, height - 1);
+        int index = y * width + x;
+        if ((uint)index >= (uint)pixels.Length)
+            return false;
+        Color pixel = pixels[index];
+        float tear = MathF.Max(pixel.R * weights.X, pixel.G * weights.Y) / byte.MaxValue;
+        return tear > ScreenBreakFinisherTuning.TearStarThreshold;
+    }
+
+    internal static float ComputeCoverScale(Vector2 size) =>
+        MathF.Min(1f, ScreenBreakFinisherTuning.CoverAspect / MathF.Max(size.X / size.Y, 0.001f));
+
     internal static float GetSeamAngle(int facingDir) =>
         facingDir < 0
             ? -ScreenBreakFinisherTuning.SlashAngleRad

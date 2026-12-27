@@ -67,15 +67,17 @@ public static partial class Ult3DRenderHandle
             bladeQuad
         );
 
-        ApplyUltQuadPass(
-            ultQuad,
-            "QuadLinearTech",
-            transformMatrix,
-            bladeTexture,
-            Color.White,
-            silhouetteStrength: 0f
-        );
-        gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, bladeQuad, 0, 2);
+        if (
+            ApplyUltQuadPass(
+                ultQuad,
+                "QuadLinearTech",
+                transformMatrix,
+                bladeTexture,
+                Color.White,
+                silhouetteStrength: 0f
+            )
+        )
+            gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, bladeQuad, 0, 2);
     }
 
     private static void DrawBladeGhosts(
@@ -111,15 +113,17 @@ public static partial class Ult3DRenderHandle
                 bladeQuad
             );
 
-            ApplyUltQuadPass(
-                ultQuad,
-                "QuadLinearTech",
-                transformMatrix,
-                bladeTexture,
-                Color.White,
-                silhouetteStrength: 0f
-            );
-            gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, bladeQuad, 0, 2);
+            if (
+                ApplyUltQuadPass(
+                    ultQuad,
+                    "QuadLinearTech",
+                    transformMatrix,
+                    bladeTexture,
+                    Color.White,
+                    silhouetteStrength: 0f
+                )
+            )
+                gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, bladeQuad, 0, 2);
         }
     }
 
@@ -158,15 +162,17 @@ public static partial class Ult3DRenderHandle
                 bladeQuad
             );
 
-            ApplyUltQuadPass(
-                ultQuad,
-                "QuadLinearTech",
-                transformMatrix,
-                bladeTexture,
-                Color.White,
-                silhouetteStrength: 0f
-            );
-            gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, bladeQuad, 0, 2);
+            if (
+                ApplyUltQuadPass(
+                    ultQuad,
+                    "QuadLinearTech",
+                    transformMatrix,
+                    bladeTexture,
+                    Color.White,
+                    silhouetteStrength: 0f
+                )
+            )
+                gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, bladeQuad, 0, 2);
         }
     }
 
@@ -199,6 +205,13 @@ public static partial class Ult3DRenderHandle
 
         float spriteScaleRatio = (tip3D - hilt3D).Length() / dTexLen;
         float sideFlip = drawDirection < 0 ? -1f : 1f;
+        Vector2 hilt2D = Ult3DProjection.Project(hilt3D, origin, facing, out float hiltPersp);
+        Vector2 tip2D = Ult3DProjection.Project(tip3D, origin, facing, out _);
+        Vector2 axis2D = tip2D - hilt2D;
+        bool hasAxis = axis2D.LengthSquared() > 4f;
+        Vector2 perp2D = hasAxis
+            ? Vector2.Normalize(new Vector2(-axis2D.Y, axis2D.X))
+            : Vector2.Zero;
 
         // Map the 4 texture corners (0,0), (180,0), (0,180), (180,180)
         for (int k = 0; k < 4; k++)
@@ -215,12 +228,8 @@ public static partial class Ult3DRenderHandle
             Vector2 corner2D = Ult3DProjection.Project(corner3D, origin, facing, out _);
 
             // Ensure blade never collapses to 0px thickness on pure Z edge-on frames
-            Vector2 hilt2D = Ult3DProjection.Project(hilt3D, origin, facing, out float hiltPersp);
-            Vector2 tip2D = Ult3DProjection.Project(tip3D, origin, facing, out _);
-            Vector2 axis2D = tip2D - hilt2D;
-            if (axis2D.LengthSquared() > 4f)
+            if (hasAxis)
             {
-                var perp2D = Vector2.Normalize(new Vector2(-axis2D.Y, axis2D.X));
                 var spinePoint = Vector2.Lerp(hilt2D, tip2D, alongFrac);
                 float signedOffset = Vector2.Dot(corner2D - spinePoint, perp2D);
                 float minHalfPx = Math.Abs(acrossPx) * hiltPersp * 0.22f;

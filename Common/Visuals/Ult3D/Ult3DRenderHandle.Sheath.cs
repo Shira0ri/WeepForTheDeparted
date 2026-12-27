@@ -95,11 +95,13 @@ public static partial class Ult3DRenderHandle
         try
         {
             sb.Begin(
-                SpriteSortMode.Deferred,
+                WeepRenderScope.IsReflectionCapture
+                    ? SpriteSortMode.Immediate
+                    : SpriteSortMode.Deferred,
                 BlendState.AlphaBlend,
                 SamplerState.PointClamp,
                 DepthStencilState.None,
-                Main.Rasterizer,
+                RasterizerState.CullNone,
                 null,
                 WeepRenderScope.WorldTransform
             );
