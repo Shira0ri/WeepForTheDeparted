@@ -109,11 +109,16 @@ public sealed partial class ScreenBreakFinisherSystem
 
     private static ChrysosScreenFractureParams CreateFractureSettings()
     {
+        Vector2 size = new(Main.screenWidth, Main.screenHeight);
+        Vector2 epicenter =
+            size.X > 0f && size.Y > 0f
+                ? GetEpicenterScreenPos(size, activeFacingDir)
+                : new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
         return CreateFractureSettings(
-            new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f),
+            epicenter,
             Matrix.Identity,
             fast,
-            0f
+            GetSeamAngle(activeFacingDir)
         );
     }
 
@@ -351,16 +356,16 @@ public sealed partial class ScreenBreakFinisherSystem
     {
         if (size.X <= 0f || size.Y <= 0f)
             return Matrix.Identity;
-        float aspect = MathF.Max(size.X / size.Y, 0.001f);
         float coverScale = ComputeCoverScale(size);
         float inverseCover = 1f / MathF.Max(coverScale, 0.001f);
+        float flipX = line.Z < 0f ? -1f : 1f;
         return new Matrix(
-            line.Z * inverseCover,
-            -aspect * line.W * inverseCover,
+            flipX * inverseCover,
             0f,
             0f,
-            line.W * inverseCover / aspect,
-            line.Z * inverseCover,
+            0f,
+            0f,
+            inverseCover,
             0f,
             0f,
             0f,

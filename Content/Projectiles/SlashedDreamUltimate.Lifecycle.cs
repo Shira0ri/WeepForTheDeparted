@@ -183,6 +183,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         hasPendingPreemptiveStrike = false;
         hasPendingStrike = false;
         preemptiveHitDone = false;
+        hiddenCameraReleased = false;
         StopUltMusic();
         NihilityTimeStopSystem.Exit("SlashedDreamUltimate");
 

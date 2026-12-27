@@ -390,12 +390,13 @@ public sealed partial class ScreenBreakFinisherSystem
         return ModContent.GetInstance<ChrysosHudConfig>().VfxQuality != ChrysosVfxQuality.Low;
     }
 
-    internal static bool RenderPreparedShards(Texture2D? sceneTexture) =>
+    internal static bool RenderPreparedShards(Texture2D? sceneTexture, Vector2 size) =>
         CanRenderOffscreenShards()
         && shardRenderer!.RenderOffscreen(
             ScreenBreakFinisherTuning.HdrEncodeScale,
             ScreenBreakFinisherTuning.BloomThreshold,
-            sceneTexture
+            sceneTexture,
+            CreateShardClipTransform(size)
         );
 
     internal static void SetShardGeometry(ChrysosPrismShardGeometry geometry)

@@ -75,16 +75,18 @@ class ScreenBreakArtTests(unittest.TestCase):
                 if name in ('ScreenBreakCavity', 'ScreenBreakCracks', 'ScreenBreakMasks', 'ScreenBreakInnerPanes'):
                     self.assertGreater(np.count_nonzero(pixels[:, :, :3][zero_a]), 1000)
 
-    def test_centered_cavity_and_aperture_clip(self):
+    def test_offcenter_v70_cavity_slope_and_aperture_clip(self):
+        import math
         cracks = self.image_data('ScreenBreakCracks')
         cavity = self.image_data('ScreenBreakCavity')
         from screenbreak_v70 import config as cfg
-        from screenbreak_v70.crater_atlas import _polygon_sdf, _REF_CAVITY_POLY
+        from screenbreak_v70.crater_atlas import _polygon_sdf, _REF_CAVITY_POLY, _SLASH_SLOPE
 
-        self.assertEqual((cfg.CX, cfg.CY), (480.0, 270.0))
+        self.assertEqual((cfg.CX, cfg.CY), (340.0, 228.0))
+        self.assertAlmostEqual(_SLASH_SLOPE, math.tan(cfg.SEAM_ANG), places=6)
         ys, xs = np.where(cavity[:, :, 0] > 128)
-        self.assertAlmostEqual(float(xs.mean()), 480.0, delta=35.0)
-        self.assertAlmostEqual(float(ys.mean()), 270.0, delta=35.0)
+        self.assertAlmostEqual(float(xs.mean()), 340.0, delta=40.0)
+        self.assertAlmostEqual(float(ys.mean()), 228.0, delta=35.0)
         sdf = _polygon_sdf(_REF_CAVITY_POLY, cfg.XX_GRID, cfg.YY_GRID)
         self.assertFalse(np.any(cracks[:, :, 0][sdf < -6.0]))
         self.assertGreater(np.max(cracks[:, :, 1]), 0)

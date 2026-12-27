@@ -197,8 +197,8 @@ public partial class SlashedDreamUltimate
         if (
             leftR3Facing != -1
             || rightR3Facing != 1
-            || leftResurgeFacing != 1
-            || rightResurgeFacing != -1
+            || leftResurgeFacing != -1
+            || rightResurgeFacing != 1
             || MathF.Abs(leftR1Lean + rightR1Lean) > 0.001f
             || MathF.Abs(leftR2Lean + rightR2Lean) > 0.001f
             || MathF.Abs(leftR3Lean + rightR3Lean) > 0.001f

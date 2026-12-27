@@ -98,7 +98,7 @@ def prebake_outer_slabs(seed: int = 108) -> dict[str, object]:
         n_cells += 1
     # Irregular off-axis tempered-glass chord splits (no hardcoded off-center border wedge).
     # Choose 3 outer chord children as grazing mirror-flash panes.
-    mirror_ids = (n + 6, n + 5, n + 2)
+    mirror_ids = (n + 6, n + 5, n + 7)
     edge_dist = np.minimum(cell_edge_dist, branch_dist)
     border_feather = (
         smoothstep(0.0, 14.0, XX_GRID)

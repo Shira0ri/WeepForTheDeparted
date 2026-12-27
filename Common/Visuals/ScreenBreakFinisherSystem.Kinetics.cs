@@ -70,6 +70,116 @@ public sealed partial class ScreenBreakFinisherSystem
         }
     }
 
+    internal static float GetSeamAngle(int facingDir) =>
+        facingDir < 0
+            ? -ScreenBreakFinisherTuning.SlashAngleRad
+            : ScreenBreakFinisherTuning.SlashAngleRad;
+
+    internal static Vector2 ScreenUvToArtUv(Vector2 screenUv, Vector2 screenSize, int facingDir)
+    {
+        if (screenSize.X <= 0f || screenSize.Y <= 0f)
+            return screenUv;
+        float aspect = MathF.Max(screenSize.X / screenSize.Y, 0.001f);
+        float coverScale = ComputeCoverScale(screenSize);
+        float flipX = facingDir < 0 ? -1f : 1f;
+        Vector2 delta = screenUv - new Vector2(ScreenBreakFinisherTuning.FocalFallback);
+        return new Vector2(
+            delta.X * flipX * (aspect / ScreenBreakFinisherTuning.CoverAspect) * coverScale
+                + ScreenBreakFinisherTuning.FocalFallback,
+            delta.Y * coverScale + ScreenBreakFinisherTuning.FocalFallback
+        );
+    }
+
+    internal static Vector2 ArtUvToScreenUv(Vector2 artUv, Vector2 screenSize, int facingDir)
+    {
+        if (screenSize.X <= 0f || screenSize.Y <= 0f)
+            return artUv;
+        float aspect = MathF.Max(screenSize.X / screenSize.Y, 0.001f);
+        float coverScale = ComputeCoverScale(screenSize);
+        float flipX = facingDir < 0 ? -1f : 1f;
+        float scaleX = MathF.Max(
+            aspect / ScreenBreakFinisherTuning.CoverAspect * coverScale,
+            0.001f
+        );
+        float scaleY = MathF.Max(coverScale, 0.001f);
+        Vector2 offset = artUv - new Vector2(ScreenBreakFinisherTuning.FocalFallback);
+        return new Vector2(
+            ScreenBreakFinisherTuning.FocalFallback + offset.X * flipX / scaleX,
+            ScreenBreakFinisherTuning.FocalFallback + offset.Y / scaleY
+        );
+    }
+
+    internal static Vector2 GetEpicenterScreenPos(Vector2 screenSize, int facingDir) =>
+        ArtUvToScreenUv(
+            new Vector2(
+                ScreenBreakFinisherTuning.CanonicalEpicenterX,
+                ScreenBreakFinisherTuning.CanonicalEpicenterY
+            ),
+            screenSize,
+            facingDir
+        ) * screenSize;
+
+    internal static Vector2 ScreenPosToWorld(
+        Vector2 screenPos,
+        Vector2 screenPosition,
+        Matrix viewTransform
+    )
+    {
+        if (MathF.Abs(viewTransform.Determinant()) <= 1e-6f)
+            return screenPosition + screenPos;
+        var inv = Matrix.Invert(viewTransform);
+        return screenPosition + Vector2.Transform(screenPos, inv);
+    }
+
+    internal static (Vector2 WorldCenter, float WorldAngle) GetResurgeSeamWorld(
+        Vector2 screenPosition,
+        Vector2 screenSize,
+        Matrix viewTransform,
+        int facingDir,
+        Vector2 fallbackWorld
+    )
+    {
+        float screenAngle = GetSeamAngle(facingDir);
+        if (screenSize.X <= 0f || screenSize.Y <= 0f)
+            return (fallbackWorld, screenAngle);
+        Vector2 epicenterScreen = GetEpicenterScreenPos(screenSize, facingDir);
+        Vector2 stepScreen =
+            epicenterScreen + new Vector2(MathF.Cos(screenAngle), MathF.Sin(screenAngle)) * 100f;
+        Vector2 worldCenter;
+        Vector2 worldNext;
+        if (MathF.Abs(viewTransform.Determinant()) <= 1e-6f)
+        {
+            worldCenter = screenPosition + epicenterScreen;
+            worldNext = screenPosition + stepScreen;
+        }
+        else
+        {
+            var inv = Matrix.Invert(viewTransform);
+            worldCenter = screenPosition + Vector2.Transform(epicenterScreen, inv);
+            worldNext = screenPosition + Vector2.Transform(stepScreen, inv);
+        }
+        Vector2 delta = worldNext - worldCenter;
+        float worldAngle = delta.LengthSquared() > 1e-6f ? delta.ToRotation() : screenAngle;
+        return (worldCenter, worldAngle);
+    }
+
+    internal static (Vector2 WorldCenter, float WorldAngle) GetResurgeSeamWorld(
+        int facingDir,
+        Vector2 fallbackWorld
+    )
+    {
+        if (Main.dedServ || Main.screenWidth <= 0 || Main.screenHeight <= 0)
+            return (fallbackWorld, GetSeamAngle(facingDir));
+        Matrix viewTransform = Main.GameViewMatrix?.TransformationMatrix ?? Matrix.Identity;
+        return GetResurgeSeamWorld(
+            Main.screenPosition,
+            new Vector2(Main.screenWidth, Main.screenHeight),
+            viewTransform,
+            facingDir,
+            fallbackWorld
+        );
+    }
+
     private static void DrawPhase1Sparks(SpriteBatch batch, Vector2 size, float soften)
     {
         float u = MathHelper.Clamp(progress / ScreenBreakFinisherTuning.CraterStart, 0f, 1f);
@@ -77,12 +187,13 @@ public sealed partial class ScreenBreakFinisherSystem
         if (env <= 0.01f)
             return;
 
-        Vector2 center = size * 0.5f;
-        float slashCos = MathF.Cos(ScreenBreakFinisherTuning.SlashAngleRad);
-        float slashSin = MathF.Sin(ScreenBreakFinisherTuning.SlashAngleRad);
+        Vector2 center = GetEpicenterScreenPos(size, activeFacingDir);
+        float slashAngle = GetSeamAngle(activeFacingDir);
+        float slashCos = MathF.Cos(slashAngle);
+        float slashSin = MathF.Sin(slashAngle);
         Vector2 cutDir = new(slashCos, slashSin);
         Vector2 cutNrm = new(-slashSin, slashCos);
-        float scale = size.Y;
+        float scale = size.Y / MathF.Max(ComputeCoverScale(size), 0.001f);
 
         for (int i = 0; i < ScreenBreakFinisherTuning.Phase1SparkCount; i++)
         {
@@ -92,7 +203,7 @@ public sealed partial class ScreenBreakFinisherSystem
             float along = (h1 - 0.5f) * 2f * ScreenBreakFinisherTuning.Phase1SparkSpan * scale;
             float perp = (h2 - 0.5f) * 0.06f * scale;
             float travel = (u * (0.55f + 0.85f * h3)) * 0.14f * scale;
-            float dirAngle = ScreenBreakFinisherTuning.SlashAngleRad + (h3 - 0.5f) * 1.25f;
+            float dirAngle = slashAngle + (h3 - 0.5f) * 1.25f;
             Vector2 dir = new(MathF.Cos(dirAngle), MathF.Sin(dirAngle));
             if (along < 0f)
                 dir = -dir;
@@ -126,8 +237,8 @@ public sealed partial class ScreenBreakFinisherSystem
         if (burst <= 0.01f)
             return;
 
-        Vector2 center = size * 0.5f;
-        float scale = size.Y;
+        Vector2 center = GetEpicenterScreenPos(size, activeFacingDir);
+        float scale = size.Y / MathF.Max(ComputeCoverScale(size), 0.001f);
         DrawRadialStreaks(batch, center, scale, t, burst);
         DrawRadialEmbers(batch, center, scale, t, burst);
     }

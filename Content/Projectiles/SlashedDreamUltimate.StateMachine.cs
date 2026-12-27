@@ -229,6 +229,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             sheathTimer = 0;
             sheathClickDone = false;
             sheathDamageDone = false;
+            hiddenCameraReleased = false;
             sheathStartPos3D = PlayerPos3D;
             sheathStartLean = PlayerLeanShear;
             Cue(WeepCueId.UltSheath);
@@ -246,6 +247,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         if (sheathTimer >= SheathSlideDuration && !sheathClickDone)
         {
+            UpdateFinisherProgress();
             sheathClickDone = true;
             Cue(WeepCueId.UltSheathClick);
             SpawnWaterRipple(

@@ -51,16 +51,27 @@ float uPulse;
 float uSnap1Advance;
 float uHdrEncodeScale;
 
-// Map screen UV into canonical 960x540 (16:9) art UV centered at uSplitLine.xy (0.5, 0.5).
+// Restored v70 off-center epicenter in canonical 960x540 (16:9) art UV space.
+static const float2 EPICENTER_ART = float2(340.0 / 960.0, 228.0 / 540.0);
+
+// Map screen UV into canonical 960x540 (16:9) art UV using isotropic cover scaling and runtime X-mirror.
+// uSplitLine.xy = center UV (0.5, 0.5); uSplitLine.z = facing mirror sign (+1 right, -1 left).
 float2 ScreenUV(float2 uv)
 {
     float aspect = uScreenSize.x / max(uScreenSize.y, 1.0);
-    float2 delta = uv - uSplitLine.xy;
-    delta.x *= aspect;
-    float2 dir = uSplitLine.zw;
-    float2 local = float2(dot(delta, dir), dot(delta, float2(-dir.y, dir.x)));
     float coverScale = min(1.0, (16.0 / 9.0) / max(aspect, 0.001));
-    return float2(local.x / aspect, local.y) * coverScale + 0.5;
+    float flipX = uSplitLine.z < 0.0 ? -1.0 : 1.0;
+    float2 delta = uv - uSplitLine.xy;
+    return float2(delta.x * flipX * (aspect * (9.0 / 16.0)), delta.y) * coverScale + 0.5;
+}
+
+// Converts canonical 16:9 art-UV displacement vectors into viewport screen-UV offsets (matching ScreenUV).
+float2 ArtToScreenScale()
+{
+    float aspect = uScreenSize.x / max(uScreenSize.y, 1.0);
+    float coverScale = min(1.0, (16.0 / 9.0) / max(aspect, 0.001));
+    float flipX = uSplitLine.z < 0.0 ? -1.0 : 1.0;
+    return float2(flipX / max(aspect * (9.0 / 16.0) * coverScale, 0.001), 1.0 / max(coverScale, 0.001));
 }
 
 // Smooth border fade near the 960x540 frame boundary (eliminates hard vertical edge artifacts).
@@ -119,7 +130,7 @@ float4 PS_Snap1PreBreak(float2 uv : TEXCOORD0) : COLOR0
     float inside = InBounds(art);
     float u = saturate(uSnap1Advance);
 
-    float2 p = (art - 0.5) * float2(16.0 / 9.0, 1.0);
+    float2 p = (art - EPICENTER_ART) * float2(16.0 / 9.0, 1.0);
     float2 cutDir = float2(0.979925, -0.199368);
     float2 cutNrm = float2(0.199368, 0.979925);
     float sAlong = dot(p, cutDir);
@@ -142,19 +153,21 @@ float4 PS_Snap1PreBreak(float2 uv : TEXCOORD0) : COLOR0
     float reveal = (1.0 - smoothstep(crackAdv - 0.12, crackAdv + 0.14, arrival)) * inside;
 
     // Directional planar shear along the -11.5 deg cut + per-cell Voronoi refraction displacement.
+    float2 artToScreen = ArtToScreenScale();
+    float flipX = uSplitLine.z < 0.0 ? -1.0 : 1.0;
     float shearAmt = smoothstep(0.08, 0.44, u) * (20.0 / 960.0);
     float sideSign = smoothstep(-0.003, 0.003, sBent) * 2.0 - 1.0;
-    float2 shearOff = cutDir * (sideSign * shearAmt * float2(1.0, 16.0 / 9.0));
+    float2 shearOff = cutDir * (sideSign * shearAmt * float2(1.0, 16.0 / 9.0)) * artToScreen;
 
     float paneAmt = smoothstep(0.24, 0.78, u) * inside;
-    float2 voronoiOff = (emit.rg - 0.5) * float2(56.0 / 960.0, 56.0 / 540.0) * paneAmt;
+    float2 voronoiOff = (emit.rg - 0.5) * float2(56.0 / 960.0, 56.0 / 540.0) * paneAmt * artToScreen;
     float2 refractedUV = uv + (shearOff + voronoiOff) * inside;
 
     // Edge-localized chromatic aberration tightly along fracture masks and the main slash seam.
     float seamMask = exp(-absPerp / 0.016) * smoothstep(0.04, 0.25, u);
     float edgeMask = saturate(max(masks.r * reveal, seamMask));
     float caAmount = edgeMask * (4.5 / max(uScreenSize.x, 1.0));
-    float3 sceneRgb = SampleChromatic(uPrimary, refractedUV, cutNrm, caAmount);
+    float3 sceneRgb = SampleChromatic(uPrimary, refractedUV, float2(cutNrm.x * flipX, cutNrm.y), caAmount);
 
     // Flat-shaded Voronoi facet glints: select glass panes catch sharp white/crimson specular flashes while others darken.
     float facet = masks.g * paneAmt;
@@ -171,7 +184,7 @@ float4 PS_Snap1PreBreak(float2 uv : TEXCOORD0) : COLOR0
     sceneRgb = lerp(sceneRgb, float3(0.008, 0.001, 0.003), totalOcc);
 
     // A pixel-width incision, fading quickly without a screen-filling flare.
-    float seamPixels = absPerp * max(uScreenSize.y, 1.0);
+    float seamPixels = absPerp * max(uScreenSize.y, 1.0) * artToScreen.y;
     float seamGlint = (1.0 - smoothstep(1.0, 3.0, seamPixels))
                     * exp(-abs(sAlong) * 1.45) * (1.0 - smoothstep(0.05, 0.30, u));
     sceneRgb += float3(1.8, 0.55, 0.60) * seamGlint;
@@ -194,8 +207,9 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
     float4 shade = tex2D(uFourth, saturate(art)) * inside;
 
     // Layer 0: Inner fractured mirror panes (strong UV displacement so world cleanly stair-steps across every crack)
+    float2 artToScreen = ArtToScreenScale();
     float paneEnv = inside * smoothstep(12.562, 12.645, uTime) * (1.0 - 0.85 * uMelt);
-    float2 innerOff = (inner.rg - 0.5) * float2(56.0 / 960.0, 56.0 / 540.0) * paneEnv;
+    float2 innerOff = (inner.rg - 0.5) * float2(56.0 / 960.0, 56.0 / 540.0) * paneEnv * artToScreen;
     float innerMag = length(innerOff);
     float2 caDir = innerMag > 1e-5 ? innerOff / innerMag : float2(1.0, 0.0);
     float3 sceneRgb = SampleChromatic(uPrimary, uv + innerOff, caDir, innerMag * 0.22);
@@ -212,7 +226,7 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
     float popMask = (1.0 - pow(max(1.0 - localU, 1e-5), 2.3)) * step(12.645, uTime);
     float wPlate = saturate(popMask * shade.a) * inside;
 
-    float2 outerOff = (warp.rg - 0.5) * float2(108.0 / 960.0, 108.0 / 540.0) * popMask;
+    float2 outerOff = (warp.rg - 0.5) * float2(108.0 / 960.0, 108.0 / 540.0) * popMask * artToScreen;
     float outerMag = length(outerOff);
     float2 outerCaDir = outerMag > 1e-5 ? outerOff / outerMag : float2(1.0, 0.0);
     float3 reflected = SampleChromatic(uPrimary, uv + outerOff, outerCaDir, outerMag * 0.18 * wPlate);
@@ -308,13 +322,12 @@ float4 PS_TrenchesAndBase(float2 uv : TEXCOORD0) : COLOR0
 }
 
 // Phase 2 Pass 3: Composite 33 v70 beveled obsidian shards + tight outside-only arterial crimson halo.
+// Offscreen shard and bloom RTs are rendered in viewport space via CreateShardClipTransform, so sample at uv.
 float4 PS_CompositeShards(float2 uv : TEXCOORD0) : COLOR0
 {
-    float2 art = ScreenUV(uv);
-    float inside = InBounds(art);
     float4 scene = tex2D(uPrimary, uv);
-    float4 encoded = tex2D(uSecondary, saturate(art)) * inside;
-    float4 bloom = tex2D(uMask, saturate(art)) * inside;
+    float4 encoded = tex2D(uSecondary, uv);
+    float4 bloom = tex2D(uMask, uv);
 
     float3 shard = encoded.rgb * uHdrEncodeScale;
     float shardAlpha = saturate(encoded.a);
@@ -347,7 +360,7 @@ float4 PS_CracksAndCollapse(float2 uv : TEXCOORD0) : COLOR0
 
     if (uProgress >= uCraterStart)
     {
-        float2 dH = (art - 0.5) * float2(16.0 / 9.0, 1.0);
+        float2 dH = (art - EPICENTER_ART) * float2(16.0 / 9.0, 1.0);
         float rH = length(dH);
         float rNorm = rH / 0.510;
 
@@ -428,8 +441,9 @@ float4 PS_FilmicTonemap(float2 uv : TEXCOORD0) : COLOR0
     float3 oct1 = max(tex2D(uSecondary, uv).rgb, 0.0);
     float3 oct2 = max(tex2D(uMask, uv).rgb, 0.0);
 
-    // Concentrate peak HDR bloom toward the central epicenter.
-    float2 centered = (uv - 0.5) * float2(uScreenSize.x / max(uScreenSize.y, 1.0), 1.0);
+    // Concentrate peak HDR bloom and vignette contrast around the v70 epicenter.
+    float2 art = ScreenUV(uv);
+    float2 centered = (art - EPICENTER_ART) * float2(16.0 / 9.0, 1.0);
     float rDist = length(centered);
     float bloomWeight = lerp(0.36, 0.16, smoothstep(0.35, 0.95, rDist));
     float3 x = hdr + (0.64 * oct1 + 0.36 * oct2) * bloomWeight;
@@ -477,7 +491,8 @@ float4 PS_ImpactAtlas(float2 uv : TEXCOORD0) : COLOR0
 {
     float frame = min(floor(saturate((uProgress - uCrimsonStart) / max(1.0 - uCrimsonStart, 1e-4)) * 6.0), 5.0);
     float2 cell = float2(fmod(frame, 3.0), floor(frame / 3.0));
-    float2 atlasUV = (cell + clamp(uv, 0.001, 0.999)) / float2(3.0, 2.0);
+    float2 sampleUV = ScreenUV(uv);
+    float2 atlasUV = (cell + clamp(sampleUV, 0.001, 0.999)) / float2(3.0, 2.0);
     return FinishOverlay(float4(tex2D(uPrimary, atlasUV).rgb, 1.0), uv);
 }
 

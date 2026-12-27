@@ -30,6 +30,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     private static int maskWidth;
     private static int maskHeight;
     private static int activeOwner = -1;
+    private static int activeFacingDir = 1;
     private static Vector2 focalWorld;
     private static Vector2 aftermathAudienceOrigin;
     private static float aftermathAudienceRadius;
@@ -60,17 +61,30 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     internal static bool SoftenFlashes(WeepClientConfig? config) =>
         config?.SoftenScreenBreakFlashes ?? false;
 
-    internal static void BeginFracture(int owner, Vector2 focal, ushort target, uint generation)
+    internal static void BeginFracture(
+        int owner,
+        Vector2 focal,
+        ushort target,
+        uint generation,
+        int facingDir = 1
+    )
     {
         if (!CanPresent(owner) || IsClassicSheathEnabled())
             return;
-        Start(owner, focal, target, generation);
+        Start(owner, focal, target, generation, facingDir);
     }
 
-    internal static void Start(int owner, Vector2 focal, ushort target, uint generation)
+    internal static void Start(
+        int owner,
+        Vector2 focal,
+        ushort target,
+        uint generation,
+        int facingDir = 1
+    )
     {
         ClearAll();
         activeOwner = owner;
+        activeFacingDir = facingDir < 0 ? -1 : 1;
         HeldDomainOrigin = NihilityDomainSystem.DomainRevealOrigin;
         HeldWaveOrigin = NihilityDomainSystem.UltWaveOrigin;
         HeldDomainRadius = NihilityDomainSystem.ActiveAudienceMaxRadius;
@@ -187,16 +201,23 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
 
     internal static bool HasAnyDrawable() => activeOwner >= 0 && !Main.gameMenu;
 
+    internal static bool IsPresentingFor(int owner) =>
+        HasAnyDrawable() && !aftermath && activeOwner == owner;
+
+    internal static bool IsCrimsonOpaqueFor(int owner) =>
+        IsPresentingFor(owner) && progress >= ScreenBreakFinisherTuning.CrimsonStart;
+
     internal static (Vector4 Line, Vector2 Params) GetDomainSplit(Vector2 size)
     {
         if (!HasAnyDrawable() || aftermath || size.X <= 0f || size.Y <= 0f)
             return (Vector4.Zero, Vector2.Zero);
         float width = ScreenBreakFinisherTuning.SplitMaxHalfWidth * progress * progress;
+        float flipX = activeFacingDir < 0 ? -1f : 1f;
         return (
             new Vector4(
                 ScreenBreakFinisherTuning.FocalFallback,
                 ScreenBreakFinisherTuning.FocalFallback,
-                1f,
+                flipX,
                 0f
             ),
             new Vector2(width, 1f)
@@ -243,18 +264,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             || !float.IsFinite(screenPos.Y)
         )
             return false;
-        var (line, _) = GetDomainSplit(screenSize);
-        Vector2 delta = screenPos / screenSize - new Vector2(line.X, line.Y);
-        float aspect = MathF.Max(screenSize.X / screenSize.Y, 0.001f);
-        delta.X *= aspect;
-        Vector2 direction = new(line.Z, line.W);
-        float coverScale = ComputeCoverScale(screenSize);
-        Vector2 uv = new(
-            Vector2.Dot(delta, direction) / aspect * coverScale
-                + ScreenBreakFinisherTuning.FocalFallback,
-            Vector2.Dot(delta, new Vector2(-direction.Y, direction.X)) * coverScale
-                + ScreenBreakFinisherTuning.FocalFallback
-        );
+        Vector2 uv = ScreenUvToArtUv(screenPos / screenSize, screenSize, activeFacingDir);
         if (
             !float.IsFinite(uv.X)
             || !float.IsFinite(uv.Y)
@@ -308,6 +318,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         MathF.Min(1f, ScreenBreakFinisherTuning.CoverAspect / MathF.Max(size.X / size.Y, 0.001f));
 
     internal static int ActiveShardCount => aftermath ? Shards.Length : 0;
+    internal static int ActiveFacingDir => activeFacingDir;
     internal static int AftermathAge => age;
     internal static Vector2 FocalWorld => focalWorld;
     internal static float Progress => progress;
@@ -417,6 +428,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             ChrysosScreenFractureSystem.Clear(snapshotHandle);
         snapshotHandle = 0;
         activeOwner = -1;
+        activeFacingDir = 1;
         HeldDomainOrigin = HeldWaveOrigin = Vector2.Zero;
         HeldDomainRadius = HeldWaveRadius = HeldAudienceRadius = 0f;
         HeldPartialDomain = false;

@@ -17,17 +17,17 @@
 #ifndef WEEP_DOMAIN_BREAK_FXH
 #define WEEP_DOMAIN_BREAK_FXH
 
-// Samples the projected screen-space fracture mask along uSplitLine without temporal shimmer.
+// Samples the projected screen-space fracture mask along uSplitLine using isotropic 16:9 cover
+// scaling and horizontal facing mirror (uSplitLine.z < 0 mirrors X for facing left).
 // Returns (tearR, tearG, neutral/encoded BA) masked to [0, 1]^2.
 float4 WeepBreakSample(sampler2D breakMaskTex, float2 uv, float2 resolution, float4 splitLine)
 {
     float safeY = max(resolution.y, 1.0);
-    float2 delta = uv - splitLine.xy;
     float aspect = resolution.x / safeY;
-    delta.x *= aspect;
-    float2 dir = splitLine.zw;
-    float2 local = float2(dot(delta, dir), dot(delta, float2(-dir.y, dir.x)));
-    float2 maskUV = float2(local.x / max(aspect, 0.001), local.y) + 0.5;
+    float coverScale = min(1.0, (16.0 / 9.0) / max(aspect, 0.001));
+    float flipX = splitLine.z < 0.0 ? -1.0 : 1.0;
+    float2 delta = uv - splitLine.xy;
+    float2 maskUV = float2(delta.x * flipX * (aspect * (9.0 / 16.0)), delta.y) * coverScale + 0.5;
     float inside = step(0.0, maskUV.x) * step(maskUV.x, 1.0)
                  * step(0.0, maskUV.y) * step(maskUV.y, 1.0);
     float4 sampled = tex2D(breakMaskTex, saturate(maskUV));

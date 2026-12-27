@@ -287,7 +287,7 @@ public partial class NaughtPlayer
                 UltCameraRecoil = Vector2.Zero;
         }
 
-        if (!UltCameraLocked)
+        if (!UltCameraLocked || ultCameraHeld)
             return;
 
         const float dt = 1f / 60f;

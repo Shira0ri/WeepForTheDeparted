@@ -151,6 +151,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
     public const int MaxSiphonKnotsPerUlt = 9;
     private bool sheathClickDone;
     private bool sheathDamageDone;
+    private bool hiddenCameraReleased;
     private UltCoord3D sheathStartPos3D = UltCoord3D.Zero;
     private float sheathStartLean;
     private const int UltMusicFadeOutTicks = 30;

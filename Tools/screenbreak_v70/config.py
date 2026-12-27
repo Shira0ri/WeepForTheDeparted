@@ -17,9 +17,9 @@ except ImportError:  # pragma: no cover
 # ---------------------------------------------------------------------------
 W: int = 960
 H: int = 540
-# Centered on the 960x540 design frame so the cavity, 3D shards, and outer slabs are symmetric.
-CX, CY = 480.0, 270.0
-RING_X, RING_Y = 474.0, 308.0
+# Restored v70 off-center composition on the 960x540 design frame (mirrored at runtime for facing left).
+CX, CY = 340.0, 228.0
+RING_X, RING_Y = 334.0, 266.0
 R_BH: float = H * 0.510
 HORIZON_Y: float = 288.0
 SEAM_ANG: float = math.radians(-11.5)

@@ -204,7 +204,9 @@ public sealed partial class ScreenBreakFinisherSystem
         Texture2D cavity = LoadPackedTexture("ScreenBreakCavity");
         if (!RunRefractPass(effect, device) || !RunBasePass(effect, device, cavity))
             return false;
-        bool renderedOffscreen = preparedOffscreen && RenderPreparedShards(origRt);
+        bool renderedOffscreen =
+            preparedOffscreen
+            && RenderPreparedShards(origRt, new Vector2(captureWidth, captureHeight));
         if (renderedOffscreen)
         {
             if (!RunCompositePass(effect, device))

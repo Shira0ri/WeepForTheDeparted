@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
+using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -35,9 +36,10 @@ public partial class SlashedDreamUltimate
 
     private void EvaluateStygianResurge(UltCoord3D prevPos)
     {
-        UltCoord3D windupPoisedPos = Screen3D(36f, -10f, 166f);
-        UltCoord3D flashEndLeftPos = Screen3D(-34f, 12f, -328f);
-        UltCoord3D finalSettleLeftPos = Screen3D(-36f, 12f, -330f);
+        float seamSlopeUp = MathF.Tan(-ScreenBreakFinisherTuning.SlashAngleRad);
+        UltCoord3D windupPoisedPos = MirroredScreen3D(-360f, -360f * seamSlopeUp, -110f);
+        UltCoord3D flashEndPos = MirroredScreen3D(18f, 18f * seamSlopeUp, 6f);
+        UltCoord3D finalSettlePos = UltCoord3D.Zero;
 
         if (swingTimer < coilEndTick)
         {
@@ -45,11 +47,11 @@ public partial class SlashedDreamUltimate
         }
         else if (swingTimer <= blurEndTick)
         {
-            EvaluateResurgeDash(prevPos, windupPoisedPos, flashEndLeftPos);
+            EvaluateResurgeDash(prevPos, windupPoisedPos, flashEndPos);
         }
         else
         {
-            EvaluateResurgeZanshin(windupPoisedPos, flashEndLeftPos, finalSettleLeftPos);
+            EvaluateResurgeZanshin(windupPoisedPos, flashEndPos, finalSettlePos);
         }
 
         PlayerVel3D = PlayerPos3D - prevPos;

@@ -43,7 +43,8 @@ def _generate_crystalline_graph(seed=119):
     # Tier 1: Primary razor rift along the -11.5 deg diagonal cut (left & right wings from epicenter).
     for sign in (-1.0, 1.0):
         base_ang = _SLASH_ANGLE if sign > 0 else _SLASH_ANGLE + math.pi
-        pts = _build_angular_polyline(cx, cy, base_ang, 455.0, 8, 0.085, rng)
+        wing_len = 640.0 if sign > 0 else 380.0
+        pts = _build_angular_polyline(cx, cy, base_ang, wing_len, 8, 0.085, rng)
         cracks.append((1, pts, 1.75, 2.8, 1.0, 1.0 if sign > 0 else -1.0))
 
     # Tier 2: 14 sharp angular secondary fractures radiating from along the primary diagonal rift.

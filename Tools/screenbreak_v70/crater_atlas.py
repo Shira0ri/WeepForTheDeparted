@@ -1,4 +1,4 @@
-﻿"""Restored v70 Tempered Glass Burst crater centered on (480, 270): 51-vertex serrated obsidian glass silhouette with grounded lower wedges, 33 custom-fitted inward-sinking 3D obsidian shards (24 interior + 9 corridor), Sobel directional crimson-to-white rim, arterial ruby underglow, and 30 hole-rooted dark-trench mirror cracks."""
+﻿"""Restored v70 Tempered Glass Burst crater on (340, 228): 51-vertex serrated obsidian glass silhouette with grounded lower wedges, 33 custom-fitted inward-sinking 3D obsidian shards (24 interior + 9 corridor), Sobel directional crimson-to-white rim, arterial ruby underglow, and 30 hole-rooted dark-trench mirror cracks."""
 
 import math
 import cv2
@@ -10,9 +10,9 @@ from .snap1_spokes import _border_feather, _generate_crystalline_graph
 BLOOD_LINEAR_RGB = np.array([1.0, 0.036, 0.054], dtype=np.float32)
 SILVER_GLINT_RGB = np.array([0.92, 0.94, 0.98], dtype=np.float32)
 
-_SLASH_SLOPE = -0.215
+_SLASH_SLOPE = math.tan(cfg.SEAM_ANG)
 
-# Shift from v70's off-center (340, 228) origin onto the centered (480, 270) design frame.
+# Shift relative to v70's native off-center (340, 228) origin (zero when cfg.CX, cfg.CY == 340, 228).
 _V70_CX = 340.0
 _V70_CY = 228.0
 _DX = float(cfg.CX) - _V70_CX
@@ -50,10 +50,10 @@ _V70_GLASS_CRACKS = (
     ([(236.0, 37.0), (224.0, 0.0)], 2.2, 4.6, 0.72, -1),
     ([(296.0, 21.0), (299.0, 0.0)], 2.0, 4.2, 0.68, -1),
     ([(98.0, 166.0), (47.0, 126.2), (0.0, 88.0)], 3.4, 7.0, 1.00, 1),
-    ([(154.0, 268.0), (0.0, 301.1)], 3.8, 7.6, 1.12, -1),
+    ([(154.0, 268.0), (0.0, 297.2)], 3.8, 7.6, 1.12, -1),
     ([(117.0, 245.0), (53.8, 262.0), (0.0, 281.0)], 2.8, 5.6, 0.84, 1),
     ([(554.0, 137.0), (636.0, 124.0), (798.0, 103.0)], 2.8, 5.8, 0.88, -1),
-    ([(591.0, 174.0), (960.0, 94.7)], 2.8, 5.8, 0.86, -1),
+    ([(591.0, 174.0), (960.0, 101.9)], 2.8, 5.8, 0.86, -1),
     ([(221.0, 424.0), (184.0, 482.0), (146.0, 540.0)], 3.0, 6.2, 0.92, -1),
     ([(513.0, 424.0), (582.0, 482.0), (651.0, 540.0)], 3.0, 6.2, 0.92, 1),
     # --- 2. SECONDARY RADIAL GLASS CRACKS ---
@@ -532,7 +532,10 @@ def prebake_crater_atlas(seed=204):
         )
         shards.append(sh)
 
-        px, py = float(sh["pivot"][0]), float(sh["pivot"][1])
+        epic_scale = float(z0) / mesh3d.FOCAL
+        epic_x = (cx - float(cfg.W) * 0.5) * epic_scale
+        epic_y = (cy - float(cfg.H) * 0.5) * epic_scale
+        px, py = float(sh["pivot"][0]) - epic_x, float(sh["pivot"][1]) - epic_y
         dist = math.hypot(px, py)
         if dist > 1e-4:
             ux, uy = px / dist, py / dist
@@ -620,17 +623,17 @@ def prebake_crater_atlas(seed=204):
 
     slash_angle = math.atan(_SLASH_SLOPE)
     seam_specs = [
-        # 5 continuous left-corridor slash seam plates bridging x=0..294 into the centered hole's left slash root
-        (34.0,  -6.0, 62.0, 22.0, -0.10, 10.05, 0.62),
-        (94.0,   8.0, 66.0, 24.0,  0.12,  9.85, 0.64),
-        (154.0, -7.0, 64.0, 23.0, -0.11, 10.12, 0.62),
-        (214.0,  6.0, 64.0, 22.0,  0.10, 10.00, 0.60),
-        (272.0, -5.0, 58.0, 21.0, -0.09, 10.08, 0.60),
-        # 4 continuous right-corridor slash seam plates bridging x=731..960 from the right slash root
-        (758.0, -9.0, 62.0, 22.0, -0.12,  9.85, 0.64),
-        (816.0, 10.0, 66.0, 24.0,  0.13, 10.18, 0.64),
-        (874.0, -8.0, 62.0, 22.0, -0.11,  9.92, 0.60),
-        (928.0,  7.0, 54.0, 19.0,  0.10, 10.05, 0.56),
+        # 3 continuous left-corridor slash seam plates bridging x=0..154 into the v70 hole's left slash root
+        (30.0,  -6.0, 58.0, 21.0, -0.10, 10.05, 0.62),
+        (82.0,   7.0, 62.0, 23.0,  0.11,  9.88, 0.64),
+        (132.0, -6.0, 56.0, 21.0, -0.09, 10.08, 0.60),
+        # 6 continuous right-corridor slash seam plates bridging x=591..960 from the v70 hole's right slash root
+        (618.0, -8.0, 62.0, 22.0, -0.11, 10.05, 0.62),
+        (678.0,  9.0, 66.0, 24.0,  0.12,  9.85, 0.64),
+        (738.0, -7.0, 64.0, 23.0, -0.11, 10.12, 0.62),
+        (798.0,  8.0, 64.0, 22.0,  0.10, 10.00, 0.60),
+        (858.0, -8.0, 62.0, 22.0, -0.11,  9.92, 0.60),
+        (918.0,  7.0, 56.0, 19.0,  0.10, 10.05, 0.56),
     ]
     for xc, y_off, slen, swid, ajit, z0, thick in seam_specs:
         yc = cy + _SLASH_SLOPE * (xc - cx) + y_off

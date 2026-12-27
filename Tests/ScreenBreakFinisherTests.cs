@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Tests;
 
@@ -40,6 +41,8 @@ internal static class ScreenBreakFinisherTests
         CheckOffscreenReset();
         CheckShardClipTransform();
         CheckCenteredDomainSplit();
+        CheckOffcenterEpicenterAndIsotropicAngle();
+        CheckResurgeCameraFramingAndFacingCodec();
         CheckLosslessTexturePack();
         CheckRidgeSurge();
         CheckDetonationJuiceAndMaskGuards();
@@ -396,22 +399,23 @@ internal static class ScreenBreakFinisherTests
             Vector2 size in new[]
             {
                 new Vector2(1920, 1080),
-                new Vector2(2520, 1080),
+                new Vector2(1920, 1200),
+                new Vector2(2560, 1080),
                 new Vector2(1440, 1080),
             }
         )
         {
-            foreach (float angle in new[] { 0f, 0.7f, -1.1f })
-                CheckClipParity(size, angle);
+            foreach (int facing in new[] { 1, -1 })
+                CheckClipParity(size, facing);
         }
     }
 
-    private static void CheckClipParity(Vector2 size, float angle)
+    private static void CheckClipParity(Vector2 size, int facing)
     {
-        Vector4 line = new(.37f, .62f, MathF.Cos(angle), MathF.Sin(angle));
+        Vector4 line = new(0.5f, 0.5f, facing < 0 ? -1f : 1f, 0f);
         Matrix transform = ScreenBreakFinisherSystem.CreateShardClipTransform(size, line);
         float aspect = size.X / size.Y;
-        float cover = MathF.Min(1f, (16f / 9f) / MathF.Max(aspect, .001f));
+        float projScaleX = ScreenBreakFinisherTuning.CoverAspect / aspect;
         foreach (
             Vector2 art in new[]
             {
@@ -419,22 +423,165 @@ internal static class ScreenBreakFinisherTests
                 Vector2.UnitX,
                 Vector2.UnitY,
                 Vector2.One,
+                new Vector2(
+                    ScreenBreakFinisherTuning.CanonicalEpicenterX,
+                    ScreenBreakFinisherTuning.CanonicalEpicenterY
+                ),
                 new Vector2(.23f, .71f),
             }
         )
         {
-            Vector2 clip = new(2f * art.X - 1f, 1f - 2f * art.Y);
-            var screenClip = Vector2.Transform(clip, transform);
+            Vector2 projectedClip = new((2f * art.X - 1f) * projScaleX, 1f - 2f * art.Y);
+            var screenClip = Vector2.Transform(projectedClip, transform);
             Vector2 uv = new((screenClip.X + 1f) * .5f, (1f - screenClip.Y) * .5f);
-            Vector2 delta = uv - new Vector2(line.X, line.Y);
-            delta.X *= aspect;
-            Vector2 direction = new(line.Z, line.W);
-            Vector2 recovered = new(
-                Vector2.Dot(delta, direction) / aspect,
-                Vector2.Dot(delta, new Vector2(-direction.Y, direction.X))
-            );
-            recovered = recovered * cover + new Vector2(.5f);
+            Vector2 recovered = ScreenBreakFinisherSystem.ScreenUvToArtUv(uv, size, facing);
             Check(Vector2.Distance(recovered, art) < .0001f, "clip transform inverts ScreenUV");
+            Vector2 roundTrip = ScreenBreakFinisherSystem.ArtUvToScreenUv(art, size, facing);
+            Check(
+                Vector2.Distance(roundTrip, uv) < .0001f,
+                "ArtUvToScreenUv matches clip transform"
+            );
+        }
+    }
+
+    private static void CheckOffcenterEpicenterAndIsotropicAngle()
+    {
+        Vector2 artEpicenter = new(
+            ScreenBreakFinisherTuning.CanonicalEpicenterX,
+            ScreenBreakFinisherTuning.CanonicalEpicenterY
+        );
+        Vector2 artDelta = new(
+            MathF.Cos(ScreenBreakFinisherTuning.SlashAngleRad)
+                / ScreenBreakFinisherTuning.CanonicalWidth,
+            MathF.Sin(ScreenBreakFinisherTuning.SlashAngleRad)
+                / ScreenBreakFinisherTuning.CanonicalHeight
+        );
+        Vector2 artNext = artEpicenter + artDelta * 200f;
+
+        foreach (
+            Vector2 size in new[]
+            {
+                new Vector2(1920, 1080),
+                new Vector2(1920, 1200),
+                new Vector2(2560, 1080),
+                new Vector2(1440, 1080),
+            }
+        )
+        {
+            foreach (int facing in new[] { 1, -1 })
+            {
+                Vector2 p0 = ScreenBreakFinisherSystem.GetEpicenterScreenPos(size, facing);
+                Vector2 p1 =
+                    ScreenBreakFinisherSystem.ArtUvToScreenUv(artNext, size, facing) * size;
+                float expectedAngle = ScreenBreakFinisherSystem.GetSeamAngle(facing);
+                Vector2 screenDir = p1 - p0;
+                float actualAngle = MathF.Atan2(
+                    facing < 0 ? -screenDir.Y : screenDir.Y,
+                    facing < 0 ? -screenDir.X : screenDir.X
+                );
+                Check(
+                    MathF.Abs(actualAngle - expectedAngle) < 0.0005f,
+                    $"isotropic cover preserves +-11.5 deg seam angle on {size} facing {facing}"
+                );
+            }
+        }
+
+        Vector2 screen16x9 = new(1920f, 1080f);
+        Vector2 epRight = ScreenBreakFinisherSystem.GetEpicenterScreenPos(screen16x9, 1);
+        Vector2 epLeft = ScreenBreakFinisherSystem.GetEpicenterScreenPos(screen16x9, -1);
+        Check(
+            MathF.Abs(epRight.X - 680f) < 0.01f
+                && MathF.Abs(epRight.Y - 456f) < 0.01f
+                && MathF.Abs(epLeft.X - 1240f) < 0.01f
+                && MathF.Abs(epLeft.Y - 456f) < 0.01f,
+            "epicenter mirrors cleanly between (680,456) and (1240,456) on 1080p"
+        );
+
+        Vector2 screenPos = new(4000f, 2000f);
+        foreach (float zoom in new[] { 1.0f, 1.5f, 2.0f })
+        {
+            Vector2 half = screen16x9 * 0.5f;
+            Matrix view =
+                Matrix.CreateTranslation(-half.X, -half.Y, 0f)
+                * Matrix.CreateScale(zoom, zoom, 1f)
+                * Matrix.CreateTranslation(half.X, half.Y, 0f);
+            var (worldCenter, worldAngle) = ScreenBreakFinisherSystem.GetResurgeSeamWorld(
+                screenPos,
+                screen16x9,
+                view,
+                -1,
+                Vector2.Zero
+            );
+            var reprojected = Vector2.Transform(worldCenter - screenPos, view);
+            Check(
+                Vector2.Distance(reprojected, epLeft) < 0.01f,
+                $"zoom {zoom} unprojection reprojects onto exact epicenter"
+            );
+            Check(
+                MathF.Abs(worldAngle - ScreenBreakFinisherSystem.GetSeamAngle(-1)) < 0.0005f,
+                $"zoom {zoom} preserves exact mirrored seam angle"
+            );
+        }
+    }
+
+    private static void CheckResurgeCameraFramingAndFacingCodec()
+    {
+        Check(
+            SlashedDreamUltimate.DecodeResurgeFacingVariant(
+                SlashedDreamUltimate.EncodeResurgeFacingVariant(1)
+            ) == 1
+                && SlashedDreamUltimate.DecodeResurgeFacingVariant(
+                    SlashedDreamUltimate.EncodeResurgeFacingVariant(-1)
+                ) == -1,
+            "resurge facing cue variant round-trip"
+        );
+
+        int prevMaxX = Terraria.Main.maxTilesX;
+        int prevMaxY = Terraria.Main.maxTilesY;
+        int prevW = Terraria.Main.screenWidth;
+        int prevH = Terraria.Main.screenHeight;
+        try
+        {
+            Terraria.Main.maxTilesX = 4200;
+            Terraria.Main.maxTilesY = 1200;
+            Terraria.Main.screenWidth = 1920;
+            Terraria.Main.screenHeight = 1080;
+            Vector2 screenSize = new(1920f, 1080f);
+            Vector2 half = screenSize * 0.5f;
+            Vector2 origin = new(20000f, 8000f);
+
+            foreach (int facing in new[] { 1, -1 })
+            {
+                foreach (float zoom in new[] { 1.0f, 1.5f })
+                {
+                    Vector2 camPos = SlashedDreamUltimate.ComputeResurgeFrameScreenPos(
+                        origin,
+                        facing,
+                        screenSize,
+                        zoom
+                    );
+                    Vector2 playerOnScreen = half + (origin - (camPos + half)) * zoom;
+                    float expectedX =
+                        (
+                            facing >= 0
+                                ? ScreenBreakFinisherTuning.PlayerFrameRightX
+                                : 1f - ScreenBreakFinisherTuning.PlayerFrameRightX
+                        ) * screenSize.X;
+                    float expectedY = ScreenBreakFinisherTuning.PlayerFrameY * screenSize.Y;
+                    Check(
+                        MathF.Abs(playerOnScreen.X - expectedX) < 0.1f
+                            && MathF.Abs(playerOnScreen.Y - expectedY) < 0.1f,
+                        $"camera frames player at expected v70 hold slot for facing={facing}, zoom={zoom}"
+                    );
+                }
+            }
+        }
+        finally
+        {
+            Terraria.Main.maxTilesX = prevMaxX;
+            Terraria.Main.maxTilesY = prevMaxY;
+            Terraria.Main.screenWidth = prevW;
+            Terraria.Main.screenHeight = prevH;
         }
     }
 
@@ -454,6 +601,14 @@ internal static class ScreenBreakFinisherTests
                     && MathF.Abs(splitParams.Y - 1f) < 0.0001f
                     && splitParams.X > 0f,
                 "domain split stays centered and unrotated"
+            );
+            ScreenBreakFinisherSystem.Start(0, far, ushort.MaxValue, 0, facingDir: -1);
+            ScreenBreakFinisherSystem.UpdateProgress(0, 0.6f, far, false);
+            var (mirrorLine, _) = ScreenBreakFinisherSystem.GetDomainSplit(new(1920, 1080));
+            Check(
+                ScreenBreakFinisherSystem.ActiveFacingDir == -1
+                    && mirrorLine == new Vector4(0.5f, 0.5f, -1f, 0f),
+                "facing left mirrors domain split X"
             );
             Check(
                 ScreenBreakFinisherSystem.GetDomainSplit(Vector2.Zero).Line == Vector4.Zero,

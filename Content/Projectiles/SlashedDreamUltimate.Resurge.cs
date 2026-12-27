@@ -30,31 +30,36 @@ public partial class SlashedDreamUltimate
 
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
         if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
-        {
-            naughtPlayer.AddUltCameraRecoil(new Vector2(-24f, -4f));
-            naughtPlayer.PunchUltCameraZoom(-0.56f, -0.014f);
-        }
+            naughtPlayer.HoldUltCamera();
 
         ApplyDomainFlashPulse(1.0f, 1.0f);
         hitstopFrames = ScaleUltTicks(5, minTicks: 0);
 
         NPC? primaryTarget = FindPrimaryTarget();
-        Vector2 lockedCenter;
-        if (Main.netMode != NetmodeID.SinglePlayer)
-            lockedCenter = UltOrigin + new Vector2(LockedFacingDir * 160f, 0f);
-        else if (naughtPlayer != null && naughtPlayer.UltCameraLocked)
-            lockedCenter =
-                naughtPlayer.UltLockedScreenPos
-                + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
-        else
-            lockedCenter =
-                Main.screenPosition
-                + new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
-        Vector2 cleaveCenter = primaryTarget != null ? primaryTarget.Center : lockedCenter;
+        Vector2 fallbackCenter = UltOrigin + new Vector2(LockedFacingDir * 160f, 0f);
+        Vector2 screenOrigin =
+            naughtPlayer != null && naughtPlayer.UltCameraLocked
+                ? naughtPlayer.UltLockedScreenPos
+                : Main.screenPosition;
+        var (seamCenter, seamAngle) = Main.dedServ
+            ? (fallbackCenter, ScreenBreakFinisherSystem.GetSeamAngle(LockedFacingDir))
+            : ScreenBreakFinisherSystem.GetResurgeSeamWorld(
+                screenOrigin,
+                new Vector2(Main.screenWidth, Main.screenHeight),
+                Main.GameViewMatrix?.TransformationMatrix ?? Matrix.Identity,
+                LockedFacingDir,
+                fallbackCenter
+            );
+        Vector2 cleaveCenter = primaryTarget != null ? primaryTarget.Center : seamCenter;
         BeginSinglePlayerFracture(cleaveCenter, primaryTarget);
-        SendImpact(WeepCueId.UltResurge, 0, cleaveCenter, primaryTarget);
+        SendImpact(
+            WeepCueId.UltResurge,
+            EncodeResurgeFacingVariant(LockedFacingDir),
+            cleaveCenter,
+            primaryTarget
+        );
 
-        EmitResurgeSeam(lockedCenter, MathHelper.ToRadians(-11.5f));
+        EmitResurgeSeam(seamCenter, seamAngle);
 
         NaughtBalanceProfile profile = WeepBalance.Active;
         int baseDamage =
@@ -82,14 +87,14 @@ public partial class SlashedDreamUltimate
     private void EmitResurgeSeam(Vector2 seamCenter, float seamAngle)
     {
         bool persistSeam = ScreenBreakFinisherSystem.IsClassicSheathEnabled();
-        // Monumental diagonal screen-splitting cleave centered on screen, handing off into Pre-Snap 2
+        float zoom = Main.dedServ ? 1f : MathF.Max(Main.GameViewMatrix?.Zoom.X ?? 1f, 0.5f);
         ActiveSeams.Add(
             new UltCleaveSeam3D
             {
                 WorldCenter = seamCenter,
                 Angle = seamAngle,
-                HalfLength = Main.screenWidth * 0.95f,
-                HalfWidth = 52f,
+                HalfLength = MathF.Max(Main.screenWidth, 960) * 0.95f / zoom,
+                HalfWidth = 52f / zoom,
                 Seed = 0.91f,
                 Age = 0,
                 MaxAge = persistSeam ? 240 : 32,

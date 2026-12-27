@@ -64,9 +64,11 @@ def build_beveled_prism_mesh(
 
     n = pts.shape[0]
     scale = float(z0) / FOCAL
+    frame_cx = float(cfg.W) * 0.5
+    frame_cy = float(cfg.H) * 0.5
     outer_xy = np.empty((n, 2), dtype=np.float32)
-    outer_xy[:, 0] = (pts[:, 0] - float(cfg.CX)) * scale
-    outer_xy[:, 1] = (pts[:, 1] - float(cfg.CY)) * scale
+    outer_xy[:, 0] = (pts[:, 0] - frame_cx) * scale
+    outer_xy[:, 1] = (pts[:, 1] - frame_cy) * scale
 
     center_xy = outer_xy.mean(axis=0)
     inset = max(0.01, min(0.48, float(bevel_inset)))
@@ -78,9 +80,13 @@ def build_beveled_prism_mesh(
     z_outer = float(z0)
     z_back = float(z0) + thick
 
-    # Slightly taper back rim toward screen center (0, 0) for sunken cavity depth
+    # Slightly taper back rim toward the crater epicenter (CX, CY) for sunken cavity depth
     back_taper = 0.94
-    back_xy = outer_xy * back_taper
+    epic_xy = np.array(
+        [(float(cfg.CX) - frame_cx) * scale, (float(cfg.CY) - frame_cy) * scale],
+        dtype=np.float32,
+    )
+    back_xy = epic_xy + (outer_xy - epic_xy) * back_taper
 
     # Vertex layout: [0] = front center, [1..n] = front rim, [n+1..2n] = outer rim, [2n+1..3n] = back rim
     verts = np.empty((1 + 3 * n, 3), dtype=np.float32)
@@ -398,9 +404,9 @@ def render_shards_3d(
     z0, z1, z2 = v0[:, 2], v1[:, 2], v2[:, 2]
     in_front = (z0 > 0.5) & (z1 > 0.5) & (z2 > 0.5)
 
-    cx = float(cfg.CX) * (width / float(cfg.W))
-    cy = float(cfg.CY) * (height / float(cfg.H))
-    focal_s = FOCAL * (width / float(cfg.W))
+    cx = width * 0.5
+    cy = height * 0.5
+    focal_s = FOCAL * (height / float(cfg.H))
 
     inv_z = 1.0 / np.maximum(all_verts[:, 2], 1e-4)
     sx = all_verts[:, 0] * focal_s * inv_z + cx

@@ -2,6 +2,7 @@ using System;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
+using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
@@ -10,6 +11,27 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate
 {
+    internal static Vector2 ComputeResurgeFrameScreenPos(
+        Vector2 safeFrameOrigin,
+        int facingDir,
+        Vector2 screenSize,
+        float zoom
+    )
+    {
+        float playerFrameX =
+            facingDir >= 0
+                ? ScreenBreakFinisherTuning.PlayerFrameRightX
+                : 1f - ScreenBreakFinisherTuning.PlayerFrameRightX;
+        float safeZoom = zoom > 0.1f && float.IsFinite(zoom) ? zoom : 1f;
+        Vector2 halfScreen = screenSize * 0.5f;
+        Vector2 screenOffset = new(
+            (playerFrameX - 0.5f) * screenSize.X,
+            (ScreenBreakFinisherTuning.PlayerFrameY - 0.5f) * screenSize.Y
+        );
+        Vector2 desiredCenter = safeFrameOrigin - screenOffset / safeZoom;
+        return NaughtPlayer.ClampScreenPosition(desiredCenter - halfScreen);
+    }
+
     private Vector2 ComputeCombatAnchorScreenPos()
     {
         Vector2 halfScreen = new(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
@@ -33,7 +55,33 @@ public partial class SlashedDreamUltimate
 
         if (isSheathing)
         {
+            if (!hiddenCameraReleased)
+                np.HoldUltCamera();
+            return;
+        }
+
+        if (isSwinging && swingType == 3 && swingTimer >= coilEndTick)
+        {
             np.HoldUltCamera();
+            return;
+        }
+
+        if (isSwinging && swingType == 3)
+        {
+            float zoom = Main.GameViewMatrix?.Zoom.X ?? 1f;
+            Vector2 resurgeScreen = ComputeResurgeFrameScreenPos(
+                SafeFrameOrigin,
+                LockedFacingDir,
+                new Vector2(Main.screenWidth, Main.screenHeight),
+                zoom
+            );
+            np.SetUltCameraTarget(
+                resurgeScreen,
+                posStiffness: IsFastUltimateEnabled ? 16f : 11.5f,
+                desiredZoom: 1.00f,
+                zoomStiffness: 10.0f,
+                desiredVignette: 0.52f
+            );
             return;
         }
 
@@ -150,40 +198,6 @@ public partial class SlashedDreamUltimate
         }
     }
 
-    private void UpdateResurgeCamera(
-        ref Vector2 lookAhead,
-        ref float posStiffness,
-        ref float desiredZoom,
-        ref float zoomStiffness,
-        ref float desiredVignette
-    )
-    {
-        if (swingTimer < coilEndTick)
-        {
-            lookAhead = new Vector2(-38f, 0f);
-            posStiffness = 8.0f;
-            desiredZoom = 1.085f;
-            zoomStiffness = 5.5f;
-            desiredVignette = 0.58f;
-        }
-        else if (swingTimer <= blurEndTick)
-        {
-            lookAhead = new Vector2(-24f, 0f);
-            posStiffness = 4.2f;
-            desiredZoom = 0.965f;
-            zoomStiffness = 12.5f;
-            desiredVignette = 0.68f;
-        }
-        else
-        {
-            lookAhead = new Vector2(-22f, 0f);
-            posStiffness = 7.8f;
-            desiredZoom = 1.00f;
-            zoomStiffness = 6.5f;
-            desiredVignette = 0.40f;
-        }
-    }
-
     private void UpdateActiveUltCamera(
         NaughtPlayer np,
         Vector2 baseAnchorScreen,
@@ -211,16 +225,6 @@ public partial class SlashedDreamUltimate
             else if (swingType == 2)
             {
                 UpdateCrashCamera(
-                    ref lookAhead,
-                    ref posStiffness,
-                    ref desiredZoom,
-                    ref zoomStiffness,
-                    ref desiredVignette
-                );
-            }
-            else
-            {
-                UpdateResurgeCamera(
                     ref lookAhead,
                     ref posStiffness,
                     ref desiredZoom,
