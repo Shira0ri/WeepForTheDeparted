@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Microsoft.Xna.Framework.Input;
 using ReLogic.Content;
 using Terraria;
 using Terraria.DataStructures;
@@ -188,37 +187,19 @@ public class Naught : ModItem
         ArgumentNullException.ThrowIfNull(tooltips);
         const string prefix = "Mods.WeepForTheDeparted.Items.Naught.";
         NaughtBalanceProfile b = WeepBalance.Active;
-        bool shiftHeld =
-            Main.keyState.IsKeyDown(Keys.LeftShift) || Main.keyState.IsKeyDown(Keys.RightShift);
 
         int effectiveBase = NihilityProgression.GetScaledBaseDamage();
         int bonusDmg = Math.Max(0, effectiveBase - b.BaseSwordDamage);
-        string domainKey = AcheronChrysosRegistration.ResolveKey(
-            ChrysosKeybindSystem.SkillKeybind,
-            "C"
+        string? ledgerKey = AcheronChrysosRegistration.ResolveOptionalKey(
+            ChrysosKeybindSystem.LedgerKeybind
         );
-        string ultKey = AcheronChrysosRegistration.ResolveKey(ChrysosKeybindSystem.UltKeybind, "V");
+        string ledgerHint =
+            ledgerKey != null
+                ? Language.GetTextValue(prefix + "LedgerHintBound", ledgerKey)
+                : Language.GetTextValue(prefix + "LedgerHintUnbound");
 
         tooltips.Add(new TooltipLine(Mod, "AcheronLore", Language.GetTextValue(prefix + "Flavor")));
-        tooltips.Add(
-            new TooltipLine(Mod, "ComboDescription", FormatMechanicsTooltip(prefix, b, shiftHeld))
-        );
-        tooltips.Add(
-            new TooltipLine(
-                Mod,
-                "NihilityLedgerHint",
-                Language.GetTextValue(
-                    prefix + "Controls",
-                    domainKey,
-                    AcheronCharmsCatalog.FormatSeconds(b.DomainHoldDurationTicks),
-                    AcheronCharmsCatalog.ToPercent(b.DomainDrShredFraction),
-                    AcheronCharmsCatalog.ToPercent(b.DomainDefenseShredFraction),
-                    AcheronCharmsCatalog.FormatSeconds(b.DomainCooldownTicks),
-                    ultKey,
-                    NaughtPlayer.MaxSlashedDream
-                )
-            )
-        );
+        tooltips.Add(new TooltipLine(Mod, "NihilityLedgerHint", ledgerHint));
         tooltips.Add(
             new TooltipLine(
                 Mod,
@@ -232,42 +213,6 @@ public class Naught : ModItem
                     NihilityProgression.GetScaledBonusCrit()
                 )
             )
-        );
-
-        if (!shiftHeld)
-            tooltips.Add(
-                new TooltipLine(Mod, "ShiftHint", Language.GetTextValue(prefix + "ShiftHint"))
-            );
-    }
-
-    private static string FormatMechanicsTooltip(
-        string prefix,
-        NaughtBalanceProfile b,
-        bool shiftHeld
-    )
-    {
-        if (!shiftHeld)
-            return Language.GetTextValue(prefix + "CompactMechanics", b.DashMaxCharges);
-
-        float tier3BaseTotal = 4f * b.CycleSlashDamageMult;
-        int baseCutPct = AcheronCharmsCatalog.ToPercent((0.30f * tier3BaseTotal) / 3f);
-        int primaryPct = AcheronCharmsCatalog.ToPercent(
-            0.70f * tier3BaseTotal * b.OctoboltRiftBurstMult
-        );
-        return Language.GetTextValue(
-            prefix + "ExpandedMechanics",
-            b.DashMaxCharges,
-            AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[0]),
-            AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[1]),
-            AcheronCharmsCatalog.ToPercent(b.DashSlashDamageMults[2]),
-            AcheronCharmsCatalog.ToPercent(
-                b.DashSlashDamageMults[b.DashSlashDamageMults.Length - 1]
-            ),
-            AcheronCharmsCatalog.FormatSeconds(b.CloneExpiryDelayTicks),
-            AcheronCharmsCatalog.FormatSeconds(b.DashRecastWindowTicks),
-            baseCutPct,
-            primaryPct,
-            AcheronCharmsCatalog.ToPercent(b.OctoboltRiftSplashRatio)
         );
     }
 

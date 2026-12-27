@@ -86,10 +86,7 @@ internal static partial class AcheronLedgerBuilder
                     WeepBalance.Active.DashCooldownTicks / 60f
                 ),
             GetBriefDescription = static _ =>
-                Language.GetTextValue(
-                    LedgerPrefix + "Traces.FlashStep.Brief",
-                    WeepBalance.Active.DashMaxCharges
-                ),
+                Language.GetTextValue(LedgerPrefix + "Traces.FlashStep.Brief"),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
                 Language.GetTextValue(
@@ -174,10 +171,7 @@ internal static partial class AcheronLedgerBuilder
                     NaughtPlayer.MaxSlashedDream
                 ),
             GetBriefDescription = static _ =>
-                Language.GetTextValue(
-                    LedgerPrefix + "Traces.CrimsonKnot.Brief",
-                    NaughtPlayer.MaxSlashedDream
-                ),
+                Language.GetTextValue(LedgerPrefix + "Traces.CrimsonKnot.Brief"),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
                 Language.GetTextValue(
@@ -227,10 +221,7 @@ internal static partial class AcheronLedgerBuilder
                     NaughtPlayer.MaxSlashedDream
                 ),
             GetBriefDescription = static _ =>
-                Language.GetTextValue(
-                    LedgerPrefix + "Traces.Ultimate.Brief",
-                    NaughtPlayer.MaxSlashedDream
-                ),
+                Language.GetTextValue(LedgerPrefix + "Traces.Ultimate.Brief"),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
             {
@@ -314,10 +305,7 @@ internal static partial class AcheronLedgerBuilder
                 );
             },
             GetBriefDescription = static _ =>
-                Language.GetTextValue(
-                    LedgerPrefix + "Traces.Domain.Brief",
-                    AcheronCharmsCatalog.FormatSeconds(WeepBalance.Active.DomainHoldDurationTicks)
-                ),
+                Language.GetTextValue(LedgerPrefix + "Traces.Domain.Brief"),
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
             {

@@ -65,6 +65,18 @@ public class AcheronChrysosRegistration : ModSystem
     internal static string ResolveKey(ModKeybind? keybind, string fallback) =>
         keybind != null ? RT.ResolveKeybind(keybind, fallback) : fallback;
 
+    internal static string? ResolveOptionalKey(ModKeybind? keybind)
+    {
+        if (keybind == null)
+            return null;
+        string resolved = RT.ResolveKeybind(keybind, string.Empty);
+        return
+            string.IsNullOrEmpty(resolved)
+            || string.Equals(resolved, "None", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : resolved;
+    }
+
     public override void Unload()
     {
         _emblemAsset = null;

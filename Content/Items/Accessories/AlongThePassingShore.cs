@@ -3,13 +3,13 @@ using System.Collections.Generic;
 using System.Globalization;
 using ChrysosLib;
 using ChrysosLib.UI;
-using Microsoft.Xna.Framework.Input;
 using Terraria;
 using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.UI;
 
 namespace WeepForTheDeparted.Content.Items.Accessories;
 
@@ -65,102 +65,26 @@ public class AlongThePassingShore : ModItem
     private List<TooltipLine> BuildLightConeTooltipLines(int tier)
     {
         const string prefix = "Mods.WeepForTheDeparted.Items.AlongThePassingShore.";
-        bool shiftHeld =
-            Main.keyState.IsKeyDown(Keys.LeftShift) || Main.keyState.IsKeyDown(Keys.RightShift);
-        string durationSec = (WeepLightConeTuning.FizzleDurationTicks / 60f).ToString(
-            "0",
-            CultureInfo.InvariantCulture
+        string? ledgerKey = AcheronChrysosRegistration.ResolveOptionalKey(
+            ChrysosKeybindSystem.LedgerKeybind
         );
+        string ledgerHint =
+            ledgerKey != null
+                ? Language.GetTextValue(prefix + "LedgerHintBound", ledgerKey)
+                : Language.GetTextValue(prefix + "LedgerHintUnbound");
         string meleeDmg = FormatMeleeDamageTriple(tier);
         string critChance = FormatCritChanceTriple(tier);
-        string maxDmg = FormatMaxFizzleTriple(tier);
 
-        List<TooltipLine> lines =
+        return
         [
             new(Mod, "LcFlavor", Language.GetTextValue(prefix + "Flavor")),
-            new(Mod, "LcTierHeader", Language.GetTextValue(prefix + "TierHeader")),
+            new(Mod, "LcLedgerHint", ledgerHint),
+            new(
+                Mod,
+                "LcTierScaling",
+                Language.GetTextValue(prefix + "TierScaling", meleeDmg, critChance)
+            ),
         ];
-
-        if (!shiftHeld)
-        {
-            lines.Add(
-                new(
-                    Mod,
-                    "LcPassive",
-                    Language.GetTextValue(prefix + "PassiveCompact", meleeDmg, critChance)
-                )
-            );
-            lines.Add(
-                new(
-                    Mod,
-                    "LcMirageFizzle",
-                    Language.GetTextValue(prefix + "MirageCompact", durationSec, maxDmg)
-                )
-            );
-            lines.Add(new(Mod, "LcShiftHint", Language.GetTextValue(prefix + "ShiftHint")));
-            return lines;
-        }
-
-        AppendExpandedTooltipLines(lines, prefix, meleeDmg, critChance, maxDmg, durationSec);
-        return lines;
-    }
-
-    private void AppendExpandedTooltipLines(
-        List<TooltipLine> lines,
-        string prefix,
-        string meleeDmg,
-        string critChance,
-        string maxDmg,
-        string durationSec
-    )
-    {
-        AcheronLightConePlayer lcPlayer = Main.LocalPlayer.GetModPlayer<AcheronLightConePlayer>();
-        float sweetSpot = lcPlayer.LastSweetSpotRadiusPx;
-        float weaponScale = lcPlayer.LastWeaponScale;
-
-        lines.Add(
-            new(
-                Mod,
-                "LcPassive",
-                Language.GetTextValue(prefix + "PassiveExpanded", meleeDmg, critChance)
-            )
-        );
-        lines.Add(
-            new(
-                Mod,
-                "LcMirageFizzle",
-                Language.GetTextValue(prefix + "MirageExpanded", durationSec)
-            )
-        );
-        lines.Add(
-            new(
-                Mod,
-                "LcSteerer",
-                Language.GetTextValue(
-                    prefix + "SteererExpanded",
-                    maxDmg,
-                    WeepLightConeTuning.FizzleDebuffCap,
-                    WeepLightConeTuning.OuterFalloffMultiplier.ToString(
-                        "0.##",
-                        CultureInfo.InvariantCulture
-                    )
-                )
-            )
-        );
-        lines.Add(
-            new(
-                Mod,
-                "LcRangeReadout",
-                Language.GetTextValue(
-                    prefix + "RangeReadout",
-                    MathF.Round(sweetSpot).ToString("0", CultureInfo.InvariantCulture),
-                    weaponScale.ToString("0.00", CultureInfo.InvariantCulture),
-                    MathF
-                        .Round(sweetSpot * WeepLightConeTuning.OuterFalloffMultiplier)
-                        .ToString("0", CultureInfo.InvariantCulture)
-                )
-            )
-        );
     }
 
     private static string FormatMeleeDamageTriple(int tier) =>
@@ -175,13 +99,6 @@ public class AlongThePassingShore : ModItem
             tier,
             WeepLightConeTuning.PassiveCritChanceBonus,
             static v => $"{v.ToString("0", CultureInfo.InvariantCulture)}%"
-        );
-
-    private static string FormatMaxFizzleTriple(int tier) =>
-        ChrysosLedgerRichText.FormatTierTriple(
-            tier,
-            WeepLightConeTuning.MaxFizzleFinalDamageBonus,
-            static v => $"{MathF.Round(v * 100f).ToString("0", CultureInfo.InvariantCulture)}%"
         );
 
     private static int FindTooltipInsertIndex(List<TooltipLine> tooltips)

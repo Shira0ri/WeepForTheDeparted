@@ -22,6 +22,8 @@ internal static partial class AcheronLedgerBuilder
             IsUnlocked = static () => NihilityProgression.IsAscensionUnlocked(0),
             GetKeybindOrCost = static () =>
                 Language.GetTextValue(LedgerPrefix + "Traces.RedOni.Cost"),
+            GetBriefDescription = static _ =>
+                Language.GetTextValue(LedgerPrefix + "Traces.RedOni.Brief"),
             GetDescription = static _ =>
             {
                 NaughtBalanceProfile p = WeepBalance.Active;
@@ -47,6 +49,8 @@ internal static partial class AcheronLedgerBuilder
             IsUnlocked = static () => NihilityProgression.IsAscensionUnlocked(1),
             GetKeybindOrCost = static () =>
                 Language.GetTextValue(LedgerPrefix + "Traces.AbyssGrip.Cost"),
+            GetBriefDescription = static _ =>
+                Language.GetTextValue(LedgerPrefix + "Traces.AbyssGrip.Brief"),
             GetDescription = static _ =>
             {
                 NaughtBalanceProfile p = WeepBalance.Active;
@@ -74,6 +78,8 @@ internal static partial class AcheronLedgerBuilder
             IsUnlocked = static () => NihilityProgression.IsAscensionUnlocked(2),
             GetKeybindOrCost = static () =>
                 Language.GetTextValue(LedgerPrefix + "Traces.ThunderCore.Cost"),
+            GetBriefDescription = static _ =>
+                Language.GetTextValue(LedgerPrefix + "Traces.ThunderCore.Brief"),
             GetDescription = static _ =>
             {
                 NaughtBalanceProfile p = WeepBalance.Active;

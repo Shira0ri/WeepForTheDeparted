@@ -392,6 +392,10 @@ public static class AcheronUiTests
                         && trace.GetUnlockBossName is not null
                         && !string.IsNullOrEmpty(trace.GetUnlockBossName())
                 );
+                Check(
+                    trace.GetBriefDescription is not null
+                        && !string.IsNullOrEmpty(trace.GetBriefDescription(dummy))
+                );
             }
         }
 
