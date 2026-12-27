@@ -72,10 +72,7 @@ public partial class NaughtPlayer : ModPlayer
         proj.CritChance = GetNaughtCritChance();
         if (proj.ModProjectile is SlashedDreamUltimate ult)
             ult.IsPartialDomain = isPartial;
-        ChrysosAuthoritySystem.NotifyUltCastServer(
-            Player.whoAmI,
-            NihilityProgression.AcheronHeirKey
-        );
+        ChrysosUltEnergy.NotifyUltCastServer(Player.whoAmI, NihilityProgression.AcheronHeirKey);
         NotifyBladeModUltimateCast();
     }
 

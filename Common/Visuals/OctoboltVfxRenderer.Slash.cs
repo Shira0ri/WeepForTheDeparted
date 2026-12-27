@@ -163,9 +163,9 @@ internal static partial class OctoboltVfxRenderer
                 !IsValid
                 || ended
                 || device is not { IsDisposed: false }
-                || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashShader, out Effect? fx)
+                || !WeepRenderScope.TryGetLoaded(ChrysosShaders.SlashShader, out Effect? fx)
                 || !WeepRenderScope.TryGetLoaded(
-                    ChrysosShaderLoader.SlashBrush01,
+                    ChrysosShaders.SlashBrush01,
                     out Texture2D? brushTex
                 )
                 || noiseTex == null

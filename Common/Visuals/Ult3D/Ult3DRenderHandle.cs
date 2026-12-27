@@ -14,7 +14,7 @@ namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
 /// <summary>
 /// Client 2.5D perspective renderer consuming Ult3DScene snapshots in two passes
-/// bracketing Terraria's native player draw via ChrysosWorldRenderSystem:
+/// bracketing Terraria's native player draw via ChrysosWorldRender:
 /// - DrawBeforePlayers: far (-Z) SlashShader ribbons, Z-sorted NihilityAfterimageRenderer afterimages, and far 3D blade.
 /// - DrawAfterPlayers: front 3D blade/sheath, near (+Z) SlashShader ribbons, cleaved reality seams, crimson vignette, and gleam flashes.
 /// </summary>
@@ -151,9 +151,9 @@ public static partial class Ult3DRenderHandle
                 "WeepForTheDeparted/Content/Items/Weapons/NaughtUnsheathHilt"
             );
         if (cachedBrushTex is not { IsDisposed: false })
-            cachedBrushTex = ChrysosShaderLoader.SlashBrush01?.Value;
+            cachedBrushTex = ChrysosShaders.SlashBrush01?.Value;
         if (cachedNoiseTex is not { IsDisposed: false })
-            cachedNoiseTex = ChrysosShaderLoader.RiftNoise?.Value;
+            cachedNoiseTex = ChrysosShaders.RiftNoise?.Value;
     }
 
     private static Texture2D? TryLoadTexture(string path)

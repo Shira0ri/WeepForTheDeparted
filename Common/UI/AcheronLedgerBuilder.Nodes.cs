@@ -235,10 +235,7 @@ internal static partial class AcheronLedgerBuilder
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
             {
-                string key = AcheronChrysosRegistration.ResolveKey(
-                    ChrysosKeybindSystem.UltKeybind,
-                    "V"
-                );
+                string key = AcheronChrysosRegistration.ResolveKey(ChrysosKeybinds.UltKeybind, "V");
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.Ultimate.Cost",
                     key,
@@ -249,11 +246,11 @@ internal static partial class AcheronLedgerBuilder
             {
                 NaughtBalanceProfile b = WeepBalance.Active;
                 string ultKey = AcheronChrysosRegistration.ResolveKey(
-                    ChrysosKeybindSystem.UltKeybind,
+                    ChrysosKeybinds.UltKeybind,
                     "V"
                 );
                 string domKey = AcheronChrysosRegistration.ResolveKey(
-                    ChrysosKeybindSystem.SkillKeybind,
+                    ChrysosKeybinds.SkillKeybind,
                     "C"
                 );
                 return Language.GetTextValue(
@@ -321,7 +318,7 @@ internal static partial class AcheronLedgerBuilder
             {
                 NaughtBalanceProfile b = WeepBalance.Active;
                 string key = AcheronChrysosRegistration.ResolveKey(
-                    ChrysosKeybindSystem.SkillKeybind,
+                    ChrysosKeybinds.SkillKeybind,
                     "C"
                 );
                 return Language.GetTextValue(
@@ -336,7 +333,7 @@ internal static partial class AcheronLedgerBuilder
                 NaughtBalanceProfile b = WeepBalance.Active;
                 bool hasE4 = NaughtPlayer.HasEidolon4;
                 string domKey = AcheronChrysosRegistration.ResolveKey(
-                    ChrysosKeybindSystem.SkillKeybind,
+                    ChrysosKeybinds.SkillKeybind,
                     "C"
                 );
                 return Language.GetTextValue(

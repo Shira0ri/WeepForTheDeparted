@@ -59,7 +59,7 @@ public class VoidSparkPrt : WeepParticle
     public override void Draw(SpriteBatch sb)
     {
         ArgumentNullException.ThrowIfNull(sb);
-        if (!WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SoftBloomOrb, out Texture2D? tex))
+        if (!WeepRenderScope.TryGetLoaded(ChrysosShaders.SoftBloomOrb, out Texture2D? tex))
             return;
 
         Vector2 origin = tex.Size() * 0.5f;

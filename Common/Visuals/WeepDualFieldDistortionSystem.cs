@@ -108,7 +108,7 @@ internal static class WeepDualFieldDistortionSystem
             )
         )
             return false;
-        ChrysosDualFieldDistortionSystem.EnqueueDistortion(batch =>
+        ChrysosDualFieldDistortion.EnqueueDistortion(batch =>
             DrawRing(batch, center, radius, thickness, strength)
         );
         return true;
@@ -118,7 +118,7 @@ internal static class WeepDualFieldDistortionSystem
     {
         if (!WeepVolumetricMist.IsValidCircle(world, radius))
             return false;
-        ChrysosDualFieldDistortionSystem.EnqueueDistortion(batch =>
+        ChrysosDualFieldDistortion.EnqueueDistortion(batch =>
             DrawWorldRing(batch, world, radius, WeepDistortionTuning.Strength)
         );
         return true;
@@ -219,9 +219,7 @@ internal static class WeepDualFieldDistortionSystem
     {
         if (!WeepVolumetricMist.IsValidCircle(world, radius))
             return;
-        ChrysosDualFieldDistortionSystem.EnqueueExclusion(batch =>
-            DrawWorldDisc(batch, world, radius)
-        );
+        ChrysosDualFieldDistortion.EnqueueExclusion(batch => DrawWorldDisc(batch, world, radius));
     }
 
     private static void DrawWorldDisc(SpriteBatch batch, Vector2 world, float radius)

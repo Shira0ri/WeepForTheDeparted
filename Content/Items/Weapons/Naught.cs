@@ -174,7 +174,7 @@ public class Naught : ModItem
     public override void ModifyWeaponDamage(Player player, ref StatModifier damage)
     {
         int targetBaseDamage = NihilityProgression.GetScaledBaseDamage();
-        ChrysosLedgerSystem.ApplyScaledBaseDamage(Item, targetBaseDamage, ref damage);
+        ChrysosProgression.ApplyScaledBaseDamage(Item, targetBaseDamage, ref damage);
     }
 
     public override void ModifyWeaponCrit(Player player, ref float crit)
@@ -191,7 +191,7 @@ public class Naught : ModItem
         int effectiveBase = NihilityProgression.GetScaledBaseDamage();
         int bonusDmg = Math.Max(0, effectiveBase - b.BaseSwordDamage);
         string? ledgerKey = AcheronChrysosRegistration.ResolveOptionalKey(
-            ChrysosKeybindSystem.LedgerKeybind
+            ChrysosKeybinds.LedgerKeybind
         );
         string ledgerHint =
             ledgerKey != null

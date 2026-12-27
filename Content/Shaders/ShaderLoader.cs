@@ -73,7 +73,7 @@ public sealed class ShaderLoader : ModSystem
             attempted[index] = true;
             try
             {
-                slots[index] = ChrysosShaderLoader.LoadShader(mod, relativePath);
+                slots[index] = ChrysosShaders.LoadShader(mod, relativePath);
             }
             catch (Exception ex)
                 when (ex

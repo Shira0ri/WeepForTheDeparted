@@ -39,8 +39,8 @@ internal static class NaughtSlashArcRenderer
         if (
             fx == null
             || fx.IsDisposed
-            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashBrush01, out Texture2D? brush)
-            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.NoiseSoft01, out Texture2D? noise)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.SlashBrush01, out Texture2D? brush)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.NoiseSoft01, out Texture2D? noise)
         )
             return false;
 

@@ -157,7 +157,7 @@ public static partial class DomainWater
     private static void ReleaseWakeTarget()
     {
         wakeTarget = null;
-        ChrysosRenderTargetPool.Release(WakeOwner);
+        ChrysosRenderTargets.Release(WakeOwner);
     }
 
     internal static void UpdateWakes(in DomainPresentationFrame frame)
@@ -251,7 +251,7 @@ public static partial class DomainWater
         int height = Math.Max(1, Main.screenHeight / divisor);
         if (wakeTarget != null && (wakeTarget.Width != width || wakeTarget.Height != height))
             ReleaseWakeTarget();
-        wakeTarget = ChrysosRenderTargetPool
+        wakeTarget = ChrysosRenderTargets
             .Request(
                 WakeOwner,
                 width,

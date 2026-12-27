@@ -12,7 +12,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs;
 public partial class CrimsonKnotGlobalNpc
 {
     /// <summary>
-    /// Registered with ChrysosCombatModifierSystem so Grip of the Abyss participates in the shared 35% Vulnerability cap.
+    /// Registered with ChrysosCombatModifiers so Grip of the Abyss participates in the shared 35% Vulnerability cap.
     /// </summary>
     public static float GetAbyssGripVulnerability(NPC npc)
     {

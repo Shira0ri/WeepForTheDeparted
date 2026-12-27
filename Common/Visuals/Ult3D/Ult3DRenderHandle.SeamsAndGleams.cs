@@ -18,7 +18,7 @@ public static partial class Ult3DRenderHandle
         Ult3DScene scene
     )
     {
-        Effect? fx = ChrysosShaderLoader.SlashShader?.Value;
+        Effect? fx = ChrysosShaders.SlashShader?.Value;
         if (
             fx is not { IsDisposed: false }
             || fx.CurrentTechnique is not { Passes.Count: > 0 } technique

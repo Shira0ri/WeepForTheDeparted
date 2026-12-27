@@ -34,7 +34,7 @@ public partial class NihilityDomainSystem : ModSystem
 
         try
         {
-            ChrysosPostProcessSystem.Register(new NihilityPostFilterPass());
+            ChrysosPostProcess.Register(new NihilityPostFilterPass());
 
             SkyManager.Instance[BlackHoleSky.Name] = new BlackHoleSky();
             skyRegistered = true;
@@ -92,7 +92,7 @@ public partial class NihilityDomainSystem : ModSystem
         DomainPresentation.ClearAll();
         DomainStarSystem.Clear();
         NihilityDomainRender.ReleaseTargets();
-        ChrysosRenderTargetPool.Release(NihilityDomainBloom.ScratchOwner);
+        ChrysosRenderTargets.Release(NihilityDomainBloom.ScratchOwner);
     }
 
     private static float ScaleVolume(float volume) =>
@@ -137,7 +137,7 @@ public partial class NihilityDomainSystem : ModSystem
             IL_ActiveSound.Update -= ScaleAmbientSound;
             domainFilter = null;
             skyRegistered = false;
-            ChrysosPostProcessSystem.Unregister(NihilityPostFilterPass.PassId);
+            ChrysosPostProcess.Unregister(NihilityPostFilterPass.PassId);
         }
     }
 

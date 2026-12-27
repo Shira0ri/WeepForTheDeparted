@@ -35,7 +35,7 @@ public static partial class NihilityDismemberRender
         IsCapturingSnapshot = false;
         captureColors.Clear();
         staleKeys.Clear();
-        ChrysosRenderTargetPool.Release(ScreenBackupOwner);
+        ChrysosRenderTargets.Release(ScreenBackupOwner);
     }
 
     internal static void CapturePendingActors(SpriteBatch sb, GraphicsDevice gd)
@@ -113,7 +113,7 @@ public static partial class NihilityDismemberRender
 
         try
         {
-            RenderTarget2D? backup = ChrysosRenderTargetPool
+            RenderTarget2D? backup = ChrysosRenderTargets
                 .Request(
                     ScreenBackupOwner,
                     source.Width,

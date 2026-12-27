@@ -86,7 +86,7 @@ public static partial class DomainWater
         if (fallback is not { IsDisposed: false })
             fallback = null;
         Texture2D? capillary = WeepRenderScope.TryGetLoaded(
-            ChrysosShaderLoader.WaterCapillaryPack,
+            ChrysosShaders.WaterCapillaryPack,
             out Texture2D? loadedCapillary
         )
             ? loadedCapillary

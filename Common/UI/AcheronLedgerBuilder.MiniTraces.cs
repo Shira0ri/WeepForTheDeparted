@@ -203,13 +203,13 @@ internal static partial class AcheronLedgerBuilder
 
     internal static bool IsMiniTraceUnlocked(ChrysosVanillaStage reqVanilla)
     {
-        if (ChrysosLedgerSystem.IsCalamityLoaded)
+        if (ChrysosProgression.IsCalamityLoaded)
         {
-            return (int)ChrysosLedgerSystem.CalamityStage
+            return (int)ChrysosProgression.CalamityStage
                 >= NihilityProgression.MapVanillaToCalamityStageIndex(reqVanilla);
         }
 
-        return ChrysosLedgerSystem.VanillaStage >= reqVanilla;
+        return ChrysosProgression.VanillaStage >= reqVanilla;
     }
 
     internal static int GetStageTableValue(

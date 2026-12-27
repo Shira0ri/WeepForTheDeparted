@@ -206,7 +206,7 @@ public partial class VoidFissure : WeepProjectile, IVolumetricMistEmitter
         float scale = openIn * closeOut;
         if (scale <= 0.05f)
             return;
-        ChrysosBlackHoleLensingSystem.QueueSingularity(
+        ChrysosBlackHoleLensing.QueueSingularity(
             new ChrysosBlackHoleLensingParams(
                 anchorCenter,
                 damageRadius * 0.26f * scale,

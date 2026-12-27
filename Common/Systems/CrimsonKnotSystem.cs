@@ -66,7 +66,7 @@ public partial class CrimsonKnotSystem : ModSystem
 
     public override void PostSetupContent()
     {
-        ChrysosCombatModifierSystem.RegisterCappedVulnerabilityProvider(
+        ChrysosCombatModifiers.RegisterCappedVulnerabilityProvider(
             CrimsonKnotGlobalNpc.GetAbyssGripVulnerability
         );
     }

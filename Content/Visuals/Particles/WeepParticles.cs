@@ -38,7 +38,7 @@ public static class WeepParticles
     )
         where T : ChrysosParticle, new()
     {
-        T? particle = ChrysosParticleSystem.Spawn<T>(position);
+        T? particle = ChrysosParticles.Spawn<T>(position);
         if (particle == null)
             return null;
 

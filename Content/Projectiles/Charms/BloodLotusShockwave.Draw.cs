@@ -62,7 +62,7 @@ public partial class BloodLotusShockwave
         Effect? fx = ShaderLoader.BloodLotusShader;
         if (
             fx is not { IsDisposed: false }
-            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.RiftNoise, out Texture2D? noise)
         )
             return false;
 

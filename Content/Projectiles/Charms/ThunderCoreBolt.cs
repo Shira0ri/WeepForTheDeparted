@@ -238,7 +238,7 @@ public class ThunderCoreBolt : WeepProjectile
         Effect? fx = ShaderLoader.ThunderCoreShader;
         if (
             fx is not { IsDisposed: false }
-            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.RiftNoise, out Texture2D? noise)
         )
             return false;
 

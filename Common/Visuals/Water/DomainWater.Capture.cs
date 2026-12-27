@@ -83,8 +83,8 @@ public static partial class DomainWater
                 || _source.Height != height
             )
         )
-            ChrysosRenderTargetPool.Release(SourceOwner);
-        _source = ChrysosRenderTargetPool
+            ChrysosRenderTargets.Release(SourceOwner);
+        _source = ChrysosRenderTargets
             .Request(SourceOwner, width, height, usage: RenderTargetUsage.PreserveContents)
             .Target;
         if (_source is not { IsDisposed: false, IsContentLost: false })

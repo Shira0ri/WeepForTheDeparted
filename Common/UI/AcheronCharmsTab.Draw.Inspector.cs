@@ -477,6 +477,6 @@ internal static partial class AcheronCharmsTab
         List<TextSnippet[]> dst
     )
     {
-        ChrysosLedgerRichText.WrapRichText(text, font, maxWidth, scale, baseColor, dst, 200);
+        ChrysosUiText.WrapRichText(text, font, maxWidth, scale, baseColor, dst, 200);
     }
 }

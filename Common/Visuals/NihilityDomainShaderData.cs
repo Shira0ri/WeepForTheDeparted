@@ -66,7 +66,7 @@ public class NihilityDomainShaderData : ScreenShaderData
             if (ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? gd))
             {
                 DomainPresentation.BindBreakMaskTexture(gd);
-                gd.Textures[2] = ChrysosShaderLoader.WaterCapillaryPack
+                gd.Textures[2] = ChrysosShaders.WaterCapillaryPack
                     is { IsLoaded: true, Value: { IsDisposed: false } capillary }
                     ? capillary
                     : TextureAssets.MagicPixel?.Value;

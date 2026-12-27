@@ -141,7 +141,7 @@ internal static class WeepEntityChainSystem
     }
 
     private static bool QueuePlayer(Player player, Effect shader) =>
-        ChrysosEntityShaderChainSystem.QueueEntity(
+        ChrysosEntityShaderChain.QueueEntity(
             new(
                 PlayerKey,
                 _ => CapturePlayer(player),
@@ -201,7 +201,7 @@ internal static class WeepEntityChainSystem
             npc.spriteDirection == 1 ? SpriteEffects.FlipHorizontally : SpriteEffects.None
         );
         if (
-            ChrysosEntityShaderChainSystem.QueueEntity(
+            ChrysosEntityShaderChain.QueueEntity(
                 new(
                     NpcKey(npc.whoAmI),
                     batch => CaptureNpc(batch, snapshot),
@@ -289,7 +289,7 @@ internal static class WeepEntityChainSystem
                         npc.active,
                         npc.behindTiles == behindTiles
                     )
-                    || !ChrysosEntityShaderChainSystem.TryGetResult(
+                    || !ChrysosEntityShaderChain.TryGetResult(
                         NpcKey(entry.Index),
                         out RenderTarget2D? target
                     )
@@ -334,7 +334,7 @@ internal static class WeepEntityChainSystem
             || capturing
             || !playerQueued
             || Main.gameMenu
-            || !ChrysosEntityShaderChainSystem.TryGetResult(PlayerKey, out RenderTarget2D? target)
+            || !ChrysosEntityShaderChain.TryGetResult(PlayerKey, out RenderTarget2D? target)
             || target is not { IsDisposed: false }
         )
             return;

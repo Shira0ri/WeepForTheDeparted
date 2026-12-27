@@ -169,10 +169,7 @@ public partial class NaughtPlayer : ModPlayer
     public bool IsNaughtHeld => Player.HeldItem?.type == ModContent.ItemType<Naught>();
     public bool IsNaughtActive =>
         IsNaughtHeld
-        || ChrysosAuthoritySystem.IsPlayerInStowWindow(
-            Player.whoAmI,
-            NihilityProgression.AcheronHeirKey
-        );
+        || ChrysosStow.IsPlayerInStowWindow(Player.whoAmI, NihilityProgression.AcheronHeirKey);
     public bool IsNaughtEquipped => IsNaughtActive;
     private int ultLockedSlot = -1;
     private int bladeUltimateCastId;

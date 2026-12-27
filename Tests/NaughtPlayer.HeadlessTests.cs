@@ -23,7 +23,7 @@ public partial class NaughtPlayer
     {
         Func<bool> forbiddenServerUiQuery = static () =>
             throw new InvalidOperationException("Remote input queried client UI.");
-        ChrysosUltInputSystem.RegisterWorldInputBlocker(forbiddenServerUiQuery);
+        ChrysosUltInput.RegisterWorldInputBlocker(forbiddenServerUiQuery);
         try
         {
             // A dead owner prevents gameplay dispatch after the real packet decoder updates state.
@@ -47,7 +47,7 @@ public partial class NaughtPlayer
         }
         finally
         {
-            ChrysosUltInputSystem.UnregisterWorldInputBlocker(forbiddenServerUiQuery);
+            ChrysosUltInput.UnregisterWorldInputBlocker(forbiddenServerUiQuery);
         }
     }
 

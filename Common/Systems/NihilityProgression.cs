@@ -17,9 +17,9 @@ public static class NihilityProgression
     public static bool IsAscensionUnlocked(int index) =>
         index switch
         {
-            0 => ChrysosLedgerSystem.IsA2Unlocked,
-            1 => ChrysosLedgerSystem.IsA4Unlocked,
-            2 => ChrysosLedgerSystem.IsA6Unlocked,
+            0 => ChrysosProgression.IsA2Unlocked,
+            1 => ChrysosProgression.IsA4Unlocked,
+            2 => ChrysosProgression.IsA6Unlocked,
             _ => false,
         };
 
@@ -120,9 +120,9 @@ public static class NihilityProgression
         int stageOverride = ModContent.GetInstance<ChrysosLedgerConfig>()?.ProgressionStageOverride
             ?? -1;
         if (stageOverride >= 0)
-            return ChrysosLedgerSystem.IsCalamityLoaded
-                ? IsCharmUnlockedForCalamityStage(charmId, ChrysosLedgerSystem.CalamityStage)
-                : IsCharmUnlockedForStage(charmId, ChrysosLedgerSystem.VanillaStage);
+            return ChrysosProgression.IsCalamityLoaded
+                ? IsCharmUnlockedForCalamityStage(charmId, ChrysosProgression.CalamityStage)
+                : IsCharmUnlockedForStage(charmId, ChrysosProgression.VanillaStage);
 
         return IsCharmUnlockedByBossFlags(charmId);
     }
@@ -154,13 +154,13 @@ public static class NihilityProgression
     {
         return index switch
         {
-            0 => ChrysosLedgerSystem.IsE1Unlocked,
-            1 => ChrysosLedgerSystem.IsE2Unlocked,
-            2 => ChrysosLedgerSystem.IsE3Unlocked,
-            3 => ChrysosLedgerSystem.IsE4Unlocked,
-            4 => ChrysosLedgerSystem.IsE5Unlocked,
-            5 => ChrysosLedgerSystem.IsE6Unlocked,
-            6 => ChrysosLedgerSystem.IsPostMoonLordUnlocked,
+            0 => ChrysosProgression.IsE1Unlocked,
+            1 => ChrysosProgression.IsE2Unlocked,
+            2 => ChrysosProgression.IsE3Unlocked,
+            3 => ChrysosProgression.IsE4Unlocked,
+            4 => ChrysosProgression.IsE5Unlocked,
+            5 => ChrysosProgression.IsE6Unlocked,
+            6 => ChrysosProgression.IsPostMoonLordUnlocked,
             _ => false,
         };
     }
@@ -208,18 +208,18 @@ public static class NihilityProgression
     {
         WeepBalanceMode mode = WeepConfig.Instance?.BalanceMode ?? WeepBalanceMode.Auto;
         if (mode == WeepBalanceMode.Vanilla)
-            return ChrysosLedgerSystem.GetProgressionValue(vanillaTable, ReadOnlySpan<int>.Empty);
+            return ChrysosProgression.GetProgressionValue(vanillaTable, ReadOnlySpan<int>.Empty);
 
-        if (mode == WeepBalanceMode.Calamity && !ChrysosLedgerSystem.IsCalamityLoaded)
+        if (mode == WeepBalanceMode.Calamity && !ChrysosProgression.IsCalamityLoaded)
             return calamityTable[
                 Math.Clamp(
-                    MapVanillaToCalamityStageIndex(ChrysosLedgerSystem.VanillaStage),
+                    MapVanillaToCalamityStageIndex(ChrysosProgression.VanillaStage),
                     0,
                     calamityTable.Length - 1
                 )
             ];
 
-        return ChrysosLedgerSystem.GetProgressionValue(vanillaTable, calamityTable);
+        return ChrysosProgression.GetProgressionValue(vanillaTable, calamityTable);
     }
 
     public static int GetScaledBaseDamage() =>
@@ -238,9 +238,9 @@ public static class NihilityProgression
     {
         get
         {
-            if (WeepCompatibility.IsCalamityBalanceActive && ChrysosLedgerSystem.IsCalamityLoaded)
+            if (WeepCompatibility.IsCalamityBalanceActive && ChrysosProgression.IsCalamityLoaded)
             {
-                return ChrysosLedgerSystem.CalamityStage switch
+                return ChrysosProgression.CalamityStage switch
                 {
                     ChrysosCalamityStage.PreBoss => "Pre-Boss",
                     ChrysosCalamityStage.PostDesertScourge => "Post-Desert Scourge",
@@ -267,7 +267,7 @@ public static class NihilityProgression
                 };
             }
 
-            return ChrysosLedgerSystem.VanillaStage switch
+            return ChrysosProgression.VanillaStage switch
             {
                 ChrysosVanillaStage.PreBoss => "Pre-Boss",
                 ChrysosVanillaStage.PostKingSlime => "Post-King Slime",

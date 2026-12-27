@@ -125,20 +125,20 @@ internal static class NaughtSureHitAndE4Tests
 
         try
         {
-            ChrysosCombatModifierSystem.RegisterDynamicDamageReductionShredBuff(
+            ChrysosCombatModifiers.RegisterDynamicDamageReductionShredBuff(
                 BuffID.Bleeding,
                 () => WeepBalance.ActiveDomainDrShredFraction(simulatedE4),
                 () => WeepBalance.ActiveDomainDefenseShredFraction(simulatedE4)
             );
 
-            float baseDefMult = ChrysosCombatModifierSystem.GetDefenseShredMultiplier(npc);
+            float baseDefMult = ChrysosCombatModifiers.GetDefenseShredMultiplier(npc);
             Check(
                 MathF.Abs(baseDefMult - (1f - 0.45f)) < 0.0001f,
                 $"Base 0%-DR DEF shred expected 0.55, got {baseDefMult}."
             );
 
             simulatedE4 = true;
-            float e4DefMult = ChrysosCombatModifierSystem.GetDefenseShredMultiplier(npc);
+            float e4DefMult = ChrysosCombatModifiers.GetDefenseShredMultiplier(npc);
             Check(
                 MathF.Abs(e4DefMult - (1f - 0.75f)) < 0.0001f,
                 $"E4 0%-DR DEF shred expected 0.25, got {e4DefMult}."
@@ -146,11 +146,11 @@ internal static class NaughtSureHitAndE4Tests
         }
         finally
         {
-            ChrysosCombatModifierSystem.UnregisterDamageReductionShredBuff(BuffID.Bleeding);
+            ChrysosCombatModifiers.UnregisterDamageReductionShredBuff(BuffID.Bleeding);
         }
 
         Check(
-            MathF.Abs(ChrysosCombatModifierSystem.GetDefenseShredMultiplier(npc) - 1f) < 0.0001f,
+            MathF.Abs(ChrysosCombatModifiers.GetDefenseShredMultiplier(npc) - 1f) < 0.0001f,
             "UnregisterDamageReductionShredBuff must fully restore neutral defense multiplier."
         );
     }

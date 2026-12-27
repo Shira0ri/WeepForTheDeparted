@@ -15,8 +15,8 @@ public partial class NaughtClone
         Effect? fx = ShaderLoader.SyncCrossSlashShader;
         if (
             fx is not { IsDisposed: false }
-            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashBrush01, out Texture2D? brush)
-            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.SlashBrush01, out Texture2D? brush)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.RiftNoise, out Texture2D? noise)
         )
             return;
 

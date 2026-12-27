@@ -24,7 +24,7 @@ public partial class OctoboltCrossRift
                 * NaughtDomainAttackTuning.FinaleSingularityQuadScale
                 * NaughtDomainAttackTuning.FinaleSingularityCoreNormRadius
                 * MathF.Min(1f, timer / NaughtDomainAttackTuning.FinaleSingularityPopTicks);
-            ChrysosBlackHoleLensingSystem.QueueSingularity(
+            ChrysosBlackHoleLensing.QueueSingularity(
                 new ChrysosBlackHoleLensingParams(
                     Projectile.Center,
                     horizonRadius,

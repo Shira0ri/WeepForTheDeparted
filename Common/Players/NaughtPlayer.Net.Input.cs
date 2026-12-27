@@ -20,12 +20,12 @@ public partial class NaughtPlayer
     private bool hasInputResync;
 
     private static bool IsLocalWorldInputBlocked =>
-        !Main.dedServ && ChrysosUltInputSystem.IsWorldInputBlocked();
+        !Main.dedServ && ChrysosUltInput.IsWorldInputBlocked();
 
     private static byte SamplePhysicalHeld() =>
         (byte)(
             (Main.mouseLeft ? 1 : 0)
-            | (ChrysosKeybindSystem.UltKeybind?.Current == true ? 2 : 0)
+            | (ChrysosKeybinds.UltKeybind?.Current == true ? 2 : 0)
             | (Main.mouseRight ? 4 : 0)
         );
 
@@ -56,8 +56,8 @@ public partial class NaughtPlayer
         byte physicalHeld = SamplePhysicalHeld();
         byte held = (byte)((physicalHeld & 2) | (Player.mouseInterface ? 0 : physicalHeld & 1));
         byte edges = (byte)(
-            (ChrysosKeybindSystem.SkillKeybind?.JustPressed == true ? 16 : 0)
-            | (ChrysosKeybindSystem.UltKeybind?.JustPressed == true ? 32 : 0)
+            (ChrysosKeybinds.SkillKeybind?.JustPressed == true ? 16 : 0)
+            | (ChrysosKeybinds.UltKeybind?.JustPressed == true ? 32 : 0)
         );
         if (
             Main.netMode != NetmodeID.SinglePlayer
@@ -348,7 +348,7 @@ public partial class NaughtPlayer
         Main.netMode == NetmodeID.SinglePlayer
             ? !IsLocalWorldInputBlocked
                 && (blockedHeld & 2) == 0
-                && ChrysosKeybindSystem.UltKeybind?.Current == true
+                && ChrysosKeybinds.UltKeybind?.Current == true
             : HasFreshInput && (remoteButtons & 2) != 0;
 
     internal bool ConsumeUltimatePress()
@@ -356,7 +356,7 @@ public partial class NaughtPlayer
         if (Main.netMode == NetmodeID.SinglePlayer)
             return !IsLocalWorldInputBlocked
                 && (blockedHeld & 2) == 0
-                && ChrysosKeybindSystem.UltKeybind?.JustPressed == true;
+                && ChrysosKeybinds.UltKeybind?.JustPressed == true;
 
         bool pressed = HasFreshInput && (remoteButtons & 32) != 0;
         remoteButtons &= 3;

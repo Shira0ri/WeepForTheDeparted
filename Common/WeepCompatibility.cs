@@ -31,7 +31,7 @@ public static class WeepCompatibility
     /// Returns Calamity's TrueMeleeDamageClass if Calamity Mod is installed and active;
     /// otherwise safely falls back to standard DamageClass.Melee.
     /// </summary>
-    public static DamageClass TrueMelee => ChrysosCombatHelper.TrueMeleeDamageClass;
+    public static DamageClass TrueMelee => ChrysosCombat.TrueMeleeDamageClass;
 
     public static DamageClass TrueMeleeNoSpeed
     {
@@ -42,7 +42,7 @@ public static class WeepCompatibility
         }
     }
 
-    public static bool HasCalamity => ChrysosLedgerSystem.IsCalamityLoaded;
+    public static bool HasCalamity => ChrysosProgression.IsCalamityLoaded;
     public static bool HasNotQuiteNitrate { get; private set; }
 
     internal static void Load() => HasNotQuiteNitrate = ModLoader.HasMod("NotQuiteNitrate");
@@ -57,7 +57,7 @@ public static class WeepCompatibility
     /// <summary>
     /// Applies ChrysosLib-unified proportional Calamity DR bypass (respecting unbreakableDR and
     /// the shared 25% cap), with Vanilla / 0%-DR armor-penetration fallback matching
-    /// <see cref="ChrysosCombatModifierSystem.ApplyDamageBypassToHit"/>.
+    /// <see cref="ChrysosCombatModifiers.ApplyDamageBypassToHit"/>.
     /// </summary>
     public static void ApplyProportionalDrBypass(
         Player? attacker,
@@ -66,7 +66,7 @@ public static class WeepCompatibility
         float additionalBypass,
         float priorExtraBypass = 0f
     ) =>
-        ChrysosCombatModifierSystem.ApplyAdditionalDamageBypassToHit(
+        ChrysosCombatModifiers.ApplyAdditionalDamageBypassToHit(
             attacker,
             target,
             ref modifiers,

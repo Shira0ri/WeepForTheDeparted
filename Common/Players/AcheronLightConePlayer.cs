@@ -148,7 +148,7 @@ public class AcheronLightConePlayer : ModPlayer
                 return;
         }
 
-        ChrysosCombatHelper.ApplyDebuffToHead(
+        ChrysosCombat.ApplyDebuffToHead(
             target,
             ModContent.BuffType<MirageFizzleDebuff>(),
             WeepLightConeTuning.FizzleDurationTicks

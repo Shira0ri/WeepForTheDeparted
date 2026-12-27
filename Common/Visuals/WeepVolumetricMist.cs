@@ -46,7 +46,7 @@ internal static class WeepVolumetricMist
             return;
         float lighting =
             live.IsDomainActive && !live.IsPartialDomain ? 0f : WeepMistTuning.WorldLighting;
-        ChrysosVolumetricMistSystem.QueueMistRegion(
+        ChrysosVolumetricMist.QueueMistRegion(
             new ChrysosVolumetricMistParams(
                 batch => DrawDomainMask(batch, limited, worldOrigin, worldRadius),
                 WeepMistTuning.DomainColor,
@@ -168,7 +168,7 @@ internal static class WeepVolumetricMist
             live.IsDomainActive
             && !live.IsPartialDomain
             && DomainPresentation.IsPositionInActiveDomain(worldCenter);
-        ChrysosVolumetricMistSystem.QueueMistRegion(
+        ChrysosVolumetricMist.QueueMistRegion(
             new ChrysosVolumetricMistParams(
                 batch => DrawWorldFissureMask(batch, worldCenter, worldRadius),
                 WeepMistTuning.FissureColor,

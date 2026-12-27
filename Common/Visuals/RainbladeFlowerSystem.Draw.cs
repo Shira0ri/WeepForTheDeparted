@@ -109,7 +109,7 @@ public static partial class RainbladeFlowerSystem
     {
         Effect? effect = ShaderLoader.RainbladePetalShader;
         if (
-            !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+            !WeepRenderScope.TryGetLoaded(ChrysosShaders.RiftNoise, out Texture2D? noise)
             || effect is not { IsDisposed: false }
         )
             effect = null;

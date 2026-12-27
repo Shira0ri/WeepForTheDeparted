@@ -30,7 +30,7 @@ internal static class WeepLightConeTuning
     internal static int ClampTierIndex(int tierIndex) =>
         Math.Clamp(tierIndex, 0, MaxFizzleFinalDamageBonus.Length - 1);
 
-    internal static int CurrentTierIndex => ClampTierIndex(ChrysosLedgerSystem.LightConeTierIndex);
+    internal static int CurrentTierIndex => ClampTierIndex(ChrysosProgression.LightConeTierIndex);
 
     internal static float GetBaseSweetSpotRadiusPx()
     {

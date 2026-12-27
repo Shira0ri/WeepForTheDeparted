@@ -159,7 +159,7 @@ public partial class NaughtExWave
             * coreNormRadius;
         if (horizonRadius > 2f && coreAlpha > 0.05f)
         {
-            ChrysosBlackHoleLensingSystem.QueueSingularity(
+            ChrysosBlackHoleLensing.QueueSingularity(
                 new ChrysosBlackHoleLensingParams(
                     Projectile.Center,
                     horizonRadius,
@@ -242,9 +242,9 @@ public partial class NaughtExWave
     private void DrawOverheadSlashArc(int facing)
     {
         if (
-            !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashShader, out Effect? fx)
-            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashBrush01, out Texture2D? brush)
-            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+            !WeepRenderScope.TryGetLoaded(ChrysosShaders.SlashShader, out Effect? fx)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.SlashBrush01, out Texture2D? brush)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.RiftNoise, out Texture2D? noise)
         )
             return;
 
@@ -282,9 +282,9 @@ public partial class NaughtExWave
     private void DrawForwardWave()
     {
         if (
-            !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashShader, out Effect? fx)
-            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.SlashBrush01, out Texture2D? brush)
-            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+            !WeepRenderScope.TryGetLoaded(ChrysosShaders.SlashShader, out Effect? fx)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.SlashBrush01, out Texture2D? brush)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.RiftNoise, out Texture2D? noise)
         )
             return;
 

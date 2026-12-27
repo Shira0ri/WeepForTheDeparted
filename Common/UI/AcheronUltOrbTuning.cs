@@ -6,7 +6,7 @@ internal static class AcheronUltOrbTuning
 {
     internal const int PetalCount = 9;
 
-    // Geometry relative to ChrysosUltOrbHud's nominal OrbRadius
+    // Geometry relative to ChrysosHud's nominal OrbRadius
     internal const float RingDiameterToOrbRadius = 2.48f;
     internal const float VortexDiameterToOrbRadius = 0.78f;
     internal const float DomainArcDiameterToOrbRadius = 0.84f;

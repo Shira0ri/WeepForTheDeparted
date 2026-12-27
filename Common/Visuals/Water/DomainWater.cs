@@ -115,7 +115,7 @@ public static partial class DomainWater
     {
         _captured = false;
         if (Interlocked.Exchange(ref _source, null) is not null)
-            ChrysosRenderTargetPool.Release(SourceOwner);
+            ChrysosRenderTargets.Release(SourceOwner);
     }
 
     private static bool IsDomainReflectionActive(in DomainPresentationFrame frame) =>

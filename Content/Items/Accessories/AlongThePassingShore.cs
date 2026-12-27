@@ -66,7 +66,7 @@ public class AlongThePassingShore : ModItem
     {
         const string prefix = "Mods.WeepForTheDeparted.Items.AlongThePassingShore.";
         string? ledgerKey = AcheronChrysosRegistration.ResolveOptionalKey(
-            ChrysosKeybindSystem.LedgerKeybind
+            ChrysosKeybinds.LedgerKeybind
         );
         string ledgerHint =
             ledgerKey != null
@@ -88,17 +88,15 @@ public class AlongThePassingShore : ModItem
     }
 
     private static string FormatMeleeDamageTriple(int tier) =>
-        ChrysosLedgerRichText.FormatTierTriple(
+        ChrysosUiText.FormatTierTriple(
             tier,
             WeepLightConeTuning.PassiveMeleeDamageBonus,
             static v => $"{MathF.Round(v * 100f).ToString("0", CultureInfo.InvariantCulture)}%"
         );
 
     private static string FormatCritChanceTriple(int tier) =>
-        ChrysosLedgerRichText.FormatTierTriple(
-            tier,
-            WeepLightConeTuning.PassiveCritChanceBonus,
-            static v => $"{v.ToString("0", CultureInfo.InvariantCulture)}%"
+        ChrysosUiText.FormatTierTriple(tier, WeepLightConeTuning.PassiveCritChanceBonus, static v =>
+            $"{v.ToString("0", CultureInfo.InvariantCulture)}%"
         );
 
     private static int FindTooltipInsertIndex(List<TooltipLine> tooltips)

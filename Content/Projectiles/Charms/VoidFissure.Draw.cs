@@ -64,7 +64,7 @@ public partial class VoidFissure
         Effect? fx = ShaderLoader.VoidHorizonShader;
         if (
             fx is not { IsDisposed: false }
-            || !WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.RiftNoise, out Texture2D? noise)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.RiftNoise, out Texture2D? noise)
         )
             return false;
 

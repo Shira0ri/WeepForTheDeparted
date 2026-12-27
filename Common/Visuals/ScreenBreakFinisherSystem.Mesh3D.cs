@@ -27,7 +27,7 @@ public sealed partial class ScreenBreakFinisherSystem
                 )
             );
         }
-        Effect? effect = ChrysosShaderLoader.PrismShardShader?.Value;
+        Effect? effect = ChrysosShaders.PrismShardShader?.Value;
         if (shardRenderer is null && shardGeometry is not null && effect is not null)
             shardRenderer = new ChrysosPrismShardRenderer(shardGeometry, effect);
     }

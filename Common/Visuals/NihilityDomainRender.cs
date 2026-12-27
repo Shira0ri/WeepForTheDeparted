@@ -61,8 +61,8 @@ public static partial class NihilityDomainRender
     {
         beforeValid = overValid = false;
         beforeTarget = overTarget = null;
-        ChrysosRenderTargetPool.Release(BeforeOwner);
-        ChrysosRenderTargetPool.Release(OverOwner);
+        ChrysosRenderTargets.Release(BeforeOwner);
+        ChrysosRenderTargets.Release(OverOwner);
     }
 
     internal static void DrawBeforeTiles(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice) =>
@@ -254,8 +254,7 @@ public static partial class NihilityDomainRender
             rippleActive,
             audience
         );
-        Texture2D? canvas = ChrysosShaderLoader.NoiseSoft01?.Value
-            ?? TextureAssets.MagicPixel?.Value;
+        Texture2D? canvas = ChrysosShaders.NoiseSoft01?.Value ?? TextureAssets.MagicPixel?.Value;
         if (canvas is not { IsDisposed: false })
             return;
         if (preRendering)
@@ -316,7 +315,7 @@ public static partial class NihilityDomainRender
     )
     {
         Point raySize = RaySize(screenSize);
-        RenderTarget2D? target = ChrysosRenderTargetPool
+        RenderTarget2D? target = ChrysosRenderTargets
             .Request(
                 overTiles ? OverOwner : BeforeOwner,
                 raySize.X,

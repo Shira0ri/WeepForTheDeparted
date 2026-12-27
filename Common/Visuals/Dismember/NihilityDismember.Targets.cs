@@ -23,7 +23,7 @@ public partial class NihilityDismember
     internal static void RemoveAndReleaseTarget((int Slot, int CasterSlot, uint CastId) key)
     {
         if (Targets.Remove(key))
-            ChrysosRenderTargetPool.Release(TargetOwner(key));
+            ChrysosRenderTargets.Release(TargetOwner(key));
     }
 
     private static void DiscardActor(SeveredActor actor)
@@ -55,7 +55,7 @@ public partial class NihilityDismember
             )
                 RemoveAndReleaseTarget(actor.TargetKey);
 
-            RenderTarget2D? target = ChrysosRenderTargetPool
+            RenderTarget2D? target = ChrysosRenderTargets
                 .Request(
                     TargetOwner(actor.TargetKey),
                     actor.SnapshotWidth,
@@ -110,7 +110,7 @@ public partial class NihilityDismember
     public static void DisposeAllSnapshots()
     {
         foreach (var key in Targets.Keys)
-            ChrysosRenderTargetPool.Release(TargetOwner(key));
+            ChrysosRenderTargets.Release(TargetOwner(key));
         Targets.Clear();
     }
 }

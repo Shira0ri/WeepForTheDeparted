@@ -16,7 +16,7 @@ internal static class NihilityDomainBloom
         if (!IsEnabled(WeepClientConfig.Instance.DomainVfxQuality))
             return;
         Effect? effect = ShaderLoader.NihilityDomainShaderAsset?.Value;
-        Effect? bloomShader = ChrysosShaderLoader.ThresholdBloomShader?.Value;
+        Effect? bloomShader = ChrysosShaders.ThresholdBloomShader?.Value;
         if (
             effect is not { IsDisposed: false }
             || bloomShader is not { IsDisposed: false }

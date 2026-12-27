@@ -104,7 +104,7 @@ public sealed partial class ScreenBreakFinisherSystem
         if (!ShouldUseSnapshot(ModContent.GetInstance<ChrysosHudConfig>().VfxQuality, fullCoverage))
             return;
         var settings = CreateFractureSettings();
-        snapshotHandle = ChrysosScreenFractureSystem.TriggerFracture(settings);
+        snapshotHandle = ChrysosScreenFracture.TriggerFracture(settings);
     }
 
     private static ChrysosScreenFractureParams CreateFractureSettings()
@@ -156,7 +156,7 @@ public sealed partial class ScreenBreakFinisherSystem
         if (snapshotHandle == 0)
             return;
         Vector2 size = new(Main.screenWidth, Main.screenHeight);
-        if (!ChrysosScreenFractureSystem.IsActiveFor(snapshotHandle))
+        if (!ChrysosScreenFracture.IsActiveFor(snapshotHandle))
             snapshotHandle = 0;
         else if (
             size.X <= 0f
@@ -164,7 +164,7 @@ public sealed partial class ScreenBreakFinisherSystem
             || (Main.netMode == NetmodeID.MultiplayerClient && !AudienceContainsScreen(size))
         )
         {
-            ChrysosScreenFractureSystem.Clear(snapshotHandle);
+            ChrysosScreenFracture.Clear(snapshotHandle);
             snapshotHandle = 0;
         }
     }
@@ -306,7 +306,7 @@ public sealed partial class ScreenBreakFinisherSystem
         if (
             !aftermath
             || batch is not { IsDisposed: false }
-            || ChrysosScreenFractureSystem.HasSnapshotFor(snapshotHandle)
+            || ChrysosScreenFracture.HasSnapshotFor(snapshotHandle)
         )
             return;
         DrawShards(batch);

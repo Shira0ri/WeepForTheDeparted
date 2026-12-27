@@ -16,7 +16,7 @@ using WeepForTheDeparted.Common.UI.NihilityLedger;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Projectiles;
-using RT = ChrysosLib.UI.ChrysosLedgerRichText;
+using RT = ChrysosLib.UI.ChrysosUiText;
 
 namespace WeepForTheDeparted.Common.UI;
 
@@ -28,10 +28,10 @@ public class AcheronChrysosRegistration : ModSystem
 
     private static Asset<Texture2D>? _emblemAsset;
 
-    // Must run in SetStaticDefaults so HeirRegistrySystem.PostSetupContent indexes Naught's item type.
+    // Must run in SetStaticDefaults so ChrysosHeirs indexes Naught's item type during PostSetupContent.
     public override void SetStaticDefaults()
     {
-        HeirRegistrySystem.Instance?.RegisterCharacter(
+        ChrysosHeirs.RegisterCharacter(
             NihilityProgression.AcheronHeirKey,
             ModContent.ItemType<Naught>(),
             isChrysosHeir: false
@@ -43,8 +43,11 @@ public class AcheronChrysosRegistration : ModSystem
         _emblemAsset = Main.dedServ ? null : ModContent.Request<Texture2D>(EmblemTexturePath);
         AcheronUltOrbRenderer.Load(Mod);
 
-        ChrysosHudRegistry.Register(BuildHudDescriptor());
-        ChrysosLedgerRegistry.Register(AcheronLedgerBuilder.BuildDescriptor());
+        if (!Main.dedServ)
+        {
+            ChrysosHud.Register(BuildHudDescriptor());
+            ChrysosLedger.Register(AcheronLedgerBuilder.BuildDescriptor());
+        }
     }
 
     public override void OnWorldLoad() => ResetUiSessionState();
@@ -254,7 +257,7 @@ public class AcheronChrysosRegistration : ModSystem
             return string.Empty;
 
         NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
-        string domainKey = ResolveKey(ChrysosKeybindSystem.SkillKeybind, "C");
+        string domainKey = ResolveKey(ChrysosKeybinds.SkillKeybind, "C");
 
         StringBuilder sb = new(128);
         if (mp.OverflowDream > 0)

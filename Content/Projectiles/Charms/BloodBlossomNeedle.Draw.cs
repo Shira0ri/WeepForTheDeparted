@@ -23,7 +23,7 @@ public partial class BloodBlossomNeedle
         Effect? fx = ShaderLoader.BloodBlossomNeedleShader;
         if (
             fx is { IsDisposed: false }
-            && WeepRenderScope.TryGetLoaded(ChrysosShaderLoader.NoiseSoft01, out Texture2D? noise)
+            && WeepRenderScope.TryGetLoaded(ChrysosShaders.NoiseSoft01, out Texture2D? noise)
         )
         {
             DrawShaderRibbon(fx, noise, lifeFade);

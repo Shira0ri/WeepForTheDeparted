@@ -10,7 +10,7 @@ using WeepProjectileSnapshot = WeepForTheDeparted.Common.Visuals.WeepProjectileB
 namespace WeepForTheDeparted.Common.Visuals;
 
 /// <summary>
-/// Single client ModSystem owning all ChrysosWorldRenderSystem pass registrations,
+/// Single client ModSystem owning all ChrysosWorldRender pass registrations,
 /// symmetric unregistrations, and a unified per-tick active-projectile bucket scan.
 /// </summary>
 [Autoload(Side = ModSide.Client)]
@@ -28,14 +28,14 @@ public sealed class WeepWorldRenderHub : ModSystem
 
     private static void RegisterTilePasses()
     {
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforeTiles,
             NihilityDomainRender.DrawBeforeTiles,
             isActive: static () => DomainPresentation.ResolveFrame().HasBeforeTilesLayer,
             weight: 1.1f
         );
 
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,
             NihilityDismemberRender.CapturePendingActors,
             isActive: static () =>
@@ -44,14 +44,14 @@ public sealed class WeepWorldRenderHub : ModSystem
             weight: 0f
         );
 
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,
             NihilityDomainRender.DrawNPCsOverTiles,
             isActive: static () => DomainPresentation.ResolveFrame().HasOverTilesLayer,
             weight: 1.1f
         );
 
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,
             OctoboltPortalRenderSystem.DrawMiniDomainPortals,
             isActive: static () => OctoboltPortalRenderSystem.HasAnyPortalBackground(),
@@ -61,21 +61,21 @@ public sealed class WeepWorldRenderHub : ModSystem
 
     private static void RegisterBeforePlayerPasses()
     {
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
             NaughtSlashRenderSystem.DrawFarPass,
             isActive: NaughtSlashRenderSystem.HasAnyDrawable,
             weight: 1.05f
         );
 
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
             OctoboltPortalRenderSystem.DrawRiftForegrounds,
             isActive: static () => OctoboltPortalRenderSystem.HasAnyForegroundRift(),
             weight: 1.20f
         );
 
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
             Ult3DRenderHandle.DrawBeforePlayers,
             isActive: static () =>
@@ -88,21 +88,21 @@ public sealed class WeepWorldRenderHub : ModSystem
     {
         RegisterBeforePlayerPasses();
 
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
             NaughtSlashRenderSystem.DrawNearSlashPass,
             isActive: NaughtSlashRenderSystem.HasAnyDrawable,
             weight: 1.00f
         );
 
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
             NaughtSlashRenderSystem.DrawNearBladePass,
             isActive: NaughtSlashRenderSystem.HasAnyDrawable,
             weight: 1.08f
         );
 
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
             Ult3DRenderHandle.DrawAfterPlayers,
             isActive: static () =>
@@ -110,28 +110,28 @@ public sealed class WeepWorldRenderHub : ModSystem
             weight: 1.2f
         );
 
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
             OctoboltPortalRenderSystem.DrawCasterImpactVignette,
             isActive: static () => OctoboltPortalRenderSystem.GetLocalVignetteAlpha() > 0.01f,
             weight: 2.5f
         );
 
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.BeforeInfernoRings,
             CrimsonKnotDrawAdapter.Draw,
             isActive: static () => !Main.gameMenu,
             weight: 2.0f
         );
 
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.AfterDust,
             RainbladeFlowerSystem.DrawAfterDust,
             isActive: RainbladeFlowerSystem.HasAnyDrawable,
             weight: 1.5f
         );
 
-        ChrysosWorldRenderSystem.RegisterWorldPass(
+        ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.AfterDust,
             DomainAtmosphereSystem.Draw,
             isActive: DomainAtmosphereSystem.HasWork,
@@ -158,19 +158,19 @@ public sealed class WeepWorldRenderHub : ModSystem
 
     private static void UnregisterTilePasses()
     {
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.BeforeTiles,
             NihilityDomainRender.DrawBeforeTiles
         );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,
             NihilityDismemberRender.CapturePendingActors
         );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,
             NihilityDomainRender.DrawNPCsOverTiles
         );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.NPCsOverTiles,
             OctoboltPortalRenderSystem.DrawMiniDomainPortals
         );
@@ -178,43 +178,43 @@ public sealed class WeepWorldRenderHub : ModSystem
 
     private static void UnregisterOtherPasses()
     {
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
             NaughtSlashRenderSystem.DrawFarPass
         );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
             OctoboltPortalRenderSystem.DrawRiftForegrounds
         );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.BeforePlayers,
             Ult3DRenderHandle.DrawBeforePlayers
         );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
             NaughtSlashRenderSystem.DrawNearSlashPass
         );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
             NaughtSlashRenderSystem.DrawNearBladePass
         );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
             Ult3DRenderHandle.DrawAfterPlayers
         );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
             OctoboltPortalRenderSystem.DrawCasterImpactVignette
         );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.BeforeInfernoRings,
             CrimsonKnotDrawAdapter.Draw
         );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.AfterDust,
             RainbladeFlowerSystem.DrawAfterDust
         );
-        ChrysosWorldRenderSystem.UnregisterWorldPass(
+        ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.AfterDust,
             DomainAtmosphereSystem.Draw
         );

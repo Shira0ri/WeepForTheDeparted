@@ -345,7 +345,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         endCaptureRan = false;
         OffscreenReady = false;
         if (snapshotHandle != 0)
-            ChrysosScreenFractureSystem.Clear(snapshotHandle);
+            ChrysosScreenFracture.Clear(snapshotHandle);
         snapshotHandle = 0;
         activeOwner = -1;
         activeFacingDir = 1;
