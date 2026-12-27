@@ -5,19 +5,18 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Content.Shaders;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Water;
 
-public static partial class DomainWaterWakeSystem
+public static partial class DomainWater
 {
-    private const string Owner = "Weep.DomainWaterWake";
+    private const string WakeOwner = "Weep.DomainWaterWake";
     private static readonly List<Wake> Wakes = new();
-    private static RenderTarget2D? target;
-    private static SpriteBatch? batch;
-    private static BlendState? additive;
+    private static RenderTarget2D? wakeTarget;
+    private static SpriteBatch? wakeBatch;
+    private static BlendState? wakeAdditive;
     private static int rainTimer;
     private static int stepTimer;
     private static bool wasGrounded;
@@ -36,18 +35,18 @@ public static partial class DomainWaterWakeSystem
     }
 
     public static RenderTarget2D? ActiveWakeTarget =>
-        NihilityDomainSystem.IsDomainActive
+        DomainPresentation.ResolveFrame().IsDomainActive
         && Wakes.Count > 0
-        && target is { IsDisposed: false, IsContentLost: false }
-            ? target
+        && wakeTarget is { IsDisposed: false, IsContentLost: false }
+            ? wakeTarget
             : null;
 
     public static void EnqueueSlashWake(Vector2 worldPos, Vector2 dir, float strength, float length)
     {
-        if (!CanEnqueue(worldPos) || strength <= 0f || length <= 0f)
+        if (!CanEnqueueWake(worldPos) || strength <= 0f || length <= 0f)
             return;
         DomainAtmosphereSystem.EnqueueSlash(worldPos, dir, length, strength);
-        Add(
+        AddWake(
             new Wake
             {
                 Position = worldPos,
@@ -66,9 +65,9 @@ public static partial class DomainWaterWakeSystem
         bool doubleRing = false
     )
     {
-        if (!CanEnqueue(worldPos) || strength <= 0f || maxRadius <= 0f)
+        if (!CanEnqueueWake(worldPos) || strength <= 0f || maxRadius <= 0f)
             return;
-        Add(
+        AddWake(
             new Wake
             {
                 Position = worldPos,
@@ -82,34 +81,57 @@ public static partial class DomainWaterWakeSystem
         );
     }
 
-    private static bool CanEnqueue(Vector2 position) =>
+    internal static void EnqueueRainDrop(Vector2 position)
+    {
+        if (rainTimer > 0 || !CanEnqueueWake(position))
+            return;
+        rainTimer = DomainWaterWakeTuning.RainInterval;
+        EnqueueConcentricRing(
+            position,
+            DomainWaterWakeTuning.RainRadius,
+            DomainWaterWakeTuning.RainStrength,
+            true
+        );
+    }
+
+    internal static bool ShouldRenderWakeField(
+        bool gameMenu,
+        bool domainActive,
+        int wakeCount,
+        int screenWidth,
+        int screenHeight
+    ) => !gameMenu && domainActive && wakeCount > 0 && screenWidth > 0 && screenHeight > 0;
+
+    internal static int DownsampleFor(DomainVfxQuality quality) =>
+        quality == DomainVfxQuality.Full
+            ? DomainWaterWakeTuning.FullDownsample
+            : DomainWaterWakeTuning.ReducedDownsample;
+
+    private static bool CanEnqueueWake(Vector2 position) =>
         !Main.dedServ && !Main.gameMenu && NihilityDomainSystem.IsPositionInActiveDomain(position);
 
-    private static void Add(Wake wake)
+    private static void AddWake(Wake wake)
     {
         if (Wakes.Count >= DomainWaterWakeTuning.MaxWakes)
             Wakes.RemoveAt(0);
         Wakes.Add(wake);
     }
 
-    internal static void Load()
-    {
-        Main.OnResolutionChanged += ResolutionChanged;
-    }
+    private static void LoadWake() => Main.OnResolutionChanged += ResolutionChanged;
 
-    internal static void Unload()
+    private static void UnloadWake()
     {
         Main.OnResolutionChanged -= ResolutionChanged;
-        Reset();
-        DisposeResources();
+        ResetWakes();
+        DisposeWakeResources();
     }
 
-    private static void DisposeResources()
+    private static void DisposeWakeResources()
     {
-        SpriteBatch? oldBatch = batch;
-        BlendState? oldAdditive = additive;
-        batch = null;
-        additive = null;
+        SpriteBatch? oldBatch = wakeBatch;
+        BlendState? oldAdditive = wakeAdditive;
+        wakeBatch = null;
+        wakeAdditive = null;
         if (Main.dedServ || (oldBatch is null && oldAdditive is null))
             return;
         Main.QueueMainThreadAction(() =>
@@ -121,29 +143,29 @@ public static partial class DomainWaterWakeSystem
         });
     }
 
-    private static void ResolutionChanged(Vector2 size) => ReleaseRenderTarget();
+    private static void ResolutionChanged(Vector2 size) => ReleaseWakeTarget();
 
-    internal static void Reset()
+    internal static void ResetWakes()
     {
         Wakes.Clear();
         rainTimer = stepTimer = 0;
         wasGrounded = false;
         previousVerticalSpeed = 0f;
-        ReleaseRenderTarget();
+        ReleaseWakeTarget();
     }
 
-    private static void ReleaseRenderTarget()
+    private static void ReleaseWakeTarget()
     {
-        target = null;
-        ChrysosRenderTargetPool.Release(Owner);
+        wakeTarget = null;
+        ChrysosRenderTargetPool.Release(WakeOwner);
     }
 
-    internal static void Update()
+    private static void UpdateWakes(in DomainPresentationFrame frame)
     {
-        if (Main.gameMenu || !NihilityDomainSystem.IsDomainActive)
+        if (Main.gameMenu || !frame.IsDomainActive)
         {
-            if (target != null || Wakes.Count != 0)
-                Reset();
+            if (wakeTarget != null || Wakes.Count != 0)
+                ResetWakes();
             return;
         }
         for (int i = Wakes.Count - 1; i >= 0; i--)
@@ -156,11 +178,6 @@ public static partial class DomainWaterWakeSystem
                 Wakes[i] = wake;
         }
         UpdateFootsteps();
-        AdvanceRainTimer();
-    }
-
-    private static void AdvanceRainTimer()
-    {
         if (rainTimer > 0)
             rainTimer--;
     }
@@ -207,33 +224,12 @@ public static partial class DomainWaterWakeSystem
         previousVerticalSpeed = player.velocity.Y;
     }
 
-    internal static void EnqueueRainDrop(Vector2 position)
-    {
-        if (rainTimer > 0 || !CanEnqueue(position))
-            return;
-        rainTimer = DomainWaterWakeTuning.RainInterval;
-        EnqueueConcentricRing(
-            position,
-            DomainWaterWakeTuning.RainRadius,
-            DomainWaterWakeTuning.RainStrength,
-            true
-        );
-    }
-
-    internal static bool ShouldRenderWakeField(
-        bool gameMenu,
-        bool domainActive,
-        int wakeCount,
-        int screenWidth,
-        int screenHeight
-    ) => !gameMenu && domainActive && wakeCount > 0 && screenWidth > 0 && screenHeight > 0;
-
-    internal static void PreDraw(GameTime time)
+    private static void PreDrawWake()
     {
         if (
             !ShouldRenderWakeField(
                 Main.gameMenu,
-                NihilityDomainSystem.IsDomainActive,
+                DomainPresentation.ResolveFrame().IsDomainActive,
                 Wakes.Count,
                 Main.screenWidth,
                 Main.screenHeight
@@ -248,33 +244,28 @@ public static partial class DomainWaterWakeSystem
         int divisor = DownsampleFor(WeepClientConfig.Instance.DomainVfxQuality);
         int width = Math.Max(1, Main.screenWidth / divisor);
         int height = Math.Max(1, Main.screenHeight / divisor);
-        if (target != null && (target.Width != width || target.Height != height))
-            ReleaseRenderTarget();
-        target = ChrysosRenderTargetPool
+        if (wakeTarget != null && (wakeTarget.Width != width || wakeTarget.Height != height))
+            ReleaseWakeTarget();
+        wakeTarget = ChrysosRenderTargetPool
             .Request(
-                Owner,
+                WakeOwner,
                 width,
                 height,
                 SurfaceFormat.HalfVector4,
                 RenderTargetUsage.DiscardContents
             )
             .Target;
-        if (target == null)
+        if (wakeTarget == null)
             return;
-        DrawField(device, shader);
+        DrawWakeField(device, shader);
     }
 
-    internal static int DownsampleFor(DomainVfxQuality quality) =>
-        quality == DomainVfxQuality.Full
-            ? DomainWaterWakeTuning.FullDownsample
-            : DomainWaterWakeTuning.ReducedDownsample;
-
-    private static void DrawField(GraphicsDevice device, Effect shader)
+    private static void DrawWakeField(GraphicsDevice device, Effect shader)
     {
         if (
             device.IsDisposed
             || shader.IsDisposed
-            || target is not { IsDisposed: false }
+            || wakeTarget is not { IsDisposed: false }
             || Wakes.Count == 0
         )
             return;
@@ -284,10 +275,10 @@ public static partial class DomainWaterWakeSystem
             restoreVertexBuffers: true,
             restoreIndexBuffer: true
         );
-        if (batch is null || batch.IsDisposed)
-            batch = new SpriteBatch(device);
-        if (additive is null || additive.IsDisposed)
-            additive = new BlendState
+        if (wakeBatch is null || wakeBatch.IsDisposed)
+            wakeBatch = new SpriteBatch(device);
+        if (wakeAdditive is null || wakeAdditive.IsDisposed)
+            wakeAdditive = new BlendState
             {
                 ColorSourceBlend = Blend.One,
                 ColorDestinationBlend = Blend.One,
@@ -297,11 +288,11 @@ public static partial class DomainWaterWakeSystem
         bool began = false;
         try
         {
-            device.SetRenderTarget(target);
+            device.SetRenderTarget(wakeTarget);
             device.Clear(Color.Transparent);
-            batch.Begin(
+            wakeBatch.Begin(
                 SpriteSortMode.Immediate,
-                additive,
+                wakeAdditive,
                 SamplerState.PointClamp,
                 DepthStencilState.None,
                 RasterizerState.CullNone,
@@ -315,8 +306,8 @@ public static partial class DomainWaterWakeSystem
         {
             try
             {
-                if (began && !batch.IsDisposed)
-                    batch.End();
+                if (began && !wakeBatch.IsDisposed)
+                    wakeBatch.End();
             }
             finally
             {
@@ -328,9 +319,9 @@ public static partial class DomainWaterWakeSystem
     private static void DrawWake(Effect shader, Wake wake)
     {
         if (
-            target is not { IsDisposed: false }
-            || target.Width <= 0
-            || target.Height <= 0
+            wakeTarget is not { IsDisposed: false }
+            || wakeTarget.Width <= 0
+            || wakeTarget.Height <= 0
             || Main.screenWidth <= 0
             || Main.screenHeight <= 0
             || TextureAssets.MagicPixel?.Value is not { IsDisposed: false } pixel
@@ -351,8 +342,8 @@ public static partial class DomainWaterWakeSystem
         if (bounds.IsEmpty)
             return;
         var scale = new Vector2(
-            (float)Main.screenWidth / target.Width,
-            (float)Main.screenHeight / target.Height
+            (float)Main.screenWidth / wakeTarget.Width,
+            (float)Main.screenHeight / wakeTarget.Height
         );
         shader
             .Parameters["uRect"]
@@ -374,17 +365,17 @@ public static partial class DomainWaterWakeSystem
             ?.SetValue(wake.Elliptical ? DomainWaterWakeTuning.EllipseSquash : 1f);
         shader.Parameters["uMode"]?.SetValue(wake.Ring ? 1f : 0f);
         shader.Parameters["uDouble"]?.SetValue(wake.Double ? 1f : 0f);
-        batch!.Draw(pixel, bounds, Color.White);
+        wakeBatch!.Draw(pixel, bounds, Color.White);
     }
 
     private static Rectangle WakeBounds(Vector2 center, float extent)
     {
-        float sx = (float)target!.Width / Main.screenWidth;
-        float sy = (float)target.Height / Main.screenHeight;
-        int left = Math.Clamp((int)MathF.Floor((center.X - extent) * sx), 0, target.Width);
-        int right = Math.Clamp((int)MathF.Ceiling((center.X + extent) * sx), 0, target.Width);
-        int top = Math.Clamp((int)MathF.Floor((center.Y - extent) * sy), 0, target.Height);
-        int bottom = Math.Clamp((int)MathF.Ceiling((center.Y + extent) * sy), 0, target.Height);
+        float sx = (float)wakeTarget!.Width / Main.screenWidth;
+        float sy = (float)wakeTarget.Height / Main.screenHeight;
+        int left = Math.Clamp((int)MathF.Floor((center.X - extent) * sx), 0, wakeTarget.Width);
+        int right = Math.Clamp((int)MathF.Ceiling((center.X + extent) * sx), 0, wakeTarget.Width);
+        int top = Math.Clamp((int)MathF.Floor((center.Y - extent) * sy), 0, wakeTarget.Height);
+        int bottom = Math.Clamp((int)MathF.Ceiling((center.Y + extent) * sy), 0, wakeTarget.Height);
         return new Rectangle(left, top, right - left, bottom - top);
     }
 }

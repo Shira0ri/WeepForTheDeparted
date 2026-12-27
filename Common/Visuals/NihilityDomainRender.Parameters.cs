@@ -1,6 +1,7 @@
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common.Visuals.Water;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -18,7 +19,11 @@ public static partial class NihilityDomainRender
         (Vector2 Center, float Radius)? audience
     )
     {
-        NaughtWaterReflectionSystem.BindWakeState(shader);
+        DomainWater.BindBlackHoleWaterParams(
+            shader,
+            screenSize,
+            Main.GameViewMatrix.TransformationMatrix
+        );
         DomainPresentation.BindBreakShaderParams(shader, screenSize);
         shader.Parameters["uTime"]?.SetValue((float)Main.timeForVisualEffects * 0.05f);
         shader.Parameters["uResolution"]?.SetValue(screenSize);
@@ -45,6 +50,5 @@ public static partial class NihilityDomainRender
         shader.Parameters["uRippleRadius"]?.SetValue(rippleRadius);
         shader.Parameters["uRippleActive"]?.SetValue(rippleActive ? 1.0f : 0.0f);
         shader.Parameters["uPurpleResonance"]?.SetValue(0f);
-        UltWaterImpulse.BindToShader(shader, screenSize, Main.GameViewMatrix.TransformationMatrix);
     }
 }

@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Tests;
@@ -23,28 +24,19 @@ internal static class NaughtReflectionTests
     private static void VerifyWaterlineProjection()
     {
         var size = new Vector2(1920f, 1080f);
-        float fallback = NihilityDomainSystem.ProjectWaterlineUV(
-            Vector2.Zero,
-            size,
-            Matrix.Identity
-        );
+        float fallback = DomainWater.ProjectWaterlineUV(Vector2.Zero, size, Matrix.Identity);
         Assert(
             Math.Abs(fallback - NihilityDomainVisualTuning.HorizonY) < 0.001f,
             "Inactive domain did not fall back to canonical HorizonY."
         );
 
-        float atCenter = NihilityDomainSystem.ProjectWaterlineUV(
-            540f,
-            Vector2.Zero,
-            size,
-            Matrix.Identity
-        );
+        float atCenter = DomainWater.ProjectWaterlineUV(540f, Vector2.Zero, size, Matrix.Identity);
         Assert(
             Math.Abs(atCenter - 0.5f) < 0.001f,
             "Mid-screen waterline did not project to 0.5 UV."
         );
 
-        float offBottom = NihilityDomainSystem.ProjectWaterlineUV(
+        float offBottom = DomainWater.ProjectWaterlineUV(
             540f,
             new Vector2(0f, -800f),
             size,
@@ -55,7 +47,7 @@ internal static class NaughtReflectionTests
             "Flying above world waterline did not scroll waterline off bottom."
         );
 
-        float offTop = NihilityDomainSystem.ProjectWaterlineUV(
+        float offTop = DomainWater.ProjectWaterlineUV(
             540f,
             new Vector2(0f, 900f),
             size,
@@ -67,7 +59,7 @@ internal static class NaughtReflectionTests
             Matrix.CreateTranslation(-size.X * 0.5f, -size.Y * 0.5f, 0f)
             * Matrix.CreateScale(1.5f, 1.5f, 1f)
             * Matrix.CreateTranslation(size.X * 0.5f, size.Y * 0.5f, 0f);
-        float zoomed = NihilityDomainSystem.ProjectWaterlineUV(540f, Vector2.Zero, size, zoom);
+        float zoomed = DomainWater.ProjectWaterlineUV(540f, Vector2.Zero, size, zoom);
         Assert(
             Math.Abs(zoomed - 0.5f) < 0.001f,
             "Zoom transform shifted center-projected waterline."

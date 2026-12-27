@@ -15,7 +15,9 @@ internal static class DomainPresentation
         float DomainRadius,
         float WaveRadius,
         float AudienceRadius,
-        bool IsPartial
+        bool IsPartial,
+        bool HasWaterline = false,
+        float WaterlineWorldY = 0f
     );
 
     internal readonly record struct BreakOverlay(
@@ -39,7 +41,9 @@ internal static class DomainPresentation
         float UltWaveProgress,
         Vector2 UltWaveOrigin,
         float UltWaveRadius,
-        float ActiveAudienceMaxRadius
+        float ActiveAudienceMaxRadius,
+        bool HasWaterline = false,
+        float WaterlineWorldY = 0f
     );
 
     private static HoldSnapshot? activeHold;
@@ -57,7 +61,9 @@ internal static class DomainPresentation
             NihilityDomainSystem.ActiveAudienceMaxRadius,
             NihilityDomainSystem.UltWaveMaxRadius,
             NihilityDomainSystem.ActiveAudienceMaxRadius,
-            NihilityDomainSystem.IsPartialDomain
+            NihilityDomainSystem.IsPartialDomain,
+            NihilityDomainSystem.HasWaterline,
+            NihilityDomainSystem.WaterlineWorldY
         );
         activeHold = snapshot;
         return snapshot;
@@ -91,7 +97,9 @@ internal static class DomainPresentation
             NihilityDomainSystem.UltWaveProgress,
             NihilityDomainSystem.UltWaveOrigin,
             NihilityDomainSystem.UltWaveRadius,
-            NihilityDomainSystem.ActiveAudienceMaxRadius
+            NihilityDomainSystem.ActiveAudienceMaxRadius,
+            NihilityDomainSystem.HasWaterline,
+            NihilityDomainSystem.WaterlineWorldY
         );
         return ResolveFrame(in live, activeHold);
     }
@@ -115,7 +123,9 @@ internal static class DomainPresentation
                 WaveRadius: held.WaveRadius,
                 WaveMaskActive: held.IsPartial,
                 AudienceOrigin: held.DomainOrigin,
-                AudienceRadius: held.AudienceRadius
+                AudienceRadius: held.AudienceRadius,
+                HasWaterline: held.HasWaterline,
+                WaterlineWorldY: held.WaterlineWorldY
             );
         }
 
@@ -141,7 +151,9 @@ internal static class DomainPresentation
             WaveRadius: live.UltWaveRadius,
             WaveMaskActive: waveMaskActive,
             AudienceOrigin: live.DomainRevealOrigin,
-            AudienceRadius: live.ActiveAudienceMaxRadius
+            AudienceRadius: live.ActiveAudienceMaxRadius,
+            HasWaterline: live.HasWaterline,
+            WaterlineWorldY: live.WaterlineWorldY
         );
     }
 

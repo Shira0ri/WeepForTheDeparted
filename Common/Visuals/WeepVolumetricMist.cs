@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Projectiles.Charms;
 
@@ -106,7 +107,7 @@ internal static class WeepVolumetricMist
             return;
         Matrix transform = Main.GameViewMatrix.TransformationMatrix;
         float horizon =
-            NihilityDomainSystem.ProjectWaterlineUV(Main.screenPosition, size, transform) * size.Y;
+            DomainWater.ProjectWaterlineUV(Main.screenPosition, size, transform) * size.Y;
         float band = size.Y * WeepMistTuning.DomainBandHeight;
         var center = Vector2.Transform(worldOrigin - Main.screenPosition, transform);
         float radius = worldRadius * Vector2.TransformNormal(Vector2.UnitY, transform).Length();

@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Dismember;
+using WeepForTheDeparted.Common.Visuals.Water;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 

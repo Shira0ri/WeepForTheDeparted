@@ -6,7 +6,7 @@ using Terraria;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Projectiles;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Water;
 
 internal static class UltWaterImpulse
 {

@@ -12,6 +12,7 @@ using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Projectiles.Charms;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -200,7 +201,7 @@ public partial class NaughtDash : WeepProjectile
         if (Main.dedServ || wakeEmitted)
             return;
         wakeEmitted = true;
-        DomainWaterWakeSystem.EnqueueSlashWake(
+        DomainWater.EnqueueSlashWake(
             owner.MountedCenter,
             dashDir,
             DomainWaterWakeTuning.SlashStrength,

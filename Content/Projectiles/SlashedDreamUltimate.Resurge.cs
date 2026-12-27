@@ -12,6 +12,7 @@ using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Dismember;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -215,7 +216,7 @@ public partial class SlashedDreamUltimate
         for (int d = 0; !Main.dedServ && d < 25; d++)
         {
             Vector2 vel = Main.rand.NextVector2Circular(8f, 8f);
-            var dust = NaughtDustReflection.Spawn(
+            var dust = DomainWater.SpawnReflectedDust(
                 CasterProjectile.Slot(Projectile),
                 target.Center,
                 DustID.CrimsonTorch,

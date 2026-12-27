@@ -2,9 +2,9 @@ using System;
 using Microsoft.Xna.Framework;
 using WeepForTheDeparted.Common.Configs;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Water;
 
-public static partial class DomainWaterWakeSystem
+public static partial class DomainWater
 {
     internal static void RunWakeLifecycleTests()
     {
@@ -17,32 +17,32 @@ public static partial class DomainWaterWakeSystem
             throw new InvalidOperationException("Domain quality gating changed.");
         try
         {
-            Reset();
-            Add(new Wake { Position = new Vector2(12f, 34f), Age = 7 });
+            ResetWakes();
+            AddWake(new Wake { Position = new Vector2(12f, 34f), Age = 7 });
             rainTimer = 3;
             stepTimer = 4;
             wasGrounded = true;
             previousVerticalSpeed = 5f;
             ResolutionChanged(Vector2.Zero);
             CheckPreserved();
-            ReleaseRenderTarget();
+            ReleaseWakeTarget();
             CheckPreserved();
-            Reset();
+            ResetWakes();
             CheckReset();
             var hub = new WeepWorldRenderHub();
-            Add(new Wake { Position = Vector2.One, Age = 1 });
+            AddWake(new Wake { Position = Vector2.One, Age = 1 });
             hub.OnWorldUnload();
             CheckReset();
-            Add(new Wake { Position = Vector2.One, Age = 1 });
+            AddWake(new Wake { Position = Vector2.One, Age = 1 });
             hub.OnWorldLoad();
             CheckReset();
-            Add(new Wake { Position = Vector2.One, Age = 1 });
+            AddWake(new Wake { Position = Vector2.One, Age = 1 });
             hub.ClearWorld();
             CheckReset();
         }
         finally
         {
-            Reset();
+            ResetWakes();
         }
     }
 

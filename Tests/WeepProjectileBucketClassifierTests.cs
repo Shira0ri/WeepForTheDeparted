@@ -2,6 +2,7 @@ using System;
 using System.Reflection;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepProjectileBucket = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileBucket;
 using WeepProjectileSnapshot = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileSnapshot;
 
@@ -125,9 +126,8 @@ public static class WeepProjectileBucketClassifierTests
             "PostUpdateEverything"
         );
         RequireNotModSystem(typeof(WeepEntityChainSystem));
-        RequireNotModSystem(typeof(NaughtWaterReflectionSystem));
+        RequireNotModSystem(typeof(DomainWater));
         RequireNotModSystem(typeof(DomainAtmosphereSystem));
-        RequireNotModSystem(typeof(DomainWaterWakeSystem));
         RequireNotModSystem(typeof(NihilityAfterimageRenderer));
         RequireNotModSystem(typeof(RainbladeFlowerSystem));
         RequireNotModSystem(typeof(WeepDualFieldDistortionSystem));

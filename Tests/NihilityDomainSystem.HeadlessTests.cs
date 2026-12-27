@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.Visuals.Dismember;
+using WeepForTheDeparted.Common.Visuals.Water;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -183,11 +184,11 @@ public partial class NihilityDomainSystem
             throw new InvalidOperationException("Domain raymarch target size scaling changed.");
 
         if (
-            DomainWaterWakeSystem.ShouldRenderWakeField(false, true, 0, 1920, 1080)
-            || DomainWaterWakeSystem.ShouldRenderWakeField(true, true, 2, 1920, 1080)
-            || DomainWaterWakeSystem.ShouldRenderWakeField(false, false, 2, 1920, 1080)
-            || DomainWaterWakeSystem.ShouldRenderWakeField(false, true, 2, 0, 1080)
-            || !DomainWaterWakeSystem.ShouldRenderWakeField(false, true, 1, 1920, 1080)
+            DomainWater.ShouldRenderWakeField(false, true, 0, 1920, 1080)
+            || DomainWater.ShouldRenderWakeField(true, true, 2, 1920, 1080)
+            || DomainWater.ShouldRenderWakeField(false, false, 2, 1920, 1080)
+            || DomainWater.ShouldRenderWakeField(false, true, 2, 0, 1080)
+            || !DomainWater.ShouldRenderWakeField(false, true, 1, 1920, 1080)
         )
             throw new InvalidOperationException("Water wake empty-frame skip predicate failed.");
 

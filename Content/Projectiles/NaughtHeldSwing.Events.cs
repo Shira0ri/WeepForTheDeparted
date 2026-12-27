@@ -9,6 +9,7 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -36,7 +37,7 @@ public partial class NaughtHeldSwing
                 if (!a.SoundPlayed)
                 {
                     a.SoundPlayed = true;
-                    DomainWaterWakeSystem.EnqueueSlashWake(
+                    DomainWater.EnqueueSlashWake(
                         CenterOf(Owner, a),
                         a.Aim.ToRotationVector2(),
                         DomainWaterWakeTuning.SlashStrength,

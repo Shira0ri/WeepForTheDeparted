@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -155,7 +156,7 @@ public static partial class DomainAtmosphereSystem
     }
 
     private static float Horizon() =>
-        NihilityDomainSystem.ProjectWaterlineUV(
+        DomainWater.ProjectWaterlineUV(
             Main.screenPosition,
             new Vector2(Main.screenWidth, Main.screenHeight),
             Main.GameViewMatrix.TransformationMatrix
@@ -183,7 +184,7 @@ public static partial class DomainAtmosphereSystem
                     : 0f
             )
         );
-        if (NihilityDomainSystem.HasWaterline && pos.Y >= NihilityDomainSystem.WaterlineWorldY)
+        if (DomainWater.HasWaterline && pos.Y >= DomainWater.WaterlineWorldY)
             return;
         Add(
             pos,

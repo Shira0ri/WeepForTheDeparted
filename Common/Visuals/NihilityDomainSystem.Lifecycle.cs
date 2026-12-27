@@ -16,6 +16,7 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals.Dismember;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Shaders;
 
@@ -73,7 +74,7 @@ public partial class NihilityDomainSystem : ModSystem
 
     private static void PreDrawDomainFields(GameTime time)
     {
-        DomainWaterWakeSystem.PreDraw(time);
+        DomainWater.PreDraw();
         NihilityDomainRender.PreDraw(time);
     }
 

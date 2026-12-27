@@ -3,6 +3,7 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using WeepForTheDeparted.Common.Configs;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -77,7 +78,7 @@ internal static class NihilityDomainBloom
         var size = new Vector2(scene.Width, scene.Height);
         // Bind all PS_CoreBloom uniforms explicitly so bloom remains correct even if Apply() did not run.
         NihilityDomainShaderData.BindSharedParams(effect, size);
-        float horizon = NihilityDomainSystem.ProjectWaterlineUV(
+        float horizon = DomainWater.ProjectWaterlineUV(
             Main.screenPosition,
             size,
             Main.GameViewMatrix.TransformationMatrix

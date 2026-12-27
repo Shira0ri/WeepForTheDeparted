@@ -8,13 +8,18 @@ using Terraria.ID;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Content.Shaders;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Water;
 
-public static partial class NaughtWaterReflectionSystem
+public static partial class DomainWater
 {
     internal static void CompositeAfterTerrain()
     {
-        if (!CanReflect || !_captured || _source is not { IsDisposed: false, IsContentLost: false })
+        DomainPresentationFrame frame = DomainPresentation.ResolveFrame();
+        if (
+            !CanReflect(in frame)
+            || !_captured
+            || _source is not { IsDisposed: false, IsContentLost: false }
+        )
             return;
         if (Main.screenWidth <= 0 || Main.screenHeight <= 0)
             return;
@@ -28,7 +33,7 @@ public static partial class NaughtWaterReflectionSystem
         if (shader == null || shader.IsDisposed)
             return;
 
-        BindWaterParameters(shader);
+        BindWaterParameters(shader, in frame);
         if (
             !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device)
             || device.IsDisposed
@@ -69,7 +74,7 @@ public static partial class NaughtWaterReflectionSystem
     internal static void BindWakeState(Effect shader) =>
         shader
             .Parameters["uWakeActive"]
-            ?.SetValue(DomainWaterWakeSystem.ActiveWakeTarget is { IsDisposed: false } ? 1f : 0f);
+            ?.SetValue(ActiveWakeTarget is { IsDisposed: false } ? 1f : 0f);
 
     internal static void BindWaterTextures()
     {
@@ -87,7 +92,7 @@ public static partial class NaughtWaterReflectionSystem
         )
             ? loadedCapillary
             : null;
-        Texture2D? wake = DomainWaterWakeSystem.ActiveWakeTarget;
+        Texture2D? wake = ActiveWakeTarget;
         device.Textures[NihilityDomainVisualTuning.CapillarySamplerSlot] = capillary ?? fallback;
         device.Textures[NihilityDomainVisualTuning.WakeSamplerSlot] = wake is { IsDisposed: false }
             ? wake
@@ -97,14 +102,14 @@ public static partial class NaughtWaterReflectionSystem
         device.SamplerStates[NihilityDomainVisualTuning.WakeSamplerSlot] = SamplerState.LinearClamp;
     }
 
-    private static void BindWaterParameters(Effect shader)
+    private static void BindWaterParameters(Effect shader, in DomainPresentationFrame frame)
     {
         Vector2 size = new(Main.screenWidth, Main.screenHeight);
         if (size.X <= 0f || size.Y <= 0f)
             return;
         BindWakeState(shader);
         Matrix matrix = Main.GameViewMatrix.TransformationMatrix;
-        float surfaceY = NihilityDomainSystem.ProjectWaterlineUV(Main.screenPosition, size, matrix);
+        float surfaceY = ProjectWaterlineUV(in frame, Main.screenPosition, size, matrix);
         float playerScreenX =
             Vector2.Transform(Main.LocalPlayer.Bottom - Main.screenPosition, matrix).X / size.X;
         shader.Parameters["uResolution"]?.SetValue(size);
@@ -112,9 +117,7 @@ public static partial class NaughtWaterReflectionSystem
         shader.Parameters["uSurfaceY"]?.SetValue(surfaceY);
         shader
             .Parameters["uOpacity"]
-            ?.SetValue(
-                NihilityDomainSystem.DomainIntensity * NihilityDomainVisualTuning.ReflectionOpacity
-            );
+            ?.SetValue(frame.RevealOpacity * NihilityDomainVisualTuning.ReflectionOpacity);
         shader.Parameters["uFade"]?.SetValue(NihilityDomainVisualTuning.ReflectionFade);
         shader.Parameters["uWaterSurface"]?.SetValue(NihilityDomainVisualTuning.WaterSurface);
         shader.Parameters["uWaterUndulation"]?.SetValue(NihilityDomainVisualTuning.WaterUndulation);
@@ -130,31 +133,32 @@ public static partial class NaughtWaterReflectionSystem
             .Parameters["uCinematicLight"]
             ?.SetValue(MathHelper.Clamp(light, 0f, 1f) * NihilityDomainVisualTuning.CinematicLight);
 
-        BindDomainMasks(shader, size, matrix);
+        BindDomainMasks(shader, in frame, size, matrix);
         UltWaterImpulse.BindToShader(shader, size, matrix);
     }
 
-    private static void BindDomainMasks(Effect shader, Vector2 size, Matrix matrix)
+    private static void BindDomainMasks(
+        Effect shader,
+        in DomainPresentationFrame frame,
+        Vector2 size,
+        Matrix matrix
+    )
     {
-        bool revealActive =
-            NihilityDomainSystem.DomainRevealActive
-            || NihilityDomainSystem.DomainClosingActive
-            || NihilityDomainSystem.IsPartialDomain;
         var (revealCenter, revealRadius) = NihilityDomainSystem.ProjectMask(
-            NihilityDomainSystem.DomainRevealOrigin,
-            NihilityDomainSystem.DomainRevealRadius,
+            frame.RevealOrigin,
+            frame.RevealRadius,
             Main.screenPosition,
             size,
             matrix
         );
-        shader.Parameters["uRippleActive"]?.SetValue(revealActive ? 1f : 0f);
+        shader.Parameters["uRippleActive"]?.SetValue(frame.RevealMaskActive ? 1f : 0f);
         shader.Parameters["uRippleCenter"]?.SetValue(revealCenter);
         shader.Parameters["uRippleRadius"]?.SetValue(revealRadius);
         shader.Parameters["uPurpleResonance"]?.SetValue(0f);
         bool audienceActive = Main.netMode == NetmodeID.MultiplayerClient;
         var (audienceCenter, audienceRadius) = NihilityDomainSystem.ProjectMask(
-            NihilityDomainSystem.DomainRevealOrigin,
-            NihilityDomainSystem.ActiveAudienceMaxRadius,
+            frame.AudienceOrigin,
+            frame.AudienceRadius,
             Main.screenPosition,
             size,
             matrix

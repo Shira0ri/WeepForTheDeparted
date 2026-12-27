@@ -4,6 +4,7 @@ using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals.Dismember;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepProjectileBucket = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileBucket;
 using WeepProjectileSnapshot = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileSnapshot;
@@ -39,8 +40,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         RegisterTilePasses();
         RegisterPlayerAndInfernoPasses();
         WeepEntityChainSystem.Load();
-        NaughtWaterReflectionSystem.Load();
-        DomainWaterWakeSystem.Load();
+        DomainWater.Load();
         RainbladeFlowerSystem.Load();
     }
 
@@ -160,9 +160,8 @@ public sealed class WeepWorldRenderHub : ModSystem
         UnregisterTilePasses();
         UnregisterOtherPasses();
         WeepEntityChainSystem.Unload();
-        NaughtWaterReflectionSystem.Unload();
+        DomainWater.Unload();
         DomainAtmosphereSystem.Unload();
-        DomainWaterWakeSystem.Unload();
         NihilityAfterimageRenderer.ResetState();
         RainbladeFlowerSystem.Unload();
         ScreenBreakFinisherSystem.ClearAll();
@@ -241,16 +240,15 @@ public sealed class WeepWorldRenderHub : ModSystem
         );
     }
 
-    public override void PostDrawTiles() => NaughtWaterReflectionSystem.PostDrawTiles();
+    public override void PostDrawTiles() => DomainWater.PostDrawTiles();
 
     private static void ResetVisualSession()
     {
         ScreenBreakFinisherSystem.ClearAll();
         ClearBuckets();
         NaughtSlashRenderSystem.ClearAll();
-        NaughtWaterReflectionSystem.ResetWorld();
+        DomainWater.ResetWorld();
         DomainAtmosphereSystem.Reset();
-        DomainWaterWakeSystem.Reset();
         NihilityAfterimageRenderer.ResetState();
         RainbladeFlowerSystem.Reset();
         WeepEntityChainSystem.Reset();
@@ -273,9 +271,9 @@ public sealed class WeepWorldRenderHub : ModSystem
 
     public override void PostUpdateEverything()
     {
+        DomainPresentationFrame domainFrame = DomainPresentation.ResolveFrame();
         DomainAtmosphereSystem.Update();
-        DomainWaterWakeSystem.Update();
-        NaughtWaterReflectionSystem.Update();
+        DomainWater.Update(in domainFrame);
         RainbladeFlowerSystem.Update();
         WeepDualFieldDistortionSystem.Update();
         WeepEntityChainSystem.Update();

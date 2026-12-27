@@ -6,6 +6,7 @@ using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
 using WeepForTheDeparted.Common.Configs;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -152,7 +153,7 @@ public static partial class NihilityDomainRender
             overTiles: true
         );
         if (!preRendering)
-            NaughtWaterReflectionSystem.CompositeAfterTerrain();
+            DomainWater.CompositeAfterTerrain();
     }
 
     private static void DrawDomainVoidLayer(
@@ -176,7 +177,8 @@ public static partial class NihilityDomainRender
             screenSize,
             matrix
         );
-        float horizonY = NihilityDomainSystem.ProjectWaterlineUV(
+        float horizonY = DomainWater.ProjectWaterlineUV(
+            in frame,
             Main.screenPosition,
             screenSize,
             matrix
@@ -452,6 +454,6 @@ public static partial class NihilityDomainRender
         )
             return;
         DomainPresentation.BindBreakMaskTexture(device);
-        NaughtWaterReflectionSystem.BindWaterTextures();
+        DomainWater.BindWaterTextures();
     }
 }

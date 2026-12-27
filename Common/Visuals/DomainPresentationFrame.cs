@@ -17,7 +17,9 @@ internal readonly record struct DomainPresentationFrame(
     float WaveRadius,
     bool WaveMaskActive,
     Vector2 AudienceOrigin,
-    float AudienceRadius
+    float AudienceRadius,
+    bool HasWaterline = false,
+    float WaterlineWorldY = 0f
 )
 {
     internal float RevealOpacity

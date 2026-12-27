@@ -2,6 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using WeepForTheDeparted.Common.Visuals.Water;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -12,9 +13,9 @@ public static partial class DomainAtmosphereSystem
 
     private static bool TryRainImpact(ref Particle particle, Vector2 next)
     {
-        if (!NihilityDomainSystem.HasWaterline)
+        if (!DomainWater.HasWaterline)
             return false;
-        float waterY = NihilityDomainSystem.WaterlineWorldY;
+        float waterY = DomainWater.WaterlineWorldY;
         Vector2 tipOffset =
             particle.Velocity.SafeNormalize(Vector2.UnitY)
             * (particle.Length * particle.Parallax * 0.5f);
@@ -33,7 +34,7 @@ public static partial class DomainAtmosphereSystem
 
     private static void SpawnRainImpact(Vector2 position)
     {
-        DomainWaterWakeSystem.EnqueueRainDrop(position);
+        DomainWater.EnqueueRainDrop(position);
         Add(
             position,
             Vector2.Zero,

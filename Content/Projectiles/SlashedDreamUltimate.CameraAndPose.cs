@@ -5,6 +5,7 @@ using Terraria;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -83,7 +84,7 @@ public partial class SlashedDreamUltimate
         if (Main.GameUpdateCount >= nextWaterWakeTick)
         {
             nextWaterWakeTick = Main.GameUpdateCount + DomainWaterWakeTuning.UltimateSlashInterval;
-            DomainWaterWakeSystem.EnqueueSlashWake(
+            DomainWater.EnqueueSlashWake(
                 p0,
                 velDir,
                 DomainWaterWakeTuning.SlashStrength,
@@ -133,7 +134,7 @@ public partial class SlashedDreamUltimate
             LockedFacingDir,
             out float perspective
         );
-        DomainWaterWakeSystem.EnqueueConcentricRing(
+        DomainWater.EnqueueConcentricRing(
             world,
             maxRadius * perspective,
             opacity,

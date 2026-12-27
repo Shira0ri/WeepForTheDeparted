@@ -5,6 +5,7 @@ using Terraria.ID;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -105,7 +106,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         {
             Vector2 dustVel =
                 cutDir * Main.rand.NextFloat(4f, 8f) + Main.rand.NextVector2Circular(2f, 2f);
-            var dust = NaughtDustReflection.Spawn(
+            var dust = DomainWater.SpawnReflectedDust(
                 owner,
                 impactPos,
                 DustID.CrimsonTorch,

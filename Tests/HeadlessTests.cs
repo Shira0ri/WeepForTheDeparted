@@ -6,6 +6,7 @@ using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Dismember;
+using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -39,10 +40,7 @@ public static partial class HeadlessTests
                 nameof(NihilityDismemberRender.RunCaptureAdmissionTests),
                 NihilityDismemberRender.RunCaptureAdmissionTests
             );
-            Run(
-                nameof(DomainWaterWakeSystem.RunWakeLifecycleTests),
-                DomainWaterWakeSystem.RunWakeLifecycleTests
-            );
+            Run(nameof(DomainWater.RunWakeLifecycleTests), DomainWater.RunWakeLifecycleTests);
             Run(
                 nameof(DomainStarSystem.RunAuthoredStarTests),
                 DomainStarSystem.RunAuthoredStarTests

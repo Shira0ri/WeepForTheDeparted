@@ -57,31 +57,6 @@ public partial class NihilityDomainSystem : ModSystem
     public static float WaterlineWorldY { get; private set; }
     public static bool HasWaterline { get; private set; }
 
-    internal static float ProjectWaterlineUV(
-        float waterlineWorldY,
-        Vector2 screenPosition,
-        Vector2 screenSize,
-        Matrix matrix
-    )
-    {
-        if (screenSize.Y <= 0f)
-            return NihilityDomainVisualTuning.HorizonY;
-        var projected = Vector2.Transform(
-            new Vector2(screenSize.X * 0.5f, waterlineWorldY - screenPosition.Y),
-            matrix
-        );
-        return projected.Y / screenSize.Y;
-    }
-
-    internal static float ProjectWaterlineUV(
-        Vector2 screenPosition,
-        Vector2 screenSize,
-        Matrix matrix
-    ) =>
-        HasWaterline
-            ? ProjectWaterlineUV(WaterlineWorldY, screenPosition, screenSize, matrix)
-            : NihilityDomainVisualTuning.HorizonY;
-
     internal static (Vector2 Center, float Radius) ProjectMask(
         Vector2 worldCenter,
         float radius,

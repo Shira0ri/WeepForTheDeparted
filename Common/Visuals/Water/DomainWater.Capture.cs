@@ -3,20 +3,22 @@ using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.DataStructures;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Shaders;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
-namespace WeepForTheDeparted.Common.Visuals;
+namespace WeepForTheDeparted.Common.Visuals.Water;
 
-public static partial class NaughtWaterReflectionSystem
+public static partial class DomainWater
 {
     private static void CaptureBeforeWorld(On_Main.orig_CheckMonoliths orig)
     {
         orig();
         _captured = false;
-        if (!CanReflect || ShaderLoader.WaterReflectionShader == null)
+        DomainPresentationFrame frame = DomainPresentation.ResolveFrame();
+        if (!CanReflect(in frame) || ShaderLoader.WaterReflectionShader == null)
             return;
         if (
             !ChrysosRenderState.TryGetGraphicsDevice(out GraphicsDevice? device)
@@ -179,5 +181,29 @@ public static partial class NaughtWaterReflectionSystem
         NaughtParticleReflection.Draw(batch, Main.myPlayer, blend);
         if (blend == ChrysosParticleBlend.AlphaBlend)
             NaughtDustReflection.Draw(batch, Main.myPlayer);
+    }
+
+    private static void DrawCapturedPlayerLayers(
+        On_PlayerDrawLayers.orig_DrawPlayer_RenderAllLayers orig,
+        ref PlayerDrawSet drawInfo
+    )
+    {
+        if (!WeepRenderScope.IsReflectionCapture)
+        {
+            orig(ref drawInfo);
+            return;
+        }
+
+        // The isolated capture draws owned Naught projectiles explicitly, never Main.DrawProj.
+        int heldProjectilePosition = drawInfo.projectileDrawPosition;
+        drawInfo.projectileDrawPosition = -1;
+        try
+        {
+            orig(ref drawInfo);
+        }
+        finally
+        {
+            drawInfo.projectileDrawPosition = heldProjectilePosition;
+        }
     }
 }
