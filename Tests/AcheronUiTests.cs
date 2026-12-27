@@ -238,6 +238,7 @@ public static class AcheronUiTests
     private static void TestLiveLocalizationResolvers()
     {
         ChrysosHudDescriptor hud = AcheronChrysosRegistration.BuildHudDescriptor();
+        Check(hud.SuppressDefaultPipTooltips);
         Check(hud.GetUltChargeLabel is not null && hud.UltChargeLabel is null);
         Check(!string.IsNullOrEmpty(hud.GetUltChargeLabel!()));
 

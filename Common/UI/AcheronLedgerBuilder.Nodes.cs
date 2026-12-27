@@ -101,7 +101,7 @@ internal static partial class AcheronLedgerBuilder
                 int clones = AcheronChrysosRegistration.CountActiveClones(p);
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.FlashStep.LiveStatus",
-                    AcheronChrysosRegistration.FormatDashStatus(mp, verbose: false),
+                    AcheronChrysosRegistration.FormatDashStatus(mp),
                     clones
                 );
             },
