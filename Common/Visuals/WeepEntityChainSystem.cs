@@ -80,7 +80,7 @@ internal static class WeepEntityChainSystem
             && !player.dead
             && (
                 DomainPresentation.IsPositionInsideDomain(player.Center)
-                || WeepVisualHost.IsPlayerInUltimateOrDefault(player)
+                || (WeepVisualHost.Domain?.IsPlayerInUltimate(player) ?? false)
             )
         )
             playerQueued = QueuePlayer(player, shader);
@@ -181,11 +181,11 @@ internal static class WeepEntityChainSystem
             return;
         float fade = 0f;
         bool withered =
-            WeepVisualHost.TryGetWitheredRiverVisualState is { } getWithered
-            && getWithered(npc, out fade, out _, out _);
-        NPC anchor = WeepVisualHost.ResolveKnotAnchorOrSelf(npc);
+            WeepVisualHost.Knots is { } knots
+            && knots.TryGetWitheredRiverVisualState(npc, out fade, out _, out _);
+        NPC anchor = WeepVisualHost.Knots?.ResolveKnotAnchor(npc) ?? npc;
         bool highKnot =
-            WeepVisualHost.GetKnotStackCountOrDefault(anchor)
+            (WeepVisualHost.Knots?.GetKnotStackCount(anchor) ?? 0)
             >= WeepEntityChainTuning.HighKnotStacks;
         if (!withered && !highKnot)
             return;

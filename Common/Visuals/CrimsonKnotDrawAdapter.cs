@@ -22,6 +22,6 @@ internal static class CrimsonKnotDrawAdapter
         if (!scope.IsValid)
             return;
 
-        WeepVisualHost.DrawAllKnots?.Invoke(spriteBatch, Main.screenPosition);
+        WeepVisualHost.Knots?.DrawAllKnots(spriteBatch, Main.screenPosition);
     }
 }

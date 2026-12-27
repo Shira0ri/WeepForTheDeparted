@@ -213,6 +213,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     internal static Vector2 FocalWorld => focalWorld;
     internal static float Progress => progress;
     internal static bool InAftermath => aftermath;
+    internal static bool IsTrackingTarget => trackTarget;
     private static ScreenBreakEnvelope Envelope =>
         new(progress, focalWorld, aftermath, fast, IsSoftenFlashesEnabled());
 
@@ -220,9 +221,9 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         owner >= 0
         && owner < Main.maxPlayers
         && Main.player[owner] is { active: true } player
-        && WeepVisualHost.CanPresentPlayerOrDefault(player);
+        && (WeepVisualHost.Domain?.CanPresentPlayer(player) ?? false);
 
-    private static void FollowTarget()
+    internal static void FollowTarget()
     {
         if (!trackTarget || Main.npc == null || targetIndex >= Main.npc.Length)
             return;
@@ -231,7 +232,8 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             target != null
             && target.active
             && target.life > 0
-            && WeepVisualHost.GetNpcGenerationOrDefault(target) == targetGeneration
+            && WeepVisualHost.TryGetNpcGeneration(target, out uint generation)
+            && generation == targetGeneration
         )
             focalWorld = target.Center;
         else

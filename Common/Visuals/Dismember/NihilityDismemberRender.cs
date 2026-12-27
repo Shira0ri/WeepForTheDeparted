@@ -190,10 +190,10 @@ public static partial class NihilityDismemberRender
                 continue;
 
             NPC npc = Main.npc[actor.Slot];
-            uint npcGen = WeepVisualHost.GetNpcGenerationOrDefault(npc);
             if (
                 !npc.active
                 || npc.type != actor.TypeId
+                || !WeepVisualHost.TryGetNpcGeneration(npc, out uint npcGen)
                 || !NihilityDismember.IsCaptureGenerationMatch(
                     actor.GenerationId,
                     npcGen,

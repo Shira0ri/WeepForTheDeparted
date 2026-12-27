@@ -1,7 +1,7 @@
 using System;
 using System.IO;
+using ChrysosLib;
 using ChrysosLib.Rendering;
-using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Configs;

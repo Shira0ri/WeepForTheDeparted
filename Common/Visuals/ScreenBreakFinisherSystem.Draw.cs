@@ -1,6 +1,6 @@
 using System;
+using ChrysosLib;
 using ChrysosLib.Rendering;
-using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;

@@ -87,7 +87,7 @@ public class NihilityDomainShaderData : ScreenShaderData
     {
         if (Main.netMode != NetmodeID.MultiplayerClient)
             return 0f;
-        if (WeepVisualHost.ViewportInsideOrDefault(frame.RevealOrigin))
+        if (WeepVisualHost.Domain?.ViewportInside(frame.RevealOrigin) == true)
             return 0f;
         return WeepCompatibility.HasNotQuiteNitrate ? 0.50f : 0.28f;
     }

@@ -266,14 +266,10 @@ public static partial class RainbladeFlowerSystem
     internal static bool IsEnabled() =>
         WeepClientConfig.Instance?.EnableRainbladeFlowerEffects ?? true;
 
-    internal static bool ShouldCreate(byte cue, ushort target) =>
-        ShouldCreate(cue, target, IsEnabled());
+    internal static bool ShouldCreate(ushort target) => ShouldCreate(target, IsEnabled());
 
-    internal static bool ShouldCreate(byte cue, ushort target, bool enabled) =>
-        !Main.dedServ
-        && enabled
-        && cue == WeepVisualHost.UltRainbladeCueId
-        && target < Main.maxNPCs;
+    internal static bool ShouldCreate(ushort target, bool enabled) =>
+        !Main.dedServ && enabled && target < Main.maxNPCs;
 
     internal static float ClampDiameter(Vector2 size) =>
         MathHelper.Clamp(
@@ -332,8 +328,7 @@ public static partial class RainbladeFlowerSystem
             && CoreFootprintsOverlap(oldCenter, oldDiameter, newCenter, newDiameter);
     }
 
-    internal static void SpawnFromImpactCue(
-        byte cue,
+    internal static void SpawnFromRainbladeImpact(
         byte variant,
         int owner,
         Vector2 center,
@@ -344,7 +339,7 @@ public static partial class RainbladeFlowerSystem
         float holdSpeedScale
     )
     {
-        if (ShouldCreate(cue, target) && CanPresentOwner(owner))
+        if (ShouldCreate(target) && CanPresentOwner(owner))
             Spawn(owner, variant, center, target, generation, size, slashAngle, holdSpeedScale);
     }
 
@@ -450,7 +445,8 @@ public static partial class RainbladeFlowerSystem
         if (
             target.active
             && target.life > 0
-            && WeepVisualHost.GetNpcGenerationOrDefault(target) == flower.Generation
+            && WeepVisualHost.TryGetNpcGeneration(target, out uint generation)
+            && generation == flower.Generation
         )
             flower.Center = target.Center;
         else
@@ -463,7 +459,10 @@ public static partial class RainbladeFlowerSystem
             return false;
         Player owner = Main.player[ownerIndex];
         return owner.active
-            && (owner.whoAmI == Main.myPlayer || WeepVisualHost.CanPresentPlayerOrDefault(owner));
+            && (
+                owner.whoAmI == Main.myPlayer
+                || WeepVisualHost.Domain?.CanPresentPlayer(owner) == true
+            );
     }
 
     internal static void Reset() => Flowers.Clear();

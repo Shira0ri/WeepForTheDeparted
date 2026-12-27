@@ -39,7 +39,7 @@ public class BlackHoleSky : CustomSky
     public override float GetCloudAlpha()
     {
         DomainPresentationFrame frame = DomainPresentation.ResolveFrame();
-        return !frame.IsPartial && WeepVisualHost.ViewportInsideOrDefault(frame.RevealOrigin)
+        return !frame.IsPartial && WeepVisualHost.Domain?.ViewportInside(frame.RevealOrigin) == true
             ? 1f - _opacity * MathHelper.Clamp(frame.DomainIntensity, 0f, 1f)
             : 1f;
     }

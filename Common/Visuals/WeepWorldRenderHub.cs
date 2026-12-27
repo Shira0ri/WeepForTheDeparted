@@ -151,7 +151,6 @@ public sealed class WeepWorldRenderHub : ModSystem
         ScreenBreakFinisherSystem.ClearAll();
         DomainPresentation.ClearBreakState();
         WeepVisualFrameBuckets.ClearAll();
-        OctoboltVfxRenderer.ResetActiveScope();
         NaughtSlashRenderSystem.ClearAll();
         Ult3DRenderHandle.DisposeAllResources();
         Ult3DRenderHandle.SetLogger(null);
@@ -232,7 +231,6 @@ public sealed class WeepWorldRenderHub : ModSystem
         ScreenBreakFinisherSystem.ClearAll();
         DomainPresentation.ClearBreakState();
         WeepVisualFrameBuckets.ClearAll();
-        OctoboltVfxRenderer.ResetActiveScope();
         NaughtSlashRenderSystem.ClearAll();
         DomainWater.ResetWorld();
         DomainAtmosphereSystem.Reset();
@@ -322,7 +320,7 @@ public sealed class WeepWorldRenderHub : ModSystem
             owner?.active ?? false,
             owner?.dead ?? false,
             owner?.ghost ?? false,
-            owner == null || WeepVisualHost.CanPresentPlayerOrDefault(owner)
+            owner == null || (WeepVisualHost.Domain?.CanPresentPlayer(owner) ?? false)
         );
         switch (WeepProjectileBucketClassifier.Classify(snapshot))
         {

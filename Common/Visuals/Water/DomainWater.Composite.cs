@@ -126,8 +126,8 @@ public static partial class DomainWater
         float light =
             Math.Abs(frame.NegativeFlash)
             + Math.Abs(frame.AnomalyPulse)
-            + WeepVisualHost.GetUltCameraVignetteIntensityOrDefault(Main.LocalPlayer)
-            + WeepVisualHost.GetOctoboltVignetteAlphaOrDefault(Main.LocalPlayer);
+            + (WeepVisualHost.Domain?.GetUltCameraVignetteIntensity(Main.LocalPlayer) ?? 0f)
+            + (WeepVisualHost.Domain?.GetOctoboltVignetteAlpha(Main.LocalPlayer) ?? 0f);
         shader
             .Parameters["uCinematicLight"]
             ?.SetValue(MathHelper.Clamp(light, 0f, 1f) * NihilityDomainVisualTuning.CinematicLight);

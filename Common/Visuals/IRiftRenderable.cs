@@ -11,6 +11,6 @@ internal interface IRiftRenderable
     bool IsPortalVisible { get; }
     float PortalBackgroundFactor { get; }
     bool IsAnyVisualVisible { get; }
-    void DrawPortalBackground();
-    void DrawForegroundOverlay();
+    void DrawPortalBackground(ref OctoboltVfxRenderer.PassScope scope);
+    void DrawForegroundOverlay(ref OctoboltVfxRenderer.PassScope scope);
 }

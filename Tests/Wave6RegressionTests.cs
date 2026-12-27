@@ -122,14 +122,14 @@ public static class Wave6RegressionTests
         {
             Main.dedServ = true;
             Check(
-                !RainbladeFlowerSystem.ShouldCreate(9, 1, true),
+                !RainbladeFlowerSystem.ShouldCreate(1, true),
                 "RainbladeFlowerSystem.ShouldCreate must return false on dedicated server."
             );
 
             Main.dedServ = false;
             Check(
-                RainbladeFlowerSystem.ShouldCreate(9, 1, true),
-                "RainbladeFlowerSystem.ShouldCreate rejected valid client cue."
+                RainbladeFlowerSystem.ShouldCreate(1, true),
+                "RainbladeFlowerSystem.ShouldCreate rejected valid client target."
             );
 
             float durZero = RainbladeFlowerSystem.ComputeTotalDuration(1, 0f);

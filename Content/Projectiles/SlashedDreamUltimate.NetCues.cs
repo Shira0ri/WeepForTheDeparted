@@ -250,8 +250,9 @@ public partial class SlashedDreamUltimate
                 : ComputeFlowerDurationScale(
                     RainbladeFlowerScaledTotalTicks(Owner.GetModPlayer<NaughtPlayer>())
                 );
-        RainbladeFlowerSystem.SpawnFromImpactCue(
-            (byte)cue,
+        if (cue != WeepCueId.UltRainblade)
+            return;
+        RainbladeFlowerSystem.SpawnFromRainbladeImpact(
             variant,
             Owner.whoAmI,
             position,
@@ -326,7 +327,8 @@ public partial class SlashedDreamUltimate
                 CasterProjectile.Slot(Projectile),
                 position,
                 cue == WeepCueId.UltResurge,
-                suppressPetals: RainbladeFlowerSystem.ShouldCreate((byte)cue, target)
+                suppressPetals: cue == WeepCueId.UltRainblade
+                    && RainbladeFlowerSystem.ShouldCreate(target)
             );
     }
 

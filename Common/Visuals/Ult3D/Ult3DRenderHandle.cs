@@ -385,7 +385,7 @@ public static partial class Ult3DRenderHandle
         // 7. Subtle Dark-Crimson Edge Vignette Anchoring Smooth Camera Glides
         float vignetteIntensity =
             !WeepRenderScope.IsReflectionCapture && scene.Owner.whoAmI == Main.myPlayer
-                ? WeepVisualHost.GetUltCameraVignetteIntensityOrDefault(scene.Owner)
+                ? WeepVisualHost.Domain?.GetUltCameraVignetteIntensity(scene.Owner) ?? 0f
                 : 0f;
         if (vignetteIntensity > 0.01f)
         {

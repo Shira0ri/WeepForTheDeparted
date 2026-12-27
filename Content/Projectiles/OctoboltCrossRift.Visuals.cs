@@ -18,17 +18,11 @@ public partial class OctoboltCrossRift : IRiftRenderable, IVolumetricMistEmitter
     float IRiftRenderable.PortalBackgroundFactor => PortalBackgroundFactor;
     bool IRiftRenderable.IsAnyVisualVisible => IsAnyVisualVisible;
 
-    void IRiftRenderable.DrawPortalBackground()
-    {
-        if (OctoboltVfxRenderer.HasActiveScope)
-            DrawPortalBackground(ref OctoboltVfxRenderer.ActiveScopeRef);
-    }
+    void IRiftRenderable.DrawPortalBackground(ref OctoboltVfxRenderer.PassScope scope) =>
+        DrawPortalBackground(ref scope);
 
-    void IRiftRenderable.DrawForegroundOverlay()
-    {
-        if (OctoboltVfxRenderer.HasActiveScope)
-            DrawForegroundOverlay(ref OctoboltVfxRenderer.ActiveScopeRef);
-    }
+    void IRiftRenderable.DrawForegroundOverlay(ref OctoboltVfxRenderer.PassScope scope) =>
+        DrawForegroundOverlay(ref scope);
 
     bool IVolumetricMistEmitter.TryGetVolumetricMistRegion(
         out Vector2 worldCenter,

@@ -14,11 +14,8 @@ public partial class NaughtCycleSlash : ICycleSlashRenderable, IDomainWaterRefle
     int ICycleSlashRenderable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
     bool ICycleSlashRenderable.IsSlashVfxVisible => IsSlashVfxVisible;
 
-    void ICycleSlashRenderable.DrawSlashVfxDirect()
-    {
-        if (OctoboltVfxRenderer.HasActiveScope)
-            DrawSlashVfxDirect(ref OctoboltVfxRenderer.ActiveScopeRef);
-    }
+    void ICycleSlashRenderable.DrawSlashVfxDirect(ref OctoboltVfxRenderer.PassScope scope) =>
+        DrawSlashVfxDirect(ref scope);
 
     int IDomainWaterReflectable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
 

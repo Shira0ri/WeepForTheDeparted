@@ -153,7 +153,7 @@ public partial class NihilityDismember : ModSystem
 
         int clampedHold = Math.Clamp(holdTicks, 0, durationTicks);
         float safeScale = float.IsFinite(scale) && scale > 0f ? scale : DefaultMiniCutScale;
-        uint generation = WeepVisualHost.GetNpcGenerationOrDefault(npc);
+        uint generation = WeepVisualHost.TryGetNpcGeneration(npc, out uint npcGen) ? npcGen : 0u;
 
         SeveredActor? actor = FindActor(npc.whoAmI, caster: MiniCutCasterSlot, cast: 0);
         if (actor == null || actor.TypeId != npc.type || actor.GenerationId != generation)
@@ -426,7 +426,7 @@ public partial class NihilityDismember : ModSystem
     {
         if (overrideGen != 0 && part.whoAmI == rootSlot)
             return overrideGen;
-        return WeepVisualHost.GetNpcGenerationOrDefault(part);
+        return WeepVisualHost.TryGetNpcGeneration(part, out uint gen) ? gen : 0u;
     }
 
     private static void EmitSeverBurst(SeveredActor actor, SeverPlane plane)
@@ -520,9 +520,12 @@ public partial class NihilityDismember : ModSystem
         if (!npc.active || npc.type != actor.TypeId)
             return false;
 
+        if (!WeepVisualHost.TryGetNpcGeneration(npc, out uint npcGen))
+            return false;
+
         return IsCaptureGenerationMatch(
             actor.GenerationId,
-            WeepVisualHost.GetNpcGenerationOrDefault(npc),
+            npcGen,
             Main.netMode == NetmodeID.MultiplayerClient
         );
     }

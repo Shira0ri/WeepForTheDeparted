@@ -137,12 +137,10 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 cutCenter,
                 false,
                 suppressPetals: RainbladeFlowerSystem.ShouldCreate(
-                    (byte)WeepCueId.UltRainblade,
                     primaryTarget == null ? ushort.MaxValue : (ushort)primaryTarget.whoAmI
                 )
             );
-            RainbladeFlowerSystem.SpawnFromImpactCue(
-                (byte)WeepCueId.UltRainblade,
+            RainbladeFlowerSystem.SpawnFromRainbladeImpact(
                 (byte)index,
                 CasterProjectile.Slot(Projectile),
                 cutCenter,

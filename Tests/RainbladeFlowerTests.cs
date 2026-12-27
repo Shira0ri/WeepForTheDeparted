@@ -99,17 +99,13 @@ internal static class RainbladeFlowerTests
     private static void CheckImpactAdmission()
     {
         if (
-            RainbladeFlowerSystem.ShouldCreate(9, ushort.MaxValue)
-            || RainbladeFlowerSystem.ShouldCreate(8, 1)
-            || RainbladeFlowerSystem.ShouldCreate(10, 1)
-            || RainbladeFlowerSystem.ShouldCreate(9, 1, false)
-            || !RainbladeFlowerSystem.ShouldCreate(9, 1, true)
-            || !RainbladeFlowerSystem.ShouldCreate(9, 1)
-            || RainbladeFlowerSystem.ShouldCreate(9, (ushort)Terraria.Main.maxNPCs)
+            RainbladeFlowerSystem.ShouldCreate(ushort.MaxValue)
+            || RainbladeFlowerSystem.ShouldCreate(1, false)
+            || !RainbladeFlowerSystem.ShouldCreate(1, true)
+            || !RainbladeFlowerSystem.ShouldCreate(1)
+            || RainbladeFlowerSystem.ShouldCreate((ushort)Terraria.Main.maxNPCs)
         )
-            throw new InvalidOperationException(
-                "Rainblade flower admitted the wrong impact cue/target."
-            );
+            throw new InvalidOperationException("Rainblade flower admitted the wrong target.");
     }
 
     private static void CheckTimelineMilestones()

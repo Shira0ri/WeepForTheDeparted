@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -28,17 +29,39 @@ public partial class CrimsonKnotSystem : ModSystem
     private int vanillaEoWPeakTotalLife;
     private readonly Dictionary<uint, byte> vanillaEoWMilestones = new();
 
-    public override void Load()
+    public override void Load() => WeepVisualHost.RegisterKnots(new KnotVisualHost());
+
+    private sealed class KnotVisualHost : IWeepKnotVisualHost
     {
-        WeepVisualHost.GetNpcGeneration = static npc =>
-            npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knot) ? knot.SpawnGeneration : 0u;
-        WeepVisualHost.DrawAllKnots = CrimsonKnotGlobalNpc.DrawAllKnots;
-        WeepVisualHost.TryGetWitheredRiverVisualState =
-            CrimsonKnotGlobalNpc.TryGetWitheredRiverVisualState;
-        WeepVisualHost.ResolveKnotAnchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor;
-        WeepVisualHost.GetKnotStackCount = static npc =>
+        public bool TryGetNpcGeneration(NPC npc, out uint generation)
+        {
+            if (npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knot))
+            {
+                generation = knot.SpawnGeneration;
+                return true;
+            }
+            generation = 0u;
+            return false;
+        }
+
+        public void DrawAllKnots(SpriteBatch spriteBatch, Vector2 screenPosition) =>
+            CrimsonKnotGlobalNpc.DrawAllKnots(spriteBatch, screenPosition);
+
+        public bool TryGetWitheredRiverVisualState(
+            NPC npc,
+            out float fade,
+            out float flash,
+            out float seed
+        ) =>
+            CrimsonKnotGlobalNpc.TryGetWitheredRiverVisualState(npc, out fade, out flash, out seed);
+
+        public NPC ResolveKnotAnchor(NPC npc) => CrimsonKnotGlobalNpc.ResolveKnotAnchor(npc) ?? npc;
+
+        public int GetKnotStackCount(NPC npc) =>
             npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knot) ? knot.CrimsonKnotStacks : 0;
-        WeepVisualHost.ComputeKnotWorldPosition = CrimsonKnotGlobalNpc.ComputeKnotWorldPosition;
+
+        public Vector2 ComputeKnotWorldPosition(NPC npc, out bool isBoss) =>
+            CrimsonKnotGlobalNpc.ComputeKnotWorldPosition(npc, out isBoss);
     }
 
     public override void PostSetupContent()
@@ -74,7 +97,7 @@ public partial class CrimsonKnotSystem : ModSystem
 
     public override void Unload()
     {
-        WeepVisualHost.ClearNpcCallbacks();
+        WeepVisualHost.ClearKnots();
         nonCombatMarkerDebuffs.Clear();
         ClearWorld();
     }

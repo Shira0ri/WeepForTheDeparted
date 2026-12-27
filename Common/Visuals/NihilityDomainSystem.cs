@@ -28,8 +28,6 @@ public partial class NihilityDomainSystem : ModSystem
     public static bool DomainClosingActive { get; set; }
     public static Vector2 DomainRevealOrigin { get; set; }
     public static float DomainRevealRadius { get; set; }
-    public static float DomainRevealMaxRadius { get; set; } =
-        WeepVisualHost.FallbackDomainMaxRadius;
     public static float DomainRevealProgress { get; set; }
 
     // Wave 2: Ultimate Terrain Darkening
@@ -37,7 +35,6 @@ public partial class NihilityDomainSystem : ModSystem
     public static bool UltWaveClosingActive { get; set; }
     public static Vector2 UltWaveOrigin { get; set; }
     public static float UltWaveRadius { get; set; }
-    public static float UltWaveMaxRadius { get; set; } = WeepVisualHost.FallbackDomainMaxRadius;
     public static float UltWaveProgress { get; set; }
     internal static Vector3 FallbackRed => DomainPresentation.FallbackRed;
     public static float WorldDarkenAmount { get; set; }
@@ -77,7 +74,6 @@ public partial class NihilityDomainSystem : ModSystem
         IsDomainActive = true;
         IsPartialDomain = field.IsPartial;
         activeAudienceMaxRadius = field.ActiveMaxRadius;
-        UltWaveMaxRadius = field.ActiveMaxRadius;
         DomainIntensity = field.IsPartial && field.Wave == 0 && field.WaveRadius <= 1f ? 0f : 1f;
         DomainRevealActive = field.Phase == 1;
         DomainClosingActive = field.Phase == 3;
@@ -92,9 +88,8 @@ public partial class NihilityDomainSystem : ModSystem
         WorldDarkenAmount = field.Wave > 0 ? 1f : 0f;
         WaterlineWorldY = field.WaterlineWorldY;
         HasWaterline = true;
-        TargetMusicSilence = WeepVisualHost.IsUltimateSilencingMusicOrDefault(visibleCaster)
-            ? 1f
-            : 0f;
+        TargetMusicSilence =
+            WeepVisualHost.Domain?.IsUltimateSilencingMusic(visibleCaster) == true ? 1f : 0f;
         PublishLivePresentation();
     }
 
@@ -160,7 +155,6 @@ public partial class NihilityDomainSystem : ModSystem
         IsDomainActive = false;
         IsPartialDomain = false;
         activeAudienceMaxRadius = WeepVisualHost.DefaultDomainMaxRadius;
-        UltWaveMaxRadius = DomainRevealMaxRadius;
         DomainClosingActive = false;
         DomainRevealActive = false;
         DomainRevealProgress = 0f;

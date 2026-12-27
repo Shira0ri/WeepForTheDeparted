@@ -203,13 +203,13 @@ internal static class WeepDualFieldDistortionSystem
             Vector2 position = scene.ProjectPlayerWorld(out _);
             QueueDisc(position, WeepDistortionTuning.UltimateRadius);
         }
-        if (WeepVisualHost.ComputeKnotWorldPosition is { } computeKnotPos)
+        if (WeepVisualHost.Knots is { } knots)
         {
             foreach (NPC npc in Main.ActiveNPCs)
             {
-                if (WeepVisualHost.GetKnotStackCountOrDefault(npc) <= 0)
+                if (knots.GetKnotStackCount(npc) <= 0)
                     continue;
-                Vector2 marker = computeKnotPos(npc, out _);
+                Vector2 marker = knots.ComputeKnotWorldPosition(npc, out _);
                 QueueDisc(marker, WeepDistortionTuning.KnotRadius);
             }
         }

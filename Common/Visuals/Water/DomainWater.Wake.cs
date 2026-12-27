@@ -160,10 +160,11 @@ public static partial class DomainWater
         ChrysosRenderTargetPool.Release(WakeOwner);
     }
 
-    private static void UpdateWakes(in DomainPresentationFrame frame)
+    internal static void UpdateWakes(in DomainPresentationFrame frame)
     {
         if (Main.gameMenu || !frame.IsDomainActive)
         {
+            WeepVisualFrameBuckets.ClearPendingRainDrops();
             if (wakeTarget != null || Wakes.Count != 0)
                 ResetWakes();
             return;

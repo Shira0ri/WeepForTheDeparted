@@ -85,7 +85,7 @@ public static class OctoboltPortalRenderSystem
         if (local == null || !local.active)
             return 0f;
 
-        return WeepVisualHost.GetOctoboltVignetteAlphaOrDefault(local);
+        return WeepVisualHost.Domain?.GetOctoboltVignetteAlpha(local) ?? 0f;
     }
 
     internal static void DrawMiniDomainPortals(
@@ -97,7 +97,6 @@ public static class OctoboltPortalRenderSystem
         if (!scope.IsValid)
             return;
 
-        OctoboltVfxRenderer.SetActiveScope(scope);
         try
         {
             IReadOnlyList<IRiftRenderable> rifts = WeepVisualFrameBuckets.ActiveRifts;
@@ -112,13 +111,13 @@ public static class OctoboltPortalRenderSystem
                     && IsWithinViewport(rift.RiftWorldCenter, rift.RiftVisualHalfSize * 1.65f)
                 )
                 {
-                    rift.DrawPortalBackground();
+                    rift.DrawPortalBackground(ref scope);
                 }
             }
         }
         finally
         {
-            OctoboltVfxRenderer.TakeActiveScope().End();
+            scope.End();
         }
     }
 
@@ -128,7 +127,6 @@ public static class OctoboltPortalRenderSystem
         if (!scope.IsValid)
             return;
 
-        OctoboltVfxRenderer.SetActiveScope(scope);
         try
         {
             IReadOnlyList<ICycleSlashRenderable> slashes =
@@ -142,7 +140,7 @@ public static class OctoboltPortalRenderSystem
                     && slash.IsSlashVfxVisible
                 )
                 {
-                    slash.DrawSlashVfxDirect();
+                    slash.DrawSlashVfxDirect(ref scope);
                 }
             }
 
@@ -157,13 +155,13 @@ public static class OctoboltPortalRenderSystem
                     && IsWithinViewport(rift.RiftWorldCenter, rift.RiftVisualHalfSize * 1.65f)
                 )
                 {
-                    rift.DrawForegroundOverlay();
+                    rift.DrawForegroundOverlay(ref scope);
                 }
             }
         }
         finally
         {
-            OctoboltVfxRenderer.TakeActiveScope().End();
+            scope.End();
         }
     }
 

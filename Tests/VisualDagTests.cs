@@ -1,21 +1,52 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Ult3D;
+using WeepForTheDeparted.Common.Visuals.Water;
 
 namespace WeepForTheDeparted.Tests;
 
-internal static class VisualDagTests
+internal static partial class VisualDagTests
 {
+    private static readonly string[] ForbiddenShaderTargets =
+    [
+        "WeepForTheDeparted.Common.GlobalNPCs",
+        "WeepForTheDeparted.Common.Networking",
+        "WeepForTheDeparted.Common.Players",
+        "WeepForTheDeparted.Content.Projectiles",
+    ];
+
+    private static readonly string[] ForbiddenVisualTargets =
+    [
+        "WeepForTheDeparted.Content.Projectiles",
+        "WeepForTheDeparted.Common.Networking",
+        "WeepForTheDeparted.Common.GlobalNPCs",
+        "WeepForTheDeparted.Common.Players",
+        "WeepForTheDeparted.Common.Systems",
+    ];
+
+    private static readonly string[] LeafDisallowedTargets =
+    [
+        "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub",
+        "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem",
+        "WeepForTheDeparted.Common.Visuals.OctoboltPortalRenderSystem",
+        "WeepForTheDeparted.Common.Visuals.Water.DomainWater",
+    ];
+
     internal static void Run()
     {
         TestDomainPresentationLeaf();
         TestDomainPresentationBreakHold();
         TestWeepVisualFrameBuckets();
         TestWeepVisualHostFallbacksAndClear();
+        TestScreenBreakUnregisteredHostFailsClosed();
+        TestPendingRainDropsClearedWhenDomainInactive();
+        TestCompiledIlDagInvariants();
     }
 
     private static DomainPresentation.LiveSnapshot CreateActiveLiveSnapshot() =>
@@ -223,59 +254,51 @@ internal static class VisualDagTests
             var npc = new NPC();
             var player = new Player();
             Assert(
-                WeepVisualHost.GetNpcGenerationOrDefault(npc) == 0u
-                    && WeepVisualHost.GetKnotStackCountOrDefault(npc) == 0
-                    && ReferenceEquals(WeepVisualHost.ResolveKnotAnchorOrSelf(npc), npc)
-                    && !WeepVisualHost.CanDrawIdleSheathOrDefault(player)
-                    && WeepVisualHost.GetOctoboltVignetteAlphaOrDefault(player) == 0f
-                    && WeepVisualHost.GetUltCameraVignetteIntensityOrDefault(player) == 0f
-                    && !WeepVisualHost.IsPlayerInUltimateOrDefault(player)
-                    && !WeepVisualHost.CanPresentPlayerOrDefault(player)
-                    && !WeepVisualHost.ViewportInsideOrDefault(Vector2.Zero)
-                    && !WeepVisualHost.IsNearbyOrDefault(Vector2.Zero, Vector2.Zero)
-                    && !WeepVisualHost.ContainsFullOrDefault(0, Vector2.Zero)
-                    && !WeepVisualHost.ContainsOrDefault(0, Vector2.Zero)
-                    && !WeepVisualHost.HasActiveUltimateForOwnerOrDefault(0)
-                    && !WeepVisualHost.IsUltimateSilencingMusicOrDefault(0)
+                WeepVisualHost.Knots is null
+                    && WeepVisualHost.Domain is null
+                    && !WeepVisualHost.TryGetNpcGeneration(npc, out uint missingGen)
+                    && missingGen == 0u
+                    && MathF.Abs(
+                        WeepVisualHost.DefaultDomainMaxRadius
+                            - WeepVisualHost.FallbackDomainMaxRadius
+                    ) < 0.001f
                     && !WeepVisualHost.SelectDomainFieldOrDefault().IsActive,
-                "Unregistered WeepVisualHost must return safe defaults."
+                "Unregistered WeepVisualHost must return safe defaults and fail TryGetNpcGeneration."
             );
 
-            WeepVisualHost.GetNpcGeneration = static _ => 42u;
-            WeepVisualHost.GetKnotStackCount = static _ => 9;
-            WeepVisualHost.CanPresentPlayer = static _ => true;
-            WeepVisualHost.ContainsFull = static (owner, _) => owner == 2;
-            WeepVisualHost.SelectDomainField = static () =>
-                new DomainFieldPresentationState(
-                    IsActive: true,
-                    SelectedCaster: 2,
-                    IsPartial: false,
-                    Phase: 2,
-                    Wave: 1,
-                    ActiveMaxRadius: 1500f,
-                    AudienceOrigin: new Vector2(10f, 20f),
-                    RevealRadius: 1500f,
-                    Progress: 1f,
-                    WaveOrigin: new Vector2(10f, 20f),
-                    WaveRadius: 500f,
-                    WaveProgress: 0.5f,
-                    WaterlineWorldY: 600f
-                );
+            WeepVisualHost.RegisterKnots(new FakeKnotHost());
+            WeepVisualHost.RegisterDomain(new FakeDomainHost());
 
             Assert(
-                WeepVisualHost.GetNpcGenerationOrDefault(npc) == 42u
-                    && WeepVisualHost.GetKnotStackCountOrDefault(npc) == 9
-                    && WeepVisualHost.CanPresentPlayerOrDefault(player)
-                    && WeepVisualHost.ContainsFullOrDefault(2, Vector2.Zero)
-                    && WeepVisualHost.SelectDomainFieldOrDefault().IsActive,
-                "Registered WeepVisualHost callbacks did not fire."
+                WeepVisualHost.Knots is not null
+                    && WeepVisualHost.Domain is not null
+                    && WeepVisualHost.TryGetNpcGeneration(npc, out uint gen)
+                    && gen == 42u
+                    && WeepVisualHost.Knots.GetKnotStackCount(npc) == 9
+                    && WeepVisualHost.Domain.CanPresentPlayer(player)
+                    && WeepVisualHost.Domain.ContainsFull(2, Vector2.Zero)
+                    && WeepVisualHost.SelectDomainFieldOrDefault().IsActive
+                    && MathF.Abs(WeepVisualHost.DefaultDomainMaxRadius - 1500f) < 0.001f,
+                "Registered WeepVisualHost interfaces did not fire."
             );
 
-            WeepVisualHost.ClearNpcCallbacks();
+            WeepVisualHost.ClearKnots();
             Assert(
-                WeepVisualHost.GetNpcGenerationOrDefault(npc) == 0u
-                    && WeepVisualHost.CanPresentPlayerOrDefault(player),
-                "ClearNpcCallbacks must only clear NPC callbacks."
+                WeepVisualHost.Knots is null
+                    && !WeepVisualHost.TryGetNpcGeneration(npc, out _)
+                    && WeepVisualHost.Domain is not null
+                    && WeepVisualHost.Domain.CanPresentPlayer(player),
+                "ClearKnots must only clear the knot host."
+            );
+
+            WeepVisualHost.RegisterKnots(new FakeKnotHost());
+            WeepVisualHost.ClearDomain();
+            Assert(
+                WeepVisualHost.Domain is null
+                    && !WeepVisualHost.SelectDomainFieldOrDefault().IsActive
+                    && WeepVisualHost.Knots is not null
+                    && WeepVisualHost.TryGetNpcGeneration(npc, out _),
+                "ClearDomain must only clear the domain host."
             );
         }
         finally
@@ -283,9 +306,274 @@ internal static class VisualDagTests
             WeepVisualHost.ClearAll();
         }
         Assert(
-            !WeepVisualHost.SelectDomainFieldOrDefault().IsActive,
-            "ClearAll must clear player/domain callbacks."
+            WeepVisualHost.Knots is null
+                && WeepVisualHost.Domain is null
+                && !WeepVisualHost.SelectDomainFieldOrDefault().IsActive,
+            "ClearAll must clear both knot and domain hosts."
         );
+    }
+
+    private static void TestScreenBreakUnregisteredHostFailsClosed()
+    {
+        NPC[]? savedNpcs = Main.npc;
+        WeepVisualHost.ClearAll();
+        ScreenBreakFinisherSystem.ClearAll();
+        try
+        {
+            var target = new NPC
+            {
+                active = true,
+                life = 100,
+                position = new Vector2(500f, 600f),
+                width = 40,
+                height = 40,
+            };
+            Main.npc = new NPC[Main.maxNPCs + 1];
+            Main.npc[0] = target;
+
+            var initialFocal = new Vector2(100f, 200f);
+            ScreenBreakFinisherSystem.Start(
+                owner: 0,
+                focal: initialFocal,
+                target: 0,
+                generation: 0u
+            );
+            Assert(
+                ScreenBreakFinisherSystem.IsTrackingTarget,
+                "Start with valid target index must enable target tracking."
+            );
+
+            ScreenBreakFinisherSystem.FollowTarget();
+            Assert(
+                !ScreenBreakFinisherSystem.IsTrackingTarget
+                    && ScreenBreakFinisherSystem.FocalWorld == initialFocal,
+                "FollowTarget with unregistered WeepVisualHost must fail closed instead of matching 0u == 0u."
+            );
+        }
+        finally
+        {
+            ScreenBreakFinisherSystem.ClearAll();
+            WeepVisualHost.ClearAll();
+            Main.npc = savedNpcs;
+        }
+    }
+
+    private static void TestPendingRainDropsClearedWhenDomainInactive()
+    {
+        bool savedGameMenu = Main.gameMenu;
+        WeepVisualFrameBuckets.ClearAll();
+        DomainPresentation.ClearAll();
+        try
+        {
+            Main.gameMenu = false;
+            WeepVisualFrameBuckets.EnqueueRainDrop(new Vector2(32f, 64f));
+            Assert(
+                WeepVisualFrameBuckets.PendingRainDrops.Count == 1,
+                "Expected queued raindrop before inactive wake update."
+            );
+
+            var inactiveFrame = DomainPresentation.ResolveFrame();
+            Assert(!inactiveFrame.IsDomainActive, "Expected inactive DomainPresentationFrame.");
+            DomainWater.UpdateWakes(in inactiveFrame);
+            Assert(
+                WeepVisualFrameBuckets.PendingRainDrops.Count == 0,
+                "UpdateWakes must clear PendingRainDrops when domain is inactive."
+            );
+        }
+        finally
+        {
+            Main.gameMenu = savedGameMenu;
+            WeepVisualFrameBuckets.ClearAll();
+            DomainPresentation.ClearAll();
+        }
+    }
+
+    private static void TestCompiledIlDagInvariants()
+    {
+        string assemblyPath = typeof(WeepVisualHost).Assembly.Location;
+        Dictionary<string, TypeEdgeSet> graph = BuildCompiledDependencyGraph(assemblyPath);
+
+        AssertEdgeExists(
+            graph,
+            "WeepForTheDeparted.Common.Networking.WeepNetworkSystem",
+            "WeepForTheDeparted.Common.Visuals.WeepVisualHost",
+            "Negative self-test: WeepNetworkSystem -> WeepVisualHost"
+        );
+        AssertEdgeExists(
+            graph,
+            "WeepForTheDeparted.Common.Visuals.OctoboltPortalRenderSystem",
+            "WeepForTheDeparted.Common.Visuals.OctoboltVfxRenderer",
+            "Negative self-test: OctoboltPortalRenderSystem -> OctoboltVfxRenderer"
+        );
+        AssertEdgeExists(
+            graph,
+            "WeepForTheDeparted.Common.Visuals.Water.DomainWater",
+            "WeepForTheDeparted.Common.Visuals.WeepVisualFrameBuckets",
+            "Negative self-test: DomainWater -> WeepVisualFrameBuckets"
+        );
+
+        var violations = new List<string>();
+        foreach ((string sourceType, TypeEdgeSet edges) in graph)
+        {
+            if (IsInNamespacePrefix(edges.OuterNamespace, "WeepForTheDeparted.Content.Shaders"))
+                CollectForbiddenTargets(
+                    sourceType,
+                    edges.Targets,
+                    ForbiddenShaderTargets,
+                    violations
+                );
+
+            if (IsInNamespacePrefix(edges.OuterNamespace, "WeepForTheDeparted.Common.Visuals"))
+            {
+                CollectForbiddenTargets(
+                    sourceType,
+                    edges.Targets,
+                    ForbiddenVisualTargets,
+                    violations
+                );
+                CollectForbiddenTargets(sourceType, edges.Targets, ["ChrysosLib.UI"], violations);
+            }
+        }
+
+        CheckLeafDisallowed(
+            graph,
+            "WeepForTheDeparted.Common.Visuals.WeepVisualFrameBuckets",
+            violations
+        );
+        CheckLeafDisallowed(
+            graph,
+            "WeepForTheDeparted.Common.Visuals.DomainPresentation",
+            violations
+        );
+
+        Assert(
+            violations.Count == 0,
+            "Compiled-IL DAG violations:\n  - "
+                + string.Join("\n  - ", violations.OrderBy(static v => v, StringComparer.Ordinal))
+        );
+    }
+
+    private static bool IsInNamespacePrefix(string ns, string prefix) =>
+        string.Equals(ns, prefix, StringComparison.Ordinal)
+        || ns.StartsWith(prefix + ".", StringComparison.Ordinal);
+
+    private static void CollectForbiddenTargets(
+        string sourceType,
+        HashSet<string> targets,
+        string[] forbiddenPrefixes,
+        List<string> violations
+    )
+    {
+        violations.AddRange(
+            targets
+                .Where(target =>
+                    forbiddenPrefixes.Any(prefix => IsInNamespacePrefix(target, prefix))
+                )
+                .Select(target => $"{sourceType} -> {target}")
+        );
+    }
+
+    private static void CheckLeafDisallowed(
+        Dictionary<string, TypeEdgeSet> graph,
+        string leafType,
+        List<string> violations
+    )
+    {
+        if (!graph.TryGetValue(leafType, out TypeEdgeSet? edges))
+            throw new InvalidOperationException(
+                $"[VisualDagTests] Leaf type not found in IL graph: {leafType}"
+            );
+        CollectForbiddenTargets(leafType, edges.Targets, LeafDisallowedTargets, violations);
+    }
+
+    private static void AssertEdgeExists(
+        Dictionary<string, TypeEdgeSet> graph,
+        string sourceType,
+        string targetType,
+        string label
+    )
+    {
+        Assert(
+            graph.TryGetValue(sourceType, out TypeEdgeSet? edges)
+                && edges.Targets.Contains(targetType),
+            $"{label} was not detected by the compiled-IL inspector."
+        );
+    }
+
+    private sealed class FakeKnotHost : IWeepKnotVisualHost
+    {
+        public bool TryGetNpcGeneration(NPC npc, out uint generation)
+        {
+            generation = 42u;
+            return true;
+        }
+
+        public void DrawAllKnots(SpriteBatch spriteBatch, Vector2 screenPosition) { }
+
+        public bool TryGetWitheredRiverVisualState(
+            NPC npc,
+            out float fade,
+            out float flash,
+            out float seed
+        )
+        {
+            fade = flash = seed = 0f;
+            return false;
+        }
+
+        public NPC ResolveKnotAnchor(NPC npc) => npc;
+
+        public int GetKnotStackCount(NPC npc) => 9;
+
+        public Vector2 ComputeKnotWorldPosition(NPC npc, out bool isBoss)
+        {
+            isBoss = false;
+            return Vector2.Zero;
+        }
+    }
+
+    private sealed class FakeDomainHost : IWeepDomainVisualHost
+    {
+        public float DefaultDomainMaxRadius => 1500f;
+
+        public bool CanDrawIdleSheath(Player player) => false;
+
+        public float GetOctoboltVignetteAlpha(Player player) => 0f;
+
+        public float GetUltCameraVignetteIntensity(Player player) => 0f;
+
+        public bool IsPlayerInUltimate(Player player) => false;
+
+        public bool CanPresentPlayer(Player player) => true;
+
+        public bool ViewportInside(Vector2 worldOrigin) => false;
+
+        public bool IsNearby(Vector2 worldPos, Vector2 origin) => false;
+
+        public bool ContainsFull(int owner, Vector2 worldPos) => owner == 2;
+
+        public bool Contains(int owner, Vector2 worldPos) => false;
+
+        public bool HasActiveUltimateForOwner(int owner) => false;
+
+        public bool IsUltimateSilencingMusic(int casterSlot) => false;
+
+        public DomainFieldPresentationState SelectDomainField() =>
+            new(
+                IsActive: true,
+                SelectedCaster: 2,
+                IsPartial: false,
+                Phase: 2,
+                Wave: 1,
+                ActiveMaxRadius: 1500f,
+                AudienceOrigin: new Vector2(10f, 20f),
+                RevealRadius: 1500f,
+                Progress: 1f,
+                WaveOrigin: new Vector2(10f, 20f),
+                WaveRadius: 500f,
+                WaveProgress: 0.5f,
+                WaterlineWorldY: 600f
+            );
     }
 
     private sealed class FakeRift : IRiftRenderable
@@ -298,9 +586,9 @@ internal static class VisualDagTests
         public float PortalBackgroundFactor => 0f;
         public bool IsAnyVisualVisible => false;
 
-        public void DrawPortalBackground() { }
+        public void DrawPortalBackground(ref OctoboltVfxRenderer.PassScope scope) { }
 
-        public void DrawForegroundOverlay() { }
+        public void DrawForegroundOverlay(ref OctoboltVfxRenderer.PassScope scope) { }
     }
 
     private sealed class FakeCycleSlash : ICycleSlashRenderable
@@ -309,7 +597,7 @@ internal static class VisualDagTests
         public int RenderOwnerSlot => 0;
         public bool IsSlashVfxVisible => false;
 
-        public void DrawSlashVfxDirect() { }
+        public void DrawSlashVfxDirect(ref OctoboltVfxRenderer.PassScope scope) { }
     }
 
     private sealed class FakeSwing : INaughtSwingRenderable

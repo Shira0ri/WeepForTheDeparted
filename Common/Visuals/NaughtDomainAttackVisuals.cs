@@ -10,11 +10,14 @@ internal static class NaughtDomainAttackVisuals
     internal static bool Capture(int owner, Vector2 position) =>
         owner >= 0
         && owner < Main.maxPlayers
-        && WeepVisualHost.ContainsFullOrDefault(owner, position)
-        && !WeepVisualHost.HasActiveUltimateForOwnerOrDefault(owner);
+        && WeepVisualHost.Domain is { } domain
+        && domain.ContainsFull(owner, position)
+        && !domain.HasActiveUltimateForOwner(owner);
 
     internal static string BladeTexturePath(int owner, Vector2 position) =>
-        owner >= 0 && owner < Main.maxPlayers && WeepVisualHost.ContainsOrDefault(owner, position)
+        owner >= 0
+        && owner < Main.maxPlayers
+        && (WeepVisualHost.Domain?.Contains(owner, position) ?? false)
             ? "WeepForTheDeparted/Content/Items/Weapons/NaughtUltBlade"
             : "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";
 

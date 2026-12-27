@@ -14,15 +14,10 @@ internal static partial class DomainNet
         Field savedOwner = fields[0];
         Field savedOther = fields[1];
         Projectile[] savedProjectiles = Main.projectile;
-        var savedContainsFull = WeepVisualHost.ContainsFull;
-        var savedContains = WeepVisualHost.Contains;
-        var savedHasUlt = WeepVisualHost.HasActiveUltimateForOwner;
+        var savedDomain = WeepVisualHost.Domain;
         try
         {
-            WeepVisualHost.ContainsFull = ContainsFull;
-            WeepVisualHost.Contains = Contains;
-            WeepVisualHost.HasActiveUltimateForOwner = static owner =>
-                CasterProjectile.Find<Content.Projectiles.SlashedDreamUltimate>(owner) != null;
+            WeepVisualHost.RegisterDomain(new AttackVisualTestHost());
             Main.projectile = new Projectile[Main.maxProjectiles + 1];
             for (int i = 0; i < Main.projectile.Length; i++)
                 Main.projectile[i] = new Projectile { active = false };
@@ -32,13 +27,46 @@ internal static partial class DomainNet
         finally
         {
             Main.netMode = savedNetMode;
-            WeepVisualHost.ContainsFull = savedContainsFull;
-            WeepVisualHost.Contains = savedContains;
-            WeepVisualHost.HasActiveUltimateForOwner = savedHasUlt;
+            if (savedDomain is null)
+                WeepVisualHost.ClearDomain();
+            else
+                WeepVisualHost.RegisterDomain(savedDomain);
             fields[0] = savedOwner;
             fields[1] = savedOther;
             Main.projectile = savedProjectiles;
         }
+    }
+
+    private sealed class AttackVisualTestHost : IWeepDomainVisualHost
+    {
+        float IWeepDomainVisualHost.DefaultDomainMaxRadius => MaxRadius;
+
+        bool IWeepDomainVisualHost.CanDrawIdleSheath(Player player) => false;
+
+        float IWeepDomainVisualHost.GetOctoboltVignetteAlpha(Player player) => 0f;
+
+        float IWeepDomainVisualHost.GetUltCameraVignetteIntensity(Player player) => 0f;
+
+        bool IWeepDomainVisualHost.IsPlayerInUltimate(Player player) => false;
+
+        bool IWeepDomainVisualHost.CanPresentPlayer(Player player) => false;
+
+        bool IWeepDomainVisualHost.ViewportInside(Vector2 worldOrigin) => false;
+
+        bool IWeepDomainVisualHost.IsNearby(Vector2 worldPos, Vector2 origin) => false;
+
+        bool IWeepDomainVisualHost.ContainsFull(int owner, Vector2 worldPos) =>
+            ContainsFull(owner, worldPos);
+
+        bool IWeepDomainVisualHost.Contains(int owner, Vector2 worldPos) =>
+            Contains(owner, worldPos);
+
+        bool IWeepDomainVisualHost.HasActiveUltimateForOwner(int owner) =>
+            CasterProjectile.Find<Content.Projectiles.SlashedDreamUltimate>(owner) != null;
+
+        bool IWeepDomainVisualHost.IsUltimateSilencingMusic(int casterSlot) => false;
+
+        DomainFieldPresentationState IWeepDomainVisualHost.SelectDomainField() => default;
     }
 
     private static void RunAttackVisualSnapshotChecks()
