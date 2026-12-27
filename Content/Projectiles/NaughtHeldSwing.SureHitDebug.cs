@@ -139,7 +139,7 @@ public partial class NaughtHeldSwing
         bool inDomain
     )
     {
-        if (slash.HitTargets.Contains(npc.whoAmI))
+        if (slash.SureHitTargets.Contains(npc.whoAmI))
             return NaughtSureHitDebugTuning.HitTarget;
 
         bool accepted = IsSureHitTarget(

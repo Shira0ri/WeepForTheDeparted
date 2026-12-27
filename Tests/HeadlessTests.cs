@@ -100,6 +100,7 @@ public static partial class HeadlessTests
         Run("NaughtAttackSpeedTests.Run", NaughtAttackSpeedTests.Run);
         Run(nameof(NaughtPlayer.RunWave2AuditTests), NaughtPlayer.RunWave2AuditTests);
         Run("Beat3HitGeometryTests.Run", Beat3HitGeometryTests.Run);
+        Run("NaughtSureHitAndE4Tests.Run", NaughtSureHitAndE4Tests.Run);
         Run(nameof(NaughtExWave.RunScratchLifetimeTests), NaughtExWave.RunScratchLifetimeTests);
         Run(nameof(NaughtExWave.RunTargetGenerationTests), NaughtExWave.RunTargetGenerationTests);
         Run(

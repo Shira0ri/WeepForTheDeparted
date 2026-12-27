@@ -55,7 +55,7 @@ public partial class NaughtPlayer : ModPlayer
             Player,
             anchor,
             ModContent.BuffType<NihilityDomainDebuff>(),
-            WeepBalance.Active.DomainShredDurationTicks
+            WeepBalance.ActiveDomainShredDurationTicks(HasEidolon4)
         );
     }
 

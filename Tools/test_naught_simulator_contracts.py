@@ -85,11 +85,105 @@ class SimulatorContractTests(unittest.TestCase):
                             beat3_mult=wb["beat3_mult"],
                             rail_def_pen=wb["rail_def_pen"],
                             rail_knot_bonus=wb["rail_knot_bonus"],
+                            sure_hit_double_hit_mult=wb["sure_hit_double_hit_mult"],
+                            e4_ult_mult=wb["e4_ult_mult"],
                         )
                         self.assertGreater(res["kit_mult"], 0.0)
                         self.assertTrue(all(v >= 0.0 for v in (res["def_shred"], res["dr_bypass"], res["vuln"])))
                         self.assertAlmostEqual(sum(res["shares"].values()), 100.0, places=6)
                         self.assertGreaterEqual(res["ult_casts"], 0)
+
+    def test_sure_hit_double_hit_and_e4_domain_shred_upgrades(self):
+        wb = simulator.load_weep_balance()
+        self.assertGreater(wb["sure_hit_double_hit_mult"], 0.0)
+        self.assertGreater(wb["e4_ult_mult"], 1.08)
+        prof = wb["calamity"]
+        no_dh = simulator.simulate_rotation(
+            prof, "E3", atk_spd_bonus=0.20, crit_chance=0.40, scenario="charmed",
+            double_hit_rate=0.0, sure_hit_double_hit_mult=wb["sure_hit_double_hit_mult"],
+            e4_ult_mult=wb["e4_ult_mult"],
+        )
+        with_dh = simulator.simulate_rotation(
+            prof, "E3", atk_spd_bonus=0.20, crit_chance=0.40, scenario="charmed",
+            double_hit_rate=0.675, sure_hit_double_hit_mult=wb["sure_hit_double_hit_mult"],
+            e4_ult_mult=wb["e4_ult_mult"],
+        )
+        self.assertGreater(with_dh["shares"]["lmb"], no_dh["shares"]["lmb"])
+        e3 = simulator.simulate_rotation(
+            prof, "E3", atk_spd_bonus=0.25, crit_chance=0.45, scenario="charmed",
+            sure_hit_double_hit_mult=wb["sure_hit_double_hit_mult"],
+            e4_ult_mult=wb["e4_ult_mult"],
+        )
+        e4 = simulator.simulate_rotation(
+            prof, "E4", atk_spd_bonus=0.25, crit_chance=0.45, scenario="charmed",
+            sure_hit_double_hit_mult=wb["sure_hit_double_hit_mult"],
+            e4_ult_mult=wb["e4_ult_mult"],
+        )
+        self.assertGreater(e4["shred_uptime"], e3["shred_uptime"] + 0.15)
+        self.assertGreater(e4["domain_dr_shred"], e3["domain_dr_shred"] * 1.8)
+        self.assertGreater(e4["domain_def_shred"], e3["domain_def_shred"] * 2.0)
+        self.assertGreater(e4["kit_mult"], e3["kit_mult"])
+
+    def test_audit_rows_strips_domain_def_shred_on_dr_bosses_and_stays_monotonic(self):
+        wb = simulator.load_weep_balance()
+        st = {
+            "dmg_pct": 0.9, "dmg_true_melee": 0.1, "crit_pct": 40.0, "crit_dmg_pct": 0.0,
+            "atk_spd": 0.2, "armor_pen": 10.0, "minions": 1.0,
+        }
+        stats = {
+            ("calamity_post_ml", "Pre-Polterghast", "M"): st,
+            ("calamity_post_ml", "Pre-Devourer of Gods", "M"): st,
+        }
+        curve = [
+            {"era": "calamity_post_ml", "stage": "Pre-Polterghast", "def": "90", "dr": "20.0", "true_melee_100": "5000.0"},
+            {"era": "calamity_post_ml", "stage": "Pre-Devourer of Gods", "def": "50", "dr": "0.0", "true_melee_100": "5000.0"},
+        ]
+        kit = {
+            "kit_mult": 2.0, "def_shred": 0.56, "domain_def_shred": 0.50,
+            "scaling_def_shred": 0.12, "vuln": 0.0, "dr_bypass": 0.15,
+            "withered_dr_bypass": 0.10, "karma_dr_bypass": 0.05,
+            "charm_dr_bypass": 0.15, "true_dmg_share": 0.0,
+        }
+        fake_prof = {"name": "t", "class": "M", "archetype": "true_melee", "track": "calamity", "weapon_prefix": "godly",
+                     "base_crit": 4.0, "scales_atk_spd": True, "lmb_hits_per_sec": 4.5, "lmb_hit_mult": 1.03, "kit_nodes": {"E6": kit}}
+        fake_sim = {"node": "E6", "shares": {"lmb": 50, "dash": 10, "volley": 10, "rift_dot": 5, "ult": 20, "charm": 5}}
+        seen_def_shreds = []
+
+        def fake_eval(_dmg, _st, _def, _dr, _prof, k, extra=None, is_lmb=False):
+            if not is_lmb:
+                seen_def_shreds.append(k["def_shred"])
+            return 100.0
+
+        fake_solver = SimpleNamespace(
+            UNLOCK_ORDER=["Pre-Boss", "A2", "A4", "A6", "E1", "E2", "E3", "E4", "E5", "E6"],
+            STAGE_UNLOCK={
+                ("calamity_post_ml", "Pre-Polterghast"): "E6",
+                ("calamity_post_ml", "Pre-Devourer of Gods"): "E6",
+            },
+            ARCHETYPE_COL={"true_melee": ("true_melee_100", 0.60)},
+            CHRYSOS_CAPS={"def_shred": 1.00, "vuln": 0.35, "dr_bypass": 0.25},
+            load_inputs=lambda: (curve, stats),
+            menacing_bonus=lambda _e, _s: 0.28,
+            resolve_kit_node=lambda _p, _n: kit,
+            run_solver=lambda _p, use_menacing=True: [
+                {"era": "calamity_post_ml", "stage": "Pre-Polterghast", "base_dmg": 200},
+                {"era": "calamity_post_ml", "stage": "Pre-Devourer of Gods", "base_dmg": 210},
+            ],
+            solve_base_dmg=lambda _target, _st, _def, _dr, _prof, _k: 240,
+            eval_dps=fake_eval,
+        )
+        with mock.patch.object(simulator, "shb", fake_solver):
+            report = simulator.audit_rows(
+                wb, {"vanilla": fake_prof, "calamity": fake_prof},
+                {"vanilla": [fake_sim], "calamity": [fake_sim]},
+                "charmed", 0.90, True, 1,
+            )
+        # DR boss (Pre-Polterghast) receives only scaling_def_shred (0.12); 0%-DR boss (Pre-DoG) keeps full def_shred (0.56).
+        self.assertAlmostEqual(seen_def_shreds[0], 0.12, places=6)
+        self.assertAlmostEqual(seen_def_shreds[1], 0.56, places=6)
+        # Monotonic clamp prevents Pre-DoG's pre-solved 210 from dropping below Pre-Polterghast's re-solved 240.
+        self.assertEqual(report["rows"][0]["solved_damage"], 240)
+        self.assertEqual(report["rows"][1]["solved_damage"], 240)
 
     def test_mirage_weft_active_at_e2_plus_and_deals_thread_damage(self):
         wb = simulator.load_weep_balance()
@@ -247,7 +341,7 @@ class SimulatorContractTests(unittest.TestCase):
             UNLOCK_ORDER=["Pre-Boss", "A2", "A4", "A6", "E1", "E2", "E3", "E4", "E5", "E6"],
             STAGE_UNLOCK={("vanilla", "Pre-Wall of Flesh"): "A6"},
             ARCHETYPE_COL={"true_melee": ("true_melee_100", 0.60)},
-            CHRYSOS_CAPS={"def_shred": 0.40, "vuln": 0.35, "dr_bypass": 0.25},
+            CHRYSOS_CAPS={"def_shred": 1.00, "vuln": 0.35, "dr_bypass": 0.25},
             load_inputs=lambda: (curve, meta_stats),
             menacing_bonus=lambda _e, _s: 0.20,
             resolve_kit_node=lambda _p, _n: fake_kit,
@@ -325,7 +419,7 @@ class SimulatorContractTests(unittest.TestCase):
                 ("calamity_post_ml", "Pre-Yharon"): "E6",
             },
             ARCHETYPE_COL={"true_melee": ("true_melee_100", 0.60)},
-            CHRYSOS_CAPS={"def_shred": 0.40, "vuln": 0.35, "dr_bypass": 0.25},
+            CHRYSOS_CAPS={"def_shred": 1.00, "vuln": 0.35, "dr_bypass": 0.25},
             load_inputs=lambda: (curve, stats),
             menacing_bonus=lambda _e, _s: 0.24,
             resolve_kit_node=lambda _p, _n: post_ml_kit,

@@ -121,6 +121,9 @@ public sealed record NaughtBalanceProfile
     public int E2PassiveDreamIntervalTicks { get; init; }
     public float E3RainbladeBaseMult { get; init; }
     public float E3RainbladeKnotMult { get; init; }
+    public int E4DomainShredDurationTicks { get; init; }
+    public float E4DomainDrShredFraction { get; init; }
+    public float E4DomainDefenseShredFraction { get; init; }
     public float E5ResurgeBaseMult { get; init; }
     public float E5ResurgeKnotMult { get; init; }
     public float ExFollowUpAoeMult { get; init; }

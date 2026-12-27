@@ -14,20 +14,20 @@ public static class WeepBalance
         4,
         4,
         4,
-        5,
-        5,
+        4,
+        4,
         7,
-        21,
-        21,
-        21,
-        21,
-        24,
-        53,
-        53,
-        53,
-        53,
-        74,
-        74,
+        19,
+        19,
+        19,
+        19,
+        22,
+        51,
+        51,
+        51,
+        51,
+        68,
+        68,
     };
 
     public static readonly int[] VanillaBonusCritTable =
@@ -55,26 +55,26 @@ public static class WeepBalance
     {
         8,
         8,
+        8,
+        8,
+        8,
         9,
-        9,
-        9,
-        10,
         50,
-        69,
-        69,
-        69,
+        72,
+        72,
+        72,
         93,
         93,
         93,
         93,
-        140,
-        251,
-        251,
-        391,
-        406,
-        406,
-        439,
-        513,
+        126,
+        232,
+        232,
+        362,
+        366,
+        366,
+        394,
+        460,
     };
 
     public static readonly int[] CalamityBonusCritTable =
@@ -123,7 +123,7 @@ public static class WeepBalance
         DomainCooldownTicks = 1080,
         DomainShredDurationTicks = 180,
         DomainDrShredFraction = 0.10f,
-        DomainDefenseShredFraction = 0.20f,
+        DomainDefenseShredFraction = 0.45f,
         PartialDomainRadiusPx = 540f,
         UltimateRecastCooldownTicks = 0,
         AbilityAttackSpeedFactor = 0.50f,
@@ -147,10 +147,10 @@ public static class WeepBalance
         OctoboltRiftLingerDamageRatio = 0.016f,
         OctoboltRiftLingerIntervalTicks = 15,
         OctoboltRiftRadiiPx = ImmutableArray.Create(135f, 175f, 225f),
-        RainbladeBaseMult = 8.80f,
-        RainbladeKnotMult = 2.59f,
-        ResurgeBaseMult = 27.60f,
-        ResurgeKnotMult = 2.24f,
+        RainbladeBaseMult = 8.10f,
+        RainbladeKnotMult = 2.38f,
+        ResurgeBaseMult = 25.39f,
+        ResurgeKnotMult = 2.06f,
 
         // Soul Charms
         RedOniOpenerFloor = 3,
@@ -215,12 +215,15 @@ public static class WeepBalance
         // Eidolons
         E1CritBonus = 4f,
         E2PassiveDreamIntervalTicks = 1200,
-        E3RainbladeBaseMult = 9.49f,
-        E3RainbladeKnotMult = 2.85f,
-        E5ResurgeBaseMult = 29.33f,
-        E5ResurgeKnotMult = 2.51f,
-        ExFollowUpAoeMult = 1.50f,
-        ExFollowUpBounceMult = 0.40f,
+        E3RainbladeBaseMult = 8.73f,
+        E3RainbladeKnotMult = 2.62f,
+        E4DomainShredDurationTicks = 540,
+        E4DomainDrShredFraction = 0.15f,
+        E4DomainDefenseShredFraction = 0.75f,
+        E5ResurgeBaseMult = 26.98f,
+        E5ResurgeKnotMult = 2.31f,
+        ExFollowUpAoeMult = 1.25f,
+        ExFollowUpBounceMult = 0.32f,
         ExFollowUpBounceCount = 6,
         ExFollowUpRiftRadiusPx = 960f,
         ExFollowUpCooldownTicks = 1080,
@@ -286,6 +289,7 @@ public static class WeepBalance
     public const float SureHitBeat3ReachMult = 1.30f;
     public const float SureHitOtherBeatReachMult = 1.10f;
     public const float SureHitNonFinalBeat3DamageMult = 1.40f;
+    public const float SureHitDoubleHitMult = 0.45f;
     public const float ExFollowUpTriggerMaxDistPx = 2400f;
     public const int SiphonMoveSpeedTicks = 480;
     public const float SiphonMoveSpeedMult = 1.15f;
@@ -293,7 +297,7 @@ public static class WeepBalance
     public const int BaseMaxOverflowDream = 3;
     public const int E5MaxOverflowDream = 5;
     public const float E3OdachiReachBonus = 0.15f;
-    public const float E4UltimateDamageMult = 1.08f;
+    public const float E4UltimateDamageMult = 1.18f;
     public const int StillWaterFocusDurationTicks = 900;
     public const int ThunderBoltTotalCount = 9;
     public const int ThunderBoltIntervalTicks = 18;
@@ -307,4 +311,13 @@ public static class WeepBalance
     public const int SureHitMiniCutMinTicks = 14;
     public const int SureHitMiniCutMaxTicks = 48;
     public const int SureHitMiniCutHoldTicks = 2;
+
+    public static int ActiveDomainShredDurationTicks(bool hasEidolon4) =>
+        hasEidolon4 ? Active.E4DomainShredDurationTicks : Active.DomainShredDurationTicks;
+
+    public static float ActiveDomainDrShredFraction(bool hasEidolon4) =>
+        hasEidolon4 ? Active.E4DomainDrShredFraction : Active.DomainDrShredFraction;
+
+    public static float ActiveDomainDefenseShredFraction(bool hasEidolon4) =>
+        hasEidolon4 ? Active.E4DomainDefenseShredFraction : Active.DomainDefenseShredFraction;
 }

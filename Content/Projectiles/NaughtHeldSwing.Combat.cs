@@ -104,7 +104,9 @@ public partial class NaughtHeldSwing : WeepProjectile
     {
         if (ActiveSlashes.Count == 0)
             return false;
-        return ActiveSlashes[^1].HitTargets.Contains(npcWhoAmI);
+        ActiveSlash latest = ActiveSlashes[^1];
+        return latest.ArcHitTargets.Contains(npcWhoAmI)
+            || latest.SureHitTargets.Contains(npcWhoAmI);
     }
 
     private bool IsSlashHittingTarget(ActiveSlash a, Rectangle greedyBox)
@@ -134,10 +136,22 @@ public partial class NaughtHeldSwing : WeepProjectile
         for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
         {
             ActiveSlash a = ActiveSlashes[i];
-            if (!a.HitTargets.Contains(target.whoAmI) && IsSlashHittingTarget(a, greedyBox))
+            if (!a.ArcHitTargets.Contains(target.whoAmI) && IsSlashHittingTarget(a, greedyBox))
                 return a;
         }
         return null;
+    }
+
+    private ActiveSlash? ResolveArcSlash(NPC target)
+    {
+        ActiveSlash? slash = FindDamagingSlash(target);
+        if (slash is null && ActiveSlashes.Count > 0)
+        {
+            ActiveSlash latest = ActiveSlashes[^1];
+            if (!latest.ArcHitTargets.Contains(target.whoAmI))
+                slash = latest;
+        }
+        return slash;
     }
 
     public override bool? CanHitNPC(NPC target)
@@ -214,6 +228,13 @@ public partial class NaughtHeldSwing : WeepProjectile
 
         ArgumentNullException.ThrowIfNull(target);
         modifiers.HitDirectionOverride = target.Center.X >= Owner.MountedCenter.X ? 1 : -1;
+
+        if (!IsExecutingSureHit)
+        {
+            ActiveSlash? slash = ResolveArcSlash(target);
+            if (slash is not null && slash.SureHitTargets.Contains(target.whoAmI))
+                modifiers.FinalDamage *= WeepBalance.SureHitDoubleHitMult;
+        }
     }
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
@@ -222,24 +243,39 @@ public partial class NaughtHeldSwing : WeepProjectile
             return;
 
         ArgumentNullException.ThrowIfNull(target);
-        ActiveSlash? a = FindDamagingSlash(target);
-        if (a == null && ActiveSlashes.Count > 0)
-        {
-            ActiveSlash latest = ActiveSlashes[^1];
-            if (!latest.HitTargets.Contains(target.whoAmI))
-                a = latest;
-        }
-
+        ActiveSlash? a = ResolveArcSlash(target);
         if (a != null)
-            HandleBeatStrikeOnHit(a, target, hit, damageDone);
+            HandleBeatStrikeOnHit(a, target, hit, damageDone, isSureHit: false);
     }
 
-    internal void HandleBeatStrikeOnHit(ActiveSlash a, NPC target, NPC.HitInfo hit, int damageDone)
+    internal void HandleBeatStrikeOnHit(
+        ActiveSlash a,
+        NPC target,
+        NPC.HitInfo hit,
+        int damageDone,
+        bool isSureHit
+    )
     {
-        if (Owner == null || !a.HitTargets.Add(target.whoAmI))
+        if (Owner == null)
+            return;
+
+        bool isSecondaryEcho = isSureHit
+            ? a.ArcHitTargets.Contains(target.whoAmI)
+            : a.SureHitTargets.Contains(target.whoAmI);
+        bool added = isSureHit
+            ? a.SureHitTargets.Add(target.whoAmI)
+            : a.ArcHitTargets.Add(target.whoAmI);
+        if (!added)
             return;
 
         OnBeatHit(a.Beat, target, hit, damageDone);
+        if (isSecondaryEcho)
+        {
+            if (!Main.dedServ)
+                SpawnEchoHitParticles(CasterProjectile.Slot(Projectile), target, a.DomainRed);
+            return;
+        }
+
         WeepCueRouter.Emit(
             Owner.GetModPlayer<NaughtPlayer>(),
             WeepCueId.SlashHit,
@@ -258,6 +294,19 @@ public partial class NaughtHeldSwing : WeepProjectile
                 impactRecoilSign = ResolveSweepDirection(Owner, in a.Def, a.Aim, a.Facing);
                 bladeScalePulse = 0.045f;
             }
+        }
+    }
+
+    private static void SpawnEchoHitParticles(int owner, NPC target, bool domainRed)
+    {
+        for (int i = 0; i < 4; i++)
+        {
+            Vector2 velocity = Main.rand.NextVector2Circular(4.5f, 4.5f);
+            Color sCol = NaughtDomainAttackVisuals.Tint(
+                Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60),
+                domainRed
+            );
+            WeepParticles.SpawnNaught<VoidSparkPrt>(owner, target.Center, velocity, sCol, 0.72f);
         }
     }
 

@@ -170,6 +170,8 @@ def load_weep_balance() -> dict:
         "lc_crit": parse_lc_arr("PassiveCritChanceBonus"),
         "lc_fizzle": parse_lc_arr("MaxFizzleFinalDamageBonus"),
         "beat3_mult": parse_const("SureHitNonFinalBeat3DamageMult"),
+        "sure_hit_double_hit_mult": parse_const("SureHitDoubleHitMult"),
+        "e4_ult_mult": parse_const("E4UltimateDamageMult"),
         "rail_def_pen": parse_const("SureHitRailDefPen"),
         "rail_knot_bonus": parse_const("SureHitRailKnotBonusPerStack"),
     }
@@ -200,6 +202,9 @@ def simulate_rotation(
     rail_def_pen: float = 0.50,
     rail_knot_bonus: float = 0.05,
     rail_hit_rate: float = 0.90,
+    double_hit_rate: float = 0.675,
+    sure_hit_double_hit_mult: float = 0.45,
+    e4_ult_mult: float = 1.18,
     is_post_ml: bool = False,
     soul_override: str | None = None,
     tide_override: str | None = None,
@@ -325,9 +330,9 @@ def simulate_rotation(
         if not ef["e4"]:
             return 1.0
         if is_true_ult:
-            return 1.08
+            return e4_ult_mult
         if ef["e6"] and is_e6_inherited and in_domain():
-            return 1.08
+            return e4_ult_mult
         return 1.0
 
     def thunder_mult() -> float:
@@ -361,7 +366,8 @@ def simulate_rotation(
         if tide == "AbyssGrip":
             abyss_grip_applied = True
         if in_domain():
-            domain_shred_timer = int(prof["DomainShredDurationTicks"])
+            shred_dur = prof["E4DomainShredDurationTicks"] if ef["e4"] else prof["DomainShredDurationTicks"]
+            domain_shred_timer = int(shred_dur)
             if self_debuff_global_cd <= 0 and self_debuff_domain_cd <= 0:
                 self_debuff_global_cd = global_cd
                 self_debuff_domain_cd = cd_ticks
@@ -562,46 +568,49 @@ def simulate_rotation(
             if not beat_hit_done and beat_elapsed >= 4.0:
                 beat_hit_done = True
                 if combo_step == 3:
-                    # Hit 4 Pure Precision Rail Execution:
-                    # rail_hit_rate fraction lands inside the 90px rail (Guaranteed Crit + 50% Def Pen + Knot Resonance).
-                    # Inside Domain, off-rail targets still take a normal Beat 4 graze; outside Domain off-rail whiffs.
+                    # Hit 4 Precision Rail Execution + Double-Hit Echo:
+                    # Precision Rail ALWAYS fires FIRST at 100% (Guaranteed Crit + 50% Def Pen + Knot Resonance).
+                    # When in melee reach (double_hit_rate), the normal blade arc lands second as an echo at
+                    # sure_hit_double_hit_mult (normal Beat 4 damage, no Rail bonuses).
+                    # Inside Domain, off-rail targets still take a normal Beat 4 Sure-Hit (+ echo if in melee reach).
                     knot_mult = 1.0 + knots * rail_knot_bonus
-                    rail_hit = (
-                        beat3_mult
-                        * knot_mult
-                        * guaranteed_crit_ratio
-                        * lmb_overcap
-                        * e4_mult(False, True)
-                        * thunder_mult()
-                    )
-                    domain_graze = (
-                        beat3_mult * lmb_overcap * e4_mult(False, True) * thunder_mult()
+                    normal_beat4 = beat3_mult * lmb_overcap * e4_mult(False, True) * thunder_mult()
+                    rail_hit = normal_beat4 * knot_mult * guaranteed_crit_ratio
+                    hit4_rail_part = rail_hit * rail_hit_rate
+                    hit4_arc_echo = normal_beat4 * sure_hit_double_hit_mult * (rail_hit_rate * double_hit_rate)
+                    hit4_graze_part = (
+                        normal_beat4 * (1.0 - rail_hit_rate) * (1.0 + double_hit_rate * sure_hit_double_hit_mult)
                         if in_domain()
                         else 0.0
                     )
-                    hit4_rail_part = rail_hit * rail_hit_rate
-                    hit4_graze_part = domain_graze * (1.0 - rail_hit_rate)
                     dmg_hit4_rail += hit4_rail_part
-                    dmg_lmb += hit4_rail_part + hit4_graze_part
+                    dmg_lmb += hit4_rail_part + hit4_arc_echo + hit4_graze_part
                 else:
-                    dmg_lmb += 1.00 * lmb_overcap * e4_mult(False, True) * thunder_mult()
+                    # Beats 1-3 double-hit inside Domain (blade arc + Sure-Hit echo at melee uptime).
+                    beat_double = (1.0 + double_hit_rate * sure_hit_double_hit_mult) if in_domain() else 1.0
+                    dmg_lmb += beat_double * lmb_overcap * e4_mult(False, True) * thunder_mult()
                 apply_hit_debuffs()
             if beat_elapsed >= beat_dur:
                 combo_step = (combo_step + 1) % 4
                 beat_elapsed = 0.0
                 beat_hit_done = False
 
-    # Pure LMB baseline (same atk_spd, no abilities, no charms, no E4/E6)
-    pure_lmb_hits_per_sec = (4.0 / (62.0 / 60.0)) * lmb_speed
-    pure_lmb_total = pure_lmb_hits_per_sec * 1.10 * lmb_overcap * (SIM_TICKS / 60.0)
+    # Pure LMB baseline (same atk_spd, no abilities, no charms, no E4/E6; includes Beat 4 double-hit echo)
+    pure_lmb_hits_per_cycle = 4.0 + (double_hit_rate if sure_hit_double_hit_mult > 0.0 else 0.0)
+    pure_lmb_dmg_per_cycle = 3.0 + beat3_mult * (1.0 + double_hit_rate * sure_hit_double_hit_mult)
+    pure_lmb_hits_per_sec = (pure_lmb_hits_per_cycle / (62.0 / 60.0)) * lmb_speed
+    pure_lmb_hit_mult = pure_lmb_dmg_per_cycle / pure_lmb_hits_per_cycle
+    pure_lmb_total = pure_lmb_hits_per_sec * pure_lmb_hit_mult * lmb_overcap * (SIM_TICKS / 60.0)
 
     dmg_ult_with_ex = dmg_ult + dmg_ex
     total_kit = dmg_lmb + dmg_dash + dmg_volley + dmg_rift_dot + dmg_ult_with_ex + dmg_charm_procs
     kit_mult = total_kit / pure_lmb_total
     shred_uptime = domain_shred_ticks / SIM_TICKS
-    domain_def_shred = prof["DomainDefenseShredFraction"] * shred_uptime
-    eff_def_shred = domain_def_shred + rail_def_pen * (dmg_hit4_rail / total_kit)
-    domain_dr_shred = prof["DomainDrShredFraction"] * shred_uptime
+    active_domain_def_shred = prof["E4DomainDefenseShredFraction"] if ef["e4"] else prof["DomainDefenseShredFraction"]
+    active_domain_dr_shred = prof["E4DomainDrShredFraction"] if ef["e4"] else prof["DomainDrShredFraction"]
+    domain_def_shred = active_domain_def_shred * shred_uptime
+    scaling_def_shred = rail_def_pen * (dmg_hit4_rail / total_kit)
+    domain_dr_shred = active_domain_dr_shred * shred_uptime
     withered_dr_bypass = 0.0
     karma_dr_bypass = 0.0
     eff_vuln = 0.0
@@ -617,12 +626,13 @@ def simulate_rotation(
         # NaughtCycleSlash, OctoboltCrossRift — excluding NaughtDash) get KarmaSeverE6Scale DR bypass only.
         dmg_true_ult = dmg_ult_with_ex + dmg_true_ult_charm
         dmg_e6_inherited = dmg_lmb + dmg_volley + dmg_rift_dot
-        eff_def_shred += prof["KarmaSeverUltDefPen"] * (dmg_true_ult / total_kit)
+        scaling_def_shred += prof["KarmaSeverUltDefPen"] * (dmg_true_ult / total_kit)
         karma_weight = dmg_true_ult
         if ef["e6"]:
             karma_weight += prof["KarmaSeverE6Scale"] * dmg_e6_inherited
         karma_dr_bypass += prof["KarmaSeverBossDrPeel"] * (karma_weight / total_kit)
 
+    eff_def_shred = 1.0 - (1.0 - min(1.0, domain_def_shred)) * (1.0 - min(1.0, scaling_def_shred))
     charm_dr_bypass = withered_dr_bypass + karma_dr_bypass
     eff_dr_bypass = domain_dr_shred + charm_dr_bypass
 
@@ -632,6 +642,7 @@ def simulate_rotation(
         "kit_mult": kit_mult,
         "def_shred": eff_def_shred,
         "domain_def_shred": domain_def_shred,
+        "scaling_def_shred": scaling_def_shred,
         "dr_bypass": eff_dr_bypass,
         "domain_dr_shred": domain_dr_shred,
         "withered_dr_bypass": withered_dr_bypass,
@@ -681,7 +692,7 @@ def _stage_crit_and_tier(wb: dict, track: str, era: str, stage: str, node: str, 
 
 def build_sim_profile(
     wb: dict, scenario: str, track: str = "calamity", has_sig: bool = True,
-    ext_debuffs: int = 1, rail_hit_rate: float = 0.90
+    ext_debuffs: int = 1, rail_hit_rate: float = 0.90, double_hit_rate: float = 0.675
 ) -> dict:
     """Build the solver profile from simulated rotation data at representative progression stages."""
     _, stats = shb.load_inputs()
@@ -728,6 +739,9 @@ def build_sim_profile(
             rail_def_pen=wb["rail_def_pen"],
             rail_knot_bonus=wb["rail_knot_bonus"],
             rail_hit_rate=rail_hit_rate,
+            double_hit_rate=double_hit_rate,
+            sure_hit_double_hit_mult=wb["sure_hit_double_hit_mult"],
+            e4_ult_mult=wb["e4_ult_mult"],
             is_post_ml=is_post_ml,
         )
         sim_rows.append(sim)
@@ -735,6 +749,7 @@ def build_sim_profile(
             "kit_mult": round(sim["kit_mult"], 3),
             "def_shred": round(sim["def_shred"], 4),
             "domain_def_shred": round(sim.get("domain_def_shred", 0.0), 4),
+            "scaling_def_shred": round(sim.get("scaling_def_shred", 0.0), 4),
             "vuln": round(sim["vuln"], 4),
             "dr_bypass": round(sim["dr_bypass"], 4),
             "withered_dr_bypass": round(sim.get("withered_dr_bypass", 0.0), 4),
@@ -743,6 +758,9 @@ def build_sim_profile(
             "true_dmg_share": 0.0,
         }
 
+    double_hit_mult = wb["sure_hit_double_hit_mult"]
+    pure_lmb_hits_per_cycle = 4.0 + (double_hit_rate if double_hit_mult > 0.0 else 0.0)
+    pure_lmb_dmg_per_cycle = 3.0 + wb["beat3_mult"] * (1.0 + double_hit_rate * double_hit_mult)
     profile = {
         "name": "Acheron (Naught — WeepForTheDeparted)",
         "class": "M",
@@ -751,8 +769,8 @@ def build_sim_profile(
         "weapon_prefix": "godly",
         "base_crit": 4.0,
         "scales_atk_spd": True,
-        "lmb_hits_per_sec": 3.871,
-        "lmb_hit_mult": 1.10,
+        "lmb_hits_per_sec": round(pure_lmb_hits_per_cycle / (62.0 / 60.0), 4),
+        "lmb_hit_mult": round(pure_lmb_dmg_per_cycle / pure_lmb_hits_per_cycle, 4),
         "kit_nodes": kit_nodes,
         "light_cone": {
             "pre_hm": {"dmg_pct": wb["lc_dmg"][0], "crit_pct": wb["lc_crit"][0], "mult_dmg": wb["lc_fizzle"][0]},
@@ -768,7 +786,7 @@ def source_provenance(path: Path) -> dict:
     return {"path": str(path.resolve()), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
 
 
-def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit_rate: float, has_sig: bool, ext_debuffs: int) -> dict:
+def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit_rate: float, has_sig: bool, ext_debuffs: int, double_hit_rate: float = 0.675) -> dict:
     """Build full-identity rows using the matching progression-track profile for each era."""
     curve, stats = shb.load_inputs()
     target_col = shb.ARCHETYPE_COL[profiles["vanilla"]["archetype"]][0]
@@ -795,6 +813,9 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
             rail_def_pen=wb["rail_def_pen"],
             rail_knot_bonus=wb["rail_knot_bonus"],
             rail_hit_rate=rail_hit_rate,
+            double_hit_rate=double_hit_rate,
+            sure_hit_double_hit_mult=wb["sure_hit_double_hit_mult"],
+            e4_ult_mult=wb["e4_ult_mult"],
             is_post_ml=post_ml,
         )
 
@@ -803,6 +824,7 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
             "kit_mult": round(sim_data["kit_mult"], 3),
             "def_shred": round(sim_data["def_shred"], 4),
             "domain_def_shred": round(sim_data.get("domain_def_shred", 0.0), 4),
+            "scaling_def_shred": round(sim_data.get("scaling_def_shred", 0.0), 4),
             "vuln": round(sim_data["vuln"], 4),
             "dr_bypass": round(sim_data["dr_bypass"], 4),
             "withered_dr_bypass": round(sim_data.get("withered_dr_bypass", 0.0), 4),
@@ -861,17 +883,24 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
         dr_to_ap = _zero_dr_armor_pen(kit, boss_def, boss_dr)
         if dr_to_ap > 0.0:
             kit_extras["armor_pen"] = dr_to_ap
+        stage_kit = kit
+        if boss_dr > 0.0 and kit.get("domain_def_shred", 0.0) > 0.0:
+            stage_kit = dict(kit)
+            if "scaling_def_shred" in kit:
+                stage_kit["def_shred"] = kit["scaling_def_shred"]
+            else:
+                stage_kit["def_shred"] = max(0.0, kit["def_shred"] - kit["domain_def_shred"])
         solved_damage = solved[track][(era, stage)]["base_dmg"]
-        if override_sim is not None:
+        if override_sim is not None or stage_kit is not kit:
             desired_kit = target * 1.10
             mnl_raw = source.get("mnl_dps")
             if mnl_raw:
                 desired_kit = min(desired_kit, float(mnl_raw))
-            raw_solved = shb.solve_base_dmg(desired_kit, st, boss_def, boss_dr, profile, kit)
-            solved_damage = max(raw_solved, prev_solved[track])
+            solved_damage = shb.solve_base_dmg(desired_kit, st, boss_def, boss_dr, profile, stage_kit)
+        solved_damage = max(solved_damage, prev_solved[track])
         prev_solved[track] = solved_damage
-        lmb_dps = shb.eval_dps(current_damage, st, boss_def, boss_dr, profile, kit, extra=lmb_extras, is_lmb=True)
-        kit_dps = shb.eval_dps(current_damage, st, boss_def, boss_dr, profile, kit, extra=kit_extras)
+        lmb_dps = shb.eval_dps(current_damage, st, boss_def, boss_dr, profile, stage_kit, extra=lmb_extras, is_lmb=True)
+        kit_dps = shb.eval_dps(current_damage, st, boss_def, boss_dr, profile, stage_kit, extra=kit_extras)
         rows.append({"era": era, "stage": stage, "node": node, "current_damage": current_damage,
                      "solved_damage": solved_damage,
                      "kit_pct": kit_dps / target * 100.0, "lmb_pct": lmb_dps / target * 100.0,
@@ -890,22 +919,22 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
 
 def audit_current_tables(wb: dict, profile: dict, sim_rows: list[dict] | None = None,
                          scenario: str = "charmed", rail_hit_rate: float = 0.90,
-                         has_sig: bool = True, ext_debuffs: int = 1):
+                         has_sig: bool = True, ext_debuffs: int = 1, double_hit_rate: float = 0.675):
     """Compatibility wrapper: print concise live-table diagnostics."""
     if "vanilla" in profile:
         profiles = profile
         if sim_rows is None:
-            sim_rows = {track: build_sim_profile(wb, scenario, track, has_sig, ext_debuffs, rail_hit_rate)[1] for track in profiles}
+            sim_rows = {track: build_sim_profile(wb, scenario, track, has_sig, ext_debuffs, rail_hit_rate, double_hit_rate)[1] for track in profiles}
     else:
         profiles = {profile["track"]: profile}
         other = "calamity" if profile["track"] == "vanilla" else "vanilla"
-        profiles[other] = build_sim_profile(wb, scenario, other, has_sig, ext_debuffs, rail_hit_rate)[0]
+        profiles[other] = build_sim_profile(wb, scenario, other, has_sig, ext_debuffs, rail_hit_rate, double_hit_rate)[0]
         if sim_rows is None:
-            sim_rows = {track: build_sim_profile(wb, scenario, track, has_sig, ext_debuffs, rail_hit_rate)[1] for track in profiles}
+            sim_rows = {track: build_sim_profile(wb, scenario, track, has_sig, ext_debuffs, rail_hit_rate, double_hit_rate)[1] for track in profiles}
         else:
             sim_rows = {profile["track"]: sim_rows,
-                        other: build_sim_profile(wb, scenario, other, has_sig, ext_debuffs, rail_hit_rate)[1]}
-    report = audit_rows(wb, profiles, sim_rows, scenario, rail_hit_rate, has_sig, ext_debuffs)
+                        other: build_sim_profile(wb, scenario, other, has_sig, ext_debuffs, rail_hit_rate, double_hit_rate)[1]}
+    report = audit_rows(wb, profiles, sim_rows, scenario, rail_hit_rate, has_sig, ext_debuffs, double_hit_rate)
     print(f"{'Stage':<50} | {'Node':<8} | {'Cur':>4} {'Solv':>4} | {'Kit%':>7} {'LMB%':>7} | Status")
     for row in report["rows"]:
         flags = validation.deviations(row, validation.DEFAULT_BANDS)
@@ -1005,8 +1034,8 @@ def run_sweep(args):
         profiles = {}
         sims = {}
         for track in ("vanilla", "calamity"):
-            profiles[track], sims[track] = build_sim_profile(wb, scenario, track, not args.no_sig, args.ext_debuffs, rate)
-        report = audit_rows(wb, profiles, sims, scenario, rate, not args.no_sig, args.ext_debuffs)
+            profiles[track], sims[track] = build_sim_profile(wb, scenario, track, not args.no_sig, args.ext_debuffs, rate, args.double_hit_rate)
+        report = audit_rows(wb, profiles, sims, scenario, rate, not args.no_sig, args.ext_debuffs, args.double_hit_rate)
         rows = validation.assess(report["rows"], bands)["rows"]
         worst = max(rows, key=lambda row: max(row["deviations"].values()))
         all_sims = sims["vanilla"] + sims["calamity"]
@@ -1052,6 +1081,7 @@ def configure_parser():
     ap.add_argument("--ext-debuffs", type=int, default=1)
     ap.add_argument("--no-sig", action="store_true")
     ap.add_argument("--rail-hit-rate", type=float, default=0.90)
+    ap.add_argument("--double-hit-rate", type=float, default=0.675)
     ap.add_argument("--override", action="append", default=[], metavar="KEY=VAL")
     ap.add_argument("--ult-scale", type=float, default=1.0)
     ap.add_argument("--octo-scale", type=float, default=1.0)
@@ -1092,6 +1122,8 @@ def run(args):
         return
     if not math.isfinite(args.rail_hit_rate) or not 0.0 <= args.rail_hit_rate <= 1.0:
         raise ValueError("--rail-hit-rate must be finite and in [0,1]")
+    if not math.isfinite(args.double_hit_rate) or not 0.0 <= args.double_hit_rate <= 1.0:
+        raise ValueError("--double-hit-rate must be finite and in [0,1]")
     if args.ext_debuffs < 0 or not math.isfinite(args.ult_scale) or not math.isfinite(args.octo_scale) or not 0.1 <= args.ult_scale <= 3.0 or not 0.1 <= args.octo_scale <= 3.0:
         raise ValueError("ext-debuffs must be non-negative and scales finite in [0.1,3]")
     bands = parse_bands(args)
@@ -1099,14 +1131,14 @@ def run(args):
     apply_scaling(wb, octo_scale=args.octo_scale, ult_scale=args.ult_scale)
     apply_overrides(wb, args.override)
     if args.emit_profile:
-        profile, _ = build_sim_profile(wb, args.scenario, args.track, not args.no_sig, args.ext_debuffs, args.rail_hit_rate)
+        profile, _ = build_sim_profile(wb, args.scenario, args.track, not args.no_sig, args.ext_debuffs, args.rail_hit_rate, args.double_hit_rate)
         print(json.dumps(profile, indent=2, allow_nan=False))
         return
     profiles = {}
     sim_rows = {}
     for track in ("vanilla", "calamity"):
-        profiles[track], sim_rows[track] = build_sim_profile(wb, args.scenario, track, not args.no_sig, args.ext_debuffs, args.rail_hit_rate)
-    report = audit_rows(wb, profiles, sim_rows, args.scenario, args.rail_hit_rate, not args.no_sig, args.ext_debuffs)
+        profiles[track], sim_rows[track] = build_sim_profile(wb, args.scenario, track, not args.no_sig, args.ext_debuffs, args.rail_hit_rate, args.double_hit_rate)
+    report = audit_rows(wb, profiles, sim_rows, args.scenario, args.rail_hit_rate, not args.no_sig, args.ext_debuffs, args.double_hit_rate)
     if args.write_baseline:
         baseline = validation.make_baseline(report, bands)
         Path(args.write_baseline).write_text(json.dumps(baseline, separators=(",", ":"), allow_nan=False), encoding="utf-8")

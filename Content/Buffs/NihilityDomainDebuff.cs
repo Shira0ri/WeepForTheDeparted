@@ -2,6 +2,7 @@ using ChrysosLib;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.UI;
 
 namespace WeepForTheDeparted.Content.Buffs;
@@ -17,17 +18,21 @@ public class NihilityDomainDebuff : ModBuff
         Main.buffNoSave[Type] = true;
         ChrysosCombatModifierSystem.RegisterDynamicDamageReductionShredBuff(
             Type,
-            static () => WeepBalance.Active.DomainDrShredFraction,
-            static () => WeepBalance.Active.DomainDefenseShredFraction
+            static () => WeepBalance.ActiveDomainDrShredFraction(NaughtPlayer.HasEidolon4),
+            static () => WeepBalance.ActiveDomainDefenseShredFraction(NaughtPlayer.HasEidolon4)
         );
     }
 
     public override void ModifyBuffText(ref string buffName, ref string tip, ref int rare)
     {
-        NaughtBalanceProfile profile = WeepBalance.Active;
-        string durSec = AcheronCharmsCatalog.FormatSeconds(profile.DomainShredDurationTicks);
-        int drPct = AcheronCharmsCatalog.ToPercent(profile.DomainDrShredFraction);
-        int defPct = AcheronCharmsCatalog.ToPercent(profile.DomainDefenseShredFraction);
+        bool hasE4 = NaughtPlayer.HasEidolon4;
+        string durSec = AcheronCharmsCatalog.FormatSeconds(
+            WeepBalance.ActiveDomainShredDurationTicks(hasE4)
+        );
+        int drPct = AcheronCharmsCatalog.ToPercent(WeepBalance.ActiveDomainDrShredFraction(hasE4));
+        int defPct = AcheronCharmsCatalog.ToPercent(
+            WeepBalance.ActiveDomainDefenseShredFraction(hasE4)
+        );
         tip = Description.Format(durSec, drPct, defPct);
     }
 }

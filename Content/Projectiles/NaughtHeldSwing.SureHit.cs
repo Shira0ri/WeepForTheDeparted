@@ -85,6 +85,8 @@ public partial class NaughtHeldSwing
 
             if (WeepNet.Authority)
                 ApplySureHitStrike(owner, slash, npc, beatDamage, hitCount, isRailExecution);
+            else
+                slash.SureHitTargets.Add(npc.whoAmI);
 
             if (isRailExecution && !hasRailExecution)
             {
@@ -143,7 +145,7 @@ public partial class NaughtHeldSwing
         if (!IsSureHitCandidate(npc))
             return false;
 
-        if (slash.HitTargets.Contains(npc.whoAmI))
+        if (slash.SureHitTargets.Contains(npc.whoAmI))
             return false;
 
         float maxRangeSq = inDomain ? SureHitDomainRangeSq : SureHitRangeSq;
@@ -206,6 +208,7 @@ public partial class NaughtHeldSwing
         bool isRailExecution
     )
     {
+        bool isDoubleHitEcho = !isRailExecution && slash.ArcHitTargets.Contains(npc.whoAmI);
         int hitDir = npc.Center.X >= owner.MountedCenter.X ? 1 : -1;
         NPC.HitModifiers modifiers = npc.GetIncomingStrikeModifiers(Projectile.DamageType, hitDir);
         modifiers.ArmorPenetration +=
@@ -219,6 +222,8 @@ public partial class NaughtHeldSwing
 
             if (isRailExecution)
                 ApplyRailExecutionModifiers(npc, ref modifiers);
+            if (isDoubleHitEcho)
+                modifiers.FinalDamage *= WeepBalance.SureHitDoubleHitMult;
 
             bool crit = isRailExecution || Main.rand.Next(100) < Projectile.CritChance;
             var hit = modifiers.ToHitInfo(
@@ -229,7 +234,6 @@ public partial class NaughtHeldSwing
                 owner.luck
             );
 
-            Projectile.localNPCImmunity[npc.whoAmI] = Projectile.localNPCHitCooldown;
             if (Main.netMode == NetmodeID.Server)
                 npc.PlayerInteraction(owner.whoAmI);
             int damageDone = npc.StrikeNPC(hit);
@@ -239,7 +243,7 @@ public partial class NaughtHeldSwing
             ProjectileLoader.OnHitNPC(Projectile, npc, hit, damageDone);
             NPCLoader.OnHitByProjectile(npc, Projectile, hit, damageDone);
             PlayerLoader.OnHitNPCWithProj(owner, Projectile, npc, hit, damageDone);
-            HandleBeatStrikeOnHit(slash, npc, hit, damageDone);
+            HandleBeatStrikeOnHit(slash, npc, hit, damageDone, isSureHit: true);
 
             SendSureHitStrikeToClients(npc, hit);
         }

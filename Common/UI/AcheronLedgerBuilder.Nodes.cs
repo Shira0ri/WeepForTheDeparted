@@ -3,6 +3,7 @@ using ChrysosLib;
 using ChrysosLib.UI;
 using Terraria;
 using Terraria.Localization;
+using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 
@@ -63,7 +64,16 @@ internal static partial class AcheronLedgerBuilder
                     LedgerPrefix + "Traces.Combo.Description",
                     dmg,
                     minTiles,
-                    maxTiles
+                    maxTiles,
+                    AcheronCharmsCatalog.ToPercent(WeepBalance.SureHitDoubleHitMult),
+                    AcheronCharmsCatalog.ToPercent(WeepBalance.SureHitRailDefPen),
+                    AcheronCharmsCatalog.ToPercent(WeepBalance.SureHitRailKnotBonusPerStack),
+                    AcheronCharmsCatalog.ToPercent(
+                        WeepBalance.SureHitRailKnotBonusPerStack
+                            * CrimsonKnotGlobalNpc.MaxKnotStacks
+                    ),
+                    AcheronCharmsCatalog.FormatTiles(WeepBalance.SureHitRailHalfWidthPx * 2f),
+                    AcheronCharmsCatalog.FormatTiles(WeepBalance.SureHitPointBlankGracePx)
                 );
             },
         };
@@ -324,6 +334,7 @@ internal static partial class AcheronLedgerBuilder
             GetDescription = static _ =>
             {
                 NaughtBalanceProfile b = WeepBalance.Active;
+                bool hasE4 = NaughtPlayer.HasEidolon4;
                 string domKey = AcheronChrysosRegistration.ResolveKey(
                     ChrysosKeybindSystem.SkillKeybind,
                     "C"
@@ -333,9 +344,14 @@ internal static partial class AcheronLedgerBuilder
                     domKey,
                     AcheronCharmsCatalog.FormatSeconds(b.DomainHoldDurationTicks),
                     AcheronCharmsCatalog.FormatSeconds(b.DomainCooldownTicks),
-                    AcheronCharmsCatalog.FormatSeconds(b.DomainShredDurationTicks),
-                    AcheronCharmsCatalog.ToPercent(b.DomainDrShredFraction),
-                    AcheronCharmsCatalog.ToPercent(b.DomainDefenseShredFraction)
+                    AcheronCharmsCatalog.FormatSeconds(
+                        WeepBalance.ActiveDomainShredDurationTicks(hasE4)
+                    ),
+                    AcheronCharmsCatalog.ToPercent(WeepBalance.ActiveDomainDrShredFraction(hasE4)),
+                    AcheronCharmsCatalog.ToPercent(
+                        WeepBalance.ActiveDomainDefenseShredFraction(hasE4)
+                    ),
+                    AcheronCharmsCatalog.ToPercent(WeepBalance.SureHitDoubleHitMult)
                 );
             },
             GetLiveStatus = static p =>
@@ -359,9 +375,7 @@ internal static partial class AcheronLedgerBuilder
                 )
             ),
             BuildEidolonNode(3, "E3", 2, BuildE3Description),
-            BuildEidolonNode(4, "E4", 3, static _ =>
-                Language.GetTextValue(LedgerPrefix + "Eidolons.E4.Description", 8)
-            ),
+            BuildEidolonNode(4, "E4", 3, BuildE4Description),
             BuildEidolonNode(5, "E5", 4, BuildE5Description),
             BuildEidolonNode(6, "E6", 5, BuildE6Description),
             new()
@@ -412,6 +426,22 @@ internal static partial class AcheronLedgerBuilder
         );
     }
 
+    private static string BuildE4Description(Player _)
+    {
+        NaughtBalanceProfile b = WeepBalance.Active;
+        int e4UltPct = AcheronCharmsCatalog.ToPercent(WeepBalance.E4UltimateDamageMult - 1f);
+        return Language.GetTextValue(
+            LedgerPrefix + "Eidolons.E4.Description",
+            e4UltPct,
+            AcheronCharmsCatalog.ToPercent(b.DomainDrShredFraction),
+            AcheronCharmsCatalog.ToPercent(b.E4DomainDrShredFraction),
+            AcheronCharmsCatalog.ToPercent(b.DomainDefenseShredFraction),
+            AcheronCharmsCatalog.ToPercent(b.E4DomainDefenseShredFraction),
+            AcheronCharmsCatalog.FormatSeconds(b.DomainShredDurationTicks),
+            AcheronCharmsCatalog.FormatSeconds(b.E4DomainShredDurationTicks)
+        );
+    }
+
     private static string BuildE5Description(Player _)
     {
         NaughtBalanceProfile b = WeepBalance.Active;
@@ -428,11 +458,12 @@ internal static partial class AcheronLedgerBuilder
     private static string BuildE6Description(Player _)
     {
         NaughtBalanceProfile b = WeepBalance.Active;
+        int e4UltPct = AcheronCharmsCatalog.ToPercent(WeepBalance.E4UltimateDamageMult - 1f);
         int scalePct = AcheronCharmsCatalog.ToPercent(b.KarmaSeverE6Scale);
         float bypassPct = b.KarmaSeverBossDrPeel * b.KarmaSeverE6Scale * 100f;
         return Language.GetTextValue(
             LedgerPrefix + "Eidolons.E6.Description",
-            8,
+            e4UltPct,
             scalePct,
             bypassPct
         );

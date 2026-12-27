@@ -63,7 +63,7 @@ public partial class NaughtHeldSwing
                 );
                 OnBeatSlash(a.Beat, sweepP, tip);
 
-                if (!a.DomainSureHitTriggered && sweepP >= 0.45f && a.DomainRed)
+                if (!a.DomainSureHitTriggered && sweepP >= 0.45f && a.DomainRed && a.Beat != 3)
                 {
                     a.DomainSureHitTriggered = true;
                     ExecuteSureHit(a);
@@ -82,8 +82,10 @@ public partial class NaughtHeldSwing
         if (Owner is null)
             return;
 
-        if (a.Beat == 3 && !a.DomainRed)
+        if (a.Beat == 3)
         {
+            if (a.DomainRed)
+                a.DomainSureHitTriggered = true;
             ExecuteSureHit(a);
 
             if (lt >= a.Def.SweepFrames)

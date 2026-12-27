@@ -37,7 +37,8 @@ public partial class NaughtHeldSwing : WeepProjectile
         public bool SureHitJuiceTriggered;
         public bool RailExecutionJuiceTriggered;
         public float LastSureHitCheckAge = float.NegativeInfinity;
-        public readonly HashSet<int> HitTargets = new();
+        public readonly HashSet<int> ArcHitTargets = new();
+        public readonly HashSet<int> SureHitTargets = new();
     }
 
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";
