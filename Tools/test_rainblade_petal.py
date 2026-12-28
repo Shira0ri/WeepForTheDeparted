@@ -93,7 +93,7 @@ class RainbladePetalTests(unittest.TestCase):
             self._assert_zero_border(arr)
         mid = petal.CORE_SIZE // 2
         self.assertEqual(core[mid, mid, 3], 255)
-        self.assertLess(int(core[mid, mid, :3].max()), 8)
+        self.assertGreater(int(core[mid, mid, :3].min()), 245)
         # Vertically taller 4-point diamond: top vertex reaches further than right vertex.
         top_ys = np.nonzero(core[:, mid, 3] > 128)[0]
         right_xs = np.nonzero(core[mid, :, 3] > 128)[0]
