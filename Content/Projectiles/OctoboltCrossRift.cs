@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -7,11 +6,8 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
-using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -210,7 +206,7 @@ public partial class OctoboltCrossRift : WeepProjectile
         timer++;
         if (WeepNet.Authority && timer == 1)
         {
-            domainRed = NaughtDomainAttackVisuals.Capture(
+            domainRed = OctoboltCrossRiftAmbientVfx.CaptureDomainRed(
                 CasterProjectile.Slot(Projectile),
                 Projectile.Center
             );
@@ -229,41 +225,29 @@ public partial class OctoboltCrossRift : WeepProjectile
         if (!Main.dedServ)
         {
             if (domainRed)
-                UpdateDomainFinaleLight();
+                OctoboltCrossRiftAmbientVfx.UpdateDomainFinaleLight(
+                    Projectile.Center,
+                    timer,
+                    VisualHalfSize
+                );
             else
             {
-                UpdatePartialDomainBlend();
-                UpdateAmbientLightAndEmbers();
+                OctoboltCrossRiftAmbientVfx.UpdatePartialDomainBlend(
+                    Projectile.Center,
+                    ref domainBlend,
+                    ref domainBlendInitialized
+                );
+                OctoboltCrossRiftAmbientVfx.UpdateAmbientLightAndEmbers(
+                    CasterProjectile.Slot(Projectile),
+                    Projectile.Center,
+                    tier,
+                    timer,
+                    VisualHalfSize
+                );
             }
         }
 
         if (timer >= WeepOctoboltTuning.RiftLifetime)
             Projectile.Kill();
-    }
-
-    private void UpdatePartialDomainBlend()
-    {
-        bool inDomain =
-            NihilityDomainSystem.IsPartialDomain
-            && NihilityDomainSystem.DomainIntensity > 0.02f
-            && NihilityDomainSystem.IsPositionInsideDomain(Projectile.Center);
-        float targetBlend = inDomain
-            ? MathHelper.Clamp(NihilityDomainSystem.DomainIntensity, 0f, 1f)
-            : 0f;
-
-        if (!domainBlendInitialized)
-        {
-            domainBlend = targetBlend;
-            domainBlendInitialized = true;
-            return;
-        }
-
-        domainBlend = MathHelper.Lerp(
-            domainBlend,
-            targetBlend,
-            WeepOctoboltTuning.RiftDomainFadeRate
-        );
-        if (MathF.Abs(domainBlend - targetBlend) < 0.005f)
-            domainBlend = targetBlend;
     }
 }

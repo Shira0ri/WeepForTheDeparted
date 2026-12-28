@@ -1,14 +1,11 @@
 using System;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -25,19 +22,16 @@ public partial class NaughtHeldSwing : WeepProjectile
         float seed = (beat * 0.191f + ComboAge * 0.037f) % 1f;
         return new ActiveSlash
         {
-            Def = NaughtDomainAttackVisuals.Tint(
-                NaughtSlashArcGeometry.BuildBeatDef(beat, aim, facing, reachPx, seed),
-                beatDomainRed
-            ),
+            Def = NaughtHeldSwingVfx.BuildBeatDef(beat, aim, facing, reachPx, seed, beatDomainRed),
             DomainRed = beatDomainRed,
             BirthAge = birthAge,
             Beat = beat,
             Aim = aim,
             Facing = facing,
             ReachPx = reachPx,
-            GatherFromRot = bladeRotation,
-            GatherFromDepth = bladeDepth,
-            HasGatherFrom = bladePoseInitialized && bladeOpacity > 0.05f,
+            GatherFromRot = bladePresenter.Rotation,
+            GatherFromDepth = bladePresenter.Depth,
+            HasGatherFrom = bladePresenter.HasGatherSource,
         };
     }
 
@@ -76,7 +70,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         Projectile.scale = beatMult * sizeScaling.SizeScale * externalSize;
         currentReachPx = sizeScaling.ScaledReachPx * externalSize;
 
-        beatDomainRed = NaughtDomainAttackVisuals.Capture(
+        beatDomainRed = NaughtHeldSwingVfx.CaptureDomainRed(
             CasterProjectile.Slot(Projectile),
             Owner.MountedCenter
         );
@@ -271,8 +265,11 @@ public partial class NaughtHeldSwing : WeepProjectile
         OnBeatHit(a.Beat, target, hit, damageDone);
         if (isSecondaryEcho)
         {
-            if (!Main.dedServ)
-                SpawnEchoHitParticles(CasterProjectile.Slot(Projectile), target, a.DomainRed);
+            NaughtHeldSwingVfx.SpawnEchoHitParticles(
+                CasterProjectile.Slot(Projectile),
+                target.Center,
+                a.DomainRed
+            );
             return;
         }
 
@@ -284,79 +281,16 @@ public partial class NaughtHeldSwing : WeepProjectile
         );
 
         bool finisher = a.Beat == 3;
-        if (!Main.dedServ)
-        {
-            SpawnHitParticles(CasterProjectile.Slot(Projectile), target, finisher, a.DomainRed);
-
-            if (ActiveSlashes.Count > 0 && a == ActiveSlashes[^1])
-            {
-                impactRecoil = 1f;
-                impactRecoilSign = ResolveSweepDirection(Owner, in a.Def, a.Aim, a.Facing);
-                bladeScalePulse = 0.045f;
-            }
-        }
+        NaughtHeldSwingVfx.SpawnHitParticles(
+            CasterProjectile.Slot(Projectile),
+            target.Center,
+            finisher,
+            a.DomainRed
+        );
+        if (!Main.dedServ && ActiveSlashes.Count > 0 && a == ActiveSlashes[^1])
+            bladePresenter.NotifyHitRecoil(Owner, in a.Def, a.Aim, a.Facing);
     }
 
-    private static void SpawnEchoHitParticles(int owner, NPC target, bool domainRed)
-    {
-        for (int i = 0; i < 4; i++)
-        {
-            Vector2 velocity = Main.rand.NextVector2Circular(4.5f, 4.5f);
-            Color sCol = NaughtDomainAttackVisuals.Tint(
-                Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60),
-                domainRed
-            );
-            WeepParticles.SpawnNaught<VoidSparkPrt>(owner, target.Center, velocity, sCol, 0.72f);
-        }
-    }
-
-    internal static void PresentSureHitClient(int casterSlot, Vector2 pos)
-    {
-        if (Main.dedServ)
-            return;
-
-        for (int i = 0; i < 8; i++)
-        {
-            Vector2 velocity = Main.rand.NextVector2Circular(6f, 6f);
-            Color sCol = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
-            WeepParticles.SpawnNaught<VoidSparkPrt>(casterSlot, pos, velocity, sCol, 0.90f);
-        }
-    }
-
-    private static void SpawnHitParticles(int owner, NPC target, bool finisher, bool domainRed)
-    {
-        int sparkCount = finisher ? 16 : 8;
-        for (int i = 0; i < sparkCount; i++)
-        {
-            Vector2 velocity = Main.rand.NextVector2Circular(6f, 6f);
-            Color sCol = NaughtDomainAttackVisuals.Tint(
-                Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60),
-                domainRed
-            );
-            WeepParticles.SpawnNaught<VoidSparkPrt>(
-                owner,
-                target.Center,
-                velocity,
-                sCol,
-                finisher ? 1.25f : 0.90f
-            );
-        }
-
-        if (finisher)
-        {
-            for (int p = 0; p < 6; p++)
-            {
-                Vector2 pVel =
-                    Main.rand.NextVector2Circular(4f, 4f)
-                    - Vector2.UnitY * Main.rand.NextFloat(1f, 2.5f);
-                WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                    owner,
-                    target.Center,
-                    pVel,
-                    new Color(245, 30, 55, 220),
-                    0.85f
-                );
-            }
-        }
-    }
+    internal static void PresentSureHitClient(int casterSlot, Vector2 pos) =>
+        NaughtHeldSwingVfx.PresentSureHitClient(casterSlot, pos);
 }

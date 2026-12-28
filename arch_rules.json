@@ -281,6 +281,17 @@
       "isNoiseDefault": false
     },
     {
+      "id": "swing-planners",
+      "name": "Swing Geometry & Sure-Hit Evaluators",
+      "zone": "leaf-controllers",
+      "domainKey": "projectiles",
+      "files": [
+        "Content/Projectiles/{Beat3HitGeometry,NaughtSureHitEvaluator}.cs"
+      ],
+      "responsibility": "Pure leaf precision-rail geometry and sure-hit target/debug evaluators",
+      "isNoiseDefault": false
+    },
+    {
       "id": "time-control",
       "name": "Time Stop & Fleeting",
       "zone": "time-control",
@@ -398,7 +409,7 @@
       "zone": "combat-peer",
       "domainKey": "projectiles",
       "files": [
-        "Content/Projectiles/{Naught*,Beat3HitGeometry}.cs"
+        "Content/Projectiles/Naught{Clone*,CycleSlash*,Dash*,ExWave*,HeldSwing*,SlashVisual*}.cs"
       ],
       "responsibility": "Odachi beats, sure-hit, dash, clones, collector and EX wave",
       "isNoiseDefault": false
@@ -480,6 +491,17 @@
         "Common/Visuals/Ultimate*.cs"
       ],
       "responsibility": "Pure ultimate 3D choreography state, pose evaluators and VFX presentation",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "projectile-visuals",
+      "name": "Swing, Clone & Cross-Rift Presentation",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/{NaughtClone*,NaughtHeldSwing*,NaughtSureHitDebugRenderer,OctoboltCrossRift*}.cs"
+      ],
+      "responsibility": "Pure visual presenters, pose renderers, shard/lightning geometry and VFX for swing, clone and cross-rift",
       "isNoiseDefault": false
     },
     {
@@ -1204,10 +1226,9 @@
         "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 1731,
         "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 741,
         "WeepForTheDeparted.Common.Visuals.RainbladeFlowerSystem": 804,
-        "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 1673,
-        "WeepForTheDeparted.Content.Projectiles.NaughtClone": 1495,
+        "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 965,
+        "WeepForTheDeparted.Content.Projectiles.NaughtClone": 846,
         "WeepForTheDeparted.Common.Visuals.Ult3D.Ult3DRenderHandle": 1414,
-        "WeepForTheDeparted.Content.Projectiles.OctoboltCrossRift": 1238,
         "WeepForTheDeparted.Common.UI.AcheronCharmsTab": 1123,
         "WeepForTheDeparted.Common.Players.OctoboltVolleyController": 938,
         "WeepForTheDeparted.Common.Visuals.OctoboltVfxRenderer": 925,
@@ -1236,9 +1257,9 @@
         "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 28,
         "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 29,
         "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub": 26,
-        "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 22,
+        "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 17,
         "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem": 19,
-        "WeepForTheDeparted.Content.Projectiles.NaughtClone": 21,
+        "WeepForTheDeparted.Content.Projectiles.NaughtClone": 13,
         "WeepForTheDeparted.Content.Projectiles.NaughtExWave": 19,
         "WeepForTheDeparted.Content.Projectiles.Charms.VoidFissure": 17,
         "WeepForTheDeparted.Common.Visuals.Ult3D.Ult3DRenderHandle": 16,
@@ -1248,7 +1269,7 @@
         "WeepForTheDeparted.Common.Networking.WeepCueRouter": 15,
         "WeepForTheDeparted.Common.Networking.WeepNetworkSystem": 15,
         "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem": 15,
-        "WeepForTheDeparted.Content.Projectiles.OctoboltCrossRift": 15,
+        "WeepForTheDeparted.Content.Projectiles.OctoboltCrossRift": 13,
         "WeepForTheDeparted.Content.Projectiles.Charms.ThunderCoreBolt": 14,
         "WeepForTheDeparted.Content.Projectiles.NaughtCycleSlash": 14,
         "WeepForTheDeparted.Content.Projectiles.Charms.MirageWeftThread": 13

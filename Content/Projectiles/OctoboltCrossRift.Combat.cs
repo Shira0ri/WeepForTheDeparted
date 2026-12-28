@@ -1,17 +1,13 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.DataStructures;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -154,27 +150,13 @@ public partial class OctoboltCrossRift
                 localNaught.TriggerOctoboltImpactVignette();
         }
 
-        if (domainRed)
-        {
-            SpawnDomainFinaleSparks();
-            return;
-        }
-
-        int sparkCount = 16 + tier * 8;
-        for (int i = 0; i < sparkCount; i++)
-        {
-            float ang = MathHelper.TwoPi * i / sparkCount + Main.rand.NextFloat(-0.12f, 0.12f);
-            Vector2 vel = ang.ToRotationVector2() * Main.rand.NextFloat(6.0f, 15.5f);
-            Color col =
-                i % 3 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-            WeepParticles.SpawnNaught<VoidSparkPrt>(
-                CasterProjectile.Slot(Projectile),
-                Projectile.Center,
-                vel,
-                col,
-                Main.rand.NextFloat(0.95f, 1.45f)
-            );
-        }
+        OctoboltCrossRiftAmbientVfx.SpawnDetonationSparks(
+            CasterProjectile.Slot(Projectile),
+            Projectile.Center,
+            tier,
+            timer,
+            domainRed
+        );
     }
 
     private static bool IsValidRiftTarget(NPC npc)

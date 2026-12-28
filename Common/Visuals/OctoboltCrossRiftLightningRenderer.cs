@@ -2,15 +2,18 @@ using System;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
-using WeepForTheDeparted.Common;
-using WeepForTheDeparted.Common.Visuals;
 
-namespace WeepForTheDeparted.Content.Projectiles;
+namespace WeepForTheDeparted.Common.Visuals;
 
-public partial class OctoboltCrossRift
+internal static class OctoboltCrossRiftLightningRenderer
 {
-    private void DrawPerimeterAnimeLightning(
+    internal static void DrawPerimeterAnimeLightning(
         ref OctoboltVfxRenderer.PassScope scope,
+        Vector2 riftCenter,
+        byte tier,
+        float tiltAngle,
+        float seed,
+        float domainBlend,
         float visualHalf,
         Vector4 phase,
         float opacity,
@@ -35,6 +38,10 @@ public partial class OctoboltCrossRift
 
         DrawTipLightning(
             ref scope,
+            riftCenter,
+            tier,
+            tiltAngle,
+            seed,
             visualHalf,
             riftAge,
             jitterStep,
@@ -44,10 +51,23 @@ public partial class OctoboltCrossRift
             domainBoost
         );
 
-        DrawBoundaryLightning(ref scope, visualHalf, riftAge, scaleEnv, lightningFade, domainBoost);
+        DrawBoundaryLightning(
+            ref scope,
+            riftCenter,
+            tiltAngle,
+            seed,
+            visualHalf,
+            riftAge,
+            scaleEnv,
+            lightningFade,
+            domainBoost
+        );
 
         DrawShardLightning(
             ref scope,
+            riftCenter,
+            tier,
+            seed,
             visualHalf,
             riftAge,
             liveShardCenters,
@@ -57,8 +77,12 @@ public partial class OctoboltCrossRift
         );
     }
 
-    private void DrawTipLightning(
+    private static void DrawTipLightning(
         ref OctoboltVfxRenderer.PassScope scope,
+        Vector2 riftCenter,
+        byte tier,
+        float tiltAngle,
+        float seed,
         float visualHalf,
         int riftAge,
         int jitterStep,
@@ -68,7 +92,6 @@ public partial class OctoboltCrossRift
         float domainBoost
     )
     {
-        // A. 4 thin forked bolts shooting off the 4 X-tear tips (starting at outer perimeter so center stays clean!)
         Span<float> armAngles = stackalloc float[4]
         {
             tiltAngle + WeepOctoboltTuning.RiftPrimaryArmAngle,
@@ -79,7 +102,6 @@ public partial class OctoboltCrossRift
 
         for (int k = 0; k < 4; k++)
         {
-            // Organic intermittent crackle intensity so bolts feel alive over the 76t hold
             float pulse =
                 0.62f + 0.38f * MathF.Abs(MathF.Sin(riftAge * 0.22f + k * 1.9f + seed * 17f));
             float jitterAng = MathF.Sin(seed * 19f + k * 3.1f + jitterStep * 1.7f) * 0.075f;
@@ -88,8 +110,8 @@ public partial class OctoboltCrossRift
             float startR = visualHalf * 0.60f * scaleEnv;
             float endR = visualHalf * (WeepOctoboltTuning.RiftArmTipRatios[k] + 0.14f) * scaleEnv;
             scope.DrawAnimeLightningBolt(
-                Projectile.Center + dir * startR,
-                Projectile.Center + dir * endR,
+                riftCenter + dir * startR,
+                riftCenter + dir * endR,
                 WeepOctoboltTuning.RiftLightningTipHalfWidth + (tier - 1) * 0.35f,
                 WeepOctoboltTuning.RiftLightningBranchHalfWidth,
                 0.12f,
@@ -102,8 +124,11 @@ public partial class OctoboltCrossRift
         }
     }
 
-    private void DrawBoundaryLightning(
+    private static void DrawBoundaryLightning(
         ref OctoboltVfxRenderer.PassScope scope,
+        Vector2 riftCenter,
+        float tiltAngle,
+        float seed,
         float visualHalf,
         int riftAge,
         float scaleEnv,
@@ -111,7 +136,6 @@ public partial class OctoboltCrossRift
         float domainBoost
     )
     {
-        // B. Thin crackling 2-segment outward-bowed perimeter arcs hugging the shattered cavity boundary (keeps black hole center clean!)
         Span<float> sortedArmAngles = stackalloc float[4]
         {
             tiltAngle + WeepOctoboltTuning.RiftSecondaryArmAngle,
@@ -136,9 +160,9 @@ public partial class OctoboltCrossRift
                 * (0.55f + 0.045f * MathF.Abs(MathF.Cos(perimStep + p * 1.3f)))
                 * scaleEnv;
 
-            Vector2 pStart = Projectile.Center + a0.ToRotationVector2() * rArc;
-            Vector2 pMid = Projectile.Center + aMid.ToRotationVector2() * (rArc * 1.08f);
-            Vector2 pEnd = Projectile.Center + a1.ToRotationVector2() * (rArc * 1.02f);
+            Vector2 pStart = riftCenter + a0.ToRotationVector2() * rArc;
+            Vector2 pMid = riftCenter + aMid.ToRotationVector2() * (rArc * 1.08f);
+            Vector2 pEnd = riftCenter + a1.ToRotationVector2() * (rArc * 1.02f);
             float arcAlpha =
                 lightningFade
                 * MathHelper.Clamp((gate + 0.25f) * 0.85f, 0.25f, 0.88f)
@@ -172,8 +196,11 @@ public partial class OctoboltCrossRift
         }
     }
 
-    private void DrawShardLightning(
+    private static void DrawShardLightning(
         ref OctoboltVfxRenderer.PassScope scope,
+        Vector2 riftCenter,
+        byte tier,
+        float seed,
         float visualHalf,
         int riftAge,
         ReadOnlySpan<Vector2> liveShardCenters,
@@ -182,7 +209,6 @@ public partial class OctoboltCrossRift
         float domainBoost
     )
     {
-        // C. Thin forked lightning jumping from the tear perimeter to nearby floating reality shards
         if (liveShardCenters.Length == 0)
             return;
 
@@ -194,13 +220,13 @@ public partial class OctoboltCrossRift
                 (shardStep * 3 + a * 5 + (int)(seed * 37f)) % liveShardCenters.Length
             );
             Vector2 targetPos = liveShardCenters[idx];
-            Vector2 toShard = targetPos - Projectile.Center;
+            Vector2 toShard = targetPos - riftCenter;
             float dist = toShard.Length();
             if (dist < visualHalf * 0.58f)
                 continue;
 
             Vector2 dir = toShard / dist;
-            Vector2 anchorPos = Projectile.Center + dir * (visualHalf * 0.55f * scaleEnv);
+            Vector2 anchorPos = riftCenter + dir * (visualHalf * 0.55f * scaleEnv);
             float arcPulse = 0.55f + 0.45f * MathF.Abs(MathF.Sin(riftAge * 0.31f + a * 2.4f));
 
             scope.DrawAnimeLightningBolt(

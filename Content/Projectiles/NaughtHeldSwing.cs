@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using ChrysosLib;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -11,7 +10,6 @@ using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -57,6 +55,8 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
     internal readonly List<ActiveSlash> ActiveSlashes = new(6);
     internal float ComboAge;
 
+    private readonly NaughtHeldSwingBladePresenter bladePresenter = new();
+
     private float beatElapsed;
     private float speedMult = 1f;
     private int lockedDirection = 1;
@@ -80,6 +80,9 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
             return reaches[step];
         }
     }
+
+    private static Vector2 CenterOf(Player owner, ActiveSlash slash) =>
+        owner.MountedCenter + slash.Aim.ToRotationVector2() * slash.Def.OffsetAlongAim;
 
     public override void SetDefaults()
     {
@@ -111,17 +114,13 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
         out Player.CompositeArmStretchAmount frontStretch,
         out float backRotation,
         out Player.CompositeArmStretchAmount backStretch
-    )
-    {
-        frontRotation = bladeRotation - MathHelper.PiOver2;
-        frontStretch = bladeArmStretch;
-        backStretch =
-            bladeArmStretch == Player.CompositeArmStretchAmount.Full
-                ? Player.CompositeArmStretchAmount.ThreeQuarters
-                : Player.CompositeArmStretchAmount.Quarter;
-        backRotation = frontRotation + 0.16f * bladeFacing;
-        return bladePoseInitialized && bladeOpacity > 0.02f;
-    }
+    ) =>
+        bladePresenter.TryGetArmPose(
+            out frontRotation,
+            out frontStretch,
+            out backRotation,
+            out backStretch
+        );
 
     internal override void WriteState(BinaryWriter writer)
     {
@@ -232,7 +231,7 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
         if (!localHitStopped)
         {
             UpdateBladePose();
-            UpdatePlayerPose();
+            bladePresenter.UpdatePlayerPose(Owner, Projectile);
         }
 
         if (WeepNet.Authority && beatElapsed >= BeatDuration)
@@ -247,6 +246,41 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
                 Projectile.Kill();
             }
         }
+    }
+
+    private void UpdateBladePose()
+    {
+        if (Owner == null)
+            return;
+
+        bool hasActive = ActiveSlashes.Count > 0;
+        NaughtHeldSwingBladePresenter.SlashPoseInput poseInput = default;
+        if (hasActive)
+        {
+            ActiveSlash a = ActiveSlashes[^1];
+            poseInput = new NaughtHeldSwingBladePresenter.SlashPoseInput(
+                in a.Def,
+                a.BirthAge,
+                a.Beat,
+                a.DomainRed,
+                a.Aim,
+                a.Facing,
+                a.ReachPx,
+                a.GatherFromRot,
+                a.GatherFromDepth,
+                a.HasGatherFrom
+            );
+        }
+
+        bladePresenter.UpdateBladePose(
+            Owner,
+            CasterProjectile.Slot(Projectile),
+            Projectile.Center,
+            hasActive,
+            in poseInput,
+            ComboAge,
+            speedMult
+        );
     }
 
     private bool TryCancelIntoFlashStep()
@@ -297,7 +331,7 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
             for (int i = 0; i < ActiveSlashes.Count; i++)
             {
                 ActiveSlash a = ActiveSlashes[i];
-                NaughtSlashRenderSystem.AddLingering(
+                NaughtHeldSwingVfx.AddLingeringSlash(
                     in a.Def,
                     CenterOf(Owner, a),
                     ComboAge - a.BirthAge,

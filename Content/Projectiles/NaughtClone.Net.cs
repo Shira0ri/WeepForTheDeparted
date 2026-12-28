@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -113,7 +114,10 @@ public partial class NaughtClone
         syncDissipateTimer = dissipate;
         ApplyReceivedCrossSlash(cross, start, end, target);
         if (!prevSyncDissipating && SyncDissipating && syncCrossSlashTimer > 0)
-            SpawnCrossSlashPetals(CasterProjectile.Slot(Projectile), syncCrossSlashTargetCenter);
+            NaughtCloneVfx.SpawnCrossSlashPetals(
+                CasterProjectile.Slot(Projectile),
+                syncCrossSlashTargetCenter
+            );
     }
 
     private static List<WeepNpcRef> ReadReplicaTethers(BinaryReader reader)

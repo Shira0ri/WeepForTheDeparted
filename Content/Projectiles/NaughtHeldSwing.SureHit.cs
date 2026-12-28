@@ -1,5 +1,4 @@
 using System;
-using ChrysosLib;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -14,11 +13,7 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class NaughtHeldSwing
 {
-    private const float SureHitRangeSq = WeepBalance.SureHitRangePx * WeepBalance.SureHitRangePx;
-    private const float SureHitDomainRangeSq =
-        WeepBalance.SureHitDomainRangePx * WeepBalance.SureHitDomainRangePx;
-    private const float SureHitPointBlankGraceSq =
-        WeepBalance.SureHitPointBlankGracePx * WeepBalance.SureHitPointBlankGracePx;
+    public bool IsExecutingSureHit { get; private set; }
 
     private void ExecuteSureHit(ActiveSlash slash)
     {
@@ -71,10 +66,11 @@ public partial class NaughtHeldSwing
         foreach (NPC npc in Main.ActiveNPCs)
         {
             if (
-                !IsSureHitTarget(
-                    owner,
+                !NaughtSureHitEvaluator.IsSureHitTarget(
+                    owner.Center,
                     npc,
-                    slash,
+                    slash.SureHitTargets.Contains(npc.whoAmI),
+                    slash.Beat,
                     inDomain,
                     aimDir,
                     out _,
@@ -129,75 +125,6 @@ public partial class NaughtHeldSwing
         slash.SureHitJuiceTriggered = true;
         TriggerSureHitSwingJuice(owner.Center, aimDir);
     }
-
-    private static bool IsSureHitTarget(
-        Player owner,
-        NPC npc,
-        ActiveSlash slash,
-        bool inDomain,
-        Vector2 aimDir,
-        out float distSq,
-        out bool isRailExecution
-    )
-    {
-        distSq = float.MaxValue;
-        isRailExecution = false;
-        if (!IsSureHitCandidate(npc))
-            return false;
-
-        if (slash.SureHitTargets.Contains(npc.whoAmI))
-            return false;
-
-        float maxRangeSq = inDomain ? SureHitDomainRangeSq : SureHitRangeSq;
-        Vector2 targetPoint = npc.Hitbox.ClosestPointInRect(owner.Center);
-        Vector2 delta = targetPoint - owner.Center;
-        distSq = delta.LengthSquared();
-        if (distSq > maxRangeSq)
-            return false;
-
-        if (inDomain)
-        {
-            if (slash.Beat == 3)
-            {
-                isRailExecution =
-                    distSq <= SureHitPointBlankGraceSq
-                    || Beat3HitGeometry.IsTargetInPrecisionRail(
-                        owner.Center,
-                        aimDir,
-                        npc.Hitbox,
-                        WeepBalance.SureHitRailHalfWidthPx,
-                        WeepBalance.SureHitDomainRangePx
-                    );
-            }
-
-            return true;
-        }
-
-        if (!Collision.CanHitLine(owner.Center, 1, 1, targetPoint, 1, 1))
-            return false;
-
-        isRailExecution = true;
-        return distSq <= SureHitPointBlankGraceSq
-            || Beat3HitGeometry.IsTargetInPrecisionRail(
-                owner.Center,
-                aimDir,
-                npc.Hitbox,
-                WeepBalance.SureHitRailHalfWidthPx,
-                WeepBalance.SureHitRangePx
-            );
-    }
-
-    private static bool IsSureHitCandidate(NPC npc)
-    {
-        bool isDummy = npc.type == NPCID.TargetDummy;
-        return npc.active
-            && !npc.friendly
-            && !npc.dontTakeDamage
-            && npc.lifeMax > 5
-            && (!npc.immortal || isDummy);
-    }
-
-    public bool IsExecutingSureHit { get; private set; }
 
     private void ApplySureHitStrike(
         Player owner,
@@ -285,17 +212,15 @@ public partial class NaughtHeldSwing
         bool isRailExecution
     )
     {
-        float beatTicks = (slash.Beat == 3 ? 20f : 14f) / MathF.Max(0.1f, speedMult);
-        if (isRailExecution)
-            beatTicks *= 1.25f;
-        int miniCutDuration = Math.Clamp(
-            (int)(beatTicks * 2.6f),
-            WeepBalance.SureHitMiniCutMinTicks,
-            WeepBalance.SureHitMiniCutMaxTicks
+        NaughtSureHitEvaluator.ComputeMiniCutParams(
+            slash.Beat,
+            slash.Aim,
+            speedMult,
+            targetIndex,
+            isRailExecution,
+            out float cutAngle,
+            out int miniCutDuration
         );
-        float diagonalSign = ((slash.Beat + targetIndex) & 1) == 0 ? 1f : -1f;
-        float fanOffset = ((targetIndex / 2) % 3 - 1) * 0.14f;
-        float cutAngle = isRailExecution ? slash.Aim : slash.Aim + diagonalSign * 0.62f + fanOffset;
         DismemberNet.TriggerMiniCut(
             owner,
             npc,

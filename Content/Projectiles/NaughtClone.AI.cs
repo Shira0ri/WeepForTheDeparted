@@ -1,12 +1,10 @@
 using System;
-using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -37,12 +35,19 @@ public partial class NaughtClone
         if (TickCollectionAndDissipation())
             return;
 
-        EmitAmbientEffects();
+        NaughtCloneVfx.EmitAmbientEffects(
+            CasterProjectile.Slot(Projectile),
+            Projectile.position,
+            Projectile.width,
+            Projectile.height,
+            Projectile.Center,
+            Age,
+            DomainRed
+        );
 
         UpdateLifetimeAndTethers();
     }
 
-    // True means Kill ran; AI must not emit ambient effects or refresh lifetime afterward.
     private bool TickCollectionAndDissipation()
     {
         if (collectionPulseTimer > 0)
@@ -68,16 +73,10 @@ public partial class NaughtClone
         {
             syncDissipateTimer++;
             if (!Main.dedServ && syncDissipateTimer % 3 == 0)
-            {
-                Vector2 pVel = Main.rand.NextVector2Circular(2.4f, 2.4f) - Vector2.UnitY * 0.8f;
-                WeepParticles.SpawnNaught<CrimsonPetalPrt>(
+                NaughtCloneVfx.SpawnSyncDissipatePetal(
                     CasterProjectile.Slot(Projectile),
-                    Projectile.Center,
-                    pVel,
-                    new Color(245, 30, 55, 220),
-                    0.85f
+                    Projectile.Center
                 );
-            }
 
             if (syncDissipateTimer >= SyncDissipateDuration)
             {
@@ -88,38 +87,6 @@ public partial class NaughtClone
         }
 
         return false;
-    }
-
-    private void EmitAmbientEffects()
-    {
-        // Subtle ambient ethereal Octobolt violet sparks
-        if (!Main.dedServ && Age % 18 == 0)
-        {
-            Vector2 dustPos =
-                Projectile.position
-                + new Vector2(
-                    Main.rand.NextFloat(Projectile.width),
-                    Main.rand.NextFloat(Projectile.height)
-                );
-            Vector2 vel = -Vector2.UnitY * Main.rand.NextFloat(0.4f, 1.0f);
-            Color col = Main.rand.NextBool()
-                ? WeepOctoboltTuning.ElectricViolet
-                : WeepOctoboltTuning.HotLavender;
-            WeepParticles.SpawnNaught<VoidSparkPrt>(
-                CasterProjectile.Slot(Projectile),
-                dustPos,
-                vel,
-                NaughtDomainAttackVisuals.Tint(col, DomainRed),
-                0.65f
-            );
-        }
-
-        // Soft ethereal purple lighting
-        if (!Main.dedServ)
-            Lighting.AddLight(
-                Projectile.Center,
-                DomainRed ? NaughtDomainAttackTuning.CloneLight : new Vector3(0.25f, 0.08f, 0.35f)
-            );
     }
 
     private void UpdateLifetimeAndTethers()
@@ -138,7 +105,6 @@ public partial class NaughtClone
                 return;
             }
 
-            // Shadow Marionette: Indefinite lifetime while equipped + deduplicated tethers to up to 3 nearest enemy anchors
             if (naughtPlayer.HasShadowMarionette)
             {
                 IsMarionetteIndefinite = true;
@@ -158,24 +124,19 @@ public partial class NaughtClone
             {
                 IsMarionetteIndefinite = false;
                 if (MarionetteTetherNPCs.Count > 0)
-                {
                     MarionetteTetherNPCs.Clear();
-                }
             }
         }
         else
         {
             IsMarionetteIndefinite = false;
             if (MarionetteTetherNPCs.Count > 0)
-            {
                 MarionetteTetherNPCs.Clear();
-            }
         }
     }
 
     private void HoldCloneExpiry(NaughtPlayer naughtPlayer)
     {
-        // Synchronized Execution / Flash Step recast window: hold clone expiry until chain ends or Ult finishes
         if (
             (naughtPlayer.IsInUltimate || AwaitingChainEnd)
             && !IsMarionetteIndefinite

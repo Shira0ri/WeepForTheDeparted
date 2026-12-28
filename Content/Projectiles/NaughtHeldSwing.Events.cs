@@ -1,17 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.IO;
-using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.ID;
-using Terraria.ModLoader;
-using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Common.Visuals.Water;
-using WeepForTheDeparted.Content.Items.Weapons;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -37,13 +27,8 @@ public partial class NaughtHeldSwing
                 if (!a.SoundPlayed)
                 {
                     a.SoundPlayed = true;
-                    DomainWater.EnqueueSlashWake(
-                        CenterOf(Owner, a),
-                        a.Aim.ToRotationVector2(),
-                        DomainWaterWakeTuning.SlashStrength,
-                        a.ReachPx
-                    );
-                    PlayMelodicSlashSound(a.Beat);
+                    NaughtHeldSwingVfx.EnqueueSlashWake(CenterOf(Owner, a), a.Aim, a.ReachPx);
+                    NaughtHeldSwingVfx.PlayMelodicSlashSound(Owner.MountedCenter, a.Beat);
                 }
                 if (a.Beat == 3 && !a.FinisherReleased)
                 {
@@ -70,7 +55,15 @@ public partial class NaughtHeldSwing
                     ExecuteSureHit(a);
                 }
 
-                SpawnActiveSlashParticles(CasterProjectile.Slot(Projectile), a, lt, center, sweepP);
+                NaughtHeldSwingVfx.SpawnActiveSlashParticles(
+                    CasterProjectile.Slot(Projectile),
+                    in a.Def,
+                    a.Beat,
+                    a.DomainRed,
+                    lt,
+                    center,
+                    sweepP
+                );
             }
 
             if (lt >= a.Def.GatherFrames && !a.SureHitSweepFinished)
@@ -102,45 +95,6 @@ public partial class NaughtHeldSwing
                 ExecuteSureHit(a);
             }
             a.SureHitSweepFinished = true;
-        }
-    }
-
-    private static void SpawnActiveSlashParticles(
-        int owner,
-        ActiveSlash a,
-        float lt,
-        Vector2 center,
-        float sweepP
-    )
-    {
-        if (!Main.dedServ && Main.rand.NextBool(2))
-        {
-            float u = Main.rand.NextFloat(0.15f, MathF.Max(0.20f, sweepP));
-            Vector2 sparkPos = NaughtSlashArcGeometry.OuterPointAt(in a.Def, center, u, lt);
-            float dirSign = MathF.Sign(a.Def.Flip);
-            Vector2 tangent = (sparkPos - center)
-                .SafeNormalize(Vector2.UnitX)
-                .RotatedBy(dirSign * MathHelper.PiOver2);
-            Color sCol = NaughtDomainAttackVisuals.Tint(
-                Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60),
-                a.DomainRed
-            );
-            WeepParticles.SpawnNaught<VoidSparkPrt>(
-                owner,
-                sparkPos,
-                tangent * Main.rand.NextFloat(2.2f, 4.8f),
-                sCol,
-                0.85f
-            );
-
-            if (a.Beat == 3 && Main.rand.NextBool(3))
-                WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                    owner,
-                    sparkPos,
-                    tangent * Main.rand.NextFloat(1.1f, 2.5f),
-                    new Color(245, 30, 55, 220),
-                    0.72f
-                );
         }
     }
 }

@@ -7,7 +7,6 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -111,6 +110,10 @@ public partial class NaughtClone : WeepProjectile, IDomainWaterReflectable
     private float snapshotFullRotation;
     private Vector2 snapshotFullRotationOrigin;
 
+    public override void Load() => NaughtClonePoseRenderer.LoadTextures();
+
+    public override void Unload() => NaughtClonePoseRenderer.UnloadTextures();
+
     public override void SetDefaults()
     {
         Projectile.width = 36;
@@ -208,21 +211,10 @@ public partial class NaughtClone : WeepProjectile, IDomainWaterReflectable
             return;
 
         collectionPulseTimer = WeepOctoboltTuning.CloneCollectionPulseTicks;
-        int sparkCount = WeepOctoboltTuning.CloneShatterSparkCount;
-        for (int i = 0; i < sparkCount; i++)
-        {
-            float ang =
-                (i / (float)sparkCount) * MathHelper.TwoPi + Main.rand.NextFloat(-0.22f, 0.22f);
-            Vector2 vel = ang.ToRotationVector2() * Main.rand.NextFloat(4.5f, 8.8f);
-            Color col =
-                i % 2 == 0 ? WeepOctoboltTuning.HotLavender : WeepOctoboltTuning.ElectricViolet;
-            WeepParticles.SpawnNaught<VoidSparkPrt>(
-                CasterProjectile.Slot(Projectile),
-                Projectile.Center,
-                vel,
-                NaughtDomainAttackVisuals.Tint(col, DomainRed),
-                0.98f
-            );
-        }
+        NaughtCloneVfx.SpawnCollectionPulseSparks(
+            CasterProjectile.Slot(Projectile),
+            Projectile.Center,
+            DomainRed
+        );
     }
 }

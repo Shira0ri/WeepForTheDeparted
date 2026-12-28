@@ -1,15 +1,61 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Common;
-using WeepForTheDeparted.Common.Visuals;
+using WeepForTheDeparted.Content.Shaders;
 
-namespace WeepForTheDeparted.Content.Projectiles;
+namespace WeepForTheDeparted.Common.Visuals;
 
-public partial class NaughtClone
+internal static class NaughtCloneOverlayRenderer
 {
-    private static void DrawPuppetString(
+    internal static void DrawSyncCrossSlashShaderEffects(
+        int syncCrossSlashTimer,
+        int syncCrossSlashDuration,
+        Vector2 start,
+        Vector2 end,
+        Vector2 targetCenter,
+        bool emitRuptureFlash,
+        float seed
+    )
+    {
+        Effect? fx = ShaderLoader.SyncCrossSlashShader;
+        if (
+            fx is not { IsDisposed: false }
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.SlashBrush01, out Texture2D? brush)
+            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.RiftNoise, out Texture2D? noise)
+        )
+            return;
+
+        float progress =
+            1f - MathHelper.Clamp(syncCrossSlashTimer / (float)syncCrossSlashDuration, 0f, 1f);
+        using var scope = WeepPrimitiveScope.Begin(Main.spriteBatch);
+        if (!scope.IsValid || scope.Device is null)
+            return;
+
+        fx.Parameters["transformMatrix"]?.SetValue(scope.ViewProjection);
+        fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
+        fx.Parameters["uBrushTex"]?.SetValue(brush);
+        fx.Parameters["uNoiseTex"]?.SetValue(noise);
+        fx.Parameters["uSeed"]?.SetValue(seed);
+        fx.Parameters["uColHot"]?.SetValue(new Vector3(1.0f, 0.94f, 0.98f));
+        fx.Parameters["uColBright"]?.SetValue(new Vector3(0.96f, 0.14f, 0.34f));
+        fx.Parameters["uColDeep"]?.SetValue(new Vector3(0.54f, 0.05f, 0.68f));
+        fx.Parameters["uColDark"]?.SetValue(new Vector3(0.10f, 0.01f, 0.14f));
+        fx.Parameters["uProgress"]?.SetValue(progress);
+        fx.Parameters["uFlash"]?.SetValue(MathF.Max(0f, 1f - progress * 3.5f));
+
+        DrawSyncCrossSlashSpan(scope.Device, fx, start, end);
+
+        if (emitRuptureFlash)
+        {
+            fx.Parameters["uMode"]?.SetValue(2f);
+            fx.Parameters["uOpacity"]?.SetValue(0.95f);
+            WeepRenderScope.DrawCenteredQuad(scope.Device, fx, targetCenter, 175f, 175f);
+        }
+    }
+
+    internal static void DrawPuppetString(
         Vector2 startScreen,
         Vector2 endScreen,
         float worldDist,
@@ -23,7 +69,8 @@ public partial class NaughtClone
 
         float stackProgress = MathHelper.Clamp((tetherStack - 1f) / 3f, 0f, 1f);
         float tension = MathHelper.Clamp(
-            (worldDist - MarionetteSlackRadius) / (MarionetteTetherRange - MarionetteSlackRadius),
+            (worldDist - WeepBalance.MarionetteSlackRadius)
+                / (WeepBalance.MarionetteTetherRange - WeepBalance.MarionetteSlackRadius),
             0f,
             1f
         );
@@ -45,7 +92,6 @@ public partial class NaughtClone
         Vector2 dir = diff / worldDist;
         var perp = new Vector2(-dir.Y, dir.X);
 
-        // Puppet-string catenary droop when slack; pulls taut and vibrates when stretched past 175px
         float sag = 10f * (1f - tension);
         float pulse =
             tension > 0.05f
@@ -76,7 +122,7 @@ public partial class NaughtClone
         }
     }
 
-    private static void DrawCrucibleAuraRing(
+    internal static void DrawCrucibleAuraRing(
         SpriteBatch sb,
         Vector2 center,
         float visibility,
@@ -87,8 +133,12 @@ public partial class NaughtClone
         if (visibility <= 0.01f)
             return;
 
-        int clampedOverlap = Math.Clamp(overlapMax, 0, MaxCrucibleClones);
-        float heatRatio = MathHelper.Clamp(clampedOverlap / (float)MaxCrucibleClones, 0f, 1f);
+        int clampedOverlap = Math.Clamp(overlapMax, 0, WeepBalance.MaxCrucibleClones);
+        float heatRatio = MathHelper.Clamp(
+            clampedOverlap / (float)WeepBalance.MaxCrucibleClones,
+            0f,
+            1f
+        );
         float pulse =
             0.5f
             + 0.5f * MathF.Sin(Main.GlobalTimeWrappedHourly * (hasBurningTarget ? 6.5f : 3.2f));
@@ -103,9 +153,7 @@ public partial class NaughtClone
                 : Color.Lerp(moltenMagenta, searingScarlet, (heatRatio - 0.4f) / 0.6f);
 
         if (hasBurningTarget)
-        {
             baseCol = Color.Lerp(baseCol, searingScarlet, 0.25f + 0.15f * pulse);
-        }
 
         float glowAlpha =
             visibility * (0.14f + 0.14f * heatRatio + (hasBurningTarget ? 0.06f * pulse : 0f));
@@ -113,12 +161,13 @@ public partial class NaughtClone
             visibility * (0.42f + 0.32f * heatRatio + (hasBurningTarget ? 0.12f * pulse : 0f));
         float coreWidth = 1.6f + 0.85f * heatRatio;
         float glowWidth = 5.0f + 2.8f * heatRatio;
+        float radius = WeepBalance.CrucibleRadius;
 
-        Weep2DPrimitives.DrawCircle(sb, center, CrucibleRadius, baseCol * glowAlpha, glowWidth, 64);
+        Weep2DPrimitives.DrawCircle(sb, center, radius, baseCol * glowAlpha, glowWidth, 64);
         Weep2DPrimitives.DrawCircle(
             sb,
             center,
-            CrucibleRadius,
+            radius,
             Color.Lerp(baseCol, Color.White, 0.22f) * coreAlpha,
             coreWidth,
             64
@@ -126,7 +175,7 @@ public partial class NaughtClone
 
         if (clampedOverlap > 0)
         {
-            float innerRadius = CrucibleRadius - 10f + 3.5f * pulse;
+            float innerRadius = radius - 10f + 3.5f * pulse;
             Weep2DPrimitives.DrawCircle(
                 sb,
                 center,
@@ -137,7 +186,31 @@ public partial class NaughtClone
             );
         }
 
-        DrawCrucibleRuneTicks(sb, center, visibility, clampedOverlap, heatRatio, baseCol);
+        DrawCrucibleRuneTicks(sb, center, visibility, clampedOverlap, heatRatio, baseCol, radius);
+    }
+
+    private static void DrawSyncCrossSlashSpan(
+        GraphicsDevice device,
+        Effect fx,
+        Vector2 start,
+        Vector2 end
+    )
+    {
+        Vector2 span = end - start;
+        float len = span.Length();
+        if (len <= 4f)
+            return;
+
+        Vector2 dir = span / len;
+        var perp = new Vector2(-dir.Y, dir.X);
+
+        fx.Parameters["uMode"]?.SetValue(1f);
+        fx.Parameters["uOpacity"]?.SetValue(0.75f);
+        WeepRenderScope.DrawSpanQuad(device, fx, start, end, perp * 26f);
+
+        fx.Parameters["uMode"]?.SetValue(0f);
+        fx.Parameters["uOpacity"]?.SetValue(1.0f);
+        WeepRenderScope.DrawSpanQuad(device, fx, start - dir * 30f, end + dir * 30f, perp * 34f);
     }
 
     private static void DrawCrucibleRuneTicks(
@@ -146,10 +219,10 @@ public partial class NaughtClone
         float visibility,
         int clampedOverlap,
         float heatRatio,
-        Color baseCol
+        Color baseCol,
+        float radius
     )
     {
-        // Rotating perimeter furnace rune ticks indicating zone charge / overlap tier
         int tickCount = 4 + clampedOverlap * 2;
         float rotSpeed = 0.45f + 0.35f * heatRatio;
         float baseRot = Main.GlobalTimeWrappedHourly * rotSpeed;
@@ -161,8 +234,8 @@ public partial class NaughtClone
         {
             float ang = baseRot + MathHelper.TwoPi * i / tickCount;
             Vector2 dir = ang.ToRotationVector2();
-            Vector2 p0 = center + dir * (CrucibleRadius - 7f);
-            Vector2 p1 = center + dir * (CrucibleRadius + 7f);
+            Vector2 p0 = center + dir * (radius - 7f);
+            Vector2 p1 = center + dir * (radius + 7f);
             Weep2DPrimitives.DrawGlowLine(sb, p0, p1, tickCore, tickGlow, 1.5f, 4.0f);
         }
     }

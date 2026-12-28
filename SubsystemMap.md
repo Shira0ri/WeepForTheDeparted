@@ -7,9 +7,9 @@
 | Entry & Routing Primitives | `sealed` | `zero` | 3 |
 | Balance, Tuning & Config | `tuning` | `zero` | 3 |
 | Progression | `sealed` | `zero` | 1 |
-| Leaf State Controllers | `sealed` | `zero` | 3 |
+| Leaf State Controllers | `sealed` | `zero` | 4 |
 | Time Control | `sealed` | `zero` | 1 |
-| Visuals & Rendering | `sealed` | `zero` | 22 |
+| Visuals & Rendering | `sealed` | `zero` | 23 |
 | Shaders | `sealed` | `zero` | 1 |
 | Particles | `sealed` | `zero` | 1 |
 | UI & Ledger | `sealed` | `zero` | 1 |
@@ -44,6 +44,7 @@
 | Leaf State Controllers | `leaf-controllers` | `Common/Players/{NaughtDashState,NaughtCharmRuntime,NaughtInputState,NaughtNetSyncState}.cs`, `Content/Projectiles/UltimateTimeline*.cs` | Pure leaf dash, charm, input, net-sync and ultimate timeline controllers |
 | Player Leaf Helpers | `leaf-controllers` | `Common/Players/{UltCameraController,NaughtClientSync,NaughtCombatMath,NaughtDebuffTracker,ThunderCoreBarrageController}.cs` | Pure leaf camera, client-sync, combat-math, debuff-tracker and barrage helpers |
 | Ultimate Camera & Strike Planners | `leaf-controllers` | `Content/Projectiles/Ultimate{CameraDirector,StrikePlanner}.cs` | Pure leaf ultimate camera director and strike/damage/cue planners |
+| Swing Geometry & Sure-Hit Evaluators | `leaf-controllers` | `Content/Projectiles/{Beat3HitGeometry,NaughtSureHitEvaluator}.cs` | Pure leaf precision-rail geometry and sure-hit target/debug evaluators |
 
 ## Time Control
 
@@ -59,6 +60,7 @@
 | Crimson Knot & Wither Renderers | `visuals` | `Common/Visuals/CrimsonKnot{Wither,Indicator,Sprite}Renderer.cs` | Pure visual renderers for Withered River body shaders, NPC charm indicators and knot sprites |
 | Naught Player Presentation | `visuals` | `Common/Visuals/NaughtPlayerPresentation.cs` | Pure client VFX, sound, and draw-data transforms for NaughtPlayer |
 | Ultimate Choreography & VFX | `visuals` | `Common/Visuals/Ultimate*.cs` | Pure ultimate 3D choreography state, pose evaluators and VFX presentation |
+| Swing, Clone & Cross-Rift Presentation | `visuals` | `Common/Visuals/{NaughtClone*,NaughtHeldSwing*,NaughtSureHitDebugRenderer,OctoboltCrossRift*}.cs` | Pure visual presenters, pose renderers, shard/lightning geometry and VFX for swing, clone and cross-rift |
 | Render Scopes & Primitives | `visuals` | `Common/Visuals/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive, SpriteBatch and reflection scopes, quads, lines and circles |
 | Domain Presentation | `visuals` | `Common/Visuals/DomainPresentation*.cs` | Pure leaf domain live/hold snapshot seam, mask/waterline and shader params |
 | Ultimate 3D Data | `visuals` | `Common/Visuals/Ult3D/{Ult3DScene,Ult3DProjection,UltPlayerPose,Ult*3D,UltRenderTuning}.cs` | Pure per-cast Ult3DScene seam, 3D geometry, projection and tuning |
@@ -109,7 +111,7 @@
 | Fleeting Step System | `combat-peer` | `Common/GlobalProjectiles/FleetingStepSystem*.cs` | Fleeting Step freeze orchestration and multiplayer state replication |
 | Networking & Authority | `combat-peer` | `Common/Networking/{WeepNet,WeepNetPacket,WeepNetworkSystem,WeepProjectile,IWeepCasterProjectile,CasterProjectile*,DomainNet*,DismemberNet,UltimateNet}.cs` | Authority, packets, projectile refs, typed damage and replication |
 | World Snapshots | `combat-peer` | `Common/Systems/WeepSnapshotSystem.cs` | Diagnostic snapshot capture across player, knot, domain and time-stop |
-| Combo, Dash & Clones | `combat-peer` | `Content/Projectiles/{Naught*,Beat3HitGeometry}.cs` | Odachi beats, sure-hit, dash, clones, collector and EX wave |
+| Combo, Dash & Clones | `combat-peer` | `Content/Projectiles/Naught{Clone*,CycleSlash*,Dash*,ExWave*,HeldSwing*,SlashVisual*}.cs` | Odachi beats, sure-hit, dash, clones, collector and EX wave |
 | Octobolt Cross-Rift | `combat-peer` | `Content/Projectiles/OctoboltCrossRift*.cs` | Rift lifecycle, shard spawning, ambient effects, combat and lightning |
 | Ultimate Choreography | `combat-peer` | `Content/Projectiles/SlashedDreamUltimate*.cs` | Authority, replica seams, rainblade/resurge phases, camera, siphon and finale |
 | Charm & Beam Projectiles | `combat-peer` | `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs` | Charm projectiles and client Crimson Knot transfer beam VFX |

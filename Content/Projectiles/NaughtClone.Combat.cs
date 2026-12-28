@@ -6,7 +6,7 @@ using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Content.Visuals.Particles;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -264,30 +264,12 @@ public partial class NaughtClone : WeepProjectile
 
     private void FinishSheathingCrossSlash(Vector2 centerPos)
     {
-        SpawnCrossSlashPetals(CasterProjectile.Slot(Projectile), centerPos);
+        NaughtCloneVfx.SpawnCrossSlashPetals(CasterProjectile.Slot(Projectile), centerPos);
 
-        // Cleanly dissipate participating clone into crimson petals without double-dipping OnCloneCycleComplete
         SuppressCycleOnKill = true;
         SyncDissipating = true;
         syncDissipateTimer = 0;
         Projectile.timeLeft = SyncDissipateDuration;
         Projectile.netUpdate |= Main.netMode == NetmodeID.Server;
-    }
-
-    private static void SpawnCrossSlashPetals(int ownerSlot, Vector2 centerPos)
-    {
-        if (Main.dedServ)
-            return;
-
-        for (int p = 0; p < 6; p++)
-        {
-            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                ownerSlot,
-                centerPos,
-                Main.rand.NextVector2Circular(4f, 4f),
-                new Color(238, 26, 56),
-                0.90f
-            );
-        }
     }
 }
