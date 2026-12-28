@@ -1,25 +1,11 @@
-using System;
 using System.Collections.Generic;
-using System.IO;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
-using ReLogic.Content;
-using ReLogic.Graphics;
 using Terraria;
-using Terraria.Audio;
-using Terraria.GameContent;
 using Terraria.ID;
 using Terraria.ModLoader;
-using Terraria.ModLoader.IO;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
-using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Buffs;
-using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Projectiles.Charms;
-using WeepForTheDeparted.Content.Shaders;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
@@ -61,7 +47,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         NaughtPlayer data = inflictor.GetModPlayer<NaughtPlayer>();
         ulong now = applicationTick ?? CrimsonKnotSystem.DebuffTick;
         int previousOwner = GetCurrentOwner(targetData, debuffType);
-        NPC anchor = ResolveKnotAnchor(target) ?? target;
+        NPC anchor = CrimsonKnotTargeting.ResolveKnotAnchor(target) ?? target;
         if (!anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData))
             return false;
         var fact = new DebuffApplicationFact(
@@ -154,7 +140,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     {
         targetData = null!;
         return Main.netMode != NetmodeID.MultiplayerClient
-            && IsDebuffTarget(target)
+            && CrimsonKnotTargeting.IsDebuffTarget(target)
             && inflictor is { active: true, dead: false, ghost: false }
             && (uint)inflictor.whoAmI < Main.maxPlayers
             && ReferenceEquals(Main.player[inflictor.whoAmI], inflictor)

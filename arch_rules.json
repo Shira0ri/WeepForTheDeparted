@@ -109,18 +109,10 @@
           "WeepForTheDeparted.Common.Networking.WeepNet",
           "WeepForTheDeparted.Common.Networking.WeepNetPacket",
           "WeepForTheDeparted.Common.Networking.WeepProjectile",
-          "WeepForTheDeparted.Common.Networking.WeepProjectileRef",
-          "WeepForTheDeparted.Common.Players.AcheronLightConePlayer",
           "WeepForTheDeparted.Common.Players.NaughtPlayer",
           "WeepForTheDeparted.Common.Players.OctoboltVolleyController",
           "WeepForTheDeparted.Common.Systems.AttributedNpcDebuffSystem",
           "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem",
-          "WeepForTheDeparted.Content.Buffs.NihilityDomainDebuff",
-          "WeepForTheDeparted.Content.Items.Weapons.Naught",
-          "WeepForTheDeparted.Content.Projectiles.Charms.BloodBlossomNeedle",
-          "WeepForTheDeparted.Content.Projectiles.Charms.BloodLotusShockwave",
-          "WeepForTheDeparted.Content.Projectiles.Charms.MirageWeftThread",
-          "WeepForTheDeparted.Content.Projectiles.Charms.ThunderCoreBolt",
           "WeepForTheDeparted.Content.Projectiles.Charms.VoidFissure",
           "WeepForTheDeparted.Content.Projectiles.NaughtClone",
           "WeepForTheDeparted.Content.Projectiles.NaughtCycleSlash",
@@ -136,24 +128,15 @@
       "allowedLogicalSccs": [
         [
           "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc",
-          "WeepForTheDeparted.Common.GlobalProjectiles.FleetingStepSystem",
           "WeepForTheDeparted.Common.Networking.CasterProjectile",
           "WeepForTheDeparted.Common.Networking.DismemberNet",
           "WeepForTheDeparted.Common.Networking.DomainNet",
           "WeepForTheDeparted.Common.Networking.UltimateNet",
           "WeepForTheDeparted.Common.Networking.WeepProjectile",
-          "WeepForTheDeparted.Common.Networking.WeepProjectileRef",
-          "WeepForTheDeparted.Common.Players.AcheronLightConePlayer",
           "WeepForTheDeparted.Common.Players.NaughtPlayer",
           "WeepForTheDeparted.Common.Players.OctoboltVolleyController",
           "WeepForTheDeparted.Common.Systems.AttributedNpcDebuffSystem",
           "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem",
-          "WeepForTheDeparted.Content.Buffs.NihilityDomainDebuff",
-          "WeepForTheDeparted.Content.Items.Weapons.Naught",
-          "WeepForTheDeparted.Content.Projectiles.Charms.BloodBlossomNeedle",
-          "WeepForTheDeparted.Content.Projectiles.Charms.BloodLotusShockwave",
-          "WeepForTheDeparted.Content.Projectiles.Charms.MirageWeftThread",
-          "WeepForTheDeparted.Content.Projectiles.Charms.ThunderCoreBolt",
           "WeepForTheDeparted.Content.Projectiles.Charms.VoidFissure",
           "WeepForTheDeparted.Content.Projectiles.NaughtClone",
           "WeepForTheDeparted.Content.Projectiles.NaughtCycleSlash",
@@ -168,13 +151,11 @@
       ],
       "allowedSubsystemSccs": [
         [
-          "buffs",
           "charm-projectiles",
           "combo-dash-clones",
           "cross-rift",
           "debuff-systems",
           "fleeting-step-system",
-          "items",
           "knot-npc",
           "networking",
           "octobolt-controller",
@@ -329,9 +310,9 @@
       "zone": "combat-peer",
       "domainKey": "world",
       "files": [
-        "Common/GlobalNPCs/{CrimsonKnotGlobalNPC*,KnotVisualMode,KnotVisualPolicy}.cs"
+        "Common/GlobalNPCs/CrimsonKnot*.cs"
       ],
-      "responsibility": "CrimsonKnotGlobalNpc attribution, crucible spread, targeting and knot presentation",
+      "responsibility": "CrimsonKnotGlobalNpc attribution, targeting, charm engine/fx and knot presentation",
       "isNoiseDefault": false
     },
     {
@@ -444,6 +425,17 @@
         "Common/Visuals/{WeepVisualFrameBuckets,INaught*Renderable}.cs"
       ],
       "responsibility": "Pure leaf renderable interfaces, host callback seam and frame buckets",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "knot-visuals",
+      "name": "Crimson Knot & Wither Renderers",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/CrimsonKnot{Wither,Indicator,Sprite}Renderer.cs"
+      ],
+      "responsibility": "Pure visual renderers for Withered River body shaders, NPC charm indicators and knot sprites",
       "isNoiseDefault": false
     },
     {
@@ -1164,8 +1156,8 @@
       "defaultCap": 500,
       "overrides": {
         "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 4600,
-        "WeepForTheDeparted.Common.Players.NaughtPlayer": 4004,
-        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 2929,
+        "WeepForTheDeparted.Common.Players.NaughtPlayer": 4002,
+        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 1731,
         "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 741,
         "WeepForTheDeparted.Common.Visuals.RainbladeFlowerSystem": 804,
         "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 1673,
@@ -1183,7 +1175,7 @@
         "WeepForTheDeparted.Common.Visuals.Water.DomainWater": 793,
         "WeepForTheDeparted.Common.Systems.AttributedNpcDebuffSystem": 644,
         "WeepForTheDeparted.Content.Projectiles.NaughtDash": 634,
-        "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem": 576,
+        "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem": 575,
         "WeepForTheDeparted.Common.Visuals.DomainAtmosphereSystem": 575,
         "WeepForTheDeparted.Common.Visuals.DomainStarSystem": 566,
         "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem": 562,
@@ -1196,12 +1188,12 @@
     "maxEfferentFanOut": {
       "defaultCap": 12,
       "overrides": {
-        "WeepForTheDeparted.Common.Players.NaughtPlayer": 48,
+        "WeepForTheDeparted.Common.Players.NaughtPlayer": 42,
         "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 39,
-        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 36,
+        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 29,
         "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub": 26,
         "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 22,
-        "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem": 21,
+        "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem": 19,
         "WeepForTheDeparted.Content.Projectiles.NaughtClone": 21,
         "WeepForTheDeparted.Content.Projectiles.NaughtExWave": 19,
         "WeepForTheDeparted.Content.Projectiles.Charms.VoidFissure": 17,
@@ -1221,7 +1213,7 @@
   },
   "invariants": [
     "Visuals, Shaders, Particles, UI, Tuning, Entry/Routing, Progression, Leaf Controllers, and Time Control form a 0-cycle DAG (both Tier 1 IL and Tier 2 Roslyn).",
-    "Combat-peer zone locks exactMembers to 33 compiled-IL types, 29 logical types (physical net_cue excluded), and 12 logical subsystems.",
+    "Combat-peer zone locks exactMembers to 25 compiled-IL types, 20 logical types (physical net_cue excluded), and 10 logical subsystems.",
     "Common/UI is a strict presentation leaf; shared formatting and palette live in WeepTextFormatting and WeepPalette.",
     "Content/Shaders, Common/Visuals, WeepVisualFrameBuckets, DomainPresentation, Ult3DScene, NaughtSlashArcGeometry, WeepCompatibility, and NaughtBalanceProfile remain leaves.",
     "WeepVisualHost is the sole visual consumer of IWeepDomainVisualHost; DomainNet never touches Projectiles or GlobalNPCs; WeepNetworkSystem never touches Projectiles.",

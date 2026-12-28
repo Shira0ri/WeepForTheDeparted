@@ -24,6 +24,8 @@ public partial class NaughtPlayer : ModPlayer
 
     public void TryApplyAbyssGripDebuff(NPC target)
     {
+        if (target == null)
+            return;
         if (!WeepNet.Authority || !HasAbyssGrip || !CrimsonKnotGlobalNpc.IsDebuffTarget(target))
             return;
 
@@ -38,6 +40,8 @@ public partial class NaughtPlayer : ModPlayer
 
     public void TryApplyWitheredRiverDebuff(NPC target)
     {
+        if (target == null)
+            return;
         if (!WeepNet.Authority || !HasWitheredRiver || !CrimsonKnotGlobalNpc.IsDebuffTarget(target))
             return;
 

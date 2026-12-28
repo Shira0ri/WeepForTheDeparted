@@ -8,8 +8,6 @@ using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Projectiles.Charms;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
@@ -49,95 +47,276 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     {
         if (
             CrimsonKnotStacks > 0
-            && ResolveKnotAnchor(npc)?.whoAmI == npc.whoAmI
+            && CrimsonKnotTargeting.ResolveKnotAnchor(npc)?.whoAmI == npc.whoAmI
             && Main.rand.NextBool(CrimsonKnotVisualTuning.AmbientDustChanceDenominator)
         )
         {
             Vector2 flowerCenter = ComputeAnchorWorldPosition(npc, out bool isBoss);
-            float flowerRadius = KnotVisualPolicy.ComputeVisualRadius(isBoss);
-            Vector2 offset = SampleHaloParticle(
-                flowerRadius,
-                CrimsonKnotVisualTuning.AmbientDustMinRadiusScale,
-                CrimsonKnotVisualTuning.AmbientDustMaxRadiusScale,
-                out Vector2 radial
-            );
-            Vector2 vel =
-                radial
-                    * Main.rand.NextFloat(
-                        CrimsonKnotVisualTuning.AmbientDustOutwardSpeedMin,
-                        CrimsonKnotVisualTuning.AmbientDustOutwardSpeedMax
-                    )
-                - Vector2.UnitY
-                    * Main.rand.NextFloat(
-                        CrimsonKnotVisualTuning.AmbientDustUpwardSpeedMin,
-                        CrimsonKnotVisualTuning.AmbientDustUpwardSpeedMax
-                    );
-            bool ult = IsUltPresented();
-            var d = Dust.NewDustPerfect(
-                flowerCenter + offset,
-                ult ? DustID.CrimsonTorch : DustID.Shadowflame,
-                vel,
-                CrimsonKnotVisualTuning.AmbientDustAlpha,
-                KnotVisualPolicy.ResolveAmbientDustColor(ult),
-                CrimsonKnotVisualTuning.AmbientDustScale
-            );
-            d.noGravity = true;
+            CrimsonKnotCharmFx.SpawnAmbientKnotDust(flowerCenter, isBoss, IsUltPresented());
         }
 
         if (hasWitheredRiver)
-            SpawnWitheredRiverDust(npc);
+            CrimsonKnotCharmFx.SpawnWitheredRiverDust(npc);
 
         if (HasAbyssGripDebuff(npc) && Main.rand.NextBool(8))
+            CrimsonKnotCharmFx.SpawnAbyssGripDust(npc);
+    }
+
+    public override void OnHitByProjectile(
+        NPC npc,
+        Projectile projectile,
+        NPC.HitInfo hit,
+        int damageDone
+    )
+    {
+        ArgumentNullException.ThrowIfNull(npc);
+        if (!WeepNet.Authority || damageDone <= 0 || projectile == null)
+            return;
+
+        Player? owner = CasterProjectile.GetCaster(projectile);
+        if (!WeepProjectileKinds.IsNaughtExWave(projectile.type))
+            TryTriggerExFollowUpFromHit(npc, owner, projectile, item: null);
+
+        if (!WeepCompatibility.IsNaughtDamageClass(projectile.DamageType))
+            return;
+
+        NaughtPlayer? naughtPlayer = owner is { active: true }
+            ? owner.GetModPlayer<NaughtPlayer>()
+            : null;
+        if (naughtPlayer is { HasShadowMarionette: true, IsPropagatingMarionette: false })
         {
-            Vector2 dustPos =
-                npc.position
-                + new Vector2(Main.rand.NextFloat(npc.width), Main.rand.NextFloat(npc.height));
-            bool violetMote = Main.rand.NextBool(3);
-            var d = Dust.NewDustPerfect(
-                dustPos,
-                violetMote ? DustID.Shadowflame : DustID.CrimsonTorch,
-                new Vector2(Main.rand.NextFloat(-0.4f, 0.4f), Main.rand.NextFloat(-0.55f, 0.25f)),
-                130,
-                violetMote ? new Color(185, 75, 255) : new Color(235, 35, 75),
-                violetMote ? 0.90f : 0.80f
+            naughtPlayer.RunMarionetteDamageShare(
+                npc,
+                damageDone,
+                naughtPlayer.IsTrueUltimateStrike(projectile)
             );
-            d.noGravity = true;
         }
     }
 
-    private static void SpawnWitheredRiverDust(NPC npc)
+    public override void OnHitByItem(
+        NPC npc,
+        Player player,
+        Item item,
+        NPC.HitInfo hit,
+        int damageDone
+    )
     {
-        if (Main.rand.NextBool(4))
+        ArgumentNullException.ThrowIfNull(npc);
+        if (!WeepNet.Authority || damageDone <= 0 || item == null || player == null)
+            return;
+
+        TryTriggerExFollowUpFromHit(npc, player, projectile: null, item);
+
+        if (!WeepCompatibility.IsNaughtDamageClass(item.DamageType))
+            return;
+
+        NaughtPlayer? naughtPlayer = player.active ? player.GetModPlayer<NaughtPlayer>() : null;
+        if (naughtPlayer is { HasShadowMarionette: true, IsPropagatingMarionette: false })
         {
-            Vector2 dustPos =
-                npc.position
-                + new Vector2(Main.rand.NextFloat(npc.width), Main.rand.NextFloat(npc.height));
-            bool crimsonMote = Main.rand.NextBool(3);
-            var d = Dust.NewDustPerfect(
-                dustPos,
-                crimsonMote ? DustID.CrimsonTorch : DustID.Ash,
-                new Vector2(Main.rand.NextFloat(-0.55f, 0.55f), Main.rand.NextFloat(0.35f, 1.15f)),
-                120,
-                crimsonMote ? new Color(195, 38, 62) : new Color(185, 168, 174),
-                crimsonMote ? 0.95f : 1.05f
+            naughtPlayer.RunMarionetteDamageShare(npc, damageDone, isTrueUltimateStrike: false);
+        }
+    }
+
+    internal static void TryTriggerExFollowUpFromHit(
+        NPC npc,
+        Player? attacker,
+        Projectile? projectile,
+        Item? item
+    )
+    {
+        if (!NaughtPlayer.HasEidolonHorizon || attacker == null || !attacker.active)
+            return;
+
+        NPC anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc) ?? npc;
+        if (
+            !anchor.active
+            || !anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knotData)
+            || knotData.CrimsonKnotStacks <= 0
+        )
+            return;
+
+        CrimsonKnotCharmEngine.ClassifyExFollowUpSource(
+            projectile,
+            item,
+            out bool isMinionOrSentry,
+            out bool isNaughtHit
+        );
+
+        DomainEligibilityParams eligibility = attacker
+            .GetModPlayer<NaughtPlayer>()
+            .GetAttackDomainEligibility(projectile);
+        foreach (Player p in Main.ActivePlayers)
+        {
+            if (
+                !CrimsonKnotCharmEngine.CanShareExFollowUpWithPlayer(
+                    p,
+                    attacker,
+                    isMinionOrSentry,
+                    isNaughtHit,
+                    out bool isSamePlayer
+                )
+            )
+                continue;
+
+            p.GetModPlayer<NaughtPlayer>()
+                .TryLaunchExFollowUp(
+                    anchor,
+                    isSamePlayer ? eligibility : DomainEligibilityParams.None
+                );
+        }
+    }
+
+    public static void PropagateMarionetteDamage(
+        NaughtPlayer naughtPlayer,
+        NPC sourceNpc,
+        int damageDone,
+        bool isTrueUltimateStrike = false
+    )
+    {
+        if (
+            naughtPlayer == null
+            || !naughtPlayer.HasShadowMarionette
+            || sourceNpc == null
+            || !sourceNpc.active
+            || damageDone <= 0
+        )
+            return;
+
+        var shareCounts = CollectMarionetteShareCounts(
+            (CrimsonKnotTargeting.ResolveKnotAnchor(sourceNpc) ?? sourceNpc).whoAmI,
+            naughtPlayer.Player.whoAmI
+        );
+        if (shareCounts == null)
+            return;
+
+        NaughtBalanceProfile profile = WeepBalance.Active;
+        foreach (var kvp in shareCounts)
+            ApplyMarionetteSharedHit(
+                naughtPlayer,
+                Main.npc[kvp.Key],
+                kvp.Value,
+                damageDone,
+                isTrueUltimateStrike,
+                profile
             );
-            d.noGravity = true;
+    }
+
+    internal static Dictionary<int, int>? CollectMarionetteShareCounts(
+        int sourceAnchorId,
+        int ownerWhoAmI
+    )
+    {
+        int cloneProjType = WeepProjectileKinds.NaughtCloneType;
+        Dictionary<int, int>? shareCounts = null;
+
+        for (int i = 0; i < Main.maxProjectiles; i++)
+        {
+            Projectile p = Main.projectile[i];
+            if (
+                !p.active
+                || CasterProjectile.Slot(p) != ownerWhoAmI
+                || p.type != cloneProjType
+                || p.ModProjectile is not NaughtClone clone
+                || !clone.MarionetteTetherNPCs.Contains(WeepNpcRef.Of(sourceAnchorId))
+            )
+                continue;
+
+            for (int t = 0; t < clone.MarionetteTetherNPCs.Count; t++)
+            {
+                NPC? target = clone.MarionetteTetherNPCs[t].Resolve();
+                if (target == null || target.whoAmI == sourceAnchorId)
+                    continue;
+
+                int targetId = target.whoAmI;
+                if (
+                    !target.active
+                    || target.friendly
+                    || target.isLikeATownNPC
+                    || (target.dontTakeDamage && target.type != NPCID.TargetDummy)
+                )
+                    continue;
+
+                shareCounts ??= new Dictionary<int, int>();
+                shareCounts.TryGetValue(targetId, out int count);
+                shareCounts[targetId] = count + 1;
+            }
         }
 
-        if (Main.rand.NextBool(12))
+        return shareCounts;
+    }
+
+    private static void ApplyMarionetteSharedHit(
+        NaughtPlayer naughtPlayer,
+        NPC target,
+        int cloneCount,
+        int damageDone,
+        bool isTrueUltimateStrike,
+        NaughtBalanceProfile profile
+    )
+    {
+        if (!target.active)
+            return;
+
+        int sharedDmg = CrimsonKnotCharmEngine.ComputeMarionetteSharedDamage(
+            cloneCount,
+            damageDone,
+            isTrueUltimateStrike,
+            profile
+        );
+        if (sharedDmg <= 0)
+            return;
+
+        naughtPlayer.StrikeNPC(
+            target,
+            sharedDmg,
+            hitDirection: 0,
+            crit: false,
+            knockBack: 0f,
+            damageType: WeepCompatibility.TrueMelee,
+            damageVariation: false,
+            applyHitModifiers: false,
+            allowDamageShare: false
+        );
+
+        CrimsonKnotCharmEngine.ApplyMarionetteKnockbackDampen(target);
+        WeepCueRouter.Emit(naughtPlayer, WeepCueId.MarionetteSharedHitSpark, target.Center);
+        if (!Main.dedServ)
+            CrimsonKnotCharmFx.PresentMarionetteSharedHitSparksClient(target.Center);
+    }
+
+    public int EvaluateRedOniMilestones(float currentRatio, bool canAward, NaughtPlayer player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        player.EnsureSession();
+        return CrimsonKnotCharmEngine.EvaluateRedOniMilestones(
+            redOniBySession,
+            ref HighestObservedHpRatio,
+            currentRatio,
+            canAward,
+            player.NetworkSession,
+            RedOniThresholds
+        );
+    }
+
+    public static void TriggerMilestoneFeedback(Player player, NPC? bossAnchor, int dreamGain)
+    {
+        if (player == null || !player.active)
+            return;
+        if (Main.netMode == NetmodeID.Server)
         {
-            Vector2 sparkPos =
-                npc.position
-                + new Vector2(Main.rand.NextFloat(npc.width), Main.rand.NextFloat(npc.height));
-            var sparkVel = new Vector2(
-                Main.rand.NextFloat(-0.6f, 0.6f),
-                Main.rand.NextFloat(0.5f, 1.4f)
+            if (bossAnchor == null)
+                return;
+            WeepCueRouter.EmitTargeted(
+                player.GetModPlayer<NaughtPlayer>(),
+                WeepCueId.RedOniMilestone,
+                bossAnchor.Center,
+                WeepCueTarget.FromNpc(bossAnchor),
+                value: dreamGain
             );
-            Color sparkCol = Main.rand.NextBool(3)
-                ? new Color(215, 195, 200)
-                : new Color(210, 32, 60);
-            WeepParticles.Spawn<VoidSparkPrt>(sparkPos, sparkVel, sparkCol, 0.55f);
+            return;
         }
+
+        CrimsonKnotCharmFx.TriggerMilestoneFeedbackClient(player, bossAnchor, dreamGain);
     }
 
     public override void OnKill(NPC npc)
@@ -148,7 +327,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         ResetTransientDebuffState();
         AwardKillRedOniMilestones(npc);
 
-        NPC deadAnchor = ResolveKnotAnchor(npc) ?? npc;
+        NPC deadAnchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc) ?? npc;
         NaughtPlayer? naughtPlayer =
             contributor?.Player is { active: true, dead: false }
             && contributor.DebuffSession == contributorSession
@@ -185,9 +364,9 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     {
         if (
             npc.lifeMax <= 5
-            || !IsBossTarget(npc)
-            || IsVanillaEoWSegment(npc)
-            || (ResolveKnotAnchor(npc) ?? npc) != npc
+            || !CrimsonKnotTargeting.IsBossTarget(npc)
+            || CrimsonKnotTargeting.IsVanillaEoWSegment(npc)
+            || (CrimsonKnotTargeting.ResolveKnotAnchor(npc) ?? npc) != npc
         )
             return;
 
@@ -226,7 +405,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             (ushort)npc.whoAmI,
             npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
         );
-        int cloneProjType = ModContent.ProjectileType<NaughtClone>();
+        int cloneProjType = WeepProjectileKinds.NaughtCloneType;
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
             Projectile p = Main.projectile[i];
@@ -266,14 +445,14 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 SendTransfer(naughtPlayer, npc, target);
             }
 
-            var profile = WeepBalance.Active;
+            NaughtBalanceProfile profile = WeepBalance.Active;
             float dmgMult =
                 profile.BloodLotusBaseMult + profile.BloodLotusKnotMult * CrimsonKnotStacks;
             int projIdx = CasterProjectile.Spawn(
                 naughtPlayer.Player.GetSource_FromThis(),
                 npc.Center,
                 Vector2.Zero,
-                ModContent.ProjectileType<BloodLotusShockwave>(),
+                WeepProjectileKinds.BloodLotusShockwaveType,
                 naughtPlayer.GetNaughtAbilityDamage(dmgMult),
                 5f,
                 naughtPlayer.Player.whoAmI,
@@ -288,7 +467,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             npc.Center,
             1800f,
             ignoreMaxedKnots: true,
-            excludedAnchor: ResolveKnotAnchor(npc) ?? npc
+            excludedAnchor: CrimsonKnotTargeting.ResolveKnotAnchor(npc) ?? npc
         );
         if (singleTarget != null && singleTarget.whoAmI != npc.whoAmI)
         {
@@ -307,11 +486,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         int basekitTargetWhoAmI
     )
     {
-        if (
-            naughtPlayer == null
-            || !naughtPlayer.HasShadowMarionette
-            || marionetteSurvivors.Count == 0
-        )
+        if (naughtPlayer is not { HasShadowMarionette: true } || marionetteSurvivors.Count == 0)
             return;
 
         foreach (int survivorId in marionetteSurvivors)

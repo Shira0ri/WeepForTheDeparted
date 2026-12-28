@@ -154,7 +154,7 @@ internal static partial class WeepCueRouter
                 if (caster.Player.whoAmI == Main.myPlayer && value > 0)
                 {
                     NPC? boss = ResolveValidatedCueTarget(target, targetGeneration);
-                    CrimsonKnotGlobalNpc.TriggerMilestoneFeedback(caster.Player, boss, value);
+                    CrimsonKnotCharmFx.TriggerMilestoneFeedbackClient(caster.Player, boss, value);
                 }
                 break;
             case WeepCueId.KnotTransferBeam:
@@ -184,10 +184,10 @@ internal static partial class WeepCueRouter
                 Content.Projectiles.Charms.VoidFissure.PresentStrikeSparksClient(position);
                 break;
             case WeepCueId.CrucibleDetonation:
-                CrimsonKnotGlobalNpc.PresentCrucibleDetonationClient(position, impactSize, value);
+                CrimsonKnotCharmFx.PresentCrucibleDetonationClient(position, impactSize, value);
                 break;
             case WeepCueId.MarionetteSharedHitSpark:
-                CrimsonKnotGlobalNpc.PresentMarionetteSharedHitSparksClient(position);
+                CrimsonKnotCharmFx.PresentMarionetteSharedHitSparksClient(position);
                 break;
             case WeepCueId.DashHit:
                 PlayCue(cueId, position, variant);

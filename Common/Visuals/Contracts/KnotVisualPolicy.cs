@@ -2,7 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using WeepForTheDeparted.Common;
 
-namespace WeepForTheDeparted.Common.GlobalNPCs;
+namespace WeepForTheDeparted.Common.Visuals;
 
 internal static class KnotVisualPolicy
 {

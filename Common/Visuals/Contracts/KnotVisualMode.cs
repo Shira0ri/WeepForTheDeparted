@@ -1,4 +1,4 @@
-namespace WeepForTheDeparted.Common.GlobalNPCs;
+namespace WeepForTheDeparted.Common.Visuals;
 
 internal enum KnotVisualMode : byte
 {

@@ -117,11 +117,11 @@ public partial class CrimsonKnotGlobalNpc
             Main.player[2].ghost = true;
             Main.player[3].active = true;
             if (
-                IsEligibleCruciblePlayer(null)
-                || IsEligibleCruciblePlayer(Main.player[0])
-                || IsEligibleCruciblePlayer(Main.player[1])
-                || IsEligibleCruciblePlayer(Main.player[2])
-                || !IsEligibleCruciblePlayer(Main.player[3])
+                CrimsonKnotCharmEngine.IsEligibleCruciblePlayer(null)
+                || CrimsonKnotCharmEngine.IsEligibleCruciblePlayer(Main.player[0])
+                || CrimsonKnotCharmEngine.IsEligibleCruciblePlayer(Main.player[1])
+                || CrimsonKnotCharmEngine.IsEligibleCruciblePlayer(Main.player[2])
+                || !CrimsonKnotCharmEngine.IsEligibleCruciblePlayer(Main.player[3])
             )
                 throw new InvalidOperationException(
                     "IsEligibleCruciblePlayer did not enforce active && !dead && !ghost."
@@ -237,7 +237,10 @@ public partial class CrimsonKnotGlobalNpc
             Main.npc[1].realLife = 0;
             Main.npc[1].buffType[0] = BuffID.OnFire;
             Main.npc[1].buffTime[0] = 120;
-            ClearCrucibleBuffsOnAnchorAndSegments(npc, crucibleDebuffType: BuffID.OnFire);
+            CrimsonKnotCharmEngine.ClearCrucibleBuffsOnAnchorAndSegments(
+                npc,
+                crucibleDebuffType: BuffID.OnFire
+            );
             if (
                 npc.FindBuffIndex(BuffID.OnFire) != -1
                 || Main.npc[1].FindBuffIndex(BuffID.OnFire) != -1

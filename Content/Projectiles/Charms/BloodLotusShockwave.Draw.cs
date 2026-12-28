@@ -5,7 +5,6 @@ using ReLogic.Content;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Shaders;
 

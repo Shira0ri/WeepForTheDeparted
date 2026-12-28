@@ -9,7 +9,7 @@
 | Progression | `sealed` | `zero` | 1 |
 | Leaf State Controllers | `sealed` | `zero` | 1 |
 | Time Control | `sealed` | `zero` | 1 |
-| Visuals & Rendering | `sealed` | `zero` | 19 |
+| Visuals & Rendering | `sealed` | `zero` | 20 |
 | Shaders | `sealed` | `zero` | 1 |
 | Particles | `sealed` | `zero` | 1 |
 | UI & Ledger | `sealed` | `zero` | 1 |
@@ -54,6 +54,7 @@
 | Subsystem | Zone | Files | Responsibility |
 |---|---|---|---|
 | Visual Contracts & Buckets | `visuals` | `Common/Visuals/Contracts/*.cs`, `Common/Visuals/{WeepVisualFrameBuckets,INaught*Renderable}.cs` | Pure leaf renderable interfaces, host callback seam and frame buckets |
+| Crimson Knot & Wither Renderers | `visuals` | `Common/Visuals/CrimsonKnot{Wither,Indicator,Sprite}Renderer.cs` | Pure visual renderers for Withered River body shaders, NPC charm indicators and knot sprites |
 | Render Scopes & Primitives | `visuals` | `Common/Visuals/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive, SpriteBatch and reflection scopes, quads, lines and circles |
 | Domain Presentation | `visuals` | `Common/Visuals/DomainPresentation*.cs` | Pure leaf domain live/hold snapshot seam, mask/waterline and shader params |
 | Ultimate 3D Data | `visuals` | `Common/Visuals/Ult3D/{Ult3DScene,Ult3DProjection,UltPlayerPose,Ult*3D,UltRenderTuning}.cs` | Pure per-cast Ult3DScene seam, 3D geometry, projection and tuning |
@@ -98,7 +99,7 @@
 | Items | `combat-peer` | `Content/Items/{Weapons/Naught,Accessories/AlongThePassingShore,Debug/NihilityDebugItem}.cs` | Weapon input dispatch, Signature Light Cone accessory and debug controls |
 | Player State & Combat | `combat-peer` | `Common/Players/{NaughtPlayer*,AcheronLightConePlayer,NihilityDebugPlayer,UltCameraSystem}.cs` | NaughtPlayer combat/domain/net/input, Light Cone runtime, debug and camera |
 | Octobolt Controller | `combat-peer` | `Common/Players/OctoboltVolleyController*.cs` | Player-owned volley state, planning, rewards and execution |
-| Knot & Debuff NPC State | `combat-peer` | `Common/GlobalNPCs/{CrimsonKnotGlobalNPC*,KnotVisualMode,KnotVisualPolicy}.cs` | CrimsonKnotGlobalNpc attribution, crucible spread, targeting and knot presentation |
+| Knot & Debuff NPC State | `combat-peer` | `Common/GlobalNPCs/CrimsonKnot*.cs` | CrimsonKnotGlobalNpc attribution, targeting, charm engine/fx and knot presentation |
 | Debuff & Knot Systems | `combat-peer` | `Common/Systems/{CrimsonKnotSystem*,AttributedNpcDebuffSystem*,Debuff*,LegacyBladeCompatBridge}.cs` | Knot passes, attributed debuff adapters, reward policy and ally bridge |
 | Buff Mirrors & Debuffs | `combat-peer` | `Content/Buffs/*.cs` | Player mirrors and NPC debuff definitions including NihilityDomainDebuff |
 | Fleeting Step System | `combat-peer` | `Common/GlobalProjectiles/FleetingStepSystem*.cs` | Fleeting Step freeze orchestration and multiplayer state replication |
@@ -116,7 +117,7 @@ Declared concrete `ModSystem` subclasses: 17 (`exact`).
 ## Architectural Invariants
 
 - Visuals, Shaders, Particles, UI, Tuning, Entry/Routing, Progression, Leaf Controllers, and Time Control form a 0-cycle DAG (both Tier 1 IL and Tier 2 Roslyn).
-- Combat-peer zone locks exactMembers to 33 compiled-IL types, 29 logical types (physical net_cue excluded), and 12 logical subsystems.
+- Combat-peer zone locks exactMembers to 25 compiled-IL types, 20 logical types (physical net_cue excluded), and 10 logical subsystems.
 - Common/UI is a strict presentation leaf; shared formatting and palette live in WeepTextFormatting and WeepPalette.
 - Content/Shaders, Common/Visuals, WeepVisualFrameBuckets, DomainPresentation, Ult3DScene, NaughtSlashArcGeometry, WeepCompatibility, and NaughtBalanceProfile remain leaves.
 - WeepVisualHost is the sole visual consumer of IWeepDomainVisualHost; DomainNet never touches Projectiles or GlobalNPCs; WeepNetworkSystem never touches Projectiles.

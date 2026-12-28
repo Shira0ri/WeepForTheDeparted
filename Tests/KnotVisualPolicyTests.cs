@@ -2,6 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Tests;
 

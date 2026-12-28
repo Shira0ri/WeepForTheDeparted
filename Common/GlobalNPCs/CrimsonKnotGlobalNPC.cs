@@ -9,9 +9,6 @@ using Terraria.ModLoader.IO;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Buffs;
-using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
@@ -35,6 +32,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     private const int MalformedLogCooldownTicks = 300;
     private static uint lastMalformedLogTick;
     private static bool hasLoggedMalformed;
+    private static readonly List<int> pruneDebuffScratch = new();
 
     public override void Load() =>
         WeepNpcGeneration.SetResolver(static npc =>
@@ -71,11 +69,9 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         lastCrucibleOverlapFrame = uint.MaxValue;
         crucibleTouchedAnchors.Clear();
         crucibleActiveClones.Clear();
-        uniqueDebuffScratch.Clear();
-        witherShaderActive = false;
-        witherShaderNpcIndex = -1;
-        savedWitherBatch = null;
-        savedWitherTechnique = null;
+        pruneDebuffScratch.Clear();
+        CrimsonKnotTargeting.ResetScratch();
+        CrimsonKnotSpriteRenderer.ResetWitherRenderer();
     }
 
     internal static void OnPlayerDisconnect(
@@ -103,33 +99,19 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         }
     }
 
-    internal static void HandleCrucibleOwnerDisconnect(NPC npc, CrimsonKnotGlobalNpc data, int slot)
-    {
-        data.crucibleOwners.Remove(slot);
-        if (data.CrucibleOwnerWhoAmI != slot)
-            return;
-        data.CrucibleOwnerWhoAmI = data.FindLowestValidCrucibleOwner();
-        if (data.CrucibleOwnerWhoAmI >= 0)
-            return;
-        if (WeepNet.Authority)
-            ClearCrucibleOnAnchorAndSegments(npc, ModContent.BuffType<ShadowCrucibleDebuff>());
-        else
-            data.ClearCrucibleState();
-    }
-
     private static void PruneDebuffOwners(
         Dictionary<int, (NaughtPlayer Source, uint Session)> owners,
         NaughtPlayer player,
         uint debuffSession
     )
     {
-        uniqueDebuffScratch.Clear();
+        pruneDebuffScratch.Clear();
         foreach (var (buffType, entry) in owners)
             if (ReferenceEquals(entry.Source, player) && entry.Session == debuffSession)
-                uniqueDebuffScratch.Add(buffType);
-        foreach (int buffType in uniqueDebuffScratch)
+                pruneDebuffScratch.Add(buffType);
+        foreach (int buffType in pruneDebuffScratch)
             owners.Remove(buffType);
-        uniqueDebuffScratch.Clear();
+        pruneDebuffScratch.Clear();
     }
 
     internal void ResetEntityState()
@@ -194,7 +176,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         binaryWriter.Write(++netRevision);
         binaryWriter.Write((byte)CrimsonKnotStacks);
         binaryWriter.Write(
-            (byte)Math.Clamp(MarionetteTetherCount, 0, NaughtClone.MaxMarionetteClones)
+            (byte)Math.Clamp(MarionetteTetherCount, 0, WeepBalance.MaxMarionetteClones)
         );
         binaryWriter.Write((ushort)Math.Clamp(WitheredRiverFallbackTimer, 0, ushort.MaxValue));
         binaryWriter.Write((byte)CrucibleOverlapCount);
@@ -245,8 +227,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             WeepNet.Authority
             || generation == 0
             || stacks > MaxKnotStacks
-            || tethers > NaughtClone.MaxMarionetteClones
-            || overlap > NaughtClone.MaxCrucibleClones
+            || tethers > WeepBalance.MaxMarionetteClones
+            || overlap > WeepBalance.MaxCrucibleClones
             || !float.IsFinite(charge)
             || charge is < 0f or > 1f
             || (
@@ -279,10 +261,12 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             owner != null && owner.MatchesActiveSession(session) ? owner.Player.whoAmI : -1;
         CrucibleDisplayedChargeRatio = charge;
         if (gainedStacks)
-            SpawnKnotGainParticles(
+            CrimsonKnotCharmFx.SpawnKnotGainParticles(
                 ComputeAnchorWorldPosition(npc, out bool isBoss),
-                KnotVisualPolicy.ComputeVisualRadius(isBoss),
-                -1
+                isBoss,
+                CrimsonKnotStacks,
+                -1,
+                IsUltPresented()
             );
     }
 
@@ -300,12 +284,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     internal ulong LastUpdatedFrame = ulong.MaxValue;
 
-    // Shadow Marionette 1-hop debuff sharing, tether count, and leash centroid tracking
-    internal readonly HashSet<int> MarionetteSharedDebuffs = new HashSet<int>();
+    internal readonly HashSet<int> MarionetteSharedDebuffs = new();
     internal int MarionetteTetherCount;
     internal Vector2 MarionetteTetherAnchorSum = Vector2.Zero;
 
-    // Shadow Crucible DoT furnace & cycle detonation tracking (persisted on resolved anchor)
     internal int CrucibleOverlapCount;
     internal int CrucibleOwnerWhoAmI = -1;
     internal float CrucibleAccumulatedDot;
@@ -313,22 +295,12 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     internal float CrucibleDisplayedChargeRatio;
     private readonly HashSet<int> crucibleOwners = new();
 
-    private static uint lastCrucibleOverlapFrame = uint.MaxValue;
-    private static readonly HashSet<int> crucibleTouchedAnchors = new HashSet<int>();
-    private static readonly List<NaughtClone> crucibleActiveClones = new List<NaughtClone>();
-    private static readonly HashSet<int> uniqueDebuffScratch = new HashSet<int>();
-
-    // Mark of the Red Oni boss HP milestone tracking (per resolved boss anchor)
     internal float HighestObservedHpRatio;
     public static readonly float[] RedOniThresholds = { 0.75f, 0.50f, 0.25f };
 
-    // Scourge of the Withered River fallback tracking (for buff-immune targets) & visual animation state
     internal int WitheredRiverFallbackTimer;
     internal float WitheredRiverVisualFade;
     internal float WitheredRiverApplyFlash;
-
-    private static bool witherShaderActive;
-    private static int witherShaderNpcIndex = -1;
 
     private readonly Dictionary<int, (NaughtPlayer Source, uint Session)> debuffOwners = new();
 
@@ -342,7 +314,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (!WeepNet.Authority || target == null || !target.active || count <= 0)
             return;
 
-        NPC anchor = ResolveKnotAnchor(target) ?? target;
+        NPC anchor = CrimsonKnotTargeting.ResolveKnotAnchor(target) ?? target;
         if (!anchor.active)
             return;
 
@@ -365,94 +337,20 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (Main.dedServ)
             return;
 
-        bool isBoss = IsKnotBoss(anchor);
+        bool isBoss = CrimsonKnotTargeting.IsKnotBoss(anchor);
         Vector2 center = visualPos ?? ComputeAnchorWorldPosition(anchor, out isBoss);
 
         if (center != Vector2.Zero)
-            SpawnKnotGainParticles(
+            CrimsonKnotCharmFx.SpawnKnotGainParticles(
                 center,
-                KnotVisualPolicy.ComputeVisualRadius(isBoss),
-                naughtOwner
-            );
-    }
-
-    private static Vector2 SampleHaloParticle(
-        float flowerRadius,
-        float minRadiusScale,
-        float maxRadiusScale,
-        out Vector2 radial
-    ) =>
-        KnotVisualPolicy.ComputeHaloOffset(
-            Main.rand.NextFloat(MathHelper.TwoPi),
-            flowerRadius,
-            minRadiusScale,
-            maxRadiusScale,
-            Main.rand.NextFloat(),
-            out radial
-        );
-
-    private void SpawnKnotGainParticles(Vector2 flowerCenter, float flowerRadius, int naughtOwner)
-    {
-        bool ult = IsUltPresented();
-        int sparkCount =
-            CrimsonKnotVisualTuning.GainSparkBaseCount
-            + CrimsonKnotStacks * CrimsonKnotVisualTuning.GainSparkPerStackCount;
-        for (int i = 0; i < sparkCount; i++)
-        {
-            Vector2 offset = SampleHaloParticle(
-                flowerRadius,
-                CrimsonKnotVisualTuning.GainSparkMinRadiusScale,
-                CrimsonKnotVisualTuning.GainSparkMaxRadiusScale,
-                out Vector2 radial
-            );
-            Vector2 vel =
-                radial
-                * Main.rand.NextFloat(
-                    CrimsonKnotVisualTuning.GainSparkSpeedMin,
-                    CrimsonKnotVisualTuning.GainSparkSpeedMax
-                );
-            Color col = KnotVisualPolicy.ResolveGainSparkColor(ult, Main.rand.NextBool());
-            WeepParticles.SpawnNaught<VoidSparkPrt>(
+                isBoss,
+                CrimsonKnotStacks,
                 naughtOwner,
-                flowerCenter + offset,
-                vel,
-                col,
-                CrimsonKnotVisualTuning.GainSparkScale
+                IsUltPresented()
             );
-        }
-
-        if (CrimsonKnotStacks < CrimsonKnotVisualTuning.GainPetalMinStacks)
-            return;
-
-        for (int p = 0; p < CrimsonKnotVisualTuning.GainPetalCount; p++)
-        {
-            Vector2 offset = SampleHaloParticle(
-                flowerRadius,
-                CrimsonKnotVisualTuning.GainPetalMinRadiusScale,
-                CrimsonKnotVisualTuning.GainPetalMaxRadiusScale,
-                out Vector2 radial
-            );
-            Vector2 pVel =
-                radial
-                    * Main.rand.NextFloat(
-                        CrimsonKnotVisualTuning.GainPetalOutwardSpeedMin,
-                        CrimsonKnotVisualTuning.GainPetalOutwardSpeedMax
-                    )
-                - Vector2.UnitY * CrimsonKnotVisualTuning.GainPetalUpwardBias;
-            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                naughtOwner,
-                flowerCenter + offset,
-                pVel,
-                KnotVisualPolicy.ResolveGainPetalColor(ult),
-                CrimsonKnotVisualTuning.GainPetalScale
-            );
-        }
     }
 
-    public void ClearCrimsonKnot()
-    {
-        CrimsonKnotStacks = 0;
-    }
+    public void ClearCrimsonKnot() => CrimsonKnotStacks = 0;
 
     public int DetonateKnots(int maxToDetonate)
     {
@@ -475,43 +373,26 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     internal void ForgetDebuffOwner(int debuffType) => debuffOwners.Remove(debuffType);
 
-    public static NPC? ResolveKnotAnchor(NPC? npc)
-    {
-        if (npc == null || !npc.active)
-            return null;
+    public static NPC? ResolveKnotAnchor(NPC? npc) => CrimsonKnotTargeting.ResolveKnotAnchor(npc);
 
-        if (npc.realLife >= 0 && npc.realLife < Main.maxNPCs && Main.npc[npc.realLife].active)
-            return Main.npc[npc.realLife];
+    public static bool IsVanillaEoWSegment(NPC npc) =>
+        CrimsonKnotTargeting.IsVanillaEoWSegment(npc);
 
-        return npc;
-    }
+    public static bool IsBossTarget(NPC npc) => CrimsonKnotTargeting.IsBossTarget(npc);
 
-    public static bool IsVanillaEoWSegment(NPC npc)
-    {
-        return npc != null
-            && npc.realLife < 0
-            && (
-                npc.type == NPCID.EaterofWorldsHead
-                || npc.type == NPCID.EaterofWorldsBody
-                || npc.type == NPCID.EaterofWorldsTail
-            );
-    }
-
-    public static bool IsBossTarget(NPC npc)
-    {
-        if (npc == null || !npc.active)
-            return false;
-
-        if (npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || IsVanillaEoWSegment(npc))
-            return true;
-
-        if (npc.realLife >= 0 && npc.realLife < Main.maxNPCs)
-        {
-            NPC anchor = Main.npc[npc.realLife];
-            if (anchor.active && (anchor.boss || NPCID.Sets.ShouldBeCountedAsBoss[anchor.type]))
-                return true;
-        }
-
-        return false;
-    }
+    public static IReadOnlyList<NPC> FindTopHpEnemies(
+        Vector2 searchOrigin,
+        int count,
+        float maxDistance = 1800f,
+        int excludeWhoAmI = -1
+    ) =>
+        CrimsonKnotTargeting.FindTopHpEnemies(
+            searchOrigin,
+            count,
+            maxDistance,
+            excludeWhoAmI,
+            static anchor =>
+                anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knotData)
+                && knotData.CrimsonKnotStacks >= MaxKnotStacks
+        );
 }

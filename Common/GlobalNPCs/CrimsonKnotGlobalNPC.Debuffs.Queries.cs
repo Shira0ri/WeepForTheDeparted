@@ -1,25 +1,20 @@
 using System;
-using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Content.Buffs;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
 public partial class CrimsonKnotGlobalNpc
 {
-    /// <summary>
-    /// Registered with ChrysosCombatModifiers so Grip of the Abyss participates in the shared 35% Vulnerability cap.
-    /// </summary>
     public static float GetAbyssGripVulnerability(NPC npc)
     {
         if (!HasAbyssGripDebuff(npc))
             return 0f;
 
-        int debuffCount = CountUniqueDebuffs(npc);
+        int debuffCount = CrimsonKnotTargeting.CountUniqueDebuffs(npc);
         if (debuffCount <= 0)
             return 0f;
 
@@ -29,14 +24,13 @@ public partial class CrimsonKnotGlobalNpc
 
     public override void ModifyIncomingHit(NPC npc, ref NPC.HitModifiers modifiers)
     {
-        // Record pre-hit peak HP ratio on the resolved boss anchor so tick-0 one-shots still capture 100% HP
-        NPC? anchor = ResolveKnotAnchor(npc);
+        NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
         if (
             anchor != null
             && anchor.active
             && anchor.lifeMax > 5
-            && IsBossTarget(anchor)
-            && !IsVanillaEoWSegment(anchor)
+            && CrimsonKnotTargeting.IsBossTarget(anchor)
+            && !CrimsonKnotTargeting.IsVanillaEoWSegment(anchor)
             && anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData)
         )
         {
@@ -64,7 +58,7 @@ public partial class CrimsonKnotGlobalNpc
         if (npc.HasBuff(debuffType))
             return true;
 
-        NPC? anchor = ResolveKnotAnchor(npc);
+        NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
         return anchor != null
             && anchor.active
             && anchor.whoAmI != npc.whoAmI
@@ -85,7 +79,7 @@ public partial class CrimsonKnotGlobalNpc
         )
             return true;
 
-        NPC? anchor = ResolveKnotAnchor(npc);
+        NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
         if (anchor != null && anchor.active && anchor.whoAmI != npc.whoAmI)
         {
             if (anchor.HasBuff(ModContent.BuffType<WitheredRiverDebuff>()))
@@ -104,58 +98,6 @@ public partial class CrimsonKnotGlobalNpc
     public static bool HasAbyssGripDebuff(NPC npc) =>
         HasAnchorOrSelfDebuff(npc, ModContent.BuffType<AbyssGripDebuff>());
 
-    private static void CollectUniqueDebuffsOnNpc(
-        NPC npc,
-        HashSet<int> output,
-        int excludeBuffType = -1
-    )
-    {
-        if (npc == null || !npc.active)
-            return;
-
-        int buffSlots = Math.Min(npc.buffType.Length, npc.buffTime.Length);
-        for (int b = 0; b < buffSlots; b++)
-        {
-            int buff = npc.buffType[b];
-            if (
-                buff > 0
-                && buff != excludeBuffType
-                && buff < Main.debuff.Length
-                && Main.debuff[buff]
-                && npc.buffTime[b] > 0
-            )
-            {
-                output.Add(buff);
-            }
-        }
-    }
-
-    public static int CountUniqueDebuffs(NPC target, int excludeBuffType = -1)
-    {
-        if (target == null || !target.active)
-            return 0;
-
-        uniqueDebuffScratch.Clear();
-
-        NPC? anchor = ResolveKnotAnchor(target);
-        int anchorWhoAmI = anchor != null && anchor.active ? anchor.whoAmI : target.whoAmI;
-
-        for (int i = 0; i < Main.maxNPCs; i++)
-        {
-            NPC n = Main.npc[i];
-            if (!n.active)
-                continue;
-
-            if (
-                n.whoAmI == target.whoAmI
-                || n.whoAmI == anchorWhoAmI
-                || (n.realLife >= 0 && n.realLife == anchorWhoAmI)
-            )
-            {
-                CollectUniqueDebuffsOnNpc(n, uniqueDebuffScratch, excludeBuffType);
-            }
-        }
-
-        return uniqueDebuffScratch.Count;
-    }
+    public static int CountUniqueDebuffs(NPC target, int excludeBuffType = -1) =>
+        CrimsonKnotTargeting.CountUniqueDebuffs(target, excludeBuffType);
 }

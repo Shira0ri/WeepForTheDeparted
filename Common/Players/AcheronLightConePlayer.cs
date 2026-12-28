@@ -100,7 +100,7 @@ public class AcheronLightConePlayer : ModPlayer
         if (!HasDebuffOnTargetOrHead(target, fizzleType))
             return;
 
-        int distinctDebuffs = CrimsonKnotGlobalNpc.CountUniqueDebuffs(target);
+        int distinctDebuffs = CrimsonKnotTargeting.CountUniqueDebuffs(target);
         float proximity = 1f;
         if (!bypassProximity)
         {

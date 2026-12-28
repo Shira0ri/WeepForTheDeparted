@@ -4,26 +4,40 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
-using Terraria.ModLoader;
-using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Shaders;
 
-namespace WeepForTheDeparted.Common.GlobalNPCs;
+namespace WeepForTheDeparted.Common.Visuals;
 
-public partial class CrimsonKnotGlobalNpc : GlobalNPC
+internal static class CrimsonKnotIndicatorRenderer
 {
-    private static void DrawMarionetteBindIndicator(
-        NPC npc,
+    internal static void DrawIndicators(
         SpriteBatch spriteBatch,
         Vector2 screenPos,
-        int tetherCount
+        in CrimsonKnotVisualSnapshot snapshot
     )
     {
-        int stacks = Math.Clamp(tetherCount, 1, NaughtClone.MaxMarionetteClones);
+        if (snapshot.HasWitheredRiver)
+            DrawWitheredRiverIndicator(spriteBatch, screenPos, in snapshot);
+        if (snapshot.MarionetteTetherCount > 0)
+            DrawMarionetteBindIndicator(spriteBatch, screenPos, in snapshot);
+        if (snapshot.HasCrucible)
+            DrawCrucibleBrandIndicator(spriteBatch, screenPos, in snapshot);
+    }
+
+    private static void DrawMarionetteBindIndicator(
+        SpriteBatch spriteBatch,
+        Vector2 screenPos,
+        in CrimsonKnotVisualSnapshot snapshot
+    )
+    {
+        int stacks = Math.Clamp(snapshot.MarionetteTetherCount, 1, WeepBalance.MaxMarionetteClones);
         float stackProgress = (stacks - 1f) / 3f;
-        Vector2 center = npc.Center - screenPos;
-        float radius = MathHelper.Clamp(Math.Max(npc.width, npc.height) * 0.42f, 16f, 34f);
+        Vector2 center = snapshot.Center - screenPos;
+        float radius = MathHelper.Clamp(
+            Math.Max(snapshot.Width, snapshot.Height) * 0.42f,
+            16f,
+            34f
+        );
 
         Color ringColor =
             Color.Lerp(new Color(220, 24, 54), new Color(255, 130, 160), stackProgress)
@@ -57,19 +71,22 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     }
 
     private static void DrawCrucibleBrandIndicator(
-        NPC npc,
         SpriteBatch spriteBatch,
         Vector2 screenPos,
-        CrimsonKnotGlobalNpc knotData
+        in CrimsonKnotVisualSnapshot snapshot
     )
     {
-        int overlap = Math.Clamp(knotData.CrucibleOverlapCount, 0, NaughtClone.MaxCrucibleClones);
-        float chargeRatio = MathHelper.Clamp(knotData.CrucibleDisplayedChargeRatio, 0f, 1f);
+        int overlap = Math.Clamp(snapshot.CrucibleOverlapCount, 0, WeepBalance.MaxCrucibleClones);
+        float chargeRatio = MathHelper.Clamp(snapshot.CrucibleDisplayedChargeRatio, 0f, 1f);
         bool isHeating = overlap > 0;
         float pulse =
             0.5f + 0.5f * MathF.Sin(Main.GlobalTimeWrappedHourly * (isHeating ? 7.5f : 3.2f));
-        Vector2 center = npc.Center - screenPos;
-        float radius = MathHelper.Clamp(Math.Max(npc.width, npc.height) * 0.48f, 20f, 44f);
+        Vector2 center = snapshot.Center - screenPos;
+        float radius = MathHelper.Clamp(
+            Math.Max(snapshot.Width, snapshot.Height) * 0.48f,
+            20f,
+            44f
+        );
         Color hotCrimson = WeepPalette.AcheronScarlet;
         var ringColor = Color.Lerp(
             WeepPalette.NihilityViolet,
@@ -180,20 +197,23 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     }
 
     private static void DrawWitheredRiverIndicator(
-        NPC npc,
         SpriteBatch spriteBatch,
         Vector2 screenPos,
-        CrimsonKnotGlobalNpc knotData
+        in CrimsonKnotVisualSnapshot snapshot
     )
     {
-        float fade = MathHelper.Clamp(knotData.WitheredRiverVisualFade, 0f, 1f);
+        float fade = MathHelper.Clamp(snapshot.WitheredRiverFade, 0f, 1f);
         if (fade <= 0.02f)
             return;
 
-        float flash = MathHelper.Clamp(knotData.WitheredRiverApplyFlash, 0f, 1f);
-        float seed = (npc.whoAmI * 0.618f) % 1f;
-        Vector2 center = npc.Center - screenPos;
-        float radius = MathHelper.Clamp(Math.Max(npc.width, npc.height) * 0.56f, 24f, 62f);
+        float flash = MathHelper.Clamp(snapshot.WitheredRiverFlash, 0f, 1f);
+        float seed = (snapshot.WhoAmI * 0.618f) % 1f;
+        Vector2 center = snapshot.Center - screenPos;
+        float radius = MathHelper.Clamp(
+            Math.Max(snapshot.Width, snapshot.Height) * 0.56f,
+            24f,
+            62f
+        );
 
         if (TryDrawWitheredSealShader(spriteBatch, center, radius, fade, flash, seed))
             return;
