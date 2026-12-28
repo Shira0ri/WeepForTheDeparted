@@ -459,10 +459,7 @@ public static partial class RainbladeFlowerSystem
             return false;
         Player owner = Main.player[ownerIndex];
         return owner.active
-            && (
-                owner.whoAmI == Main.myPlayer
-                || WeepVisualHost.Domain?.CanPresentPlayer(owner) == true
-            );
+            && (owner.whoAmI == Main.myPlayer || WeepVisualHost.CanPresentPlayer(owner));
     }
 
     internal static void Reset() => Flowers.Clear();

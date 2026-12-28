@@ -5,13 +5,8 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 internal static class WeepVisualHost
 {
-    internal const float FallbackDomainMaxRadius = 2800f;
-
     internal static IWeepKnotVisualHost? Knots { get; private set; }
     internal static IWeepDomainVisualHost? Domain { get; private set; }
-
-    internal static float DefaultDomainMaxRadius =>
-        Domain?.DefaultDomainMaxRadius ?? FallbackDomainMaxRadius;
 
     internal static bool TryGetNpcGeneration(NPC npc, out uint generation)
     {
@@ -29,15 +24,33 @@ internal static class WeepVisualHost
             IsPartial: false,
             Phase: 0,
             Wave: 0,
-            ActiveMaxRadius: DefaultDomainMaxRadius,
+            ActiveMaxRadius: DomainWaveTuning.MaxDomainRadius,
             AudienceOrigin: Vector2.Zero,
             RevealRadius: 0f,
             Progress: 0f,
             WaveOrigin: Vector2.Zero,
             WaveRadius: 0f,
             WaveProgress: 0f,
-            WaterlineWorldY: 0f
+            WaterlineWorldY: 0f,
+            IsUltimateSilencingMusic: false
         );
+
+    internal static LocalPlayerVignetteState GetLocalPlayerVignettes() =>
+        Domain?.GetLocalPlayerVignettes() ?? default;
+
+    internal static bool IsLocalPlayerInUltimate() => Domain?.IsLocalPlayerInUltimate() ?? false;
+
+    internal static bool CanDrawIdleSheath(Player player) =>
+        Domain?.CanDrawIdleSheath(player) ?? false;
+
+    internal static bool CanPresentPlayer(Player player) =>
+        Domain?.CanPresentPlayer(player) ?? false;
+
+    internal static bool CanCaptureDomainAttack(int owner, Vector2 worldPos) =>
+        Domain?.CanCaptureDomainAttack(owner, worldPos) ?? false;
+
+    internal static bool IsInsideOwnerDomain(int owner, Vector2 worldPos) =>
+        Domain?.Contains(owner, worldPos) ?? false;
 
     internal static void RegisterKnots(IWeepKnotVisualHost host) => Knots = host;
 

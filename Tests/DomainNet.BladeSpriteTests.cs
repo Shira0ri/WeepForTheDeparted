@@ -47,32 +47,20 @@ internal static partial class DomainNet
 
     private sealed class BladeSpriteTestHost : IWeepDomainVisualHost
     {
-        float IWeepDomainVisualHost.DefaultDomainMaxRadius => MaxRadius;
+        DomainFieldPresentationState IWeepDomainVisualHost.SelectDomainField() => default;
+
+        LocalPlayerVignetteState IWeepDomainVisualHost.GetLocalPlayerVignettes() => default;
+
+        bool IWeepDomainVisualHost.IsLocalPlayerInUltimate() => false;
 
         bool IWeepDomainVisualHost.CanDrawIdleSheath(Player player) => false;
 
-        float IWeepDomainVisualHost.GetOctoboltVignetteAlpha(Player player) => 0f;
-
-        float IWeepDomainVisualHost.GetUltCameraVignetteIntensity(Player player) => 0f;
-
-        bool IWeepDomainVisualHost.IsPlayerInUltimate(Player player) => false;
-
         bool IWeepDomainVisualHost.CanPresentPlayer(Player player) => false;
 
-        bool IWeepDomainVisualHost.ViewportInside(Vector2 worldOrigin) => false;
-
-        bool IWeepDomainVisualHost.IsNearby(Vector2 worldPos, Vector2 origin) => false;
-
-        bool IWeepDomainVisualHost.ContainsFull(int owner, Vector2 worldPos) => false;
+        bool IWeepDomainVisualHost.CanCaptureDomainAttack(int owner, Vector2 worldPos) => false;
 
         bool IWeepDomainVisualHost.Contains(int owner, Vector2 worldPos) =>
             Contains(owner, worldPos);
-
-        bool IWeepDomainVisualHost.HasActiveUltimateForOwner(int owner) => false;
-
-        bool IWeepDomainVisualHost.IsUltimateSilencingMusic(int casterSlot) => false;
-
-        DomainFieldPresentationState IWeepDomainVisualHost.SelectDomainField() => default;
     }
 
     private static void CheckBladeSprite(int owner, Vector2 position, bool red)

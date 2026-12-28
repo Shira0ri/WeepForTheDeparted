@@ -123,11 +123,12 @@ public static partial class DomainWater
         shader.Parameters["uWaterRipple"]?.SetValue(NihilityDomainVisualTuning.WaterRipple);
         shader.Parameters["uEdgeFade"]?.SetValue(NihilityDomainVisualTuning.EdgeFade);
         shader.Parameters["uLightCenter"]?.SetValue(new Vector2(playerScreenX, surfaceY));
+        LocalPlayerVignetteState vignettes = WeepVisualHost.GetLocalPlayerVignettes();
         float light =
             Math.Abs(frame.NegativeFlash)
             + Math.Abs(frame.AnomalyPulse)
-            + (WeepVisualHost.Domain?.GetUltCameraVignetteIntensity(Main.LocalPlayer) ?? 0f)
-            + (WeepVisualHost.Domain?.GetOctoboltVignetteAlpha(Main.LocalPlayer) ?? 0f);
+            + vignettes.UltCameraIntensity
+            + vignettes.OctoboltAlpha;
         shader
             .Parameters["uCinematicLight"]
             ?.SetValue(MathHelper.Clamp(light, 0f, 1f) * NihilityDomainVisualTuning.CinematicLight);

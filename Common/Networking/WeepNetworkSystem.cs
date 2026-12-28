@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -27,7 +26,6 @@ public sealed class WeepNetworkSystem : ModSystem
         DismemberNet.Clear();
         WeepNet.ResetMalformedLog();
         WeepProjectile.ResetMalformedLog();
-        Content.Projectiles.Charms.VoidFissure.ClearCooldowns();
     }
 
     public override void OnWorldLoad() => ClearWorld();
@@ -38,41 +36,27 @@ public sealed class WeepNetworkSystem : ModSystem
 
     private sealed class DomainVisualHost : IWeepDomainVisualHost
     {
-        public float DefaultDomainMaxRadius => DomainNet.MaxRadius;
+        public LocalPlayerVignetteState GetLocalPlayerVignettes() =>
+            Main.LocalPlayer is { } local && local.TryGetModPlayer<NaughtPlayer>(out var naught)
+                ? new LocalPlayerVignetteState(
+                    naught.OctoboltVignetteAlpha,
+                    naught.UltCameraVignetteIntensity
+                )
+                : default;
+
+        public bool IsLocalPlayerInUltimate() =>
+            Main.LocalPlayer is { } local
+            && local.TryGetModPlayer<NaughtPlayer>(out var naught)
+            && naught.IsInUltimate;
 
         public bool CanDrawIdleSheath(Player player) => NaughtPlayer.CanDrawIdleSheath(player);
 
-        public float GetOctoboltVignetteAlpha(Player player) =>
-            player.TryGetModPlayer<NaughtPlayer>(out var naught)
-                ? naught.OctoboltVignetteAlpha
-                : 0f;
-
-        public float GetUltCameraVignetteIntensity(Player player) =>
-            player.TryGetModPlayer<NaughtPlayer>(out var naught)
-                ? naught.UltCameraVignetteIntensity
-                : 0f;
-
-        public bool IsPlayerInUltimate(Player player) =>
-            player.TryGetModPlayer<NaughtPlayer>(out var naught) && naught.IsInUltimate;
-
         public bool CanPresentPlayer(Player player) => DomainNet.CanPresent(player);
 
-        public bool ViewportInside(Vector2 worldOrigin) => DomainNet.ViewportInside(worldOrigin);
-
-        public bool IsNearby(Vector2 worldPos, Vector2 origin) =>
-            DomainNet.IsNearby(worldPos, origin);
-
-        public bool ContainsFull(int owner, Vector2 worldPos) =>
-            DomainNet.ContainsFull(owner, worldPos);
+        public bool CanCaptureDomainAttack(int owner, Vector2 worldPos) =>
+            DomainNet.ContainsFull(owner, worldPos) && !UltimateNet.HasActiveForOwner(owner);
 
         public bool Contains(int owner, Vector2 worldPos) => DomainNet.Contains(owner, worldPos);
-
-        public bool HasActiveUltimateForOwner(int owner) =>
-            CasterProjectile.Find<Content.Projectiles.SlashedDreamUltimate>(owner) != null;
-
-        public bool IsUltimateSilencingMusic(int casterSlot) =>
-            CasterProjectile.Find<Content.Projectiles.SlashedDreamUltimate>(casterSlot)
-                is { Timer: >= 60 };
 
         public DomainFieldPresentationState SelectDomainField()
         {
@@ -85,14 +69,15 @@ public sealed class WeepNetworkSystem : ModSystem
                     IsPartial: false,
                     Phase: 0,
                     Wave: 0,
-                    ActiveMaxRadius: DomainNet.MaxRadius,
+                    ActiveMaxRadius: DomainWaveTuning.MaxDomainRadius,
                     AudienceOrigin: Vector2.Zero,
                     RevealRadius: 0f,
                     Progress: 0f,
                     WaveOrigin: Vector2.Zero,
                     WaveRadius: 0f,
                     WaveProgress: 0f,
-                    WaterlineWorldY: 0f
+                    WaterlineWorldY: 0f,
+                    IsUltimateSilencingMusic: false
                 );
 
             return new DomainFieldPresentationState(
@@ -108,7 +93,8 @@ public sealed class WeepNetworkSystem : ModSystem
                 WaveOrigin: field.WaveOrigin,
                 WaveRadius: field.WaveRadius,
                 WaveProgress: field.WaveProgress,
-                WaterlineWorldY: field.WaterlineWorldY
+                WaterlineWorldY: field.WaterlineWorldY,
+                IsUltimateSilencingMusic: UltimateNet.IsSilencingMusic(caster)
             );
         }
     }
@@ -132,9 +118,7 @@ public sealed class WeepNetworkSystem : ModSystem
                 player.GetModPlayer<NaughtPlayer>().PublishState();
 
             CasterProjectile.FlushSpawns();
-            foreach (Projectile projectile in Main.ActiveProjectiles)
-                if (projectile.ModProjectile is Content.Projectiles.SlashedDreamUltimate ultimate)
-                    ultimate.Publish();
+            UltimateNet.PublishAll();
 
             for (int slot = 0; slot < Main.maxPlayers; slot++)
             {

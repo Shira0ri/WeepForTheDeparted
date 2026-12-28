@@ -80,7 +80,7 @@ internal static class WeepEntityChainSystem
             && !player.dead
             && (
                 DomainPresentation.IsPositionInsideDomain(player.Center)
-                || (WeepVisualHost.Domain?.IsPlayerInUltimate(player) ?? false)
+                || WeepVisualHost.IsLocalPlayerInUltimate()
             )
         )
             playerQueued = QueuePlayer(player, shader);

@@ -221,7 +221,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         owner >= 0
         && owner < Main.maxPlayers
         && Main.player[owner] is { active: true } player
-        && (WeepVisualHost.Domain?.CanPresentPlayer(player) ?? false);
+        && WeepVisualHost.CanPresentPlayer(player);
 
     internal static void FollowTarget()
     {

@@ -57,6 +57,21 @@ internal static class UltimateNet
         Array.Clear(receiptTicks);
     }
 
+    internal static bool HasActiveForOwner(int owner) =>
+        CasterProjectile.Find<SlashedDreamUltimate>(owner) != null;
+
+    internal static bool IsSilencingMusic(int casterSlot) =>
+        CasterProjectile.Find<SlashedDreamUltimate>(casterSlot) is { Timer: >= 60 };
+
+    internal static void PublishAll()
+    {
+        foreach (Projectile projectile in Main.ActiveProjectiles)
+        {
+            if (projectile.ModProjectile is SlashedDreamUltimate ultimate)
+                ultimate.Publish();
+        }
+    }
+
     internal static uint EstimateAge(uint birth, int caster, uint fallbackAge = 0)
     {
         if ((uint)caster >= (uint)states.Length)

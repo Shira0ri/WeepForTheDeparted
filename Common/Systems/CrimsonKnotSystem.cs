@@ -93,6 +93,8 @@ public partial class CrimsonKnotSystem : ModSystem
         ClearProjectileCooldowns();
     }
 
+    public override void OnWorldLoad() => ClearWorld();
+
     public override void OnWorldUnload() => ClearWorld();
 
     public override void Unload()

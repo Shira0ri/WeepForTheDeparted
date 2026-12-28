@@ -49,12 +49,11 @@ internal static class DomainPresentation
         float DomainRevealProgress = 0f
     );
 
+    private const float AudienceRangeSquared =
+        DomainWaveTuning.MaxDomainRadius * DomainWaveTuning.MaxDomainRadius;
+
     private static LiveSnapshot EmptyLive() =>
-        new()
-        {
-            ActiveAudienceMaxRadius = WeepVisualHost.DefaultDomainMaxRadius,
-            SelectedCaster = -1,
-        };
+        new() { ActiveAudienceMaxRadius = DomainWaveTuning.MaxDomainRadius, SelectedCaster = -1 };
 
     private static LiveSnapshot activeLive = EmptyLive();
     private static HoldSnapshot? activeHold;
@@ -295,6 +294,61 @@ internal static class DomainPresentation
         activeLive.IsDomainActive
         && !activeLive.IsPartialDomain
         && IsPositionInsideDomain(worldPos);
+
+    internal static bool IsNearbyAudience(Vector2 worldPos, Vector2 origin) =>
+        Vector2.DistanceSquared(worldPos, origin) <= AudienceRangeSquared;
+
+    internal static bool IsViewportInsideAudience(Vector2 worldOrigin)
+    {
+        if (Main.netMode == NetmodeID.SinglePlayer)
+            return true;
+        if (Main.GameViewMatrix is not { } viewMatrix)
+            return false;
+
+        return IsViewportInsideAudience(
+            worldOrigin,
+            Main.netMode,
+            Main.screenPosition,
+            Main.screenWidth,
+            Main.screenHeight,
+            viewMatrix.TransformationMatrix
+        );
+    }
+
+    internal static bool IsViewportInsideAudience(
+        Vector2 worldOrigin,
+        int netMode,
+        Vector2 screenPosition,
+        int screenWidth,
+        int screenHeight,
+        Matrix transform
+    )
+    {
+        if (netMode == NetmodeID.SinglePlayer)
+            return true;
+
+        float determinant = transform.Determinant();
+        if (!float.IsFinite(determinant) || MathF.Abs(determinant) < 1e-6f)
+            return false;
+
+        var inverse = Matrix.Invert(transform);
+        return IsNearbyAudience(
+                screenPosition + Vector2.Transform(Vector2.Zero, inverse),
+                worldOrigin
+            )
+            && IsNearbyAudience(
+                screenPosition + Vector2.Transform(new Vector2(screenWidth, 0), inverse),
+                worldOrigin
+            )
+            && IsNearbyAudience(
+                screenPosition + Vector2.Transform(new Vector2(0, screenHeight), inverse),
+                worldOrigin
+            )
+            && IsNearbyAudience(
+                screenPosition + Vector2.Transform(new Vector2(screenWidth, screenHeight), inverse),
+                worldOrigin
+            );
+    }
 
     internal static (Vector2 Center, float Radius)? ProjectAudienceMask(
         in DomainPresentationFrame frame,

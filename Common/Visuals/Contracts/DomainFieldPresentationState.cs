@@ -15,5 +15,6 @@ internal readonly record struct DomainFieldPresentationState(
     Vector2 WaveOrigin,
     float WaveRadius,
     float WaveProgress,
-    float WaterlineWorldY
+    float WaterlineWorldY,
+    bool IsUltimateSilencingMusic = false
 );

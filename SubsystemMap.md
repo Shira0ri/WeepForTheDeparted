@@ -75,3 +75,4 @@
 - Visuals & Shaders form a 0-cycle DAG via `WeepVisualContracts`, `WeepVisualFrameBuckets`, `DomainPresentation`, and `Ult3D` leaf data; `OctoboltPortalRenderSystem` owns rift/cycle-slash buckets; combat peers and `HandlePacket <-> GetPacket` stay flat.
 - `Common/UI` is a strict presentation leaf: no gameplay, item, buff, networking, or visual module depends on `Common.UI` (shared formatting and palette live in `WeepTextFormatting` and `WeepPalette`).
 - `Common/Networking/WeepCueRouter*.cs` is the sole owner of `PresentationCue` framing, sequence dedup, and client dispatch; `DomainNet` owns only domain field state and replication.
+- `Common/Visuals/Contracts/WeepVisualHost.cs` is the sole visual consumer of the narrowed `IWeepDomainVisualHost` seam; `DomainPresentation` owns pure audience bounds, and `WeepNetworkSystem` never references `Content/Projectiles`.

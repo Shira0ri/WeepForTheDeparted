@@ -12,7 +12,7 @@ namespace WeepForTheDeparted.Common.Networking;
 
 internal static partial class DomainNet
 {
-    internal const float MaxRadius = 2800f;
+    internal const float MaxRadius = MaxDomainRadius;
     private const float RangeSquared = MaxRadius * MaxRadius;
 
     internal sealed class Field
@@ -162,33 +162,6 @@ internal static partial class DomainNet
         !Main.dedServ
         && caster != null
         && (Main.netMode == NetmodeID.SinglePlayer || SelectedCaster == caster.whoAmI);
-
-    internal static bool ViewportInside(Vector2 origin)
-    {
-        if (Main.netMode == NetmodeID.SinglePlayer)
-            return true;
-
-        Matrix transform = Main.GameViewMatrix.TransformationMatrix;
-        float determinant = transform.Determinant();
-        if (!float.IsFinite(determinant) || MathF.Abs(determinant) < 1e-6f)
-            return false;
-
-        var inverse = Matrix.Invert(transform);
-        return IsNearby(Main.screenPosition + Vector2.Transform(Vector2.Zero, inverse), origin)
-            && IsNearby(
-                Main.screenPosition + Vector2.Transform(new Vector2(Main.screenWidth, 0), inverse),
-                origin
-            )
-            && IsNearby(
-                Main.screenPosition + Vector2.Transform(new Vector2(0, Main.screenHeight), inverse),
-                origin
-            )
-            && IsNearby(
-                Main.screenPosition
-                    + Vector2.Transform(new Vector2(Main.screenWidth, Main.screenHeight), inverse),
-                origin
-            );
-    }
 
     internal static void Toggle(NaughtPlayer caster)
     {

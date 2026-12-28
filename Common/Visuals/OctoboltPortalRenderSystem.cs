@@ -103,7 +103,7 @@ public static class OctoboltPortalRenderSystem
         if (local == null || !local.active)
             return 0f;
 
-        return WeepVisualHost.Domain?.GetOctoboltVignetteAlpha(local) ?? 0f;
+        return WeepVisualHost.GetLocalPlayerVignettes().OctoboltAlpha;
     }
 
     internal static void DrawMiniDomainPortals(

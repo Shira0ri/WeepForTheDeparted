@@ -287,7 +287,7 @@ public partial class NihilityDomainSystem : ModSystem
         if (
             Main.netMode == NetmodeID.MultiplayerClient
             && domainFilter.GetShader() is not NihilityDomainShaderData
-            && WeepVisualHost.Domain?.ViewportInside(DomainRevealOrigin) != true
+            && !DomainPresentation.IsViewportInsideAudience(DomainRevealOrigin)
         )
             opacity = 0f;
 
@@ -411,7 +411,7 @@ public partial class NihilityDomainSystem : ModSystem
                     && npc.Hitbox.Intersects(screenRect)
                     && (
                         Main.netMode == NetmodeID.SinglePlayer
-                        || WeepVisualHost.Domain?.IsNearby(npc.Center, DomainRevealOrigin) == true
+                        || DomainPresentation.IsNearbyAudience(npc.Center, DomainRevealOrigin)
                     )
                 )
                 {
@@ -434,7 +434,7 @@ public partial class NihilityDomainSystem : ModSystem
         if (
             Main.dedServ
             || !frame.HasAmbientDarkening
-            || WeepVisualHost.Domain?.ViewportInside(frame.RevealOrigin) != true
+            || !DomainPresentation.IsViewportInsideAudience(frame.RevealOrigin)
         )
             return;
 

@@ -16,7 +16,7 @@ public partial class NihilityDomainSystem : ModSystem
     public static bool IsPartialDomain { get; private set; }
     public static bool IsFullDomainActive => IsDomainActive && !IsPartialDomain;
     public static float ActiveAudienceMaxRadius => activeAudienceMaxRadius;
-    private static float activeAudienceMaxRadius = WeepVisualHost.FallbackDomainMaxRadius;
+    private static float activeAudienceMaxRadius = DomainWaveTuning.MaxDomainRadius;
     public static float DomainIntensity { get; set; }
     public static float NegativeFlash { get; set; }
     public static float AnomalyPulse { get; set; }
@@ -88,8 +88,7 @@ public partial class NihilityDomainSystem : ModSystem
         WorldDarkenAmount = field.Wave > 0 ? 1f : 0f;
         WaterlineWorldY = field.WaterlineWorldY;
         HasWaterline = true;
-        TargetMusicSilence =
-            WeepVisualHost.Domain?.IsUltimateSilencingMusic(visibleCaster) == true ? 1f : 0f;
+        TargetMusicSilence = field.IsUltimateSilencingMusic ? 1f : 0f;
         PublishLivePresentation();
     }
 
@@ -154,7 +153,7 @@ public partial class NihilityDomainSystem : ModSystem
     {
         IsDomainActive = false;
         IsPartialDomain = false;
-        activeAudienceMaxRadius = WeepVisualHost.DefaultDomainMaxRadius;
+        activeAudienceMaxRadius = DomainWaveTuning.MaxDomainRadius;
         DomainClosingActive = false;
         DomainRevealActive = false;
         DomainRevealProgress = 0f;

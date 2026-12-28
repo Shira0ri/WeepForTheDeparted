@@ -324,7 +324,7 @@ public sealed class WeepWorldRenderHub : ModSystem
             owner?.active ?? false,
             owner?.dead ?? false,
             owner?.ghost ?? false,
-            owner == null || (WeepVisualHost.Domain?.CanPresentPlayer(owner) ?? false)
+            owner == null || WeepVisualHost.CanPresentPlayer(owner)
         );
         switch (WeepProjectileBucketClassifier.Classify(snapshot))
         {

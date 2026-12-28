@@ -22,8 +22,7 @@ public class NaughtSheathLayer : PlayerDrawLayer
     public override Position GetDefaultPosition() => new BeforeParent(PlayerDrawLayers.ArmOverItem);
 
     public override bool GetDefaultVisibility(PlayerDrawSet drawInfo) =>
-        !drawInfo.headOnlyRender
-        && (WeepVisualHost.Domain?.CanDrawIdleSheath(drawInfo.drawPlayer) ?? false);
+        !drawInfo.headOnlyRender && WeepVisualHost.CanDrawIdleSheath(drawInfo.drawPlayer);
 
     protected override void Draw(ref PlayerDrawSet drawInfo)
     {

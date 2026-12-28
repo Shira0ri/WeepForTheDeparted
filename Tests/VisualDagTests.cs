@@ -61,6 +61,17 @@ internal static partial class VisualDagTests
         "WeepForTheDeparted.Common.GlobalNPCs",
     ];
 
+    private static readonly string[] WeepNetworkSystemForbiddenTargets =
+    [
+        "WeepForTheDeparted.Content.Projectiles",
+    ];
+
+    private static readonly string[] VisualHostForbiddenTargets =
+    [
+        "WeepForTheDeparted.Common.Visuals.WeepVisualHost",
+        "WeepForTheDeparted.Common.Visuals.IWeepDomainVisualHost",
+    ];
+
     private static readonly string[] LeafControllerForbiddenTargets =
     [
         "WeepForTheDeparted.Common.Players.NaughtPlayer",
@@ -84,6 +95,7 @@ internal static partial class VisualDagTests
     internal static void Run()
     {
         TestDomainPresentationLeaf();
+        TestDomainPresentationAudienceBounds();
         TestDomainPresentationBreakHold();
         TestWeepVisualFrameBuckets();
         TestOctoboltPortalFrameBuckets();
@@ -127,7 +139,7 @@ internal static partial class VisualDagTests
                     && DomainPresentation.CurrentLive.SelectedCaster == -1
                     && MathF.Abs(
                         DomainPresentation.CurrentLive.ActiveAudienceMaxRadius
-                            - WeepVisualHost.DefaultDomainMaxRadius
+                            - DomainWaveTuning.MaxDomainRadius
                     ) < 0.001f,
                 "Cleared DomainPresentation must be inactive with caster -1 and default audience radius."
             );
@@ -179,6 +191,86 @@ internal static partial class VisualDagTests
         finally
         {
             DomainPresentation.ClearAll();
+        }
+    }
+
+    private static void TestDomainPresentationAudienceBounds()
+    {
+        float maxRadius = DomainWaveTuning.MaxDomainRadius;
+        Assert(
+            DomainPresentation.IsNearbyAudience(new Vector2(maxRadius, 0f), Vector2.Zero)
+                && !DomainPresentation.IsNearbyAudience(
+                    new Vector2(maxRadius + 1f, 0f),
+                    Vector2.Zero
+                ),
+            "IsNearbyAudience must match DomainWaveTuning.MaxDomainRadius."
+        );
+
+        Assert(
+            DomainPresentation.IsViewportInsideAudience(
+                new Vector2(99999f, 99999f),
+                Terraria.ID.NetmodeID.SinglePlayer,
+                Vector2.Zero,
+                1920,
+                1080,
+                Matrix.CreateScale(0f)
+            ),
+            "SinglePlayer viewport must always be considered inside audience."
+        );
+
+        Assert(
+            !DomainPresentation.IsViewportInsideAudience(
+                Vector2.Zero,
+                Terraria.ID.NetmodeID.MultiplayerClient,
+                Vector2.Zero,
+                1920,
+                1080,
+                Matrix.CreateScale(0f)
+            ),
+            "Singular view transform must fail closed in multiplayer."
+        );
+
+        Assert(
+            DomainPresentation.IsViewportInsideAudience(
+                new Vector2(500f, 500f),
+                Terraria.ID.NetmodeID.MultiplayerClient,
+                Vector2.Zero,
+                1000,
+                1000,
+                Matrix.Identity
+            )
+                && !DomainPresentation.IsViewportInsideAudience(
+                    Vector2.Zero,
+                    Terraria.ID.NetmodeID.MultiplayerClient,
+                    Vector2.Zero,
+                    2000,
+                    1000,
+                    Matrix.CreateScale(0.5f, 0.5f, 1f)
+                ),
+            "Multiplayer viewport containment must account for view transform zoom."
+        );
+
+        int savedNetMode = Main.netMode;
+        Terraria.Graphics.SpriteViewMatrix savedViewMatrix = Main.GameViewMatrix;
+        try
+        {
+            Main.GameViewMatrix = null!;
+            Main.netMode = Terraria.ID.NetmodeID.SinglePlayer;
+            Assert(
+                DomainPresentation.IsViewportInsideAudience(new Vector2(99999f, 99999f)),
+                "1-arg IsViewportInsideAudience must short-circuit true in SinglePlayer without GameViewMatrix."
+            );
+
+            Main.netMode = Terraria.ID.NetmodeID.MultiplayerClient;
+            Assert(
+                !DomainPresentation.IsViewportInsideAudience(Vector2.Zero),
+                "1-arg IsViewportInsideAudience must fail closed in multiplayer when GameViewMatrix is null."
+            );
+        }
+        finally
+        {
+            Main.netMode = savedNetMode;
+            Main.GameViewMatrix = savedViewMatrix;
         }
     }
 
@@ -324,21 +416,30 @@ internal static partial class VisualDagTests
         {
             var npc = new NPC();
             var player = new Player();
+            DomainFieldPresentationState emptyField = WeepVisualHost.SelectDomainFieldOrDefault();
+            LocalPlayerVignetteState emptyVignettes = WeepVisualHost.GetLocalPlayerVignettes();
             Assert(
                 WeepVisualHost.Knots is null
                     && WeepVisualHost.Domain is null
                     && !WeepVisualHost.TryGetNpcGeneration(npc, out uint missingGen)
                     && missingGen == 0u
-                    && MathF.Abs(
-                        WeepVisualHost.DefaultDomainMaxRadius
-                            - WeepVisualHost.FallbackDomainMaxRadius
-                    ) < 0.001f
-                    && !WeepVisualHost.SelectDomainFieldOrDefault().IsActive,
+                    && !emptyField.IsActive
+                    && !emptyField.IsUltimateSilencingMusic
+                    && MathF.Abs(emptyField.ActiveMaxRadius - DomainWaveTuning.MaxDomainRadius)
+                        < 0.001f
+                    && emptyVignettes == default
+                    && !WeepVisualHost.IsLocalPlayerInUltimate()
+                    && !WeepVisualHost.CanDrawIdleSheath(player)
+                    && !WeepVisualHost.CanPresentPlayer(player)
+                    && !WeepVisualHost.CanCaptureDomainAttack(2, Vector2.Zero)
+                    && !WeepVisualHost.IsInsideOwnerDomain(2, Vector2.Zero),
                 "Unregistered WeepVisualHost must return safe defaults and fail TryGetNpcGeneration."
             );
 
             WeepVisualHost.RegisterKnots(new FakeKnotHost());
             WeepVisualHost.RegisterDomain(new FakeDomainHost());
+            DomainFieldPresentationState activeField = WeepVisualHost.SelectDomainFieldOrDefault();
+            LocalPlayerVignetteState vignettes = WeepVisualHost.GetLocalPlayerVignettes();
 
             Assert(
                 WeepVisualHost.Knots is not null
@@ -346,10 +447,16 @@ internal static partial class VisualDagTests
                     && WeepVisualHost.TryGetNpcGeneration(npc, out uint gen)
                     && gen == 42u
                     && WeepVisualHost.Knots.GetKnotStackCount(npc) == 9
-                    && WeepVisualHost.Domain.CanPresentPlayer(player)
-                    && WeepVisualHost.Domain.ContainsFull(2, Vector2.Zero)
-                    && WeepVisualHost.SelectDomainFieldOrDefault().IsActive
-                    && MathF.Abs(WeepVisualHost.DefaultDomainMaxRadius - 1500f) < 0.001f,
+                    && WeepVisualHost.CanPresentPlayer(player)
+                    && WeepVisualHost.CanDrawIdleSheath(player)
+                    && WeepVisualHost.CanCaptureDomainAttack(2, Vector2.Zero)
+                    && WeepVisualHost.IsInsideOwnerDomain(2, Vector2.Zero)
+                    && WeepVisualHost.IsLocalPlayerInUltimate()
+                    && MathF.Abs(vignettes.OctoboltAlpha - 0.35f) < 0.001f
+                    && MathF.Abs(vignettes.UltCameraIntensity - 0.65f) < 0.001f
+                    && activeField.IsActive
+                    && activeField.IsUltimateSilencingMusic
+                    && MathF.Abs(activeField.ActiveMaxRadius - 1500f) < 0.001f,
                 "Registered WeepVisualHost interfaces did not fire."
             );
 
@@ -358,7 +465,7 @@ internal static partial class VisualDagTests
                 WeepVisualHost.Knots is null
                     && !WeepVisualHost.TryGetNpcGeneration(npc, out _)
                     && WeepVisualHost.Domain is not null
-                    && WeepVisualHost.Domain.CanPresentPlayer(player),
+                    && WeepVisualHost.CanPresentPlayer(player),
                 "ClearKnots must only clear the knot host."
             );
 
@@ -464,6 +571,21 @@ internal static partial class VisualDagTests
         string assemblyPath = typeof(WeepVisualHost).Assembly.Location;
         Dictionary<string, TypeEdgeSet> graph = BuildCompiledDependencyGraph(assemblyPath);
 
+        AssertNegativeSelfTests(graph);
+
+        var violations = new List<string>();
+        CollectNamespaceDagViolations(graph, violations);
+        CollectTypeDagViolations(graph, violations);
+
+        Assert(
+            violations.Count == 0,
+            "Compiled-IL DAG violations:\n  - "
+                + string.Join("\n  - ", violations.OrderBy(static v => v, StringComparer.Ordinal))
+        );
+    }
+
+    private static void AssertNegativeSelfTests(Dictionary<string, TypeEdgeSet> graph)
+    {
         AssertEdgeExists(
             graph,
             "WeepForTheDeparted.Common.Networking.WeepNetworkSystem",
@@ -482,8 +604,13 @@ internal static partial class VisualDagTests
             "WeepForTheDeparted.Common.Visuals.WeepVisualFrameBuckets",
             "Negative self-test: DomainWater -> WeepVisualFrameBuckets"
         );
+    }
 
-        var violations = new List<string>();
+    private static void CollectNamespaceDagViolations(
+        Dictionary<string, TypeEdgeSet> graph,
+        List<string> violations
+    )
+    {
         foreach ((string sourceType, TypeEdgeSet edges) in graph)
         {
             if (IsInNamespacePrefix(edges.OuterNamespace, "WeepForTheDeparted.Content.Shaders"))
@@ -503,6 +630,19 @@ internal static partial class VisualDagTests
                     violations
                 );
                 CollectForbiddenTargets(sourceType, edges.Targets, ["ChrysosLib.UI"], violations);
+                if (
+                    !string.Equals(
+                        sourceType,
+                        "WeepForTheDeparted.Common.Visuals.WeepVisualHost",
+                        StringComparison.Ordinal
+                    )
+                )
+                    CollectForbiddenTargets(
+                        sourceType,
+                        edges.Targets,
+                        ["WeepForTheDeparted.Common.Visuals.IWeepDomainVisualHost"],
+                        violations
+                    );
             }
 
             if (UiForbiddenSources.Any(prefix => IsInNamespacePrefix(edges.OuterNamespace, prefix)))
@@ -513,7 +653,13 @@ internal static partial class VisualDagTests
                     violations
                 );
         }
+    }
 
+    private static void CollectTypeDagViolations(
+        Dictionary<string, TypeEdgeSet> graph,
+        List<string> violations
+    )
+    {
         CheckLeafDisallowed(
             graph,
             "WeepForTheDeparted.Common.Visuals.WeepVisualFrameBuckets",
@@ -528,6 +674,30 @@ internal static partial class VisualDagTests
             graph,
             "WeepForTheDeparted.Common.Networking.DomainNet",
             DomainNetForbiddenTargets,
+            violations
+        );
+        CheckTypeDisallowed(
+            graph,
+            "WeepForTheDeparted.Common.Networking.WeepNetworkSystem",
+            WeepNetworkSystemForbiddenTargets,
+            violations
+        );
+        CheckTypeDisallowed(
+            graph,
+            "WeepForTheDeparted.Common.Visuals.DomainPresentation",
+            VisualHostForbiddenTargets,
+            violations
+        );
+        CheckTypeDisallowed(
+            graph,
+            "WeepForTheDeparted.Common.Visuals.BlackHoleSky",
+            VisualHostForbiddenTargets,
+            violations
+        );
+        CheckTypeDisallowed(
+            graph,
+            "WeepForTheDeparted.Common.Visuals.NihilityDomainShaderData",
+            VisualHostForbiddenTargets,
             violations
         );
         CheckTypeDisallowed(
@@ -547,12 +717,6 @@ internal static partial class VisualDagTests
             "WeepForTheDeparted.Common.Players.NaughtCharmRuntime",
             PlayerLeafControllerForbiddenTargets,
             violations
-        );
-
-        Assert(
-            violations.Count == 0,
-            "Compiled-IL DAG violations:\n  - "
-                + string.Join("\n  - ", violations.OrderBy(static v => v, StringComparer.Ordinal))
         );
     }
 
@@ -644,29 +808,17 @@ internal static partial class VisualDagTests
 
     private sealed class FakeDomainHost : IWeepDomainVisualHost
     {
-        public float DefaultDomainMaxRadius => 1500f;
+        public LocalPlayerVignetteState GetLocalPlayerVignettes() => new(0.35f, 0.65f);
 
-        public bool CanDrawIdleSheath(Player player) => false;
+        public bool IsLocalPlayerInUltimate() => true;
 
-        public float GetOctoboltVignetteAlpha(Player player) => 0f;
-
-        public float GetUltCameraVignetteIntensity(Player player) => 0f;
-
-        public bool IsPlayerInUltimate(Player player) => false;
+        public bool CanDrawIdleSheath(Player player) => true;
 
         public bool CanPresentPlayer(Player player) => true;
 
-        public bool ViewportInside(Vector2 worldOrigin) => false;
+        public bool CanCaptureDomainAttack(int owner, Vector2 worldPos) => owner == 2;
 
-        public bool IsNearby(Vector2 worldPos, Vector2 origin) => false;
-
-        public bool ContainsFull(int owner, Vector2 worldPos) => owner == 2;
-
-        public bool Contains(int owner, Vector2 worldPos) => false;
-
-        public bool HasActiveUltimateForOwner(int owner) => false;
-
-        public bool IsUltimateSilencingMusic(int casterSlot) => false;
+        public bool Contains(int owner, Vector2 worldPos) => owner == 2;
 
         public DomainFieldPresentationState SelectDomainField() =>
             new(
@@ -682,7 +834,8 @@ internal static partial class VisualDagTests
                 WaveOrigin: new Vector2(10f, 20f),
                 WaveRadius: 500f,
                 WaveProgress: 0.5f,
-                WaterlineWorldY: 600f
+                WaterlineWorldY: 600f,
+                IsUltimateSilencingMusic: true
             );
     }
 
