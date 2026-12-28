@@ -46,7 +46,7 @@ public sealed partial class FleetingStepSystem
     private static void VerifyDroppingPhaseCleanupAndFutureLease(FleetingStepSystem system)
     {
         system.ClearWorld();
-        phase = 2;
+        SetPhase(2);
         remaining = 0;
         FinishDroppingPhaseIfIdle(anyActivePhase2: true);
         if (ReadPhase() != 2)

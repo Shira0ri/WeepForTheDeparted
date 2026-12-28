@@ -15,6 +15,7 @@ public static class Wave4RegressionTests
     public static void Run()
     {
         RunSessionAndRefTests();
+        RunNpcGenerationResolverTests();
         DomainNet.RunWave4ClampAndSessionTests();
         RunLightConeGuardTests();
         RunSlashVisualPaletteRoundTripTests();
@@ -199,6 +200,95 @@ public static class Wave4RegressionTests
         {
             Main.netMode = savedMode;
             Main.projectile = savedProjs;
+        }
+    }
+
+    private static void RunNpcGenerationResolverTests()
+    {
+        int savedMode = Main.netMode;
+        NPC[] savedNpcs = Main.npc;
+        try
+        {
+            Main.netMode = NetmodeID.SinglePlayer;
+            Main.npc = new NPC[Main.maxNPCs];
+            for (int i = 0; i < Main.npc.Length; i++)
+                Main.npc[i] = new NPC { whoAmI = i };
+
+            NPC npc0 = Main.npc[0];
+            npc0.active = true;
+            npc0.life = 100;
+
+            NPC npc5 = Main.npc[5];
+            npc5.active = true;
+            npc5.life = 100;
+
+            WeepNpcGeneration.SetResolver(null);
+            if (
+                WeepNpcGeneration.Get((NPC?)null) != 0u
+                || WeepNpcGeneration.Get(npc0) != 0u
+                || WeepNpcGeneration.Get(npc5) != 0u
+                || WeepNpcGeneration.Get(0) != 0u
+                || WeepNpcGeneration.Get(5) != 0u
+                || WeepNpcGeneration.Get(-1) != 0u
+                || WeepNpcGeneration.Get(Main.maxNPCs) != 0u
+            )
+                throw new InvalidOperationException(
+                    "Unbound WeepNpcGeneration must fail closed to 0u."
+                );
+
+            WeepNpcGeneration.SetResolver(npc =>
+            {
+                if (ReferenceEquals(npc, npc0))
+                    return 11u;
+                return ReferenceEquals(npc, npc5) ? 55u : 0u;
+            });
+
+            if (
+                WeepNpcGeneration.Get(npc0) != 11u
+                || WeepNpcGeneration.Get(0) != 11u
+                || WeepNpcGeneration.Get(npc5) != 55u
+                || WeepNpcGeneration.Get(5) != 55u
+                || WeepNpcGeneration.Get(-1) != 0u
+                || WeepNpcGeneration.Get(Main.maxNPCs) != 0u
+                || WeepNpcGeneration.Get((NPC?)null) != 0u
+            )
+                throw new InvalidOperationException(
+                    "Bound WeepNpcGeneration did not resolve live NPC generations accurately."
+                );
+
+            var ref5 = WeepNpcRef.Of(5);
+            if (ref5.Slot != 5 || ref5.Generation != 55u || !ReferenceEquals(ref5.Resolve(), npc5))
+                throw new InvalidOperationException(
+                    "WeepNpcRef did not capture or resolve non-zero NPC slot 5."
+                );
+
+            var target5 = WeepCueTarget.FromNpc(npc5);
+            if (target5.WireNpcSlot != 5 || target5.Generation != 55u)
+                throw new InvalidOperationException(
+                    "WeepCueTarget.FromNpc did not capture non-zero NPC slot 5 generation."
+                );
+
+            // Sample/dummy NPC created with whoAmI == 0 running SetDefaults must not clobber slot 0.
+            var sampleNpc = new NPC { whoAmI = 0 };
+            new CrimsonKnotGlobalNpc().SetDefaults(sampleNpc);
+
+            var ref0 = WeepNpcRef.Of(0);
+            if (
+                WeepNpcGeneration.Get(0) != 11u
+                || WeepNpcGeneration.Get(npc0) != 11u
+                || ref0.Generation != 11u
+                || !ReferenceEquals(ref0.Resolve(), npc0)
+                || WeepNpcGeneration.Get(sampleNpc) != 0u
+            )
+                throw new InvalidOperationException(
+                    "Sample NPC at whoAmI == 0 clobbered live slot 0 generation."
+                );
+        }
+        finally
+        {
+            WeepNpcGeneration.SetResolver(null);
+            Main.netMode = savedMode;
+            Main.npc = savedNpcs;
         }
     }
 

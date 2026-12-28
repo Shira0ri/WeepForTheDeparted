@@ -76,6 +76,7 @@ public partial class BloodBlossomNeedle : WeepProjectile
 
     public override void SetStaticDefaults()
     {
+        base.SetStaticDefaults();
         ProjectileID.Sets.DrawScreenCheckFluff[Type] = 480;
     }
 

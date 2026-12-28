@@ -21,7 +21,6 @@ public class AcheronChrysosRegistration : ModSystem
 {
     private const string EmblemTexturePath =
         "WeepForTheDeparted/Content/Visuals/CrimsonFlowerBloom";
-    private const string HudLocalizationPrefix = "Mods.WeepForTheDeparted.AcheronHud.";
 
     private static Asset<Texture2D>? _emblemAsset;
 
@@ -62,12 +61,6 @@ public class AcheronChrysosRegistration : ModSystem
         AcheronLedgerBuilder.ResetSessionState();
     }
 
-    internal static string ResolveKey(ModKeybind? keybind, string fallback) =>
-        WeepTextFormatting.ResolveKey(keybind, fallback);
-
-    internal static string? ResolveOptionalKey(ModKeybind? keybind) =>
-        WeepTextFormatting.ResolveOptionalKey(keybind);
-
     public override void Unload()
     {
         _emblemAsset = null;
@@ -93,7 +86,7 @@ public class AcheronChrysosRegistration : ModSystem
             ReadyGoldColor = new Color(255, 86, 114),
             FluidProfile = ChrysosFluidProfile.Default,
             GetUltChargeLabel = static () =>
-                Language.GetTextValue(HudLocalizationPrefix + "UltChargeLabel"),
+                Language.GetTextValue(AcheronHudQueries.HudLocalizationPrefix + "UltChargeLabel"),
             GetCustomUltCharge = static player =>
             {
                 if (player == null || !player.active)
@@ -155,12 +148,6 @@ public class AcheronChrysosRegistration : ModSystem
         return new ChrysosPipCooldown(0, maxCd, "RMB", mp.DashCharges, p.DashMaxCharges);
     }
 
-    internal static string FormatDomainStatus(Player player, NaughtPlayer mp) =>
-        AcheronHudQueries.FormatDomainStatus(player, mp);
-
-    internal static string FormatDashStatus(NaughtPlayer mp) =>
-        AcheronHudQueries.FormatDashStatus(mp);
-
     private static ChrysosHudStatus GetHudStatus(Player player)
     {
         if (player == null || !player.active)
@@ -193,7 +180,7 @@ public class AcheronChrysosRegistration : ModSystem
             ? NaughtClone.MaxMarionetteClones
             : WeepBalance.Active.BasekitMaxClones;
         return (
-            Language.GetTextValue(HudLocalizationPrefix + "SecondaryStackLabel"),
+            Language.GetTextValue(AcheronHudQueries.HudLocalizationPrefix + "SecondaryStackLabel"),
             Math.Min(clones, maxClones),
             maxClones
         );
@@ -205,7 +192,7 @@ public class AcheronChrysosRegistration : ModSystem
             return string.Empty;
 
         NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
-        string domainKey = ResolveKey(ChrysosKeybinds.SkillKeybind, "C");
+        string domainKey = WeepTextFormatting.ResolveKey(ChrysosKeybinds.SkillKeybind, "C");
 
         StringBuilder sb = new(128);
         if (mp.OverflowDream > 0)
@@ -216,12 +203,14 @@ public class AcheronChrysosRegistration : ModSystem
             sb.Append('\n');
         }
 
-        sb.Append(HudText("DomainLine", domainKey, FormatDomainStatus(player, mp)));
+        sb.Append(
+            HudText("DomainLine", domainKey, AcheronHudQueries.FormatDomainStatus(player, mp))
+        );
         sb.Append('\n');
-        sb.Append(HudText("DashLine", FormatDashStatus(mp)));
+        sb.Append(HudText("DashLine", AcheronHudQueries.FormatDashStatus(mp)));
         return sb.ToString();
     }
 
     private static string HudText(string key, params object[] args) =>
-        Language.GetTextValue(HudLocalizationPrefix + key, args);
+        Language.GetTextValue(AcheronHudQueries.HudLocalizationPrefix + key, args);
 }

@@ -33,6 +33,6 @@
         </Reference>
     </ItemGroup>
     <ItemGroup>
-        <ProjectReference Include="../../ChrysosLib/tools/arch_guard/arch_guard.csproj" />
+        <ProjectReference Include="../../ChrysosLib/tools/arch_guard/Core/ArchGuard.Core.csproj" />
     </ItemGroup>
 </Project>

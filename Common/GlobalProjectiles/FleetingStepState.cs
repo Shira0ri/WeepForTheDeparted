@@ -20,8 +20,6 @@ internal static class FleetingStepState
     internal static int QueryPlayerSlowTimer(Player player) =>
         playerSlowTimerQuery?.Invoke(player) ?? 0;
 
-    internal static void ResetSession() => Frozen = false;
-
     internal static void Unload()
     {
         Frozen = false;

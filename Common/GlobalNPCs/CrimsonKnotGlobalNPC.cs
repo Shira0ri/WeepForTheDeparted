@@ -36,7 +36,16 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     private static uint lastMalformedLogTick;
     private static bool hasLoggedMalformed;
 
-    public override void Unload() => ResetGenerations();
+    public override void Load() =>
+        WeepNpcGeneration.SetResolver(static npc =>
+            npc.TryGetGlobalNPC(out CrimsonKnotGlobalNpc g) ? g.SpawnGeneration : 0u
+        );
+
+    public override void Unload()
+    {
+        WeepNpcGeneration.SetResolver(null);
+        ResetGenerations();
+    }
 
     private static void LogMalformedExtraAi(IOException error)
     {
@@ -57,7 +66,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     internal static void ResetGenerations()
     {
         nextGeneration = 0;
-        WeepNpcGeneration.ResetAll();
         lastMalformedLogTick = 0;
         hasLoggedMalformed = false;
         lastCrucibleOverlapFrame = uint.MaxValue;
@@ -98,20 +106,15 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     internal static void HandleCrucibleOwnerDisconnect(NPC npc, CrimsonKnotGlobalNpc data, int slot)
     {
         data.crucibleOwners.Remove(slot);
-        if (data.CrucibleOwnerWhoAmI == slot)
-        {
-            data.CrucibleOwnerWhoAmI = data.FindLowestValidCrucibleOwner();
-            if (data.CrucibleOwnerWhoAmI < 0)
-            {
-                if (WeepNet.Authority)
-                    ClearCrucibleOnAnchorAndSegments(
-                        npc,
-                        ModContent.BuffType<ShadowCrucibleDebuff>()
-                    );
-                else
-                    data.ClearCrucibleState();
-            }
-        }
+        if (data.CrucibleOwnerWhoAmI != slot)
+            return;
+        data.CrucibleOwnerWhoAmI = data.FindLowestValidCrucibleOwner();
+        if (data.CrucibleOwnerWhoAmI >= 0)
+            return;
+        if (WeepNet.Authority)
+            ClearCrucibleOnAnchorAndSegments(npc, ModContent.BuffType<ShadowCrucibleDebuff>());
+        else
+            data.ClearCrucibleState();
     }
 
     private static void PruneDebuffOwners(
@@ -138,22 +141,16 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         contributor = null;
         contributorSession = 0;
         redOniBySession.Clear();
-        CrimsonKnotStacks = 0;
-        PopTimer = 0;
+        CrimsonKnotStacks = PopTimer = MarionetteTetherCount = CrucibleOverlapCount = 0;
         LastUpdatedFrame = ulong.MaxValue;
         MarionetteSharedDebuffs.Clear();
-        MarionetteTetherCount = 0;
         MarionetteTetherAnchorSum = Vector2.Zero;
-        CrucibleOverlapCount = 0;
         CrucibleOwnerWhoAmI = -1;
-        CrucibleAccumulatedDot = 0f;
+        CrucibleAccumulatedDot = CrucibleDisplayedChargeRatio = HighestObservedHpRatio = 0f;
         CrucibleExposedThisCycle = false;
-        CrucibleDisplayedChargeRatio = 0f;
         crucibleOwners.Clear();
-        HighestObservedHpRatio = 0f;
         WitheredRiverFallbackTimer = 0;
-        WitheredRiverVisualFade = 0f;
-        WitheredRiverApplyFlash = 0f;
+        WitheredRiverVisualFade = WitheredRiverApplyFlash = 0f;
         debuffOwners.Clear();
         ResetKnotVisualState();
     }
@@ -163,7 +160,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         ArgumentNullException.ThrowIfNull(npc);
         ResetEntityState();
         SpawnGeneration = WeepNet.Authority ? ++nextGeneration : 0;
-        WeepNpcGeneration.Set(npc.whoAmI, SpawnGeneration);
     }
 
     internal void MarkNetChanges(NPC npc)
@@ -274,7 +270,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (SpawnGeneration != generation)
             ResetKnotVisualState();
         SpawnGeneration = generation;
-        WeepNpcGeneration.Set(npc.whoAmI, generation);
         netRevision = revision;
         CrimsonKnotStacks = stacks;
         MarionetteTetherCount = tethers;
@@ -284,10 +279,11 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             owner != null && owner.MatchesActiveSession(session) ? owner.Player.whoAmI : -1;
         CrucibleDisplayedChargeRatio = charge;
         if (gainedStacks)
-        {
-            Vector2 center = ComputeAnchorWorldPosition(npc, out bool isBoss);
-            SpawnKnotGainParticles(center, KnotVisualPolicy.ComputeVisualRadius(isBoss), -1);
-        }
+            SpawnKnotGainParticles(
+                ComputeAnchorWorldPosition(npc, out bool isBoss),
+                KnotVisualPolicy.ComputeVisualRadius(isBoss),
+                -1
+            );
     }
 
     private void SetContributor(NaughtPlayer player)

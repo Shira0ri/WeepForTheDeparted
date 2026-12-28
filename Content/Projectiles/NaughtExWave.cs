@@ -157,6 +157,7 @@ public partial class NaughtExWave : WeepProjectile, IDomainWaterReflectable
 
     public override void SetStaticDefaults()
     {
+        base.SetStaticDefaults();
         ProjectileID.Sets.DrawScreenCheckFluff[Type] = 1400;
     }
 
@@ -233,10 +234,7 @@ public partial class NaughtExWave : WeepProjectile, IDomainWaterReflectable
             distSq <= ImpactSnapRadiusPx * ImpactSnapRadiusPx
             || (target != null && Projectile.Hitbox.Intersects(target.Hitbox));
         if (hitTarget || age >= WaveMaxTicks)
-        {
-            Vector2 impactPos = target != null ? target.Center : Projectile.Center;
-            EnterSplitPhase(impactPos);
-        }
+            EnterSplitPhase(target != null ? target.Center : Projectile.Center);
     }
 
     private void EnterSplitPhase(Vector2 impactPos)

@@ -16,7 +16,7 @@ public partial class NaughtPlayer : ModPlayer
     /// Defaults to WeepCompatibility.TrueMelee, runs standard tModLoader hit-modifier hooks and standard crit rolls,
     /// and prevents double-scaling or damage-share recursion.
     /// </summary>
-    public int StrikeNPC(
+    internal int StrikeNPC(
         NPC target,
         int damage,
         int hitDirection = 0,

@@ -215,7 +215,7 @@ public partial class NaughtPlayer : ModPlayer
 
     public uint AllocateCloneSequence() => ++nextCloneSequence;
 
-    public delegate void HitModifierCallback(ref NPC.HitModifiers modifiers);
+    internal delegate void HitModifierCallback(ref NPC.HitModifiers modifiers);
 
     public bool IsNaughtHeld => Player.HeldItem?.type == ModContent.ItemType<Naught>();
     public bool IsNaughtActive =>

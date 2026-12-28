@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using ChrysosTools.ArchGuard;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -496,6 +497,66 @@ internal static class VisualDagTests
             report.Passed,
             "ArchGuard compiled-IL DAG violations:\n  - " + string.Join("\n  - ", report.Errors)
         );
+        VerifyArchGuardDetectsKnownEdge(assemblyPath);
+    }
+
+    private static void VerifyArchGuardDetectsKnownEdge(string assemblyPath)
+    {
+        const string ruleName = "negative-self-test-known-edge";
+        const string expectedEdge =
+            "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem -> WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc";
+        string tempDir = Path.Combine(
+            Path.GetTempPath(),
+            "weep-archguard-neg-" + Guid.NewGuid().ToString("N")
+        );
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            string rulesJson = """
+                {
+                  "schemaVersion": 1,
+                  "repoName": "WeepForTheDeparted",
+                  "assemblyName": "WeepForTheDeparted",
+                  "rootNamespace": "WeepForTheDeparted",
+                  "modClass": "",
+                  "zones": [],
+                  "subsystems": [],
+                  "modSystems": { "expected": [], "allowUnlisted": true },
+                  "forbiddenRules": [
+                    {
+                      "name": "negative-self-test-known-edge",
+                      "sourceTypes": [
+                        "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem"
+                      ],
+                      "forbiddenTargetTypes": [
+                        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc"
+                      ]
+                    }
+                  ]
+                }
+                """;
+            File.WriteAllText(Path.Combine(tempDir, "arch_rules.json"), rulesJson);
+
+            ArchGuardReport negReport = ArchGuardApi.EvaluateRepo(
+                tempDir,
+                assemblyPath,
+                checkSubsystemMapDrift: false
+            );
+            bool detected = negReport.Errors.Any(static error =>
+                error.Contains(ruleName, StringComparison.Ordinal)
+                && error.Contains(expectedEdge, StringComparison.Ordinal)
+            );
+
+            Assert(
+                !negReport.Passed && detected,
+                $"ArchGuard negative self-test failed to detect known IL edge '{expectedEdge}' in '{assemblyPath}'."
+            );
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+                Directory.Delete(tempDir, recursive: true);
+        }
     }
 
     private static string FindWeepRepoRoot()
@@ -515,27 +576,39 @@ internal static class VisualDagTests
 
     private static string ResolveProductionAssemblyPath(string repoRoot)
     {
-        string debugPath = Path.Combine(
-            repoRoot,
-            "bin",
-            "Debug",
-            "net8.0",
-            "WeepForTheDeparted.dll"
-        );
-        if (File.Exists(debugPath))
-            return debugPath;
+        // Only compare true production builds (HeadlessTests.dll merges partial *Tests.cs into
+        // production types, adding test-only IL edges). Pick whichever of Debug/Release is newest.
+        string[] productionCandidates =
+        [
+            Path.Combine(repoRoot, "bin", "Debug", "net8.0", "WeepForTheDeparted.dll"),
+            Path.Combine(repoRoot, "bin", "Release", "net8.0", "WeepForTheDeparted.dll"),
+        ];
 
-        string releasePath = Path.Combine(
-            repoRoot,
-            "bin",
-            "Release",
-            "net8.0",
-            "WeepForTheDeparted.dll"
-        );
-        if (File.Exists(releasePath))
-            return releasePath;
+        string? newest = null;
+        DateTime newestUtc = DateTime.MinValue;
+        foreach (string path in productionCandidates)
+        {
+            if (!File.Exists(path))
+                continue;
 
-        return typeof(WeepVisualHost).Assembly.Location;
+            DateTime writeUtc = File.GetLastWriteTimeUtc(path);
+            if (newest is null || writeUtc > newestUtc)
+            {
+                newest = path;
+                newestUtc = writeUtc;
+            }
+        }
+
+        if (newest is not null)
+            return newest;
+
+        string fallback = typeof(WeepVisualHost).Assembly.Location;
+        if (!string.IsNullOrEmpty(fallback) && File.Exists(fallback))
+            return fallback;
+
+        throw new InvalidOperationException(
+            $"Could not locate compiled WeepForTheDeparted assembly under '{repoRoot}'."
+        );
     }
 
     private sealed class FakeKnotHost : IWeepKnotVisualHost
