@@ -1,7 +1,9 @@
 using System;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Systems;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -19,7 +21,7 @@ public class NihilityDebugPlayer : ModPlayer
         ArgumentNullException.ThrowIfNull(item);
         if (DebuffInflictionActive && WeepCompatibility.IsTrueMeleeDamageClass(item.DamageType))
         {
-            WeepCompatibility.ApplyDebugDebuffs(Player, target);
+            ApplyDebugDebuffs(Player, target);
         }
     }
 
@@ -33,7 +35,35 @@ public class NihilityDebugPlayer : ModPlayer
         ArgumentNullException.ThrowIfNull(proj);
         if (DebuffInflictionActive && WeepCompatibility.IsTrueMeleeDamageClass(proj.DamageType))
         {
-            WeepCompatibility.ApplyDebugDebuffs(Player, target);
+            ApplyDebugDebuffs(Player, target);
+        }
+    }
+
+    internal static void ApplyDebugDebuffs(Player inflictor, NPC target)
+    {
+        ArgumentNullException.ThrowIfNull(inflictor);
+        if (target == null || !target.active)
+            return;
+
+        AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.OnFire3, 360);
+        AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Frostburn2, 360);
+        AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.ShadowFlame, 360);
+        AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Ichor, 360);
+        AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.CursedInferno, 360);
+        AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Electrified, 360);
+        AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Venom, 360);
+        AttributedNpcDebuffSystem.Apply(inflictor, target, BuffID.Midas, 360);
+
+        if (ModLoader.TryGetMod("CalamityMod", out Mod cal))
+        {
+            if (cal.TryFind("BrimstoneFlames", out ModBuff brimstone))
+                AttributedNpcDebuffSystem.Apply(inflictor, target, brimstone.Type, 360);
+            if (cal.TryFind("Plague", out ModBuff plague))
+                AttributedNpcDebuffSystem.Apply(inflictor, target, plague.Type, 360);
+            if (cal.TryFind("GodSlayerInferno", out ModBuff godslayer))
+                AttributedNpcDebuffSystem.Apply(inflictor, target, godslayer.Type, 360);
+            if (cal.TryFind("WhisperingDeath", out ModBuff whisper))
+                AttributedNpcDebuffSystem.Apply(inflictor, target, whisper.Type, 360);
         }
     }
 }

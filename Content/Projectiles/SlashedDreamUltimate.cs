@@ -16,6 +16,8 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
 {
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtUltBlade";
 
+    internal override bool ExemptFromTimeStop => true;
+
     private int cachedOwnerSlot = -1;
 
     internal int OwnerSlot

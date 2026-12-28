@@ -75,7 +75,7 @@ public sealed partial class NihilityTimeStopNpc : GlobalNPC
         if (Main.netMode != NetmodeID.SinglePlayer)
             return true;
 
-        if (NihilityTimeStopSystem.IsFrozen)
+        if (NihilityTimeStopState.IsFrozen)
         {
             Hold(npc);
             return false;
@@ -92,20 +92,20 @@ public sealed partial class NihilityTimeStopNpc : GlobalNPC
         ArgumentNullException.ThrowIfNull(npc);
         if (
             Main.netMode == NetmodeID.SinglePlayer
-            && NihilityTimeStopSystem.IsFrozen
+            && NihilityTimeStopState.IsFrozen
             && snapshot.Active
         )
             LockTransform(npc);
     }
 
     public override bool CanHitPlayer(NPC npc, Player target, ref int cooldownSlot) =>
-        (Main.netMode != NetmodeID.SinglePlayer || !NihilityTimeStopSystem.IsFrozen)
+        (Main.netMode != NetmodeID.SinglePlayer || !NihilityTimeStopState.IsFrozen)
         && base.CanHitPlayer(npc, target, ref cooldownSlot);
 
     public override void UpdateLifeRegen(NPC npc, ref int damage)
     {
         ArgumentNullException.ThrowIfNull(npc);
-        if (Main.netMode != NetmodeID.SinglePlayer || !NihilityTimeStopSystem.IsFrozen)
+        if (Main.netMode != NetmodeID.SinglePlayer || !NihilityTimeStopState.IsFrozen)
             return;
 
         npc.lifeRegen = 0;

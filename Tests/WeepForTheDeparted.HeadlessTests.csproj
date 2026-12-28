@@ -32,4 +32,7 @@
             <HintPath>../../ChrysosLib/bin/Debug/net8.0/ChrysosLib.dll</HintPath>
         </Reference>
     </ItemGroup>
+    <ItemGroup>
+        <ProjectReference Include="../../ChrysosLib/tools/arch_guard/arch_guard.csproj" />
+    </ItemGroup>
 </Project>

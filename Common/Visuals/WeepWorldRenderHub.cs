@@ -148,6 +148,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         DomainAtmosphereSystem.Unload();
         NihilityAfterimageRenderer.ResetState();
         RainbladeFlowerSystem.Unload();
+        NihilityDismemberRender.ResetSession();
         ScreenBreakFinisherSystem.ClearAll();
         DomainPresentation.ClearBreakState();
         WeepVisualFrameBuckets.ClearAll();
@@ -239,6 +240,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         NihilityAfterimageRenderer.ResetState();
         RainbladeFlowerSystem.Reset();
         WeepEntityChainSystem.Reset();
+        NihilityDismemberRender.ResetSession();
     }
 
     public override void OnWorldLoad() => ResetVisualSession();
@@ -264,6 +266,7 @@ public sealed class WeepWorldRenderHub : ModSystem
             OctoboltPortalRenderSystem.ClearFrameBuckets();
             DomainPresentation.ClearBreakState();
             NihilityDismember.ResetSession();
+            NihilityDismemberRender.ResetSession();
         }
         else
         {

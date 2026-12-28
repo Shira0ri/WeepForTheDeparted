@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Immutable;
 using System.Globalization;
 using ChrysosLib;
 using ChrysosLib.UI;
@@ -118,16 +117,29 @@ internal static partial class AcheronLedgerBuilder
         int tier =
             maxTier > 0 ? Math.Clamp(WeepLightConeTuning.CurrentTierIndex, 0, maxTier - 1) : 0;
         string meleeDmg = MathF
-            .Round(SafeArrayAt(WeepLightConeTuning.PassiveMeleeDamageBonus, tier, 0f) * 100f)
+            .Round(
+                WeepTextFormatting.SafeArrayAt(
+                    WeepLightConeTuning.PassiveMeleeDamageBonus,
+                    tier,
+                    0f
+                ) * 100f
+            )
             .ToString("0", CultureInfo.InvariantCulture);
-        string critChance = SafeArrayAt(WeepLightConeTuning.PassiveCritChanceBonus, tier, 0f)
+        string critChance = WeepTextFormatting
+            .SafeArrayAt(WeepLightConeTuning.PassiveCritChanceBonus, tier, 0f)
             .ToString("0", CultureInfo.InvariantCulture);
         string dur = (WeepLightConeTuning.FizzleDurationTicks / 60f).ToString(
             "0",
             CultureInfo.InvariantCulture
         );
         string maxDmg = MathF
-            .Round(SafeArrayAt(WeepLightConeTuning.MaxFizzleFinalDamageBonus, tier, 0f) * 100f)
+            .Round(
+                WeepTextFormatting.SafeArrayAt(
+                    WeepLightConeTuning.MaxFizzleFinalDamageBonus,
+                    tier,
+                    0f
+                ) * 100f
+            )
             .ToString("0", CultureInfo.InvariantCulture);
         string falloffMult = WeepLightConeTuning.OuterFalloffMultiplier.ToString(
             "0.##",
@@ -213,19 +225,10 @@ internal static partial class AcheronLedgerBuilder
             ),
             Stat(
                 "Stats.ActiveInscriptions",
-                static p =>
-                    AcheronChrysosRegistration.FormatEquippedSummary(
-                        p.GetModPlayer<NaughtPlayer>()
-                    ),
+                static p => AcheronHudQueries.FormatEquippedSummary(p.GetModPlayer<NaughtPlayer>()),
                 new Color(255, 196, 150)
             ),
         ];
-
-    internal static float SafeArrayAt(float[]? values, int index, float fallback) =>
-        values is not null && (uint)index < (uint)values.Length ? values[index] : fallback;
-
-    internal static float SafeArrayAt(ImmutableArray<float> values, int index, float fallback) =>
-        !values.IsDefault && (uint)index < (uint)values.Length ? values[index] : fallback;
 
     internal static string GetBalanceProfileLabelKey(bool isCalamity) =>
         $"Mods.WeepForTheDeparted.Configs.WeepBalanceMode.{(isCalamity ? "Calamity" : "Vanilla")}.Label";

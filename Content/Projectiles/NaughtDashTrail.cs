@@ -20,6 +20,8 @@ public class NaughtDashTrail : WeepProjectile, IDomainWaterReflectable
 
     public override string Texture => "ChrysosLib/Assets/Textures/NoiseSoft01";
 
+    internal override bool ExemptFromTimeStop => true;
+
     private Vector2 startPos;
     private Vector2 endPos;
     private byte chargeIndex;

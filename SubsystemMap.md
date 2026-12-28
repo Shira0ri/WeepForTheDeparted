@@ -1,78 +1,125 @@
+<!-- AUTO-GENERATED from arch_rules.json by ArchGuard --gen-map. Do not hand-edit. -->
+
 # WeepForTheDeparted — Subsystem Map
-*(Repo-relative pointers; braces expand alternatives and wildcards include partials. Numeric tuning belongs to the balance/tuning owners below.)*
 
-| Subsystem | File(s) | Responsibility |
-|---|---|---|
-| Mod entry | `WeepForTheDepartedMod.cs` | `WeepForTheDepartedMod`; compatibility lifecycle and packet dispatch |
-| Balance & config | `Common/{WeepBalance,NaughtBalanceProfile,NaughtAttackSpeed,WeepLightConeTuning,WeepCompatibility,WeepTextFormatting}.cs`, `Common/Configs/*.cs` | Balance, attack speed, compatibility, text formatting and config |
-| Presentation tuning | `Common/{WeepOctoboltTuning,OctoboltClonePosePreset,CrimsonKnotVisualTuning,WeepAudioTuning,WeepSound,WeepPalette,ScreenBreak*Tuning,RainbladeFlowerTuning}.cs` | Octobolt, pose, knot, audio, palette, screen-break and flower tuning |
-| Domain tuning | `Common/{NihilityDomainVisualTuning,DomainStarTuning,DomainWaveTuning,NaughtDomainAttackTuning}.cs`, `Common/Visuals/DomainWaterWakeTuning.cs` | Domain palette, starfield lensing, attack visual tuning, wave and water wake parameters |
-| Sure-hit geometry & debug | `Content/Projectiles/Beat3HitGeometry.cs`, `Common/NaughtSureHitDebugTuning.cs` | Precision rail hitbox geometry and local debug overlay tuning |
-| Post-process & mist | `Common/Visuals/{WeepDualFieldDistortionSystem,WeepEntityChainSystem,WeepVolumetricMist}.cs` | Distortion masks, entity render chains and volumetric mist |
-| Post-process tuning | `Common/{WeepDistortionTuning,WeepEntityChainTuning,WeepMistTuning}.cs` | Distortion, entity chain and mist parameters |
-| Progression | `Common/Systems/NihilityProgression.cs` | Unlocks, scaled damage and bonus crit |
-| Items | `Content/Items/{Weapons/Naught,Accessories/AlongThePassingShore,Debug/NihilityDebugItem}.cs` | Weapon input dispatch, Signature Light Cone accessory and debug controls |
-| Player state | `Common/Players/{NaughtPlayer*,AcheronLightConePlayer,NihilityDebugPlayer,UltCameraSystem}.cs` | State, combat, Light Cone runtime, domain, input and lifecycle |
-| Player splits | `Common/Players/NaughtPlayer.{Mechanics.Ultimate,Net.State,Update.Passives,Visuals.Presentation}.cs` | Ultimate activation, state replication, passive updates and presentation |
-| Player state controllers | `Common/Players/{NaughtDashState,NaughtCharmRuntime}.cs` | Pure leaf dash charge/rollback and charm loadout/runtime timer state |
-| Octobolt controller | `Common/Players/OctoboltVolleyController{,.Plan,.Rewards,.Volley}.cs` | Player-owned volley state, planning, rewards and execution; replaces player Octobolt mechanics partials |
-| Knot/debuff state | `Common/GlobalNPCs/CrimsonKnotGlobalNPC*.cs` | `CrimsonKnotGlobalNpc`; debuff attribution, targeting and knot presentation |
-| Knot/debuff splits | `Common/GlobalNPCs/CrimsonKnotGlobalNPC.{Charms.Crucible,Debuffs.Queries,Targeting,Visuals.Knots}.cs`, `Common/GlobalNPCs/KnotVisual{Mode,Policy}.cs` | Crucible spread, query helpers, root targeting and presented-ult knot presentation |
-| Debuff systems | `Common/Systems/{CrimsonKnotSystem*,AttributedNpcDebuffSystem*,Debuff*,LegacyBladeCompatBridge}.cs` | Knot passes, attributed debuff hook adapters, pure `DebuffRewardPolicy`, and `ChrysosAllySynergy` bridge |
-| Buff mirrors | `Content/Buffs/*.cs` | Player mirrors and NPC debuff definitions; NihilityDomainDebuff registers shared DR shred with defense fallback |
-| Time stop & snapshots | `Common/Systems/{NihilityTimeStopSystem,TimeStopSnapshot,WeepSnapshotSystem}.cs` | Time-stop state and world snapshots |
-| Time stop adapters | `Common/GlobalNPCs/NihilityTimeStopNPC.cs`, `Common/GlobalProjectiles/NihilityTimeStopProjectile.cs` | `NihilityTimeStopNpc` and projectile freeze adapters |
-| Fleeting Step | `Common/GlobalProjectiles/FleetingStep{Projectile,System*}.cs` | Projectile state and `Common/GlobalProjectiles/FleetingStepSystem.Net.cs` replication |
-| Networking | `Common/Networking/{Weep*,DismemberNet,UltimateNet}.cs` | Authority, feedback and replication |
-| Caster/domain splits | `Common/Networking/{CasterProjectile*,DomainNet*}.cs` | `Common/Networking/CasterProjectile.Damage.cs` owns typed damage; `DomainNet.{Update,Sync}.cs` own domain updates and state replication |
-| Finale domain eligibility | `Common/DomainEligibilityParams.cs`, `Common/Players/NaughtPlayer.DomainEligibility.cs` | Attack-owned domain eligibility for the sheathing snap and descendants |
-| Cue router | `Common/Networking/WeepCue{Router*,Target}.cs` | Routed feedback dispatch, `PresentationCue` wire framing, dedup and client cue delivery |
-| Ultimate music | `Common/Visuals/UltMusicSystem.cs` | Client-singleton ultimate music lifecycle |
-| Visual contracts | `Common/Visuals/Contracts/*.cs`, `Common/Visuals/{WeepVisualFrameBuckets,INaught*Renderable}.cs` | Pure leaf renderable interfaces, host callback seam and per-frame visual buckets |
-| Domain presentation | `Common/Visuals/DomainPresentation*.cs` | Pure leaf domain live/hold snapshot seam, mask/waterline projection and shared shader params |
-| World render hub | `Common/Visuals/{WeepWorldRenderHub,WeepProjectileBucketClassifier,CrimsonKnotDrawAdapter}.cs` | Pass registration/cleanup, client visual lifecycle hub, bucket scan and knot draw adapter |
-| Render scopes | `Common/Visuals/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive/SpriteBatch/reflection scopes, quads, lines and circles |
-| Screen-break finisher | `Common/Visuals/ScreenBreak{Envelope,FinisherSystem*,TexturePack}.cs` | Phase envelope, capture composition, texture pack, shard presentation and break-overlay push |
-| Domain/starfield | `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*}.cs` | Lifecycle, scenery and halo-local star lensing publishing to `DomainPresentation` |
-| Domain atmosphere | `Common/Visuals/{DomainAtmosphereSystem*,DomainAtmosphereTuning}.cs` | Client-local atmosphere particles and rain impacts |
-| Domain bloom | `Common/Visuals/NihilityDomainBloom.cs` | Domain-masked bloom composition |
-| Domain water | `Common/Visuals/Water/*.cs`, `Content/Shaders/DomainWaterWake.fx` | Unified reflection capture/composite, wakes, waterline and ult ripples |
-| Afterimages/sheath | `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer,NaughtSheathTuning}.cs` | Player trails, sheath layer and sheath offsets/palette tuning |
-| Slash rendering | `Common/Visuals/NaughtSlash*.cs` | Pure server-safe arc geometry/presets and GPU arc renderer |
-| Domain attack visuals | `Common/Visuals/NaughtDomainAttackVisuals.cs` | Stage palette snapshots; full/partial-domain blade sprites; `Content/Projectiles/OctoboltCrossRift.DomainVisuals.cs` brief finish |
-| Octobolt rendering | `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,ICycleSlashRenderable,IRiftRenderable}.cs` | Portal passes, rift/cycle-slash buckets and geometry |
-| Ultimate 3D data | `Common/Visuals/Ult3D/{Ult3DScene,Ult3DProjection,UltPlayerPose,Ult*3D,UltRenderTuning}.cs` | Pure per-cast `Ult3DScene` seam, 3D geometry, projection and tuning |
-| Ultimate 3D presentation | `Common/Visuals/Ult3D/Ult3DRenderHandle*.cs` | Weapon, environment, ribbon, sheath and seam 2.5D rendering |
-| Rainblade flower | `Common/Visuals/RainbladeFlowerSystem*.cs` | Target-following five-petal cleave bloom, after-dust drawing and lingering core |
-| Dismember | `Common/Visuals/Dismember/{NihilityDismember*,Sever*}.cs` | Actor geometry, target filtering, draw hook, tuning, bounded capture and session reset |
-| Combo/dash/clone | `Content/Projectiles/Naught{HeldSwing*,Slash*,Dash*,Clone*,CycleSlash*,ExWave*}.cs` | Odachi beats, Flash Step, clones, collector and EX wave |
-| Clone splits | `Content/Projectiles/NaughtClone.{AI,Expiry,PoseVisuals,UpgradeVisuals}.cs` | AI phases, expiry rules, pose trails and upgrade feedback |
-| Combo splits | `Content/Projectiles/Naught*` | Swing events/sure-hit, rail hitbox geometry, local debug overlay, clone and collector splits |
-| Cross-Rift | `Content/Projectiles/OctoboltCrossRift*.cs` | Rift lifecycle, shard spawning, rendering and replication |
-| Cross-Rift splits | `Content/Projectiles/OctoboltCrossRift.{Ambient,Combat,Lightning,ShardMotion}.cs` | Ambient effects, hits, lightning and shard integration |
-| Ultimate choreography | `Content/Projectiles/{SlashedDreamUltimate*,UltimateTimeline*}.cs` | Authority, replica seams, stateful timeline, poses and finale |
-| Ultimate phase splits | `Content/Projectiles/SlashedDreamUltimate.{Rainblade1Phases,Rainblade2Phases,Rainblade3Phases,StygianResurgePhases}.cs` | Extracted rainblade and resurge phase orchestration |
-| Ultimate support splits | `Content/Projectiles/SlashedDreamUltimate.{Camera,RainbladeHits,Resurge,Siphon,Stance}.cs` | Camera, shared hit processing, resurge combat, siphon and stance |
-| Charm projectiles | `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs` | Charm projectiles (`VoidFissure` target collection; `CrimsonKnotTransferBeam` client beam VFX) |
-| Shaders | `Content/Shaders/ShaderLoader.cs`, `Content/Shaders/*.fx`, `Content/Shaders/Include/*.fxh` | Shader bindings, effect sources, and shared Weep HLSL headers (`WeepDomainBreak.fxh`, `WeepWater.fxh`) |
-| Particles | `Content/Visuals/Particles/{WeepParticle*,*PRT,NaughtParticleReflection}.cs` | `WeepParticle` replaces `IWeepSpawnSync`; spawn/cache plumbing, reflection tracking and `*Prt` types |
-| HUD/ledger | `Common/UI/{AcheronChrysosRegistration,AcheronUltOrb*,AcheronLedgerBuilder*,AcheronCharmsCatalog*,AcheronCharmsTab*,AcheronCharmDef}.cs` | Non-Heir registration, custom ultimate orb, descriptors and inscriptions |
-| Catalog/layout splits | `Common/UI/{AcheronCharmsCatalog.Descriptions,AcheronCharmsTab.Layout}.cs` | Charm descriptions and tab layout |
-| Ledger draw splits | `Common/UI/AcheronCharmsTab.Draw.{Inspector,Sockets}.cs`, `Common/UI/NihilityLedger/NihilityLedgerTheme.cs` | Inspector/socket drawing and theme |
-| Managed regressions | `Tests/{*.cs,WeepForTheDeparted.HeadlessTests.csproj}`, `Tests/Runner/*` | Source-linked production methods; no game or GPU host |
-| Build tooling | `.editorconfig`, `Directory.Build.{props,targets}`, `dotnet-tools.json`, `WeepForTheDeparted.csproj`, `build.txt` | Analyzer policy, formatter manifest, build configuration and hygiene hook |
+| Zone | Kind | Cycle Policy | Subsystems |
+|---|---|---|---|
+| Entry & Routing Primitives | `sealed` | `zero` | 3 |
+| Balance, Tuning & Config | `tuning` | `zero` | 3 |
+| Progression | `sealed` | `zero` | 1 |
+| Leaf State Controllers | `sealed` | `zero` | 1 |
+| Time Control | `sealed` | `zero` | 1 |
+| Visuals & Rendering | `sealed` | `zero` | 19 |
+| Shaders | `sealed` | `zero` | 1 |
+| Particles | `sealed` | `zero` | 1 |
+| UI & Ledger | `sealed` | `zero` | 1 |
+| Combat & Kit Peers | `combat-peer` | `exactMembers` | 13 |
 
-## Intended Invariants
-- `Common/UI/AcheronChrysosRegistration.cs`: `RegisterCharacter(..., isChrysosHeir: false)` excludes Acheron from Cyrene.
-- `Common/Players/NaughtPlayer*.cs`: passive combat, Domain and Ultimate honor `IsNaughtActive`; direct weapon actions require `IsNaughtHeld`.
-- Removed `Common/Players/NaughtPlayer.Mechanics.Octobolt{,Plan,Volley}.cs`: use `Common/Players/OctoboltVolleyController*.cs`.
-- Removed `Common/Visuals/CrimsonKnotRenderHandle.cs` and `Common/Visuals/WeepBlendStates.cs`: use `Common/Visuals/WeepWorldRenderHub.cs` (single client lifecycle root for pure-visual modules) and `ChrysosRenderState.PremultipliedAdditive`.
-- `Common/Visuals/DomainPresentation.cs`: single resolved `DomainPresentationFrame` and break-overlay seam; `ScreenBreakFinisherSystem` pushes hold/overlay state one-way so Domain modules never depend on ScreenBreak.
-- `Common/Visuals/Ult3D/Ult3DScene.cs`: per-cast 3D Ultimate visual buffer/pose seam; `Ult3DRenderHandle`, `UltWaterImpulse`, and `WeepDualFieldDistortionSystem` never reference `SlashedDreamUltimate`.
-- `Common/Visuals/NaughtSlashArcGeometry.cs`: server-safe deterministic slash geometry and beat presets; `NaughtSlashRenderSystem` consumes `INaughtSwingRenderable`/`INaughtMirrorRenderable` without importing `CasterProjectile`.
-- `Common/Players/NaughtPlayer.Net.Input.cs`: modal admission neutralizes held intent and rearms only after physical release; the server never queries client UI.
-- `Common/Visuals/Dismember/NihilityDismemberRender.cs`: unsupported target passes defer capture unchanged; screen pixels are restored after the final binding, before NPC failures propagate.
-- Visuals & Shaders form a 0-cycle DAG via `WeepVisualContracts`, `WeepVisualFrameBuckets`, `DomainPresentation`, and `Ult3D` leaf data; `OctoboltPortalRenderSystem` owns rift/cycle-slash buckets; combat peers and `HandlePacket <-> GetPacket` stay flat.
-- `Common/UI` is a strict presentation leaf: no gameplay, item, buff, networking, or visual module depends on `Common.UI` (shared formatting and palette live in `WeepTextFormatting` and `WeepPalette`).
-- `Common/Networking/WeepCueRouter*.cs` is the sole owner of `PresentationCue` framing, sequence dedup, and client dispatch; `DomainNet` owns only domain field state and replication.
-- `Common/Visuals/Contracts/WeepVisualHost.cs` is the sole visual consumer of the narrowed `IWeepDomainVisualHost` seam; `DomainPresentation` owns pure audience bounds, and `WeepNetworkSystem` never references `Content/Projectiles`.
+## Entry & Routing Primitives
+
+| Subsystem | Zone | Files | Responsibility |
+|---|---|---|---|
+| Mod Entry | `entry` | `WeepForTheDepartedMod.cs` | Mod lifecycle, compatibility init and packet dispatch |
+| Routing Primitives | `entry` | `Common/Networking/{WeepModRuntime,WeepNpcGeneration,WeepNpcRef,WeepCueTarget,WeepCueId,WeepPacketType}.cs` | Runtime handle, NPC generation table and entity/cue leaf primitives |
+| Cue Router | `entry` | `Common/Networking/WeepCueRouter*.cs` | Routed feedback dispatch, PresentationCue framing, dedup and delivery |
+
+## Balance, Tuning & Config
+
+| Subsystem | Zone | Files | Responsibility |
+|---|---|---|---|
+| Balance & Config | `tuning` | `Common/{WeepBalance,NaughtBalanceProfile,NaughtAttackSpeed,WeepLightConeTuning,WeepCompatibility,WeepTextFormatting}.cs`, `Common/Configs/*.cs` | Balance profiles, attack speed, compatibility, text formatting and configs |
+| Presentation Tuning | `tuning` | `Common/{WeepOctobolt,CrimsonKnotVisual,WeepAudio,ScreenBreak*,RainbladeFlower,NaughtSureHitDebug,WeepDistortion,WeepEntityChain,WeepMist}*Tuning.cs`, `Common/{OctoboltClonePosePreset,WeepSound,WeepPalette}.cs` | Audio, palette, pose, VFX and post-process tuning |
+| Domain Tuning | `tuning` | `Common/{NihilityDomainVisualTuning,DomainStarTuning,DomainWaveTuning,NaughtDomainAttackTuning,DomainEligibilityParams}.cs` | Domain palette, starfield lensing, wave, attack visual and eligibility parameters |
+
+## Progression
+
+| Subsystem | Zone | Files | Responsibility |
+|---|---|---|---|
+| Progression | `progression` | `Common/Systems/NihilityProgression.cs` | Unlocks, scaled damage and bonus crit |
+
+## Leaf State Controllers
+
+| Subsystem | Zone | Files | Responsibility |
+|---|---|---|---|
+| Leaf State Controllers | `leaf-controllers` | `Common/Players/{NaughtDashState,NaughtCharmRuntime}.cs`, `Content/Projectiles/UltimateTimeline*.cs` | Pure leaf dash charge/rollback, charm runtime state and ultimate timeline |
+
+## Time Control
+
+| Subsystem | Zone | Files | Responsibility |
+|---|---|---|---|
+| Time Stop & Fleeting | `time-control` | `Common/Systems/{NihilityTimeStop*,TimeStopSnapshot}.cs`, `Common/GlobalNPCs/NihilityTimeStopNPC.cs`, `Common/GlobalProjectiles/{NihilityTimeStopProjectile,FleetingStepState,FleetingStepProjectile}.cs` | Time-stop state, adapters and Fleeting leaf |
+
+## Visuals & Rendering
+
+| Subsystem | Zone | Files | Responsibility |
+|---|---|---|---|
+| Visual Contracts & Buckets | `visuals` | `Common/Visuals/Contracts/*.cs`, `Common/Visuals/{WeepVisualFrameBuckets,INaught*Renderable}.cs` | Pure leaf renderable interfaces, host callback seam and frame buckets |
+| Render Scopes & Primitives | `visuals` | `Common/Visuals/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive, SpriteBatch and reflection scopes, quads, lines and circles |
+| Domain Presentation | `visuals` | `Common/Visuals/DomainPresentation*.cs` | Pure leaf domain live/hold snapshot seam, mask/waterline and shader params |
+| Ultimate 3D Data | `visuals` | `Common/Visuals/Ult3D/{Ult3DScene,Ult3DProjection,UltPlayerPose,Ult*3D,UltRenderTuning}.cs` | Pure per-cast Ult3DScene seam, 3D geometry, projection and tuning |
+| Slash Geometry | `visuals` | `Common/Visuals/{NaughtSlashArcDef,NaughtSlashArcGeometry*,NaughtSlashBandSample}.cs` | Server-safe deterministic slash arc geometry and beat presets |
+| Afterimages & Sheath | `visuals` | `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer,NaughtSheathTuning}.cs` | Player trails, sheath layer and sheath offsets/palette tuning |
+| Ultimate 3D Presentation | `visuals` | `Common/Visuals/Ult3D/Ult3DRenderHandle*.cs` | Weapon, environment, ribbon, sheath and seam 2.5D rendering |
+| Slash Rendering | `visuals` | `Common/Visuals/{NaughtSlashArcRenderer,NaughtSlashRenderSystem}.cs` | GPU arc renderer consuming swing/mirror renderable seams |
+| Octobolt Rendering | `visuals` | `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,ICycleSlashRenderable,IRiftRenderable}.cs` | Portal passes, rift/cycle-slash buckets and VFX geometry |
+| Rainblade Flower | `visuals` | `Common/Visuals/RainbladeFlowerSystem*.cs` | Target-following five-petal cleave bloom and lingering core |
+| Domain Atmosphere | `visuals` | `Common/Visuals/{DomainAtmosphereSystem*,DomainAtmosphereTuning}.cs` | Client-local atmosphere particles and rain impacts |
+| Domain Water | `visuals` | `Common/Visuals/Water/*.cs`, `Common/Visuals/DomainWaterWakeTuning.cs` | Reflection capture/composite, wakes, waterline, tuning and ult ripples |
+| Ultimate Music | `visuals` | `Common/Visuals/UltMusicSystem.cs` | Client-singleton ultimate music lifecycle |
+| Volumetric Mist | `visuals` | `Common/Visuals/WeepVolumetricMist.cs` | Shared volumetric mist renderer over leaf emitter contracts |
+| Domain, Starfield & Bloom | `visuals` | `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*,NaughtDomainAttackVisuals}.cs` | Domain scenery, starfield lensing, bloom and stage attack snapshots |
+| Dismember | `visuals` | `Common/Visuals/Dismember/*.cs` | Actor geometry, target filtering, draw hook, tuning and capture |
+| Screen-Break Finisher | `visuals` | `Common/Visuals/ScreenBreak{Envelope,FinisherSystem*,TexturePack}.cs` | Phase envelope, capture composition, shard presentation and overlay push |
+| Distortion & Entity Chains | `visuals` | `Common/Visuals/{WeepDualFieldDistortionSystem,WeepEntityChainSystem}.cs` | Dual-field distortion masks and entity shader chains |
+| World Render Hub | `visuals` | `Common/Visuals/{WeepWorldRenderHub,WeepProjectileBucketClassifier,CrimsonKnotDrawAdapter}.cs` | Pass registration/cleanup, visual lifecycle root, bucket scan and knot draw |
+
+## Shaders
+
+| Subsystem | Zone | Files | Responsibility |
+|---|---|---|---|
+| Shaders & HLSL | `shaders` | `Content/Shaders/ShaderLoader.cs`, `Content/Shaders/*.fx`, `Content/Shaders/Include/*.fxh` | Shader bindings, effect sources and shared Weep HLSL headers |
+
+## Particles
+
+| Subsystem | Zone | Files | Responsibility |
+|---|---|---|---|
+| Particles | `particles` | `Content/Visuals/Particles/*.cs` | WeepParticle spawn/cache plumbing, reflection tracking and *PRT types |
+
+## UI & Ledger
+
+| Subsystem | Zone | Files | Responsibility |
+|---|---|---|---|
+| HUD, Ledger & Charms UI | `ui` | `Common/UI/*.cs`, `Common/UI/NihilityLedger/*.cs` | Non-Heir registration, HUD queries, orb, ledger, charms and theme |
+
+## Combat & Kit Peers
+
+| Subsystem | Zone | Files | Responsibility |
+|---|---|---|---|
+| Items | `combat-peer` | `Content/Items/{Weapons/Naught,Accessories/AlongThePassingShore,Debug/NihilityDebugItem}.cs` | Weapon input dispatch, Signature Light Cone accessory and debug controls |
+| Player State & Combat | `combat-peer` | `Common/Players/{NaughtPlayer*,AcheronLightConePlayer,NihilityDebugPlayer,UltCameraSystem}.cs` | NaughtPlayer combat/domain/net/input, Light Cone runtime, debug and camera |
+| Octobolt Controller | `combat-peer` | `Common/Players/OctoboltVolleyController*.cs` | Player-owned volley state, planning, rewards and execution |
+| Knot & Debuff NPC State | `combat-peer` | `Common/GlobalNPCs/{CrimsonKnotGlobalNPC*,KnotVisualMode,KnotVisualPolicy}.cs` | CrimsonKnotGlobalNpc attribution, crucible spread, targeting and knot presentation |
+| Debuff & Knot Systems | `combat-peer` | `Common/Systems/{CrimsonKnotSystem*,AttributedNpcDebuffSystem*,Debuff*,LegacyBladeCompatBridge}.cs` | Knot passes, attributed debuff adapters, reward policy and ally bridge |
+| Buff Mirrors & Debuffs | `combat-peer` | `Content/Buffs/*.cs` | Player mirrors and NPC debuff definitions including NihilityDomainDebuff |
+| Fleeting Step System | `combat-peer` | `Common/GlobalProjectiles/FleetingStepSystem*.cs` | Fleeting Step freeze orchestration and multiplayer state replication |
+| Networking & Authority | `combat-peer` | `Common/Networking/{WeepNet,WeepNetPacket,WeepNetworkSystem,WeepProjectile,WeepProjectileRef,IWeepCasterProjectile,CasterProjectile*,DomainNet*,DismemberNet,UltimateNet}.cs` | Authority, packets, projectile refs, typed damage and replication |
+| World Snapshots | `combat-peer` | `Common/Systems/WeepSnapshotSystem.cs` | Diagnostic snapshot capture across player, knot, domain and time-stop |
+| Combo, Dash & Clones | `combat-peer` | `Content/Projectiles/{Naught*,Beat3HitGeometry}.cs` | Odachi beats, sure-hit, dash, clones, collector and EX wave |
+| Octobolt Cross-Rift | `combat-peer` | `Content/Projectiles/OctoboltCrossRift*.cs` | Rift lifecycle, shard spawning, ambient effects, combat and lightning |
+| Ultimate Choreography | `combat-peer` | `Content/Projectiles/SlashedDreamUltimate*.cs` | Authority, replica seams, rainblade/resurge phases, camera, siphon and finale |
+| Charm & Beam Projectiles | `combat-peer` | `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/CrimsonKnotTransferBeam.cs` | Charm projectiles and client Crimson Knot transfer beam VFX |
+
+## ModSystem Roster
+
+Declared concrete `ModSystem` subclasses: 17 (`exact`).
+
+## Architectural Invariants
+
+- Visuals, Shaders, Particles, UI, Tuning, Entry/Routing, Progression, Leaf Controllers, and Time Control form a 0-cycle DAG (both Tier 1 IL and Tier 2 Roslyn).
+- Combat-peer zone locks exactMembers to 33 compiled-IL types, 29 logical types (physical net_cue excluded), and 12 logical subsystems.
+- Common/UI is a strict presentation leaf; shared formatting and palette live in WeepTextFormatting and WeepPalette.
+- Content/Shaders, Common/Visuals, WeepVisualFrameBuckets, DomainPresentation, Ult3DScene, NaughtSlashArcGeometry, WeepCompatibility, and NaughtBalanceProfile remain leaves.
+- WeepVisualHost is the sole visual consumer of IWeepDomainVisualHost; DomainNet never touches Projectiles or GlobalNPCs; WeepNetworkSystem never touches Projectiles.
+- UltimateTimeline, NaughtDashState, and NaughtCharmRuntime remain pure leaf controllers.
+- ModContent.GetInstance<WeepForTheDepartedMod>() is banned outside WeepForTheDepartedMod; callers use WeepModRuntime.
+- All 17 concrete ModSystem subclasses are locked in arch_rules.json (New-System Gate).

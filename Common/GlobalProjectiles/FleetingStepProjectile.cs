@@ -56,11 +56,11 @@ public sealed class FleetingStepProjectile : GlobalProjectile
             Phase == 0
             && projectile.hostile
             && WeepNet.Authority
-            && FleetingStepSystem.Frozen
-            && !NihilityTimeStopSystem.IsFrozen
+            && FleetingStepState.Frozen
+            && !NihilityTimeStopState.IsFrozen
             && !projectile.GetGlobalProjectile<NihilityTimeStopProjectile>().IsFrozen
         )
-            FleetingStepSystem.Enroll(projectile, this);
+            FleetingStepState.RequestEnroll(projectile);
 
         if (!Controlled)
             return true;

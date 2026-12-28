@@ -43,6 +43,8 @@ public partial class NaughtHeldSwing : WeepProjectile
 
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";
 
+    internal override bool ExemptFromTimeStop => true;
+
     public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     public int ComboStep

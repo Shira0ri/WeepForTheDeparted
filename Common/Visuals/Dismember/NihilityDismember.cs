@@ -40,6 +40,7 @@ public partial class NihilityDismember : ModSystem
     /// Normalized convergence [0, 1] pulling severed shards back together on sheath.
     /// </summary>
     public static float ReassembleFactor { get; set; }
+    internal static bool IsDrawHookActive { get; set; }
 
     public static void SnapBackAll()
     {
@@ -548,7 +549,6 @@ public partial class NihilityDismember : ModSystem
         negHalfScratch.Clear();
         nextShardsScratch.Clear();
         lastAudioTick = 0;
-        NihilityDismemberRender.ResetSession();
     }
 
     public override void OnWorldLoad() => ResetSession();

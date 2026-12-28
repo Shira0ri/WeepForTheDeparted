@@ -44,6 +44,8 @@ public class NaughtSlashVisual : WeepProjectile, INaughtMirrorRenderable
 
     public override string Texture => "ChrysosLib/Assets/Textures/SlashBrush01";
 
+    internal override bool ExemptFromTimeStop => true;
+
     public override void SetDefaults()
     {
         Projectile.width = 16;

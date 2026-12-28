@@ -32,7 +32,15 @@ public sealed class WeepNetworkSystem : ModSystem
 
     public override void OnWorldUnload() => ClearWorld();
 
-    public override void Load() => WeepVisualHost.RegisterDomain(new DomainVisualHost());
+    public override void Load()
+    {
+        WeepVisualHost.RegisterDomain(new DomainVisualHost());
+        FleetingStepState.SetPlayerSlowTimerQuery(static player =>
+        {
+            var naught = player.GetModPlayer<NaughtPlayer>();
+            return naught.IsFleetingStepSlowActive ? naught.FleetingStepSlowTimer : 0;
+        });
+    }
 
     private sealed class DomainVisualHost : IWeepDomainVisualHost
     {
@@ -101,6 +109,7 @@ public sealed class WeepNetworkSystem : ModSystem
 
     public override void Unload()
     {
+        FleetingStepState.SetPlayerSlowTimerQuery(null);
         WeepVisualHost.ClearDomain();
         ClearWorld();
     }

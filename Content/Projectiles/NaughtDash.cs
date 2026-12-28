@@ -22,6 +22,8 @@ public partial class NaughtDash : WeepProjectile
 {
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
+    internal override bool ExemptFromTimeStop => true;
+
     public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     internal const int DashDuration = 7;

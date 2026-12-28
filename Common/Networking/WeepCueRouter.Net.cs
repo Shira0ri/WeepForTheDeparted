@@ -159,11 +159,7 @@ internal static partial class WeepCueRouter
                 break;
             case WeepCueId.KnotTransferBeam:
                 if (ResolveValidatedCueTarget(target, targetGeneration) != null)
-                    CrimsonKnotTransferBeam.SpawnBeam(
-                        listener.GetSource_FromThis(),
-                        position,
-                        target
-                    );
+                    transferBeamSpawner?.Invoke(listener.GetSource_FromThis(), position, target);
                 break;
             case WeepCueId.PassiveDreamTick:
                 PlayCue(cueId, position, variant);
@@ -225,7 +221,7 @@ internal static partial class WeepCueRouter
         target < Main.maxNPCs
         && Main.npc[target].active
         && targetGeneration != 0
-        && Main.npc[target].GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration == targetGeneration
+        && WeepNpcGeneration.Get(target) == targetGeneration
             ? Main.npc[target]
             : null;
 

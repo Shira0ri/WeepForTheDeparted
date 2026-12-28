@@ -181,9 +181,9 @@ public static class AcheronUiTests
         Check(string.Equals(truncated, "a...", StringComparison.Ordinal));
 
         float[] sample = [1f, 2f];
-        Check(MathF.Abs(AcheronLedgerBuilder.SafeArrayAt(sample, 1, 9f) - 2f) < 0.001f);
-        Check(MathF.Abs(AcheronLedgerBuilder.SafeArrayAt(sample, 5, 9f) - 9f) < 0.001f);
-        Check(MathF.Abs(AcheronLedgerBuilder.SafeArrayAt(null, 0, 9f) - 9f) < 0.001f);
+        Check(MathF.Abs(WeepTextFormatting.SafeArrayAt(sample, 1, 9f) - 2f) < 0.001f);
+        Check(MathF.Abs(WeepTextFormatting.SafeArrayAt(sample, 5, 9f) - 9f) < 0.001f);
+        Check(MathF.Abs(WeepTextFormatting.SafeArrayAt(null, 0, 9f) - 9f) < 0.001f);
 
         Check(
             AcheronLedgerBuilder
@@ -195,8 +195,8 @@ public static class AcheronUiTests
                 .GetBalanceProfileLabelKey(false)
                 .Contains("Vanilla", StringComparison.Ordinal)
         );
-        Check(!AcheronChrysosRegistration.IsDomainActiveFor(null));
-        Check(AcheronChrysosRegistration.CountActiveClones(null!) == 0);
+        Check(!AcheronHudQueries.IsDomainActiveFor(null));
+        Check(AcheronHudQueries.CountActiveClones(null!) == 0);
     }
 
     private static void TestInspectorHoverPreviewScroll()

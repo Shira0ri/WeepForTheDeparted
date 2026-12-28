@@ -1,23 +1,26 @@
+using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
+using Terraria.DataStructures;
 using Terraria.ID;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Networking;
 
 internal static partial class WeepCueRouter
 {
+    private static Action<IEntitySource, Vector2, int>? transferBeamSpawner;
+
+    internal static void RegisterTransferBeamSpawner(
+        Action<IEntitySource, Vector2, int>? spawner
+    ) => transferBeamSpawner = spawner;
+
     internal static void EmitTransferBeam(NaughtPlayer caster, Vector2 origin, NPC target)
     {
         if (Main.netMode == NetmodeID.SinglePlayer)
-            CrimsonKnotTransferBeam.SpawnBeam(
-                caster.Player.GetSource_FromThis(),
-                origin,
-                target.whoAmI
-            );
+            transferBeamSpawner?.Invoke(caster.Player.GetSource_FromThis(), origin, target.whoAmI);
         else
             EmitTargeted(caster, WeepCueId.KnotTransferBeam, origin, WeepCueTarget.FromNpc(target));
     }

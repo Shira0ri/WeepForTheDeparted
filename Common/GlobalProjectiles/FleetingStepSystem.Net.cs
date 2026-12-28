@@ -81,7 +81,7 @@ public sealed partial class FleetingStepSystem
 
         revision = rev;
         lease = newLease;
-        phase = newPhase;
+        SetPhase(newPhase);
         remaining = duration;
     }
 

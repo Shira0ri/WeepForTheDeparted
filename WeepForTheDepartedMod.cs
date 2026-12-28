@@ -15,12 +15,17 @@ public class WeepForTheDepartedMod : Mod
 {
     internal const int MaxFallbackDebuffTicks = 60 * 60 * 5;
 
-    public override void Load() => WeepCompatibility.Load();
+    public override void Load()
+    {
+        WeepModRuntime.Bind(() => GetPacket(), Logger);
+        WeepCompatibility.Load();
+    }
 
     public override void Unload()
     {
         OctoboltVolleyController.ClearStaticScratch();
         WeepCompatibility.Unload();
+        WeepModRuntime.Clear();
     }
 
     public override void HandlePacket(BinaryReader reader, int whoAmI)

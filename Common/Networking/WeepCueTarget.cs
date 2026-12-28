@@ -1,6 +1,5 @@
 using Microsoft.Xna.Framework;
 using Terraria;
-using WeepForTheDeparted.Common.GlobalNPCs;
 
 namespace WeepForTheDeparted.Common.Networking;
 
@@ -35,11 +34,7 @@ internal readonly record struct WeepCueTarget
             return default;
 
         Vector2 size = includeSize ? new Vector2(npc.width, npc.height) : Vector2.Zero;
-        return FromNpcValues(
-            (ushort)npc.whoAmI,
-            npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration,
-            size
-        );
+        return FromNpcValues((ushort)npc.whoAmI, WeepNpcGeneration.Get(npc), size);
     }
 
     internal static WeepCueTarget FromImpactSize(Vector2 impactSize) =>

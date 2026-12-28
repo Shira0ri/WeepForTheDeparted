@@ -39,8 +39,6 @@ public sealed class NihilityDismemberDrawHook : ModSystem
         Color drawColor
     );
 
-    internal static bool IsHookActive { get; private set; }
-
     public override void Load()
     {
         if (Main.dedServ)
@@ -49,13 +47,13 @@ public sealed class NihilityDismemberDrawHook : ModSystem
         if (FindLoaderMethod(nameof(NPCLoader.PreDraw)) is { } pre)
         {
             MonoModHooks.Add(pre, (PreDrawHookFn)OnPreDraw);
-            IsHookActive = true;
+            NihilityDismember.IsDrawHookActive = true;
         }
         if (FindLoaderMethod(nameof(NPCLoader.PostDraw)) is { } post)
             MonoModHooks.Add(post, (PostDrawHookFn)OnPostDraw);
     }
 
-    public override void Unload() => IsHookActive = false;
+    public override void Unload() => NihilityDismember.IsDrawHookActive = false;
 
     private static MethodInfo? FindLoaderMethod(string name) =>
         typeof(NPCLoader).GetMethod(

@@ -91,7 +91,7 @@ internal static partial class AcheronUltOrbRenderer
         int stacks = Math.Clamp(mp.SlashedDream, 0, AcheronUltOrbTuning.PetalCount);
         int overflow = Math.Max(0, mp.OverflowDream);
         bool ultActive = mp.FindActiveUltimate() is not null;
-        bool domainActive = AcheronChrysosRegistration.IsDomainActiveFor(player);
+        bool domainActive = AcheronHudQueries.IsDomainActiveFor(player);
         bool recastLocked = mp.UltimateRecastCooldown > 0;
         bool isReady = stacks >= AcheronUltOrbTuning.PetalCount && !recastLocked;
         (float domainFrac, float domainLowTimeWeight) = ComputeDomainArcState(

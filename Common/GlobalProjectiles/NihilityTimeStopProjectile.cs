@@ -60,14 +60,11 @@ public sealed class NihilityTimeStopProjectile : GlobalProjectile
         ArgumentNullException.ThrowIfNull(projectile);
         if (
             Main.netMode != NetmodeID.SinglePlayer
-            || projectile.GetGlobalProjectile<FleetingStepProjectile>().Controlled
+            || NihilityTimeStopState.IsExternallyControlled(projectile)
         )
             return true;
 
-        if (
-            NihilityTimeStopSystem.IsFrozen
-            && !NihilityTimeStopSystem.IsProjectileExempt(projectile)
-        )
+        if (NihilityTimeStopState.IsFrozen && !NihilityTimeStopState.IsProjectileExempt(projectile))
         {
             Hold(projectile);
             return false;
@@ -85,8 +82,7 @@ public sealed class NihilityTimeStopProjectile : GlobalProjectile
             return true;
 
         return !(
-            NihilityTimeStopSystem.IsFrozen
-            && !NihilityTimeStopSystem.IsProjectileExempt(projectile)
+            NihilityTimeStopState.IsFrozen && !NihilityTimeStopState.IsProjectileExempt(projectile)
         );
     }
 }

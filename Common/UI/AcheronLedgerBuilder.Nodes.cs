@@ -40,8 +40,10 @@ internal static partial class AcheronLedgerBuilder
             {
                 NaughtBalanceProfile b = WeepBalance.Active;
                 float reachMult = NaughtPlayer.OdachiReachMultiplier;
-                float minTiles = SafeArrayAt(b.ComboBaseReachPx, 0, 0f) * reachMult / 16f;
-                float maxTiles = SafeArrayAt(b.ComboBaseReachPx, 3, 0f) * reachMult / 16f;
+                float minTiles =
+                    WeepTextFormatting.SafeArrayAt(b.ComboBaseReachPx, 0, 0f) * reachMult / 16f;
+                float maxTiles =
+                    WeepTextFormatting.SafeArrayAt(b.ComboBaseReachPx, 3, 0f) * reachMult / 16f;
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.Combo.MetaValue",
                     minTiles,
@@ -58,8 +60,10 @@ internal static partial class AcheronLedgerBuilder
                 NaughtBalanceProfile b = WeepBalance.Active;
                 int dmg = p.GetWeaponDamage(GetDisplayNaughtItem(p));
                 float reachMult = NaughtPlayer.OdachiReachMultiplier;
-                float minTiles = SafeArrayAt(b.ComboBaseReachPx, 0, 0f) * reachMult / 16f;
-                float maxTiles = SafeArrayAt(b.ComboBaseReachPx, 3, 0f) * reachMult / 16f;
+                float minTiles =
+                    WeepTextFormatting.SafeArrayAt(b.ComboBaseReachPx, 0, 0f) * reachMult / 16f;
+                float maxTiles =
+                    WeepTextFormatting.SafeArrayAt(b.ComboBaseReachPx, 3, 0f) * reachMult / 16f;
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.Combo.Description",
                     dmg,
@@ -108,10 +112,10 @@ internal static partial class AcheronLedgerBuilder
             GetLiveStatus = static p =>
             {
                 NaughtPlayer mp = p.GetModPlayer<NaughtPlayer>();
-                int clones = AcheronChrysosRegistration.CountActiveClones(p);
+                int clones = AcheronHudQueries.CountActiveClones(p);
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.FlashStep.LiveStatus",
-                    AcheronChrysosRegistration.FormatDashStatus(mp),
+                    AcheronHudQueries.FormatDashStatus(mp),
                     clones
                 );
             },
@@ -120,9 +124,15 @@ internal static partial class AcheronLedgerBuilder
     private static string FormatFlashStepDescription(Player _)
     {
         NaughtBalanceProfile b = WeepBalance.Active;
-        int d1 = AcheronCharmsCatalog.ToPercent(SafeArrayAt(b.DashSlashDamageMults, 0, 0f));
-        int d2 = AcheronCharmsCatalog.ToPercent(SafeArrayAt(b.DashSlashDamageMults, 1, 0f));
-        int d3 = AcheronCharmsCatalog.ToPercent(SafeArrayAt(b.DashSlashDamageMults, 2, 0f));
+        int d1 = AcheronCharmsCatalog.ToPercent(
+            WeepTextFormatting.SafeArrayAt(b.DashSlashDamageMults, 0, 0f)
+        );
+        int d2 = AcheronCharmsCatalog.ToPercent(
+            WeepTextFormatting.SafeArrayAt(b.DashSlashDamageMults, 1, 0f)
+        );
+        int d3 = AcheronCharmsCatalog.ToPercent(
+            WeepTextFormatting.SafeArrayAt(b.DashSlashDamageMults, 2, 0f)
+        );
         float lastDashMult =
             !b.DashSlashDamageMults.IsDefault && b.DashSlashDamageMults.Length > 0
                 ? b.DashSlashDamageMults[^1]
@@ -235,7 +245,7 @@ internal static partial class AcheronLedgerBuilder
             Kind = ChrysosLedgerTraceKind.Kit,
             GetKeybindOrCost = static () =>
             {
-                string key = AcheronChrysosRegistration.ResolveKey(ChrysosKeybinds.UltKeybind, "V");
+                string key = WeepTextFormatting.ResolveKey(ChrysosKeybinds.UltKeybind, "V");
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.Ultimate.Cost",
                     key,
@@ -245,14 +255,8 @@ internal static partial class AcheronLedgerBuilder
             GetDescription = static _ =>
             {
                 NaughtBalanceProfile b = WeepBalance.Active;
-                string ultKey = AcheronChrysosRegistration.ResolveKey(
-                    ChrysosKeybinds.UltKeybind,
-                    "V"
-                );
-                string domKey = AcheronChrysosRegistration.ResolveKey(
-                    ChrysosKeybinds.SkillKeybind,
-                    "C"
-                );
+                string ultKey = WeepTextFormatting.ResolveKey(ChrysosKeybinds.UltKeybind, "V");
+                string domKey = WeepTextFormatting.ResolveKey(ChrysosKeybinds.SkillKeybind, "C");
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.Ultimate.Description",
                     NaughtPlayer.MaxSlashedDream,
@@ -279,7 +283,7 @@ internal static partial class AcheronLedgerBuilder
             return Language.GetTextValue(
                 LedgerPrefix
                     + (
-                        AcheronChrysosRegistration.IsDomainActiveFor(p)
+                        AcheronHudQueries.IsDomainActiveFor(p)
                             ? "Traces.Ultimate.StatusReadyFull"
                             : "Traces.Ultimate.StatusReadyPartial"
                     )
@@ -317,10 +321,7 @@ internal static partial class AcheronLedgerBuilder
             GetKeybindOrCost = static () =>
             {
                 NaughtBalanceProfile b = WeepBalance.Active;
-                string key = AcheronChrysosRegistration.ResolveKey(
-                    ChrysosKeybinds.SkillKeybind,
-                    "C"
-                );
+                string key = WeepTextFormatting.ResolveKey(ChrysosKeybinds.SkillKeybind, "C");
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.Domain.Cost",
                     key,
@@ -332,10 +333,7 @@ internal static partial class AcheronLedgerBuilder
             {
                 NaughtBalanceProfile b = WeepBalance.Active;
                 bool hasE4 = NaughtPlayer.HasEidolon4;
-                string domKey = AcheronChrysosRegistration.ResolveKey(
-                    ChrysosKeybinds.SkillKeybind,
-                    "C"
-                );
+                string domKey = WeepTextFormatting.ResolveKey(ChrysosKeybinds.SkillKeybind, "C");
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.Domain.Description",
                     domKey,
@@ -352,7 +350,7 @@ internal static partial class AcheronLedgerBuilder
                 );
             },
             GetLiveStatus = static p =>
-                AcheronChrysosRegistration.FormatDomainStatus(p, p.GetModPlayer<NaughtPlayer>()),
+                AcheronHudQueries.FormatDomainStatus(p, p.GetModPlayer<NaughtPlayer>()),
         };
 
     private static ChrysosLedgerEidolonNode[] BuildEidolons() =>

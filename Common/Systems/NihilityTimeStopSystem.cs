@@ -5,8 +5,6 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
-using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Common.Systems;
 
@@ -17,9 +15,8 @@ namespace WeepForTheDeparted.Common.Systems;
 public sealed class NihilityTimeStopSystem : ModSystem
 {
     private static readonly HashSet<string> activeTokens = new(StringComparer.Ordinal);
-    private static int[]? exemptProjectileTypes;
 
-    public static bool IsFrozen => Main.netMode == NetmodeID.SinglePlayer && activeTokens.Count > 0;
+    public static bool IsFrozen => NihilityTimeStopState.IsFrozen;
 
     public static void Enter(string token)
     {
@@ -27,6 +24,7 @@ public sealed class NihilityTimeStopSystem : ModSystem
             return;
 
         activeTokens.Add(token);
+        NihilityTimeStopState.SetFrozen(activeTokens.Count > 0);
     }
 
     public static void Exit(string token)
@@ -35,16 +33,19 @@ public sealed class NihilityTimeStopSystem : ModSystem
             return;
 
         if (activeTokens.Remove(token) && activeTokens.Count == 0)
+        {
+            NihilityTimeStopState.SetFrozen(false);
             ResumeAllEntities();
+        }
     }
 
     public static void ClearAll()
     {
-        if (activeTokens.Count == 0)
-            return;
-
+        bool hadTokens = activeTokens.Count > 0;
         activeTokens.Clear();
-        ResumeAllEntities();
+        NihilityTimeStopState.ResetSession();
+        if (hadTokens)
+            ResumeAllEntities();
     }
 
     private static void ResumeAllEntities()
@@ -76,32 +77,8 @@ public sealed class NihilityTimeStopSystem : ModSystem
         }
     }
 
-    public static bool IsProjectileExempt(Projectile projectile)
-    {
-        if (projectile == null || !projectile.active)
-            return false;
-
-        exemptProjectileTypes ??=
-        [
-            ModContent.ProjectileType<SlashedDreamUltimate>(),
-            ModContent.ProjectileType<NaughtHeldSwing>(),
-            ModContent.ProjectileType<NaughtSlashVisual>(),
-            ModContent.ProjectileType<NaughtDash>(),
-            ModContent.ProjectileType<NaughtDashTrail>(),
-            ModContent.ProjectileType<NaughtClone>(),
-            ModContent.ProjectileType<OctoboltCrossRift>(),
-            ModContent.ProjectileType<MirageWeftThread>(),
-            ModContent.ProjectileType<BloodLotusShockwave>(),
-        ];
-
-        int type = projectile.type;
-        for (int i = 0; i < exemptProjectileTypes.Length; i++)
-        {
-            if (exemptProjectileTypes[i] == type)
-                return true;
-        }
-        return false;
-    }
+    public static bool IsProjectileExempt(Projectile projectile) =>
+        NihilityTimeStopState.IsProjectileExempt(projectile);
 
     public override void Load()
     {
@@ -123,8 +100,8 @@ public sealed class NihilityTimeStopSystem : ModSystem
             On_NPC.UpdateNPC -= HandleNpcUpdate;
             On_NPC.AI -= HandleNpcAi;
         }
-        exemptProjectileTypes = null;
         ClearAll();
+        NihilityTimeStopState.Unload();
     }
 
     public override void ClearWorld() => ClearAll();

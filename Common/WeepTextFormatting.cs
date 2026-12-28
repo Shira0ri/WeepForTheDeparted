@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Immutable;
 using System.Globalization;
 using ChrysosLib.UI;
 using Terraria.ModLoader;
@@ -39,4 +40,10 @@ internal static class WeepTextFormatting
             ? null
             : resolved;
     }
+
+    internal static float SafeArrayAt(float[]? values, int index, float fallback) =>
+        values is not null && (uint)index < (uint)values.Length ? values[index] : fallback;
+
+    internal static float SafeArrayAt(ImmutableArray<float> values, int index, float fallback) =>
+        !values.IsDefault && (uint)index < (uint)values.Length ? values[index] : fallback;
 }

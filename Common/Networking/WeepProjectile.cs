@@ -1,19 +1,33 @@
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
-using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Common.GlobalNPCs;
+using WeepForTheDeparted.Common.Systems;
 
 namespace WeepForTheDeparted.Common.Networking;
 
-public abstract class WeepProjectile : ModProjectile
+public abstract class WeepProjectile : ModProjectile, IWeepCasterProjectile
 {
     private const int MalformedLogCooldownTicks = 300;
     private static uint lastMalformedLogTick;
     private static bool hasLoggedMalformed;
+
+    internal virtual bool ExemptFromTimeStop => false;
+
+    internal virtual void OnCasterLost() { }
+
+    internal virtual DebuffRewardSource DebuffRewardSource => DebuffRewardSource.Normal;
+
+    void IWeepCasterProjectile.OnCasterLost() => OnCasterLost();
+
+    DebuffRewardSource IWeepCasterProjectile.DebuffRewardSource => DebuffRewardSource;
+
+    public override void SetStaticDefaults()
+    {
+        if (ExemptFromTimeStop)
+            NihilityTimeStopState.RegisterExemptProjectileType(Type);
+    }
 
     internal static void ResetMalformedLog()
     {
@@ -50,9 +64,7 @@ public abstract class WeepProjectile : ModProjectile
             {
                 hasLoggedMalformed = true;
                 lastMalformedLogTick = WeepNet.Tick;
-                ModContent
-                    .GetInstance<WeepForTheDepartedMod>()
-                    ?.Logger.Warn("Discarded malformed WeepProjectile extra-AI payload.", ex);
+                WeepModRuntime.Warn("Discarded malformed WeepProjectile extra-AI payload.", ex);
             }
         }
     }

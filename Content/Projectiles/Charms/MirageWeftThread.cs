@@ -19,6 +19,10 @@ public partial class MirageWeftThread : WeepProjectile
 {
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
+    internal override bool ExemptFromTimeStop => true;
+
+    internal override DebuffRewardSource DebuffRewardSource => DebuffRewardSource.MirageWeft;
+
     private const float ThreadHitWidth = 16f;
     private const float HitboxPadding = 16f;
     private const int StripSamples = 18;
@@ -56,6 +60,7 @@ public partial class MirageWeftThread : WeepProjectile
 
     public override void SetStaticDefaults()
     {
+        base.SetStaticDefaults();
         ProjectileID.Sets.DrawScreenCheckFluff[Type] = 4800;
     }
 

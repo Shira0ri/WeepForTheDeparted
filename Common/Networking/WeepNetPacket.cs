@@ -22,7 +22,7 @@ internal sealed class WeepNetPacket : BinaryWriter
     {
         byte[] payload = buffer.ToArray();
         byte[] frame = WeepNet.EncodeFrame(payload);
-        using ModPacket packet = ModContent.GetInstance<WeepForTheDepartedMod>().GetPacket();
+        using ModPacket packet = WeepModRuntime.CreatePacket();
         packet.Write(frame);
         packet.Send(toWho, fromWho);
     }

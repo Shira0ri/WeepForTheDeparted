@@ -51,14 +51,13 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
         hasLoggedMalformed = true;
         lastMalformedLogTick = WeepNet.Tick;
-        ModContent
-            .GetInstance<WeepForTheDepartedMod>()
-            ?.Logger.Warn("Discarded malformed CrimsonKnotGlobalNpc extra-AI.", error);
+        WeepModRuntime.Warn("Discarded malformed CrimsonKnotGlobalNpc extra-AI.", error);
     }
 
     internal static void ResetGenerations()
     {
         nextGeneration = 0;
+        WeepNpcGeneration.ResetAll();
         lastMalformedLogTick = 0;
         hasLoggedMalformed = false;
         lastCrucibleOverlapFrame = uint.MaxValue;
@@ -161,8 +160,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     public override void SetDefaults(NPC npc)
     {
+        ArgumentNullException.ThrowIfNull(npc);
         ResetEntityState();
         SpawnGeneration = WeepNet.Authority ? ++nextGeneration : 0;
+        WeepNpcGeneration.Set(npc.whoAmI, SpawnGeneration);
     }
 
     internal void MarkNetChanges(NPC npc)
@@ -273,6 +274,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (SpawnGeneration != generation)
             ResetKnotVisualState();
         SpawnGeneration = generation;
+        WeepNpcGeneration.Set(npc.whoAmI, generation);
         netRevision = revision;
         CrimsonKnotStacks = stacks;
         MarionetteTetherCount = tethers;

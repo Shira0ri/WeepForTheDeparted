@@ -1,6 +1,6 @@
 using System;
-using System.Collections.Generic;
-using System.Linq;
+using System.IO;
+using ChrysosTools.ArchGuard;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -11,87 +11,8 @@ using WeepForTheDeparted.Common.Visuals.Water;
 
 namespace WeepForTheDeparted.Tests;
 
-internal static partial class VisualDagTests
+internal static class VisualDagTests
 {
-    private static readonly string[] ForbiddenShaderTargets =
-    [
-        "WeepForTheDeparted.Common.GlobalNPCs",
-        "WeepForTheDeparted.Common.Networking",
-        "WeepForTheDeparted.Common.Players",
-        "WeepForTheDeparted.Content.Projectiles",
-    ];
-
-    private static readonly string[] ForbiddenVisualTargets =
-    [
-        "WeepForTheDeparted.Content.Projectiles",
-        "WeepForTheDeparted.Common.Networking",
-        "WeepForTheDeparted.Common.GlobalNPCs",
-        "WeepForTheDeparted.Common.Players",
-        "WeepForTheDeparted.Common.Systems",
-    ];
-
-    private static readonly string[] LeafDisallowedTargets =
-    [
-        "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub",
-        "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem",
-        "WeepForTheDeparted.Common.Visuals.OctoboltPortalRenderSystem",
-        "WeepForTheDeparted.Common.Visuals.OctoboltVfxRenderer",
-        "WeepForTheDeparted.Common.Visuals.Water.DomainWater",
-    ];
-
-    private static readonly string[] UiForbiddenSources =
-    [
-        "WeepForTheDeparted.Content.Items",
-        "WeepForTheDeparted.Content.Buffs",
-        "WeepForTheDeparted.Content.Projectiles",
-        "WeepForTheDeparted.Content.Visuals",
-        "WeepForTheDeparted.Content.Shaders",
-        "WeepForTheDeparted.Common.Configs",
-        "WeepForTheDeparted.Common.Players",
-        "WeepForTheDeparted.Common.GlobalNPCs",
-        "WeepForTheDeparted.Common.GlobalProjectiles",
-        "WeepForTheDeparted.Common.Systems",
-        "WeepForTheDeparted.Common.Networking",
-        "WeepForTheDeparted.Common.Visuals",
-    ];
-
-    private static readonly string[] DomainNetForbiddenTargets =
-    [
-        "WeepForTheDeparted.Content.Projectiles",
-        "WeepForTheDeparted.Common.GlobalNPCs",
-    ];
-
-    private static readonly string[] WeepNetworkSystemForbiddenTargets =
-    [
-        "WeepForTheDeparted.Content.Projectiles",
-    ];
-
-    private static readonly string[] VisualHostForbiddenTargets =
-    [
-        "WeepForTheDeparted.Common.Visuals.WeepVisualHost",
-        "WeepForTheDeparted.Common.Visuals.IWeepDomainVisualHost",
-    ];
-
-    private static readonly string[] LeafControllerForbiddenTargets =
-    [
-        "WeepForTheDeparted.Common.Players.NaughtPlayer",
-        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate",
-        "WeepForTheDeparted.Common.Networking",
-        "WeepForTheDeparted.Common.Visuals",
-        "WeepForTheDeparted.Common.UI",
-        "WeepForTheDeparted.Common.GlobalNPCs",
-        "WeepForTheDeparted.Common.GlobalProjectiles",
-        "WeepForTheDeparted.Content.Items",
-        "WeepForTheDeparted.Content.Visuals",
-        "WeepForTheDeparted.Content.Shaders",
-    ];
-
-    private static readonly string[] PlayerLeafControllerForbiddenTargets =
-    [
-        .. LeafControllerForbiddenTargets,
-        "WeepForTheDeparted.Content.Projectiles",
-    ];
-
     internal static void Run()
     {
         TestDomainPresentationLeaf();
@@ -568,210 +489,53 @@ internal static partial class VisualDagTests
 
     private static void TestCompiledIlDagInvariants()
     {
-        string assemblyPath = typeof(WeepVisualHost).Assembly.Location;
-        Dictionary<string, TypeEdgeSet> graph = BuildCompiledDependencyGraph(assemblyPath);
-
-        AssertNegativeSelfTests(graph);
-
-        var violations = new List<string>();
-        CollectNamespaceDagViolations(graph, violations);
-        CollectTypeDagViolations(graph, violations);
-
+        string repoRoot = FindWeepRepoRoot();
+        string assemblyPath = ResolveProductionAssemblyPath(repoRoot);
+        ArchGuardReport report = ArchGuardApi.EvaluateRepo(repoRoot, assemblyPath);
         Assert(
-            violations.Count == 0,
-            "Compiled-IL DAG violations:\n  - "
-                + string.Join("\n  - ", violations.OrderBy(static v => v, StringComparer.Ordinal))
+            report.Passed,
+            "ArchGuard compiled-IL DAG violations:\n  - " + string.Join("\n  - ", report.Errors)
         );
     }
 
-    private static void AssertNegativeSelfTests(Dictionary<string, TypeEdgeSet> graph)
+    private static string FindWeepRepoRoot()
     {
-        AssertEdgeExists(
-            graph,
-            "WeepForTheDeparted.Common.Networking.WeepNetworkSystem",
-            "WeepForTheDeparted.Common.Visuals.WeepVisualHost",
-            "Negative self-test: WeepNetworkSystem -> WeepVisualHost"
-        );
-        AssertEdgeExists(
-            graph,
-            "WeepForTheDeparted.Common.Visuals.OctoboltPortalRenderSystem",
-            "WeepForTheDeparted.Common.Visuals.OctoboltVfxRenderer",
-            "Negative self-test: OctoboltPortalRenderSystem -> OctoboltVfxRenderer"
-        );
-        AssertEdgeExists(
-            graph,
-            "WeepForTheDeparted.Common.Visuals.Water.DomainWater",
-            "WeepForTheDeparted.Common.Visuals.WeepVisualFrameBuckets",
-            "Negative self-test: DomainWater -> WeepVisualFrameBuckets"
-        );
-    }
-
-    private static void CollectNamespaceDagViolations(
-        Dictionary<string, TypeEdgeSet> graph,
-        List<string> violations
-    )
-    {
-        foreach ((string sourceType, TypeEdgeSet edges) in graph)
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
         {
-            if (IsInNamespacePrefix(edges.OuterNamespace, "WeepForTheDeparted.Content.Shaders"))
-                CollectForbiddenTargets(
-                    sourceType,
-                    edges.Targets,
-                    ForbiddenShaderTargets,
-                    violations
-                );
-
-            if (IsInNamespacePrefix(edges.OuterNamespace, "WeepForTheDeparted.Common.Visuals"))
-            {
-                CollectForbiddenTargets(
-                    sourceType,
-                    edges.Targets,
-                    ForbiddenVisualTargets,
-                    violations
-                );
-                CollectForbiddenTargets(sourceType, edges.Targets, ["ChrysosLib.UI"], violations);
-                if (
-                    !string.Equals(
-                        sourceType,
-                        "WeepForTheDeparted.Common.Visuals.WeepVisualHost",
-                        StringComparison.Ordinal
-                    )
-                )
-                    CollectForbiddenTargets(
-                        sourceType,
-                        edges.Targets,
-                        ["WeepForTheDeparted.Common.Visuals.IWeepDomainVisualHost"],
-                        violations
-                    );
-            }
-
-            if (UiForbiddenSources.Any(prefix => IsInNamespacePrefix(edges.OuterNamespace, prefix)))
-                CollectForbiddenTargets(
-                    sourceType,
-                    edges.Targets,
-                    ["WeepForTheDeparted.Common.UI"],
-                    violations
-                );
+            if (File.Exists(Path.Combine(dir.FullName, "arch_rules.json")))
+                return dir.FullName;
+            dir = dir.Parent;
         }
-    }
 
-    private static void CollectTypeDagViolations(
-        Dictionary<string, TypeEdgeSet> graph,
-        List<string> violations
-    )
-    {
-        CheckLeafDisallowed(
-            graph,
-            "WeepForTheDeparted.Common.Visuals.WeepVisualFrameBuckets",
-            violations
-        );
-        CheckLeafDisallowed(
-            graph,
-            "WeepForTheDeparted.Common.Visuals.DomainPresentation",
-            violations
-        );
-        CheckTypeDisallowed(
-            graph,
-            "WeepForTheDeparted.Common.Networking.DomainNet",
-            DomainNetForbiddenTargets,
-            violations
-        );
-        CheckTypeDisallowed(
-            graph,
-            "WeepForTheDeparted.Common.Networking.WeepNetworkSystem",
-            WeepNetworkSystemForbiddenTargets,
-            violations
-        );
-        CheckTypeDisallowed(
-            graph,
-            "WeepForTheDeparted.Common.Visuals.DomainPresentation",
-            VisualHostForbiddenTargets,
-            violations
-        );
-        CheckTypeDisallowed(
-            graph,
-            "WeepForTheDeparted.Common.Visuals.BlackHoleSky",
-            VisualHostForbiddenTargets,
-            violations
-        );
-        CheckTypeDisallowed(
-            graph,
-            "WeepForTheDeparted.Common.Visuals.NihilityDomainShaderData",
-            VisualHostForbiddenTargets,
-            violations
-        );
-        CheckTypeDisallowed(
-            graph,
-            "WeepForTheDeparted.Content.Projectiles.UltimateTimeline",
-            LeafControllerForbiddenTargets,
-            violations
-        );
-        CheckTypeDisallowed(
-            graph,
-            "WeepForTheDeparted.Common.Players.NaughtDashState",
-            PlayerLeafControllerForbiddenTargets,
-            violations
-        );
-        CheckTypeDisallowed(
-            graph,
-            "WeepForTheDeparted.Common.Players.NaughtCharmRuntime",
-            PlayerLeafControllerForbiddenTargets,
-            violations
+        throw new InvalidOperationException(
+            $"Could not locate arch_rules.json above '{AppContext.BaseDirectory}'."
         );
     }
 
-    private static bool IsInNamespacePrefix(string ns, string prefix) =>
-        string.Equals(ns, prefix, StringComparison.Ordinal)
-        || ns.StartsWith(prefix + ".", StringComparison.Ordinal);
-
-    private static void CollectForbiddenTargets(
-        string sourceType,
-        HashSet<string> targets,
-        string[] forbiddenPrefixes,
-        List<string> violations
-    )
+    private static string ResolveProductionAssemblyPath(string repoRoot)
     {
-        violations.AddRange(
-            targets
-                .Where(target =>
-                    forbiddenPrefixes.Any(prefix => IsInNamespacePrefix(target, prefix))
-                )
-                .Select(target => $"{sourceType} -> {target}")
+        string debugPath = Path.Combine(
+            repoRoot,
+            "bin",
+            "Debug",
+            "net8.0",
+            "WeepForTheDeparted.dll"
         );
-    }
+        if (File.Exists(debugPath))
+            return debugPath;
 
-    private static void CheckLeafDisallowed(
-        Dictionary<string, TypeEdgeSet> graph,
-        string leafType,
-        List<string> violations
-    ) => CheckTypeDisallowed(graph, leafType, LeafDisallowedTargets, violations);
-
-    private static void CheckTypeDisallowed(
-        Dictionary<string, TypeEdgeSet> graph,
-        string typeName,
-        string[] disallowedTargets,
-        List<string> violations
-    )
-    {
-        if (!graph.TryGetValue(typeName, out TypeEdgeSet? edges))
-            throw new InvalidOperationException(
-                $"[VisualDagTests] Type not found in IL graph: {typeName}"
-            );
-        CollectForbiddenTargets(typeName, edges.Targets, disallowedTargets, violations);
-    }
-
-    private static void AssertEdgeExists(
-        Dictionary<string, TypeEdgeSet> graph,
-        string sourceType,
-        string targetType,
-        string label
-    )
-    {
-        Assert(
-            graph.TryGetValue(sourceType, out TypeEdgeSet? edges)
-                && edges.Targets.Contains(targetType),
-            $"{label} was not detected by the compiled-IL inspector."
+        string releasePath = Path.Combine(
+            repoRoot,
+            "bin",
+            "Release",
+            "net8.0",
+            "WeepForTheDeparted.dll"
         );
+        if (File.Exists(releasePath))
+            return releasePath;
+
+        return typeof(WeepVisualHost).Assembly.Location;
     }
 
     private sealed class FakeKnotHost : IWeepKnotVisualHost

@@ -26,7 +26,7 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         Vector2 screenPos,
         Color drawColor
     ) =>
-        NihilityDismemberDrawHook.IsHookActive
+        NihilityDismember.IsDrawHookActive
         || NihilityDismemberRender.IsCapturingSnapshot
         || NihilityDismember.Actors.Count == 0
         || !TryDrawDismembered(npc, spriteBatch, drawColor);

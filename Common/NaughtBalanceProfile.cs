@@ -131,8 +131,4 @@ public sealed record NaughtBalanceProfile
     public int ExFollowUpBounceCount { get; init; }
     public float ExFollowUpRiftRadiusPx { get; init; }
     public int ExFollowUpCooldownTicks { get; init; }
-
-    public static NaughtBalanceProfile Vanilla => WeepBalance.Vanilla;
-    public static NaughtBalanceProfile Calamity => WeepBalance.Calamity;
-    public static NaughtBalanceProfile Active => WeepBalance.Active;
 }

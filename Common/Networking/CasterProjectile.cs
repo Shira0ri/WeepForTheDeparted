@@ -8,7 +8,6 @@ using Terraria.DataStructures;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Networking;
 
@@ -23,12 +22,12 @@ public sealed partial class CasterProjectile : GlobalProjectile
 
     public override bool InstancePerEntity => true;
 
-    internal static bool IsWeep(ModProjectile projectile) => projectile is WeepProjectile;
+    internal static bool IsWeep(ModProjectile projectile) => projectile is IWeepCasterProjectile;
 
     public override bool AppliesToEntity(Projectile projectile, bool lateInstantiation)
     {
         ArgumentNullException.ThrowIfNull(projectile);
-        return lateInstantiation && projectile.ModProjectile is WeepProjectile;
+        return lateInstantiation && projectile.ModProjectile is IWeepCasterProjectile;
     }
 
     internal static void ResetGenerations() => nextGeneration = 0;
@@ -342,8 +341,8 @@ public sealed partial class CasterProjectile : GlobalProjectile
 
         if (WeepNet.Authority)
         {
-            if (projectile.ModProjectile is NaughtClone clone)
-                clone.SuppressCycleOnKill = true;
+            if (projectile.ModProjectile is IWeepCasterProjectile weep)
+                weep.OnCasterLost();
             projectile.Kill();
         }
         else if (projectile.timeLeft < 2)

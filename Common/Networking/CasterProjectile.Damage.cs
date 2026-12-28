@@ -154,8 +154,8 @@ public sealed partial class CasterProjectile : GlobalProjectile
     {
         using var source = Systems.AttributedNpcDebuffSystem.EnterSource(
             player,
-            projectile.ModProjectile is Content.Projectiles.Charms.MirageWeftThread
-                ? Systems.DebuffRewardSource.MirageWeft
+            projectile.ModProjectile is IWeepCasterProjectile weep
+                ? weep.DebuffRewardSource
                 : Systems.DebuffRewardSource.Normal
         );
         int damage = naught.StrikeNPC(

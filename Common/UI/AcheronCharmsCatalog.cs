@@ -5,16 +5,14 @@ namespace WeepForTheDeparted.Common.UI;
 
 internal static partial class AcheronCharmsCatalog
 {
-    internal const string InscriptionPrefix = "Mods.WeepForTheDeparted.NihilityInscriptions.";
-
     public static string GetSlotName(int slot) =>
-        Language.GetTextValue($"{InscriptionPrefix}Slots.{slot}.Name");
+        Language.GetTextValue($"{AcheronCharmDef.InscriptionPrefix}Slots.{slot}.Name");
 
     public static string GetSlotRoman(int slot) =>
-        Language.GetTextValue($"{InscriptionPrefix}Slots.{slot}.Numeral");
+        Language.GetTextValue($"{AcheronCharmDef.InscriptionPrefix}Slots.{slot}.Numeral");
 
     public static string GetSlotSubtitle(int slot) =>
-        Language.GetTextValue($"{InscriptionPrefix}Slots.{slot}.Subtitle");
+        Language.GetTextValue($"{AcheronCharmDef.InscriptionPrefix}Slots.{slot}.Subtitle");
 
     public static readonly AcheronCharmDef[] AllCharms =
     {

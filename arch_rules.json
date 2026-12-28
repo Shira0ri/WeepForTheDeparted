@@ -1,0 +1,1232 @@
+{
+  "schemaVersion": 1,
+  "repoName": "WeepForTheDeparted",
+  "assemblyName": "WeepForTheDeparted",
+  "rootNamespace": "WeepForTheDeparted",
+  "modClass": "WeepForTheDeparted.WeepForTheDepartedMod",
+  "zones": [
+    {
+      "id": "entry",
+      "name": "Entry & Routing Primitives",
+      "kind": "sealed",
+      "cyclePolicy": "zero",
+      "namespaces": [
+        "WeepForTheDeparted"
+      ]
+    },
+    {
+      "id": "tuning",
+      "name": "Balance, Tuning & Config",
+      "kind": "tuning",
+      "cyclePolicy": "zero",
+      "namespaces": [
+        "WeepForTheDeparted.Common",
+        "WeepForTheDeparted.Common.Configs"
+      ]
+    },
+    {
+      "id": "progression",
+      "name": "Progression",
+      "kind": "sealed",
+      "cyclePolicy": "zero",
+      "namespaces": []
+    },
+    {
+      "id": "leaf-controllers",
+      "name": "Leaf State Controllers",
+      "kind": "sealed",
+      "cyclePolicy": "zero",
+      "namespaces": []
+    },
+    {
+      "id": "time-control",
+      "name": "Time Control",
+      "kind": "sealed",
+      "cyclePolicy": "zero",
+      "namespaces": []
+    },
+    {
+      "id": "visuals",
+      "name": "Visuals & Rendering",
+      "kind": "sealed",
+      "cyclePolicy": "zero",
+      "namespaces": [
+        "WeepForTheDeparted.Common.Visuals"
+      ]
+    },
+    {
+      "id": "shaders",
+      "name": "Shaders",
+      "kind": "sealed",
+      "cyclePolicy": "zero",
+      "namespaces": [
+        "WeepForTheDeparted.Content.Shaders"
+      ]
+    },
+    {
+      "id": "particles",
+      "name": "Particles",
+      "kind": "sealed",
+      "cyclePolicy": "zero",
+      "namespaces": [
+        "WeepForTheDeparted.Content.Visuals.Particles"
+      ]
+    },
+    {
+      "id": "ui",
+      "name": "UI & Ledger",
+      "kind": "sealed",
+      "cyclePolicy": "zero",
+      "namespaces": [
+        "WeepForTheDeparted.Common.UI"
+      ]
+    },
+    {
+      "id": "combat-peer",
+      "name": "Combat & Kit Peers",
+      "kind": "combat-peer",
+      "cyclePolicy": "exactMembers",
+      "namespaces": [
+        "WeepForTheDeparted.Common.Players",
+        "WeepForTheDeparted.Common.GlobalNPCs",
+        "WeepForTheDeparted.Common.GlobalProjectiles",
+        "WeepForTheDeparted.Common.Systems",
+        "WeepForTheDeparted.Common.Networking",
+        "WeepForTheDeparted.Content.Buffs",
+        "WeepForTheDeparted.Content.Items",
+        "WeepForTheDeparted.Content.Projectiles"
+      ],
+      "allowedSccs": [
+        [
+          "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc",
+          "WeepForTheDeparted.Common.GlobalProjectiles.FleetingStepProjectile",
+          "WeepForTheDeparted.Common.GlobalProjectiles.FleetingStepSystem",
+          "WeepForTheDeparted.Common.Networking.CasterProjectile",
+          "WeepForTheDeparted.Common.Networking.DismemberNet",
+          "WeepForTheDeparted.Common.Networking.DomainNet",
+          "WeepForTheDeparted.Common.Networking.UltimateNet",
+          "WeepForTheDeparted.Common.Networking.WeepCueRouter",
+          "WeepForTheDeparted.Common.Networking.WeepNet",
+          "WeepForTheDeparted.Common.Networking.WeepNetPacket",
+          "WeepForTheDeparted.Common.Networking.WeepProjectile",
+          "WeepForTheDeparted.Common.Networking.WeepProjectileRef",
+          "WeepForTheDeparted.Common.Players.AcheronLightConePlayer",
+          "WeepForTheDeparted.Common.Players.NaughtPlayer",
+          "WeepForTheDeparted.Common.Players.OctoboltVolleyController",
+          "WeepForTheDeparted.Common.Systems.AttributedNpcDebuffSystem",
+          "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem",
+          "WeepForTheDeparted.Content.Buffs.NihilityDomainDebuff",
+          "WeepForTheDeparted.Content.Items.Weapons.Naught",
+          "WeepForTheDeparted.Content.Projectiles.Charms.BloodBlossomNeedle",
+          "WeepForTheDeparted.Content.Projectiles.Charms.BloodLotusShockwave",
+          "WeepForTheDeparted.Content.Projectiles.Charms.MirageWeftThread",
+          "WeepForTheDeparted.Content.Projectiles.Charms.ThunderCoreBolt",
+          "WeepForTheDeparted.Content.Projectiles.Charms.VoidFissure",
+          "WeepForTheDeparted.Content.Projectiles.NaughtClone",
+          "WeepForTheDeparted.Content.Projectiles.NaughtCycleSlash",
+          "WeepForTheDeparted.Content.Projectiles.NaughtDash",
+          "WeepForTheDeparted.Content.Projectiles.NaughtDashTrail",
+          "WeepForTheDeparted.Content.Projectiles.NaughtExWave",
+          "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing",
+          "WeepForTheDeparted.Content.Projectiles.NaughtSlashVisual",
+          "WeepForTheDeparted.Content.Projectiles.OctoboltCrossRift",
+          "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate"
+        ]
+      ],
+      "allowedLogicalSccs": [
+        [
+          "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc",
+          "WeepForTheDeparted.Common.GlobalProjectiles.FleetingStepSystem",
+          "WeepForTheDeparted.Common.Networking.CasterProjectile",
+          "WeepForTheDeparted.Common.Networking.DismemberNet",
+          "WeepForTheDeparted.Common.Networking.DomainNet",
+          "WeepForTheDeparted.Common.Networking.UltimateNet",
+          "WeepForTheDeparted.Common.Networking.WeepProjectile",
+          "WeepForTheDeparted.Common.Networking.WeepProjectileRef",
+          "WeepForTheDeparted.Common.Players.AcheronLightConePlayer",
+          "WeepForTheDeparted.Common.Players.NaughtPlayer",
+          "WeepForTheDeparted.Common.Players.OctoboltVolleyController",
+          "WeepForTheDeparted.Common.Systems.AttributedNpcDebuffSystem",
+          "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem",
+          "WeepForTheDeparted.Content.Buffs.NihilityDomainDebuff",
+          "WeepForTheDeparted.Content.Items.Weapons.Naught",
+          "WeepForTheDeparted.Content.Projectiles.Charms.BloodBlossomNeedle",
+          "WeepForTheDeparted.Content.Projectiles.Charms.BloodLotusShockwave",
+          "WeepForTheDeparted.Content.Projectiles.Charms.MirageWeftThread",
+          "WeepForTheDeparted.Content.Projectiles.Charms.ThunderCoreBolt",
+          "WeepForTheDeparted.Content.Projectiles.Charms.VoidFissure",
+          "WeepForTheDeparted.Content.Projectiles.NaughtClone",
+          "WeepForTheDeparted.Content.Projectiles.NaughtCycleSlash",
+          "WeepForTheDeparted.Content.Projectiles.NaughtDash",
+          "WeepForTheDeparted.Content.Projectiles.NaughtDashTrail",
+          "WeepForTheDeparted.Content.Projectiles.NaughtExWave",
+          "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing",
+          "WeepForTheDeparted.Content.Projectiles.NaughtSlashVisual",
+          "WeepForTheDeparted.Content.Projectiles.OctoboltCrossRift",
+          "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate"
+        ]
+      ],
+      "allowedSubsystemSccs": [
+        [
+          "buffs",
+          "charm-projectiles",
+          "combo-dash-clones",
+          "cross-rift",
+          "debuff-systems",
+          "fleeting-step-system",
+          "items",
+          "knot-npc",
+          "networking",
+          "octobolt-controller",
+          "player-state",
+          "ultimate"
+        ]
+      ]
+    }
+  ],
+  "subsystems": [
+    {
+      "id": "mod-entry",
+      "name": "Mod Entry",
+      "zone": "entry",
+      "domainKey": "entry",
+      "files": [
+        "WeepForTheDepartedMod.cs"
+      ],
+      "responsibility": "Mod lifecycle, compatibility init and packet dispatch",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "routing-primitives",
+      "name": "Routing Primitives",
+      "zone": "entry",
+      "domainKey": "net",
+      "files": [
+        "Common/Networking/{WeepModRuntime,WeepNpcGeneration,WeepNpcRef,WeepCueTarget,WeepCueId,WeepPacketType}.cs"
+      ],
+      "responsibility": "Runtime handle, NPC generation table and entity/cue leaf primitives",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "cue-router",
+      "name": "Cue Router",
+      "zone": "entry",
+      "domainKey": "net",
+      "files": [
+        "Common/Networking/WeepCueRouter*.cs"
+      ],
+      "responsibility": "Routed feedback dispatch, PresentationCue framing, dedup and delivery",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "balance-config",
+      "name": "Balance & Config",
+      "zone": "tuning",
+      "domainKey": "tuning",
+      "files": [
+        "Common/{WeepBalance,NaughtBalanceProfile,NaughtAttackSpeed,WeepLightConeTuning,WeepCompatibility,WeepTextFormatting}.cs",
+        "Common/Configs/*.cs"
+      ],
+      "responsibility": "Balance profiles, attack speed, compatibility, text formatting and configs",
+      "isNoiseDefault": true
+    },
+    {
+      "id": "presentation-tuning",
+      "name": "Presentation Tuning",
+      "zone": "tuning",
+      "domainKey": "tuning",
+      "files": [
+        "Common/{WeepOctobolt,CrimsonKnotVisual,WeepAudio,ScreenBreak*,RainbladeFlower,NaughtSureHitDebug,WeepDistortion,WeepEntityChain,WeepMist}*Tuning.cs",
+        "Common/{OctoboltClonePosePreset,WeepSound,WeepPalette}.cs"
+      ],
+      "responsibility": "Audio, palette, pose, VFX and post-process tuning",
+      "isNoiseDefault": true
+    },
+    {
+      "id": "domain-tuning",
+      "name": "Domain Tuning",
+      "zone": "tuning",
+      "domainKey": "tuning",
+      "files": [
+        "Common/{NihilityDomainVisualTuning,DomainStarTuning,DomainWaveTuning,NaughtDomainAttackTuning,DomainEligibilityParams}.cs"
+      ],
+      "responsibility": "Domain palette, starfield lensing, wave, attack visual and eligibility parameters",
+      "isNoiseDefault": true
+    },
+    {
+      "id": "progression",
+      "name": "Progression",
+      "zone": "progression",
+      "domainKey": "world",
+      "files": [
+        "Common/Systems/NihilityProgression.cs"
+      ],
+      "responsibility": "Unlocks, scaled damage and bonus crit",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "leaf-controllers",
+      "name": "Leaf State Controllers",
+      "zone": "leaf-controllers",
+      "domainKey": "player",
+      "files": [
+        "Common/Players/{NaughtDashState,NaughtCharmRuntime}.cs",
+        "Content/Projectiles/UltimateTimeline*.cs"
+      ],
+      "responsibility": "Pure leaf dash charge/rollback, charm runtime state and ultimate timeline",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "time-control",
+      "name": "Time Stop & Fleeting",
+      "zone": "time-control",
+      "domainKey": "world",
+      "files": [
+        "Common/Systems/{NihilityTimeStop*,TimeStopSnapshot}.cs",
+        "Common/GlobalNPCs/NihilityTimeStopNPC.cs",
+        "Common/GlobalProjectiles/{NihilityTimeStopProjectile,FleetingStepState,FleetingStepProjectile}.cs"
+      ],
+      "responsibility": "Time-stop state, adapters and Fleeting leaf",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "items",
+      "name": "Items",
+      "zone": "combat-peer",
+      "domainKey": "entry",
+      "files": [
+        "Content/Items/{Weapons/Naught,Accessories/AlongThePassingShore,Debug/NihilityDebugItem}.cs"
+      ],
+      "responsibility": "Weapon input dispatch, Signature Light Cone accessory and debug controls",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "player-state",
+      "name": "Player State & Combat",
+      "zone": "combat-peer",
+      "domainKey": "player",
+      "files": [
+        "Common/Players/{NaughtPlayer*,AcheronLightConePlayer,NihilityDebugPlayer,UltCameraSystem}.cs"
+      ],
+      "responsibility": "NaughtPlayer combat/domain/net/input, Light Cone runtime, debug and camera",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "octobolt-controller",
+      "name": "Octobolt Controller",
+      "zone": "combat-peer",
+      "domainKey": "player",
+      "files": [
+        "Common/Players/OctoboltVolleyController*.cs"
+      ],
+      "responsibility": "Player-owned volley state, planning, rewards and execution",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "knot-npc",
+      "name": "Knot & Debuff NPC State",
+      "zone": "combat-peer",
+      "domainKey": "world",
+      "files": [
+        "Common/GlobalNPCs/{CrimsonKnotGlobalNPC*,KnotVisualMode,KnotVisualPolicy}.cs"
+      ],
+      "responsibility": "CrimsonKnotGlobalNpc attribution, crucible spread, targeting and knot presentation",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "debuff-systems",
+      "name": "Debuff & Knot Systems",
+      "zone": "combat-peer",
+      "domainKey": "world",
+      "files": [
+        "Common/Systems/{CrimsonKnotSystem*,AttributedNpcDebuffSystem*,Debuff*,LegacyBladeCompatBridge}.cs"
+      ],
+      "responsibility": "Knot passes, attributed debuff adapters, reward policy and ally bridge",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "buffs",
+      "name": "Buff Mirrors & Debuffs",
+      "zone": "combat-peer",
+      "domainKey": "world",
+      "files": [
+        "Content/Buffs/*.cs"
+      ],
+      "responsibility": "Player mirrors and NPC debuff definitions including NihilityDomainDebuff",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "fleeting-step-system",
+      "name": "Fleeting Step System",
+      "zone": "combat-peer",
+      "domainKey": "projectiles",
+      "files": [
+        "Common/GlobalProjectiles/FleetingStepSystem*.cs"
+      ],
+      "responsibility": "Fleeting Step freeze orchestration and multiplayer state replication",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "networking",
+      "name": "Networking & Authority",
+      "zone": "combat-peer",
+      "domainKey": "net",
+      "files": [
+        "Common/Networking/{WeepNet,WeepNetPacket,WeepNetworkSystem,WeepProjectile,WeepProjectileRef,IWeepCasterProjectile,CasterProjectile*,DomainNet*,DismemberNet,UltimateNet}.cs"
+      ],
+      "responsibility": "Authority, packets, projectile refs, typed damage and replication",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "snapshots",
+      "name": "World Snapshots",
+      "zone": "combat-peer",
+      "domainKey": "world",
+      "files": [
+        "Common/Systems/WeepSnapshotSystem.cs"
+      ],
+      "responsibility": "Diagnostic snapshot capture across player, knot, domain and time-stop",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "combo-dash-clones",
+      "name": "Combo, Dash & Clones",
+      "zone": "combat-peer",
+      "domainKey": "projectiles",
+      "files": [
+        "Content/Projectiles/{Naught*,Beat3HitGeometry}.cs"
+      ],
+      "responsibility": "Odachi beats, sure-hit, dash, clones, collector and EX wave",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "cross-rift",
+      "name": "Octobolt Cross-Rift",
+      "zone": "combat-peer",
+      "domainKey": "projectiles",
+      "files": [
+        "Content/Projectiles/OctoboltCrossRift*.cs"
+      ],
+      "responsibility": "Rift lifecycle, shard spawning, ambient effects, combat and lightning",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "ultimate",
+      "name": "Ultimate Choreography",
+      "zone": "combat-peer",
+      "domainKey": "projectiles",
+      "files": [
+        "Content/Projectiles/SlashedDreamUltimate*.cs"
+      ],
+      "responsibility": "Authority, replica seams, rainblade/resurge phases, camera, siphon and finale",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "charm-projectiles",
+      "name": "Charm & Beam Projectiles",
+      "zone": "combat-peer",
+      "domainKey": "projectiles",
+      "files": [
+        "Content/Projectiles/Charms/*.cs",
+        "Content/Projectiles/CrimsonKnotTransferBeam.cs"
+      ],
+      "responsibility": "Charm projectiles and client Crimson Knot transfer beam VFX",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "visual-contracts",
+      "name": "Visual Contracts & Buckets",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/Contracts/*.cs",
+        "Common/Visuals/{WeepVisualFrameBuckets,INaught*Renderable}.cs"
+      ],
+      "responsibility": "Pure leaf renderable interfaces, host callback seam and frame buckets",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "render-scopes",
+      "name": "Render Scopes & Primitives",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs"
+      ],
+      "responsibility": "Primitive, SpriteBatch and reflection scopes, quads, lines and circles",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "domain-presentation",
+      "name": "Domain Presentation",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/DomainPresentation*.cs"
+      ],
+      "responsibility": "Pure leaf domain live/hold snapshot seam, mask/waterline and shader params",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "ult-3d-data",
+      "name": "Ultimate 3D Data",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/Ult3D/{Ult3DScene,Ult3DProjection,UltPlayerPose,Ult*3D,UltRenderTuning}.cs"
+      ],
+      "responsibility": "Pure per-cast Ult3DScene seam, 3D geometry, projection and tuning",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "slash-geometry",
+      "name": "Slash Geometry",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/{NaughtSlashArcDef,NaughtSlashArcGeometry*,NaughtSlashBandSample}.cs"
+      ],
+      "responsibility": "Server-safe deterministic slash arc geometry and beat presets",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "afterimages-sheath",
+      "name": "Afterimages & Sheath",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer,NaughtSheathTuning}.cs"
+      ],
+      "responsibility": "Player trails, sheath layer and sheath offsets/palette tuning",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "ult-3d-render",
+      "name": "Ultimate 3D Presentation",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/Ult3D/Ult3DRenderHandle*.cs"
+      ],
+      "responsibility": "Weapon, environment, ribbon, sheath and seam 2.5D rendering",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "slash-render",
+      "name": "Slash Rendering",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/{NaughtSlashArcRenderer,NaughtSlashRenderSystem}.cs"
+      ],
+      "responsibility": "GPU arc renderer consuming swing/mirror renderable seams",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "octobolt-render",
+      "name": "Octobolt Rendering",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,ICycleSlashRenderable,IRiftRenderable}.cs"
+      ],
+      "responsibility": "Portal passes, rift/cycle-slash buckets and VFX geometry",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "rainblade-flower",
+      "name": "Rainblade Flower",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/RainbladeFlowerSystem*.cs"
+      ],
+      "responsibility": "Target-following five-petal cleave bloom and lingering core",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "domain-atmosphere",
+      "name": "Domain Atmosphere",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/{DomainAtmosphereSystem*,DomainAtmosphereTuning}.cs"
+      ],
+      "responsibility": "Client-local atmosphere particles and rain impacts",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "domain-water",
+      "name": "Domain Water",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/Water/*.cs",
+        "Common/Visuals/DomainWaterWakeTuning.cs"
+      ],
+      "responsibility": "Reflection capture/composite, wakes, waterline, tuning and ult ripples",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "ult-music",
+      "name": "Ultimate Music",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/UltMusicSystem.cs"
+      ],
+      "responsibility": "Client-singleton ultimate music lifecycle",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "volumetric-mist",
+      "name": "Volumetric Mist",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/WeepVolumetricMist.cs"
+      ],
+      "responsibility": "Shared volumetric mist renderer over leaf emitter contracts",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "domain-visuals",
+      "name": "Domain, Starfield & Bloom",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*,NaughtDomainAttackVisuals}.cs"
+      ],
+      "responsibility": "Domain scenery, starfield lensing, bloom and stage attack snapshots",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "dismember",
+      "name": "Dismember",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/Dismember/*.cs"
+      ],
+      "responsibility": "Actor geometry, target filtering, draw hook, tuning and capture",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "screen-break",
+      "name": "Screen-Break Finisher",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/ScreenBreak{Envelope,FinisherSystem*,TexturePack}.cs"
+      ],
+      "responsibility": "Phase envelope, capture composition, shard presentation and overlay push",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "post-process-chains",
+      "name": "Distortion & Entity Chains",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/{WeepDualFieldDistortionSystem,WeepEntityChainSystem}.cs"
+      ],
+      "responsibility": "Dual-field distortion masks and entity shader chains",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "world-render-hub",
+      "name": "World Render Hub",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/{WeepWorldRenderHub,WeepProjectileBucketClassifier,CrimsonKnotDrawAdapter}.cs"
+      ],
+      "responsibility": "Pass registration/cleanup, visual lifecycle root, bucket scan and knot draw",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "shaders",
+      "name": "Shaders & HLSL",
+      "zone": "shaders",
+      "domainKey": "visuals",
+      "files": [
+        "Content/Shaders/ShaderLoader.cs",
+        "Content/Shaders/*.fx",
+        "Content/Shaders/Include/*.fxh"
+      ],
+      "responsibility": "Shader bindings, effect sources and shared Weep HLSL headers",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "particles",
+      "name": "Particles",
+      "zone": "particles",
+      "domainKey": "visuals",
+      "files": [
+        "Content/Visuals/Particles/*.cs"
+      ],
+      "responsibility": "WeepParticle spawn/cache plumbing, reflection tracking and *PRT types",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "ui",
+      "name": "HUD, Ledger & Charms UI",
+      "zone": "ui",
+      "domainKey": "ui",
+      "files": [
+        "Common/UI/*.cs",
+        "Common/UI/NihilityLedger/*.cs"
+      ],
+      "responsibility": "Non-Heir registration, HUD queries, orb, ledger, charms and theme",
+      "isNoiseDefault": false
+    }
+  ],
+  "modSystems": {
+    "exact": [
+      "WeepForTheDeparted.Common.GlobalProjectiles.FleetingStepSystem",
+      "WeepForTheDeparted.Common.Networking.WeepNetworkSystem",
+      "WeepForTheDeparted.Common.Players.UltCameraSystem",
+      "WeepForTheDeparted.Common.Systems.AttributedNpcDebuffSystem",
+      "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem",
+      "WeepForTheDeparted.Common.Systems.LegacyBladeCompatBridge",
+      "WeepForTheDeparted.Common.Systems.NihilityTimeStopSystem",
+      "WeepForTheDeparted.Common.Systems.WeepSnapshotSystem",
+      "WeepForTheDeparted.Common.UI.AcheronChrysosRegistration",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismemberDrawHook",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem",
+      "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem",
+      "WeepForTheDeparted.Common.Visuals.UltMusicSystem",
+      "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader",
+      "WeepForTheDeparted.Content.Visuals.Particles.WeepParticleAssetCache"
+    ],
+    "allowUnlisted": false
+  },
+  "forbiddenRules": [
+    {
+      "name": "shaders-no-gameplay",
+      "sourceNamespaces": [
+        "WeepForTheDeparted.Content.Shaders"
+      ],
+      "forbiddenTargetNamespaces": [
+        "WeepForTheDeparted.Common.GlobalNPCs",
+        "WeepForTheDeparted.Common.Networking",
+        "WeepForTheDeparted.Common.Players",
+        "WeepForTheDeparted.Content.Projectiles"
+      ]
+    },
+    {
+      "name": "visuals-no-gameplay-or-chrysos-ui",
+      "sourceNamespaces": [
+        "WeepForTheDeparted.Common.Visuals"
+      ],
+      "forbiddenTargetNamespaces": [
+        "WeepForTheDeparted.Content.Projectiles",
+        "WeepForTheDeparted.Common.Networking",
+        "WeepForTheDeparted.Common.GlobalNPCs",
+        "WeepForTheDeparted.Common.Players",
+        "WeepForTheDeparted.Common.Systems",
+        "ChrysosLib.UI"
+      ]
+    },
+    {
+      "name": "visuals-domain-host-sole-consumer",
+      "sourceNamespaces": [
+        "WeepForTheDeparted.Common.Visuals"
+      ],
+      "exceptSources": [
+        "WeepForTheDeparted.Common.Visuals.WeepVisualHost"
+      ],
+      "forbiddenTargetTypes": [
+        "WeepForTheDeparted.Common.Visuals.IWeepDomainVisualHost"
+      ]
+    },
+    {
+      "name": "visual-leaves-no-hubs",
+      "sourceTypes": [
+        "WeepForTheDeparted.Common.Visuals.WeepVisualFrameBuckets",
+        "WeepForTheDeparted.Common.Visuals.DomainPresentation"
+      ],
+      "forbiddenTargetTypes": [
+        "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub",
+        "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem",
+        "WeepForTheDeparted.Common.Visuals.OctoboltPortalRenderSystem",
+        "WeepForTheDeparted.Common.Visuals.OctoboltVfxRenderer",
+        "WeepForTheDeparted.Common.Visuals.Water.DomainWater"
+      ]
+    },
+    {
+      "name": "domain-visuals-no-visual-host",
+      "sourceTypes": [
+        "WeepForTheDeparted.Common.Visuals.DomainPresentation",
+        "WeepForTheDeparted.Common.Visuals.BlackHoleSky",
+        "WeepForTheDeparted.Common.Visuals.NihilityDomainShaderData"
+      ],
+      "forbiddenTargetTypes": [
+        "WeepForTheDeparted.Common.Visuals.WeepVisualHost",
+        "WeepForTheDeparted.Common.Visuals.IWeepDomainVisualHost"
+      ]
+    },
+    {
+      "name": "ult3d-scene-leaf",
+      "sourceTypes": [
+        "WeepForTheDeparted.Common.Visuals.Ult3D.Ult3DScene"
+      ],
+      "allowedTargetNamespaces": [
+        "WeepForTheDeparted.Common.Visuals.Ult3D"
+      ],
+      "forbiddenTargetTypes": [
+        "WeepForTheDeparted.Common.Visuals.Ult3D.Ult3DRenderHandle",
+        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate"
+      ]
+    },
+    {
+      "name": "naught-slash-arc-geometry-leaf",
+      "sourceTypes": [
+        "WeepForTheDeparted.Common.Visuals.NaughtSlashArcGeometry"
+      ],
+      "allowedTargetTypes": [
+        "WeepForTheDeparted.Common.Visuals.NaughtSlashArcDef",
+        "WeepForTheDeparted.Common.Visuals.NaughtSlashBandSample"
+      ]
+    },
+    {
+      "name": "ui-strict-leaf",
+      "sourceNamespaces": [
+        "WeepForTheDeparted.Content.Items",
+        "WeepForTheDeparted.Content.Buffs",
+        "WeepForTheDeparted.Content.Projectiles",
+        "WeepForTheDeparted.Content.Visuals",
+        "WeepForTheDeparted.Content.Shaders",
+        "WeepForTheDeparted.Common.Configs",
+        "WeepForTheDeparted.Common.Players",
+        "WeepForTheDeparted.Common.GlobalNPCs",
+        "WeepForTheDeparted.Common.GlobalProjectiles",
+        "WeepForTheDeparted.Common.Systems",
+        "WeepForTheDeparted.Common.Networking",
+        "WeepForTheDeparted.Common.Visuals"
+      ],
+      "forbiddenTargetNamespaces": [
+        "WeepForTheDeparted.Common.UI"
+      ]
+    },
+    {
+      "name": "domain-net-no-projectiles-or-npcs",
+      "sourceTypes": [
+        "WeepForTheDeparted.Common.Networking.DomainNet"
+      ],
+      "forbiddenTargetNamespaces": [
+        "WeepForTheDeparted.Content.Projectiles",
+        "WeepForTheDeparted.Common.GlobalNPCs"
+      ]
+    },
+    {
+      "name": "network-system-no-projectiles",
+      "sourceTypes": [
+        "WeepForTheDeparted.Common.Networking.WeepNetworkSystem"
+      ],
+      "forbiddenTargetNamespaces": [
+        "WeepForTheDeparted.Content.Projectiles"
+      ]
+    },
+    {
+      "name": "ultimate-timeline-leaf",
+      "sourceTypes": [
+        "WeepForTheDeparted.Content.Projectiles.UltimateTimeline"
+      ],
+      "forbiddenTargetNamespaces": [
+        "WeepForTheDeparted.Common.Networking",
+        "WeepForTheDeparted.Common.Visuals",
+        "WeepForTheDeparted.Common.UI",
+        "WeepForTheDeparted.Common.GlobalNPCs",
+        "WeepForTheDeparted.Common.GlobalProjectiles",
+        "WeepForTheDeparted.Content.Items",
+        "WeepForTheDeparted.Content.Visuals",
+        "WeepForTheDeparted.Content.Shaders"
+      ],
+      "forbiddenTargetTypes": [
+        "WeepForTheDeparted.Common.Players.NaughtPlayer",
+        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate"
+      ]
+    },
+    {
+      "name": "player-leaf-controllers",
+      "sourceTypes": [
+        "WeepForTheDeparted.Common.Players.NaughtDashState",
+        "WeepForTheDeparted.Common.Players.NaughtCharmRuntime"
+      ],
+      "forbiddenTargetNamespaces": [
+        "WeepForTheDeparted.Common.Networking",
+        "WeepForTheDeparted.Common.Visuals",
+        "WeepForTheDeparted.Common.UI",
+        "WeepForTheDeparted.Common.GlobalNPCs",
+        "WeepForTheDeparted.Common.GlobalProjectiles",
+        "WeepForTheDeparted.Content.Items",
+        "WeepForTheDeparted.Content.Visuals",
+        "WeepForTheDeparted.Content.Shaders",
+        "WeepForTheDeparted.Content.Projectiles"
+      ],
+      "forbiddenTargetTypes": [
+        "WeepForTheDeparted.Common.Players.NaughtPlayer",
+        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate"
+      ]
+    },
+    {
+      "name": "compatibility-leaf",
+      "sourceTypes": [
+        "WeepForTheDeparted.Common.WeepCompatibility"
+      ],
+      "allowedTargetTypes": [
+        "WeepForTheDeparted.Common.Configs.WeepBalanceMode",
+        "WeepForTheDeparted.Common.Configs.WeepConfig"
+      ]
+    },
+    {
+      "name": "balance-profile-leaf",
+      "sourceTypes": [
+        "WeepForTheDeparted.Common.NaughtBalanceProfile"
+      ],
+      "forbiddenTargetNamespaces": [
+        "WeepForTheDeparted.Common.Players",
+        "WeepForTheDeparted.Common.GlobalNPCs",
+        "WeepForTheDeparted.Common.GlobalProjectiles",
+        "WeepForTheDeparted.Common.Systems",
+        "WeepForTheDeparted.Common.Networking",
+        "WeepForTheDeparted.Common.Visuals",
+        "WeepForTheDeparted.Common.UI",
+        "WeepForTheDeparted.Content"
+      ]
+    }
+  ],
+  "getInstanceMod": {
+    "bannedEverywhereExcept": [
+      "WeepForTheDeparted.WeepForTheDepartedMod"
+    ]
+  },
+  "tmlHookPublicApi": {
+    "restrictedBaseTypes": [
+      "Terraria.ModLoader.ModSystem",
+      "Terraria.ModLoader.ModPlayer",
+      "Terraria.ModLoader.GlobalItem",
+      "Terraria.ModLoader.GlobalNPC",
+      "Terraria.ModLoader.GlobalProjectile",
+      "Terraria.ModLoader.PlayerDrawLayer"
+    ],
+    "allowedExceptions": [
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.AddKnot",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.ClearCrimsonKnot",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.ClearCrucibleOnAnchorAndSegments",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.CountUniqueDebuffs",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.DetonateKnots",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.DetonateShadowCrucibles",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.DrawAllKnots",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.DrawKnotDirect",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.EvaluateRedOniMilestones",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.FindTopHpEnemies",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.GetAbyssGripVulnerability",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.GetCrucibleDotMultiplier",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.HasAbyssGripDebuff",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.HasWitheredRiverDebuff",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.IsBossTarget",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.IsVanillaEoWSegment",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.MaxKnotStacks",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.MaxPopTimer",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.PropagateMarionetteDamage",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.PruneExpiredMarionetteDebuffs",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.RedOniThresholds",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.RefreshCrucibleOverlapsIfNeeded",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.ResolveKnotAnchor",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.TriggerMilestoneFeedback",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.TryGetWitheredRiverVisualState",
+      "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc.UpdateFromSystem",
+      "WeepForTheDeparted.Common.GlobalProjectiles.NihilityTimeStopProjectile.IsFrozen",
+      "WeepForTheDeparted.Common.Players.AcheronLightConePlayer.Equipped",
+      "WeepForTheDeparted.Common.Players.AcheronLightConePlayer.LastSweetSpotRadiusPx",
+      "WeepForTheDeparted.Common.Players.AcheronLightConePlayer.LastWeaponScale",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.AbyssGripDebuffDuration",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.ActiveCloneCount",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.ActiveUltProjIndex",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.AddOctoboltCameraPunch",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.AddSlashedDream",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.AddUltCameraRecoil",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.AlliedDebuffCooldownTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.AlliedDebuffGlobalCooldownTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.AllocateCloneSequence",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.ApplyNaughtHitModifiers",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.AscensionCount",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.BalefireBindCooldownTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.BaseCycleSlashCount",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.BaseMaxOverflowDream",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.BeginUltCamera",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.CanCastFlashStep",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.CanTriggerRedOniBossEncounter",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.ClampScreenPosition",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.ClearPendingThunderBarrage",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.CountActiveClones",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.CountUniqueDebuffsAcrossTarget",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.CurrentMaxOverflowDream",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.CycleSlashIntervalTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.E2CombatTimeoutTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.E2SlashedDreamInterval",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.E5MaxOverflowDream",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.EidolonCount",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.EquipCharm",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.FindHighestHpEnemy",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.FlushPendingOctoboltCycle",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetAbilityAnimSpeed",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetAbilityAttackSpeedScale",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetAbyssGripScaling",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetEffectiveDashCooldownTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetEffectiveDashRecastCooldownTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetExternalSizeScale",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetKarmaSeverEffectiveness",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetLmbSwingScaling",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetMeleeAttackSpeed",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetNaughtAbilityDamage",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetNaughtCritChance",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetNaughtDamage",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetNaughtDashDamage",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetSizeScaling",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.GetSynchronizedCloneScale",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasAbyssGrip",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasBladesongRain",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasBloodLotus",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasCharm",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasDepartedSiphon",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasEidolon1",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasEidolon2",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasEidolon3",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasEidolon4",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasEidolon5",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasEidolon6",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasEidolonHorizon",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasEmancipatorWill",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasFleetingStep",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasKarmaSever",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasMirageWeft",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasNamelessDecoy",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasNaughtInInventory",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasRainleafPhasing",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasRedOniTrace",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasRuinCharm",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasShadowCrucible",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasShadowMarionette",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasSoulCharm",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasStillWater",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasSynchronizedExecution",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasThunderCore",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasTideCharm",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasVoidHorizon",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HasWitheredRiver",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HoldUltCamera",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.HoldUltCameraAt",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsAscensionUnlocked",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsCharmSlotActive",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsCurrentStrikeUltimate",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsE6InheritedUltimateStrike",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsEidolonActive",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsEidolonUnlocked",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsEmancipatorCritActive",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsFleetingStepSlowActive",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsInUltimate",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsNaughtActive",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsNaughtEquipped",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsNaughtHeld",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsPropagatingMarionette",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsSiphonMoveSpeedActive",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsStillWaterActive",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsThunderCoreActive",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsTrueUltimateStrike",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsUltVisualActive",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.IsUltimateProjectile",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.LockUltCamera",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.MarionetteCycleIntervalTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.MarkRedOniBossEncounterTriggered",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.MaxSlashedDream",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.OctoboltVignetteAlpha",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.OctoboltVignetteTimer",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.OdachiReachMultiplier",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.OnCloneCycleComplete",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.PunchUltCameraZoom",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.QueueThunderCoreBarrage",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.RedOniEncounterResetTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.ReleaseUltCamera",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.ResetUltVisualAndCameraState",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.ResolveNaughtItem",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.RollNaughtCrit",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.RunMarionetteDamageShare",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.ScaleAbilityTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.SelfDebuffCooldownTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.SelfDebuffGlobalCooldownTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.SetUltCameraExact",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.SetUltCameraTarget",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.StartUltimateRecastCooldown",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.StillWaterFocusDuration",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.StrikeNPC",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.ThunderBoltIntervalTicks",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.ThunderBoltTotalCount",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.ToggleDomain",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.TriggerOctoboltImpactVignette",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.TryActivateUltimate",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.TryApplyAbyssGripDebuff",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.TryApplyTideHitDebuffs",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.TryApplyWitheredRiverDebuff",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.TryLaunchExFollowUp",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.TryTriggerRedOniOpener",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.UltBaseAnchorScreenPos",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.UltCameraAppliedZoom",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.UltCameraLocked",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.UltCameraRecoil",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.UltCameraVelocity",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.UltCameraVignetteIntensity",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.UltCameraZoom",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.UltLockedScreenPos",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.UltimateRecastCooldown",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.UpdateUltBaseAnchor",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.VoidPhasingCooldownDuration",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.VoidPhasingDuration",
+      "WeepForTheDeparted.Common.Players.NaughtPlayer.WitheredRiverDebuffDuration",
+      "WeepForTheDeparted.Common.Systems.NihilityTimeStopSystem.ClearAll",
+      "WeepForTheDeparted.Common.Systems.NihilityTimeStopSystem.Enter",
+      "WeepForTheDeparted.Common.Systems.NihilityTimeStopSystem.Exit",
+      "WeepForTheDeparted.Common.Systems.NihilityTimeStopSystem.IsFrozen",
+      "WeepForTheDeparted.Common.Systems.NihilityTimeStopSystem.IsProjectileExempt",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.CollectGroup",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.DefaultDuration",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.DefaultHoldFrames",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.DisposeAllSnapshots",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.IsDismembered",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.MaxShardCount",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.MinShardArea",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.ReassembleFactor",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.SlideFrames",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.SnapBackAll",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.Trigger",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.TriggerGroup",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember.TriggerMiniCut",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismemberNpc.CanTakeOverDraw",
+      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismemberNpc.TryDrawDismembered",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.ActiveAudienceMaxRadius",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.AnomalyPulse",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.DeactivateDomain",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.DomainClosingActive",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.DomainIntensity",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.DomainRevealActive",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.DomainRevealOrigin",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.DomainRevealProgress",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.DomainRevealRadius",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.FilterName",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.HasWaterline",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.IsDomainActive",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.IsFullDomainActive",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.IsPartialDomain",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.IsPositionInActiveDomain",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.IsPositionInsideDomain",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.IsPositionInsideFullDomain",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.MusicSilenceFactor",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.NegativeFlash",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.ResetReflectionRipple",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.TargetMusicSilence",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.UltWaveActive",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.UltWaveClosingActive",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.UltWaveOrigin",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.UltWaveProgress",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.UltWaveRadius",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.WaterlineWorldY",
+      "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem.WorldDarkenAmount",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.BlackHoleSkyShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.BloodBlossomNeedleShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.BloodLotusShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.CrimsonKnotShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.DismemberShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.DomainWaterWakeShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.EntityChainShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.FlowerBloomShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.NaughtSlashArcShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.NihilityDomainShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.NihilityDomainShaderAsset",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.OctoboltRiftShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.OctoboltSlashShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.RainbladePetalShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.ScreenBreakFinisherShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.SyncCrossSlashShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.ThunderCoreShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.UltGaugeShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.UltQuadShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.VoidHorizonShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.WaterReflectionShader",
+      "WeepForTheDeparted.Content.Shaders.ShaderLoader.WitheredRiverShader"
+    ]
+  },
+  "budgets": {
+    "maxPartialTypeLoc": {
+      "defaultCap": 500,
+      "overrides": {
+        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 4600,
+        "WeepForTheDeparted.Common.Players.NaughtPlayer": 4004,
+        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 2934,
+        "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 2504,
+        "WeepForTheDeparted.Common.Visuals.RainbladeFlowerSystem": 1900,
+        "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 1673,
+        "WeepForTheDeparted.Content.Projectiles.NaughtClone": 1495,
+        "WeepForTheDeparted.Common.Visuals.Ult3D.Ult3DRenderHandle": 1414,
+        "WeepForTheDeparted.Content.Projectiles.OctoboltCrossRift": 1238,
+        "WeepForTheDeparted.Common.UI.AcheronCharmsTab": 1123,
+        "WeepForTheDeparted.Common.Players.OctoboltVolleyController": 938,
+        "WeepForTheDeparted.Common.Visuals.OctoboltVfxRenderer": 925,
+        "WeepForTheDeparted.Content.Projectiles.NaughtCycleSlash": 923,
+        "WeepForTheDeparted.Common.UI.AcheronLedgerBuilder": 870,
+        "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember": 863,
+        "WeepForTheDeparted.Content.Projectiles.NaughtExWave": 855,
+        "WeepForTheDeparted.Common.UI.AcheronUltOrbRenderer": 849,
+        "WeepForTheDeparted.Common.Visuals.Water.DomainWater": 793,
+        "WeepForTheDeparted.Common.Systems.AttributedNpcDebuffSystem": 644,
+        "WeepForTheDeparted.Content.Projectiles.NaughtDash": 634,
+        "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem": 576,
+        "WeepForTheDeparted.Common.Visuals.DomainAtmosphereSystem": 575,
+        "WeepForTheDeparted.Common.Visuals.DomainStarSystem": 566,
+        "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem": 562,
+        "WeepForTheDeparted.Content.Projectiles.UltimateTimeline": 546,
+        "WeepForTheDeparted.Common.Networking.DomainNet": 536,
+        "WeepForTheDeparted.Common.Networking.WeepCueRouter": 529,
+        "WeepForTheDeparted.Common.GlobalProjectiles.FleetingStepSystem": 523
+      }
+    },
+    "maxEfferentFanOut": {
+      "defaultCap": 12,
+      "overrides": {
+        "WeepForTheDeparted.Common.Players.NaughtPlayer": 48,
+        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 39,
+        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 36,
+        "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub": 26,
+        "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 22,
+        "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem": 21,
+        "WeepForTheDeparted.Content.Projectiles.NaughtClone": 21,
+        "WeepForTheDeparted.Content.Projectiles.NaughtExWave": 19,
+        "WeepForTheDeparted.Content.Projectiles.Charms.VoidFissure": 17,
+        "WeepForTheDeparted.Common.Visuals.Ult3D.Ult3DRenderHandle": 16,
+        "WeepForTheDeparted.Common.Visuals.Water.DomainWater": 16,
+        "WeepForTheDeparted.Content.Projectiles.Charms.BloodLotusShockwave": 16,
+        "WeepForTheDeparted.Content.Projectiles.NaughtDash": 16,
+        "WeepForTheDeparted.Common.Networking.WeepCueRouter": 15,
+        "WeepForTheDeparted.Common.Networking.WeepNetworkSystem": 15,
+        "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem": 15,
+        "WeepForTheDeparted.Content.Projectiles.OctoboltCrossRift": 15,
+        "WeepForTheDeparted.Content.Projectiles.Charms.ThunderCoreBolt": 14,
+        "WeepForTheDeparted.Content.Projectiles.NaughtCycleSlash": 14,
+        "WeepForTheDeparted.Content.Projectiles.Charms.MirageWeftThread": 13
+      }
+    }
+  },
+  "invariants": [
+    "Visuals, Shaders, Particles, UI, Tuning, Entry/Routing, Progression, Leaf Controllers, and Time Control form a 0-cycle DAG (both Tier 1 IL and Tier 2 Roslyn).",
+    "Combat-peer zone locks exactMembers to 33 compiled-IL types, 29 logical types (physical net_cue excluded), and 12 logical subsystems.",
+    "Common/UI is a strict presentation leaf; shared formatting and palette live in WeepTextFormatting and WeepPalette.",
+    "Content/Shaders, Common/Visuals, WeepVisualFrameBuckets, DomainPresentation, Ult3DScene, NaughtSlashArcGeometry, WeepCompatibility, and NaughtBalanceProfile remain leaves.",
+    "WeepVisualHost is the sole visual consumer of IWeepDomainVisualHost; DomainNet never touches Projectiles or GlobalNPCs; WeepNetworkSystem never touches Projectiles.",
+    "UltimateTimeline, NaughtDashState, and NaughtCharmRuntime remain pure leaf controllers.",
+    "ModContent.GetInstance<WeepForTheDepartedMod>() is banned outside WeepForTheDepartedMod; callers use WeepModRuntime.",
+    "All 17 concrete ModSystem subclasses are locked in arch_rules.json (New-System Gate)."
+  ]
+}

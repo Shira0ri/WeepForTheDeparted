@@ -20,7 +20,7 @@ internal static partial class AcheronCharmsCatalog
     }
 
     private static string Desc(string key, params object[] args) =>
-        Language.GetTextValue($"{InscriptionPrefix}{key}.Description", args);
+        Language.GetTextValue($"{AcheronCharmDef.InscriptionPrefix}{key}.Description", args);
 
     private static string FormatFloat(float value, string format) =>
         value.ToString(format, CultureInfo.InvariantCulture);
@@ -71,10 +71,13 @@ internal static partial class AcheronCharmsCatalog
         string lethalClause =
             p.RainleafLethalHpRatio > 0f
                 ? Language.GetTextValue(
-                    InscriptionPrefix + "Rainleaf.LethalRatio",
+                    AcheronCharmDef.InscriptionPrefix + "Rainleaf.LethalRatio",
                     ToPercent(p.RainleafLethalHpRatio)
                 )
-                : Language.GetTextValue(InscriptionPrefix + "Rainleaf.LethalFlat", 1);
+                : Language.GetTextValue(
+                    AcheronCharmDef.InscriptionPrefix + "Rainleaf.LethalFlat",
+                    1
+                );
         return Desc(
             "Rainleaf",
             25,
@@ -128,9 +131,9 @@ internal static partial class AcheronCharmsCatalog
         Desc(
             "ShadowCrucible",
             18,
-            FormatFloat(AcheronLedgerBuilder.SafeArrayAt(p.CrucibleDotAmps, 0, 0f), "0.##"),
-            FormatFloat(AcheronLedgerBuilder.SafeArrayAt(p.CrucibleDotAmps, 1, 0f), "0.##"),
-            FormatFloat(AcheronLedgerBuilder.SafeArrayAt(p.CrucibleDotAmps, 2, 0f), "0.##"),
+            FormatFloat(WeepTextFormatting.SafeArrayAt(p.CrucibleDotAmps, 0, 0f), "0.##"),
+            FormatFloat(WeepTextFormatting.SafeArrayAt(p.CrucibleDotAmps, 1, 0f), "0.##"),
+            FormatFloat(WeepTextFormatting.SafeArrayAt(p.CrucibleDotAmps, 2, 0f), "0.##"),
             1,
             3,
             ToPercent(p.CruciblePopRatio),
@@ -185,7 +188,7 @@ internal static partial class AcheronCharmsCatalog
         string driftNote =
             p.VoidHorizonFallbackDriftSpeed > 0f
                 ? Language.GetTextValue(
-                    InscriptionPrefix + "VoidHorizon.FallbackDrift",
+                    AcheronCharmDef.InscriptionPrefix + "VoidHorizon.FallbackDrift",
                     FormatFloat(p.VoidHorizonFallbackDriftSpeed * 60f / 16f, "0.#")
                 )
                 : string.Empty;

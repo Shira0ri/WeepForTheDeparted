@@ -22,6 +22,8 @@ public partial class BloodLotusShockwave : WeepProjectile, IDistortionEmitter
 
     public override string Texture => "WeepForTheDeparted/Content/Visuals/BloodLotusBloom";
 
+    internal override bool ExemptFromTimeStop => true;
+
     private const int MaxLifetime = 35;
     private const float MinRadius = 10f;
 
@@ -52,6 +54,7 @@ public partial class BloodLotusShockwave : WeepProjectile, IDistortionEmitter
 
     public override void SetStaticDefaults()
     {
+        base.SetStaticDefaults();
         ProjectileID.Sets.DrawScreenCheckFluff[Type] = 600;
     }
 

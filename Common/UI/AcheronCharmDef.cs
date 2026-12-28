@@ -4,15 +4,13 @@ namespace WeepForTheDeparted.Common.UI;
 
 internal readonly record struct AcheronCharmDef(string Key, int Slot)
 {
-    public string Title =>
-        Language.GetTextValue($"{AcheronCharmsCatalog.InscriptionPrefix}{Key}.Title");
+    internal const string InscriptionPrefix = "Mods.WeepForTheDeparted.NihilityInscriptions.";
 
-    public string ShortTitle =>
-        Language.GetTextValue($"{AcheronCharmsCatalog.InscriptionPrefix}{Key}.ShortTitle");
+    public string Title => Language.GetTextValue($"{InscriptionPrefix}{Key}.Title");
 
-    public string Subtitle =>
-        Language.GetTextValue($"{AcheronCharmsCatalog.InscriptionPrefix}{Key}.CategoryTag");
+    public string ShortTitle => Language.GetTextValue($"{InscriptionPrefix}{Key}.ShortTitle");
 
-    public string Lore =>
-        Language.GetTextValue($"{AcheronCharmsCatalog.InscriptionPrefix}{Key}.Flavor");
+    public string Subtitle => Language.GetTextValue($"{InscriptionPrefix}{Key}.CategoryTag");
+
+    public string Lore => Language.GetTextValue($"{InscriptionPrefix}{Key}.Flavor");
 }

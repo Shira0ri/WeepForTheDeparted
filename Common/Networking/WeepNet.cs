@@ -114,9 +114,7 @@ internal static class WeepNet
             {
                 hasLoggedMalformed = true;
                 lastMalformedLogTick = Tick;
-                ModContent
-                    .GetInstance<WeepForTheDepartedMod>()
-                    ?.Logger.Warn("Discarded malformed WeepNet packet.", error);
+                WeepModRuntime.Warn("Discarded malformed WeepNet packet.", error);
             }
         }
     }

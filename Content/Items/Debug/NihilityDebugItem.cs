@@ -42,7 +42,7 @@ public class NihilityDebugItem : ModItem
     public override void OnHitNPC(Player player, NPC target, NPC.HitInfo hit, int damageDone)
     {
         if (Main.netMode == NetmodeID.SinglePlayer)
-            WeepCompatibility.ApplyDebugDebuffs(player, target);
+            NihilityDebugPlayer.ApplyDebugDebuffs(player, target);
     }
 
     public override void ModifyTooltips(List<TooltipLine> tooltips)

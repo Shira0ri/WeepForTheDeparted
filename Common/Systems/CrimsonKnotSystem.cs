@@ -29,7 +29,11 @@ public partial class CrimsonKnotSystem : ModSystem
     private int vanillaEoWPeakTotalLife;
     private readonly Dictionary<uint, byte> vanillaEoWMilestones = new();
 
-    public override void Load() => WeepVisualHost.RegisterKnots(new KnotVisualHost());
+    public override void Load()
+    {
+        WeepVisualHost.RegisterKnots(new KnotVisualHost());
+        WeepCueRouter.RegisterTransferBeamSpawner(CrimsonKnotTransferBeam.SpawnBeam);
+    }
 
     private sealed class KnotVisualHost : IWeepKnotVisualHost
     {
@@ -99,6 +103,7 @@ public partial class CrimsonKnotSystem : ModSystem
 
     public override void Unload()
     {
+        WeepCueRouter.RegisterTransferBeamSpawner(null);
         WeepVisualHost.ClearKnots();
         nonCombatMarkerDebuffs.Clear();
         ClearWorld();

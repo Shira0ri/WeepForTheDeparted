@@ -7,7 +7,6 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 
 namespace WeepForTheDeparted.Common.GlobalProjectiles;
@@ -227,7 +226,25 @@ public sealed partial class FleetingStepSystem : ModSystem
         pruneScratch.Clear();
     }
 
-    internal static bool Frozen => phase == 1;
+    internal static bool Frozen => FleetingStepState.Frozen;
+
+    private static void SetPhase(byte value)
+    {
+        phase = value;
+        FleetingStepState.Frozen = value == 1;
+    }
+
+    public override void Load()
+    {
+        NihilityTimeStopState.SetExternalProjectileControl(static projectile =>
+            projectile.TryGetGlobalProjectile(out FleetingStepProjectile state) && state.Controlled
+        );
+        FleetingStepState.SetEnrollHandler(static projectile =>
+        {
+            if (projectile.TryGetGlobalProjectile(out FleetingStepProjectile state))
+                Enroll(projectile, state);
+        });
+    }
 
     internal static void WindowExpired(int player)
     {
@@ -248,7 +265,7 @@ public sealed partial class FleetingStepSystem : ModSystem
     public override void ClearWorld()
     {
         revision = lease = nextGeneration = latestObservedGeneration = projectileRevision = 0;
-        phase = 0;
+        SetPhase(0);
         remaining = 0;
         Array.Clear(activeLeases);
         Array.Clear(expiredLeases);
@@ -262,14 +279,19 @@ public sealed partial class FleetingStepSystem : ModSystem
 
     public override void OnWorldUnload() => ClearWorld();
 
-    public override void Unload() => ClearWorld();
+    public override void Unload()
+    {
+        NihilityTimeStopState.SetExternalProjectileControl(null);
+        FleetingStepState.Unload();
+        ClearWorld();
+    }
 
     private static void ExtendOrStartLease(int maxRemaining)
     {
         bool started = !Frozen;
         if (started)
             lease++;
-        phase = 1;
+        SetPhase(1);
         int clamped = Math.Min(maxRemaining, MaxLeaseDurationTicks);
         bool extended = clamped > remaining;
         remaining = clamped;
@@ -292,11 +314,11 @@ public sealed partial class FleetingStepSystem : ModSystem
         Array.Clear(activeLeases);
         foreach (Player player in Main.ActivePlayers)
         {
-            var naught = player.GetModPlayer<NaughtPlayer>();
-            if (!player.dead && !player.ghost && naught.IsFleetingStepSlowActive)
+            int slowTimer = FleetingStepState.QueryPlayerSlowTimer(player);
+            if (!player.dead && !player.ghost && slowTimer > 0)
             {
                 activeLeases[player.whoAmI] = true;
-                maxRemaining = Math.Max(maxRemaining, naught.FleetingStepSlowTimer);
+                maxRemaining = Math.Max(maxRemaining, slowTimer);
             }
         }
 
@@ -310,7 +332,7 @@ public sealed partial class FleetingStepSystem : ModSystem
         if (!Frozen)
             return;
 
-        phase = hadActiveLease && allExpired ? (byte)2 : (byte)0;
+        SetPhase(hadActiveLease && allExpired ? (byte)2 : (byte)0);
         remaining = 0;
         SendLease();
 
@@ -336,17 +358,17 @@ public sealed partial class FleetingStepSystem : ModSystem
         if (phase != 2 || anyActivePhase2)
             return;
 
-        phase = 0;
+        SetPhase(0);
         remaining = 0;
         SendLease();
     }
 
     public override void PreUpdateProjectiles()
     {
-        if (WeepNet.Authority && !NihilityTimeStopSystem.IsFrozen)
+        if (WeepNet.Authority && !NihilityTimeStopState.IsFrozen)
             RefreshLease();
 
-        if (NihilityTimeStopSystem.IsFrozen)
+        if (NihilityTimeStopState.IsFrozen)
             return;
 
         bool anyPhase2 = false;

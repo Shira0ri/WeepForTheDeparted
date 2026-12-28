@@ -58,6 +58,10 @@ public partial class NaughtClone : WeepProjectile, IDomainWaterReflectable
 
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
+    internal override bool ExemptFromTimeStop => true;
+
+    internal override void OnCasterLost() => SuppressCycleOnKill = true;
+
     public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     internal int Age;
