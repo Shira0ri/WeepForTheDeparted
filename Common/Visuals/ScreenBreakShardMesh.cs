@@ -5,25 +5,26 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class ScreenBreakFinisherSystem
+internal static class ScreenBreakShardMesh
 {
     private static ChrysosPrismShardGeometry? shardGeometry;
     private static ChrysosPrismShardRenderer? shardRenderer;
     private static ChrysosPrismTransform[]? shardTransforms;
 
-    private static void LoadShardGeometry()
+    internal static bool OffscreenReady { get; set; }
+    internal static bool HasRenderer => shardRenderer is not null;
+    internal static bool HasMeshResources => shardGeometry is not null || shardRenderer is not null;
+
+    internal static void LoadShardGeometry(Mod mod)
     {
         if (shardGeometry is null)
         {
             SetShardGeometry(
                 ChrysosPrismShardGeometry.LoadFromBytes(
-                    ModContent
-                        .GetInstance<ScreenBreakFinisherSystem>()
-                        .Mod.GetFileBytes("Assets/Data/ScreenBreakShards.bin")
+                    mod.GetFileBytes("Assets/Data/ScreenBreakShards.bin")
                 )
             );
         }
@@ -32,24 +33,22 @@ public sealed partial class ScreenBreakFinisherSystem
             shardRenderer = new ChrysosPrismShardRenderer(shardGeometry, effect);
     }
 
-    private static void PrepareShardFrame(GameTime time)
+    internal static void PrepareFrame(Mod mod, bool hasDrawable, bool aftermath, float progress)
     {
-        endCaptureRan = false;
         OffscreenReady = false;
         if (
             aftermath
             || progress < ScreenBreakFinisherTuning.CraterStart
             || progress >= ScreenBreakFinisherTuning.CrimsonStart
+            || !hasDrawable
         )
-            return;
-        if (!HasAnyDrawable())
             return;
         try
         {
             if (shardGeometry is null || shardRenderer is null)
-                LoadShardGeometry();
-            BuildShardFrame();
-            OffscreenReady = CanRenderOffscreenShards();
+                LoadShardGeometry(mod);
+            BuildFrame(hasDrawable, aftermath, progress);
+            OffscreenReady = CanRenderOffscreen(aftermath);
         }
         catch (Exception exception)
             when (exception
@@ -62,12 +61,13 @@ public sealed partial class ScreenBreakFinisherSystem
         }
     }
 
-    private static void BuildShardFrame()
+    private static void BuildFrame(bool hasDrawable, bool aftermath, float progress)
     {
-        if (!HasAnyDrawable() || aftermath || shardGeometry is null || shardTransforms is null)
+        if (!hasDrawable || aftermath || shardGeometry is null || shardTransforms is null)
             return;
         float seconds = GetSnapSeconds(progress);
-        BuildTransforms(seconds);
+        for (int i = 0; i < shardTransforms.Length; i++)
+            shardTransforms[i] = EvaluateTransform(shardGeometry.GetAnimationMeta(i), seconds);
         shardGeometry.BuildLitVertices(shardTransforms, CreateLighting(seconds));
     }
 
@@ -84,12 +84,6 @@ public sealed partial class ScreenBreakFinisherSystem
             ScreenBreakFinisherTuning.Snap2EndSec,
             t
         );
-    }
-
-    private static void BuildTransforms(float seconds)
-    {
-        for (int i = 0; i < shardTransforms!.Length; i++)
-            shardTransforms[i] = EvaluateTransform(shardGeometry!.GetAnimationMeta(i), seconds);
     }
 
     internal static ChrysosPrismTransform EvaluateTransform(
@@ -127,14 +121,14 @@ public sealed partial class ScreenBreakFinisherSystem
     }
 
     private static float EvaluateJitterEnvelope(float seconds) =>
-        SmoothStep(
+        ScreenBreakKinetics.SmoothStep(
             ScreenBreakMeshTuning.JitterStartSec,
             ScreenBreakMeshTuning.JitterEndSec,
             seconds
         )
         * (
             1f
-            - SmoothStep(
+            - ScreenBreakKinetics.SmoothStep(
                 ScreenBreakMeshTuning.JitterFadeStartSec,
                 ScreenBreakMeshTuning.JitterFadeEndSec,
                 seconds
@@ -186,7 +180,7 @@ public sealed partial class ScreenBreakFinisherSystem
         float uExp = 1f - MathF.Exp(-ScreenBreakMeshTuning.LightRiseRate * dt);
         float pulse = EvaluateImpactPulse(seconds);
         float breath = EvaluateBreath(seconds);
-        float surge = SmoothStep(
+        float surge = ScreenBreakKinetics.SmoothStep(
             ScreenBreakFinisherTuning.Snap2StartSec,
             ScreenBreakMeshTuning.SurgeEndSec,
             seconds
@@ -194,7 +188,7 @@ public sealed partial class ScreenBreakFinisherSystem
         float hold =
             1f
             - ScreenBreakMeshTuning.HoldFade
-                * SmoothStep(
+                * ScreenBreakKinetics.SmoothStep(
                     ScreenBreakMeshTuning.HoldFadeStartSec,
                     ScreenBreakMeshTuning.HoldFadeEndSec,
                     seconds
@@ -202,7 +196,7 @@ public sealed partial class ScreenBreakFinisherSystem
         float afterglow = EvaluateAfterglow(seconds);
         float melt =
             ScreenBreakMeshTuning.MeltScale
-            * SmoothStep(
+            * ScreenBreakKinetics.SmoothStep(
                 ScreenBreakMeshTuning.MeltStartSec,
                 ScreenBreakMeshTuning.MeltEndSec,
                 seconds
@@ -242,8 +236,8 @@ public sealed partial class ScreenBreakFinisherSystem
         );
     }
 
-    private static float EvaluateImpactPulse(float seconds) =>
-        SmoothStep(
+    internal static float EvaluateImpactPulse(float seconds) =>
+        ScreenBreakKinetics.SmoothStep(
             ScreenBreakMeshTuning.ImpactStartSec,
             ScreenBreakMeshTuning.ImpactFullSec,
             seconds
@@ -261,10 +255,10 @@ public sealed partial class ScreenBreakFinisherSystem
     {
         float pulseTime = MathF.Max(seconds - ScreenBreakMeshTuning.HoldStartSec, 0f);
         float envelope =
-            SmoothStep(0f, ScreenBreakMeshTuning.BreathRiseSec, pulseTime)
+            ScreenBreakKinetics.SmoothStep(0f, ScreenBreakMeshTuning.BreathRiseSec, pulseTime)
             * (
                 1f
-                - SmoothStep(
+                - ScreenBreakKinetics.SmoothStep(
                     ScreenBreakMeshTuning.CollapseStartSec,
                     ScreenBreakMeshTuning.CollapseFullSec,
                     seconds
@@ -281,14 +275,14 @@ public sealed partial class ScreenBreakFinisherSystem
     }
 
     private static float EvaluateAfterglow(float seconds) =>
-        SmoothStep(
+        ScreenBreakKinetics.SmoothStep(
             ScreenBreakMeshTuning.AfterglowStartSec,
             ScreenBreakMeshTuning.AfterglowPeakSec,
             seconds
         )
         * (
             1f
-            - SmoothStep(
+            - ScreenBreakKinetics.SmoothStep(
                 ScreenBreakMeshTuning.AfterglowFadeStartSec,
                 ScreenBreakMeshTuning.AfterglowFadeEndSec,
                 seconds
@@ -297,12 +291,12 @@ public sealed partial class ScreenBreakFinisherSystem
 
     internal static float EvaluateHotMix(float seconds)
     {
-        float rise = SmoothStep(
+        float rise = ScreenBreakKinetics.SmoothStep(
             ScreenBreakFinisherTuning.Snap2StartSec,
             ScreenBreakMeshTuning.HotRiseEndSec,
             seconds
         );
-        float cool = SmoothStep(
+        float cool = ScreenBreakKinetics.SmoothStep(
             ScreenBreakMeshTuning.HotCoolStartSec,
             ScreenBreakMeshTuning.HotCoolEndSec,
             seconds
@@ -338,7 +332,7 @@ public sealed partial class ScreenBreakFinisherSystem
     internal static float EvaluateRidgeSurge(float seconds) =>
         1f
         + ScreenBreakMeshTuning.RidgeSurgeGain
-            * SmoothStep(
+            * ScreenBreakKinetics.SmoothStep(
                 ScreenBreakMeshTuning.CollapseStartSec,
                 ScreenBreakMeshTuning.MeltEndSec,
                 seconds
@@ -380,24 +374,49 @@ public sealed partial class ScreenBreakFinisherSystem
                 * (1f - ScreenBreakMeshTuning.SpecGainMelt * melt)
         );
 
-    private static float SmoothStep(float start, float end, float value) =>
-        MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp((value - start) / (end - start), 0f, 1f));
-
-    private static bool CanRenderOffscreenShards()
+    private static bool CanRenderOffscreen(bool aftermath)
     {
         if (shardRenderer is null || shardGeometry is null || aftermath)
             return false;
         return ModContent.GetInstance<ChrysosHudConfig>().VfxQuality != ChrysosVfxQuality.Low;
     }
 
-    internal static bool RenderPreparedShards(Texture2D? sceneTexture, Vector2 size) =>
-        CanRenderOffscreenShards()
+    internal static bool RenderPrepared(
+        bool aftermath,
+        Texture2D? sceneTexture,
+        Vector2 size,
+        Vector4 splitLine
+    ) =>
+        CanRenderOffscreen(aftermath)
         && shardRenderer!.RenderOffscreen(
             ScreenBreakFinisherTuning.HdrEncodeScale,
             ScreenBreakFinisherTuning.BloomThreshold,
             sceneTexture,
-            CreateShardClipTransform(size)
+            ScreenBreakKinetics.CreateShardClipTransform(size, splitLine)
         );
+
+    internal static void DrawDirect(
+        Vector2 size,
+        Vector4 splitLine,
+        int width,
+        int height,
+        Texture2D? sceneTexture = null
+    ) =>
+        shardRenderer?.DrawDirect(
+            ScreenBreakFinisherTuning.HdrEncodeScale,
+            ScreenBreakKinetics.CreateShardClipTransform(size, splitLine),
+            width,
+            height,
+            sceneTexture
+        );
+
+    internal static bool TryGetOffscreenTextures(out Texture2D? shards, out Texture2D? bloom)
+    {
+        ChrysosPrismShardRenderer? renderer = shardRenderer;
+        shards = renderer?.ShardTexture;
+        bloom = renderer?.BloomTexture;
+        return shards is not null && bloom is not null;
+    }
 
     internal static void SetShardGeometry(ChrysosPrismShardGeometry geometry)
     {
@@ -405,20 +424,13 @@ public sealed partial class ScreenBreakFinisherSystem
         shardTransforms = new ChrysosPrismTransform[geometry.ShardCount];
     }
 
-    internal static bool HasMeshResources => shardGeometry is not null || shardRenderer is not null;
-
-    private static ChrysosPrismShardRenderer? DetachMeshResources()
+    internal static void ResetResources()
     {
+        OffscreenReady = false;
         ChrysosPrismShardRenderer? oldRenderer = shardRenderer;
         shardRenderer = null;
         shardGeometry = null;
         shardTransforms = null;
-        return oldRenderer;
-    }
-
-    internal static void ResetMeshResources()
-    {
-        ChrysosPrismShardRenderer? oldRenderer = DetachMeshResources();
         if (oldRenderer is null)
             return;
         if (!Main.dedServ)

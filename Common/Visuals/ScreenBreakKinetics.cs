@@ -2,80 +2,23 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using Terraria.ID;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class ScreenBreakFinisherSystem
+internal static class ScreenBreakKinetics
 {
-    private static void DrawDirectShardFallback(GraphicsDevice device)
+    internal static (Vector4 Line, Vector2 Params) ComputeDomainSplit(
+        bool hasDrawable,
+        bool aftermath,
+        float progress,
+        int facingDir,
+        Vector2 size
+    )
     {
-        CopyToTarget(device, grabRt!, workRt!);
-        if (
-            Main.netMode != NetmodeID.MultiplayerClient
-            || (
-                captureWidth > 0
-                && captureHeight > 0
-                && AudienceContainsScreen(new Vector2(captureWidth, captureHeight))
-            )
-        )
-            shardRenderer?.DrawDirect(
-                ScreenBreakFinisherTuning.HdrEncodeScale,
-                CreateShardClipTransform(new Vector2(captureWidth, captureHeight)),
-                captureWidth,
-                captureHeight,
-                origRt
-            );
-    }
-
-    private static void DrawBreakKinetics(GraphicsDevice device, RenderTarget2D? finalTexture)
-    {
-        Vector2 size = new(
-            finalTexture?.Width ?? Main.screenWidth,
-            finalTexture?.Height ?? Main.screenHeight
-        );
-        if (
-            size.X <= 0f
-            || size.Y <= 0f
-            || (Main.netMode == NetmodeID.MultiplayerClient && !AudienceContainsScreen(size))
-        )
-            return;
-
-        if (!IsTargetBound(device, finalTexture))
-            device.SetRenderTarget(finalTexture);
-        SpriteBatch batch = Main.spriteBatch;
-        bool began = false;
-        try
-        {
-            batch.Begin(
-                SpriteSortMode.Deferred,
-                BlendState.Additive,
-                SamplerState.LinearClamp,
-                DepthStencilState.None,
-                RasterizerState.CullNone,
-                null,
-                Matrix.Identity
-            );
-            began = true;
-            float soften = IsSoftenFlashesEnabled() ? 0.65f : 1f;
-            if (progress < ScreenBreakFinisherTuning.CraterStart)
-                DrawPhase1Sparks(batch, size, soften);
-            else if (progress < ScreenBreakFinisherTuning.CrimsonStart)
-                DrawPhase2Kinetics(batch, size, soften);
-        }
-        finally
-        {
-            if (began && !batch.IsDisposed)
-                batch.End();
-        }
-    }
-
-    internal static (Vector4 Line, Vector2 Params) GetDomainSplit(Vector2 size)
-    {
-        if (!HasAnyDrawable() || aftermath || size.X <= 0f || size.Y <= 0f)
+        if (!hasDrawable || aftermath || size.X <= 0f || size.Y <= 0f)
             return (Vector4.Zero, Vector2.Zero);
         float width = ScreenBreakFinisherTuning.SplitMaxHalfWidth * progress * progress;
-        float flipX = activeFacingDir < 0 ? -1f : 1f;
+        float flipX = facingDir < 0 ? -1f : 1f;
         return (
             new Vector4(
                 ScreenBreakFinisherTuning.FocalFallback,
@@ -87,9 +30,13 @@ public sealed partial class ScreenBreakFinisherSystem
         );
     }
 
-    internal static Vector4 GetDomainBreakWeights()
+    internal static Vector4 ComputeDomainBreakWeights(
+        bool hasDrawable,
+        bool aftermath,
+        float progress
+    )
     {
-        if (!HasAnyDrawable() || aftermath)
+        if (!hasDrawable || aftermath)
             return Vector4.Zero;
         float seam = MathHelper.SmoothStep(
             0f,
@@ -110,39 +57,6 @@ public sealed partial class ScreenBreakFinisherSystem
             )
         );
         return new Vector4(seam, crater, crater * ScreenBreakFinisherTuning.RefractionStrength, 1f);
-    }
-
-    internal static bool IsPointInDomainTear(Vector2 screenPos, Vector2 screenSize)
-    {
-        var weights = GetDomainBreakWeights();
-        if (
-            weights.W <= 0f
-            || screenSize.X <= 0f
-            || screenSize.Y <= 0f
-            || !float.IsFinite(screenSize.X)
-            || !float.IsFinite(screenSize.Y)
-            || !float.IsFinite(screenPos.X)
-            || !float.IsFinite(screenPos.Y)
-        )
-            return false;
-        Vector2 uv = ScreenUvToArtUv(screenPos / screenSize, screenSize, activeFacingDir);
-        if (
-            !float.IsFinite(uv.X)
-            || !float.IsFinite(uv.Y)
-            || uv.X < 0f
-            || uv.X >= 1f
-            || uv.Y < 0f
-            || uv.Y >= 1f
-        )
-            return false;
-        if (maskPixels is null)
-        {
-            ScreenBreakTexturePack pack = EnsureTexturePack();
-            maskWidth = pack.Width;
-            maskHeight = pack.Height;
-            maskPixels = pack.MaskPixels;
-        }
-        return SampleMaskTear(maskPixels, maskWidth, maskHeight, uv, weights);
     }
 
     internal static bool SampleMaskTear(
@@ -238,6 +152,33 @@ public sealed partial class ScreenBreakFinisherSystem
     internal static Vector2 GetEpicenterScreenPos(Vector2 screenSize, int facingDir) =>
         GetSeamScreenPos(ScreenBreakFinisherTuning.CanonicalEpicenterX, screenSize, facingDir);
 
+    internal static Matrix CreateShardClipTransform(Vector2 size, Vector4 line)
+    {
+        if (size.X <= 0f || size.Y <= 0f)
+            return Matrix.Identity;
+        float coverScale = ComputeCoverScale(size);
+        float inverseCover = 1f / MathF.Max(coverScale, 0.001f);
+        float flipX = line.Z < 0f ? -1f : 1f;
+        return new Matrix(
+            flipX * inverseCover,
+            0f,
+            0f,
+            0f,
+            0f,
+            inverseCover,
+            0f,
+            0f,
+            0f,
+            0f,
+            1f,
+            0f,
+            2f * line.X - 1f,
+            1f - 2f * line.Y,
+            0f,
+            1f
+        );
+    }
+
     internal static Matrix AdjustViewTransformZoom(
         Matrix viewTransform,
         Vector2 screenSize,
@@ -325,15 +266,69 @@ public sealed partial class ScreenBreakFinisherSystem
         );
     }
 
-    private static void DrawPhase1Sparks(SpriteBatch batch, Vector2 size, float soften)
+    internal static float SmoothStep(float start, float end, float value) =>
+        MathHelper.SmoothStep(0f, 1f, MathHelper.Clamp((value - start) / (end - start), 0f, 1f));
+
+    internal static void DrawBreakKinetics(
+        GraphicsDevice device,
+        RenderTarget2D? finalTexture,
+        float progress,
+        int facingDir,
+        bool softenFlashes,
+        bool audienceAllowsScreen
+    )
+    {
+        Vector2 size = new(
+            finalTexture?.Width ?? Main.screenWidth,
+            finalTexture?.Height ?? Main.screenHeight
+        );
+        if (size.X <= 0f || size.Y <= 0f || !audienceAllowsScreen)
+            return;
+
+        if (!IsTargetBound(device, finalTexture))
+            device.SetRenderTarget(finalTexture);
+        SpriteBatch batch = Main.spriteBatch;
+        bool began = false;
+        try
+        {
+            batch.Begin(
+                SpriteSortMode.Deferred,
+                BlendState.Additive,
+                SamplerState.LinearClamp,
+                DepthStencilState.None,
+                RasterizerState.CullNone,
+                null,
+                Matrix.Identity
+            );
+            began = true;
+            float soften = softenFlashes ? 0.65f : 1f;
+            if (progress < ScreenBreakFinisherTuning.CraterStart)
+                DrawPhase1Sparks(batch, size, progress, facingDir, soften);
+            else if (progress < ScreenBreakFinisherTuning.CrimsonStart)
+                DrawPhase2Kinetics(batch, size, progress, facingDir, soften);
+        }
+        finally
+        {
+            if (began && !batch.IsDisposed)
+                batch.End();
+        }
+    }
+
+    private static void DrawPhase1Sparks(
+        SpriteBatch batch,
+        Vector2 size,
+        float progress,
+        int facingDir,
+        float soften
+    )
     {
         float u = MathHelper.Clamp(progress / ScreenBreakFinisherTuning.CraterStart, 0f, 1f);
         float env = MathF.Sin(MathHelper.Clamp(u, 0f, 1f) * MathF.PI) * soften;
         if (env <= 0.01f)
             return;
 
-        Vector2 center = GetEpicenterScreenPos(size, activeFacingDir);
-        float slashAngle = GetSeamAngle(activeFacingDir);
+        Vector2 center = GetEpicenterScreenPos(size, facingDir);
+        float slashAngle = GetSeamAngle(facingDir);
         float slashCos = MathF.Cos(slashAngle);
         float slashSin = MathF.Sin(slashAngle);
         Vector2 cutDir = new(slashCos, slashSin);
@@ -370,7 +365,13 @@ public sealed partial class ScreenBreakFinisherSystem
         }
     }
 
-    private static void DrawPhase2Kinetics(SpriteBatch batch, Vector2 size, float soften)
+    private static void DrawPhase2Kinetics(
+        SpriteBatch batch,
+        Vector2 size,
+        float progress,
+        int facingDir,
+        float soften
+    )
     {
         float t = MathHelper.Clamp(
             (progress - ScreenBreakFinisherTuning.CraterStart)
@@ -382,7 +383,7 @@ public sealed partial class ScreenBreakFinisherSystem
         if (burst <= 0.01f)
             return;
 
-        Vector2 center = GetEpicenterScreenPos(size, activeFacingDir);
+        Vector2 center = GetEpicenterScreenPos(size, facingDir);
         float scale = size.Y / MathF.Max(ComputeCoverScale(size), 0.001f);
         DrawRadialStreaks(batch, center, scale, t, burst);
         DrawRadialEmbers(batch, center, scale, t, burst);

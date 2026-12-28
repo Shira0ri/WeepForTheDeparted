@@ -13,20 +13,6 @@ namespace WeepForTheDeparted.Common.Visuals;
 [Autoload(Side = ModSide.Client)]
 public sealed partial class ScreenBreakFinisherSystem : ModSystem
 {
-    private struct Shard
-    {
-        internal Vector2 Position;
-        internal Vector2 Velocity;
-        internal float Size;
-        internal float Rotation;
-        internal float Spin;
-        internal bool Foreground;
-    }
-
-    private static readonly Shard[] Shards = new Shard[ScreenBreakFinisherTuning.ShardCount];
-    private static Color[]? maskPixels;
-    private static int maskWidth;
-    private static int maskHeight;
     private static int activeOwner = -1;
     private static int activeFacingDir = 1;
     private static Vector2 focalWorld;
@@ -46,6 +32,8 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     private static readonly Func<Vector2, Vector2, bool> TearTester = IsPointInDomainTear;
     private static Vector2 heldAudienceOrigin;
     private static float heldAudienceRadius;
+
+    private static Mod OwnerMod => ModContent.GetInstance<ScreenBreakFinisherSystem>().Mod;
 
     internal static bool IsClassicSheathEnabled() => ClassicSheath(WeepClientConfig.Instance);
 
@@ -145,7 +133,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         DomainPresentation.ClearBreakOverlay();
         if (!IsHoldingDomainFull())
             DomainPresentation.EndBreakHold();
-        SpawnShards();
+        ScreenBreakGlassShards.Spawn();
         bool isMp = Main.netMode == NetmodeID.MultiplayerClient;
         bool inAudience =
             !isMp || AudienceContainsScreen(new Vector2(Main.screenWidth, Main.screenHeight));
@@ -205,9 +193,10 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     internal static bool IsCrimsonOpaqueFor(int owner) =>
         IsPresentingFor(owner) && progress >= ScreenBreakFinisherTuning.CrimsonStart;
 
-    internal static Texture2D DomainBreakMask => LoadPackedTexture("ScreenBreakMasks");
+    internal static Texture2D DomainBreakMask =>
+        ScreenBreakCaptureCache.LoadPackedTexture(OwnerMod, "ScreenBreakMasks");
 
-    internal static int ActiveShardCount => aftermath ? Shards.Length : 0;
+    internal static int ActiveShardCount => aftermath ? ScreenBreakGlassShards.Capacity : 0;
     internal static int ActiveFacingDir => activeFacingDir;
     internal static int AftermathAge => age;
     internal static Vector2 FocalWorld => focalWorld;
@@ -240,37 +229,6 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             trackTarget = false;
     }
 
-    private static void SpawnShards()
-    {
-        if (Shards.Length == 0)
-            return;
-        float denom = Shards.Length > 1 ? Shards.Length - 1 : 1f;
-        for (int i = 0; i < Shards.Length; i++)
-        {
-            float fraction = (i + 0.5f) / Shards.Length;
-            float angle = MathHelper.TwoPi * fraction;
-            float variation = ((i * 17) % Shards.Length) / denom;
-            float speed = MathHelper.Lerp(
-                ScreenBreakFinisherTuning.ShardMinSpeed,
-                ScreenBreakFinisherTuning.ShardMaxSpeed,
-                variation
-            );
-            Shards[i] = new Shard
-            {
-                Position = Vector2.Zero,
-                Velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * speed,
-                Size = MathHelper.Lerp(
-                    ScreenBreakFinisherTuning.ShardMinSize,
-                    ScreenBreakFinisherTuning.ShardMaxSize,
-                    1f - variation
-                ),
-                Rotation = angle,
-                Spin = (i % 2 == 0 ? 1f : -1f) * ScreenBreakFinisherTuning.ShardSpin,
-                Foreground = i % 2 == 0,
-            };
-        }
-    }
-
     internal static void Tick()
     {
         if (activeOwner < 0)
@@ -301,12 +259,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             ClearAll();
             return;
         }
-        for (int i = 0; i < Shards.Length; i++)
-        {
-            Shards[i].Position += Shards[i].Velocity;
-            Shards[i].Velocity *= ScreenBreakFinisherTuning.ShardDrag;
-            Shards[i].Rotation += Shards[i].Spin;
-        }
+        ScreenBreakGlassShards.Tick();
     }
 
     public override void PostUpdateEverything()
@@ -343,7 +296,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     internal static void ClearAll()
     {
         endCaptureRan = false;
-        OffscreenReady = false;
+        ScreenBreakShardMesh.OffscreenReady = false;
         if (snapshotHandle != 0)
             ChrysosScreenFracture.Clear(snapshotHandle);
         snapshotHandle = 0;
@@ -363,7 +316,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
         age = 0;
         stale = 0;
         progress = 0f;
-        Array.Clear(Shards);
+        ScreenBreakGlassShards.Clear();
     }
 
     public override void ClearWorld() => ResetResources();
@@ -397,41 +350,8 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     internal static void ResetResources()
     {
         ClearAll();
-        cachedEffect = null;
-        ResetCaptureCaches();
-        ResetMeshResources();
-        IDisposable?[] oldResources =
-        [
-            grabRt,
-            workRt,
-            origRt,
-            bloomHalfA,
-            bloomHalfB,
-            bloomQuarterA,
-            bloomQuarterB,
-            texturePack,
-            facetEffect,
-        ];
-        grabRt = workRt = origRt = null;
-        bloomHalfA = bloomHalfB = bloomQuarterA = bloomQuarterB = null;
-        texturePack = null;
-        captureWidth = captureHeight = 0;
-        facetEffect = null;
-        maskPixels = null;
-        maskWidth = maskHeight = 0;
-        bool hasAny = false;
-        for (int i = 0; i < oldResources.Length; i++)
-            hasAny |= oldResources[i] is not null;
-        if (!hasAny)
-            return;
-        void DisposeOldResources()
-        {
-            for (int i = 0; i < oldResources.Length; i++)
-                oldResources[i]?.Dispose();
-        }
-        if (!Main.dedServ)
-            Main.QueueMainThreadAction(DisposeOldResources);
-        else
-            DisposeOldResources();
+        ScreenBreakCaptureCache.ReleaseTargets();
+        ScreenBreakShardMesh.ResetResources();
+        ScreenBreakGlassShards.ResetResources();
     }
 }

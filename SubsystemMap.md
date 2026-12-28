@@ -69,7 +69,7 @@
 | Volumetric Mist | `visuals` | `Common/Visuals/WeepVolumetricMist.cs` | Shared volumetric mist renderer over leaf emitter contracts |
 | Domain, Starfield & Bloom | `visuals` | `Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*,NaughtDomainAttackVisuals}.cs` | Domain scenery, starfield lensing, bloom and stage attack snapshots |
 | Dismember | `visuals` | `Common/Visuals/Dismember/*.cs` | Actor geometry, target filtering, draw hook, tuning and capture |
-| Screen-Break Finisher | `visuals` | `Common/Visuals/ScreenBreak{Envelope,FinisherSystem*,TexturePack}.cs` | Phase envelope, capture composition, shard presentation and overlay push |
+| Screen-Break Finisher | `visuals` | `Common/Visuals/ScreenBreak*.cs` | Phase envelope, capture composition, shard presentation and overlay push |
 | Distortion & Entity Chains | `visuals` | `Common/Visuals/{WeepDualFieldDistortionSystem,WeepEntityChainSystem}.cs` | Dual-field distortion masks and entity shader chains |
 | World Render Hub | `visuals` | `Common/Visuals/{WeepWorldRenderHub,WeepProjectileBucketClassifier,CrimsonKnotDrawAdapter}.cs` | Pass registration/cleanup, visual lifecycle root, bucket scan and knot draw |
 

@@ -617,7 +617,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/ScreenBreak{Envelope,FinisherSystem*,TexturePack}.cs"
+        "Common/Visuals/ScreenBreak*.cs"
       ],
       "responsibility": "Phase envelope, capture composition, shard presentation and overlay push",
       "isNoiseDefault": false
@@ -1165,7 +1165,7 @@
         "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 4600,
         "WeepForTheDeparted.Common.Players.NaughtPlayer": 4004,
         "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 2929,
-        "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 2504,
+        "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 741,
         "WeepForTheDeparted.Common.Visuals.RainbladeFlowerSystem": 1900,
         "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 1673,
         "WeepForTheDeparted.Content.Projectiles.NaughtClone": 1495,

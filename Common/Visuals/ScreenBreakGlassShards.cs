@@ -6,14 +6,83 @@ using Terraria;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public sealed partial class ScreenBreakFinisherSystem
+internal static class ScreenBreakGlassShards
 {
+    private struct Shard
+    {
+        internal Vector2 Position;
+        internal Vector2 Velocity;
+        internal float Size;
+        internal float Rotation;
+        internal float Spin;
+        internal bool Foreground;
+    }
+
+    private static readonly Shard[] Shards = new Shard[ScreenBreakFinisherTuning.ShardCount];
     private static BasicEffect? facetEffect;
     private static readonly VertexPositionColor[] facetVertexScratch = new VertexPositionColor[
         ScreenBreakFinisherTuning.ShardCount * 3
     ];
 
-    private static void DrawShards(SpriteBatch batch)
+    internal static int Capacity => Shards.Length;
+
+    internal static void Spawn()
+    {
+        if (Shards.Length == 0)
+            return;
+        float denom = Shards.Length > 1 ? Shards.Length - 1 : 1f;
+        for (int i = 0; i < Shards.Length; i++)
+        {
+            float fraction = (i + 0.5f) / Shards.Length;
+            float angle = MathHelper.TwoPi * fraction;
+            float variation = ((i * 17) % Shards.Length) / denom;
+            float speed = MathHelper.Lerp(
+                ScreenBreakFinisherTuning.ShardMinSpeed,
+                ScreenBreakFinisherTuning.ShardMaxSpeed,
+                variation
+            );
+            Shards[i] = new Shard
+            {
+                Position = Vector2.Zero,
+                Velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * speed,
+                Size = MathHelper.Lerp(
+                    ScreenBreakFinisherTuning.ShardMinSize,
+                    ScreenBreakFinisherTuning.ShardMaxSize,
+                    1f - variation
+                ),
+                Rotation = angle,
+                Spin = (i % 2 == 0 ? 1f : -1f) * ScreenBreakFinisherTuning.ShardSpin,
+                Foreground = i % 2 == 0,
+            };
+        }
+    }
+
+    internal static void Tick()
+    {
+        for (int i = 0; i < Shards.Length; i++)
+        {
+            Shards[i].Position += Shards[i].Velocity;
+            Shards[i].Velocity *= ScreenBreakFinisherTuning.ShardDrag;
+            Shards[i].Rotation += Shards[i].Spin;
+        }
+    }
+
+    internal static void Clear() => Array.Clear(Shards);
+
+    internal static void ResetResources()
+    {
+        Clear();
+        BasicEffect? oldEffect = facetEffect;
+        facetEffect = null;
+        if (oldEffect is null)
+            return;
+        if (!Main.dedServ)
+            Main.QueueMainThreadAction(oldEffect.Dispose);
+        else
+            oldEffect.Dispose();
+    }
+
+    internal static void DrawShards(SpriteBatch batch, int age, bool fast)
     {
         float fade =
             1f

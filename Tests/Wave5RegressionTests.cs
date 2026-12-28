@@ -219,28 +219,28 @@ public static class Wave5RegressionTests
             Main.screenPosition = Vector2.Zero;
 
             Check(
-                !ScreenBreakFinisherSystem.SampleMaskTear(
+                !ScreenBreakKinetics.SampleMaskTear(
                     null,
                     4,
                     4,
                     new Vector2(0.5f, 0.5f),
                     Vector4.One
                 )
-                    && !ScreenBreakFinisherSystem.SampleMaskTear(
+                    && !ScreenBreakKinetics.SampleMaskTear(
                         new Color[16],
                         0,
                         4,
                         new Vector2(0.5f, 0.5f),
                         Vector4.One
                     )
-                    && !ScreenBreakFinisherSystem.SampleMaskTear(
+                    && !ScreenBreakKinetics.SampleMaskTear(
                         new Color[16],
                         4,
                         4,
                         new Vector2(float.NaN, 0.5f),
                         Vector4.One
                     )
-                    && !ScreenBreakFinisherSystem.SampleMaskTear(
+                    && !ScreenBreakKinetics.SampleMaskTear(
                         new Color[2],
                         4,
                         4,
@@ -253,7 +253,7 @@ public static class Wave5RegressionTests
             var pixels = new Color[4];
             pixels[3] = new Color(byte.MaxValue, 0, 0, byte.MaxValue);
             Check(
-                ScreenBreakFinisherSystem.SampleMaskTear(
+                ScreenBreakKinetics.SampleMaskTear(
                     pixels,
                     2,
                     2,

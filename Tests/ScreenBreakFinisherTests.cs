@@ -286,7 +286,7 @@ internal static class ScreenBreakFinisherTests
         for (int i = 0; i < geometry.ShardCount; i++)
         {
             ChrysosPrismAnimMeta meta = geometry.GetAnimationMeta(i);
-            ChrysosPrismTransform initial = ScreenBreakFinisherSystem.EvaluateTransform(
+            ChrysosPrismTransform initial = ScreenBreakShardMesh.EvaluateTransform(
                 meta,
                 ScreenBreakMeshTuning.AnimationStartSec
             );
@@ -306,7 +306,7 @@ internal static class ScreenBreakFinisherTests
                 }
             )
             {
-                ChrysosPrismTransform transform = ScreenBreakFinisherSystem.EvaluateTransform(
+                ChrysosPrismTransform transform = ScreenBreakShardMesh.EvaluateTransform(
                     meta,
                     seconds
                 );
@@ -327,13 +327,9 @@ internal static class ScreenBreakFinisherTests
 
     private static void CheckHotMixEnvelope()
     {
-        float dark = ScreenBreakFinisherSystem.EvaluateHotMix(
-            ScreenBreakFinisherTuning.Snap2StartSec
-        );
-        float hot = ScreenBreakFinisherSystem.EvaluateHotMix(ScreenBreakMeshTuning.HotRiseEndSec);
-        float crimson = ScreenBreakFinisherSystem.EvaluateHotMix(
-            ScreenBreakMeshTuning.HotCoolEndSec
-        );
+        float dark = ScreenBreakShardMesh.EvaluateHotMix(ScreenBreakFinisherTuning.Snap2StartSec);
+        float hot = ScreenBreakShardMesh.EvaluateHotMix(ScreenBreakMeshTuning.HotRiseEndSec);
+        float crimson = ScreenBreakShardMesh.EvaluateHotMix(ScreenBreakMeshTuning.HotCoolEndSec);
         Check(dark >= 0f && dark < hot && hot <= 1f, "hot mix rises into white ignition");
         Check(crimson >= 0f && crimson < hot, "hot mix cools back to crimson");
         Check(
@@ -348,28 +344,27 @@ internal static class ScreenBreakFinisherTests
     {
         Check(
             MathF.Abs(
-                ScreenBreakFinisherSystem.GetSnapSeconds(0f)
-                    - ScreenBreakFinisherTuning.Snap2StartSec
+                ScreenBreakShardMesh.GetSnapSeconds(0f) - ScreenBreakFinisherTuning.Snap2StartSec
             ) < 0.0001f,
             "snap lower clamp"
         );
         Check(
             MathF.Abs(
-                ScreenBreakFinisherSystem.GetSnapSeconds(ScreenBreakFinisherTuning.CraterStart)
+                ScreenBreakShardMesh.GetSnapSeconds(ScreenBreakFinisherTuning.CraterStart)
                     - ScreenBreakFinisherTuning.Snap2StartSec
             ) < 0.0001f,
             "snap start"
         );
         Check(
             MathF.Abs(
-                ScreenBreakFinisherSystem.GetSnapSeconds(ScreenBreakFinisherTuning.CrimsonStart)
+                ScreenBreakShardMesh.GetSnapSeconds(ScreenBreakFinisherTuning.CrimsonStart)
                     - ScreenBreakFinisherTuning.Snap2EndSec
             ) < 0.0001f,
             "snap end"
         );
         Check(
             MathF.Abs(
-                ScreenBreakFinisherSystem.GetSnapSeconds(1f) - ScreenBreakFinisherTuning.Snap2EndSec
+                ScreenBreakShardMesh.GetSnapSeconds(1f) - ScreenBreakFinisherTuning.Snap2EndSec
             ) < 0.0001f,
             "snap upper clamp"
         );
@@ -386,36 +381,37 @@ internal static class ScreenBreakFinisherTests
                 "ScreenBreakShards.bin"
             );
             var geometry = ChrysosPrismShardGeometry.LoadFromBytes(File.ReadAllBytes(path));
-            ScreenBreakFinisherSystem.ResetMeshResources();
-            ScreenBreakFinisherSystem.SetShardGeometry(geometry);
-            Check(ScreenBreakFinisherSystem.HasMeshResources, "mesh resources populated");
-            ScreenBreakFinisherSystem.ResetMeshResources();
-            Check(!ScreenBreakFinisherSystem.HasMeshResources, "mesh resources reset");
-            ScreenBreakFinisherSystem.SetShardGeometry(geometry);
-            Check(ScreenBreakFinisherSystem.HasMeshResources, "mesh resources repopulated");
+            ScreenBreakShardMesh.ResetResources();
+            ScreenBreakShardMesh.SetShardGeometry(geometry);
+            Check(ScreenBreakShardMesh.HasMeshResources, "mesh resources populated");
+            ScreenBreakShardMesh.ResetResources();
+            Check(!ScreenBreakShardMesh.HasMeshResources, "mesh resources reset");
+            ScreenBreakShardMesh.SetShardGeometry(geometry);
+            Check(ScreenBreakShardMesh.HasMeshResources, "mesh resources repopulated");
             ScreenBreakFinisherSystem.ResetResources();
             Check(
-                !ScreenBreakFinisherSystem.HasMeshResources,
+                !ScreenBreakShardMesh.HasMeshResources,
                 "ResetResources delegates to ResetMeshResources"
             );
         }
         finally
         {
-            ScreenBreakFinisherSystem.ResetMeshResources();
+            ScreenBreakShardMesh.ResetResources();
         }
     }
 
     private static void CheckOffscreenReset()
     {
-        ScreenBreakFinisherSystem.OffscreenReady = true;
+        ScreenBreakShardMesh.OffscreenReady = true;
         ScreenBreakFinisherSystem.ClearAll();
-        Check(!ScreenBreakFinisherSystem.OffscreenReady, "clear resets offscreen readiness");
+        Check(!ScreenBreakShardMesh.OffscreenReady, "clear resets offscreen readiness");
     }
 
     private static void CheckShardClipTransform()
     {
         Check(
-            ScreenBreakFinisherSystem.CreateShardClipTransform(Vector2.Zero) == Matrix.Identity,
+            ScreenBreakKinetics.CreateShardClipTransform(Vector2.Zero, Vector4.Zero)
+                == Matrix.Identity,
             "zero size clip transform"
         );
         foreach (
@@ -436,7 +432,7 @@ internal static class ScreenBreakFinisherTests
     private static void CheckClipParity(Vector2 size, int facing)
     {
         Vector4 line = new(0.5f, 0.5f, facing < 0 ? -1f : 1f, 0f);
-        Matrix transform = ScreenBreakFinisherSystem.CreateShardClipTransform(size, line);
+        Matrix transform = ScreenBreakKinetics.CreateShardClipTransform(size, line);
         float aspect = size.X / size.Y;
         float projScaleX = ScreenBreakFinisherTuning.CoverAspect / aspect;
         foreach (
@@ -457,9 +453,9 @@ internal static class ScreenBreakFinisherTests
             Vector2 projectedClip = new((2f * art.X - 1f) * projScaleX, 1f - 2f * art.Y);
             var screenClip = Vector2.Transform(projectedClip, transform);
             Vector2 uv = new((screenClip.X + 1f) * .5f, (1f - screenClip.Y) * .5f);
-            Vector2 recovered = ScreenBreakFinisherSystem.ScreenUvToArtUv(uv, size, facing);
+            Vector2 recovered = ScreenBreakKinetics.ScreenUvToArtUv(uv, size, facing);
             Check(Vector2.Distance(recovered, art) < .0001f, "clip transform inverts ScreenUV");
-            Vector2 roundTrip = ScreenBreakFinisherSystem.ArtUvToScreenUv(art, size, facing);
+            Vector2 roundTrip = ScreenBreakKinetics.ArtUvToScreenUv(art, size, facing);
             Check(
                 Vector2.Distance(roundTrip, uv) < .0001f,
                 "ArtUvToScreenUv matches clip transform"
@@ -494,8 +490,7 @@ internal static class ScreenBreakFinisherTests
             foreach (int facing in new[] { 1, -1 })
             {
                 Vector2 p0 = ScreenBreakFinisherSystem.GetEpicenterScreenPos(size, facing);
-                Vector2 p1 =
-                    ScreenBreakFinisherSystem.ArtUvToScreenUv(artNext, size, facing) * size;
+                Vector2 p1 = ScreenBreakKinetics.ArtUvToScreenUv(artNext, size, facing) * size;
                 float expectedAngle = ScreenBreakFinisherSystem.GetSeamAngle(facing);
                 Vector2 screenDir = p1 - p0;
                 float actualAngle = MathF.Atan2(
@@ -832,10 +827,10 @@ internal static class ScreenBreakFinisherTests
 
     private static void CheckRidgeSurge()
     {
-        float before = ScreenBreakFinisherSystem.EvaluateRidgeSurge(
+        float before = ScreenBreakShardMesh.EvaluateRidgeSurge(
             ScreenBreakMeshTuning.CollapseStartSec
         );
-        float peak = ScreenBreakFinisherSystem.EvaluateRidgeSurge(ScreenBreakMeshTuning.MeltEndSec);
+        float peak = ScreenBreakShardMesh.EvaluateRidgeSurge(ScreenBreakMeshTuning.MeltEndSec);
         Check(MathF.Abs(before - 1f) < 0.0001f && peak > before, "ridge surge ramps in phase 6");
     }
 
@@ -882,28 +877,22 @@ internal static class ScreenBreakFinisherTests
         );
         var pixels = new[] { new Color(255, 0, 0, 255) };
         Check(
-            !ScreenBreakFinisherSystem.SampleMaskTear(null, 1, 1, new Vector2(0.5f), Vector4.One)
-                && !ScreenBreakFinisherSystem.SampleMaskTear(
+            !ScreenBreakKinetics.SampleMaskTear(null, 1, 1, new Vector2(0.5f), Vector4.One)
+                && !ScreenBreakKinetics.SampleMaskTear(
                     pixels,
                     1,
                     1,
                     new Vector2(float.NaN, 0.5f),
                     Vector4.One
                 )
-                && !ScreenBreakFinisherSystem.SampleMaskTear(
+                && !ScreenBreakKinetics.SampleMaskTear(
                     pixels,
                     1,
                     1,
                     new Vector2(1.1f, 0.5f),
                     Vector4.One
                 )
-                && ScreenBreakFinisherSystem.SampleMaskTear(
-                    pixels,
-                    1,
-                    1,
-                    new Vector2(0.5f),
-                    Vector4.One
-                ),
+                && ScreenBreakKinetics.SampleMaskTear(pixels, 1, 1, new Vector2(0.5f), Vector4.One),
             "mask tear guard validation"
         );
         Check(
