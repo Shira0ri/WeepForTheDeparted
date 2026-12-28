@@ -58,66 +58,42 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
         set => Projectile.ai[1] = value;
     }
 
-    // Unsheath animation duration: 240 frames (4.0 seconds total) at 1x speed
-    private const int BaseUnsheathDuration = 240;
-    private const int BaseUnsheathCueTick = 35;
-    private const int BaseUnsheathWaveTick = 60;
-    private const int BaseUnsheathGleamEndTick = 85;
-    private const int BaseUnsheathEndGleamStartTick = 220;
+    internal readonly UltimateTimeline timeline = new();
 
-    // Snapshotted on authority cast start and synced to replicas so mid-cast config tweaks cannot shift milestones
-    private float cinematicSpeed = ChrysosAnimSpeed.MinCinematicSpeed;
-
-    internal bool IsFastUltimateEnabled => cinematicSpeed > ChrysosAnimSpeed.MinCinematicSpeed;
+    internal bool IsFastUltimateEnabled => timeline.IsFastUltimateEnabled;
 
     internal int ScaleUltTicks(int baseTicks, int minTicks = 1) =>
-        ChrysosAnimSpeed.ScaleCinematicTicks(baseTicks, cinematicSpeed, minTicks);
+        timeline.ScaleTicks(baseTicks, minTicks);
 
-    public int UnsheathDuration => ScaleUltTicks(BaseUnsheathDuration, minTicks: 12);
-    private int UnsheathCueTick =>
-        ChrysosAnimSpeed.ScaleCinematicMilestoneTick(
-            BaseUnsheathCueTick,
-            cinematicSpeed,
-            2,
-            UnsheathDuration - 3
-        );
-    private int UnsheathWaveTick =>
-        ChrysosAnimSpeed.ScaleCinematicMilestoneTick(
-            BaseUnsheathWaveTick,
-            cinematicSpeed,
-            UnsheathCueTick + 1,
-            UnsheathDuration - 2
-        );
-    private int UnsheathGleamEndTick =>
-        ChrysosAnimSpeed.ScaleCinematicMilestoneTick(
-            BaseUnsheathGleamEndTick,
-            cinematicSpeed,
-            UnsheathWaveTick + 1,
-            UnsheathDuration
-        );
-    private int UnsheathEndGleamStartTick =>
-        ChrysosAnimSpeed.ScaleCinematicMilestoneTick(
-            BaseUnsheathEndGleamStartTick,
-            cinematicSpeed,
-            UnsheathWaveTick + 1,
-            UnsheathDuration - 1
-        );
+    public int UnsheathDuration => timeline.UnsheathDuration;
+    private int UnsheathCueTick => timeline.UnsheathCueTick;
+    private int UnsheathWaveTick => timeline.UnsheathWaveTick;
+    private int UnsheathGleamEndTick => timeline.UnsheathGleamEndTick;
+    private int UnsheathEndGleamStartTick => timeline.UnsheathEndGleamStartTick;
 
     // 9 seconds to slash at leisure (540 ticks) starting AFTER unsheathing finishes
-    public const int MaxSlashingTime = 540;
-    private int remainingSlashingTime = MaxSlashingTime;
+    public const int MaxSlashingTime = UltimateTimeline.MaxSlashingTime;
+    public int SheathSlideDuration => timeline.SheathSlideDuration;
+    public int SheathGleamDuration => timeline.SheathGleamDuration;
+    public int SheathFinishDelay => timeline.SheathFinishDelay;
+    private int SheathSettleDuration => timeline.SheathSettleDuration;
+    public const int MaxSiphonKnotsPerUlt = 9;
 
-    private int slashCooldown;
-    private int holdTimer;
+    // Read-only timeline views for 3D pose, camera, and audio partials
+    private bool isSwinging => timeline.IsSwinging;
+    private int swingTimer => timeline.SwingTimer;
+    private int swingDuration => timeline.SwingDuration;
+    private int swingType => timeline.SwingType;
+    private int prePhaseEndTick => timeline.PrePhaseEndTick;
+    private int coilEndTick => timeline.CoilEndTick;
+    private int blurEndTick => timeline.BlurEndTick;
+    private bool isSheathing => timeline.IsSheathing;
+    private int sheathTimer => timeline.SheathTimer;
+    private bool sheathDamageDone => timeline.SheathDamageDone;
+    private int hitstopFrames => timeline.HitstopFrames;
+    private float cinematicSpeed => timeline.CinematicSpeed;
 
-    // Active 3D choreography state
-    private bool isSwinging;
-    private int swingTimer;
-    private int swingDuration = 34;
-    private int swingType; // 0 = Rainblade 1, 1 = Rainblade 2, 2 = Rainblade 3, 3 = Stygian Resurge
-    private int prePhaseEndTick = 12;
-    private int coilEndTick = 17;
-    private int blurEndTick = 20;
+    // Active 3D choreography presentation state
     private bool preRibbonSpawned;
     private bool preRippleSpawned;
     private bool windupAudioPlayed;
@@ -134,32 +110,6 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
     private float resurgeCamStartVignette = 0.36f;
     private bool resurgeCamStartCaptured;
 
-    // Pending delayed impact strike state
-    private bool hasPendingStrike;
-    private int pendingStrikeIndex;
-    private float pendingStrikeAngle;
-    private int impactDelayTimer;
-    private bool hasPendingPreemptiveStrike;
-    private int preemptiveStrikeStage;
-    private float preemptiveStrikeAngle;
-    private int preemptiveDelayTimer;
-    private bool preemptiveHitDone;
-    private int hitstopFrames;
-
-    // Reverse sheathing animation state after final slash (synced to AcheronSheath.ogg: 3.74s total, middle silence 2.57s..3.10s, climax peak @ 3.57s = 214t)
-    private bool isSheathing;
-    private int sheathTimer;
-    private const int BaseSheathSlideDuration = 154;
-    private const int BaseSheathGleamDuration = 20;
-    private const int BaseSheathFinishDelay = 25;
-    private const int BaseSheathSettleDuration = 42;
-    public int SheathSlideDuration => ScaleUltTicks(BaseSheathSlideDuration, minTicks: 6);
-    public int SheathGleamDuration => ScaleUltTicks(BaseSheathGleamDuration, minTicks: 2);
-    public int SheathFinishDelay => ScaleUltTicks(BaseSheathFinishDelay, minTicks: 2);
-    private int SheathSettleDuration => ScaleUltTicks(BaseSheathSettleDuration, minTicks: 3);
-    public const int MaxSiphonKnotsPerUlt = 9;
-    private bool sheathClickDone;
-    private bool sheathDamageDone;
     private bool hiddenCameraReleased;
     private UltCoord3D sheathStartPos3D = UltCoord3D.Zero;
     private float sheathStartLean;
@@ -268,7 +218,7 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
         Projectile.penetrate = -1;
         Projectile.DamageType = WeepCompatibility.TrueMelee;
         Projectile.scale = 1f;
-        Projectile.timeLeft = BaseUnsheathDuration + MaxSlashingTime + 400;
+        Projectile.timeLeft = UltimateTimeline.BaseUnsheathDuration + MaxSlashingTime + 400;
     }
 
     public override bool? CanDamage() => false;
@@ -300,7 +250,7 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
         // Lock initial freeze position, 3D origin, facing axis, cinematic speed, and camera anchor on activation
         if (!hasSetFreezePos)
         {
-            cinematicSpeed = ChrysosAnimSpeed.CinematicMultiplier;
+            timeline.SetCinematicSpeed(ChrysosAnimSpeed.CinematicMultiplier);
             InitializeFreezeAnchor(naughtPlayer);
         }
 

@@ -13,30 +13,23 @@ public partial class NaughtPlayer : ModPlayer
 {
     private void UpdateStillWaterFocus()
     {
-        if (!HasStillWater || !Player.active || Player.dead || Player.ghost)
-        {
-            StillWaterFocusTimer = 0;
-            return;
-        }
-
-        if (!IsNaughtActive)
-            return;
-
-        if (Main.netMode == NetmodeID.Server && prevStatLife > 0 && Player.statLife < prevStatLife)
-        {
+        bool playerAlive = Player.active && !Player.dead && !Player.ghost;
+        bool serverLostLife =
+            Main.netMode == NetmodeID.Server && prevStatLife > 0 && Player.statLife < prevStatLife;
+        if (Charms.TickStillWaterAuthority(playerAlive, IsNaughtActive, serverLostLife))
             ResetStillWaterOnDamage();
-            return;
-        }
-
-        if (StillWaterFocusTimer < StillWaterFocusDuration)
-            StillWaterFocusTimer++;
     }
 
     private void UpdateMarionetteCycle()
     {
-        if (!Player.active || Player.dead || Player.ghost || !HasShadowMarionette)
+        bool playerAlive = Player.active && !Player.dead && !Player.ghost;
+        if (!playerAlive || !HasShadowMarionette)
         {
-            marionetteCycleTimer = 0;
+            Charms.TickMarionetteCycleAuthority(
+                NihilityTimeStopSystem.IsFrozen,
+                playerAlive,
+                activeClones: 0
+            );
             return;
         }
 
@@ -63,19 +56,14 @@ public partial class NaughtPlayer : ModPlayer
             }
         }
 
-        if (activeClones <= 0)
-        {
-            marionetteCycleTimer = 0;
-        }
-        else if (!NihilityTimeStopSystem.IsFrozen)
-        {
-            marionetteCycleTimer++;
-            if (marionetteCycleTimer >= MarionetteCycleIntervalTicks)
-            {
-                marionetteCycleTimer = 0;
-                OnCloneCycleComplete(pulseOrigin, activeClones);
-            }
-        }
+        if (
+            Charms.TickMarionetteCycleAuthority(
+                NihilityTimeStopSystem.IsFrozen,
+                playerAlive,
+                activeClones
+            )
+        )
+            OnCloneCycleComplete(pulseOrigin, activeClones);
     }
 
     private void UpdatePendingVolleys()
@@ -99,40 +87,29 @@ public partial class NaughtPlayer : ModPlayer
 
     private void UpdateE2PassiveDream()
     {
-        if (!Player.active || Player.dead || Player.ghost || !HasEidolon2)
+        bool playerAlive = Player.active && !Player.dead && !Player.ghost;
+        bool frozen = NihilityTimeStopSystem.IsFrozen;
+        bool bossNearby =
+            playerAlive
+            && HasEidolon2
+            && !frozen
+            && IsNaughtActive
+            && Charms.E2CombatActivityTimer <= 1
+            && IsAnyBossAliveNearby(3600f);
+        if (
+            Charms.TickE2PassiveDreamAuthority(
+                frozen,
+                playerAlive,
+                HasEidolon2,
+                IsNaughtActive,
+                bossNearby
+            )
+        )
         {
-            e2CombatActivityTimer = 0;
-            e2PassiveDreamTimer = 0;
-            return;
-        }
-
-        if (NihilityTimeStopSystem.IsFrozen)
-            return;
-
-        if (e2CombatActivityTimer > 0)
-            e2CombatActivityTimer--;
-
-        bool inCombat = e2CombatActivityTimer > 0 || IsAnyBossAliveNearby(3600f);
-        if (IsNaughtActive && inCombat)
-        {
-            e2PassiveDreamTimer++;
-            if (e2PassiveDreamTimer >= E2SlashedDreamInterval)
-            {
-                e2PassiveDreamTimer = 0;
-                AddSlashedDream(1);
-                WeepCueRouter.Emit(
-                    this,
-                    WeepCueId.PassiveDreamTick,
-                    Player.MountedCenter,
-                    value: 1
-                );
-                if (Main.netMode == NetmodeID.SinglePlayer)
-                    SpawnPassiveDreamSparks(Player.whoAmI, Player.MountedCenter);
-            }
-        }
-        else
-        {
-            e2PassiveDreamTimer = 0;
+            AddSlashedDream(1);
+            WeepCueRouter.Emit(this, WeepCueId.PassiveDreamTick, Player.MountedCenter, value: 1);
+            if (Main.netMode == NetmodeID.SinglePlayer)
+                SpawnPassiveDreamSparks(Player.whoAmI, Player.MountedCenter);
         }
     }
 }

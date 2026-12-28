@@ -19,13 +19,13 @@ public partial class NaughtPlayer
                 velocity = new Vector2(7.5f, -4.25f),
             };
             var naught = (NaughtPlayer)new NaughtPlayer().NewInstance(owner);
-            naught.dashPreview = (
-                Sequence: 12u,
-                Tick: 1u,
-                Start: owner.position,
-                End: new Vector2(300f, 200f),
-                Direction: Vector2.UnitX,
-                PreDashVelocity: owner.velocity
+            naught.Dash.BeginPreview(
+                sequence: 12u,
+                tick: 1u,
+                start: owner.position,
+                end: new Vector2(300f, 200f),
+                direction: Vector2.UnitX,
+                preDashVelocity: owner.velocity
             );
 
             // Simulate predicted dash displacement & velocity overwrite before rejection arrives.
@@ -44,7 +44,7 @@ public partial class NaughtPlayer
                 throw new InvalidOperationException(
                     $"Rejected dashPreview rollback did not preserve pre-dash velocity (got {owner.velocity})."
                 );
-            if (naught.dashPreview != null)
+            if (naught.Dash.Preview != null)
                 throw new InvalidOperationException(
                     "Rejected dashPreview rollback did not clear pending preview."
                 );
@@ -64,32 +64,32 @@ public partial class NaughtPlayer
         owner.position = new Vector2(260f, 240f);
         owner.velocity = new Vector2(3f, 0f);
         naught.inputSequence = 250u;
-        naught.dashPreview = (
-            Sequence: 250u,
-            Tick: 10u,
-            Start: startPos,
-            End: new Vector2(320f, 240f),
-            Direction: Vector2.UnitX,
-            PreDashVelocity: startVel
+        naught.Dash.BeginPreview(
+            sequence: 250u,
+            tick: 10u,
+            start: startPos,
+            end: new Vector2(320f, 240f),
+            direction: Vector2.UnitX,
+            preDashVelocity: startVel
         );
         naught.RebaseInputSequenceFromAck(inputAck: 10u);
-        if (owner.position != startPos || owner.velocity != startVel || naught.dashPreview != null)
+        if (owner.position != startPos || owner.velocity != startVel || naught.Dash.Preview != null)
             throw new InvalidOperationException(
                 "RebaseInputSequenceFromAck did not roll back dashPreview position/velocity."
             );
 
         owner.position = new Vector2(280f, 240f);
         owner.velocity = new Vector2(3f, 0f);
-        naught.dashPreview = (
-            Sequence: 12u,
-            Tick: unchecked(Networking.WeepNet.Tick - 25u),
-            Start: startPos,
-            End: new Vector2(320f, 240f),
-            Direction: Vector2.UnitX,
-            PreDashVelocity: startVel
+        naught.Dash.BeginPreview(
+            sequence: 12u,
+            tick: unchecked(Networking.WeepNet.Tick - 25u),
+            start: startPos,
+            end: new Vector2(320f, 240f),
+            direction: Vector2.UnitX,
+            preDashVelocity: startVel
         );
         naught.PredictDash();
-        if (owner.position != startPos || owner.velocity != startVel || naught.dashPreview != null)
+        if (owner.position != startPos || owner.velocity != startVel || naught.Dash.Preview != null)
             throw new InvalidOperationException(
                 "PredictDash expiry did not roll back dashPreview position/velocity."
             );

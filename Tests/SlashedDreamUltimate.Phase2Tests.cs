@@ -119,22 +119,18 @@ public partial class SlashedDreamUltimate
             var ult = (SlashedDreamUltimate)
                 new SlashedDreamUltimate().NewInstance(new Projectile { owner = Main.maxPlayers });
             ult.LockedFacingDir = -1;
-            ult.prePhaseEndTick = 10;
-            ult.coilEndTick = 14;
-            ult.blurEndTick = 18;
-            ult.swingDuration = 24;
+            ult.timeline.ConfigurePoseTimingForTest(10, 14, 18, 24, 12);
             ult.windupAudioPlayed = true;
             ult.realRibbonSpawned = true;
 
-            ult.swingTimer = 12;
             ult.EvaluateRainblade1Coil(default, default);
             int r1CoilFacing = ult.VisualDrawDirection;
 
-            ult.swingTimer = 16;
+            ult.timeline.SetSwingTimerForTest(16);
             ult.EvaluateRainblade1Dash(default, default, default);
             int r1DashFacing = ult.VisualDrawDirection;
 
-            ult.swingTimer = 12;
+            ult.timeline.SetSwingTimerForTest(12);
             ult.EvaluateRainblade2Coil(default, default);
             int r2CoilFacing = ult.VisualDrawDirection;
 
@@ -144,13 +140,13 @@ public partial class SlashedDreamUltimate
                 );
 
             ult.LockedFacingDir = 1;
-            ult.swingTimer = 12;
+            ult.timeline.SetSwingTimerForTest(12);
             ult.EvaluateRainblade1Coil(default, default);
             int rightR1Coil = ult.VisualDrawDirection;
-            ult.swingTimer = 16;
+            ult.timeline.SetSwingTimerForTest(16);
             ult.EvaluateRainblade1Dash(default, default, default);
             int rightR1Dash = ult.VisualDrawDirection;
-            ult.swingTimer = 12;
+            ult.timeline.SetSwingTimerForTest(12);
             ult.EvaluateRainblade2Coil(default, default);
             int rightR2Coil = ult.VisualDrawDirection;
             if (rightR1Coil != -1 || rightR1Dash != 1 || rightR2Coil != -1)
@@ -170,7 +166,7 @@ public partial class SlashedDreamUltimate
     {
         ult.LockedFacingDir = -1;
         ult.stageStartLean = 0f;
-        ult.swingTimer = 16;
+        ult.timeline.SetSwingTimerForTest(16);
         ult.EvaluateRainblade1Dash(default, default, default);
         float leftR1Lean = ult.PlayerLeanShear;
         ult.EvaluateRainblade2Dash(default, default, default);

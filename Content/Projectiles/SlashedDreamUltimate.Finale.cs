@@ -76,7 +76,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
         ApplyDomainFlashPulse(0.85f, 0f);
         SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 220f, 26, 0.85f, doubleRing: true);
-        hitstopFrames = ScaleUltTicks(8, minTicks: 1);
+        timeline.ApplyHitstop(8, minTicks: 1);
     }
 
     private void ShatterPersistentSeams()

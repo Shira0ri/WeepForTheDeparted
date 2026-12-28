@@ -15,9 +15,6 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer : ModPlayer
 {
-    private int clientRainleafGraceTicks;
-    private bool tookAuthoritativeHurtThisTick;
-
     private void ResetCommonTransientTimers()
     {
         ultLockedSlot = -1;
@@ -26,19 +23,13 @@ public partial class NaughtPlayer : ModPlayer
         ResetUltVisualAndCameraState(immediateCamera: true);
         ClearPendingCycleVolley();
         ClearPendingThunderBarrage();
-        DashBlinkHideTicks = 0;
         lastCycleSlashAngle = null;
         prevClientVoidPhasingTimer = 0;
         prevClientVoidPhasingCooldown = 0;
         prevClientStillWaterReady = false;
-        clientRainleafGraceTicks = 0;
-        tookAuthoritativeHurtThisTick = false;
         LastCloneCycleFrame = 0;
         HasLastCloneCycleFrame = false;
-        DashCooldown = 0;
-        DashCharges = WeepBalance.Active.DashMaxCharges;
-        DashRecastCooldown = 0;
-        DashRecastWindow = 0;
+        Dash.Reset();
         DomainCooldown = 0;
         DomainHoldTimer = 0;
         ExFollowUpCooldown = 0;
@@ -48,36 +39,20 @@ public partial class NaughtPlayer : ModPlayer
 
     private void ResetCharmAndDebuffTimers()
     {
-        FleetingStepDreamCooldown = 0;
-        ThunderCoreBuffTimer = 0;
         selfDebuffCooldowns.Clear();
         alliedDebuffCooldowns.Clear();
         selfDebuffGlobalReadyAt = 0;
         alliedDebuffGlobalReadyAt = 0;
-        redOniBossEncounterTriggered = false;
-        noBossAliveTicks = 0;
-        marionetteCycleTimer = 0;
-        if (FleetingStepSlowTimer > 0)
-        {
-            FleetingStepSlowTimer = 0;
-            if (WeepNet.Authority)
-                FleetingStepSystem.WindowExpired(Player.whoAmI);
-        }
-        VoidPhasingTimer = 0;
-        VoidPhasingCooldown = 0;
-        StillWaterFocusTimer = 0;
-        EmancipatorCritBuffTimer = 0;
-        SiphonMoveSpeedTimer = 0;
+        if (Charms.ResetTransientTimers() && WeepNet.Authority)
+            FleetingStepSystem.WindowExpired(Player.whoAmI);
         MirageWeftDebuffReadyAt = 0;
-        e2CombatActivityTimer = 0;
-        e2PassiveDreamTimer = 0;
         prevStatLife = Player.statLife;
     }
 
     public override void OnEnterWorld()
     {
         if (Main.netMode == NetmodeID.MultiplayerClient)
-            preferredLoadout ??= CaptureLoadout();
+            Charms.PreferredLoadout ??= Charms.CaptureLoadout();
         SlashedDream = OverflowDream = 0;
         ResetCommonTransientTimers();
         DebuffSession++;
@@ -117,7 +92,7 @@ public partial class NaughtPlayer : ModPlayer
         CrimsonKnotSystem.OnPlayerDisconnect(NetworkSession);
         CrimsonKnotGlobalNpc.OnPlayerDisconnect(this, NetworkSession, DebuffSession);
         ResetNetworkState();
-        preferredLoadout = null;
+        Charms.PreferredLoadout = null;
         SlashedDream = OverflowDream = 0;
         ClearPendingThunderBarrage();
         ResetCommonTransientTimers();
@@ -147,21 +122,21 @@ public partial class NaughtPlayer : ModPlayer
         bool dodgeable
     )
     {
-        if (IsInUltimate || VoidPhasingTimer > 0 || clientRainleafGraceTicks > 0)
+        if (IsInUltimate || Charms.IsPhaseImmune)
             return true;
         return base.ImmuneTo(damageSource, cooldownCounter, dodgeable);
     }
 
     public override bool CanBeHitByNPC(NPC npc, ref int cooldownSlot)
     {
-        if (IsInUltimate || VoidPhasingTimer > 0 || clientRainleafGraceTicks > 0)
+        if (IsInUltimate || Charms.IsPhaseImmune)
             return false;
         return base.CanBeHitByNPC(npc, ref cooldownSlot);
     }
 
     public override bool CanBeHitByProjectile(Projectile proj)
     {
-        if (IsInUltimate || VoidPhasingTimer > 0 || clientRainleafGraceTicks > 0)
+        if (IsInUltimate || Charms.IsPhaseImmune)
             return false;
         return base.CanBeHitByProjectile(proj);
     }
@@ -171,7 +146,7 @@ public partial class NaughtPlayer : ModPlayer
 
     public override void ModifyHurt(ref Player.HurtModifiers modifiers)
     {
-        if (IsInUltimate || VoidPhasingTimer > 0 || clientRainleafGraceTicks > 0)
+        if (IsInUltimate || Charms.IsPhaseImmune)
         {
             modifiers.FinalDamage *= 0f;
             modifiers.Cancel();
@@ -216,11 +191,11 @@ public partial class NaughtPlayer : ModPlayer
     {
         if (info.Damage > 0)
         {
-            e2CombatActivityTimer = E2CombatTimeoutTicks;
+            Charms.MarkE2CombatActivity();
             if (HasStillWater && StillWaterFocusTimer > 0)
                 ResetStillWaterOnDamage();
             if (WeepNet.Authority)
-                tookAuthoritativeHurtThisTick = true;
+                Charms.TookAuthoritativeHurtThisTick = true;
         }
     }
 
@@ -233,14 +208,11 @@ public partial class NaughtPlayer : ModPlayer
         ref PlayerDeathReason damageSource
     )
     {
-        if (IsInUltimate || VoidPhasingTimer > 0 || clientRainleafGraceTicks > 0)
+        if (IsInUltimate || Charms.IsPhaseImmune)
         {
             if (Player.statLife <= 0)
             {
-                Player.statLife =
-                    VoidPhasingTimer > 0 || clientRainleafGraceTicks > 0
-                        ? GetRainleafThresholdHp()
-                        : 1;
+                Player.statLife = Charms.IsPhaseImmune ? GetRainleafThresholdHp() : 1;
                 if (Main.netMode == NetmodeID.Server)
                     SendVitals(1, 0);
             }
@@ -262,7 +234,7 @@ public partial class NaughtPlayer : ModPlayer
             }
             else if (Main.netMode == NetmodeID.MultiplayerClient && Player.whoAmI == Main.myPlayer)
             {
-                clientRainleafGraceTicks = 15;
+                Charms.ClientRainleafGraceTicks = 15;
                 NetMessage.SendData(MessageID.PlayerLifeMana, -1, -1, null, Player.whoAmI);
                 SendInput(64);
             }
@@ -281,7 +253,7 @@ public partial class NaughtPlayer : ModPlayer
 
     public override void UpdateBadLifeRegen()
     {
-        if (IsInUltimate || VoidPhasingTimer > 0 || clientRainleafGraceTicks > 0)
+        if (IsInUltimate || Charms.IsPhaseImmune)
         {
             if (Player.lifeRegen < 0)
                 Player.lifeRegen = 0;

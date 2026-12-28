@@ -34,7 +34,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
 
         ApplyDomainFlashPulse(0.36f, 0f);
-        hitstopFrames = ScaleUltTicks(1, minTicks: 0);
+        timeline.ApplyHitstop(1, minTicks: 0);
 
         NPC? primaryTarget = FindPrimaryTarget();
         Vector2 forwardAnchor =
@@ -80,7 +80,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         ApplyDomainFlashPulse(index == 3 ? 1.0f : 0.90f, index == 3 ? 0.50f : 0.38f);
 
         // Hardest hitstop of the 3 Rainblades on Rainblade 3
-        hitstopFrames = ScaleUltTicks(index == 3 ? 5 : 3, minTicks: 0);
+        timeline.ApplyHitstop(index == 3 ? 5 : 3, minTicks: 0);
 
         NPC? primaryTarget = FindPrimaryTarget();
         Vector2 cutCenter = GetRainbladeCutCenter(primaryTarget, naughtPlayer);
@@ -93,7 +93,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 flowerDurationScale,
                 hitstopFrames
             );
-            slashCooldown = Math.Max(slashCooldown, flowerCooldown);
+            timeline.ExtendSlashCooldown(flowerCooldown);
         }
         SendImpact(WeepCueId.UltRainblade, (byte)index, cutCenter, primaryTarget, flowerTotalTicks);
         PresentSinglePlayerRainblade(index, angle, cutCenter, primaryTarget, flowerDurationScale);

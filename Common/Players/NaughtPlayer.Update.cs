@@ -24,7 +24,7 @@ public partial class NaughtPlayer : ModPlayer
         }
 
         if (Main.netMode == NetmodeID.Server && prevStatLife > 0 && Player.statLife < prevStatLife)
-            e2CombatActivityTimer = E2CombatTimeoutTicks;
+            Charms.MarkE2CombatActivity();
 
         UpdateCoreCooldowns();
         UpdateRainleafPhasing();
@@ -49,26 +49,11 @@ public partial class NaughtPlayer : ModPlayer
 
     private void UpdateCoreCooldowns()
     {
-        if (!NihilityTimeStopSystem.IsFrozen)
+        bool frozen = NihilityTimeStopSystem.IsFrozen;
+        if (!frozen)
         {
-            ChrysosDebug.TickRecastDebounce(ref DashRecastCooldown);
-
-            if (DashRecastWindow > 0)
-            {
-                DashRecastWindow--;
-                if (
-                    DashRecastWindow == 0
-                    && DashCharges > 0
-                    && DashCharges < WeepBalance.Active.DashMaxCharges
-                )
-                {
-                    DashCharges = 0;
-                    StartCloneChainFuse();
-                }
-            }
-
-            if (!ChrysosDebug.TickAbilityCooldown(ref DashCooldown) && DashCharges <= 0)
-                DashCharges = WeepBalance.Active.DashMaxCharges;
+            if (Dash.TickAuthority(frozen: false))
+                StartCloneChainFuse();
 
             if (ChrysosDebug.NoAbilityCooldowns)
                 DomainCooldown = 0;
@@ -86,75 +71,49 @@ public partial class NaughtPlayer : ModPlayer
                 ExFollowUpCooldown--;
         }
 
-        if (!redOniBossEncounterTriggered)
-            return;
-
-        if (IsAnyBossAliveInWorld())
-        {
-            noBossAliveTicks = 0;
-        }
-        else if (!NihilityTimeStopSystem.IsFrozen)
-        {
-            noBossAliveTicks++;
-            if (noBossAliveTicks >= RedOniEncounterResetTicks)
-            {
-                redOniBossEncounterTriggered = false;
-                noBossAliveTicks = 0;
-            }
-        }
+        if (Charms.RedOniBossEncounterTriggered)
+            Charms.TickRedOniBossEncounterReset(frozen, IsAnyBossAliveInWorld());
     }
 
     private void UpdateRainleafPhasing()
     {
-        if (VoidPhasingTimer > 0)
-        {
-            VoidPhasingTimer--;
-            Player.immuneNoBlink = true;
-        }
-
-        if (ChrysosDebug.NoPassiveCooldowns)
-            VoidPhasingCooldown = 0;
-        else if (VoidPhasingCooldown > 0 && !NihilityTimeStopSystem.IsFrozen)
-            VoidPhasingCooldown--;
-
-        if (
+        bool playerAlive = Player.active && !Player.dead && !Player.ghost;
+        bool checkUlt =
             IsNaughtActive
             && HasRainleafPhasing
-            && VoidPhasingCooldown <= 0
-            && VoidPhasingTimer <= 0
-            && !IsInUltimate
-            && Player.active
-            && !Player.dead
-            && !Player.ghost
-            && prevStatLife > 0
-        )
-        {
-            int thresholdHp = GetRainleafThresholdHp();
-            bool crossedThreshold = prevStatLife > thresholdHp && Player.statLife <= thresholdHp;
-            bool drainingAtThreshold =
-                Player.statLife <= thresholdHp
-                && (Player.statLife < prevStatLife || tookAuthoritativeHurtThisTick);
-            if (crossedThreshold || drainingAtThreshold)
-            {
-                TriggerVoidPhasing();
-            }
-        }
-        tookAuthoritativeHurtThisTick = false;
+            && (VoidPhasingCooldown <= 1 || ChrysosDebug.NoPassiveCooldowns)
+            && VoidPhasingTimer <= 1
+            && playerAlive
+            && prevStatLife > 0;
+        Charms.TickRainleafAuthority(
+            NihilityTimeStopSystem.IsFrozen,
+            IsNaughtActive,
+            checkUlt && IsInUltimate,
+            playerAlive,
+            prevStatLife,
+            Player.statLife,
+            GetRainleafThresholdHp(),
+            out bool setImmuneNoBlink,
+            out bool shouldTriggerVoidPhasing
+        );
+        if (setImmuneNoBlink)
+            Player.immuneNoBlink = true;
+        if (shouldTriggerVoidPhasing)
+            TriggerVoidPhasing();
     }
 
     internal bool HandleRainleafTriggerRequestServer()
     {
+        bool playerAlive = Player.active && !Player.dead && !Player.ghost;
         if (
-            !WeepNet.Authority
-            || !Player.active
-            || Player.dead
-            || Player.ghost
-            || IsInUltimate
-            || VoidPhasingCooldown > 0
-            || VoidPhasingTimer > 0
-            || Player.statLife > GetRainleafThresholdHp()
-            || !IsNaughtActive
-            || !HasRainleafPhasing
+            !Charms.CanAcceptServerRainleafRequest(
+                WeepNet.Authority,
+                playerAlive,
+                IsInUltimate,
+                Player.statLife,
+                GetRainleafThresholdHp(),
+                IsNaughtActive
+            )
         )
             return false;
 
@@ -180,58 +139,20 @@ public partial class NaughtPlayer : ModPlayer
 
     private void UpdateCharmBuffTimers()
     {
-        if (ThunderCoreBuffTimer > 0 && !NihilityTimeStopSystem.IsFrozen)
-            ThunderCoreBuffTimer--;
-
-        UpdateEmancipatorCritTimer();
-        UpdateSiphonMoveSpeedTimer();
-
-        if (!NihilityTimeStopSystem.IsFrozen)
-            ChrysosDebug.TickPassiveCooldown(ref FleetingStepDreamCooldown);
-
-        UpdateFleetingStepTimer();
-    }
-
-    private void UpdateEmancipatorCritTimer()
-    {
-        if (!Player.active || Player.dead || Player.ghost || !HasEmancipatorWill)
-        {
-            EmancipatorCritBuffTimer = 0;
-            return;
-        }
-
-        if (EmancipatorCritBuffTimer <= 0 || IsInUltimate || NihilityTimeStopSystem.IsFrozen)
-            return;
-
-        EmancipatorCritBuffTimer--;
-    }
-
-    private void UpdateSiphonMoveSpeedTimer()
-    {
-        if (!Player.active || Player.dead || Player.ghost || !HasDepartedSiphon)
-        {
-            SiphonMoveSpeedTimer = 0;
-            return;
-        }
-
-        if (SiphonMoveSpeedTimer <= 0 || IsInUltimate || NihilityTimeStopSystem.IsFrozen)
-            return;
-
-        SiphonMoveSpeedTimer--;
-    }
-
-    private void UpdateFleetingStepTimer()
-    {
-        if (!Player.active || Player.dead || Player.ghost || !HasFleetingStep)
-        {
-            FleetingStepSlowTimer = 0;
-            return;
-        }
-
-        if (FleetingStepSlowTimer <= 0 || NihilityTimeStopSystem.IsFrozen)
-            return;
-
-        if (--FleetingStepSlowTimer == 0)
+        bool playerAlive = Player.active && !Player.dead && !Player.ghost;
+        bool needUlt =
+            playerAlive
+            && (
+                (EmancipatorCritBuffTimer > 0 && HasEmancipatorWill)
+                || (SiphonMoveSpeedTimer > 0 && HasDepartedSiphon)
+            );
+        if (
+            Charms.TickCharmBuffTimersAuthority(
+                NihilityTimeStopSystem.IsFrozen,
+                playerAlive,
+                needUlt && IsInUltimate
+            )
+        )
             GlobalProjectiles.FleetingStepSystem.WindowExpired(Player.whoAmI);
     }
 }

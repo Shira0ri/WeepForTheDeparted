@@ -71,17 +71,15 @@ public partial class SlashedDreamUltimate
             var ultimate = (SlashedDreamUltimate)new SlashedDreamUltimate().NewInstance(projectile);
             if (ultimate.Owner != null)
                 throw new InvalidOperationException("Retirement admitted a dummy caster.");
-            ultimate.hasPendingPreemptiveStrike = true;
-            ultimate.hasPendingStrike = true;
-            ultimate.preemptiveHitDone = true;
+            ultimate.timeline.SeedPendingStrikesForTest();
             ultimate.Afterimages.Add(default);
             ultimate.BladeGhosts.Add(default);
             ultimate.WaterRipples.Add(default);
             ultimate.OnKill(0);
             if (
-                ultimate.hasPendingPreemptiveStrike
-                || ultimate.hasPendingStrike
-                || ultimate.preemptiveHitDone
+                ultimate.timeline.HasPendingPreemptiveStrike
+                || ultimate.timeline.HasPendingStrike
+                || ultimate.timeline.PreemptiveHitDone
                 || ultimate.Afterimages.Count != 0
                 || ultimate.BladeGhosts.Count != 0
                 || ultimate.WaterRipples.Count != 0

@@ -1,9 +1,7 @@
 using System;
-using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
-using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
@@ -42,12 +40,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void ProcessUnsheathMilestones(NaughtPlayer naughtPlayer)
     {
-        var output = UltimateChoreographyDriver.EvaluateUnsheath(
-            Timer,
-            UnsheathCueTick,
-            UnsheathWaveTick,
-            UnsheathDuration
-        );
+        UltimateTimeline.UnsheathMilestones output = timeline.EvaluateUnsheath(Timer);
 
         // Act 0: Stance Preparation (Frame 1)
         if (output.Begin)
@@ -101,135 +94,65 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void ProcessPendingStrikes()
     {
-        // Process dedicated preemptive slash hit before main dash-blur strike
-        if (hasPendingPreemptiveStrike)
+        UltimateTimeline.PendingStrikeTrigger preemptive =
+            timeline.TryFirePendingPreemptiveStrike();
+        if (preemptive.Fired)
         {
-            preemptiveDelayTimer--;
-            if (preemptiveDelayTimer <= 0)
+            ExecutePreemptiveRainblade(preemptive.IndexOrStage, preemptive.Angle);
+        }
+
+        UltimateTimeline.PendingStrikeTrigger mainStrike = timeline.TryFirePendingMainStrike();
+        if (mainStrike.Fired)
+        {
+            if (mainStrike.IndexOrStage < 4)
             {
-                hasPendingPreemptiveStrike = false;
-                if (!preemptiveHitDone)
-                {
-                    preemptiveHitDone = true;
-                    ExecutePreemptiveRainblade(preemptiveStrikeStage, preemptiveStrikeAngle);
-                }
+                ExecuteRainblade(mainStrike.IndexOrStage, mainStrike.Angle);
+            }
+            else
+            {
+                ExecuteStygianResurge(mainStrike.Angle);
             }
         }
 
-        // Process delayed impact strike at the apex of the dash-blur
-        if (hasPendingStrike)
-        {
-            impactDelayTimer--;
-            if (impactDelayTimer <= 0)
-            {
-                hasPendingStrike = false;
-                if (pendingStrikeIndex < 4)
-                {
-                    ExecuteRainblade(pendingStrikeIndex, pendingStrikeAngle);
-                }
-                else
-                {
-                    ExecuteStygianResurge(pendingStrikeAngle);
-                }
-            }
-        }
-
-        if (isSwinging)
-        {
-            swingTimer++;
-            if (swingTimer >= swingDuration)
-            {
-                isSwinging = false;
-            }
-        }
-
-        if (slashCooldown > 0)
-        {
-            slashCooldown--;
-        }
+        timeline.AdvanceSwingAndCooldown();
     }
 
     private void UpdateSlashingWindow(NaughtPlayer naughtPlayer)
     {
         bool isHolding = naughtPlayer.UltimateHeld;
         bool justPressed = naughtPlayer.ConsumeUltimatePress();
-
-        // BladesongRain scales Stages 0-2 by 0.65f; melee attack speed and ult speedup scale all 4 slash holds
         bool bladesongFast = naughtPlayer != null && naughtPlayer.HasBladesongRain;
-        bool fastUlt = IsFastUltimateEnabled;
-        float animSpeed = ChrysosAnimSpeed.CombineWithCinematicSpeed(
-            naughtPlayer != null ? naughtPlayer.GetAbilityAnimSpeed() : 1f,
-            cinematicSpeed
-        );
-        int rainbladeHoldMin = fastUlt ? 2 : 8;
-        int resurgeHoldMin = fastUlt ? 2 : 10;
-        int stage1Hold = NaughtAttackSpeed.ScaleDurationTicks(
-            bladesongFast ? (int)(22 * 0.65f) : 22,
-            animSpeed,
-            minTicks: rainbladeHoldMin
-        );
-        int stage2Hold = NaughtAttackSpeed.ScaleDurationTicks(
-            bladesongFast ? (int)(22 * 0.65f) : 22,
-            animSpeed,
-            minTicks: rainbladeHoldMin
-        );
-        int stage3Hold = NaughtAttackSpeed.ScaleDurationTicks(
-            bladesongFast ? (int)(24 * 0.65f) : 24,
-            animSpeed,
-            minTicks: rainbladeHoldMin
-        );
-        int resurgeHold = NaughtAttackSpeed.ScaleDurationTicks(
-            30,
-            animSpeed,
-            minTicks: resurgeHoldMin
-        );
+        float abilityAnimSpeed = naughtPlayer != null ? naughtPlayer.GetAbilityAnimSpeed() : 1f;
 
-        int threshold = SlashStage switch
-        {
-            0 => stage1Hold,
-            1 => stage2Hold,
-            2 => stage3Hold,
-            _ => resurgeHold,
-        };
-        UltimatePhaseFrameOutput output = UltimateChoreographyDriver.EvaluateAdmission(
-            remainingSlashingTime,
-            holdTimer,
-            SlashStage,
-            threshold,
-            slashCooldown,
-            isHolding,
-            justPressed,
-            hasPendingStrike,
-            isSwinging
-        );
-        remainingSlashingTime = output.RemainingSlashingTime;
-        holdTimer = output.HoldTimer;
-        if (output.AdvanceSlash)
+        if (
+            timeline.StepSlashingAdmission(
+                SlashStage,
+                isHolding,
+                justPressed,
+                bladesongFast,
+                abilityAnimSpeed
+            )
+        )
             AdvanceSlash();
     }
 
     private bool AdvanceHitstop(NaughtPlayer naughtPlayer)
     {
-        if (hitstopFrames <= 0)
+        if (!timeline.TryConsumeHitstop(out bool continuePostSnapSheath))
             return false;
-        hitstopFrames--;
-        if (isSheathing && sheathDamageDone)
+        if (continuePostSnapSheath)
             UpdateSheathingSequence(naughtPlayer);
         return true;
     }
 
     private bool UpdateSheathingSequence(NaughtPlayer naughtPlayer)
     {
-        // Post-Resurge: Wait for follow-through to settle, then begin reverse sheathing
-        if (isSwinging || hasPendingStrike)
+        UltimateTimeline.SheathStepResult step = timeline.StepSheathing();
+        if (!timeline.IsSheathing)
             return false;
 
-        if (!isSheathing)
+        if (step.Started)
         {
-            isSheathing = true;
-            sheathTimer = 0;
-            sheathClickDone = false;
-            sheathDamageDone = false;
             hiddenCameraReleased = false;
             sheathStartPos3D = PlayerPos3D;
             sheathStartLean = PlayerLeanShear;
@@ -242,14 +165,12 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 );
         }
 
-        sheathTimer++;
         if (Main.netMode == NetmodeID.SinglePlayer)
             NihilityDismember.ReassembleFactor = 0f;
 
-        if (sheathTimer >= SheathSlideDuration && !sheathClickDone)
+        if (step.ClickReached)
         {
             UpdateFinisherProgress();
-            sheathClickDone = true;
             Cue(WeepCueId.UltSheathClick);
             SpawnWaterRipple(
                 new UltCoord3D(PlayerPos3D.F, WaterPlaneU, PlayerPos3D.Z),
@@ -260,13 +181,12 @@ public partial class SlashedDreamUltimate : WeepProjectile
             );
         }
 
-        if (sheathTimer >= SheathSlideDuration && !sheathDamageDone)
+        if (step.DamageReached)
         {
-            sheathDamageDone = true;
             ExecuteSheathingSnap(naughtPlayer);
         }
 
-        if (sheathTimer >= SheathSlideDuration + SheathFinishDelay)
+        if (step.Completed)
         {
             Projectile.Kill();
             return true;

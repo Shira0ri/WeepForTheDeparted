@@ -224,15 +224,15 @@ public partial class NaughtPlayer
         player.StillWaterFocusTimer = 100;
         player.EmancipatorCritBuffTimer = 50;
         player.SiphonMoveSpeedTimer = 50;
-        player.e2CombatActivityTimer = 50;
-        player.e2PassiveDreamTimer = 10;
+        player.Charms.E2CombatActivityTimer = 50;
+        player.Charms.E2PassiveDreamTimer = 10;
         player.TickReplicaTimers();
         if (
             player.StillWaterFocusTimer != 0
             || player.EmancipatorCritBuffTimer != 0
             || player.SiphonMoveSpeedTimer != 0
-            || player.e2CombatActivityTimer != 0
-            || player.e2PassiveDreamTimer != 0
+            || player.Charms.E2CombatActivityTimer != 0
+            || player.Charms.E2PassiveDreamTimer != 0
         )
             throw new InvalidOperationException(
                 "TickReplicaTimers did not clear passive timers for dead player."
@@ -241,7 +241,7 @@ public partial class NaughtPlayer
         owner.dead = false;
         player.DashCooldown = 40;
         player.ThunderCoreBuffTimer = 30;
-        player.clientRainleafGraceTicks = 10;
+        player.Charms.ClientRainleafGraceTicks = 10;
         int savedMode = Main.netMode;
         try
         {
@@ -252,7 +252,7 @@ public partial class NaughtPlayer
                 throw new InvalidOperationException(
                     "TickReplicaTimers ticked frozen cooldowns during time stop."
                 );
-            if (player.clientRainleafGraceTicks != 9)
+            if (player.Charms.ClientRainleafGraceTicks != 9)
                 throw new InvalidOperationException(
                     "TickReplicaTimers did not tick clientRainleafGraceTicks."
                 );

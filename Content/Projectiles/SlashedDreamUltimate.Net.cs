@@ -21,21 +21,10 @@ public partial class SlashedDreamUltimate
     private bool replicaReady;
     private bool musicStartedForAudience;
 
-    private byte NetPhase
-    {
-        get
-        {
-            if (isSheathing)
-                return 4;
-            if (isSwinging)
-                return 3;
-            return Timer >= UnsheathDuration ? (byte)2 : (byte)1;
-        }
-    }
+    private byte NetPhase => timeline.ComputeNetPhase(Timer);
     private byte NetFlags =>
         (byte)(
-            (sheathClickDone ? 1 : 0)
-            | (sheathDamageDone ? 2 : 0)
+            timeline.ComputeSheathNetFlags()
             | (IsPartialDomain ? 4 : 0)
             | (resurgeAnchorLocked ? 8 : 0)
         );
@@ -109,7 +98,7 @@ public partial class SlashedDreamUltimate
         packet.Write(ClampUShort(swingTimer));
         packet.Write(ClampUShort(swingDuration));
         packet.Write(ClampUShort(sheathTimer));
-        packet.Write(ClampUShort(remainingSlashingTime));
+        packet.Write(ClampUShort(timeline.RemainingSlashingTime));
         packet.Write(ClampUShort(hitstopFrames));
         packet.Write((byte)swingType);
         packet.Write(NetFlags);
@@ -135,26 +124,18 @@ public partial class SlashedDreamUltimate
                 return;
             }
 
-            bool newSwing = state.Phase == 3 && (!isSwinging || swingType != state.SwingType);
-            seedPose |= newSwing || (state.Phase == 4 && !isSheathing);
+            bool enteredSheath = state.Phase == 4 && !isSheathing;
             bool startCamera = !replicaReady && naught.Player.whoAmI == Main.myPlayer;
             if (!replicaReady)
                 VisualDrawDirection = state.Facing;
-            ApplyReplicaState(state, elapsed, newSwing, startCamera, naught);
+            bool newSwing = ApplyReplicaState(state, elapsed, startCamera, naught);
+            seedPose |= newSwing || enteredSheath;
         }
         else if (replicaReady)
         {
-            Timer++;
-            if (hitstopFrames > 0)
-            {
-                hitstopFrames--;
-                if (isSheathing && sheathDamageDone)
-                    sheathTimer++;
-            }
-            else if (isSwinging && swingTimer < swingDuration)
-                swingTimer++;
-            else if (isSheathing)
-                sheathTimer++;
+            int nextTimer = Timer;
+            timeline.StepReplicaFrame(ref nextTimer);
+            Timer = nextTimer;
         }
 
         if (!replicaReady || !Projectile.active)
@@ -180,67 +161,41 @@ public partial class SlashedDreamUltimate
         UpdateUltCameraDirector(naught);
     }
 
-    private void SetReplicaChoreography()
-    {
-        if (swingType < 2)
-        {
-            PartitionPreemptiveStageTiming(
-                swingDuration,
-                out prePhaseEndTick,
-                out coilEndTick,
-                out blurEndTick
-            );
-        }
-        else
-        {
-            prePhaseEndTick = 0;
-            if (swingType == 2)
-                PartitionRainblade3Timing(swingDuration, out coilEndTick, out blurEndTick);
-            else
-                PartitionResurgeTiming(swingDuration, out coilEndTick, out blurEndTick);
-        }
-    }
-
-    private void ApplyReplicaState(
+    private bool ApplyReplicaState(
         UltimateNet.State state,
         int elapsed,
-        bool newSwing,
         bool startCamera,
         NaughtPlayer naught
     )
     {
         replicaReady = hasSetFreezePos = true;
-        cinematicSpeed = state.CinematicSpeed;
         UltOrigin = state.Origin;
         freezePosition = state.FreezePosition;
         LockedFacingDir = state.Facing;
-        var timing = UltimateChoreographyDriver.EvaluateReplicaTiming(
+        timeline.ApplyReplicaSnapshot(
+            state.CinematicSpeed,
+            state.Phase,
             state.Timer,
             state.SwingTimer,
+            state.SwingDuration,
+            state.SwingType,
             state.SheathTimer,
+            state.SlashingRemaining,
             state.Hitstop,
+            (state.Flags & 1) != 0,
+            (state.Flags & 2) != 0,
             elapsed,
-            (state.Flags & 2) != 0
+            out int reconstructedTimer,
+            out bool newSwing
         );
-        Timer = timing.Timer;
+        Timer = reconstructedTimer;
         SlashStage = state.Stage;
-        isSwinging = state.Phase == 3;
-        isSheathing = state.Phase == 4;
-        swingType = state.SwingType;
-        swingDuration = state.SwingDuration;
-        hitstopFrames = timing.Hitstop;
-        swingTimer = timing.SwingTimer;
-        sheathTimer = timing.SheathTimer;
-        remainingSlashingTime = state.SlashingRemaining;
-        sheathClickDone = (state.Flags & 1) != 0;
-        sheathDamageDone = (state.Flags & 2) != 0;
         IsPartialDomain = (state.Flags & 4) != 0;
         resurgeAnchorLocked = (state.Flags & 8) != 0;
         stageStartPos3D = new(state.StageXY.X, state.StageXY.Y, state.StageZ);
         stageStartLean = state.StageLean;
         sheathStartPos3D = new(state.SheathXY.X, state.SheathXY.Y, state.SheathZ);
         sheathStartLean = state.SheathLean;
-        SetReplicaChoreography();
 
         if (newSwing)
         {
@@ -256,6 +211,7 @@ public partial class SlashedDreamUltimate
         ApplyReplicaResurgeState(state, newSwing);
         if (startCamera)
             naught.BeginUltCamera(Main.screenPosition, screenAnchor);
+        return newSwing;
     }
 
     private void ApplyReplicaResurgeState(UltimateNet.State state, bool newSwing)

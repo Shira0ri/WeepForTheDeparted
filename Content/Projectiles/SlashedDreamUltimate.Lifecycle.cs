@@ -180,9 +180,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
     {
         int ownerSlot = OwnerSlot;
         ScreenBreakFinisherSystem.Cancel(ownerSlot);
-        hasPendingPreemptiveStrike = false;
-        hasPendingStrike = false;
-        preemptiveHitDone = false;
+        timeline.ClearPendingStrikes();
         hiddenCameraReleased = false;
         StopUltMusic();
         NihilityTimeStopSystem.Exit("SlashedDreamUltimate");

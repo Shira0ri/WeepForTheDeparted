@@ -14,11 +14,39 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer : ModPlayer
 {
-    internal int DashCooldown;
-    internal int DashCharges = WeepBalance.Vanilla.DashMaxCharges;
-    internal int DashRecastCooldown;
-    internal int DashRecastWindow;
-    internal int DashBlinkHideTicks;
+    internal readonly NaughtDashState Dash = new();
+    internal readonly NaughtCharmRuntime Charms = new();
+
+    internal int DashCooldown
+    {
+        get => Dash.Cooldown;
+        set => Dash.Cooldown = value;
+    }
+
+    internal int DashCharges
+    {
+        get => Dash.Charges;
+        set => Dash.Charges = value;
+    }
+
+    internal int DashRecastCooldown
+    {
+        get => Dash.RecastCooldown;
+        set => Dash.RecastCooldown = value;
+    }
+
+    internal int DashRecastWindow
+    {
+        get => Dash.RecastWindow;
+        set => Dash.RecastWindow = value;
+    }
+
+    internal int DashBlinkHideTicks
+    {
+        get => Dash.BlinkHideTicks;
+        set => Dash.BlinkHideTicks = value;
+    }
+
     internal int DomainCooldown;
     internal int DomainHoldTimer;
     internal int ExFollowUpCooldown;
@@ -36,7 +64,7 @@ public partial class NaughtPlayer : ModPlayer
 
     // Nihility Ledger: 3 Inscription Sockets (0: Soul, 1: Tide, 2: Ruin) — start empty;
     // A2 (Red Oni), A4 (Abyss Grip), and A6 (Thunder Core) are base-kit Ascension Traces.
-    internal string[] EquippedCharms = new string[3] { "", "", "" };
+    internal string[] EquippedCharms => Charms.Equipped;
 
     public const int AscensionCount = 3;
 
@@ -71,33 +99,15 @@ public partial class NaughtPlayer : ModPlayer
     }
 
     // Charm helper accessors (world-gated non-destructively via NihilityProgression)
-    public bool IsCharmSlotActive(int slot, string key) =>
-        EquippedCharms != null
-        && slot >= 0
-        && slot < EquippedCharms.Length
-        && string.Equals(EquippedCharms[slot], key, StringComparison.Ordinal)
-        && NihilityProgression.IsCharmUnlocked(key);
+    public bool IsCharmSlotActive(int slot, string key) => Charms.IsSlotActive(slot, key);
 
-    public bool HasCharm(string key)
-    {
-        if (EquippedCharms == null || string.IsNullOrEmpty(key))
-            return false;
-        for (int i = 0; i < EquippedCharms.Length; i++)
-        {
-            if (
-                string.Equals(EquippedCharms[i], key, StringComparison.Ordinal)
-                && NihilityProgression.IsCharmUnlocked(key)
-            )
-                return true;
-        }
-        return false;
-    }
+    public bool HasCharm(string key) => Charms.HasCharm(key);
 
-    public bool HasSoulCharm(string key) => IsCharmSlotActive(0, key);
+    public bool HasSoulCharm(string key) => Charms.HasSoul(key);
 
-    public bool HasTideCharm(string key) => IsCharmSlotActive(1, key);
+    public bool HasTideCharm(string key) => Charms.HasTide(key);
 
-    public bool HasRuinCharm(string key) => IsCharmSlotActive(2, key);
+    public bool HasRuinCharm(string key) => Charms.HasRuin(key);
 
     // Base-kit Ascension Traces (A2 / A4 / A6), always active when unlocked via ChrysosLib progression
     public static bool HasRedOniTrace => IsAscensionUnlocked(0);
@@ -125,18 +135,39 @@ public partial class NaughtPlayer : ModPlayer
     public bool HasSynchronizedExecution => HasRuinCharm("SynchronizedExecution");
     public bool HasEmancipatorWill => HasRuinCharm("EmancipatorWill");
 
-    // Charm Dynamic Buff Timers & States
-    internal int VoidPhasingTimer;
-    internal int VoidPhasingCooldown;
+    // Charm Dynamic Buff Timers & States (forwarded to NaughtCharmRuntime)
+    internal int VoidPhasingTimer
+    {
+        get => Charms.VoidPhasingTimer;
+        set => Charms.VoidPhasingTimer = value;
+    }
+
+    internal int VoidPhasingCooldown
+    {
+        get => Charms.VoidPhasingCooldown;
+        set => Charms.VoidPhasingCooldown = value;
+    }
+
     public static int VoidPhasingDuration => WeepBalance.Active.RainleafInvulnTicks;
     public static int VoidPhasingCooldownDuration => WeepBalance.Active.RainleafCooldownTicks;
     private int prevStatLife = -1;
     public const int StillWaterFocusDuration = WeepBalance.StillWaterFocusDurationTicks;
-    internal int StillWaterFocusTimer;
-    public bool IsStillWaterActive =>
-        HasStillWater && IsNaughtActive && StillWaterFocusTimer >= StillWaterFocusDuration;
-    internal int ThunderCoreBuffTimer;
-    public bool IsThunderCoreActive => ThunderCoreBuffTimer > 0;
+
+    internal int StillWaterFocusTimer
+    {
+        get => Charms.StillWaterFocusTimer;
+        set => Charms.StillWaterFocusTimer = value;
+    }
+
+    public bool IsStillWaterActive => Charms.IsStillWaterActive(IsNaughtActive);
+
+    internal int ThunderCoreBuffTimer
+    {
+        get => Charms.ThunderCoreBuffTimer;
+        set => Charms.ThunderCoreBuffTimer = value;
+    }
+
+    public bool IsThunderCoreActive => Charms.IsThunderCoreActive;
     public const int ThunderBoltTotalCount = WeepBalance.ThunderBoltTotalCount;
     public const int ThunderBoltIntervalTicks = WeepBalance.ThunderBoltIntervalTicks;
     private int pendingThunderBolts;
@@ -145,19 +176,39 @@ public partial class NaughtPlayer : ModPlayer
     private Vector2 thunderFallbackOrigin = Vector2.Zero;
     private int thunderBarrageId;
     internal int LastRewardedThunderBarrage { get; set; }
-    internal int EmancipatorCritBuffTimer;
-    public bool IsEmancipatorCritActive => EmancipatorCritBuffTimer > 0;
-    internal int SiphonMoveSpeedTimer;
-    public bool IsSiphonMoveSpeedActive => SiphonMoveSpeedTimer > 0;
-    internal int FleetingStepDreamCooldown;
-    internal int FleetingStepSlowTimer;
-    public bool IsFleetingStepSlowActive => HasFleetingStep && FleetingStepSlowTimer > 0;
+
+    internal int EmancipatorCritBuffTimer
+    {
+        get => Charms.EmancipatorCritBuffTimer;
+        set => Charms.EmancipatorCritBuffTimer = value;
+    }
+
+    public bool IsEmancipatorCritActive => Charms.IsEmancipatorCritActive;
+
+    internal int SiphonMoveSpeedTimer
+    {
+        get => Charms.SiphonMoveSpeedTimer;
+        set => Charms.SiphonMoveSpeedTimer = value;
+    }
+
+    public bool IsSiphonMoveSpeedActive => Charms.IsSiphonMoveSpeedActive;
+
+    internal int FleetingStepDreamCooldown
+    {
+        get => Charms.FleetingStepDreamCooldown;
+        set => Charms.FleetingStepDreamCooldown = value;
+    }
+
+    internal int FleetingStepSlowTimer
+    {
+        get => Charms.FleetingStepSlowTimer;
+        set => Charms.FleetingStepSlowTimer = value;
+    }
+
+    public bool IsFleetingStepSlowActive => Charms.IsFleetingStepSlowActive;
 
     public int UltimateRecastCooldown { get; set; }
 
-    // Mark of the Red Oni per-encounter boss opener guard
-    private bool redOniBossEncounterTriggered;
-    private int noBossAliveTicks;
     public const int RedOniEncounterResetTicks = WeepBalance.RedOniEncounterResetTicks;
 
     private uint nextCloneSequence;
@@ -191,11 +242,8 @@ public partial class NaughtPlayer : ModPlayer
     // E2 (Mute Thunder): passive +1 Slashed Dream while wielding Naught in combat
     public const int E2CombatTimeoutTicks = WeepBalance.E2CombatTimeoutTicks;
     public static int E2SlashedDreamInterval => WeepBalance.Active.E2PassiveDreamIntervalTicks;
-    private int e2CombatActivityTimer;
-    private int e2PassiveDreamTimer;
 
     public const int MarionetteCycleIntervalTicks = WeepBalance.MarionetteCycleIntervalTicks;
-    private int marionetteCycleTimer;
 
     private readonly Dictionary<int, ulong> selfDebuffCooldowns = new();
     private readonly Dictionary<int, ulong> alliedDebuffCooldowns = new();
@@ -223,36 +271,15 @@ public partial class NaughtPlayer : ModPlayer
     public override void SaveData(TagCompound tag)
     {
         ArgumentNullException.ThrowIfNull(tag);
-        if (preferredLoadout is { } preferences)
-        {
-            tag["EquippedCharms"] = new List<string>
-            {
-                CharmOrder[0][preferences.Soul],
-                CharmOrder[1][preferences.Tide],
-                CharmOrder[2][preferences.Ruin],
-            };
-            return;
-        }
-
-        if (EquippedCharms != null)
-        {
-            tag["EquippedCharms"] = new List<string>(EquippedCharms);
-        }
+        tag["EquippedCharms"] = Charms.CaptureSaveKeys();
     }
 
     public override void LoadData(TagCompound tag)
     {
         ArgumentNullException.ThrowIfNull(tag);
-        Array.Fill(EquippedCharms, string.Empty);
-        if (tag.ContainsKey("EquippedCharms"))
-        {
-            var list = tag.Get<List<string>>("EquippedCharms");
-            for (int i = 0; i < 3 && i < list.Count; i++)
-            {
-                string key = list[i] ?? string.Empty;
-                EquippedCharms[i] = Array.IndexOf(CharmOrder[i], key) > 0 ? key : string.Empty;
-            }
-        }
+        Charms.LoadSavedKeys(
+            tag.ContainsKey("EquippedCharms") ? tag.Get<List<string>>("EquippedCharms") : null
+        );
         // Legacy "EnabledEidolons", "UnlockedEidolons", and retired starter charm keys
         // (RedOni, AbyssGrip, ThunderCore) are cleared: A2/A4/A6 and Eidolons are now
         // progression-unlocked base kit via ChrysosLib.

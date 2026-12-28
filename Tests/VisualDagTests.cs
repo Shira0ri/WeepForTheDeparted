@@ -61,6 +61,26 @@ internal static partial class VisualDagTests
         "WeepForTheDeparted.Common.GlobalNPCs",
     ];
 
+    private static readonly string[] LeafControllerForbiddenTargets =
+    [
+        "WeepForTheDeparted.Common.Players.NaughtPlayer",
+        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate",
+        "WeepForTheDeparted.Common.Networking",
+        "WeepForTheDeparted.Common.Visuals",
+        "WeepForTheDeparted.Common.UI",
+        "WeepForTheDeparted.Common.GlobalNPCs",
+        "WeepForTheDeparted.Common.GlobalProjectiles",
+        "WeepForTheDeparted.Content.Items",
+        "WeepForTheDeparted.Content.Visuals",
+        "WeepForTheDeparted.Content.Shaders",
+    ];
+
+    private static readonly string[] PlayerLeafControllerForbiddenTargets =
+    [
+        .. LeafControllerForbiddenTargets,
+        "WeepForTheDeparted.Content.Projectiles",
+    ];
+
     internal static void Run()
     {
         TestDomainPresentationLeaf();
@@ -508,6 +528,24 @@ internal static partial class VisualDagTests
             graph,
             "WeepForTheDeparted.Common.Networking.DomainNet",
             DomainNetForbiddenTargets,
+            violations
+        );
+        CheckTypeDisallowed(
+            graph,
+            "WeepForTheDeparted.Content.Projectiles.UltimateTimeline",
+            LeafControllerForbiddenTargets,
+            violations
+        );
+        CheckTypeDisallowed(
+            graph,
+            "WeepForTheDeparted.Common.Players.NaughtDashState",
+            PlayerLeafControllerForbiddenTargets,
+            violations
+        );
+        CheckTypeDisallowed(
+            graph,
+            "WeepForTheDeparted.Common.Players.NaughtCharmRuntime",
+            PlayerLeafControllerForbiddenTargets,
             violations
         );
 

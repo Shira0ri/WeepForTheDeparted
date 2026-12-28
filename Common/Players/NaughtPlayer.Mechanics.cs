@@ -40,56 +40,19 @@ public partial class NaughtPlayer : ModPlayer
             .ComputeFlashStep(GetMeleeAttackSpeed(), 1f, WeepBalance.Active)
             .RecastCooldownTicks;
 
-    public bool CanCastFlashStep()
-    {
-        if (
-            (!ChrysosDebug.BypassActiveLocks && IsInUltimate)
-            || DashCharges <= 0
-            || (!ChrysosDebug.NoRecastDebounce && DashRecastCooldown > 0)
-        )
-            return false;
+    public bool CanCastFlashStep() =>
+        Dash.CanCastPrecheck()
+        && (
+            ChrysosDebug.BypassActiveLocks
+            || (!IsInUltimate && CasterProjectile.Find<NaughtDash>(Player.whoAmI) == null)
+        );
 
-        bool fullCharges = DashCharges >= WeepBalance.Active.DashMaxCharges;
-        if (
-            fullCharges
-                ? (!ChrysosDebug.NoAbilityCooldowns && DashCooldown > 0)
-                : DashRecastWindow <= 0
-        )
-            return false;
+    internal int ConsumeDashCharge() =>
+        Dash.ConsumeCharge(GetEffectiveDashCooldownTicks(), GetEffectiveDashRecastCooldownTicks());
 
-        return ChrysosDebug.BypassActiveLocks
-            || CasterProjectile.Find<NaughtDash>(Player.whoAmI) == null;
-    }
+    public bool CanTriggerRedOniBossEncounter() => Charms.CanTriggerRedOniBossEncounter;
 
-    internal int ConsumeDashCharge()
-    {
-        NaughtBalanceProfile profile = WeepBalance.Active;
-        int maxCharges = Math.Max(1, profile.DashMaxCharges);
-        int chargeIndex = Math.Clamp(maxCharges - DashCharges, 0, maxCharges - 1);
-        DashCharges = Math.Max(0, DashCharges - 1);
-        DashCooldown = ChrysosDebug.AbilityCooldown(GetEffectiveDashCooldownTicks());
-
-        if (DashCharges > 0)
-        {
-            DashRecastCooldown = ChrysosDebug.RecastDebounce(GetEffectiveDashRecastCooldownTicks());
-            DashRecastWindow = profile.DashRecastWindowTicks;
-        }
-        else
-        {
-            DashRecastCooldown = 0;
-            DashRecastWindow = 0;
-        }
-
-        return chargeIndex;
-    }
-
-    public bool CanTriggerRedOniBossEncounter() => !redOniBossEncounterTriggered;
-
-    public void MarkRedOniBossEncounterTriggered()
-    {
-        redOniBossEncounterTriggered = true;
-        noBossAliveTicks = 0;
-    }
+    public void MarkRedOniBossEncounterTriggered() => Charms.MarkRedOniBossEncounterTriggered();
 
     private static bool IsAnyBossAliveInWorld()
     {
@@ -165,8 +128,7 @@ public partial class NaughtPlayer : ModPlayer
         if (!WeepNet.Authority)
             return;
 
-        VoidPhasingTimer = VoidPhasingDuration;
-        VoidPhasingCooldown = ChrysosDebug.PassiveCooldown(VoidPhasingCooldownDuration);
+        Charms.ActivateVoidPhasing();
         AddSlashedDream(WeepBalance.Active.RainleafDreamGrant);
         WeepCueRouter.Emit(this, WeepCueId.DreamGain, Player.Center, variant: 1);
 
@@ -184,8 +146,7 @@ public partial class NaughtPlayer : ModPlayer
 
     private void ResetStillWaterOnDamage()
     {
-        bool wasActive = StillWaterFocusTimer >= StillWaterFocusDuration;
-        StillWaterFocusTimer = 0;
+        bool wasActive = Charms.ResetStillWaterOnDamage();
 
         if (wasActive && Player.whoAmI == Main.myPlayer && !Main.dedServ)
         {
@@ -237,7 +198,7 @@ public partial class NaughtPlayer : ModPlayer
         if (target != null && (target.type == NPCID.TargetDummy || target.friendly))
             return;
 
-        e2CombatActivityTimer = E2CombatTimeoutTicks;
+        Charms.MarkE2CombatActivity();
     }
 
     internal int TrySelectNaughtHotbarSlot()

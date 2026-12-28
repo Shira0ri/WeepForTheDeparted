@@ -9,7 +9,8 @@ public partial class SlashedDreamUltimate
     {
         foreach (float speed in new[] { 1f, 2f, 2.5f, 10f })
         {
-            var ult = new SlashedDreamUltimate { cinematicSpeed = speed };
+            var ult = new SlashedDreamUltimate();
+            ult.timeline.SetCinematicSpeed(speed);
             int open = Math.Max(1, ult.UnsheathDuration - ult.UnsheathWaveTick);
             int close = Math.Max(1, ult.SheathSlideDuration);
             if (

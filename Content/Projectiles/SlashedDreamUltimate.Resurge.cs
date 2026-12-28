@@ -32,7 +32,7 @@ public partial class SlashedDreamUltimate
 
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
         ApplyDomainFlashPulse(1.0f, 1.0f);
-        hitstopFrames = ScaleUltTicks(5, minTicks: 0);
+        timeline.ApplyHitstop(5, minTicks: 0);
 
         NPC? primaryTarget = FindPrimaryTarget();
         if (!resurgeAnchorInitialized)

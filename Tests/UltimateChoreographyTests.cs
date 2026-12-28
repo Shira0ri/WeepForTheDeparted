@@ -11,6 +11,9 @@ public static class UltimateChoreographyTests
     {
         TestUnsheath();
         TestReplicaTiming();
+        TestMultiPhaseAuthorityLifecycle();
+        TestSlashVariantsAndCooldownExtension();
+        TestReplicaFrameStepping();
         TestFlowerLockoutScalingAndHitstop();
         for (int stage = 0; stage < 4; stage++)
         {
@@ -26,33 +29,42 @@ public static class UltimateChoreographyTests
             Check(false, 1, 1, 2, stage, 3, 0, true, true, true, false);
         }
 
-        var released = UltimateChoreographyDriver.EvaluateAdmission(
-            10,
-            5,
-            0,
-            8,
-            0,
-            false,
-            false,
-            false,
-            false
+        var timeline = new UltimateTimeline();
+        timeline.ConfigureAdmissionForTest(
+            remainingTime: 10,
+            holdTimer: 5,
+            cooldown: 0,
+            pendingStrike: false,
+            isSwinging: false
         );
-        if (released.HoldTimer != 0 || released.RemainingSlashingTime != 9)
+        _ = timeline.StepSlashingAdmission(0, 8, false, false);
+        if (timeline.HoldTimer != 0 || timeline.RemainingSlashingTime != 9)
             throw new InvalidOperationException("Admission counters did not update on release.");
     }
 
     private static void TestUnsheath()
     {
-        for (int tick = 0; tick <= 241; tick++)
+        foreach (float speed in new[] { 1f, 2f, 4f })
         {
-            var output = UltimateChoreographyDriver.EvaluateUnsheath(tick, 50, 100, 240);
-            if (
-                output.Begin != (tick == 1)
-                || output.PlayDrawCue != (tick == 50)
-                || output.StartWave != (tick == 100)
-                || output.Complete != (tick == 240)
-            )
-                throw new InvalidOperationException($"Unsheath mismatch at tick {tick}.");
+            var timeline = new UltimateTimeline();
+            timeline.SetCinematicSpeed(speed);
+            int cueTick = timeline.UnsheathCueTick;
+            int waveTick = timeline.UnsheathWaveTick;
+            int duration = timeline.UnsheathDuration;
+
+            for (int tick = 0; tick <= duration + 1; tick++)
+            {
+                var output = timeline.EvaluateUnsheath(tick);
+                if (
+                    output.Begin != (tick == 1)
+                    || output.PlayDrawCue != (tick == cueTick)
+                    || output.StartWave != (tick == waveTick)
+                    || output.Complete != (tick == duration)
+                )
+                    throw new InvalidOperationException(
+                        $"Unsheath mismatch at speed {speed}, tick {tick}."
+                    );
+            }
         }
     }
 
@@ -64,25 +76,270 @@ public static class UltimateChoreographyTests
             {
                 foreach (bool damageDone in new[] { false, true })
                 {
-                    var output = UltimateChoreographyDriver.EvaluateReplicaTiming(
-                        100,
-                        12,
-                        8,
-                        hitstop,
-                        elapsed,
-                        damageDone
+                    var timeline = new UltimateTimeline();
+                    timeline.ApplyReplicaSnapshot(
+                        cinematicSpeed: 1f,
+                        phase: 4,
+                        timer: 100,
+                        swingTimer: 12,
+                        swingDuration: 34,
+                        swingType: 3,
+                        sheathTimer: 8,
+                        remainingSlashingTime: 250,
+                        hitstop: hitstop,
+                        sheathClickDone: damageDone,
+                        sheathDamageDone: damageDone,
+                        elapsed: elapsed,
+                        out int reconstructedTimer,
+                        out _
                     );
                     int active = Math.Max(0, elapsed - hitstop);
                     if (
-                        output.Timer != 100 + elapsed
-                        || output.SwingTimer != 12 + active
-                        || output.SheathTimer != 8 + (damageDone ? elapsed : active)
-                        || output.Hitstop != Math.Max(0, hitstop - elapsed)
+                        reconstructedTimer != 100 + elapsed
+                        || timeline.SwingTimer != 12 + active
+                        || timeline.SheathTimer != 8 + (damageDone ? elapsed : active)
+                        || timeline.HitstopFrames != Math.Max(0, hitstop - elapsed)
                     )
                         throw new InvalidOperationException("Replica timing mismatch.");
                 }
             }
         }
+    }
+
+    private static void TestMultiPhaseAuthorityLifecycle()
+    {
+        foreach (float speed in new[] { 1f, 2.5f })
+            RunSingleAuthorityLifecycle(speed);
+    }
+
+    private static void RunSingleAuthorityLifecycle(float speed)
+    {
+        var timeline = new UltimateTimeline();
+        timeline.SetCinematicSpeed(speed);
+        int timer = 0,
+            stage = 0,
+            preemptiveCount = 0,
+            mainCount = 0;
+        bool sheathStarted = false,
+            sheathClicked = false,
+            sheathDamaged = false,
+            completed = false;
+
+        for (int frame = 0; frame < 1500 && !completed; frame++)
+        {
+            timer++;
+            if (timeline.TryConsumeHitstop(out bool postSnapSheath))
+            {
+                if (postSnapSheath)
+                    completed |= timeline.StepSheathing().Completed;
+                continue;
+            }
+
+            if (timeline.TryFirePendingPreemptiveStrike().Fired)
+            {
+                preemptiveCount++;
+                timeline.ApplyHitstop(1, minTicks: 0);
+            }
+
+            var main = timeline.TryFirePendingMainStrike();
+            if (main.Fired)
+            {
+                mainCount++;
+                timeline.ApplyHitstop(main.IndexOrStage >= 3 ? 5 : 3, minTicks: 0);
+            }
+
+            timeline.AdvanceSwingAndCooldown();
+            if (timer <= timeline.UnsheathDuration)
+                continue;
+
+            if (stage < 4)
+            {
+                if (timeline.StepSlashingAdmission(stage, true, false, false, 1f))
+                    stage = timeline.BeginSlash(stage, 1, true, false, 1f).NextSlashStage;
+            }
+            else
+            {
+                var sheath = timeline.StepSheathing();
+                sheathStarted |= sheath.Started;
+                sheathClicked |= sheath.ClickReached;
+                if (sheath.DamageReached)
+                {
+                    sheathDamaged = true;
+                    timeline.ApplyHitstop(8, minTicks: 1);
+                }
+                completed |= sheath.Completed;
+            }
+        }
+
+        if (
+            stage != 4
+            || preemptiveCount != 2
+            || mainCount != 4
+            || !sheathStarted
+            || !sheathClicked
+            || !sheathDamaged
+            || !completed
+            || timeline.ComputeNetPhase(timer) != 4
+            || timeline.ComputeSheathNetFlags() != 3
+        )
+            throw new InvalidOperationException(
+                $"Multi-phase ultimate lifecycle failed at speed {speed}: stage={stage}, pre={preemptiveCount}, main={mainCount}."
+            );
+    }
+
+    private static void TestSlashVariantsAndCooldownExtension()
+    {
+        var baseTimeline = new UltimateTimeline();
+        var bladesongTimeline = new UltimateTimeline();
+        var baseStart = baseTimeline.BeginSlash(
+            0,
+            facingDir: -1,
+            isHolding: false,
+            hasBladesong: false,
+            1f
+        );
+        var fastStart = bladesongTimeline.BeginSlash(
+            0,
+            facingDir: -1,
+            isHolding: false,
+            hasBladesong: true,
+            1f
+        );
+        if (
+            baseStart.NextSlashStage != 1
+            || fastStart.NextSlashStage != 1
+            || bladesongTimeline.SwingDuration >= baseTimeline.SwingDuration
+            || baseTimeline.PreemptiveStrikeAngle <= 1.5f
+        )
+            throw new InvalidOperationException(
+                "Left-facing or BladesongRain Rainblade 1 scheduling mismatch."
+            );
+
+        // ExtendSlashCooldown must raise SlashCooldown before AdvanceSwingAndCooldown decrements it.
+        int extended = baseTimeline.SlashCooldown + 12;
+        baseTimeline.ExtendSlashCooldown(extended);
+        baseTimeline.AdvanceSwingAndCooldown();
+        if (baseTimeline.SlashCooldown != extended - 1)
+            throw new InvalidOperationException(
+                "ExtendSlashCooldown + AdvanceSwingAndCooldown ordering mismatch."
+            );
+    }
+
+    private static void TestReplicaFrameStepping()
+    {
+        var timeline = new UltimateTimeline();
+        timeline.ApplyReplicaSnapshot(
+            cinematicSpeed: 1f,
+            phase: 3,
+            timer: 250,
+            swingTimer: 4,
+            swingDuration: 6,
+            swingType: 2,
+            sheathTimer: 0,
+            remainingSlashingTime: 500,
+            hitstop: 2,
+            sheathClickDone: false,
+            sheathDamageDone: false,
+            elapsed: 0,
+            out int timer,
+            out bool newSwing
+        );
+        if (!newSwing || timer != 250 || timeline.HitstopFrames != 2)
+            throw new InvalidOperationException("Initial replica swing snapshot mismatch.");
+
+        // Hitstop freezes swingTimer for 2 ticks, then swingTimer advances up to SwingDuration.
+        timeline.StepReplicaFrame(ref timer);
+        timeline.StepReplicaFrame(ref timer);
+        if (timer != 252 || timeline.HitstopFrames != 0 || timeline.SwingTimer != 4)
+            throw new InvalidOperationException("Replica hitstop did not freeze swingTimer.");
+
+        timeline.StepReplicaFrame(ref timer);
+        timeline.StepReplicaFrame(ref timer);
+        timeline.StepReplicaFrame(ref timer);
+        if (timer != 255 || timeline.SwingTimer != 6)
+            throw new InvalidOperationException(
+                "Replica swingTimer did not clamp at SwingDuration."
+            );
+
+        // Post-snap sheathing advances sheathTimer even during hitstop.
+        timeline.ApplyReplicaSnapshot(
+            cinematicSpeed: 1f,
+            phase: 4,
+            timer: 400,
+            swingTimer: 0,
+            swingDuration: 10,
+            swingType: 3,
+            sheathTimer: 154,
+            remainingSlashingTime: 100,
+            hitstop: 3,
+            sheathClickDone: true,
+            sheathDamageDone: true,
+            elapsed: 0,
+            out timer,
+            out newSwing
+        );
+        timeline.StepReplicaFrame(ref timer);
+        if (newSwing || timer != 401 || timeline.HitstopFrames != 2 || timeline.SheathTimer != 155)
+            throw new InvalidOperationException(
+                "Replica post-snap sheathing did not advance sheathTimer during hitstop."
+            );
+
+        VerifyReplicaNewSwingDetection();
+    }
+
+    private static void VerifyReplicaNewSwingDetection()
+    {
+        var timeline = new UltimateTimeline();
+        timeline.ApplyReplicaSnapshot(
+            1f,
+            3,
+            250,
+            4,
+            6,
+            2,
+            0,
+            500,
+            2,
+            false,
+            false,
+            0,
+            out _,
+            out bool first
+        );
+        timeline.ApplyReplicaSnapshot(
+            1f,
+            3,
+            250,
+            4,
+            6,
+            2,
+            0,
+            500,
+            2,
+            false,
+            false,
+            0,
+            out _,
+            out bool same
+        );
+        timeline.ApplyReplicaSnapshot(
+            1f,
+            3,
+            250,
+            0,
+            10,
+            3,
+            0,
+            500,
+            0,
+            false,
+            false,
+            0,
+            out _,
+            out bool changed
+        );
+        if (!first || same || !changed)
+            throw new InvalidOperationException("Replica isNewSwing transition mismatch.");
     }
 
     private static void TestFlowerLockoutScalingAndHitstop()
@@ -199,20 +456,12 @@ public static class UltimateChoreographyTests
         bool swinging
     )
     {
-        var output = UltimateChoreographyDriver.EvaluateAdmission(
-            time,
-            hold,
-            stage,
-            threshold,
-            cooldown,
-            held,
-            pressed,
-            pending,
-            swinging
-        );
-        if (output.AdvanceSlash != expected || output.RemainingSlashingTime != expectedTime)
+        var timeline = new UltimateTimeline();
+        timeline.ConfigureAdmissionForTest(time, hold, cooldown, pending, swinging);
+        bool advance = timeline.StepSlashingAdmission(stage, threshold, held, pressed);
+        if (advance != expected || timeline.RemainingSlashingTime != expectedTime)
             throw new InvalidOperationException(
-                $"Admission mismatch at stage {stage}: advance={output.AdvanceSlash} (expected {expected}), time={output.RemainingSlashingTime} (expected {expectedTime})."
+                $"Admission mismatch at stage {stage}: advance={advance} (expected {expected}), time={timeline.RemainingSlashingTime} (expected {expectedTime})."
             );
     }
 }

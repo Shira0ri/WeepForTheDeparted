@@ -135,14 +135,14 @@ public partial class NaughtPlayer
         if (
             (edges & 8) != 0
             && CanCastFlashStep()
-            && dashPreview == null
+            && Dash.Preview == null
             && !Player.noItems
             && !Player.CCed
             && IsNaughtHeld
         )
         {
             var path = NaughtDash.FindPath(Player, aim);
-            dashPreview = (
+            Dash.BeginPreview(
                 inputSequence,
                 WeepNet.Tick,
                 Player.position,
@@ -153,16 +153,15 @@ public partial class NaughtPlayer
         }
     }
 
-    internal void ConfirmDashController() => dashPreview = null;
+    internal void ConfirmDashController() => Dash.ClearPreview();
 
     internal void RollbackAndClearDashPreview()
     {
-        if (dashPreview is not { } preview)
-            return;
-
-        Player.position = preview.Start;
-        Player.velocity = preview.PreDashVelocity;
-        dashPreview = null;
+        if (Dash.TryRollbackPreview(out Vector2 restoredPos, out Vector2 restoredVel))
+        {
+            Player.position = restoredPos;
+            Player.velocity = restoredVel;
+        }
     }
 
     internal void RebaseInputSequenceFromAck(uint inputAck)
@@ -186,33 +185,22 @@ public partial class NaughtPlayer
         if (
             Main.netMode != NetmodeID.MultiplayerClient
             || Player.whoAmI != Main.myPlayer
-            || dashPreview is not { } preview
+            || Dash.Preview is null
         )
             return;
 
-        int age = (int)unchecked(WeepNet.Tick - preview.Tick);
-        if (age > 20)
-        {
-            RollbackAndClearDashPreview();
+        NaughtDashState.PreviewStepResult step = Dash.StepPreview(
+            WeepNet.Tick,
+            NaughtDash.DashDuration,
+            cancelWithoutRollback: Player.dead || IsInUltimate
+        );
+        if (!step.ApplyTransform)
             return;
-        }
-        if (Player.dead || IsInUltimate)
-        {
-            dashPreview = null;
-            return;
-        }
 
-        if (age <= NaughtDash.DashDuration)
-        {
-            float progress = Math.Clamp(age / (float)NaughtDash.DashDuration, 0f, 1f);
-            Player.position = Vector2.Lerp(
-                preview.Start,
-                preview.End,
-                ChrysosEasing.QuadInOut(progress)
-            );
-            Player.velocity = preview.Direction * 3f;
-            Player.direction = preview.Direction.X < 0f ? -1 : 1;
-        }
+        Player.position = step.Position;
+        Player.velocity = step.Velocity;
+        if (!step.RolledBack)
+            Player.direction = step.Direction;
     }
 
     internal void ReceiveInput(BinaryReader r)
@@ -313,8 +301,7 @@ public partial class NaughtPlayer
                 if (spawn < Main.maxProjectiles)
                 {
                     acceptedDashSequence = sequence;
-                    if (!ChrysosDebug.NoRecastDebounce)
-                        DashRecastCooldown = Math.Max(DashRecastCooldown, 1);
+                    Dash.EnforceServerRecastFloor();
                 }
                 else
                     PublishState(Player.whoAmI, force: true);

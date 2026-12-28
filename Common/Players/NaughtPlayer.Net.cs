@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -14,37 +13,7 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer
 {
-    internal static IReadOnlyList<string[]> CharmOrderTable => CharmOrder;
-
-    private static readonly string[][] CharmOrder =
-    [
-        ["", "NamelessDecoy", "FleetingStep", "MirageWeft", "Rainleaf", "StillWater"],
-        ["", "BloodLotus", "ShadowMarionette", "WitheredRiver", "ShadowCrucible", "DepartedSiphon"],
-        [
-            "",
-            "KarmaSever",
-            "VoidHorizon",
-            "BladesongRain",
-            "SynchronizedExecution",
-            "EmancipatorWill",
-        ],
-    ];
-
-    [StructLayout(LayoutKind.Auto)]
-    private readonly record struct Loadout(byte Soul, byte Tide, byte Ruin)
-    {
-        internal bool Valid => Soul <= 5 && Tide <= 5 && Ruin <= 5;
-
-        internal void Write(BinaryWriter w)
-        {
-            w.Write(Soul);
-            w.Write(Tide);
-            w.Write(Ruin);
-        }
-
-        internal static Loadout Read(BinaryReader r) =>
-            new(r.ReadByte(), r.ReadByte(), r.ReadByte());
-    }
+    internal static IReadOnlyList<string[]> CharmOrderTable => NaughtCharmRuntime.CharmOrderTable;
 
     private static uint nextSession;
     internal uint NetworkSession { get; private set; }
@@ -65,20 +34,9 @@ public partial class NaughtPlayer
     private byte remoteButtons,
         localHeld;
     private Vector2 acceptedAim;
-    private Loadout? preferredLoadout;
-    private Loadout copiedPreference;
-    private Loadout? lastSentLoadout;
     private byte[]? lastState;
     private ushort[]? lastTimers;
     private bool replicaUltimate;
-    private (
-        uint Sequence,
-        uint Tick,
-        Vector2 Start,
-        Vector2 End,
-        Vector2 Direction,
-        Vector2 PreDashVelocity
-    )? dashPreview;
 
     internal static void ResetNetworkSessions()
     {
@@ -137,48 +95,17 @@ public partial class NaughtPlayer
         remoteButtons = localHeld = blockedHeld = 0;
         lastState = null;
         lastTimers = null;
-        lastSentLoadout = null;
+        Charms.LastSentLoadout = null;
         replicaUltimate = false;
-        dashPreview = null;
-    }
-
-    private Loadout CaptureLoadout() =>
-        new(
-            (byte)Math.Max(0, Array.IndexOf(CharmOrder[0], EquippedCharms[0])),
-            (byte)Math.Max(0, Array.IndexOf(CharmOrder[1], EquippedCharms[1])),
-            (byte)Math.Max(0, Array.IndexOf(CharmOrder[2], EquippedCharms[2]))
-        );
-
-    private void ApplyLoadout(Loadout loadout)
-    {
-        EquippedCharms[0] = CharmOrder[0][loadout.Soul];
-        EquippedCharms[1] = CharmOrder[1][loadout.Tide];
-        EquippedCharms[2] = CharmOrder[2][loadout.Ruin];
+        Dash.ClearPreview();
     }
 
     public void EquipCharm(int slot, string key) => SetCharmPreference(slot, key);
 
     internal void SetCharmPreference(int slot, string key)
     {
-        if (slot < 0 || slot >= 3)
-            return;
-
-        if (Main.netMode == NetmodeID.SinglePlayer)
-        {
-            EquippedCharms[slot] = key;
-            preferredLoadout = null;
-            return;
-        }
-
-        Loadout value = preferredLoadout ?? CaptureLoadout();
-        byte index = (byte)Math.Max(0, Array.IndexOf(CharmOrder[slot], key));
-        preferredLoadout = slot switch
-        {
-            0 => value with { Soul = index },
-            1 => value with { Tide = index },
-            _ => value with { Ruin = index },
-        };
-        SendLoadout();
+        if (Charms.SetPreference(slot, key, Main.netMode == NetmodeID.SinglePlayer))
+            SendLoadout();
     }
 
     internal void SendLoadout()
@@ -186,15 +113,16 @@ public partial class NaughtPlayer
         if (Main.netMode != NetmodeID.MultiplayerClient || Player.whoAmI != Main.myPlayer)
             return;
 
-        Loadout payload = preferredLoadout ??= CaptureLoadout();
+        NaughtCharmRuntime.CharmLoadout payload = Charms.PreferredLoadout ??=
+            Charms.CaptureLoadout();
         uint now = WeepNet.Tick;
-        if (lastLoadoutSend == now && lastSentLoadout == payload)
+        if (lastLoadoutSend == now && Charms.LastSentLoadout == payload)
             return;
 
         using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.LoadoutRequest);
         packet.Write(++loadoutSequence);
         lastLoadoutSend = now;
-        lastSentLoadout = payload;
+        Charms.LastSentLoadout = payload;
         payload.Write(packet);
         packet.Send();
     }
@@ -212,7 +140,7 @@ public partial class NaughtPlayer
     internal void ReceiveLoadout(BinaryReader r)
     {
         uint sequence = r.ReadUInt32();
-        var value = Loadout.Read(r);
+        var value = NaughtCharmRuntime.CharmLoadout.Read(r);
         if (
             !WeepNet.Complete(r)
             || !value.Valid
@@ -221,7 +149,7 @@ public partial class NaughtPlayer
                 acceptedLoadout,
                 lastLoadoutTick,
                 WeepNet.Tick,
-                value == CaptureLoadout()
+                value == Charms.CaptureLoadout()
             )
         )
             return;
@@ -230,13 +158,7 @@ public partial class NaughtPlayer
         {
             lastLoadoutTick = WeepNet.Tick;
             acceptedLoadout = sequence;
-            static byte Unlocked(int slot, byte index) =>
-                index == 0 || NihilityProgression.IsCharmUnlocked(CharmOrder[slot][index])
-                    ? index
-                    : (byte)0;
-            ApplyLoadout(
-                new(Unlocked(0, value.Soul), Unlocked(1, value.Tide), Unlocked(2, value.Ruin))
-            );
+            Charms.ApplyUnlockedLoadout(value);
             OverflowDream = Math.Min(OverflowDream, CurrentMaxOverflowDream);
         }
 
@@ -262,7 +184,8 @@ public partial class NaughtPlayer
     public override void CopyClientState(ModPlayer targetCopy)
     {
         ArgumentNullException.ThrowIfNull(targetCopy);
-        ((NaughtPlayer)targetCopy).copiedPreference = preferredLoadout ?? CaptureLoadout();
+        ((NaughtPlayer)targetCopy).Charms.CopiedPreference = Charms.PreferredLoadout
+            ?? Charms.CaptureLoadout();
     }
 
     public override void SendClientChanges(ModPlayer clientPlayer)
@@ -275,8 +198,8 @@ public partial class NaughtPlayer
                 && loadoutAcknowledgement != loadoutSequence
                 && unchecked(WeepNet.Tick - lastLoadoutSend) >= 45
             )
-            || (preferredLoadout ?? CaptureLoadout())
-                != ((NaughtPlayer)clientPlayer).copiedPreference
+            || (Charms.PreferredLoadout ?? Charms.CaptureLoadout())
+                != ((NaughtPlayer)clientPlayer).Charms.CopiedPreference
         )
             SendLoadout();
     }
