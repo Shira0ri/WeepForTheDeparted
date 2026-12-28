@@ -93,7 +93,20 @@ class RainbladePetalTests(unittest.TestCase):
             self._assert_zero_border(arr)
         mid = petal.CORE_SIZE // 2
         self.assertEqual(core[mid, mid, 3], 255)
-        self.assertGreater(int(core[mid, mid, :3].min()), 245)
+        # Multi-layered diamond: crimson inner core, warm-white middle ring, crimson outer layer.
+        self.assertGreater(int(core[mid, mid, 0]), 210)
+        self.assertLess(int(core[mid, mid, 1]), 90)
+        self.assertLess(int(core[mid, mid, 2]), 90)
+        # Middle ring along vertical axis is warm white.
+        mid_ring_y = mid - int(mid * petal.DIAMOND_RY * 0.50)
+        self.assertGreater(int(core[mid_ring_y, mid, 0]), 240)
+        self.assertGreater(int(core[mid_ring_y, mid, 1]), 230)
+        self.assertGreater(int(core[mid_ring_y, mid, 2]), 205)
+        # Outer layer near vertical tip is crimson.
+        outer_y = mid - int(mid * petal.DIAMOND_RY * 0.85)
+        self.assertGreater(int(core[outer_y, mid, 0]), 190)
+        self.assertLess(int(core[outer_y, mid, 1]), 90)
+        self.assertLess(int(core[outer_y, mid, 2]), 90)
         # Vertically taller 4-point diamond: top vertex reaches further than right vertex.
         top_ys = np.nonzero(core[:, mid, 3] > 128)[0]
         right_xs = np.nonzero(core[mid, :, 3] > 128)[0]

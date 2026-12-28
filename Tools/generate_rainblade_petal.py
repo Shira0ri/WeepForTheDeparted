@@ -262,19 +262,44 @@ def build_core(size=CORE_SIZE):
     edge_fade = 1.0 - smoothstep(0.86, 0.98, np.maximum(np.abs(dx), np.abs(dy)))
 
     d_val = (np.abs(dx) / DIAMOND_RX) ** DIAMOND_P + (np.abs(dy) / DIAMOND_RY) ** DIAMOND_P
-    inner_core = 1.0 - smoothstep(0.76, 0.96, d_val)
-    diamond_mask = 1.0 - smoothstep(0.95, 1.05, d_val)
+    outer_mask = 1.0 - smoothstep(0.96, 1.04, d_val)
+    mid_white_mask = 1.0 - smoothstep(0.75, 0.81, d_val)
+
+    d_inner = (np.abs(dx) / (DIAMOND_RX * 0.28)) ** 0.80 + (
+        np.abs(dy) / (DIAMOND_RY * 0.34)
+    ) ** 0.80
+    inner_core_mask = 1.0 - smoothstep(0.92, 1.06, d_inner)
 
     rim_hot = np.exp(-((d_val - 0.99) / 0.085) ** 2)
-    rim_crimson = np.exp(-((d_val - 1.03) / 0.18) ** 2)
-    outer_spill = np.exp(-((np.maximum(d_val - 1.0, 0.0)) / 0.36) ** 2) * (1.0 - inner_core)
+    rim_crimson = np.exp(-((d_val - 1.03) / 0.16) ** 2)
+    outer_spill = np.exp(-((np.maximum(d_val - 1.0, 0.0)) / 0.36) ** 2) * (1.0 - mid_white_mask)
+
+    # Multi-layered diamond: crimson outer shell -> warm white middle ring -> crimson inner core.
+    outer_shade = smoothstep(0.80, 1.04, d_val)
+    outer_r = 0.94 - 0.10 * outer_shade
+    outer_g = 0.23 - 0.09 * outer_shade
+    outer_b = 0.22 - 0.07 * outer_shade
+
+    white_r, white_g, white_b = 1.00, 0.98, 0.90
+
+    core_shade = smoothstep(0.65, 1.02, d_inner)
+    core_r = 0.95 - 0.13 * core_shade
+    core_g = 0.25 - 0.11 * core_shade
+    core_b = 0.19 - 0.07 * core_shade
+
+    r_col = outer_r * (1.0 - mid_white_mask) + white_r * mid_white_mask
+    g_col = outer_g * (1.0 - mid_white_mask) + white_g * mid_white_mask
+    b_col = outer_b * (1.0 - mid_white_mask) + white_b * mid_white_mask
+
+    r_col = r_col * (1.0 - inner_core_mask) + core_r * inner_core_mask
+    g_col = g_col * (1.0 - inner_core_mask) + core_g * inner_core_mask
+    b_col = b_col * (1.0 - inner_core_mask) + core_b * inner_core_mask
 
     body = np.zeros((size, size, 4), dtype=np.float32)
-    rim_mix = np.clip(inner_core + rim_hot * 0.85, 0.0, 1.0)
-    body[..., 0] = np.clip(np.maximum(diamond_mask, rim_crimson + rim_hot), 0.0, 1.0)
-    body[..., 1] = np.clip(0.18 * rim_crimson * (1.0 - rim_mix) + rim_mix, 0.0, 1.0)
-    body[..., 2] = np.clip(0.24 * rim_crimson * (1.0 - rim_mix) + rim_mix, 0.0, 1.0)
-    body[..., 3] = np.clip(np.maximum(diamond_mask, rim_crimson * 0.95), 0.0, 1.0) * edge_fade
+    body[..., 0] = np.clip(r_col, 0.0, 1.0)
+    body[..., 1] = np.clip(g_col, 0.0, 1.0)
+    body[..., 2] = np.clip(b_col, 0.0, 1.0)
+    body[..., 3] = np.clip(np.maximum(outer_mask, rim_crimson * 0.80), 0.0, 1.0) * edge_fade
 
     glow = np.zeros((size, size, 4), dtype=np.float32)
     glow[..., 0] = 1.0
