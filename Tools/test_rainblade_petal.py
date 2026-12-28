@@ -139,7 +139,7 @@ class RainbladePetalTests(unittest.TestCase):
                 np.count_nonzero(opaque[:, :origin_x]),
             )
         self.assertFalse(np.array_equal(ink[:ih], ink[ih : ih * 2]))
-        ink_draw = (petal.ROOT / 'Common/Visuals/RainbladeFlowerSystem.InkSplash.cs').read_text()
+        ink_draw = (petal.ROOT / 'Common/Visuals/RainbladeFlowerInkSplash.cs').read_text()
         self.assertIn('ChrysosRenderState.NonPremultipliedToRT', ink_draw)
 
     def test_generator_tuning_and_shader_parity(self):

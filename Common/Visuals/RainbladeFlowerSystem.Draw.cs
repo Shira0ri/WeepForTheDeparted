@@ -83,14 +83,91 @@ public static partial class RainbladeFlowerSystem
             return;
         DrawBacking(batch);
         DrawInkSplashPass(batch);
-        DrawAuraPass(batch, BlendState.Additive, AuraPass.BackGlow);
-        DrawAuraPass(batch, BlendState.AlphaBlend, AuraPass.Ink);
+        DrawAuraPass(batch, BlendState.Additive, RainbladeFlowerAuraData.AuraPass.BackGlow);
+        DrawAuraPass(batch, BlendState.AlphaBlend, RainbladeFlowerAuraData.AuraPass.Ink);
         DrawPetalPass(batch, device, BlendState.AlphaBlend, false);
         DrawPetalPass(batch, device, ChrysosRenderState.AdditivePreserveAlpha, true);
         DrawCorePass(batch, ChrysosRenderState.AdditivePreserveAlpha, CoreLayer.Glow);
-        DrawAuraPass(batch, BlendState.Additive, AuraPass.FrontGlow);
+        DrawAuraPass(batch, BlendState.Additive, RainbladeFlowerAuraData.AuraPass.FrontGlow);
         DrawCorePass(batch, BlendState.AlphaBlend, CoreLayer.Body);
         DrawCorePass(batch, ChrysosRenderState.AdditivePreserveAlpha, CoreLayer.Flash);
+    }
+
+    private static void DrawInkSplashPass(SpriteBatch batch)
+    {
+        if (inkSplashAsset is not { IsLoaded: true, Value: { IsDisposed: false } texture })
+            return;
+
+        bool began = false;
+        try
+        {
+            RainbladeFlowerInkSplash.BeginPass(batch);
+            began = true;
+            for (int i = 0; i < Flowers.Count; i++)
+            {
+                Flower flower = Flowers[i];
+                if (!CanPresent(flower))
+                    continue;
+                RainbladeFlowerTimeline.FlowerState state = flower.State;
+                if (!state.Active || state.InkSplashAlpha <= RainbladeFlowerTuning.MinDrawAlpha)
+                    continue;
+                RainbladeFlowerInkSplash.DrawSingleInkSplash(
+                    batch,
+                    texture,
+                    flower.Center - Main.screenPosition,
+                    PetalRadius(flower.Diameter),
+                    flower.SlashAngle,
+                    flower.Aura,
+                    state
+                );
+            }
+        }
+        finally
+        {
+            if (began && !batch.IsDisposed)
+                batch.End();
+        }
+    }
+
+    private static void DrawAuraPass(
+        SpriteBatch batch,
+        BlendState blend,
+        RainbladeFlowerAuraData.AuraPass pass
+    )
+    {
+        bool began = false;
+        try
+        {
+            batch.Begin(
+                SpriteSortMode.Deferred,
+                blend,
+                Main.DefaultSamplerState,
+                DepthStencilState.None,
+                Main.Rasterizer,
+                null,
+                Main.GameViewMatrix.TransformationMatrix
+            );
+            began = true;
+            for (int i = 0; i < Flowers.Count; i++)
+            {
+                Flower flower = Flowers[i];
+                if (CanPresent(flower))
+                    RainbladeFlowerAura.DrawAura(
+                        batch,
+                        flower.Center - Main.screenPosition,
+                        PetalRadius(flower.Diameter),
+                        flower.SlashAngle,
+                        flower.Aura,
+                        flower.State,
+                        pass
+                    );
+            }
+        }
+        finally
+        {
+            if (began && !batch.IsDisposed)
+                batch.End();
+        }
     }
 
     private enum CoreLayer
@@ -129,7 +206,7 @@ public static partial class RainbladeFlowerSystem
                 Flower flower = Flowers[i];
                 if (!CanPresent(flower))
                     continue;
-                FlowerState state = flower.State;
+                RainbladeFlowerTimeline.FlowerState state = flower.State;
                 if (!state.Active || state.PetalAlpha <= RainbladeFlowerTuning.MinDrawAlpha)
                     continue;
                 DrawSingleFlowerPetals(batch, blend, effect, bindNoise, texture, flower, glow);
@@ -155,7 +232,7 @@ public static partial class RainbladeFlowerSystem
         bool glow
     )
     {
-        FlowerState state = flower.State;
+        RainbladeFlowerTimeline.FlowerState state = flower.State;
         Vector2 center = flower.Center - Main.screenPosition;
         Matrix plane =
             Matrix.CreateTranslation(-center.X, -center.Y, 0f)
@@ -237,7 +314,7 @@ public static partial class RainbladeFlowerSystem
                 Flower flower = Flowers[i];
                 if (!CanPresent(flower))
                     continue;
-                FlowerState state = flower.State;
+                RainbladeFlowerTimeline.FlowerState state = flower.State;
                 if (!state.Active || state.HaloAlpha <= RainbladeFlowerTuning.MinDrawAlpha)
                     continue;
                 float span = PetalRadius(flower.Diameter) * 2f;
@@ -346,7 +423,7 @@ public static partial class RainbladeFlowerSystem
         CoreLayer layer
     )
     {
-        FlowerState state = flower.State;
+        RainbladeFlowerTimeline.FlowerState state = flower.State;
         if (!state.Active)
             return;
         float alpha;

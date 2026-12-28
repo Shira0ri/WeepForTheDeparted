@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Configs;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -22,46 +20,8 @@ public static partial class RainbladeFlowerSystem
         internal float SlashAngle;
         internal bool HasTarget;
         internal bool CoreActive = true;
-        internal FlowerState State;
-        internal AuraData Aura = null!;
-    }
-
-    internal sealed class AuraData
-    {
-        internal float FlowerTilt;
-        internal int InkSplashVariant;
-        internal bool InkSplashFlipY;
-        internal float InkSplashAngleJitter;
-        internal InkDroplet[] InkDroplets = Array.Empty<InkDroplet>();
-        internal AuraStrand[] Tendrils = Array.Empty<AuraStrand>();
-        internal AuraStrand[] Bolts = Array.Empty<AuraStrand>();
-        internal float[] NeedleAngles = new float[RainbladeFlowerTuning.NeedleCount];
-        internal float[] NeedleRadii = new float[RainbladeFlowerTuning.NeedleCount];
-    }
-
-    [StructLayout(LayoutKind.Auto)]
-    internal readonly record struct InkDroplet(
-        float AngleOffset,
-        float Reach,
-        float Radius,
-        float SpeedBias
-    );
-
-    internal sealed class AuraStrand
-    {
-        internal float Angle,
-            Reach,
-            Root,
-            Width,
-            Curve;
-        internal float StartDelay,
-            EndTime;
-        internal float ForkAngleOffset,
-            ForkLength;
-        internal int ForkSegment = -1;
-        internal float[] Kinks = Array.Empty<float>();
-        internal float[] Steps = Array.Empty<float>();
-        internal float[] ForkKinks = Array.Empty<float>();
+        internal RainbladeFlowerTimeline.FlowerState State;
+        internal RainbladeFlowerAuraData Aura = null!;
     }
 
     internal static int ComputeFlowerSeed(
@@ -95,82 +55,6 @@ public static partial class RainbladeFlowerSystem
         }
     }
 
-    private sealed class AuraRandom
-    {
-        private uint state;
-
-        internal AuraRandom(int seed) => state = seed == 0 ? 0x9E3779B9u : unchecked((uint)seed);
-
-        internal float Next()
-        {
-            state ^= state << 13;
-            state ^= state >> 17;
-            state ^= state << 5;
-            return (state >> 8) * (1f / 16777216f);
-        }
-    }
-
-    private static float Range(AuraRandom random, float min, float max) =>
-        MathHelper.Lerp(min, max, random.Next());
-
-    private static int RandomInt(AuraRandom random, int min, int max) =>
-        min + (int)(random.Next() * (max - min + 1));
-
-    private static float RandomSign(AuraRandom random) => random.Next() < 0.5f ? -1f : 1f;
-
-    private static void Shuffle(AuraRandom random, int[] indices)
-    {
-        for (int i = indices.Length - 1; i > 0; i--)
-        {
-            int j = RandomInt(random, 0, i);
-            (indices[i], indices[j]) = (indices[j], indices[i]);
-        }
-    }
-
-    internal static AuraData CreateAura(int seed)
-    {
-        var random = new AuraRandom(seed);
-        var aura = new AuraData
-        {
-            FlowerTilt = Range(
-                random,
-                -RainbladeFlowerTuning.FlowerTiltMax,
-                RainbladeFlowerTuning.FlowerTiltMax
-            ),
-        };
-        int count = RandomInt(
-            random,
-            RainbladeFlowerTuning.TendrilMinCount,
-            RainbladeFlowerTuning.TendrilMaxCount
-        );
-        aura.Tendrils = new AuraStrand[count];
-        int[] valleys = new int[RainbladeFlowerTuning.PetalAngles.Length];
-        for (int i = 0; i < valleys.Length; i++)
-            valleys[i] = i;
-        Shuffle(random, valleys);
-        for (int i = 0; i < count; i++)
-        {
-            bool extra = i >= valleys.Length;
-            int valley = extra ? RandomInt(random, 0, valleys.Length - 1) : valleys[i];
-            float jitter = Range(
-                random,
-                -RainbladeFlowerTuning.ValleyJitter,
-                RainbladeFlowerTuning.ValleyJitter
-            );
-            aura.Tendrils[i] = CreateTendril(
-                random,
-                RainbladeFlowerTuning.PetalAngles[valley]
-                    + aura.FlowerTilt
-                    + MathHelper.ToRadians(RainbladeFlowerTuning.ValleyAngle + jitter),
-                i
-            );
-        }
-        ConfigureTendrilForks(random, aura.Tendrils);
-        CreateBoltsAndNeedles(random, aura);
-        CreateInkSplash(random, aura);
-        return aura;
-    }
-
     internal const int MaxActiveFlowers = 16;
     private static readonly List<Flower> Flowers = new(8);
 
@@ -186,11 +70,17 @@ public static partial class RainbladeFlowerSystem
         int oldestFading = -1;
         float oldestFadingTick = -1f;
         int oldestAny = 0;
-        float oldestAnyTick = NormalizedTick(flowers[0].Age, flowers[0].TotalDuration);
+        float oldestAnyTick = RainbladeFlowerTimeline.NormalizedTick(
+            flowers[0].Age,
+            flowers[0].TotalDuration
+        );
 
         for (int i = 0; i < flowers.Count; i++)
         {
-            float tick = NormalizedTick(flowers[i].Age, flowers[i].TotalDuration);
+            float tick = RainbladeFlowerTimeline.NormalizedTick(
+                flowers[i].Age,
+                flowers[i].TotalDuration
+            );
             if (tick > oldestAnyTick)
             {
                 oldestAnyTick = tick;
@@ -224,10 +114,16 @@ public static partial class RainbladeFlowerSystem
         int oldestFading = -1;
         float oldestFadingTick = -1f;
         int oldestAny = 0;
-        float oldestAnyTick = NormalizedTick(flowers[0].Age, flowers[0].TotalDuration);
+        float oldestAnyTick = RainbladeFlowerTimeline.NormalizedTick(
+            flowers[0].Age,
+            flowers[0].TotalDuration
+        );
         for (int i = 0; i < flowers.Count; i++)
         {
-            float tick = NormalizedTick(flowers[i].Age, flowers[i].TotalDuration);
+            float tick = RainbladeFlowerTimeline.NormalizedTick(
+                flowers[i].Age,
+                flowers[i].TotalDuration
+            );
             UpdateEvictionCandidate(
                 i,
                 tick,
@@ -321,7 +217,7 @@ public static partial class RainbladeFlowerSystem
         float newDiameter
     )
     {
-        float tick = NormalizedTick(age, totalDuration);
+        float tick = RainbladeFlowerTimeline.NormalizedTick(age, totalDuration);
         return active
             && tick >= RainbladeFlowerTuning.PetalFadeStartTick
             && tick < RainbladeFlowerTuning.DiamondEndTick
@@ -376,7 +272,9 @@ public static partial class RainbladeFlowerSystem
             new Flower
             {
                 Owner = owner,
-                Aura = CreateAura(ComputeFlowerSeed(owner, variant, target, generation, center)),
+                Aura = RainbladeFlowerAura.CreateAura(
+                    ComputeFlowerSeed(owner, variant, target, generation, center)
+                ),
                 Center = center,
                 Target = target,
                 Generation = generation,
@@ -384,7 +282,7 @@ public static partial class RainbladeFlowerSystem
                 Diameter = diameter,
                 SlashAngle = slashAngle,
                 TotalDuration = totalDuration,
-                State = EvaluateTimelineAtAge(0f, totalDuration),
+                State = RainbladeFlowerTimeline.EvaluateTimelineAtAge(0f, totalDuration),
             }
         );
     }
@@ -422,7 +320,10 @@ public static partial class RainbladeFlowerSystem
             Flower flower = Flowers[i];
             FollowTarget(flower);
             flower.Age += 1f / RainbladeFlowerTuning.TicksPerSecond;
-            flower.State = EvaluateTimelineAtAge(flower.Age, flower.TotalDuration);
+            flower.State = RainbladeFlowerTimeline.EvaluateTimelineAtAge(
+                flower.Age,
+                flower.TotalDuration
+            );
             ShedPetal(flower);
             if (flower.Age >= flower.TotalDuration)
                 Flowers.RemoveAt(i);
@@ -433,7 +334,7 @@ public static partial class RainbladeFlowerSystem
     {
         if (
             !flower.HasTarget
-            || NormalizedTick(flower.Age, flower.TotalDuration)
+            || RainbladeFlowerTimeline.NormalizedTick(flower.Age, flower.TotalDuration)
                 >= RainbladeFlowerTuning.PetalFadeStartTick
         )
         {

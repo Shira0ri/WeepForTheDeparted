@@ -539,7 +539,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/RainbladeFlowerSystem*.cs"
+        "Common/Visuals/RainbladeFlower*.cs"
       ],
       "responsibility": "Target-following five-petal cleave bloom and lingering core",
       "isNoiseDefault": false
@@ -1166,7 +1166,7 @@
         "WeepForTheDeparted.Common.Players.NaughtPlayer": 4004,
         "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 2929,
         "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 741,
-        "WeepForTheDeparted.Common.Visuals.RainbladeFlowerSystem": 1900,
+        "WeepForTheDeparted.Common.Visuals.RainbladeFlowerSystem": 804,
         "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 1673,
         "WeepForTheDeparted.Content.Projectiles.NaughtClone": 1495,
         "WeepForTheDeparted.Common.Visuals.Ult3D.Ult3DRenderHandle": 1414,

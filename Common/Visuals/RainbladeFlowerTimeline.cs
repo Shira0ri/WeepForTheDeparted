@@ -3,7 +3,7 @@ using Microsoft.Xna.Framework;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-public static partial class RainbladeFlowerSystem
+internal static class RainbladeFlowerTimeline
 {
     internal readonly record struct FlowerState(
         bool Active,
@@ -134,6 +134,58 @@ public static partial class RainbladeFlowerSystem
         );
     }
 
+    internal static float Ramp(float value, float start, float end) =>
+        MathHelper.Clamp((value - start) / (end - start), 0f, 1f);
+
+    internal static float Smooth(float start, float end, float value) =>
+        MathHelper.SmoothStep(0f, 1f, Ramp(value, start, end));
+
+    internal static float EaseInQuad(float t) => t * t;
+
+    internal static float EaseOutCubic(float t) => 1f - MathF.Pow(1f - t, 3f);
+
+    internal static float EaseOutQuart(float t) => 1f - MathF.Pow(1f - t, 4f);
+
+    internal static float TendrilRoot(float progress) => RainbladeFlowerTuning.TendrilRoot;
+
+    internal static float LightningOpacity(float lightningProgress) =>
+        lightningProgress >= 1f
+            ? 0f
+            : 1f - Smooth(RainbladeFlowerTuning.LightningFadeOutStart, 1f, lightningProgress);
+
+    internal static float StrandLocalProgress(float phase, float startDelay, float endTime) =>
+        !float.IsFinite(phase) || endTime <= startDelay ? 1f : Ramp(phase, startDelay, endTime);
+
+    internal static (float Tail, float Head) ComputeLightningSpan(
+        float progress,
+        float growEnd,
+        float retractStart
+    )
+    {
+        if (!float.IsFinite(progress) || progress <= 0f || progress >= 1f)
+            return (1f, 0f);
+        float head = EaseOutQuart(Ramp(progress, 0f, growEnd));
+        float tail = EaseInQuad(Ramp(progress, retractStart, 1f));
+        return tail >= head ? (1f, 0f) : (tail, head);
+    }
+
+    internal static (float Tail, float Head) ComputeForkSpan(
+        float trunkTail,
+        float trunkHead,
+        float forkPos,
+        float growSpan,
+        float retractSpan
+    )
+    {
+        if (trunkHead <= forkPos || trunkTail >= 1f)
+            return (1f, 0f);
+        float growEnd = MathF.Max(forkPos + 1e-4f, MathF.Min(1f, forkPos + growSpan));
+        float retractEnd = MathF.Max(forkPos + 1e-4f, MathF.Min(1f, forkPos + retractSpan));
+        float head = EaseOutCubic(Ramp(trunkHead, forkPos, growEnd));
+        float tail = trunkTail <= forkPos ? 0f : Ramp(trunkTail, forkPos, retractEnd);
+        return tail >= head ? (1f, 0f) : (tail, head);
+    }
+
     private static (
         float ScaleX,
         float ScaleY,
@@ -253,10 +305,4 @@ public static partial class RainbladeFlowerSystem
 
         return (0f, 0f, 0f, 0f);
     }
-
-    private static float EaseInQuad(float t) => t * t;
-
-    private static float EaseOutCubic(float t) => 1f - MathF.Pow(1f - t, 3f);
-
-    private static float EaseOutQuart(float t) => 1f - MathF.Pow(1f - t, 4f);
 }

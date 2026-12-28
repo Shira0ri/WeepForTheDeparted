@@ -151,21 +151,21 @@ public static class Wave6RegressionTests
                 "RainbladeFlowerSystem did not clamp invalid/non-positive speed scales."
             );
 
-            var zeroDurState = RainbladeFlowerSystem.EvaluateTimelineAtAge(1f, 0f);
-            var negDurState = RainbladeFlowerSystem.EvaluateTimelineAtAge(1f, -1f);
-            var nanState = RainbladeFlowerSystem.EvaluateTimelineAtAge(float.NaN, float.NaN);
-            var infState = RainbladeFlowerSystem.EvaluateTimelineAtAge(
+            var zeroDurState = RainbladeFlowerTimeline.EvaluateTimelineAtAge(1f, 0f);
+            var negDurState = RainbladeFlowerTimeline.EvaluateTimelineAtAge(1f, -1f);
+            var nanState = RainbladeFlowerTimeline.EvaluateTimelineAtAge(float.NaN, float.NaN);
+            var infState = RainbladeFlowerTimeline.EvaluateTimelineAtAge(
                 float.PositiveInfinity,
                 2.5f
             );
-            var negAgeState = RainbladeFlowerSystem.EvaluateTimelineAtAge(-0.1f, 2.5f);
+            var negAgeState = RainbladeFlowerTimeline.EvaluateTimelineAtAge(-0.1f, 2.5f);
             Check(
                 !zeroDurState.Active
                     && !negDurState.Active
                     && !nanState.Active
                     && !infState.Active
                     && !negAgeState.Active,
-                "RainbladeFlowerSystem.EvaluateTimelineAtAge admitted invalid age/duration."
+                "RainbladeFlowerTimeline.EvaluateTimelineAtAge admitted invalid age/duration."
             );
         }
         finally

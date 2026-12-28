@@ -413,8 +413,8 @@ public static class UltimateChoreographyTests
                     );
 
                 float unlockAgeSec = realFrames / RainbladeFlowerTuning.TicksPerSecond;
-                float unlockTick = RainbladeFlowerSystem.NormalizedTick(unlockAgeSec, totalSec);
-                var stateAtUnlock = RainbladeFlowerSystem.EvaluateTimelineAtAge(
+                float unlockTick = RainbladeFlowerTimeline.NormalizedTick(unlockAgeSec, totalSec);
+                var stateAtUnlock = RainbladeFlowerTimeline.EvaluateTimelineAtAge(
                     unlockAgeSec,
                     totalSec
                 );
@@ -432,7 +432,7 @@ public static class UltimateChoreographyTests
                 if (realFrames > hitstop + 1)
                 {
                     float prevAgeSec = (realFrames - 1) / RainbladeFlowerTuning.TicksPerSecond;
-                    float prevTick = RainbladeFlowerSystem.NormalizedTick(prevAgeSec, totalSec);
+                    float prevTick = RainbladeFlowerTimeline.NormalizedTick(prevAgeSec, totalSec);
                     if (prevTick >= RainbladeFlowerTuning.PetalHalfGoneTick + 1e-4f)
                         throw new InvalidOperationException(
                             $"Slash stayed locked past halfway petal point (scaledTicks={scaledTicks}, hitstop={hitstop}, prevTick={prevTick})."
