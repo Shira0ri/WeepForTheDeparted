@@ -1,15 +1,11 @@
-using System;
-using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Common.Visuals.Water;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -26,7 +22,6 @@ public partial class SlashedDreamUltimate : WeepProjectile
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
         if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
         {
-            // Subtle ~30% directional recoil along the forward-depth cut vector (zero random shake)
             Vector2 preRecoil = new(LockedFacingDir * 4.5f, preIndex == 2 ? 4f : -1.5f);
             naughtPlayer.AddUltCameraRecoil(preRecoil);
             naughtPlayer.PunchUltCameraZoom(-0.08f);
@@ -41,25 +36,38 @@ public partial class SlashedDreamUltimate : WeepProjectile
         Vector2 cutCenter = primaryTarget != null ? primaryTarget.Center : forwardAnchor;
         SendImpact(WeepCueId.UltPreemptiveHit, (byte)preIndex, cutCenter, primaryTarget);
 
-        AddPreemptiveRainbladeSeam(preIndex, angle, cutCenter);
+        UltimateChoreoState.AddSeam(
+            Scene,
+            cutCenter,
+            angle,
+            Main.screenWidth * 0.42f,
+            8.5f,
+            0.13f * preIndex,
+            20,
+            persistUntilSnap: false
+        );
 
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
 
         NaughtBalanceProfile profile = WeepBalance.Active;
         int baseDamage =
             Projectile.damage > 0 ? Projectile.damage : naughtPlayer.GetNaughtAbilityDamage();
-        float combinedBaseMult = NaughtPlayer.HasEidolon3
-            ? profile.E3RainbladeBaseMult
-            : profile.RainbladeBaseMult;
-        float preBaseMult = combinedBaseMult * 0.25f;
-        int preDamage = Math.Max(1, (int)(baseDamage * preBaseMult));
+        int preDamage = UltimateStrikePlanner.ComputePreemptiveDamage(
+            profile,
+            baseDamage,
+            NaughtPlayer.HasEidolon3
+        );
         int enemiesHit = 0;
 
         StrikePreemptiveRainbladeTargets(naughtPlayer, preDamage, angle, ref enemiesHit);
 
         if (enemiesHit == 0)
         {
-            SpawnPreemptiveImpactVisuals(CasterProjectile.Slot(Projectile), cutCenter, angle);
+            UltimateVfxPresenter.SpawnPreemptiveImpactVisuals(
+                CasterProjectile.Slot(Projectile),
+                cutCenter,
+                angle
+            );
         }
     }
 
@@ -75,10 +83,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
         ApplyRainbladeCameraRecoil(index, naughtPlayer);
-
         ApplyDomainFlashPulse(index == 3 ? 1.0f : 0.90f, index == 3 ? 0.50f : 0.38f);
-
-        // Hardest hitstop of the 3 Rainblades on Rainblade 3
         timeline.ApplyHitstop(index == 3 ? 5 : 3, minTicks: 0);
 
         NPC? primaryTarget = FindPrimaryTarget();
@@ -117,7 +122,12 @@ public partial class SlashedDreamUltimate : WeepProjectile
         uniqueKnotRootsScratch.Clear();
         cutRootsScratch.Clear();
 
-        SpawnRainbladeFallbackDust(enemiesHit, cutCenter, angle);
+        if (enemiesHit == 0)
+            UltimateVfxPresenter.SpawnRainbladeEmptyDust(
+                CasterProjectile.Slot(Projectile),
+                cutCenter,
+                angle
+            );
     }
 
     private void PresentSinglePlayerRainblade(
@@ -128,30 +138,38 @@ public partial class SlashedDreamUltimate : WeepProjectile
         float flowerDurationScale
     )
     {
-        if (Main.netMode == NetmodeID.SinglePlayer)
-        {
-            AddRainbladeSeam(index, angle, cutCenter);
-            SpawnImpactVisuals(
-                CasterProjectile.Slot(Projectile),
-                cutCenter,
-                false,
-                suppressPetals: RainbladeFlowerSystem.ShouldCreate(
-                    primaryTarget == null ? ushort.MaxValue : (ushort)primaryTarget.whoAmI
-                )
-            );
-            RainbladeFlowerSystem.SpawnFromRainbladeImpact(
-                (byte)index,
-                CasterProjectile.Slot(Projectile),
-                cutCenter,
-                primaryTarget == null ? ushort.MaxValue : (ushort)primaryTarget.whoAmI,
-                primaryTarget?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0,
-                primaryTarget == null
-                    ? Vector2.Zero
-                    : new Vector2(primaryTarget.width, primaryTarget.height),
-                angle,
-                flowerDurationScale
-            );
-        }
+        if (Main.netMode != NetmodeID.SinglePlayer)
+            return;
+
+        UltimateChoreoState.AddSeam(
+            Scene,
+            cutCenter,
+            angle,
+            Main.screenWidth * 0.72f,
+            index == 3 ? 28f : 18f,
+            0.23f * index,
+            44,
+            persistUntilSnap: false
+        );
+        ushort targetId = primaryTarget == null ? ushort.MaxValue : (ushort)primaryTarget.whoAmI;
+        UltimateVfxPresenter.SpawnImpactVisuals(
+            CasterProjectile.Slot(Projectile),
+            cutCenter,
+            isResurge: false,
+            suppressPetals: UltimateFinisherBridge.ShouldCreateRainbladeFlower(targetId)
+        );
+        UltimateFinisherBridge.SpawnRainbladeFlower(
+            (byte)index,
+            CasterProjectile.Slot(Projectile),
+            cutCenter,
+            targetId,
+            primaryTarget?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0,
+            primaryTarget == null
+                ? Vector2.Zero
+                : new Vector2(primaryTarget.width, primaryTarget.height),
+            angle,
+            flowerDurationScale
+        );
     }
 
     private int RainbladeFlowerScaledTotalTicks(NaughtPlayer? naughtPlayer)
@@ -165,49 +183,29 @@ public partial class SlashedDreamUltimate : WeepProjectile
         float abilityAnimSpeed,
         float cinematicSpeed,
         bool hasBladesong
-    )
-    {
-        float combinedSpeed = ChrysosAnimSpeed.CombineWithCinematicSpeed(
+    ) =>
+        UltimateStrikePlanner.ComputeFlowerScaledTotalTicks(
             abilityAnimSpeed,
-            cinematicSpeed
+            cinematicSpeed,
+            hasBladesong
         );
-        float bladesongScale = hasBladesong ? RainbladeFlowerTuning.BladesongDurationScale : 1f;
-        int totalTicks = (int)MathF.Round(RainbladeFlowerTuning.TotalTicks);
-        return ChrysosAnimSpeed.ScaleDurationTicks(
-            (int)MathF.Round(totalTicks * bladesongScale),
-            combinedSpeed,
-            minTicks: 2
-        );
-    }
 
-    internal static float ComputeFlowerDurationScale(int scaledTotalTicks)
-    {
-        int clamped = Math.Clamp(scaledTotalTicks, 2, 1000);
-        return clamped / RainbladeFlowerTuning.TotalTicks;
-    }
+    internal static float ComputeFlowerDurationScale(int scaledTotalTicks) =>
+        UltimateStrikePlanner.ComputeFlowerDurationScale(scaledTotalTicks);
 
-    internal static int ComputeFlowerLockoutRealTicks(byte variant, float durationScale)
-    {
-        float safeScale =
-            float.IsFinite(durationScale) && durationScale > 0f
-                ? MathF.Max(0.01f, durationScale)
-                : 1f;
-        float lockoutTicks =
-            RainbladeFlowerTuning.SlashLockoutEndTick
-            * RainbladeFlowerTuning.HoldScale(variant)
-            * safeScale;
-        return Math.Max(1, (int)MathF.Ceiling(lockoutTicks));
-    }
+    internal static int ComputeFlowerLockoutRealTicks(byte variant, float durationScale) =>
+        UltimateStrikePlanner.ComputeFlowerLockoutRealTicks(variant, durationScale);
 
     internal static int ComputeFlowerLockoutCooldownTicks(
         byte variant,
         float durationScale,
         int hitstopTicks
-    )
-    {
-        int realTicks = ComputeFlowerLockoutRealTicks(variant, durationScale);
-        return Math.Max(2, realTicks - Math.Max(0, hitstopTicks) + 1);
-    }
+    ) =>
+        UltimateStrikePlanner.ComputeFlowerLockoutCooldownTicks(
+            variant,
+            durationScale,
+            hitstopTicks
+        );
 
     private Vector2 GetRainbladeCutCenter(NPC? primaryTarget, NaughtPlayer naughtPlayer)
     {
@@ -255,30 +253,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 ai1: launchUpdates
             );
             if (nIdx >= 0 && nIdx < Main.maxProjectiles)
-            {
                 Main.projectile[nIdx].CritChance = needleCrit;
-            }
-        }
-    }
-
-    private void SpawnRainbladeEmptyDust(Vector2 cutCenter, float angle)
-    {
-        Vector2 dir = angle.ToRotationVector2();
-        Vector2 slashStart = cutCenter - dir * (Main.screenWidth * 0.65f);
-        Vector2 slashEnd = cutCenter + dir * (Main.screenWidth * 0.65f);
-        for (int d = 0; !Main.dedServ && d < 20; d++)
-        {
-            var pos = Vector2.Lerp(slashStart, slashEnd, Main.rand.NextFloat());
-            var dust = DomainWater.SpawnReflectedDust(
-                CasterProjectile.Slot(Projectile),
-                pos,
-                DustID.CrimsonTorch,
-                Main.rand.NextVector2Circular(3f, 3f),
-                100,
-                default,
-                1.4f
-            );
-            dust.noGravity = true;
         }
     }
 }

@@ -61,6 +61,8 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
     }
 
     internal readonly UltimateTimeline timeline = new();
+    internal readonly UltimateChoreoState choreo = new();
+    private readonly UltimateCameraDirector cameraDirector = new();
 
     internal bool IsFastUltimateEnabled => timeline.IsFastUltimateEnabled;
 
@@ -81,7 +83,7 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
     private int SheathSettleDuration => timeline.SheathSettleDuration;
     public const int MaxSiphonKnotsPerUlt = 9;
 
-    // Read-only timeline views for 3D pose, camera, and audio partials
+    // Read-only timeline views for choreography, camera, and audio partials
     private bool isSwinging => timeline.IsSwinging;
     private int swingTimer => timeline.SwingTimer;
     private int swingDuration => timeline.SwingDuration;
@@ -95,72 +97,43 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
     private int hitstopFrames => timeline.HitstopFrames;
     private float cinematicSpeed => timeline.CinematicSpeed;
 
-    // Active 3D choreography presentation state
-    private bool preRibbonSpawned;
-    private bool preRippleSpawned;
-    private bool windupAudioPlayed;
-    private bool realRibbonSpawned;
-    private bool resurgeWindupFlashSpawned;
-    private UltCoord3D stageStartPos3D = UltCoord3D.Zero;
-    private float stageStartLean;
     private Vector2 resurgeAnchorWorld;
     private bool resurgeAnchorInitialized;
     private bool resurgeAnchorLocked;
-    private UltCoord3D resurgeSettlePos3D = UltCoord3D.Zero;
-    private Vector2 resurgeCamStartScreenPos;
-    private float resurgeCamStartZoom = 1f;
-    private float resurgeCamStartVignette = 0.36f;
-    private bool resurgeCamStartCaptured;
-
     private bool hiddenCameraReleased;
-    private UltCoord3D sheathStartPos3D = UltCoord3D.Zero;
-    private float sheathStartLean;
     private const int UltMusicFadeOutTicks = 30;
 
     // Absolute freeze anchor in world space (player never moves physically into tiles)
     private Vector2 freezePosition = Vector2.Zero;
     private bool hasSetFreezePos;
 
-    // 3D Coordinate Anchor & Virtual Transform (read by Ult3DRenderHandle)
+    // 3D Coordinate Anchor & Virtual Transform (read by NaughtPlayer & Ult3DRenderHandle)
     public Vector2 UltOrigin { get; private set; }
     public Vector2 SafeFrameOrigin { get; private set; }
     public int LockedFacingDir { get; private set; } = 1;
     public bool IsPartialDomain { get; set; }
 
-    internal UltCoord3D PlayerPos3D { get; private set; } = UltCoord3D.Zero;
-    internal UltCoord3D PlayerVel3D { get; private set; } = UltCoord3D.Zero;
-    public float PlayerLeanShear { get; private set; }
-    public float PlayerBodyTilt { get; private set; }
-    public float PlayerWidthScale { get; private set; } = 1f;
-    public float PlayerSquashY { get; private set; } = 1f;
-    public Vector2 PlayerStretchDir2D { get; private set; } = Vector2.UnitX;
-    public float PlayerStretchAmount { get; private set; }
-    public int VisualDrawDirection { get; private set; } = 1;
+    internal UltCoord3D PlayerPos3D => choreo.PlayerPos3D;
+    internal UltCoord3D PlayerVel3D => choreo.PlayerVel3D;
+    public float PlayerLeanShear => choreo.PlayerLeanShear;
+    public float PlayerBodyTilt => choreo.PlayerBodyTilt;
+    public float PlayerWidthScale => choreo.PlayerWidthScale;
+    public float PlayerSquashY => choreo.PlayerSquashY;
+    public Vector2 PlayerStretchDir2D => choreo.PlayerStretchDir2D;
+    public float PlayerStretchAmount => choreo.PlayerStretchAmount;
+    public int VisualDrawDirection => choreo.VisualDrawDirection;
 
-    internal UltCoord3D Hilt3D { get; private set; } = UltCoord3D.Zero;
-    internal UltCoord3D Tip3D { get; private set; } = new(120f, 0f, 0f);
-    internal UltCoord3D BladeBroadsideNormal3D { get; private set; } = new(0f, 1f, 0f);
-    public float BladeMidZ => (Hilt3D.Z + Tip3D.Z) * 0.5f;
-    public float BladeGlowIntensity { get; private set; } = 0.25f;
+    internal UltCoord3D Hilt3D => choreo.Hilt3D;
+    internal UltCoord3D Tip3D => choreo.Tip3D;
+    internal UltCoord3D BladeBroadsideNormal3D => choreo.BladeBroadsideNormal3D;
+    public float BladeMidZ => choreo.BladeMidZ;
+    public float BladeGlowIntensity => choreo.BladeGlowIntensity;
     public bool IsSheathPoseActive =>
         Timer <= UnsheathDuration
-        || (isSheathing && ScreenBreakFinisherSystem.IsClassicSheathEnabled());
-    public float CurrentSheathSlideDist { get; private set; }
-
-    private UltCoord3D prevHilt3D = UltCoord3D.Zero;
-    private UltCoord3D prevTip3D = UltCoord3D.Zero;
-    private bool hasPrevBladePose;
-    private int readyStanceTicks;
-    private UltPlayerPose? playerPose;
+        || (isSheathing && UltimateFinisherBridge.IsClassicSheathEnabled());
+    public float CurrentSheathSlideDist => choreo.CurrentSheathSlideDist;
 
     internal readonly Ult3DScene Scene = new();
-
-    internal List<UltAfterimage3D> Afterimages => Scene.Afterimages;
-    internal List<UltBladeGhost3D> BladeGhosts => Scene.BladeGhosts;
-    internal List<UltWaterRipple3D> WaterRipples => Scene.WaterRipples;
-    internal List<UltSlashRibbon3D> ActiveRibbons => Scene.ActiveRibbons;
-    internal List<UltCleaveSeam3D> ActiveSeams => Scene.ActiveSeams;
-    internal List<UltGleamFlash3D> ActiveGleams => Scene.ActiveGleams;
 
     bool IUltSceneProvider.IsRenderActive => Projectile.active;
     int IUltSceneProvider.RenderOwnerSlot => OwnerSlot;
@@ -177,18 +150,20 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
             Owner,
             SafeFrameOrigin,
             LockedFacingDir,
-            PlayerPos3D,
-            VisualDrawDirection,
-            Hilt3D,
-            Tip3D,
-            BladeBroadsideNormal3D,
-            BladeGlowIntensity,
+            choreo.PlayerPos3D,
+            choreo.VisualDrawDirection,
+            choreo.Hilt3D,
+            choreo.Tip3D,
+            choreo.BladeBroadsideNormal3D,
+            choreo.BladeGlowIntensity,
             IsSheathPoseActive,
-            CurrentSheathSlideDist
+            choreo.CurrentSheathSlideDist
         );
 
-    private const float BaseBladeLength3D = 156f;
-    private const float WaterPlaneU = -21f;
+    internal UltPlayerPose GetPlayerPose(Player owner) =>
+        choreo.GetPlayerPose(owner, hasSetFreezePos, LockedFacingDir);
+
+    private const float WaterPlaneU = UltimateChoreoState.WaterPlaneU;
 
     [StructLayout(LayoutKind.Auto)]
     private struct PendingResurgeHit
@@ -264,8 +239,7 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
         if (AdvanceHitstop(naughtPlayer))
             return;
 
-        // Advance persistent 3D visual lifetimes
-        UpdateVisualBuffers();
+        Scene.AdvanceBuffers();
 
         ProcessUnsheathMilestones(naughtPlayer);
         ProcessPendingStrikes();
@@ -283,17 +257,11 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
             }
         }
 
-        // Evaluate current frame's 3D choreography pose, blade transform, gleams, ripples, & afterimages
         UpdateChoreographyAndPlayerPose();
         Owner.direction = VisualDrawDirection >= 0 ? 1 : -1;
         SyncScene();
         UpdateUltCameraDirector(naughtPlayer);
     }
 
-    public override bool PreDraw(ref Color lightColor)
-    {
-        // 3D Ultimate visuals are rendered in Ult3DRenderHandle (DrawBeforePlayers / DrawAfterPlayers)
-        // bracketing Terraria's native player pass with NaughtPlayer.TransformDrawData.
-        return false;
-    }
+    public override bool PreDraw(ref Color lightColor) => false;
 }

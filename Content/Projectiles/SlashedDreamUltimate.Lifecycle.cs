@@ -1,7 +1,6 @@
 using System;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
@@ -9,8 +8,6 @@ using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Common.Visuals.Dismember;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -26,7 +23,6 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void LockCaster(NaughtPlayer naughtPlayer)
     {
-        // Keep logical naughtPlayer.Player.position safely anchored at ultStartPos (zero tile clipping)
         naughtPlayer.Player.position = freezePosition;
         naughtPlayer.Player.velocity = Vector2.Zero;
         naughtPlayer.Player.gravity = 0f;
@@ -43,7 +39,6 @@ public partial class SlashedDreamUltimate : WeepProjectile
             naughtPlayer.ActiveUltProjIndex = Projectile.whoAmI;
         }
 
-        // Keep player well-lit in dark caves and Nihility Domain dimness
         naughtPlayer.Player.heldProj = Projectile.whoAmI;
         if (!Main.dedServ)
             Lighting.AddLight(
@@ -75,20 +70,6 @@ public partial class SlashedDreamUltimate : WeepProjectile
         return owner.direction >= 0 ? 1 : -1;
     }
 
-    private static bool IsValidUltimateTarget(NPC npc)
-    {
-        if (npc == null || !npc.active || npc.life <= 0 || npc.friendly || npc.isLikeATownNPC)
-            return false;
-
-        if (npc.type == NPCID.TargetDummy)
-            return true;
-
-        if (npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || npc.realLife >= 0)
-            return true;
-
-        return npc.CanBeChasedBy();
-    }
-
     public NPC? FindPrimaryTarget()
     {
         if (Owner == null)
@@ -102,7 +83,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC target = Main.npc[i];
-            if (IsValidUltimateTarget(target))
+            if (UltimateStrikePlanner.IsValidUltimateTarget(target))
             {
                 float dist = Vector2.Distance(Owner.MountedCenter, target.Center);
                 if (dist < 2200f)
@@ -154,7 +135,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 return null;
             NPC cached = Main.npc[cachedPrimaryTargetSlot];
             if (
-                IsValidUltimateTarget(cached)
+                UltimateStrikePlanner.IsValidUltimateTarget(cached)
                 && cached.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
                     == cachedPrimaryTargetGen
             )
@@ -179,7 +160,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
     public override void OnKill(int timeLeft)
     {
         int ownerSlot = OwnerSlot;
-        ScreenBreakFinisherSystem.Cancel(ownerSlot);
+        UltimateFinisherBridge.CancelFinisher(ownerSlot);
         timeline.ClearPendingStrikes();
         hiddenCameraReleased = false;
         StopUltMusic();
@@ -210,9 +191,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 && sheathDamageDone
                 && NaughtPlayer.HasThunderCore
             )
-            {
                 np.ThunderCoreBuffTimer = WeepBalance.Active.ThunderCoreBuffTicks;
-            }
 
             if (Main.netMode == NetmodeID.Server)
                 Publish(ended: true, casterOverride: np);
@@ -220,11 +199,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 DomainNet.EndUlt(np, IsPartialDomain, interruptedBeforeClick: !sheathDamageDone);
         }
 
-        if (Main.netMode == NetmodeID.SinglePlayer)
-            NihilityDomainSystem.TargetMusicSilence = 0f;
+        UltimateFinisherBridge.SetSinglePlayerMusicSilence(0f);
         DismemberNet.EndCast(ownerSlot, CastId);
-        if (Main.netMode == NetmodeID.SinglePlayer)
-            NihilityDismember.ReassembleFactor = 0f;
+        UltimateFinisherBridge.ResetSinglePlayerDismemberReassemble();
         pendingResurgeHits.Clear();
         Scene.Clear();
 
@@ -246,28 +223,13 @@ public partial class SlashedDreamUltimate : WeepProjectile
             if (naughtPlayer != null && naughtPlayer.HasDepartedSiphon)
             {
                 naughtPlayer.SiphonMoveSpeedTimer = WeepBalance.SiphonMoveSpeedTicks;
-                if (!Main.dedServ && Owner.whoAmI == Main.myPlayer)
+                if (Owner.whoAmI == Main.myPlayer)
                 {
-                    SoundEngine.PlaySound(
-                        SoundID.Run with
-                        {
-                            Pitch = 0.35f,
-                            Volume = 0.7f,
-                        },
-                        Owner.Center
+                    UltimateVfxPresenter.SpawnSiphonHasteFeedback(
+                        CasterProjectile.Slot(Projectile),
+                        Owner.Center,
+                        Owner.MountedCenter
                     );
-                    for (int i = 0; i < 10; i++)
-                    {
-                        float ang = MathHelper.TwoPi * i / 10f;
-                        Vector2 dir = ang.ToRotationVector2();
-                        WeepParticles.SpawnNaught<VoidSparkPrt>(
-                            CasterProjectile.Slot(Projectile),
-                            Owner.MountedCenter + dir * 8f,
-                            dir * 3.5f,
-                            new Color(255, 80, 120),
-                            0.75f
-                        );
-                    }
                 }
             }
         }

@@ -1,14 +1,11 @@
 using System;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.ID;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Common.Visuals.Dismember;
 using WeepForTheDeparted.Common.Visuals.Ult3D;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -20,41 +17,32 @@ public partial class SlashedDreamUltimate : WeepProjectile
         freezePosition = naughtPlayer.Player.position;
         UltOrigin = naughtPlayer.Player.MountedCenter;
         LockedFacingDir = ResolveInitialFacingDir(naughtPlayer.Player);
-        VisualDrawDirection = LockedFacingDir;
+        choreo.VisualDrawDirection = LockedFacingDir;
         naughtPlayer.Player.direction = LockedFacingDir;
 
         Vector2 capturedScreenPos = Main.dedServ ? Vector2.Zero : Main.screenPosition;
         Vector2 baseAnchorScreenPos = Main.dedServ ? UltOrigin : ComputeCombatAnchorScreenPos();
         if (naughtPlayer != null && !Main.dedServ)
         {
-            if (naughtPlayer.Player.whoAmI == Main.myPlayer && !Main.dedServ)
-            {
+            if (naughtPlayer.Player.whoAmI == Main.myPlayer)
                 naughtPlayer.BeginUltCamera(capturedScreenPos, baseAnchorScreenPos);
-            }
             naughtPlayer.IsUltVisualActive = true;
         }
         SafeFrameOrigin = Main.dedServ
             ? UltOrigin
-            : Ult3DProjection.ComputeSafeFrameOrigin(UltOrigin, baseAnchorScreenPos);
+            : UltimateChoreoState.ComputeSafeFrameOrigin(UltOrigin, baseAnchorScreenPos);
     }
 
     private void ProcessUnsheathMilestones(NaughtPlayer naughtPlayer)
     {
         UltimateTimeline.UnsheathMilestones output = timeline.EvaluateUnsheath(Timer);
 
-        // Act 0: Stance Preparation (Frame 1)
         if (output.Begin)
-        {
             BeginUnsheathMilestone(naughtPlayer);
-        }
 
-        // Unsheath sound cue
         if (output.PlayDrawCue)
-        {
             Cue(WeepCueId.UltUnsheath);
-        }
 
-        // Unsheath blade draw begins
         if (output.StartWave)
         {
             if (WeepNet.Authority && naughtPlayer != null)
@@ -64,11 +52,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     IsPartialDomain ? UltOrigin : naughtPlayer.Player.Bottom,
                     Math.Max(1, UnsheathDuration - UnsheathWaveTick)
                 );
-            if (Main.netMode == NetmodeID.SinglePlayer)
-                NihilityDomainSystem.TargetMusicSilence = 1f;
+            UltimateFinisherBridge.SetSinglePlayerMusicSilence(1f);
         }
 
-        // At frame 240: blade fully drawn, enter Ready Zanshin stance
         if (output.Complete)
         {
             Cue(WeepCueId.UltReady);
@@ -81,8 +67,11 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 naughtPlayer.AddUltCameraRecoil(new Vector2(LockedFacingDir * 9f, 0f));
                 naughtPlayer.PunchUltCameraZoom(-0.18f);
             }
-            SpawnWaterRipple(
+            UltimateChoreoState.SpawnWaterRipple(
+                Scene,
                 new UltCoord3D(0f, WaterPlaneU, 0f),
+                SafeFrameOrigin,
+                LockedFacingDir,
                 130f,
                 32,
                 0.72f,
@@ -97,21 +86,15 @@ public partial class SlashedDreamUltimate : WeepProjectile
         UltimateTimeline.PendingStrikeTrigger preemptive =
             timeline.TryFirePendingPreemptiveStrike();
         if (preemptive.Fired)
-        {
             ExecutePreemptiveRainblade(preemptive.IndexOrStage, preemptive.Angle);
-        }
 
         UltimateTimeline.PendingStrikeTrigger mainStrike = timeline.TryFirePendingMainStrike();
         if (mainStrike.Fired)
         {
             if (mainStrike.IndexOrStage < 4)
-            {
                 ExecuteRainblade(mainStrike.IndexOrStage, mainStrike.Angle);
-            }
             else
-            {
                 ExecuteStygianResurge(mainStrike.Angle);
-            }
         }
 
         timeline.AdvanceSwingAndCooldown();
@@ -154,8 +137,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (step.Started)
         {
             hiddenCameraReleased = false;
-            sheathStartPos3D = PlayerPos3D;
-            sheathStartLean = PlayerLeanShear;
+            choreo.SheathStartPos3D = choreo.PlayerPos3D;
+            choreo.SheathStartLean = choreo.PlayerLeanShear;
             Cue(WeepCueId.UltSheath);
             if (WeepNet.Authority)
                 DomainNet.BeginUltClosure(
@@ -165,15 +148,17 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 );
         }
 
-        if (Main.netMode == NetmodeID.SinglePlayer)
-            NihilityDismember.ReassembleFactor = 0f;
+        UltimateFinisherBridge.ResetSinglePlayerDismemberReassemble();
 
         if (step.ClickReached)
         {
             UpdateFinisherProgress();
             Cue(WeepCueId.UltSheathClick);
-            SpawnWaterRipple(
-                new UltCoord3D(PlayerPos3D.F, WaterPlaneU, PlayerPos3D.Z),
+            UltimateChoreoState.SpawnWaterRipple(
+                Scene,
+                new UltCoord3D(choreo.PlayerPos3D.F, WaterPlaneU, choreo.PlayerPos3D.Z),
+                SafeFrameOrigin,
+                LockedFacingDir,
                 120f,
                 30,
                 0.70f,
@@ -182,9 +167,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
 
         if (step.DamageReached)
-        {
             ExecuteSheathingSnap(naughtPlayer);
-        }
 
         if (step.Completed)
         {
@@ -198,28 +181,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private void BeginUnsheathMilestone(NaughtPlayer naughtPlayer)
     {
         NihilityTimeStopSystem.Enter("SlashedDreamUltimate");
-
-        for (int i = 0; !Main.dedServ && i < 35; i++)
-        {
-            Vector2 randPos =
-                Main.screenPosition
-                + new Vector2(
-                    Main.rand.NextFloat(Main.screenWidth),
-                    Main.rand.NextFloat(Main.screenHeight)
-                );
-            Vector2 randVel = new(
-                Main.rand.NextFloat(-1.8f, -0.4f),
-                Main.rand.NextFloat(0.6f, 1.8f)
-            );
-            WeepParticles.SpawnNaught<CrimsonPetalPrt>(
-                CasterProjectile.Slot(Projectile),
-                randPos,
-                randVel,
-                new Color(245, 30, 55, 230),
-                Main.rand.NextFloat(0.7f, 1.2f)
-            );
-        }
-
+        UltimateVfxPresenter.SpawnUnsheathPetals(CasterProjectile.Slot(Projectile));
         Cue(WeepCueId.UltCast);
         if (naughtPlayer != null && naughtPlayer.Player.whoAmI == Main.myPlayer && !Main.dedServ)
         {
@@ -227,6 +189,15 @@ public partial class SlashedDreamUltimate : WeepProjectile
             naughtPlayer.PunchUltCameraZoom(0.10f);
         }
 
-        SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 90f, 34, 0.55f, doubleRing: true);
+        UltimateChoreoState.SpawnWaterRipple(
+            Scene,
+            new UltCoord3D(0f, WaterPlaneU, 0f),
+            SafeFrameOrigin,
+            LockedFacingDir,
+            90f,
+            34,
+            0.55f,
+            doubleRing: true
+        );
     }
 }

@@ -3,11 +3,9 @@ using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Common.Visuals.Ult3D;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -102,19 +100,19 @@ public partial class SlashedDreamUltimate
         packet.Write(ClampUShort(hitstopFrames));
         packet.Write((byte)swingType);
         packet.Write(NetFlags);
-        packet.WriteVector(new(stageStartPos3D.F, stageStartPos3D.U));
-        packet.Write(stageStartPos3D.Z);
-        packet.Write(stageStartLean);
-        packet.WriteVector(new(sheathStartPos3D.F, sheathStartPos3D.U));
-        packet.Write(sheathStartPos3D.Z);
-        packet.Write(sheathStartLean);
+        packet.WriteVector(new(choreo.StageStartPos3D.F, choreo.StageStartPos3D.U));
+        packet.Write(choreo.StageStartPos3D.Z);
+        packet.Write(choreo.StageStartLean);
+        packet.WriteVector(new(choreo.SheathStartPos3D.F, choreo.SheathStartPos3D.U));
+        packet.Write(choreo.SheathStartPos3D.Z);
+        packet.Write(choreo.SheathStartLean);
         packet.Write(cinematicSpeed);
         packet.WriteVector(resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin);
     }
 
     private void SampleReplica(NaughtPlayer naught)
     {
-        bool seedPose = !playerPose.HasValue;
+        bool seedPose = !choreo.HasPlayerPose;
         if (UltimateNet.TryGet(this, replicaRevision, out var state, out int elapsed))
         {
             replicaRevision = state.Revision;
@@ -127,7 +125,7 @@ public partial class SlashedDreamUltimate
             bool enteredSheath = state.Phase == 4 && !isSheathing;
             bool startCamera = !replicaReady && naught.Player.whoAmI == Main.myPlayer;
             if (!replicaReady)
-                VisualDrawDirection = state.Facing;
+                choreo.VisualDrawDirection = state.Facing;
             bool newSwing = ApplyReplicaState(state, elapsed, startCamera, naught);
             seedPose |= newSwing || enteredSheath;
         }
@@ -150,7 +148,7 @@ public partial class SlashedDreamUltimate
             if (!inHitstop || seedPose)
             {
                 if (!inHitstop)
-                    UpdateVisualBuffers();
+                    Scene.AdvanceBuffers();
                 UpdateChoreographyAndPlayerPose();
                 SyncScene();
             }
@@ -192,22 +190,16 @@ public partial class SlashedDreamUltimate
         SlashStage = state.Stage;
         IsPartialDomain = (state.Flags & 4) != 0;
         resurgeAnchorLocked = (state.Flags & 8) != 0;
-        stageStartPos3D = new(state.StageXY.X, state.StageXY.Y, state.StageZ);
-        stageStartLean = state.StageLean;
-        sheathStartPos3D = new(state.SheathXY.X, state.SheathXY.Y, state.SheathZ);
-        sheathStartLean = state.SheathLean;
+        choreo.StageStartPos3D = new(state.StageXY.X, state.StageXY.Y, state.StageZ);
+        choreo.StageStartLean = state.StageLean;
+        choreo.SheathStartPos3D = new(state.SheathXY.X, state.SheathXY.Y, state.SheathZ);
+        choreo.SheathStartLean = state.SheathLean;
 
         if (newSwing)
-        {
-            preRibbonSpawned = false;
-            preRippleSpawned = false;
-            windupAudioPlayed = true;
-            realRibbonSpawned = false;
-            resurgeWindupFlashSpawned = false;
-        }
+            choreo.ResetSwingFlags(markWindupPlayed: true);
 
         Vector2 screenAnchor = ComputeCombatAnchorScreenPos();
-        SafeFrameOrigin = Ult3DProjection.ComputeSafeFrameOrigin(UltOrigin, screenAnchor);
+        SafeFrameOrigin = UltimateChoreoState.ComputeSafeFrameOrigin(UltOrigin, screenAnchor);
         ApplyReplicaResurgeState(state, newSwing);
         if (startCamera)
             naught.BeginUltCamera(Main.screenPosition, screenAnchor);
@@ -217,7 +209,7 @@ public partial class SlashedDreamUltimate
     private void ApplyReplicaResurgeState(UltimateNet.State state, bool newSwing)
     {
         if (newSwing && swingType == 3)
-            resurgeCamStartCaptured = false;
+            cameraDirector.ResetResurgeCapture();
         if (state.Stage >= 4 || resurgeAnchorLocked)
         {
             resurgeAnchorWorld = state.ResurgeAnchor;
@@ -226,10 +218,10 @@ public partial class SlashedDreamUltimate
         if (
             isSheathing
             && (state.Stage >= 4 || resurgeAnchorLocked)
-            && resurgeSettlePos3D.F == 0f
-            && resurgeSettlePos3D.U == 0f
-            && resurgeSettlePos3D.Z == 0f
+            && choreo.ResurgeSettlePos3D.F == 0f
+            && choreo.ResurgeSettlePos3D.U == 0f
+            && choreo.ResurgeSettlePos3D.Z == 0f
         )
-            resurgeSettlePos3D = sheathStartPos3D;
+            choreo.ResurgeSettlePos3D = choreo.SheathStartPos3D;
     }
 }

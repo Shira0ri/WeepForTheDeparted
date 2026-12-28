@@ -270,6 +270,17 @@
       "isNoiseDefault": false
     },
     {
+      "id": "ult-planners",
+      "name": "Ultimate Camera & Strike Planners",
+      "zone": "leaf-controllers",
+      "domainKey": "projectiles",
+      "files": [
+        "Content/Projectiles/Ultimate{CameraDirector,StrikePlanner}.cs"
+      ],
+      "responsibility": "Pure leaf ultimate camera director and strike/damage/cue planners",
+      "isNoiseDefault": false
+    },
+    {
       "id": "time-control",
       "name": "Time Stop & Fleeting",
       "zone": "time-control",
@@ -458,6 +469,17 @@
         "Common/Visuals/NaughtPlayerPresentation.cs"
       ],
       "responsibility": "Pure client VFX, sound, and draw-data transforms for NaughtPlayer",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "ult-choreo-visuals",
+      "name": "Ultimate Choreography & VFX",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/Ultimate*.cs"
+      ],
+      "responsibility": "Pure ultimate 3D choreography state, pose evaluators and VFX presentation",
       "isNoiseDefault": false
     },
     {
@@ -1177,7 +1199,7 @@
     "maxPartialTypeLoc": {
       "defaultCap": 500,
       "overrides": {
-        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 4600,
+        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 2501,
         "WeepForTheDeparted.Common.Players.NaughtPlayer": 2777,
         "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 1731,
         "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 741,
@@ -1211,7 +1233,7 @@
       "defaultCap": 12,
       "overrides": {
         "WeepForTheDeparted.Common.Players.NaughtPlayer": 40,
-        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 39,
+        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 28,
         "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 29,
         "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub": 26,
         "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 22,

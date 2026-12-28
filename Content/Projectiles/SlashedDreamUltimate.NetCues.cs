@@ -1,9 +1,7 @@
 using System;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
-using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
@@ -32,17 +30,8 @@ public partial class SlashedDreamUltimate
     private Vector2 ResolveFinisherFocal() =>
         finisherFocal != Vector2.Zero ? finisherFocal : UltOrigin;
 
-    internal static void ApplyDomainFlashPulse(float anomalyPulse, float negativeFlash)
-    {
-        NihilityDomainSystem.AnomalyPulse = MathF.Max(
-            NihilityDomainSystem.AnomalyPulse,
-            anomalyPulse
-        );
-        NihilityDomainSystem.NegativeFlash = MathF.Max(
-            NihilityDomainSystem.NegativeFlash,
-            negativeFlash
-        );
-    }
+    internal static void ApplyDomainFlashPulse(float anomalyPulse, float negativeFlash) =>
+        UltimateFinisherBridge.ApplyDomainFlashPulse(anomalyPulse, negativeFlash);
 
     internal static byte EncodeResurgeFacingVariant(int facingDir) =>
         facingDir < 0 ? (byte)1 : (byte)0;
@@ -54,7 +43,7 @@ public partial class SlashedDreamUltimate
         if (Main.netMode != NetmodeID.SinglePlayer || Owner == null)
             return;
         finisherFocal = position;
-        ScreenBreakFinisherSystem.BeginFracture(
+        UltimateFinisherBridge.BeginFinisherFracture(
             Owner.whoAmI,
             position,
             target == null ? ushort.MaxValue : (ushort)target.whoAmI,
@@ -70,7 +59,7 @@ public partial class SlashedDreamUltimate
         float progress = isSheathing
             ? MathHelper.Clamp(sheathTimer / (float)Math.Max(1, SheathSlideDuration), 0f, 1f)
             : 0f;
-        ScreenBreakFinisherSystem.UpdateProgress(
+        UltimateFinisherBridge.UpdateFinisherProgress(
             Owner.whoAmI,
             progress,
             ResolveFinisherFocal(),
@@ -86,8 +75,8 @@ public partial class SlashedDreamUltimate
             || Owner == null
             || Main.dedServ
             || Owner.whoAmI != Main.myPlayer
-            || ScreenBreakFinisherSystem.IsClassicSheathEnabled()
-            || !ScreenBreakFinisherSystem.IsCrimsonOpaqueFor(Owner.whoAmI)
+            || UltimateFinisherBridge.IsClassicSheathEnabled()
+            || !UltimateFinisherBridge.IsFinisherCrimsonOpaqueFor(Owner.whoAmI)
         )
             return;
         hiddenCameraReleased = true;
@@ -129,36 +118,32 @@ public partial class SlashedDreamUltimate
             return;
 
         var cueId = (WeepCueId)cue;
-        float angle = (cueId, variant) switch
-        {
-            (WeepCueId.UltPreemptiveHit, 1) => MathHelper.ToRadians(
-                LockedFacingDir > 0 ? 8f : 172f
-            ),
-            (WeepCueId.UltPreemptiveHit, 2) => MathHelper.ToRadians(
-                LockedFacingDir > 0 ? 26f : 154f
-            ),
-            (WeepCueId.UltRainblade, 1) => LockedFacingDir > 0 ? 0.04f : MathHelper.Pi - 0.04f,
-            (WeepCueId.UltRainblade, 2) => MathHelper.ToRadians(-146f),
-            (WeepCueId.UltRainblade, 3) => MathHelper.ToRadians(34f),
-            (WeepCueId.UltResurge, _) => MathHelper.Pi,
-            _ => 0f,
-        };
+        float angle = UltimateStrikePlanner.ResolveImpactCueAngle(cueId, variant, LockedFacingDir);
 
         if (cueId == WeepCueId.UltSnap)
         {
             if (
                 !hiddenCameraReleased
                 && Owner.whoAmI == Main.myPlayer
-                && !ScreenBreakFinisherSystem.IsClassicSheathEnabled()
-                && ScreenBreakFinisherSystem.IsPresentingFor(Owner.whoAmI)
+                && !UltimateFinisherBridge.IsClassicSheathEnabled()
+                && UltimateFinisherBridge.IsFinisherPresentingFor(Owner.whoAmI)
             )
             {
                 hiddenCameraReleased = true;
                 Owner.GetModPlayer<NaughtPlayer>().ReleaseUltCamera(immediate: true);
             }
-            ScreenBreakFinisherSystem.TriggerDetonation(Owner.whoAmI, ResolveFinisherFocal());
-            ShatterPersistentSeams();
-            SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 220f, 26, 0.85f, true);
+            UltimateFinisherBridge.TriggerFinisherDetonation(Owner.whoAmI, ResolveFinisherFocal());
+            UltimateChoreoState.ShatterPersistentSeams(Scene);
+            UltimateChoreoState.SpawnWaterRipple(
+                Scene,
+                new UltCoord3D(0f, WaterPlaneU, 0f),
+                SafeFrameOrigin,
+                LockedFacingDir,
+                220f,
+                26,
+                0.85f,
+                doubleRing: true
+            );
         }
         else if (
             cueId is WeepCueId.UltPreemptiveHit or WeepCueId.UltRainblade or WeepCueId.UltResurge
@@ -178,19 +163,10 @@ public partial class SlashedDreamUltimate
             );
         }
 
-        float anomalyPulse = cueId switch
-        {
-            WeepCueId.UltPreemptiveHit => 0.36f,
-            WeepCueId.UltSnap => 0.85f,
-            _ => 1f,
-        };
-        float rainbladeFlash = variant == 3 ? 0.50f : 0.38f;
-        float negativeFlash = cueId switch
-        {
-            WeepCueId.UltResurge => 1f,
-            WeepCueId.UltRainblade => rainbladeFlash,
-            _ => 0f,
-        };
+        var (anomalyPulse, negativeFlash) = UltimateStrikePlanner.ResolveImpactCuePulses(
+            cueId,
+            variant
+        );
         ApplyDomainFlashPulse(anomalyPulse, negativeFlash);
         if (cameraFeedback && Owner.whoAmI == Main.myPlayer)
             PresentImpactCamera(cueId);
@@ -207,11 +183,7 @@ public partial class SlashedDreamUltimate
         naught.AddUltCameraRecoil(
             new Vector2(LockedFacingDir * (cue == WeepCueId.UltPreemptiveHit ? 4.5f : 14f), 2f)
         );
-        float zoomPunch = cue switch
-        {
-            WeepCueId.UltPreemptiveHit => -0.08f,
-            _ => -0.28f,
-        };
+        float zoomPunch = cue == WeepCueId.UltPreemptiveHit ? -0.08f : -0.28f;
         naught.PunchUltCameraZoom(zoomPunch);
     }
 
@@ -226,7 +198,7 @@ public partial class SlashedDreamUltimate
         if (cue != WeepCueId.UltResurge || Owner == null)
             return;
         finisherFocal = position;
-        ScreenBreakFinisherSystem.BeginFracture(
+        UltimateFinisherBridge.BeginFinisherFracture(
             Owner.whoAmI,
             position,
             target,
@@ -246,7 +218,7 @@ public partial class SlashedDreamUltimate
         int value
     )
     {
-        if (Owner == null)
+        if (Owner == null || cue != WeepCueId.UltRainblade)
             return;
         float durationScale =
             value > 0
@@ -254,9 +226,7 @@ public partial class SlashedDreamUltimate
                 : ComputeFlowerDurationScale(
                     RainbladeFlowerScaledTotalTicks(Owner.GetModPlayer<NaughtPlayer>())
                 );
-        if (cue != WeepCueId.UltRainblade)
-            return;
-        RainbladeFlowerSystem.SpawnFromRainbladeImpact(
+        UltimateFinisherBridge.SpawnRainbladeFlower(
             variant,
             Owner.whoAmI,
             position,
@@ -290,7 +260,7 @@ public partial class SlashedDreamUltimate
             _ => 52f,
         };
         bool persistResurgeSeam =
-            cue == WeepCueId.UltResurge && ScreenBreakFinisherSystem.IsClassicSheathEnabled();
+            cue == WeepCueId.UltResurge && UltimateFinisherBridge.IsClassicSheathEnabled();
         float zoom =
             cue == WeepCueId.UltResurge && !Main.dedServ
                 ? MathF.Max(Main.GameViewMatrix?.Zoom.X ?? 1f, 0.5f)
@@ -312,27 +282,29 @@ public partial class SlashedDreamUltimate
             WeepCueId.UltRainblade => 44,
             _ => persistResurgeSeam ? 240 : 32,
         };
-        ActiveSeams.Add(
-            new UltCleaveSeam3D
-            {
-                WorldCenter = seamCenter,
-                Angle = seamAngle,
-                HalfLength = MathF.Max(Main.screenWidth, 960) * halfLengthScale / zoom,
-                HalfWidth = halfWidth / zoom,
-                Seed = variant * 0.23f,
-                MaxAge = maxAge,
-                PersistUntilSnap = persistResurgeSeam,
-            }
+        UltimateChoreoState.AddSeam(
+            Scene,
+            seamCenter,
+            seamAngle,
+            MathF.Max(Main.screenWidth, 960) * halfLengthScale / zoom,
+            halfWidth / zoom,
+            variant * 0.23f,
+            maxAge,
+            persistResurgeSeam
         );
         if (cue == WeepCueId.UltPreemptiveHit)
-            SpawnPreemptiveImpactVisuals(CasterProjectile.Slot(Projectile), position, angle);
+            UltimateVfxPresenter.SpawnPreemptiveImpactVisuals(
+                CasterProjectile.Slot(Projectile),
+                position,
+                angle
+            );
         else
-            SpawnImpactVisuals(
+            UltimateVfxPresenter.SpawnImpactVisuals(
                 CasterProjectile.Slot(Projectile),
                 position,
                 cue == WeepCueId.UltResurge,
                 suppressPetals: cue == WeepCueId.UltRainblade
-                    && RainbladeFlowerSystem.ShouldCreate(target)
+                    && UltimateFinisherBridge.ShouldCreateRainbladeFlower(target)
             );
     }
 
@@ -347,10 +319,10 @@ public partial class SlashedDreamUltimate
             Owner != null
             && (
                 Owner.whoAmI == Main.myPlayer
-                || ScreenBreakFinisherSystem.IsPresentingFor(Owner.whoAmI)
+                || UltimateFinisherBridge.IsFinisherPresentingFor(Owner.whoAmI)
             );
         if (!projectFromViewport)
-            return (position, ScreenBreakFinisherSystem.GetSeamAngle(resurgeFacing));
+            return (position, UltimateFinisherBridge.GetSeamAngle(resurgeFacing));
 
         Vector2 screenSize = new(Main.screenWidth, Main.screenHeight);
         NaughtPlayer? np =
@@ -360,7 +332,7 @@ public partial class SlashedDreamUltimate
             ? np.UltLockedScreenPos
             : Main.screenPosition;
         zoom = resolvedZoom;
-        return ScreenBreakFinisherSystem.GetResurgeSeamWorld(
+        return UltimateFinisherBridge.GetResurgeSeamWorld(
             screenOrigin,
             screenSize,
             viewTransform,

@@ -1,162 +1,147 @@
-using System;
-using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.Audio;
+using Terraria.ID;
+using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Ult3D;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate
 {
-    private void UpdateVisualBuffers() => Scene.AdvanceBuffers();
+    internal static float ComputeSheathGleamRotation(int facingDir, float gravDir) =>
+        UltimateChoreoState.ComputeSheathGleamRotation(facingDir, gravDir);
+
+    internal static Vector2 ComputeSheathMouthOffset(int facingDir, float gravDir, float persp) =>
+        UltimateChoreoState.ComputeSheathMouthOffset(facingDir, gravDir, persp);
+
+    internal static (
+        Vector2 WindupWorld,
+        Vector2 FlashEndWorld,
+        Vector2 FinalSettleWorld,
+        Vector2 EpicenterWorld,
+        float WorldSeamAngle
+    ) ComputeResurgeSeamPointsForViewport(
+        Vector2 screenOrigin,
+        Vector2 screenSize,
+        Matrix viewTransform,
+        int facingDir,
+        Vector2 fallbackWorld
+    ) =>
+        UltimateFinisherBridge.ComputeResurgeSeamPointsForViewport(
+            screenOrigin,
+            screenSize,
+            viewTransform,
+            facingDir,
+            fallbackWorld
+        );
+
+    internal UltCoord3D WorldPosTo3DAtZ(Vector2 worldPos, float z) =>
+        UltimateChoreoState.WorldPosTo3DAtZ(worldPos, z, SafeFrameOrigin, LockedFacingDir);
 
     private void UpdateChoreographyAndPlayerPose()
     {
         if (Owner == null)
             return;
 
-        int firstNewAfterimage = Afterimages.Count;
-        UpdateChoreographyAndBlade();
-        if (Main.dedServ)
-            return;
+        float preFwd = 58f;
+        Vector2 windupWorld = Vector2.Zero;
+        Vector2 flashEndWorld = Vector2.Zero;
+        Vector2 finalSettleWorld = Vector2.Zero;
+        Vector2 epicenterWorld = Vector2.Zero;
+        float worldSeamAngle = 0f;
+        float ribbonZoom = 1f;
 
-        UltPlayerPose pose = EvaluatePlayerPose(Owner);
-        playerPose = pose;
-        for (int i = firstNewAfterimage; i < Afterimages.Count; i++)
+        if (Timer > UnsheathDuration && !isSheathing && isSwinging)
         {
-            UltAfterimage3D ghost = Afterimages[i];
-            ghost.Pose = pose;
-            Afterimages[i] = ghost;
-        }
-    }
-
-    private void UpdateChoreographyAndBlade()
-    {
-        UltCoord3D prevPos = PlayerPos3D;
-
-        // =========================================================================
-        // PHASE 0: UNSHEATHING (4.0s at (0, 0, 0) with Iaido stance & mouth gleam)
-        // =========================================================================
-        if (Timer <= UnsheathDuration)
-        {
-            UpdateUnsheathingPose(prevPos);
-            return;
-        }
-
-        // =========================================================================
-        // PHASE 2: REVERSE SHEATHING (smoothly returns from -Z back to (0, 0, 0))
-        // =========================================================================
-        if (isSheathing)
-        {
-            if (ScreenBreakFinisherSystem.IsClassicSheathEnabled())
-                UpdateReverseSheathingPose(prevPos);
-            else
-                UpdateScreenBreakHoldPose(prevPos);
-            return;
-        }
-
-        // =========================================================================
-        // PHASE 1: ACTIVE 3D SLASH CHOREOGRAPHY vs READY ZANSHIN STANCE
-        // =========================================================================
-        if (isSwinging)
-        {
-            UpdateActiveSlash3D(prevPos);
-        }
-        else
-        {
-            UpdateIdleZanshinStance(prevPos);
-        }
-
-        // Emit subtle blade ghost trail whenever blade swings rapidly through 3D space
-        if (hasPrevBladePose)
-        {
-            float tipSpeed = (Tip3D - prevTip3D).Length();
-            if (tipSpeed > 34f && (isSwinging || BladeGhosts.Count < 4))
+            if (swingType == 0)
+                preFwd = ResolvePreemptiveForwardOffset(58f);
+            else if (swingType == 1)
+                preFwd = ResolvePreemptiveForwardOffset(56f);
+            else if (swingType == 3)
             {
-                BladeGhosts.Add(
-                    new UltBladeGhost3D
-                    {
-                        Hilt3D = prevHilt3D,
-                        Tip3D = prevTip3D,
-                        BroadsideNormal3D = BladeBroadsideNormal3D,
-                        DrawDirection = VisualDrawDirection,
-                        Age = 0,
-                        MaxAge = 7,
-                        Opacity = 0.55f,
-                    }
+                UpdateResurgeAnchor();
+                ResolveResurgeSeamGeometry(
+                    out windupWorld,
+                    out flashEndWorld,
+                    out finalSettleWorld,
+                    out epicenterWorld,
+                    out worldSeamAngle,
+                    out ribbonZoom
                 );
             }
         }
 
-        prevHilt3D = Hilt3D;
-        prevTip3D = Tip3D;
-        hasPrevBladePose = true;
+        var frameInput = new UltimateChoreographyEvaluator.FrameInput
+        {
+            OwnerSlot = CasterProjectile.Slot(Projectile),
+            SafeFrameOrigin = SafeFrameOrigin,
+            LockedFacingDir = LockedFacingDir,
+            Timer = Timer,
+            SlashStage = SlashStage,
+            UnsheathDuration = UnsheathDuration,
+            UnsheathWaveTick = UnsheathWaveTick,
+            UnsheathCueTick = UnsheathCueTick,
+            UnsheathGleamEndTick = UnsheathGleamEndTick,
+            UnsheathEndGleamStartTick = UnsheathEndGleamStartTick,
+            IsSwinging = isSwinging,
+            SwingType = swingType,
+            SwingTimer = swingTimer,
+            SwingDuration = swingDuration,
+            PrePhaseEndTick = prePhaseEndTick,
+            CoilEndTick = coilEndTick,
+            BlurEndTick = blurEndTick,
+            IsSheathing = isSheathing,
+            SheathTimer = sheathTimer,
+            SheathSlideDuration = SheathSlideDuration,
+            SheathGleamDuration = SheathGleamDuration,
+            SheathSettleDuration = SheathSettleDuration,
+            IsFastUltimateEnabled = IsFastUltimateEnabled,
+            PreemptiveForwardOffset = preFwd,
+            ResurgeWindupWorld = windupWorld,
+            ResurgeFlashEndWorld = flashEndWorld,
+            ResurgeFinalSettleWorld = finalSettleWorld,
+            ResurgeEpicenterWorld = epicenterWorld,
+            ResurgeWorldSeamAngle = worldSeamAngle,
+            ResurgeRibbonZoom = ribbonZoom,
+        };
+
+        UltimateChoreographyEvaluator.UpdateFrame(
+            choreo,
+            Scene,
+            Owner,
+            in frameInput,
+            out bool triggerWindupCue,
+            out int katanaVariantCue
+        );
+
+        if (triggerWindupCue)
+            PlayWindupSounds();
+        if (katanaVariantCue >= 0)
+            DispatchKatanaVariantCue(katanaVariantCue);
     }
 
-    internal static float ComputeSheathGleamRotation(int facingDir, float gravDir)
+    private void DispatchKatanaVariantCue(int variant)
     {
-        float baseAngle = MathHelper.ToRadians(205f);
-        float invertedSign = gravDir < 0f ? -1f : 1f;
-        return (facingDir > 0 ? baseAngle : -baseAngle) * invertedSign;
-    }
-
-    internal static Vector2 ComputeSheathMouthOffset(int facingDir, float gravDir, float persp)
-    {
-        float invertedSign = gravDir < 0f ? -1f : 1f;
-        return new Vector2(facingDir > 0 ? -16f : 16f, 32f * invertedSign) * 0.95f * persp;
-    }
-
-    private void EmitSheathMouthGleam(float slideAdvance, float flashAlpha)
-    {
-        if (Owner == null || Main.dedServ || flashAlpha <= 0.002f)
+        if (Owner == null)
             return;
 
-        Vector2 playerWorld = Ult3DProjection.Project(
-            PlayerPos3D,
-            SafeFrameOrigin,
-            LockedFacingDir,
-            out float persp
-        );
-        Vector2 slideDir = new(LockedFacingDir * 0.94f, -0.34f * Owner.gravDir);
-        Vector2 hipOffset = new Vector2(LockedFacingDir * -6f, 2f * Owner.gravDir) * persp;
-        Vector2 sheathPos = playerWorld + hipOffset;
-        float sheathRot = ComputeSheathGleamRotation(LockedFacingDir, Owner.gravDir);
-        Vector2 mouthOffset = ComputeSheathMouthOffset(LockedFacingDir, Owner.gravDir, persp);
-        Vector2 gleamPos = sheathPos + mouthOffset.RotatedBy(sheathRot) + slideDir * slideAdvance;
-
-        ActiveGleams.Add(
-            new UltGleamFlash3D
+        if (Main.netMode == NetmodeID.SinglePlayer)
+        {
+            SoundStyle sound = variant switch
             {
-                WorldPos = gleamPos,
-                AxisAngle = slideDir.ToRotation(),
-                Alpha = flashAlpha,
-                Scale = persp,
-            }
-        );
-    }
-
-    private UltCoord3D Screen3D(float right, float up, float z) =>
-        new(right * LockedFacingDir, up, z);
-
-    private void UpdateActiveSlash3D(UltCoord3D prevPos)
-    {
-        if (swingType == 0)
-        {
-            EvaluateRainblade1(prevPos);
+                0 => WeepSound.KatanaA with { Volume = 0.62f, Pitch = 0.25f },
+                1 => WeepSound.KatanaB with { Volume = 0.62f, Pitch = 0.28f },
+                _ => SoundID.Item29 with { Pitch = 0.65f, Volume = 0.65f },
+            };
+            SoundEngine.PlaySound(sound, Owner.Center);
         }
-        else if (swingType == 1)
+        else if (Main.netMode == NetmodeID.Server)
         {
-            EvaluateRainblade2(prevPos);
-        }
-        else if (swingType == 2)
-        {
-            EvaluateRainblade3(prevPos);
-        }
-        else
-        {
-            EvaluateStygianResurge(prevPos);
+            Cue(WeepCueId.UltKatanaVariant, (byte)variant);
         }
     }
 
@@ -172,84 +157,82 @@ public partial class SlashedDreamUltimate
         return fallbackF;
     }
 
-    private void UpdateUnsheathingPose(UltCoord3D prevPos)
+    private void UpdateResurgeAnchor()
     {
-        int unsheathDuration = UnsheathDuration;
-        int waveTick = UnsheathWaveTick;
-        int cueTick = UnsheathCueTick;
-        int gleamEndTick = UnsheathGleamEndTick;
-        int endGleamStartTick = UnsheathEndGleamStartTick;
-
-        float progress = MathHelper.Clamp(
-            (Timer - waveTick) / (float)Math.Max(1, unsheathDuration - waveTick),
-            0f,
-            1f
-        );
-        float slideProgress = ChrysosEasing.QuadOut(progress);
-        CurrentSheathSlideDist = MathHelper.Lerp(0f, 22f, slideProgress);
-
-        PlayerPos3D = new UltCoord3D(0f, -3f * slideProgress, 0f);
-        PlayerVel3D = PlayerPos3D - prevPos;
-        VisualDrawDirection = LockedFacingDir;
-        PlayerLeanShear = MathHelper.Lerp(0.10f, 0.22f, slideProgress) * LockedFacingDir;
-        PlayerBodyTilt = 0f;
-        PlayerWidthScale = 1f;
-        PlayerSquashY = MathHelper.Lerp(0.98f, 0.93f, slideProgress);
-        PlayerStretchAmount = 0f;
-        BladeGlowIntensity = 0.25f;
-
-        if (Timer >= cueTick && Timer <= gleamEndTick)
+        bool isRemoteSpectator =
+            !WeepNet.Authority && Owner != null && Owner.whoAmI != Main.myPlayer;
+        if (isRemoteSpectator)
         {
-            float t = (Timer - cueTick) / (float)Math.Max(1, gleamEndTick - cueTick);
-            float flashAlpha = t < 0.45f ? (t / 0.45f) : (1f - (t - 0.45f) / 0.55f);
-            EmitSheathMouthGleam(slideAdvance: 0f, flashAlpha);
+            if (!resurgeAnchorInitialized)
+            {
+                resurgeAnchorWorld = SafeFrameOrigin;
+                resurgeAnchorInitialized = true;
+            }
+            return;
         }
 
-        if (Timer >= endGleamStartTick && Timer <= unsheathDuration)
+        if (!resurgeAnchorInitialized)
         {
-            float t =
-                (Timer - endGleamStartTick)
-                / (float)Math.Max(1, unsheathDuration - endGleamStartTick);
-            float flashAlpha = 1f - t;
-            EmitSheathMouthGleam(slideAdvance: CurrentSheathSlideDist * 0.4f, flashAlpha * 0.85f);
+            NPC? initial = FindPrimaryTarget();
+            resurgeAnchorWorld = initial != null ? initial.Center : SafeFrameOrigin;
+            resurgeAnchorInitialized = true;
         }
 
-        hasPrevBladePose = false;
+        if (!resurgeAnchorLocked)
+        {
+            NPC? primary = FindPrimaryTarget();
+            if (primary != null)
+                resurgeAnchorWorld = primary.Center;
+            if (WeepNet.Authority && swingTimer >= coilEndTick)
+                resurgeAnchorLocked = true;
+        }
     }
 
-    private void UpdateReverseSheathingPose(UltCoord3D prevPos)
+    private void ResolveResurgeSeamGeometry(
+        out Vector2 windupWorld,
+        out Vector2 flashEndWorld,
+        out Vector2 finalSettleWorld,
+        out Vector2 epicenterWorld,
+        out float worldSeamAngle,
+        out float ribbonZoom
+    )
     {
-        float settleT = Ult3DProjection.EaseOutCubic(
-            MathHelper.Clamp(sheathTimer / (float)Math.Max(1, SheathSettleDuration), 0f, 1f)
-        );
-        PlayerPos3D = UltCoord3D.Lerp(sheathStartPos3D, resurgeSettlePos3D, settleT);
-        PlayerVel3D = PlayerPos3D - prevPos;
-        VisualDrawDirection = LockedFacingDir;
-        PlayerLeanShear = MathHelper.Lerp(sheathStartLean, 0.14f * LockedFacingDir, settleT);
-        PlayerBodyTilt = 0f;
-        PlayerWidthScale = 1f;
-        PlayerSquashY = MathHelper.Lerp(0.94f, 0.98f, settleT);
-        PlayerStretchAmount = 0f;
-
-        float p = MathHelper.Clamp(sheathTimer / (float)SheathSlideDuration, 0f, 1f);
-        float reverseProgress = 1f - ChrysosEasing.QuadOut(p);
-        CurrentSheathSlideDist = MathHelper.Lerp(0f, 22f, reverseProgress);
-
-        if (
-            sheathTimer >= SheathSlideDuration
-            && sheathTimer <= SheathSlideDuration + SheathGleamDuration
-        )
+        Vector2 anchor = resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin;
+        bool isLocalOwner = Owner != null && Owner.whoAmI == Main.myPlayer;
+        bool projectFromViewport =
+            !Main.dedServ
+            && Main.screenWidth > 0
+            && Main.screenHeight > 0
+            && (
+                isLocalOwner
+                || (Owner != null && UltimateFinisherBridge.IsFinisherPresentingFor(Owner.whoAmI))
+            );
+        if (!projectFromViewport)
         {
-            float flashAlpha =
-                1f
-                - MathHelper.Clamp(
-                    (sheathTimer - SheathSlideDuration) / (float)SheathGleamDuration,
-                    0f,
-                    1f
+            (windupWorld, flashEndWorld, finalSettleWorld, epicenterWorld, worldSeamAngle) =
+                UltimateChoreographyEvaluator.ComputeFallbackResurgeSeamGeometry(
+                    anchor,
+                    LockedFacingDir
                 );
-            EmitSheathMouthGleam(slideAdvance: 0f, flashAlpha);
+            ribbonZoom = 1f;
+            return;
         }
 
-        hasPrevBladePose = false;
+        Vector2 screenSize = new(Main.screenWidth, Main.screenHeight);
+        NaughtPlayer? np = isLocalOwner ? Owner!.GetModPlayer<NaughtPlayer>() : null;
+        Matrix viewTransform = ResolveResurgeViewTransform(np, screenSize, out ribbonZoom);
+        Vector2 screenOrigin =
+            isLocalOwner && np != null
+                ? ComputeResurgeFrameScreenPos(anchor, LockedFacingDir, screenSize, viewTransform)
+                : Main.screenPosition;
+
+        (windupWorld, flashEndWorld, finalSettleWorld, epicenterWorld, worldSeamAngle) =
+            ComputeResurgeSeamPointsForViewport(
+                screenOrigin,
+                screenSize,
+                viewTransform,
+                LockedFacingDir,
+                anchor
+            );
     }
 }

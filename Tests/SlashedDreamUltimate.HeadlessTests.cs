@@ -72,17 +72,17 @@ public partial class SlashedDreamUltimate
             if (ultimate.Owner != null)
                 throw new InvalidOperationException("Retirement admitted a dummy caster.");
             ultimate.timeline.SeedPendingStrikesForTest();
-            ultimate.Afterimages.Add(default);
-            ultimate.BladeGhosts.Add(default);
-            ultimate.WaterRipples.Add(default);
+            ultimate.Scene.Afterimages.Add(default);
+            ultimate.Scene.BladeGhosts.Add(default);
+            ultimate.Scene.WaterRipples.Add(default);
             ultimate.OnKill(0);
             if (
                 ultimate.timeline.HasPendingPreemptiveStrike
                 || ultimate.timeline.HasPendingStrike
                 || ultimate.timeline.PreemptiveHitDone
-                || ultimate.Afterimages.Count != 0
-                || ultimate.BladeGhosts.Count != 0
-                || ultimate.WaterRipples.Count != 0
+                || ultimate.Scene.Afterimages.Count != 0
+                || ultimate.Scene.BladeGhosts.Count != 0
+                || ultimate.Scene.WaterRipples.Count != 0
             )
                 throw new InvalidOperationException(
                     "Missing-caster retirement skipped owned cleanup."
@@ -153,7 +153,7 @@ public partial class SlashedDreamUltimate
     {
         var proj = new Projectile { active = true, owner = 3 };
         var ult = (SlashedDreamUltimate)new SlashedDreamUltimate().NewInstance(proj);
-        ult.WaterRipples.Add(
+        ult.Scene.WaterRipples.Add(
             new UltWaterRipple3D
             {
                 Center3D = new UltCoord3D(0f, WaterPlaneU, 0f),
@@ -197,7 +197,7 @@ public partial class SlashedDreamUltimate
                 owner = Main.maxPlayers,
             };
             var ult = (SlashedDreamUltimate)new SlashedDreamUltimate().NewInstance(proj);
-            ult.ActiveRibbons.Add(default);
+            ult.Scene.ActiveRibbons.Add(default);
             ult.SyncScene();
             Ult3DRenderHandle.MarkRibbonCacheFrame(7, 0, 1);
             Ult3DRenderHandle.MarkRibbonCacheFrame(7, 1, 1);
@@ -277,8 +277,14 @@ public partial class SlashedDreamUltimate
         var projectile = new Projectile { active = true, owner = Main.maxPlayers };
         var ultimate = (SlashedDreamUltimate)new SlashedDreamUltimate().NewInstance(projectile);
         for (int i = 0; i < 30; i++)
-            ultimate.UpdateIdleZanshinStance(UltCoord3D.Zero);
-        if (ultimate.WaterRipples.Count != 0)
+            ultimate.choreo.UpdateIdleZanshinStance(
+                ultimate.OwnerSlot,
+                UltCoord3D.Zero,
+                ultimate.SafeFrameOrigin,
+                ultimate.LockedFacingDir,
+                ultimate.SlashStage
+            );
+        if (ultimate.Scene.WaterRipples.Count != 0)
             throw new InvalidOperationException(
                 "Ready stance should not spawn repeating water ripples."
             );

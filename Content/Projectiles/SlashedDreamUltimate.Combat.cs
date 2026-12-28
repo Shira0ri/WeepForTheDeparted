@@ -1,4 +1,3 @@
-using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
@@ -6,7 +5,6 @@ using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Ult3D;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -29,13 +27,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
             MirrorRainbladeWithClones();
         }
 
-        stageStartPos3D = PlayerPos3D;
-        stageStartLean = PlayerLeanShear;
-        preRibbonSpawned = false;
-        preRippleSpawned = false;
-        windupAudioPlayed = false;
-        realRibbonSpawned = false;
-        resurgeWindupFlashSpawned = false;
+        choreo.StageStartPos3D = choreo.PlayerPos3D;
+        choreo.StageStartLean = choreo.PlayerLeanShear;
+        choreo.ResetSwingFlags();
 
         if (SlashStage == 3)
         {
@@ -53,7 +47,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         if (started.PlayWindupImmediately)
         {
-            windupAudioPlayed = true;
+            choreo.WindupAudioPlayed = true;
             PlayWindupSounds();
         }
 
@@ -108,17 +102,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         int currentFacing,
         Vector2 referenceWorld,
         NPC? primary
-    )
-    {
-        if (primary != null)
-        {
-            float dx = primary.Center.X - referenceWorld.X;
-            if (MathF.Abs(dx) > 4f)
-                return dx >= 0f ? 1 : -1;
-        }
-
-        return currentFacing >= 0 ? 1 : -1;
-    }
+    ) => UltimateStrikePlanner.ResolveResurgeFacingDir(currentFacing, referenceWorld, primary);
 
     private void PrepareResurgeAnchorAndFacing()
     {
@@ -127,16 +111,16 @@ public partial class SlashedDreamUltimate : WeepProjectile
         int nextFacing = ResolveResurgeFacingDir(LockedFacingDir, UltOrigin, primary);
         if (nextFacing != LockedFacingDir)
         {
-            Vector2 prevWorld = Ult3DProjection.Project(
-                stageStartPos3D,
+            Vector2 prevWorld = UltimateChoreoState.Project(
+                choreo.StageStartPos3D,
                 SafeFrameOrigin,
                 LockedFacingDir,
                 out _
             );
             LockedFacingDir = nextFacing;
-            VisualDrawDirection = nextFacing;
-            stageStartPos3D = WorldPosTo3DAtZ(prevWorld, stageStartPos3D.Z);
-            PlayerPos3D = stageStartPos3D;
+            choreo.VisualDrawDirection = nextFacing;
+            choreo.StageStartPos3D = WorldPosTo3DAtZ(prevWorld, choreo.StageStartPos3D.Z);
+            choreo.PlayerPos3D = choreo.StageStartPos3D;
             if (Owner != null)
                 Owner.direction = nextFacing;
         }
@@ -144,7 +128,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         resurgeAnchorWorld = primary != null ? primary.Center : SafeFrameOrigin;
         resurgeAnchorInitialized = true;
         resurgeAnchorLocked = false;
-        resurgeCamStartCaptured = false;
-        resurgeSettlePos3D = UltCoord3D.Zero;
+        cameraDirector.ResetResurgeCapture();
+        choreo.ResurgeSettlePos3D = UltCoord3D.Zero;
     }
 }

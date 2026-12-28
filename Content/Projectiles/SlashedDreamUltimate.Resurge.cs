@@ -5,16 +5,11 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Common.Visuals.Dismember;
-using WeepForTheDeparted.Common.Visuals.Ult3D;
-using WeepForTheDeparted.Common.Visuals.Water;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -67,8 +62,8 @@ public partial class SlashedDreamUltimate
         }
 
         var (seamCenter, seamAngle) = Main.dedServ
-            ? (anchorWorld, ScreenBreakFinisherSystem.GetSeamAngle(LockedFacingDir))
-            : ScreenBreakFinisherSystem.GetResurgeSeamWorld(
+            ? (anchorWorld, UltimateFinisherBridge.GetSeamAngle(LockedFacingDir))
+            : UltimateFinisherBridge.GetResurgeSeamWorld(
                 screenOrigin,
                 screenSize,
                 viewTransform,
@@ -104,30 +99,29 @@ public partial class SlashedDreamUltimate
         cutRootsScratch.Clear();
 
         if (naughtPlayer != null)
-        {
             RefundResurgeDream(naughtPlayer, profile);
-        }
     }
 
     private void EmitResurgeSeam(Vector2 seamCenter, float seamAngle, float zoom)
     {
-        bool persistSeam = ScreenBreakFinisherSystem.IsClassicSheathEnabled();
+        bool persistSeam = UltimateFinisherBridge.IsClassicSheathEnabled();
         float safeZoom = MathF.Max(zoom, 0.5f);
-        ActiveSeams.Add(
-            new UltCleaveSeam3D
-            {
-                WorldCenter = seamCenter,
-                Angle = seamAngle,
-                HalfLength = MathF.Max(Main.screenWidth, 960) * 0.95f / safeZoom,
-                HalfWidth = 52f / safeZoom,
-                Seed = 0.91f,
-                Age = 0,
-                MaxAge = persistSeam ? 240 : 32,
-                PersistUntilSnap = persistSeam,
-            }
+        UltimateChoreoState.AddSeam(
+            Scene,
+            seamCenter,
+            seamAngle,
+            MathF.Max(Main.screenWidth, 960) * 0.95f / safeZoom,
+            52f / safeZoom,
+            0.91f,
+            persistSeam ? 240 : 32,
+            persistSeam
         );
 
-        SpawnImpactVisuals(CasterProjectile.Slot(Projectile), seamCenter, true);
+        UltimateVfxPresenter.SpawnImpactVisuals(
+            CasterProjectile.Slot(Projectile),
+            seamCenter,
+            isResurge: true
+        );
     }
 
     private void QueueResurgeTargets(
@@ -145,7 +139,7 @@ public partial class SlashedDreamUltimate
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC target = Main.npc[i];
-            if (IsValidUltimateTarget(target))
+            if (UltimateStrikePlanner.IsValidUltimateTarget(target))
             {
                 float dist = Vector2.Distance(Owner.MountedCenter, target.Center);
                 if (dist < 2200f)
@@ -156,15 +150,11 @@ public partial class SlashedDreamUltimate
                         ? knotNPC.CrimsonKnotStacks
                         : 0;
                     if (remainingKnots > 0)
-                    {
                         knotNPC.ClearCrimsonKnot();
-                    }
 
                     totalKnotsDetonatedInUlt += remainingKnots;
                     if (remainingKnots > 0 && naughtPlayer != null)
-                    {
                         TryTriggerDepartedSiphon(naughtPlayer, target.Center, remainingKnots);
-                    }
 
                     QueueResurgeHit(
                         naughtPlayer,
@@ -194,12 +184,12 @@ public partial class SlashedDreamUltimate
     {
         bool hasE5 = naughtPlayer != null && NaughtPlayer.HasEidolon5;
         bool hasKarma = naughtPlayer != null && naughtPlayer.HasKarmaSever;
-        float resurgeBaseMult = hasE5 ? profile.E5ResurgeBaseMult : profile.ResurgeBaseMult;
-        float resurgeKnotMult = hasE5 ? profile.E5ResurgeKnotMult : profile.ResurgeKnotMult;
-        float resurgeKarmaScale = hasKarma ? profile.KarmaSeverResurgeBonusMult : 1f;
-        int resurgeDamage = (int)(
-            (baseDamage * resurgeBaseMult + remainingKnots * baseDamage * resurgeKnotMult)
-            * resurgeKarmaScale
+        int resurgeDamage = UltimateStrikePlanner.ComputeResurgeDamage(
+            profile,
+            baseDamage,
+            remainingKnots,
+            hasE5,
+            hasKarma
         );
 
         pendingResurgeHits.Add(
@@ -214,20 +204,10 @@ public partial class SlashedDreamUltimate
         if (naughtPlayer != null && cutRoots.Add(root.whoAmI))
             DismemberNet.TriggerGroup(naughtPlayer, CastId, target, resurgeAngle, 280, 2);
 
-        for (int d = 0; !Main.dedServ && d < 25; d++)
-        {
-            Vector2 vel = Main.rand.NextVector2Circular(8f, 8f);
-            var dust = DomainWater.SpawnReflectedDust(
-                CasterProjectile.Slot(Projectile),
-                target.Center,
-                DustID.CrimsonTorch,
-                vel,
-                100,
-                default,
-                1.8f
-            );
-            dust.noGravity = true;
-        }
+        UltimateVfxPresenter.SpawnResurgeTargetDust(
+            CasterProjectile.Slot(Projectile),
+            target.Center
+        );
     }
 
     private void RefundResurgeDream(NaughtPlayer naughtPlayer, NaughtBalanceProfile profile)

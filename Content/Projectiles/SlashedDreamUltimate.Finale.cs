@@ -1,8 +1,5 @@
-using System;
-using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
@@ -10,7 +7,6 @@ using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Common.Visuals.Dismember;
 using WeepForTheDeparted.Common.Visuals.Ult3D;
 using WeepForTheDeparted.Content.Projectiles.Charms;
 
@@ -24,22 +20,18 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private void ExecuteSheathingSnap(NaughtPlayer np)
     {
         DismemberNet.EndCast(OwnerSlot, CastId);
-
-        ShatterPersistentSeams();
+        UltimateChoreoState.ShatterPersistentSeams(Scene);
 
         Cue(WeepCueId.UltSnap);
         if (Main.netMode == NetmodeID.SinglePlayer && Owner != null)
-            ScreenBreakFinisherSystem.TriggerDetonation(Owner.whoAmI, ResolveFinisherFocal());
+            UltimateFinisherBridge.TriggerFinisherDetonation(Owner.whoAmI, ResolveFinisherFocal());
 
         bool hasThunder = np != null && NaughtPlayer.HasThunderCore;
         bool hasSync = np != null && np.HasSynchronizedExecution;
         if (np != null)
-        {
             Projectile.CritChance = np.GetNaughtCritChance();
-        }
 
         NPC? primaryTarget = null;
-
         ApplyPendingResurgeHits(np, ref primaryTarget);
         pendingResurgeHits.Clear();
         if (primaryTarget is not { active: true, life: > 0 })
@@ -55,44 +47,32 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
 
         if (np != null && np.HasVoidHorizon)
-        {
             SpawnVoidHorizonFissures(np, primaryTarget);
-        }
 
         if (hasSync)
-        {
             PerformCloneSheathingCrossSlash(ref primaryTarget);
-        }
 
         if (np != null && np.HasEmancipatorWill)
-        {
             np.EmancipatorCritBuffTimer = 600;
-        }
 
         if (np != null && np.Player.whoAmI == Main.myPlayer && !Main.dedServ)
         {
             np.AddUltCameraRecoil(new Vector2(LockedFacingDir * 14f, 2f));
             np.PunchUltCameraZoom(-0.24f);
         }
-        ApplyDomainFlashPulse(0.85f, 0f);
-        SpawnWaterRipple(new UltCoord3D(0f, WaterPlaneU, 0f), 220f, 26, 0.85f, doubleRing: true);
-        timeline.ApplyHitstop(8, minTicks: 1);
-    }
 
-    private void ShatterPersistentSeams()
-    {
-        // Shatter persistent dimensional cleave seams upon sheathing snap
-        for (int i = ActiveSeams.Count - 1; i >= 0; i--)
-        {
-            UltCleaveSeam3D seam = ActiveSeams[i];
-            if (seam.PersistUntilSnap)
-            {
-                seam.PersistUntilSnap = false;
-                seam.Age = 0;
-                seam.MaxAge = 18;
-                ActiveSeams[i] = seam;
-            }
-        }
+        ApplyDomainFlashPulse(0.85f, 0f);
+        UltimateChoreoState.SpawnWaterRipple(
+            Scene,
+            new UltCoord3D(0f, WaterPlaneU, 0f),
+            SafeFrameOrigin,
+            LockedFacingDir,
+            220f,
+            26,
+            0.85f,
+            doubleRing: true
+        );
+        timeline.ApplyHitstop(8, minTicks: 1);
     }
 
     private void ApplyPendingResurgeHits(NaughtPlayer? np, ref NPC? primaryTarget)
@@ -138,7 +118,11 @@ public partial class SlashedDreamUltimate : WeepProjectile
                         );
                     }
 
-                    SpawnImpactVisuals(CasterProjectile.Slot(Projectile), target.Center, true);
+                    UltimateVfxPresenter.SpawnImpactVisuals(
+                        CasterProjectile.Slot(Projectile),
+                        target.Center,
+                        isResurge: true
+                    );
                 }
             }
         }
@@ -190,9 +174,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
 
         if (portalCount == 0)
-        {
             SpawnFallbackVoidFissure(primaryTarget, fissureDmg);
-        }
     }
 
     private void SpawnFallbackVoidFissure(NPC? primaryTarget, int fissureDmg)
@@ -258,9 +240,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     && !clone.SyncDissipating
                     && !clone.IsBeingCollected
                 )
-                {
                     syncClonesScratch.Add(clone);
-                }
             }
 
             float syncScale = NaughtPlayer.GetSynchronizedCloneScale(syncClonesScratch.Count);
