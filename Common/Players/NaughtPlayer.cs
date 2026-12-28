@@ -7,7 +7,6 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
-using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Players;
@@ -217,7 +216,8 @@ public partial class NaughtPlayer : ModPlayer
 
     internal delegate void HitModifierCallback(ref NPC.HitModifiers modifiers);
 
-    public bool IsNaughtHeld => Player.HeldItem?.type == ModContent.ItemType<Naught>();
+    public bool IsNaughtHeld =>
+        Player.HeldItem != null && WeepProjectileKinds.IsNaughtItemType(Player.HeldItem.type);
     public bool IsNaughtActive =>
         IsNaughtHeld
         || ChrysosStow.IsPlayerInStowWindow(Player.whoAmI, NihilityProgression.AcheronHeirKey);

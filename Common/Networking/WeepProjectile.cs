@@ -27,6 +27,7 @@ public abstract class WeepProjectile : ModProjectile, IWeepCasterProjectile
     {
         if (ExemptFromTimeStop)
             NihilityTimeStopState.RegisterExemptProjectileType(Type);
+        WeepProjectileKinds.Register(Type, GetType().Name);
     }
 
     internal static void ResetMalformedLog()

@@ -19,12 +19,12 @@ public partial class NaughtClone : WeepProjectile, IDomainWaterReflectable
         PreDraw(ref lightColor);
 
     public const int DefaultLifetime = 540; // 9 seconds @ 60 ticks/sec
-    public const int MaxMarionetteClones = 5;
-    public const float MarionetteTetherRange = 350f;
-    public const float MarionetteSlackRadius = 175f;
-    public const int MaxMarionetteTethersPerClone = 3;
-    public const float CrucibleRadius = 288f; // 18 blocks
-    public const int MaxCrucibleClones = 3;
+    public const int MaxMarionetteClones = WeepBalance.MaxMarionetteClones;
+    public const float MarionetteTetherRange = WeepBalance.MarionetteTetherRange;
+    public const float MarionetteSlackRadius = WeepBalance.MarionetteSlackRadius;
+    public const int MaxMarionetteTethersPerClone = WeepBalance.MaxMarionetteTethersPerClone;
+    public const float CrucibleRadius = WeepBalance.CrucibleRadius; // 18 blocks
+    public const int MaxCrucibleClones = WeepBalance.MaxCrucibleClones;
 
     public static int CountForOwner(int ownerSlot)
     {

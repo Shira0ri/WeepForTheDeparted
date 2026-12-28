@@ -11,7 +11,6 @@ using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -60,7 +59,7 @@ public partial class NaughtDash : WeepProjectile
                     Projectile.GetSource_FromThis(),
                     Owner.Center,
                     Vector2.Zero,
-                    ModContent.ProjectileType<MirageWeftThread>(),
+                    WeepProjectileKinds.MirageWeftThreadType,
                     threadDmg,
                     0f,
                     Owner.whoAmI
@@ -342,7 +341,7 @@ public partial class NaughtDash : WeepProjectile
 
     private static bool HasActiveMirageWeftThread(int ownerWhoAmI)
     {
-        int threadType = ModContent.ProjectileType<MirageWeftThread>();
+        int threadType = WeepProjectileKinds.MirageWeftThreadType;
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
             Projectile p = Main.projectile[i];

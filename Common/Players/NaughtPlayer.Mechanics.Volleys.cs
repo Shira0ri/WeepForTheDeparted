@@ -10,7 +10,6 @@ using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -58,22 +57,20 @@ public partial class NaughtPlayer : ModPlayer
             Player.GetSource_FromThis(),
             strikePos,
             Vector2.Zero,
-            ModContent.ProjectileType<ThunderCoreBolt>(),
+            WeepProjectileKinds.ThunderCoreBoltType,
             GetNaughtAbilityDamage(WeepBalance.Active.ThunderCoreBoltMult),
             4f,
             Player.whoAmI,
             ai0: thunderBarrageId
         );
-        if (
-            boltIdx >= 0
-            && boltIdx < Main.maxProjectiles
-            && Main.projectile[boltIdx].ModProjectile is ThunderCoreBolt bolt
-        )
+        if (boltIdx >= 0 && boltIdx < Main.maxProjectiles)
         {
-            bolt.DomainEligibilityParams = thunderDomainEligibility;
-            bolt.Init(strikePos);
+            Projectile proj = Main.projectile[boltIdx];
+            proj.Center = strikePos;
+            if (proj.ModProjectile is WeepBalance.IDomainEligibleProjectile eligible)
+                eligible.DomainEligibilityParams = thunderDomainEligibility;
             if (Main.netMode == NetmodeID.Server)
-                Main.projectile[boltIdx].netUpdate = true;
+                proj.netUpdate = true;
         }
 
         pendingThunderBolts--;

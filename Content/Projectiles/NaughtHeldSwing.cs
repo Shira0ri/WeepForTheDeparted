@@ -11,12 +11,11 @@ using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public partial class NaughtHeldSwing : WeepProjectile
+public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProjectile
 {
     internal sealed class ActiveSlash
     {
@@ -200,7 +199,7 @@ public partial class NaughtHeldSwing : WeepProjectile
             || Owner.dead
             || Owner.CCed
             || Owner.noItems
-            || Owner.HeldItem?.type != ModContent.ItemType<Naught>()
+            || Owner.HeldItem?.type != WeepProjectileKinds.NaughtItemType
         )
         {
             Projectile.Kill();

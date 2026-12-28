@@ -20,7 +20,7 @@
 | Subsystem | Zone | Files | Responsibility |
 |---|---|---|---|
 | Mod Entry | `entry` | `WeepForTheDepartedMod.cs` | Mod lifecycle, compatibility init and packet dispatch |
-| Routing Primitives | `entry` | `Common/Networking/{WeepModRuntime,WeepNpcGeneration,WeepNpcRef,WeepCueTarget,WeepCueId,WeepPacketType}.cs` | Runtime handle, NPC generation table and entity/cue leaf primitives |
+| Routing Primitives | `entry` | `Common/WeepProjectileKinds.cs`, `Common/Networking/{WeepModRuntime,WeepNpcGeneration,WeepNpcRef,WeepProjectileGeneration,WeepProjectileRef,WeepCueTarget,WeepCueId,WeepPacketType}.cs` | Runtime handle, NPC generation table and entity/cue leaf primitives |
 | Cue Router | `entry` | `Common/Networking/WeepCueRouter*.cs` | Routed feedback dispatch, PresentationCue framing, dedup and delivery |
 
 ## Balance, Tuning & Config
@@ -102,7 +102,7 @@
 | Debuff & Knot Systems | `combat-peer` | `Common/Systems/{CrimsonKnotSystem*,AttributedNpcDebuffSystem*,Debuff*,LegacyBladeCompatBridge}.cs` | Knot passes, attributed debuff adapters, reward policy and ally bridge |
 | Buff Mirrors & Debuffs | `combat-peer` | `Content/Buffs/*.cs` | Player mirrors and NPC debuff definitions including NihilityDomainDebuff |
 | Fleeting Step System | `combat-peer` | `Common/GlobalProjectiles/FleetingStepSystem*.cs` | Fleeting Step freeze orchestration and multiplayer state replication |
-| Networking & Authority | `combat-peer` | `Common/Networking/{WeepNet,WeepNetPacket,WeepNetworkSystem,WeepProjectile,WeepProjectileRef,IWeepCasterProjectile,CasterProjectile*,DomainNet*,DismemberNet,UltimateNet}.cs` | Authority, packets, projectile refs, typed damage and replication |
+| Networking & Authority | `combat-peer` | `Common/Networking/{WeepNet,WeepNetPacket,WeepNetworkSystem,WeepProjectile,IWeepCasterProjectile,CasterProjectile*,DomainNet*,DismemberNet,UltimateNet}.cs` | Authority, packets, projectile refs, typed damage and replication |
 | World Snapshots | `combat-peer` | `Common/Systems/WeepSnapshotSystem.cs` | Diagnostic snapshot capture across player, knot, domain and time-stop |
 | Combo, Dash & Clones | `combat-peer` | `Content/Projectiles/{Naught*,Beat3HitGeometry}.cs` | Odachi beats, sure-hit, dash, clones, collector and EX wave |
 | Octobolt Cross-Rift | `combat-peer` | `Content/Projectiles/OctoboltCrossRift*.cs` | Rift lifecycle, shard spawning, ambient effects, combat and lightning |

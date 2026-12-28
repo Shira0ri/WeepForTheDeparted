@@ -2,7 +2,6 @@ using System;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
-using WeepForTheDeparted.Content.Items.Weapons;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -10,7 +9,9 @@ public partial class NaughtPlayer : ModPlayer
 {
     private Item? FindNaughtItem()
     {
-        int naughtType = ModContent.ItemType<Naught>();
+        int naughtType = WeepProjectileKinds.NaughtItemType;
+        if (naughtType <= 0)
+            return null;
 
         if (Player.HeldItem != null && !Player.HeldItem.IsAir && Player.HeldItem.type == naughtType)
             return Player.HeldItem;
@@ -59,7 +60,7 @@ public partial class NaughtPlayer : ModPlayer
     /// </summary>
     public Item ResolveNaughtItem()
     {
-        int naughtType = ModContent.ItemType<Naught>();
+        int naughtType = WeepProjectileKinds.NaughtItemType;
         Item? found = FindNaughtItem();
         if (found != null)
         {
@@ -194,14 +195,14 @@ public partial class NaughtPlayer : ModPlayer
     public override void ModifyWeaponDamage(Item item, ref StatModifier damage)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (item.type == ModContent.ItemType<Naught>() && IsThunderCoreActive)
+        if (WeepProjectileKinds.IsNaughtItemType(item.type) && IsThunderCoreActive)
             damage += WeepBalance.Active.ThunderCoreBuffDamage;
     }
 
     public override void ModifyWeaponCrit(Item item, ref float crit)
     {
         ArgumentNullException.ThrowIfNull(item);
-        if (item.type == ModContent.ItemType<Naught>())
+        if (WeepProjectileKinds.IsNaughtItemType(item.type))
         {
             NaughtBalanceProfile profile = WeepBalance.Active;
             if (IsStillWaterActive)
@@ -255,7 +256,7 @@ public partial class NaughtPlayer : ModPlayer
         ArgumentNullException.ThrowIfNull(target);
         MarkE2CombatActivity(target, damageDone);
 
-        if (!suppressNaughtItemOnHit && item.type == ModContent.ItemType<Naught>())
+        if (!suppressNaughtItemOnHit && WeepProjectileKinds.IsNaughtItemType(item.type))
         {
             TryApplyTideHitDebuffs(target);
             TryApplyDomainShred(target, damageDone);

@@ -16,7 +16,7 @@ public partial class BloodBlossomNeedle : WeepProjectile
 {
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
-    public const int MaxActivePerPlayer = 36;
+    public const int MaxActivePerPlayer = WeepBalance.BladesongMaxActiveNeedlesPerPlayer;
     private const int MaxTrailPoints = 16;
     private const int DefaultLaunchUpdates = 36; // 18 real ticks (with extraUpdates = 1)
     private const float HomingRange = 1400f;
@@ -47,32 +47,12 @@ public partial class BloodBlossomNeedle : WeepProjectile
     /// <summary>
     /// Enforces a per-player active needle cap by retiring the oldest needle when at limit.
     /// </summary>
-    public static void EnforceCap(int ownerWhoAmI, int maxActive = MaxActivePerPlayer)
-    {
-        int activeCount = 0;
-        Projectile? oldest = null;
-        int minTimeLeft = int.MaxValue;
-        int needleType = ModContent.ProjectileType<BloodBlossomNeedle>();
-
-        for (int i = 0; i < Main.maxProjectiles; i++)
-        {
-            Projectile p = Main.projectile[i];
-            if (p.active && CasterProjectile.Slot(p) == ownerWhoAmI && p.type == needleType)
-            {
-                activeCount++;
-                if (p.timeLeft < minTimeLeft)
-                {
-                    minTimeLeft = p.timeLeft;
-                    oldest = p;
-                }
-            }
-        }
-
-        if (activeCount >= maxActive && oldest != null)
-        {
-            oldest.Kill();
-        }
-    }
+    public static void EnforceCap(int ownerWhoAmI, int maxActive = MaxActivePerPlayer) =>
+        CasterProjectile.EnforceCap(
+            ownerWhoAmI,
+            ModContent.ProjectileType<BloodBlossomNeedle>(),
+            maxActive
+        );
 
     public override void SetStaticDefaults()
     {

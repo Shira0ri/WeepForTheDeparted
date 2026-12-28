@@ -40,6 +40,7 @@ internal static class WeepOctoboltTuning
     }
 
     // Phase A: Dash & Tsuba Glint (F31-F38)
+    public const int DashDuration = 7;
     public const int DashTrailLifetime = 20;
     public const int StarGlintDuration = 10;
     public const float StarGlintHalfSize = 62f;

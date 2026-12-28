@@ -20,7 +20,7 @@ internal readonly record struct WeepProjectileRef(
                 (byte)projectile.owner,
                 projectile.identity,
                 projectile.type,
-                CasterProjectile.Generation(projectile)
+                WeepProjectileGeneration.Get(projectile)
             );
 
     internal static bool MatchesGeneration(uint expected, uint actual) =>
@@ -36,7 +36,7 @@ internal readonly record struct WeepProjectileRef(
                 projectile.owner == Owner
                 && projectile.identity == Identity
                 && projectile.type == Type
-                && MatchesGeneration(Generation, CasterProjectile.Generation(projectile))
+                && MatchesGeneration(Generation, WeepProjectileGeneration.Get(projectile))
             )
                 return projectile;
         return null;
@@ -56,7 +56,7 @@ internal readonly record struct WeepProjectileRef(
             )
                 continue;
 
-            uint casterGeneration = CasterProjectile.Generation(projectile);
+            uint casterGeneration = WeepProjectileGeneration.Get(projectile);
             if (casterGeneration == 0 || casterGeneration == Generation)
                 return projectile;
         }
@@ -74,7 +74,7 @@ internal readonly record struct WeepProjectileRef(
                 projectile.owner == Owner
                 && projectile.identity == Identity
                 && projectile.type == Type
-                && CasterProjectile.Generation(projectile) == Generation
+                && WeepProjectileGeneration.Get(projectile) == Generation
                 && projectile.ModProjectile is T controller
             )
                 return controller;

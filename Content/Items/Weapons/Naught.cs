@@ -23,6 +23,11 @@ public class Naught : ModItem
 
     public override void Unload() => cachedSheathAsset = null;
 
+    public override void SetStaticDefaults()
+    {
+        WeepProjectileKinds.NaughtItemType = Type;
+    }
+
     public override void SetDefaults()
     {
         Item.width = 64;

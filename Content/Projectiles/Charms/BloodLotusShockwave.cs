@@ -33,11 +33,19 @@ public partial class BloodLotusShockwave : WeepProjectile, IDistortionEmitter
     private static readonly WeepNpcRef[] lastGlobalHitTarget = new WeepNpcRef[
         Main.maxPlayers * Main.maxNPCs
     ];
+    private static uint cooldownWorldGeneration;
+
+    private static void EnsureCooldownWorldGeneration()
+    {
+        if (cooldownWorldGeneration != WeepBalance.WorldGeneration)
+            ResetGlobalHitCooldowns();
+    }
 
     public static void ResetGlobalHitCooldowns()
     {
         Array.Clear(lastGlobalHitTick, 0, lastGlobalHitTick.Length);
         Array.Clear(lastGlobalHitTarget, 0, lastGlobalHitTarget.Length);
+        cooldownWorldGeneration = WeepBalance.WorldGeneration;
     }
 
     private float maxRadius = 184f;
@@ -79,6 +87,7 @@ public partial class BloodLotusShockwave : WeepProjectile, IDistortionEmitter
 
     public override bool? CanHitNPC(NPC target)
     {
+        EnsureCooldownWorldGeneration();
         if (target == null || !target.active || target.whoAmI < 0 || target.whoAmI >= Main.maxNPCs)
             return false;
 
@@ -236,6 +245,7 @@ public partial class BloodLotusShockwave : WeepProjectile, IDistortionEmitter
 
     public override void OnHitNPC(NPC target, NPC.HitInfo hit, int damageDone)
     {
+        EnsureCooldownWorldGeneration();
         int ownerIdx = CasterProjectile.Slot(Projectile);
         if (
             ownerIdx >= 0

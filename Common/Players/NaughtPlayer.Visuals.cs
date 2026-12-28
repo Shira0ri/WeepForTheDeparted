@@ -6,7 +6,6 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Ult3D;
-using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Players;
@@ -39,7 +38,8 @@ public partial class NaughtPlayer
         && player.active
         && !player.dead
         && !player.ghost
-        && player.HeldItem?.type == ModContent.ItemType<Naught>();
+        && player.HeldItem != null
+        && WeepProjectileKinds.IsNaughtItemType(player.HeldItem.type);
 
     private static bool IsIdleSheathPose(Player player, ModProjectile? controller) =>
         player.itemAnimation <= 0 && controller == null;
@@ -53,9 +53,9 @@ public partial class NaughtPlayer
             return IsIdleSheathPose(player, FindArmPoseController(player));
 
         return player.itemAnimation <= 0
-            && player.ownedProjectileCounts[ModContent.ProjectileType<NaughtHeldSwing>()] == 0
-            && player.ownedProjectileCounts[ModContent.ProjectileType<NaughtDash>()] == 0
-            && player.ownedProjectileCounts[ModContent.ProjectileType<SlashedDreamUltimate>()] == 0;
+            && player.ownedProjectileCounts[WeepProjectileKinds.NaughtHeldSwingType] == 0
+            && player.ownedProjectileCounts[WeepProjectileKinds.NaughtDashType] == 0
+            && player.ownedProjectileCounts[WeepProjectileKinds.SlashedDreamUltimateType] == 0;
     }
 
     private static ModProjectile? FindArmPoseController(Player player)

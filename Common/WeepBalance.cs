@@ -310,7 +310,29 @@ public static class WeepBalance
     public const int BaseCycleSlashCount = 4;
     public const int SureHitMiniCutMinTicks = 14;
     public const int SureHitMiniCutMaxTicks = 48;
+
+    internal interface IDomainEligibleProjectile
+    {
+        DomainEligibilityParams DomainEligibilityParams { get; set; }
+    }
+
+    internal interface ISureHitProjectile
+    {
+        bool IsExecutingSureHit { get; }
+    }
+
+    internal static uint WorldGeneration { get; private set; }
+
+    internal static void AdvanceWorldGeneration() => WorldGeneration++;
+
     public const int SureHitMiniCutHoldTicks = 2;
+    public const int MaxMarionetteClones = 5;
+    public const float MarionetteTetherRange = 350f;
+    public const float MarionetteSlackRadius = 175f;
+    public const int MaxMarionetteTethersPerClone = 3;
+    public const float CrucibleRadius = 288f;
+    public const int MaxCrucibleClones = 3;
+    public const int BladesongMaxActiveNeedlesPerPlayer = 36;
 
     public static int ActiveDomainShredDurationTicks(bool hasEidolon4) =>
         hasEidolon4 ? Active.E4DomainShredDurationTicks : Active.DomainShredDurationTicks;

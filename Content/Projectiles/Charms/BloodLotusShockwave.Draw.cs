@@ -21,7 +21,11 @@ public partial class BloodLotusShockwave
             cachedLotusAsset = ModContent.Request<Texture2D>(Texture);
     }
 
-    public override void Unload() => cachedLotusAsset = null;
+    public override void Unload()
+    {
+        cachedLotusAsset = null;
+        ResetGlobalHitCooldowns();
+    }
 
     public override bool PreDraw(ref Color lightColor)
     {

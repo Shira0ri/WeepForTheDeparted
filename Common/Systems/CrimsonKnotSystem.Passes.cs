@@ -32,7 +32,7 @@ public partial class CrimsonKnotSystem : ModSystem
     private static void UpdateCrucibleCloneHeat()
     {
         int cloneType = ModContent.ProjectileType<NaughtClone>();
-        float radiusSq = NaughtClone.CrucibleRadius * NaughtClone.CrucibleRadius;
+        float radiusSq = WeepBalance.CrucibleRadius * WeepBalance.CrucibleRadius;
         for (int pIdx = 0; pIdx < Main.maxProjectiles; pIdx++)
         {
             Projectile p = Main.projectile[pIdx];

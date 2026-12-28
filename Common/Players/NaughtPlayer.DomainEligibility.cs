@@ -1,6 +1,4 @@
 using Terraria;
-using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -80,11 +78,7 @@ public partial class NaughtPlayer
     internal static DomainEligibilityParams GetModProjectileDomainEligibility(
         Terraria.ModLoader.ModProjectile? source
     ) =>
-        source switch
-        {
-            ThunderCoreBolt bolt => bolt.DomainEligibilityParams,
-            VoidFissure fissure => fissure.DomainEligibilityParams,
-            NaughtExWave wave => wave.DomainEligibilityParams,
-            _ => DomainEligibilityParams.None,
-        };
+        source is WeepBalance.IDomainEligibleProjectile eligible
+            ? eligible.DomainEligibilityParams
+            : DomainEligibilityParams.None;
 }

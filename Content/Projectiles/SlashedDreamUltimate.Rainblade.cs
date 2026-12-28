@@ -10,7 +10,6 @@ using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Water;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -231,13 +230,13 @@ public partial class SlashedDreamUltimate : WeepProjectile
     {
         int needleDamage = naughtPlayer.GetNaughtAbilityDamage(profile.BladesongNeedleMult);
         int needleCrit = naughtPlayer.GetNaughtCritChance();
-        int originRootWhoAmI = BloodBlossomNeedle.GetRootNpcIndex(target);
+        int originRootWhoAmI = CasterProjectile.RootNpcIndex(target);
         float encodedOrigin = originRootWhoAmI >= 0 ? originRootWhoAmI + 1f : 0f;
         float baseFanAngle = Main.rand.NextFloat(MathHelper.TwoPi);
 
         for (int n = 0; n < detonated; n++)
         {
-            BloodBlossomNeedle.EnforceCap(naughtPlayer.Player.whoAmI);
+            CasterProjectile.EnforceNeedleCap(naughtPlayer.Player.whoAmI);
             float fanAngle =
                 baseFanAngle
                 + MathHelper.TwoPi * (n / (float)detonated)
@@ -248,7 +247,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 naughtPlayer.Player.GetSource_FromThis(),
                 target.Center,
                 needleVel,
-                ModContent.ProjectileType<BloodBlossomNeedle>(),
+                WeepProjectileKinds.BloodBlossomNeedleType,
                 needleDamage,
                 2f,
                 naughtPlayer.Player.whoAmI,

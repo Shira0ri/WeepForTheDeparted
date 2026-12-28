@@ -7,7 +7,6 @@ using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -203,8 +202,8 @@ public partial class NaughtPlayer : ModPlayer
 
     internal int TrySelectNaughtHotbarSlot()
     {
-        int naughtType = ModContent.ItemType<Naught>();
-        if (Player.inventory != null)
+        int naughtType = WeepProjectileKinds.NaughtItemType;
+        if (naughtType > 0 && Player.inventory != null)
         {
             for (int i = 0; i < 10 && i < Player.inventory.Length; i++)
             {

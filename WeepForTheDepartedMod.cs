@@ -24,6 +24,7 @@ public class WeepForTheDepartedMod : Mod
     public override void Unload()
     {
         OctoboltVolleyController.ClearStaticScratch();
+        WeepProjectileKinds.Clear();
         WeepCompatibility.Unload();
         WeepModRuntime.Clear();
     }

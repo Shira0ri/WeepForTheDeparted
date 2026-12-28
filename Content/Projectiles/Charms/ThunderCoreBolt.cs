@@ -19,7 +19,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms;
 
-public class ThunderCoreBolt : WeepProjectile
+public class ThunderCoreBolt : WeepProjectile, WeepBalance.IDomainEligibleProjectile
 {
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
@@ -29,9 +29,10 @@ public class ThunderCoreBolt : WeepProjectile
     private const float ScorchHalfWidth = 115f;
     private const float ScorchHalfHeight = 60f;
 
-    internal DomainEligibilityParams DomainEligibilityParams { get; set; }
+    public DomainEligibilityParams DomainEligibilityParams { get; set; }
     internal Vector2 TargetPos;
     internal Vector2 StrikeStart;
+    private bool initialized;
     private bool struck;
     private bool clientFxPlayed;
     private float seed = -1f;
@@ -59,6 +60,7 @@ public class ThunderCoreBolt : WeepProjectile
         StrikeStart = targetPos - new Vector2(Main.rand.NextFloat(-52f, 52f), 720f);
         Projectile.Center = targetPos;
         seed = Main.rand.NextFloat();
+        initialized = true;
         if (Main.netMode == NetmodeID.Server)
             Projectile.netUpdate = true;
     }
@@ -87,10 +89,14 @@ public class ThunderCoreBolt : WeepProjectile
         Projectile.timeLeft = Math.Max(1, MaxLifetime - age);
         seed = visualSeed;
         struck = spent == 1;
+        initialized = true;
     }
 
     public override void AI()
     {
+        if (!initialized)
+            Init(Projectile.Center);
+
         if (seed < 0f)
         {
             seed = (Projectile.identity * 0.6180339887f) % 1f;

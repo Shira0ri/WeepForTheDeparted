@@ -2,11 +2,10 @@ using System;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
+using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
-using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Buffs;
-using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -76,8 +75,9 @@ public class AcheronLightConePlayer : ModPlayer
             hit,
             damageDone,
             bypassProximity: ShouldBypassProximityForProjectile(proj),
-            authoritative: WeepNet.Authority
-                && proj?.ModProjectile is NaughtHeldSwing { IsExecutingSureHit: true }
+            authoritative: Main.netMode != NetmodeID.MultiplayerClient
+                && proj?.ModProjectile
+                    is WeepBalance.ISureHitProjectile { IsExecutingSureHit: true }
         );
     }
 
@@ -179,7 +179,8 @@ public class AcheronLightConePlayer : ModPlayer
         if (proj == null)
             return false;
 
-        bool isSureHit = proj.ModProjectile is NaughtHeldSwing { IsExecutingSureHit: true };
+        bool isSureHit =
+            proj.ModProjectile is WeepBalance.ISureHitProjectile { IsExecutingSureHit: true };
         bool isCalamityTrueMelee =
             WeepCompatibility.HasCalamity
             && WeepCompatibility.IsTrueMeleeDamageClass(proj.DamageType);

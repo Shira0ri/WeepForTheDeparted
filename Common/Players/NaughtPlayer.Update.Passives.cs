@@ -36,7 +36,7 @@ public partial class NaughtPlayer : ModPlayer
         int activeClones = 0;
         uint latestSeq = 0;
         Vector2 pulseOrigin = Player.MountedCenter;
-        int cloneType = ModContent.ProjectileType<NaughtClone>();
+        int cloneType = WeepProjectileKinds.NaughtCloneType;
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
             Projectile p = Main.projectile[i];

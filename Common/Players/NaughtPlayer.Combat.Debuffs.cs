@@ -8,8 +8,6 @@ using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Buffs;
-using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Common.Players;
@@ -164,21 +162,16 @@ public partial class NaughtPlayer : ModPlayer
         if (sourceProj != null)
         {
             int type = sourceProj.type;
-            if (
-                type == ModContent.ProjectileType<SlashedDreamUltimate>()
-                || type == ModContent.ProjectileType<ThunderCoreBolt>()
-                || type == ModContent.ProjectileType<BloodBlossomNeedle>()
-                || type == ModContent.ProjectileType<VoidFissure>()
-                || type == ModContent.ProjectileType<NaughtExWave>()
-            )
-            {
+            if (WeepProjectileKinds.HasFlag(type, WeepProjectileKinds.Kind.TrueUltimateStrike))
                 return true;
-            }
 
             if (IsE6InheritedUltimateStrike(sourceProj))
                 return false;
 
-            if (activeStrikeIsUltimate && type == ModContent.ProjectileType<NaughtClone>())
+            if (
+                activeStrikeIsUltimate
+                && WeepProjectileKinds.HasFlag(type, WeepProjectileKinds.Kind.NaughtClone)
+            )
                 return true;
 
             return false;
@@ -192,11 +185,10 @@ public partial class NaughtPlayer : ModPlayer
         if (!HasEidolon6 || sourceProj == null)
             return false;
 
-        int type = sourceProj.type;
-        return type == ModContent.ProjectileType<NaughtHeldSwing>()
-            || type == ModContent.ProjectileType<NaughtSlashVisual>()
-            || type == ModContent.ProjectileType<NaughtCycleSlash>()
-            || type == ModContent.ProjectileType<OctoboltCrossRift>();
+        return WeepProjectileKinds.HasFlag(
+            sourceProj.type,
+            WeepProjectileKinds.Kind.E6InheritedUltimateStrike
+        );
     }
 
     internal bool IsCurrentE6InheritedUltimateStrike(Projectile? sourceProj) =>

@@ -202,7 +202,8 @@
       "zone": "entry",
       "domainKey": "net",
       "files": [
-        "Common/Networking/{WeepModRuntime,WeepNpcGeneration,WeepNpcRef,WeepCueTarget,WeepCueId,WeepPacketType}.cs"
+        "Common/WeepProjectileKinds.cs",
+        "Common/Networking/{WeepModRuntime,WeepNpcGeneration,WeepNpcRef,WeepProjectileGeneration,WeepProjectileRef,WeepCueTarget,WeepCueId,WeepPacketType}.cs"
       ],
       "responsibility": "Runtime handle, NPC generation table and entity/cue leaf primitives",
       "isNoiseDefault": false
@@ -372,7 +373,7 @@
       "zone": "combat-peer",
       "domainKey": "net",
       "files": [
-        "Common/Networking/{WeepNet,WeepNetPacket,WeepNetworkSystem,WeepProjectile,WeepProjectileRef,IWeepCasterProjectile,CasterProjectile*,DomainNet*,DismemberNet,UltimateNet}.cs"
+        "Common/Networking/{WeepNet,WeepNetPacket,WeepNetworkSystem,WeepProjectile,IWeepCasterProjectile,CasterProjectile*,DomainNet*,DismemberNet,UltimateNet}.cs"
       ],
       "responsibility": "Authority, packets, projectile refs, typed damage and replication",
       "isNoiseDefault": false

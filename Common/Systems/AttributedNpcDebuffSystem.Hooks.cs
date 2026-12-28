@@ -6,7 +6,6 @@ using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Content.Buffs;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Common.Systems;
 
@@ -228,7 +227,7 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
 
         return EnterSource(
             caster,
-            projectile.ModProjectile is MirageWeftThread
+            WeepProjectileKinds.IsMirageWeftThread(projectile.type)
                 ? DebuffRewardSource.MirageWeft
                 : DebuffRewardSource.Normal
         );

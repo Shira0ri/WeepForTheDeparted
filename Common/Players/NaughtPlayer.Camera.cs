@@ -87,7 +87,7 @@ public partial class NaughtPlayer
             return null;
         lastUltScanTick = Main.GameUpdateCount;
 
-        int ultType = ModContent.ProjectileType<SlashedDreamUltimate>();
+        int ultType = WeepProjectileKinds.SlashedDreamUltimateType;
         for (int i = 0; i < Main.maxProjectiles; i++)
         {
             Projectile p = Main.projectile[i];
@@ -104,6 +104,13 @@ public partial class NaughtPlayer
         }
 
         return null;
+    }
+
+    internal bool TryGetActiveUltimatePrimaryTarget(out NPC? primary)
+    {
+        SlashedDreamUltimate? ult = FindActiveUltimate();
+        primary = ult?.FindPrimaryTarget();
+        return ult != null;
     }
 
     public static Vector2 ClampScreenPosition(Vector2 pos)

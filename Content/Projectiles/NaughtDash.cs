@@ -13,7 +13,6 @@ using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Water;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -26,7 +25,7 @@ public partial class NaughtDash : WeepProjectile
 
     public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
-    internal const int DashDuration = 7;
+    internal const int DashDuration = WeepOctoboltTuning.DashDuration;
     private Vector2 startPos;
     private Vector2 targetPos;
     private Vector2 dashDir;

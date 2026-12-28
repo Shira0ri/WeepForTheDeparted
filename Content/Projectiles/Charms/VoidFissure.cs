@@ -14,7 +14,10 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms;
 
-public partial class VoidFissure : WeepProjectile, IVolumetricMistEmitter
+public partial class VoidFissure
+    : WeepProjectile,
+        IVolumetricMistEmitter,
+        WeepBalance.IDomainEligibleProjectile
 {
     bool IVolumetricMistEmitter.TryGetVolumetricMistRegion(
         out Vector2 worldCenter,
@@ -40,8 +43,9 @@ public partial class VoidFissure : WeepProjectile, IVolumetricMistEmitter
     private static readonly uint[] lastSlowTick = new uint[Main.maxPlayers * Main.maxNPCs];
     private static readonly uint[] lastDamageTick = new uint[Main.maxPlayers * Main.maxNPCs];
     private static readonly uint[] npcGenerations = new uint[Main.maxPlayers * Main.maxNPCs];
+    private static uint cooldownWorldGeneration;
 
-    internal DomainEligibilityParams DomainEligibilityParams { get; set; }
+    public DomainEligibilityParams DomainEligibilityParams { get; set; }
     private Vector2 anchorCenter;
     private Vector2 drift;
     private float portalSeed;
@@ -52,6 +56,8 @@ public partial class VoidFissure : WeepProjectile, IVolumetricMistEmitter
     private bool IsFallbackPortal => Projectile.ai[0] >= 0.5f;
 
     public Player? Owner => CasterProjectile.GetCaster(Projectile);
+
+    public override void Unload() => ClearCooldowns();
 
     public override void SetDefaults()
     {
@@ -90,12 +96,19 @@ public partial class VoidFissure : WeepProjectile, IVolumetricMistEmitter
         initialized = true;
     }
 
+    private static void EnsureCooldownWorldGeneration()
+    {
+        if (cooldownWorldGeneration != WeepBalance.WorldGeneration)
+            ClearCooldowns();
+    }
+
     internal static void ClearCooldowns()
     {
         Array.Clear(lastPullTick);
         Array.Clear(lastSlowTick);
         Array.Clear(lastDamageTick);
         Array.Clear(npcGenerations);
+        cooldownWorldGeneration = WeepBalance.WorldGeneration;
     }
 
     internal override void WriteState(BinaryWriter writer)
@@ -245,6 +258,7 @@ public partial class VoidFissure : WeepProjectile, IVolumetricMistEmitter
         uint tickStamp
     )
     {
+        EnsureCooldownWorldGeneration();
         if ((uint)ownerSlot >= Main.maxPlayers || (uint)npcIndex >= Main.maxNPCs)
             return false;
 
@@ -258,6 +272,7 @@ public partial class VoidFissure : WeepProjectile, IVolumetricMistEmitter
         if (!canStrike)
             return;
 
+        EnsureCooldownWorldGeneration();
         int ownerSlot = CasterProjectile.Slot(Projectile);
         if ((uint)ownerSlot >= Main.maxPlayers)
             return;

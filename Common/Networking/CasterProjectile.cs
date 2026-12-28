@@ -38,7 +38,11 @@ public sealed partial class CasterProjectile : GlobalProjectile
     [UnsafeAccessor(UnsafeAccessorKind.Method, Name = "TryDoingOnHitEffects")]
     private static extern void InvokeTryDoingOnHitEffects(Projectile projectile, Entity target);
 
-    public override void Load() => On_MessageBuffer.GetData += ScopeMessageBuffer;
+    public override void Load()
+    {
+        WeepProjectileGeneration.SetResolver(Generation);
+        On_MessageBuffer.GetData += ScopeMessageBuffer;
+    }
 
     internal static void ApplyNativeContactEffects(Projectile projectile, Player caster, NPC target)
     {
@@ -56,7 +60,11 @@ public sealed partial class CasterProjectile : GlobalProjectile
         }
     }
 
-    public override void Unload() => On_MessageBuffer.GetData -= ScopeMessageBuffer;
+    public override void Unload()
+    {
+        WeepProjectileGeneration.SetResolver(null);
+        On_MessageBuffer.GetData -= ScopeMessageBuffer;
+    }
 
     private static void ScopeMessageBuffer(
         On_MessageBuffer.orig_GetData orig,
@@ -157,6 +165,46 @@ public sealed partial class CasterProjectile : GlobalProjectile
 
     internal static uint Session(Projectile p) =>
         p.TryGetGlobalProjectile(out CasterProjectile state) ? state.casterSession : 0;
+
+    internal static void EnforceCap(int ownerWhoAmI, int projectileType, int maxActive)
+    {
+        if (projectileType <= 0 || maxActive <= 0)
+            return;
+
+        int activeCount = 0;
+        Projectile? oldest = null;
+        int minTimeLeft = int.MaxValue;
+        for (int i = 0; i < Main.maxProjectiles; i++)
+        {
+            Projectile p = Main.projectile[i];
+            if (p.active && Slot(p) == ownerWhoAmI && p.type == projectileType)
+            {
+                activeCount++;
+                if (p.timeLeft < minTimeLeft)
+                {
+                    minTimeLeft = p.timeLeft;
+                    oldest = p;
+                }
+            }
+        }
+
+        if (activeCount >= maxActive && oldest != null)
+            oldest.Kill();
+    }
+
+    internal static void EnforceNeedleCap(int ownerWhoAmI) =>
+        EnforceCap(
+            ownerWhoAmI,
+            WeepProjectileKinds.BloodBlossomNeedleType,
+            WeepBalance.BladesongMaxActiveNeedlesPerPlayer
+        );
+
+    internal static int RootNpcIndex(NPC? npc)
+    {
+        if (npc == null)
+            return -1;
+        return (uint)npc.realLife < (uint)Main.maxNPCs ? npc.realLife : npc.whoAmI;
+    }
 
     internal static int Spawn(
         IEntitySource source,

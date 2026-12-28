@@ -12,7 +12,6 @@ using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Buffs;
 using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Common.Systems;
 
@@ -77,8 +76,7 @@ public partial class CrimsonKnotSystem : ModSystem
 
     private static void ClearProjectileCooldowns()
     {
-        BloodLotusShockwave.ResetGlobalHitCooldowns();
-        VoidFissure.ClearCooldowns();
+        WeepBalance.AdvanceWorldGeneration();
         CrimsonKnotTransferBeam.ClearClientBeams();
     }
 
@@ -349,7 +347,7 @@ public partial class CrimsonKnotSystem : ModSystem
         if (Main.netMode == NetmodeID.Server && WeepNet.Tick % 10 == 0)
             npc.netUpdate = true;
 
-        int effectiveClones = Math.Min(kd.MarionetteTetherCount, NaughtClone.MaxMarionetteClones);
+        int effectiveClones = Math.Min(kd.MarionetteTetherCount, WeepBalance.MaxMarionetteClones);
         float slowRatio = 0.25f + 0.05f * (effectiveClones - 1);
         Vector2 moveDelta = npc.position - npc.oldPosition;
         if (moveDelta.LengthSquared() < 1600f)
@@ -366,14 +364,14 @@ public partial class CrimsonKnotSystem : ModSystem
         Vector2 toAnchor = centroid - npc.Center;
         float dist = toAnchor.Length();
         if (
-            dist <= NaughtClone.MarionetteSlackRadius
-            || dist >= NaughtClone.MarionetteTetherRange * 1.25f
+            dist <= WeepBalance.MarionetteSlackRadius
+            || dist >= WeepBalance.MarionetteTetherRange * 1.25f
         )
             return;
 
         float stretch = MathHelper.Clamp(
-            (dist - NaughtClone.MarionetteSlackRadius)
-                / (NaughtClone.MarionetteTetherRange - NaughtClone.MarionetteSlackRadius),
+            (dist - WeepBalance.MarionetteSlackRadius)
+                / (WeepBalance.MarionetteTetherRange - WeepBalance.MarionetteSlackRadius),
             0f,
             1f
         );

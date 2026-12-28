@@ -159,7 +159,11 @@ public class NaughtDashTrail : WeepProjectile, IDomainWaterReflectable
         }
 
         // 2. Single slightly thicker linear flash-blink streak (white-hot core -> violet-magenta edge)
-        float unroll = MathHelper.Clamp((age + 1f) / (float)NaughtDash.DashDuration, 0.14f, 1f);
+        float unroll = MathHelper.Clamp(
+            (age + 1f) / (float)WeepOctoboltTuning.DashDuration,
+            0.14f,
+            1f
+        );
         var head = Vector2.Lerp(startPos, endPos, unroll);
         scope.DrawRazorBeam(
             startPos - dir * 14f,

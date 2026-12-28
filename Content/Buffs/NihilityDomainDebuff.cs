@@ -2,7 +2,7 @@ using ChrysosLib;
 using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
-using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Systems;
 
 namespace WeepForTheDeparted.Content.Buffs;
 
@@ -17,14 +17,18 @@ public class NihilityDomainDebuff : ModBuff
         Main.buffNoSave[Type] = true;
         ChrysosCombatModifiers.RegisterDynamicDamageReductionShredBuff(
             Type,
-            static () => WeepBalance.ActiveDomainDrShredFraction(NaughtPlayer.HasEidolon4),
-            static () => WeepBalance.ActiveDomainDefenseShredFraction(NaughtPlayer.HasEidolon4)
+            static () =>
+                WeepBalance.ActiveDomainDrShredFraction(NihilityProgression.IsEidolonUnlocked(3)),
+            static () =>
+                WeepBalance.ActiveDomainDefenseShredFraction(
+                    NihilityProgression.IsEidolonUnlocked(3)
+                )
         );
     }
 
     public override void ModifyBuffText(ref string buffName, ref string tip, ref int rare)
     {
-        bool hasE4 = NaughtPlayer.HasEidolon4;
+        bool hasE4 = NihilityProgression.IsEidolonUnlocked(3);
         string durSec = WeepTextFormatting.FormatSeconds(
             WeepBalance.ActiveDomainShredDurationTicks(hasE4)
         );

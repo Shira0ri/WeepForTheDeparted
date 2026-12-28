@@ -279,7 +279,8 @@ public partial class NaughtPlayer : ModPlayer
                 !nativeProjectileHit
                 || (
                     Main.netMode == NetmodeID.Server
-                    && sourceProj?.ModProjectile is not NaughtHeldSwing { IsExecutingSureHit: true }
+                    && sourceProj?.ModProjectile
+                        is not WeepBalance.ISureHitProjectile { IsExecutingSureHit: true }
                 )
             )
         )
@@ -302,7 +303,7 @@ public partial class NaughtPlayer : ModPlayer
             PlayerLoader.OnHitNPC(Player, target, in hit, damageDone);
         }
 
-        if (!nativeProjectileHit && sourceProj?.ModProjectile is not NaughtExWave)
+        if (!nativeProjectileHit && !WeepProjectileKinds.IsNaughtExWave(sourceProj?.type ?? 0))
             CrimsonKnotGlobalNpc.TryTriggerExFollowUpFromHit(
                 target,
                 Player,

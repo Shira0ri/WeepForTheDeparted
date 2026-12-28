@@ -191,7 +191,7 @@ public partial class NaughtPlayer
 
         NaughtDashState.PreviewStepResult step = Dash.StepPreview(
             WeepNet.Tick,
-            NaughtDash.DashDuration,
+            WeepOctoboltTuning.DashDuration,
             cancelWithoutRollback: Player.dead || IsInUltimate
         );
         if (!step.ApplyTransform)
@@ -293,7 +293,7 @@ public partial class NaughtPlayer
                     Player.GetSource_ItemUse(Player.HeldItem),
                     Player.MountedCenter,
                     direction,
-                    ModContent.ProjectileType<NaughtDash>(),
+                    WeepProjectileKinds.NaughtDashType,
                     0,
                     0f,
                     Player.whoAmI
@@ -317,7 +317,7 @@ public partial class NaughtPlayer
                 Player.GetSource_ItemUse(Player.HeldItem),
                 Player.MountedCenter,
                 direction,
-                ModContent.ProjectileType<NaughtHeldSwing>(),
+                WeepProjectileKinds.NaughtHeldSwingType,
                 GetNaughtDamage(),
                 Player.HeldItem.knockBack,
                 Player.whoAmI

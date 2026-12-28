@@ -14,8 +14,13 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public partial class NaughtExWave
+public partial class NaughtExWave : IDomainWaterReflectable
 {
+    int IDomainWaterReflectable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
+
+    bool IDomainWaterReflectable.DrawWaterReflection(ref Color lightColor) =>
+        PreDraw(ref lightColor);
+
     private const float WaveVisualScale = 1.35f;
     private const float SplitVisualHalfSize = 260f;
     private const float OverheadArcReachPx = 165f;

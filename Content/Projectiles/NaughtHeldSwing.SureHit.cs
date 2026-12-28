@@ -197,7 +197,7 @@ public partial class NaughtHeldSwing
             && (!npc.immortal || isDummy);
     }
 
-    internal bool IsExecutingSureHit { get; private set; }
+    public bool IsExecutingSureHit { get; private set; }
 
     private void ApplySureHitStrike(
         Player owner,
