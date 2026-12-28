@@ -7,6 +7,7 @@ using Terraria;
 using Terraria.DataStructures;
 using Terraria.GameContent;
 using Terraria.ID;
+using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Visuals.Particles;
@@ -52,7 +53,7 @@ public static class CrimsonKnotTransferBeam
         );
     }
 
-    internal static void UpdateClientBeams()
+    internal static void UpdateClientBeams(bool presentedUltimate)
     {
         if (Main.dedServ || clientBeams.Count == 0)
             return;
@@ -76,7 +77,7 @@ public static class CrimsonKnotTransferBeam
                 Vector2 vel =
                     (targetPos - beam.StartPos).SafeNormalize(Vector2.UnitX)
                     * Main.rand.NextFloat(3f, 7f);
-                Color col = Main.rand.NextBool() ? new Color(185, 45, 255) : new Color(255, 30, 60);
+                Color col = ResolveBeamSparkColor(presentedUltimate, Main.rand.NextBool());
                 WeepParticles.Spawn<VoidSparkPrt>(particlePos, vel, col, 0.85f);
             }
 
@@ -84,7 +85,22 @@ public static class CrimsonKnotTransferBeam
         }
     }
 
-    internal static void DrawClientBeams(SpriteBatch spriteBatch, Vector2 screenPos)
+    private static Color ResolveBeamSparkColor(bool presentedUltimate, bool usePrimaryTone)
+    {
+        if (presentedUltimate)
+            return usePrimaryTone
+                ? CrimsonKnotVisualTuning.GainSparkCrimsonColor
+                : CrimsonKnotVisualTuning.GainSparkUltAccentColor;
+        return usePrimaryTone
+            ? CrimsonKnotVisualTuning.GainSparkVioletColor
+            : CrimsonKnotVisualTuning.GainSparkVioletAccentColor;
+    }
+
+    internal static void DrawClientBeams(
+        SpriteBatch spriteBatch,
+        Vector2 screenPos,
+        bool presentedUltimate
+    )
     {
         if (Main.dedServ || clientBeams.Count == 0)
             return;
@@ -127,7 +143,8 @@ public static class CrimsonKnotTransferBeam
                 origin,
                 length,
                 diff.ToRotation(),
-                alpha
+                alpha,
+                presentedUltimate
             );
         }
     }
@@ -139,15 +156,21 @@ public static class CrimsonKnotTransferBeam
         Vector2 origin,
         float length,
         float rotation,
-        float alpha
+        float alpha,
+        bool presentedUltimate
     )
     {
-        Color crimsonGlow = new Color(245, 25, 80) * (alpha * 0.70f);
+        Color outerGlow =
+            (
+                presentedUltimate
+                    ? CrimsonKnotVisualTuning.TransferBeamUltOuterGlowColor
+                    : CrimsonKnotVisualTuning.TransferBeamVioletOuterGlowColor
+            ) * (alpha * 0.70f);
         spriteBatch.Draw(
             pixel,
             screenStart,
             new Rectangle(0, 0, 1, 1),
-            crimsonGlow,
+            outerGlow,
             rotation,
             origin,
             new Vector2(length, 10f),
@@ -155,12 +178,17 @@ public static class CrimsonKnotTransferBeam
             0f
         );
 
-        Color violetLine = new Color(175, 45, 240) * (alpha * 0.85f);
+        Color innerColor =
+            (
+                presentedUltimate
+                    ? CrimsonKnotVisualTuning.TransferBeamUltInnerColor
+                    : CrimsonKnotVisualTuning.TransferBeamVioletInnerColor
+            ) * (alpha * 0.85f);
         spriteBatch.Draw(
             pixel,
             screenStart,
             new Rectangle(0, 0, 1, 1),
-            violetLine,
+            innerColor,
             rotation,
             origin,
             new Vector2(length, 5f),
@@ -168,7 +196,12 @@ public static class CrimsonKnotTransferBeam
             0f
         );
 
-        Color whiteCore = new Color(255, 240, 255) * alpha;
+        Color whiteCore =
+            (
+                presentedUltimate
+                    ? CrimsonKnotVisualTuning.TransferBeamUltCoreColor
+                    : CrimsonKnotVisualTuning.TransferBeamCoreColor
+            ) * alpha;
         spriteBatch.Draw(
             pixel,
             screenStart,

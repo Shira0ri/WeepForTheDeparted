@@ -111,4 +111,38 @@ internal static class KnotVisualPolicy
                 (byte)CrimsonKnotVisualTuning.PurpleGlowBlue
             ),
         };
+
+    internal static Color ResolveAmbientDustColor(bool presentedUltimate) =>
+        presentedUltimate ? CrimsonKnotVisualTuning.AmbientDustCrimsonColor : default;
+
+    internal static Color ResolveGainSparkColor(bool presentedUltimate, bool usePrimaryTone)
+    {
+        if (presentedUltimate)
+            return usePrimaryTone
+                ? CrimsonKnotVisualTuning.GainSparkCrimsonColor
+                : CrimsonKnotVisualTuning.GainSparkUltAccentColor;
+        return usePrimaryTone
+            ? CrimsonKnotVisualTuning.GainSparkVioletColor
+            : CrimsonKnotVisualTuning.GainSparkVioletAccentColor;
+    }
+
+    internal static Color ResolveGainPetalColor(bool presentedUltimate) =>
+        presentedUltimate
+            ? CrimsonKnotVisualTuning.GainPetalCrimsonColor
+            : CrimsonKnotVisualTuning.GainPetalVioletColor;
+
+    internal static Color ResolveTransferBeamOuterGlowColor(bool presentedUltimate) =>
+        presentedUltimate
+            ? CrimsonKnotVisualTuning.TransferBeamUltOuterGlowColor
+            : CrimsonKnotVisualTuning.TransferBeamVioletOuterGlowColor;
+
+    internal static Color ResolveTransferBeamInnerColor(bool presentedUltimate) =>
+        presentedUltimate
+            ? CrimsonKnotVisualTuning.TransferBeamUltInnerColor
+            : CrimsonKnotVisualTuning.TransferBeamVioletInnerColor;
+
+    internal static Color ResolveTransferBeamCoreColor(bool presentedUltimate) =>
+        presentedUltimate
+            ? CrimsonKnotVisualTuning.TransferBeamUltCoreColor
+            : CrimsonKnotVisualTuning.TransferBeamCoreColor;
 }

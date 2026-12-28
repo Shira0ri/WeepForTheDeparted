@@ -10,6 +10,7 @@ internal static class KnotVisualPolicyTests
     internal static void Run()
     {
         VerifyStackIndependentPalette();
+        VerifyUltParticlePalette();
         VerifyBrightnessPulseDoesNotChangeScale();
         VerifySpawnResetClearsVisualFeedback();
         VerifyFlowerAnchorAndHaloMath();
@@ -69,6 +70,71 @@ internal static class KnotVisualPolicyTests
         )
             throw new InvalidOperationException(
                 "Primary slash mode must select its distinct cut-blade texture."
+            );
+    }
+
+    private static void VerifyUltParticlePalette()
+    {
+        Color normalDust = KnotVisualPolicy.ResolveAmbientDustColor(presentedUltimate: false);
+        Color ultDust = KnotVisualPolicy.ResolveAmbientDustColor(presentedUltimate: true);
+        if (normalDust != default || ultDust.R <= ultDust.B || ultDust.R <= ultDust.G)
+            throw new InvalidOperationException(
+                "Ambient knot dust must stay default outside ult and switch to crimson during ult."
+            );
+
+        Color normalVioletSpark = KnotVisualPolicy.ResolveGainSparkColor(
+            presentedUltimate: false,
+            usePrimaryTone: true
+        );
+        Color normalAccentSpark = KnotVisualPolicy.ResolveGainSparkColor(
+            presentedUltimate: false,
+            usePrimaryTone: false
+        );
+        Color ultPrimarySpark = KnotVisualPolicy.ResolveGainSparkColor(
+            presentedUltimate: true,
+            usePrimaryTone: true
+        );
+        Color ultAccentSpark = KnotVisualPolicy.ResolveGainSparkColor(
+            presentedUltimate: true,
+            usePrimaryTone: false
+        );
+        if (
+            normalVioletSpark.B <= normalVioletSpark.R
+            || normalAccentSpark.B <= normalAccentSpark.R
+            || ultPrimarySpark.R <= ultPrimarySpark.B
+            || ultAccentSpark.R <= ultAccentSpark.B
+        )
+            throw new InvalidOperationException(
+                "Knot gain sparks must stay violet outside ult and crimson during presented ult."
+            );
+
+        Color normalPetal = KnotVisualPolicy.ResolveGainPetalColor(presentedUltimate: false);
+        Color ultPetal = KnotVisualPolicy.ResolveGainPetalColor(presentedUltimate: true);
+        if (normalPetal.B <= normalPetal.R || ultPetal.R <= ultPetal.B)
+            throw new InvalidOperationException(
+                "Knot gain petals must stay violet outside ult and crimson during presented ult."
+            );
+
+        Color normalBeamOuter = KnotVisualPolicy.ResolveTransferBeamOuterGlowColor(
+            presentedUltimate: false
+        );
+        Color ultBeamOuter = KnotVisualPolicy.ResolveTransferBeamOuterGlowColor(
+            presentedUltimate: true
+        );
+        Color normalBeamInner = KnotVisualPolicy.ResolveTransferBeamInnerColor(
+            presentedUltimate: false
+        );
+        Color ultBeamInner = KnotVisualPolicy.ResolveTransferBeamInnerColor(
+            presentedUltimate: true
+        );
+        if (
+            normalBeamOuter.B <= normalBeamOuter.R
+            || ultBeamOuter.R <= ultBeamOuter.B
+            || normalBeamInner.B <= normalBeamInner.R
+            || ultBeamInner.R <= ultBeamInner.B
+        )
+            throw new InvalidOperationException(
+                "Transfer beam glow and inner line must stay violet outside ult and crimson during presented ult."
             );
     }
 

@@ -72,12 +72,13 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                         CrimsonKnotVisualTuning.AmbientDustUpwardSpeedMin,
                         CrimsonKnotVisualTuning.AmbientDustUpwardSpeedMax
                     );
+            bool ult = IsUltPresented();
             var d = Dust.NewDustPerfect(
                 flowerCenter + offset,
-                DustID.Shadowflame,
+                ult ? DustID.CrimsonTorch : DustID.Shadowflame,
                 vel,
                 CrimsonKnotVisualTuning.AmbientDustAlpha,
-                default,
+                KnotVisualPolicy.ResolveAmbientDustColor(ult),
                 CrimsonKnotVisualTuning.AmbientDustScale
             );
             d.noGravity = true;

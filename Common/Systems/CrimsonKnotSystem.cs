@@ -150,7 +150,7 @@ public partial class CrimsonKnotSystem : ModSystem
 
         if (!Main.dedServ)
         {
-            CrimsonKnotTransferBeam.UpdateClientBeams();
+            CrimsonKnotTransferBeam.UpdateClientBeams(CrimsonKnotGlobalNpc.IsUltPresented());
             if (Main.LocalPlayer is { active: true, dead: false } listener)
                 UpdateCrucibleVisualHeatAndParticles(listener.GetModPlayer<NaughtPlayer>());
         }

@@ -64,7 +64,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                     presentedUltimate,
                     primaryAnchor
                 );
-            CrimsonKnotTransferBeam.DrawClientBeams(spriteBatch, screenPos);
+            CrimsonKnotTransferBeam.DrawClientBeams(spriteBatch, screenPos, presentedUltimate);
         }
         finally
         {
@@ -156,6 +156,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             return FindBestVisibleSegment(anchor, screenPos) ?? anchor;
         return anchor;
     }
+
+    internal static bool IsUltPresented() => ResolvePresentedPrimaryAnchor(out bool u) != null || u;
 
     private static NPC? ResolvePresentedPrimaryAnchor(out bool presentedUltimate)
     {

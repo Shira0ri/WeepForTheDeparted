@@ -365,17 +365,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (Main.dedServ)
             return;
 
-        bool isBoss;
-        Vector2 center;
-        if (visualPos is { } pos)
-        {
-            isBoss = IsKnotBoss(anchor);
-            center = pos;
-        }
-        else
-        {
-            center = ComputeAnchorWorldPosition(anchor, out isBoss);
-        }
+        bool isBoss = IsKnotBoss(anchor);
+        Vector2 center = visualPos ?? ComputeAnchorWorldPosition(anchor, out isBoss);
 
         if (center != Vector2.Zero)
             SpawnKnotGainParticles(
@@ -402,6 +393,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     private void SpawnKnotGainParticles(Vector2 flowerCenter, float flowerRadius, int naughtOwner)
     {
+        bool ult = IsUltPresented();
         int sparkCount =
             CrimsonKnotVisualTuning.GainSparkBaseCount
             + CrimsonKnotStacks * CrimsonKnotVisualTuning.GainSparkPerStackCount;
@@ -419,9 +411,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                     CrimsonKnotVisualTuning.GainSparkSpeedMin,
                     CrimsonKnotVisualTuning.GainSparkSpeedMax
                 );
-            Color col = Main.rand.NextBool()
-                ? CrimsonKnotVisualTuning.GainSparkVioletColor
-                : CrimsonKnotVisualTuning.GainSparkCrimsonColor;
+            Color col = KnotVisualPolicy.ResolveGainSparkColor(ult, Main.rand.NextBool());
             WeepParticles.SpawnNaught<VoidSparkPrt>(
                 naughtOwner,
                 flowerCenter + offset,
@@ -453,7 +443,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 naughtOwner,
                 flowerCenter + offset,
                 pVel,
-                CrimsonKnotVisualTuning.GainPetalColor,
+                KnotVisualPolicy.ResolveGainPetalColor(ult),
                 CrimsonKnotVisualTuning.GainPetalScale
             );
         }
