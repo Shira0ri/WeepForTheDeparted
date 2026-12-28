@@ -15,9 +15,12 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer : ModPlayer
 {
+    private ChrysosCinematicFreezeState cinematicFreeze;
+
     private void ResetCommonTransientTimers()
     {
         ultLockedSlot = -1;
+        cinematicFreeze.Reset();
         lastKnownNaughtItem = null;
         fallbackNaughtItem = null;
         ResetUltVisualAndCameraState(immediateCamera: true);
@@ -60,9 +63,7 @@ public partial class NaughtPlayer : ModPlayer
         LastRewardedThunderBarrage = 0;
 
         if (WeepNet.Authority && HasRedOniTrace)
-        {
             TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
-        }
     }
 
     public override void OnRespawn()
@@ -70,9 +71,7 @@ public partial class NaughtPlayer : ModPlayer
         ResetCommonTransientTimers();
 
         if (WeepNet.Authority && HasRedOniTrace)
-        {
             TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
-        }
     }
 
     public override void UpdateDead()
@@ -81,6 +80,7 @@ public partial class NaughtPlayer : ModPlayer
             DomainNet.Remove(this);
         DomainHoldTimer = 0;
         ultLockedSlot = -1;
+        cinematicFreeze.Reset();
         ResetUltVisualAndCameraState(immediateCamera: true);
     }
 
@@ -105,10 +105,16 @@ public partial class NaughtPlayer : ModPlayer
     {
         if (IsInUltimate)
         {
-            ChrysosUltLockHelper.LockCinematicControls(Player, ultLockedSlot);
+            ChrysosCinematicLockHelper.LockCinematicControls(Player, ultLockedSlot);
             Player.HotbarOffset = 0;
             Player.changeItem = -1;
         }
+    }
+
+    public override void PreUpdateBuffs()
+    {
+        if (IsInUltimate)
+            ChrysosCinematicLockHelper.FreezeBuffDurations(Player);
     }
 
     public bool IsInUltimate =>
@@ -120,26 +126,16 @@ public partial class NaughtPlayer : ModPlayer
         PlayerDeathReason damageSource,
         int cooldownCounter,
         bool dodgeable
-    )
-    {
-        if (IsInUltimate || Charms.IsPhaseImmune)
-            return true;
-        return base.ImmuneTo(damageSource, cooldownCounter, dodgeable);
-    }
+    ) =>
+        IsInUltimate
+        || Charms.IsPhaseImmune
+        || base.ImmuneTo(damageSource, cooldownCounter, dodgeable);
 
-    public override bool CanBeHitByNPC(NPC npc, ref int cooldownSlot)
-    {
-        if (IsInUltimate || Charms.IsPhaseImmune)
-            return false;
-        return base.CanBeHitByNPC(npc, ref cooldownSlot);
-    }
+    public override bool CanBeHitByNPC(NPC npc, ref int cooldownSlot) =>
+        !IsInUltimate && !Charms.IsPhaseImmune && base.CanBeHitByNPC(npc, ref cooldownSlot);
 
-    public override bool CanBeHitByProjectile(Projectile proj)
-    {
-        if (IsInUltimate || Charms.IsPhaseImmune)
-            return false;
-        return base.CanBeHitByProjectile(proj);
-    }
+    public override bool CanBeHitByProjectile(Projectile proj) =>
+        !IsInUltimate && !Charms.IsPhaseImmune && base.CanBeHitByProjectile(proj);
 
     private int GetRainleafThresholdHp() =>
         Math.Max(1, (int)(Player.statLifeMax2 * WeepBalance.Active.RainleafLethalHpRatio));
@@ -178,9 +174,7 @@ public partial class NaughtPlayer : ModPlayer
             modifiers.ModifyHurtInfo += (ref Player.HurtInfo info) =>
             {
                 if (info.Damage > 0)
-                {
                     ResetStillWaterOnDamage();
-                }
             };
         }
 
@@ -223,9 +217,7 @@ public partial class NaughtPlayer : ModPlayer
         {
             int thresholdHp = GetRainleafThresholdHp();
             if (Player.statLife < thresholdHp)
-            {
                 Player.statLife = thresholdHp;
-            }
             if (WeepNet.Authority)
             {
                 TriggerVoidPhasing();
@@ -255,12 +247,19 @@ public partial class NaughtPlayer : ModPlayer
     {
         if (IsInUltimate || Charms.IsPhaseImmune)
         {
-            if (Player.lifeRegen < 0)
-                Player.lifeRegen = 0;
-            if (Player.lifeRegenCount < 0)
-                Player.lifeRegenCount = 0;
+            Player.lifeRegen = Math.Max(Player.lifeRegen, 0);
+            Player.lifeRegenCount = Math.Max(Player.lifeRegenCount, 0);
         }
     }
+
+    public override void NaturalLifeRegen(ref float regen)
+    {
+        if (IsInUltimate)
+            ChrysosCinematicLockHelper.FreezeRegen(Player, ref cinematicFreeze, ref regen);
+    }
+
+    public override void PostUpdateMiscEffects() =>
+        ChrysosCinematicLockHelper.FinishRegenFreezeTick(Player, ref cinematicFreeze, IsInUltimate);
 
     public override void PreUpdateMovement()
     {
