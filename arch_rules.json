@@ -252,10 +252,21 @@
       "zone": "leaf-controllers",
       "domainKey": "player",
       "files": [
-        "Common/Players/{NaughtDashState,NaughtCharmRuntime}.cs",
+        "Common/Players/{NaughtDashState,NaughtCharmRuntime,NaughtInputState,NaughtNetSyncState}.cs",
         "Content/Projectiles/UltimateTimeline*.cs"
       ],
-      "responsibility": "Pure leaf dash charge/rollback, charm runtime state and ultimate timeline",
+      "responsibility": "Pure leaf dash, charm, input, net-sync and ultimate timeline controllers",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "player-leaves",
+      "name": "Player Leaf Helpers",
+      "zone": "leaf-controllers",
+      "domainKey": "player",
+      "files": [
+        "Common/Players/{UltCameraController,NaughtClientSync,NaughtCombatMath,NaughtDebuffTracker,ThunderCoreBarrageController}.cs"
+      ],
+      "responsibility": "Pure leaf camera, client-sync, combat-math, debuff-tracker and barrage helpers",
       "isNoiseDefault": false
     },
     {
@@ -436,6 +447,17 @@
         "Common/Visuals/CrimsonKnot{Wither,Indicator,Sprite}Renderer.cs"
       ],
       "responsibility": "Pure visual renderers for Withered River body shaders, NPC charm indicators and knot sprites",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "player-visuals",
+      "name": "Naught Player Presentation",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/NaughtPlayerPresentation.cs"
+      ],
+      "responsibility": "Pure client VFX, sound, and draw-data transforms for NaughtPlayer",
       "isNoiseDefault": false
     },
     {
@@ -1156,7 +1178,7 @@
       "defaultCap": 500,
       "overrides": {
         "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 4600,
-        "WeepForTheDeparted.Common.Players.NaughtPlayer": 4002,
+        "WeepForTheDeparted.Common.Players.NaughtPlayer": 2777,
         "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 1731,
         "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 741,
         "WeepForTheDeparted.Common.Visuals.RainbladeFlowerSystem": 804,
@@ -1188,7 +1210,7 @@
     "maxEfferentFanOut": {
       "defaultCap": 12,
       "overrides": {
-        "WeepForTheDeparted.Common.Players.NaughtPlayer": 42,
+        "WeepForTheDeparted.Common.Players.NaughtPlayer": 40,
         "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 39,
         "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 29,
         "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub": 26,

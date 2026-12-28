@@ -1,9 +1,7 @@
 using System;
-using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
@@ -84,7 +82,7 @@ public partial class NaughtPlayer : ModPlayer
         if (!CanLaunchExFollowUp() || triggerTarget == null || !triggerTarget.active)
             return false;
 
-        NPC anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(triggerTarget) ?? triggerTarget;
+        NPC anchor = CrimsonKnotTargeting.ResolveKnotAnchor(triggerTarget) ?? triggerTarget;
         if (
             !anchor.active
             || !anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knotData)
@@ -169,55 +167,28 @@ public partial class NaughtPlayer : ModPlayer
         }
 
         if (!Main.dedServ && prevDream < MaxSlashedDream && SlashedDream >= MaxSlashedDream)
-            SoundEngine.PlaySound(
-                SoundID.Item4 with
-                {
-                    Volume = 0.85f,
-                    Pitch = 0.15f,
-                },
-                Player.MountedCenter
-            );
+            NaughtClientSync.PlaySlashedDreamFullSound(Player.MountedCenter);
     }
 
-    internal bool CanAwardDebuffDream(NaughtPlayer inflictor, int debuffType, ulong applicationTick)
-    {
-        if (ChrysosDebug.NoPassiveCooldowns)
-            return true;
-        bool isSelf = ReferenceEquals(inflictor, this);
-        ulong globalReadyAt = isSelf ? selfDebuffGlobalReadyAt : alliedDebuffGlobalReadyAt;
-        Dictionary<int, ulong> pool = isSelf ? selfDebuffCooldowns : alliedDebuffCooldowns;
-        return applicationTick >= globalReadyAt
-            && (!pool.TryGetValue(debuffType, out ulong readyAt) || applicationTick >= readyAt);
-    }
+    internal bool CanAwardDebuffDream(
+        NaughtPlayer inflictor,
+        int debuffType,
+        ulong applicationTick
+    ) => Debuffs.CanAwardDream(ReferenceEquals(inflictor, this), debuffType, applicationTick);
 
     internal bool TryAwardDebuffDream(NaughtPlayer inflictor, int debuffType, ulong applicationTick)
     {
-        bool isSelf = ReferenceEquals(inflictor, this);
-        int globalCooldown = isSelf
-            ? SelfDebuffGlobalCooldownTicks
-            : AlliedDebuffGlobalCooldownTicks;
-        ref ulong globalReadyAt = ref isSelf
-            ? ref selfDebuffGlobalReadyAt
-            : ref alliedDebuffGlobalReadyAt;
-
-        int defaultCooldown = isSelf ? SelfDebuffCooldownTicks : AlliedDebuffCooldownTicks;
-        int cooldown = LegacyBladeCompatBridge.IsSharedDebuff(debuffType)
-            ? BalefireBindCooldownTicks
-            : defaultCooldown;
-        Dictionary<int, ulong> pool = isSelf ? selfDebuffCooldowns : alliedDebuffCooldowns;
-
-        if (!CanAwardDebuffDream(inflictor, debuffType, applicationTick))
+        bool isSharedDebuff = LegacyBladeCompatBridge.IsSharedDebuff(debuffType);
+        if (
+            !Debuffs.TryConsumeDreamCooldown(
+                ReferenceEquals(inflictor, this),
+                debuffType,
+                isSharedDebuff,
+                applicationTick
+            )
+        )
             return false;
 
-        int effectiveGlobalCooldown = ChrysosDebug.PassiveCooldown(globalCooldown);
-        globalReadyAt =
-            effectiveGlobalCooldown > 0 ? applicationTick + (uint)effectiveGlobalCooldown : 0;
-
-        int effectiveCooldown = ChrysosDebug.PassiveCooldown(cooldown);
-        if (effectiveCooldown > 0)
-            pool[debuffType] = applicationTick + (uint)effectiveCooldown;
-        else
-            pool.Remove(debuffType);
         AddSlashedDream(1);
         return true;
     }

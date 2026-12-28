@@ -41,7 +41,7 @@ public partial class NaughtPlayer : ModPlayer
             || damageDone <= 0
             || TrueDamageHelper.IsDealingTrueDamage
             || isPropagatingMarionette
-            || !CrimsonKnotGlobalNpc.IsDebuffTarget(target)
+            || !CrimsonKnotTargeting.IsDebuffTarget(target)
             || !AllowsDomainShred(
                 GetAttackDomainEligibility(sourceProj),
                 IsFullDomainActive,
@@ -50,7 +50,7 @@ public partial class NaughtPlayer : ModPlayer
         )
             return;
 
-        NPC anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(target) ?? target;
+        NPC anchor = CrimsonKnotTargeting.ResolveKnotAnchor(target) ?? target;
         AttributedNpcDebuffSystem.Apply(
             Player,
             anchor,

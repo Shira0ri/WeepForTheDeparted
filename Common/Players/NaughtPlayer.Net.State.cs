@@ -3,8 +3,6 @@ using System.IO;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
 
@@ -12,173 +10,80 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer
 {
-    private const int MaxSyncedDashCharges = 10;
-
-    private enum SyncTimer
-    {
-        DashCooldown = 0,
-        UltimateRecastCooldown = 1,
-        FleetingStepDreamCooldown = 2,
-        VoidPhasingTimer = 3,
-        VoidPhasingCooldown = 4,
-        StillWaterFocus = 5,
-        ThunderCoreBuff = 6,
-        EmancipatorCritBuff = 7,
-        SiphonMoveSpeed = 8,
-        E2CombatActivity = 9,
-        E2PassiveDream = 10,
-        DashRecastCooldown = 11,
-        DashRecastWindow = 12,
-        DomainCooldown = 13,
-        DomainHold = 14,
-        FleetingStepSlow = 15,
-        Count = 16,
-    }
-
-    private static bool IsCountUpTimer(SyncTimer timer) =>
-        timer is SyncTimer.StillWaterFocus or SyncTimer.E2PassiveDream;
-
-    private ushort[] CaptureTimers() =>
-        [
-            Timer(DashCooldown),
-            Timer(UltimateRecastCooldown),
-            Timer(FleetingStepDreamCooldown),
-            Timer(VoidPhasingTimer),
-            Timer(VoidPhasingCooldown),
-            Timer(StillWaterFocusTimer),
-            Timer(ThunderCoreBuffTimer),
-            Timer(EmancipatorCritBuffTimer),
-            Timer(SiphonMoveSpeedTimer),
-            Timer(Charms.E2CombatActivityTimer),
-            Timer(Charms.E2PassiveDreamTimer),
-            Timer(DashRecastCooldown),
-            Timer(DashRecastWindow),
-            Timer(DomainCooldown),
-            Timer(DomainHoldTimer),
-            Timer(FleetingStepSlowTimer),
-        ];
-
-    private static ushort Timer(int value) => (ushort)Math.Clamp(value, 0, ushort.MaxValue);
-
     internal void PublishState(int toWho = -1, bool force = false)
     {
         EnsureSession();
         uint tick = WeepNet.Tick;
-        NaughtCharmRuntime.CharmLoadout loadout = Charms.CaptureLoadout();
-        byte[] state =
-        [
-            (byte)(
-                (Player.active ? 1 : 0)
-                | (IsInUltimate ? 2 : 0)
-                | (DomainNet.IsActive(Player.whoAmI) ? 4 : 0)
-            ),
-            loadout.Soul,
-            loadout.Tide,
-            loadout.Ruin,
-            (byte)SlashedDream,
-            (byte)OverflowDream,
-            (byte)Math.Clamp(DashCharges, 0, MaxSyncedDashCharges),
-        ];
-        ushort[] timers = CaptureTimers();
-        bool dirty = lastState == null || !state.AsSpan().SequenceEqual(lastState);
-        bool ticking = false;
-        for (int i = 0; i < timers.Length; i++)
-        {
-            ticking |= timers[i] != 0;
-            bool countUp = IsCountUpTimer((SyncTimer)i);
-            dirty |=
-                lastTimers == null
-                || (timers[i] == 0) != (lastTimers[i] == 0)
-                || (countUp ? timers[i] < lastTimers[i] : timers[i] > lastTimers[i] + 1);
-        }
-
-        if (toWho < 0)
-            lastTimers = timers;
-        if (!force && !dirty && (!ticking || unchecked(tick - lastStateTick) < 60))
+        if (
+            !NetSync.TryPrepareStatePublish(
+                toWho,
+                force,
+                tick,
+                Player.active,
+                IsInUltimate,
+                DomainNet.IsActive(Player.whoAmI),
+                Charms,
+                SlashedDream,
+                OverflowDream,
+                Dash,
+                UltimateRecastCooldown,
+                DomainCooldown,
+                DomainHoldTimer,
+                out byte[] state,
+                out ushort[] timers
+            )
+        )
             return;
 
         using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.PlayerState);
         WritePlayerRef(packet);
-        packet.Write(++stateRevision);
-        packet.Write(tick);
-        packet.Write(acceptedLoadout);
-        packet.Write(acceptedInput);
-        packet.Write(acceptedDashSequence);
-        packet.Write(state);
-        foreach (ushort timer in timers)
-            packet.Write(timer);
+        NetSync.WritePlayerStatePayload(
+            packet,
+            tick,
+            Input.AcceptedInput,
+            Input.AcceptedDashSequence,
+            state,
+            timers
+        );
         packet.Send(toWho);
-        if (toWho < 0)
-        {
-            lastState = state;
-            lastStateTick = tick;
-        }
     }
 
     internal static void ReceivePlayerState(BinaryReader r)
     {
         NaughtPlayer? naught = WeepNet.ReadPlayer(r, out uint session);
-        uint revision = r.ReadUInt32();
-        _ = r.ReadUInt32();
-        uint loadoutAck = r.ReadUInt32();
-        uint inputAck = r.ReadUInt32();
-        uint dashAck = r.ReadUInt32();
-        byte flags = r.ReadByte();
-        var loadout = NaughtCharmRuntime.CharmLoadout.Read(r);
-        byte dream = r.ReadByte(),
-            overflow = r.ReadByte(),
-            dashCharges = r.ReadByte();
-        Span<ushort> timers = stackalloc ushort[(int)SyncTimer.Count];
-        for (int i = 0; i < timers.Length; i++)
-            timers[i] = r.ReadUInt16();
-
+        Span<ushort> timers = stackalloc ushort[(int)NaughtNetSyncState.SyncTimer.Count];
+        var data = NaughtNetSyncState.ReadPlayerStatePayload(r, timers);
         if (
             !WeepNet.Complete(r)
             || naught == null
-            || flags > 7
-            || !loadout.Valid
-            || dream > MaxSlashedDream
-            || overflow > E5MaxOverflowDream
-            || dashCharges > MaxSyncedDashCharges
-            || (
-                naught.NetworkSession == session
-                    ? !WeepNet.Newer(revision, naught.stateRevision)
-                    : naught.NetworkSession != 0 && !WeepNet.Newer(session, naught.NetworkSession)
-            )
+            || !naught.NetSync.CanAcceptPlayerState(session, in data)
         )
             return;
 
         bool justFilled =
             naught.MatchesSession(session)
             && naught.SlashedDream < MaxSlashedDream
-            && dream == MaxSlashedDream;
-        naught.NetworkSession = session;
-        naught.stateRevision = revision;
+            && data.Dream == MaxSlashedDream;
+        naught.NetSync.NetworkSession = session;
+        naught.NetSync.StateRevision = data.Revision;
         if (naught.Player.whoAmI == Main.myPlayer)
         {
-            naught.loadoutAcknowledgement = loadoutAck;
-            naught.RebaseInputSequenceFromAck(inputAck);
+            naught.NetSync.LoadoutAcknowledgement = data.LoadoutAck;
+            naught.RebaseInputSequenceFromAck(data.InputAck);
         }
-        bool enteredUlt = !naught.replicaUltimate && (flags & 2) != 0;
-        naught.replicaUltimate = (flags & 2) != 0;
+        bool enteredUlt = !naught.NetSync.ReplicaUltimate && (data.Flags & 2) != 0;
+        naught.NetSync.ReplicaUltimate = (data.Flags & 2) != 0;
         if (enteredUlt && naught.Player.whoAmI == Main.myPlayer)
             naught.ultLockedSlot = naught.IsNaughtHeld
                 ? naught.Player.selectedItem
                 : naught.TrySelectNaughtHotbarSlot();
-        naught.Charms.ApplyLoadout(loadout);
-        naught.SlashedDream = dream;
-        naught.OverflowDream = overflow;
-        naught.DashCharges = dashCharges;
-        naught.ApplyReceivedTimers(timers, inputAck, dashAck);
+        naught.Charms.ApplyLoadout(data.Loadout);
+        naught.SlashedDream = data.Dream;
+        naught.OverflowDream = data.Overflow;
+        naught.DashCharges = data.DashCharges;
+        naught.ApplyReceivedTimers(timers, data.InputAck, data.DashAck);
         if (!Main.dedServ && justFilled && naught.Player.whoAmI == Main.myPlayer)
-            Terraria.Audio.SoundEngine.PlaySound(
-                SoundID.Item4 with
-                {
-                    Volume = 0.85f,
-                    Pitch = 0.15f,
-                },
-                naught.Player.Center
-            );
+            NaughtClientSync.PlaySlashedDreamFullSound(naught.Player.Center);
     }
 
     internal static bool ShouldRollbackDashPreview(
@@ -189,36 +94,26 @@ public partial class NaughtPlayer
 
     private void ApplyReceivedTimers(ReadOnlySpan<ushort> timers, uint inputAck, uint dashAck)
     {
-        DashCooldown = timers[(int)SyncTimer.DashCooldown];
-        if (
-            Dash.TryRollbackRejectedPreview(
-                inputAck,
-                dashAck,
-                out Vector2 restoredPos,
-                out Vector2 restoredVel
-            )
-        )
+        int ultRecast = UltimateRecastCooldown;
+        NaughtNetSyncState.ApplyReceivedTimers(
+            timers,
+            inputAck,
+            dashAck,
+            Dash,
+            Charms,
+            ref ultRecast,
+            ref DomainCooldown,
+            ref DomainHoldTimer,
+            out bool rolledBackDash,
+            out Vector2 restoredPos,
+            out Vector2 restoredVel
+        );
+        UltimateRecastCooldown = ultRecast;
+        if (rolledBackDash)
         {
             Player.position = restoredPos;
             Player.velocity = restoredVel;
         }
-        UltimateRecastCooldown = timers[(int)SyncTimer.UltimateRecastCooldown];
-        FleetingStepDreamCooldown = timers[(int)SyncTimer.FleetingStepDreamCooldown];
-        VoidPhasingTimer = timers[(int)SyncTimer.VoidPhasingTimer];
-        VoidPhasingCooldown = timers[(int)SyncTimer.VoidPhasingCooldown];
-        if (VoidPhasingTimer > 0 || VoidPhasingCooldown > 0)
-            Charms.ClientRainleafGraceTicks = 0;
-        StillWaterFocusTimer = timers[(int)SyncTimer.StillWaterFocus];
-        ThunderCoreBuffTimer = timers[(int)SyncTimer.ThunderCoreBuff];
-        EmancipatorCritBuffTimer = timers[(int)SyncTimer.EmancipatorCritBuff];
-        SiphonMoveSpeedTimer = timers[(int)SyncTimer.SiphonMoveSpeed];
-        Charms.E2CombatActivityTimer = timers[(int)SyncTimer.E2CombatActivity];
-        Charms.E2PassiveDreamTimer = timers[(int)SyncTimer.E2PassiveDream];
-        DashRecastCooldown = timers[(int)SyncTimer.DashRecastCooldown];
-        DashRecastWindow = timers[(int)SyncTimer.DashRecastWindow];
-        DomainCooldown = timers[(int)SyncTimer.DomainCooldown];
-        DomainHoldTimer = timers[(int)SyncTimer.DomainHold];
-        FleetingStepSlowTimer = timers[(int)SyncTimer.FleetingStepSlow];
     }
 
     private void TickReplicaTimers()

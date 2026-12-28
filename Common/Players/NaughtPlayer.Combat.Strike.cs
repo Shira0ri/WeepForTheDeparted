@@ -165,13 +165,19 @@ public partial class NaughtPlayer : ModPlayer
         ref NPC.HitModifiers modifiers
     )
     {
-        bool e1Applies =
+        bool e1Applies = NaughtCombatMath.DoesE1CritApplyToStrike(
             applyHitModifiers
             && crit == null
             && damageType.UseStandardCritCalcs
             && HasEidolon1
             && WeepCompatibility.IsTrueMeleeDamageClass(damageType)
-            && CrimsonKnotGlobalNpc.CountUniqueDebuffs(target) > 0;
+                ? CrimsonKnotTargeting.CountUniqueDebuffs(target)
+                : 0,
+            damageType,
+            crit,
+            applyHitModifiers,
+            HasEidolon1
+        );
         int e1Bonus = (int)MathF.Round(WeepBalance.Active.E1CritBonus);
 
         if (sourceProj != null)

@@ -7,9 +7,9 @@
 | Entry & Routing Primitives | `sealed` | `zero` | 3 |
 | Balance, Tuning & Config | `tuning` | `zero` | 3 |
 | Progression | `sealed` | `zero` | 1 |
-| Leaf State Controllers | `sealed` | `zero` | 1 |
+| Leaf State Controllers | `sealed` | `zero` | 2 |
 | Time Control | `sealed` | `zero` | 1 |
-| Visuals & Rendering | `sealed` | `zero` | 20 |
+| Visuals & Rendering | `sealed` | `zero` | 21 |
 | Shaders | `sealed` | `zero` | 1 |
 | Particles | `sealed` | `zero` | 1 |
 | UI & Ledger | `sealed` | `zero` | 1 |
@@ -41,7 +41,8 @@
 
 | Subsystem | Zone | Files | Responsibility |
 |---|---|---|---|
-| Leaf State Controllers | `leaf-controllers` | `Common/Players/{NaughtDashState,NaughtCharmRuntime}.cs`, `Content/Projectiles/UltimateTimeline*.cs` | Pure leaf dash charge/rollback, charm runtime state and ultimate timeline |
+| Leaf State Controllers | `leaf-controllers` | `Common/Players/{NaughtDashState,NaughtCharmRuntime,NaughtInputState,NaughtNetSyncState}.cs`, `Content/Projectiles/UltimateTimeline*.cs` | Pure leaf dash, charm, input, net-sync and ultimate timeline controllers |
+| Player Leaf Helpers | `leaf-controllers` | `Common/Players/{UltCameraController,NaughtClientSync,NaughtCombatMath,NaughtDebuffTracker,ThunderCoreBarrageController}.cs` | Pure leaf camera, client-sync, combat-math, debuff-tracker and barrage helpers |
 
 ## Time Control
 
@@ -55,6 +56,7 @@
 |---|---|---|---|
 | Visual Contracts & Buckets | `visuals` | `Common/Visuals/Contracts/*.cs`, `Common/Visuals/{WeepVisualFrameBuckets,INaught*Renderable}.cs` | Pure leaf renderable interfaces, host callback seam and frame buckets |
 | Crimson Knot & Wither Renderers | `visuals` | `Common/Visuals/CrimsonKnot{Wither,Indicator,Sprite}Renderer.cs` | Pure visual renderers for Withered River body shaders, NPC charm indicators and knot sprites |
+| Naught Player Presentation | `visuals` | `Common/Visuals/NaughtPlayerPresentation.cs` | Pure client VFX, sound, and draw-data transforms for NaughtPlayer |
 | Render Scopes & Primitives | `visuals` | `Common/Visuals/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive, SpriteBatch and reflection scopes, quads, lines and circles |
 | Domain Presentation | `visuals` | `Common/Visuals/DomainPresentation*.cs` | Pure leaf domain live/hold snapshot seam, mask/waterline and shader params |
 | Ultimate 3D Data | `visuals` | `Common/Visuals/Ult3D/{Ult3DScene,Ult3DProjection,UltPlayerPose,Ult*3D,UltRenderTuning}.cs` | Pure per-cast Ult3DScene seam, 3D geometry, projection and tuning |

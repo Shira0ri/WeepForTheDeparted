@@ -32,8 +32,8 @@ public partial class NaughtPlayer
             owner.position = new Vector2(220f, 200f);
             owner.velocity = new Vector2(3f, 0f);
 
-            Span<ushort> timers = stackalloc ushort[(int)SyncTimer.Count];
-            timers[(int)SyncTimer.DashCooldown] = 0;
+            Span<ushort> timers = stackalloc ushort[(int)NaughtNetSyncState.SyncTimer.Count];
+            timers[(int)NaughtNetSyncState.SyncTimer.DashCooldown] = 0;
             naught.ApplyReceivedTimers(timers, inputAck: 12u, dashAck: 0u);
 
             if (owner.position != new Vector2(100f, 200f))
@@ -63,7 +63,7 @@ public partial class NaughtPlayer
         var startVel = new Vector2(-3.5f, 2.25f);
         owner.position = new Vector2(260f, 240f);
         owner.velocity = new Vector2(3f, 0f);
-        naught.inputSequence = 250u;
+        naught.Input.InputSequence = 250u;
         naught.Dash.BeginPreview(
             sequence: 250u,
             tick: 10u,

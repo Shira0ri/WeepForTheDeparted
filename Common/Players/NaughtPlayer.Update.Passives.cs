@@ -1,8 +1,8 @@
-using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Content.Projectiles;
@@ -76,13 +76,7 @@ public partial class NaughtPlayer : ModPlayer
         }
 
         UpdatePendingCycleVolley();
-
-        if (
-            pendingThunderBolts > 0
-            && !NihilityTimeStopSystem.IsFrozen
-            && !ChrysosDebug.TickPassiveCooldown(ref thunderBoltCooldown)
-        )
-            TryDispatchNextThunderBolt();
+        TryDispatchNextThunderBolt(NihilityTimeStopSystem.IsFrozen);
     }
 
     private void UpdateE2PassiveDream()
@@ -95,7 +89,7 @@ public partial class NaughtPlayer : ModPlayer
             && !frozen
             && IsNaughtActive
             && Charms.E2CombatActivityTimer <= 1
-            && IsAnyBossAliveNearby(3600f);
+            && CrimsonKnotTargeting.IsAnyBossAliveNearby(Player.MountedCenter, 3600f);
         if (
             Charms.TickE2PassiveDreamAuthority(
                 frozen,

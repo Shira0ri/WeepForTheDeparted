@@ -18,40 +18,42 @@ public partial class NaughtPlayer
         ReceiveTestInput(player, 200, 3);
         CheckRemoteInput(player, 1, 1);
 
-        player.lastInputTick = unchecked(WeepNet.Tick - InputResyncIdleTicks - 5);
+        player.Input.LastInputTick = unchecked(
+            WeepNet.Tick - NaughtInputState.InputResyncIdleTicks - 5
+        );
         ReceiveTestInput(player, 200, 3);
         CheckRemoteInput(player, 200, 3);
 
-        player.inputSequence = 250;
+        player.Input.InputSequence = 250;
         player.RebaseInputSequenceFromAck(10);
-        if (player.inputSequence != 10)
+        if (player.Input.InputSequence != 10)
             throw new InvalidOperationException(
                 "RebaseInputSequenceFromAck did not rebase client when >120 ahead of server."
             );
 
-        player.inputSequence = 15;
+        player.Input.InputSequence = 15;
         player.RebaseInputSequenceFromAck(10);
-        if (player.inputSequence != 15)
+        if (player.Input.InputSequence != 15)
             throw new InvalidOperationException(
                 "RebaseInputSequenceFromAck disturbed normal in-flight input delta."
             );
 
         player.RebaseInputSequenceFromAck(40);
-        if (player.inputSequence != 40)
+        if (player.Input.InputSequence != 40)
             throw new InvalidOperationException(
                 "RebaseInputSequenceFromAck did not rebase client behind server ack."
             );
 
-        player.inputSequence = uint.MaxValue;
-        if (player.NextInputSequence() != 1u || player.inputSequence != 1u)
+        player.Input.InputSequence = uint.MaxValue;
+        if (player.NextInputSequence() != 1u || player.Input.InputSequence != 1u)
             throw new InvalidOperationException(
                 "NextInputSequence did not skip 0 when wrapping from uint.MaxValue."
             );
 
-        player.lastInputResyncTick = 999;
-        player.hasInputResync = true;
+        player.Input.LastInputResyncTick = 999;
+        player.Input.HasInputResync = true;
         player.ResetNetworkState();
-        if (player.lastInputResyncTick != 0 || player.hasInputResync)
+        if (player.Input.LastInputResyncTick != 0 || player.Input.HasInputResync)
             throw new InvalidOperationException(
                 "ResetNetworkState did not clear lastInputResyncTick/hasInputResync."
             );
@@ -76,7 +78,13 @@ public partial class NaughtPlayer
             var src = (NaughtPlayer)new NaughtPlayer().NewInstance(owner);
             src.EquippedCharms[0] = "FleetingStep";
             src.FleetingStepSlowTimer = 24;
-            ushort[] timers = src.CaptureTimers();
+            ushort[] timers = NaughtNetSyncState.CaptureTimers(
+                src.Dash,
+                src.Charms,
+                src.UltimateRecastCooldown,
+                src.DomainCooldown,
+                src.DomainHoldTimer
+            );
 
             var dst = (NaughtPlayer)new NaughtPlayer().NewInstance(owner);
             dst.EquippedCharms[0] = "FleetingStep";

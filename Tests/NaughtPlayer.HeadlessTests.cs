@@ -84,7 +84,7 @@ public partial class NaughtPlayer
 
     private static void CheckRemoteInput(NaughtPlayer player, uint sequence, byte held)
     {
-        if (player.remoteButtons != held || player.acceptedInput != sequence)
+        if (player.Input.RemoteButtons != held || player.Input.AcceptedInput != sequence)
             throw new InvalidOperationException(
                 "Same-tick held transition or sequence admission failed."
             );
@@ -114,7 +114,7 @@ public partial class NaughtPlayer
         byte expectedEdges
     )
     {
-        player.AdmitLocalInput(blocked, physical, ref held, ref edges);
+        player.Input.AdmitLocalInput(blocked, physical, ref held, ref edges);
         if (held != expectedHeld || edges != expectedEdges)
             throw new InvalidOperationException(
                 "Modal input admission retained or replayed intent."

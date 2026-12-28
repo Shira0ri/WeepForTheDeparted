@@ -1,13 +1,10 @@
-using System;
 using ChrysosLib;
-using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
-using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -72,7 +69,10 @@ public partial class NaughtPlayer : ModPlayer
         }
 
         if (Charms.RedOniBossEncounterTriggered)
-            Charms.TickRedOniBossEncounterReset(frozen, IsAnyBossAliveInWorld());
+            Charms.TickRedOniBossEncounterReset(
+                frozen,
+                CrimsonKnotTargeting.IsAnyBossAliveInWorld()
+            );
     }
 
     private void UpdateRainleafPhasing()
@@ -119,22 +119,6 @@ public partial class NaughtPlayer : ModPlayer
 
         TriggerVoidPhasing();
         return true;
-    }
-
-    private void SpawnVoidPhasingSpark()
-    {
-        Vector2 offset = Main.rand.NextVector2Circular(14f, 20f);
-        Vector2 vel = -Player.velocity * 0.25f + Main.rand.NextVector2Circular(0.8f, 0.8f);
-        Color col = Main.rand.NextBool()
-            ? new Color(185, 95, 255, 210)
-            : new Color(245, 55, 110, 200);
-        WeepParticles.SpawnNaught<VoidSparkPrt>(
-            Player.whoAmI,
-            Player.MountedCenter + offset,
-            vel,
-            col,
-            0.7f
-        );
     }
 
     private void UpdateCharmBuffTimers()

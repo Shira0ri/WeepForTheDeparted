@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
 using ChrysosLib;
-using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
-using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Content.Projectiles;
 
@@ -15,6 +13,12 @@ public partial class NaughtPlayer : ModPlayer
 {
     internal readonly NaughtDashState Dash = new();
     internal readonly NaughtCharmRuntime Charms = new();
+    internal readonly UltCameraController Camera = new();
+    internal readonly NaughtClientSync ClientSync = new();
+    internal readonly NaughtDebuffTracker Debuffs = new();
+    internal readonly ThunderCoreBarrageController ThunderBarrage = new();
+    internal readonly NaughtNetSyncState NetSync = new();
+    internal readonly NaughtInputState Input = new();
 
     internal int DashCooldown
     {
@@ -50,19 +54,15 @@ public partial class NaughtPlayer : ModPlayer
     internal int DomainHoldTimer;
     internal int ExFollowUpCooldown;
 
-    // Slashed Dream Resource (0 to 9, max 9)
     internal int SlashedDream;
     public const int MaxSlashedDream = WeepBalance.MaxSlashedDream;
 
-    // Basekit Overflow Dream points (up to 3 base, 5 with E5, refunded after Ultimate concludes)
     internal int OverflowDream;
     public const int BaseMaxOverflowDream = WeepBalance.BaseMaxOverflowDream;
     public const int E5MaxOverflowDream = WeepBalance.E5MaxOverflowDream;
     public static int CurrentMaxOverflowDream =>
         HasEidolon5 ? E5MaxOverflowDream : BaseMaxOverflowDream;
 
-    // Nihility Ledger: 3 Inscription Sockets (0: Soul, 1: Tide, 2: Ruin) — start empty;
-    // A2 (Red Oni), A4 (Abyss Grip), and A6 (Thunder Core) are base-kit Ascension Traces.
     internal string[] EquippedCharms => Charms.Equipped;
 
     public const int AscensionCount = 3;
@@ -70,7 +70,6 @@ public partial class NaughtPlayer : ModPlayer
     public static bool IsAscensionUnlocked(int index) =>
         index >= 0 && index < AscensionCount && NihilityProgression.IsAscensionUnlocked(index);
 
-    // Nihility Ledger: 7 Eidolons (E1..E6 + EX), always active when unlocked via ChrysosLib progression
     public const int EidolonCount = 7;
 
     public static bool IsEidolonUnlocked(int index) =>
@@ -86,18 +85,9 @@ public partial class NaughtPlayer : ModPlayer
     public static bool HasEidolon6 => IsEidolonActive(5);
     public static bool HasEidolonHorizon => IsEidolonActive(6);
 
-    public static float OdachiReachMultiplier
-    {
-        get
-        {
-            float mult = 1f;
-            if (HasEidolon3)
-                mult += WeepBalance.E3OdachiReachBonus;
-            return mult;
-        }
-    }
+    public static float OdachiReachMultiplier =>
+        HasEidolon3 ? 1f + WeepBalance.E3OdachiReachBonus : 1f;
 
-    // Charm helper accessors (world-gated non-destructively via NihilityProgression)
     public bool IsCharmSlotActive(int slot, string key) => Charms.IsSlotActive(slot, key);
 
     public bool HasCharm(string key) => Charms.HasCharm(key);
@@ -108,33 +98,28 @@ public partial class NaughtPlayer : ModPlayer
 
     public bool HasRuinCharm(string key) => Charms.HasRuin(key);
 
-    // Base-kit Ascension Traces (A2 / A4 / A6), always active when unlocked via ChrysosLib progression
     public static bool HasRedOniTrace => IsAscensionUnlocked(0);
     public static bool HasAbyssGrip => IsAscensionUnlocked(1);
     public static bool HasThunderCore => IsAscensionUnlocked(2);
 
-    // Slot 0 (Soul) Inscriptions
     public bool HasNamelessDecoy => HasSoulCharm("NamelessDecoy");
     public bool HasFleetingStep => HasSoulCharm("FleetingStep");
     public bool HasMirageWeft => HasSoulCharm("MirageWeft");
     public bool HasRainleafPhasing => HasSoulCharm("Rainleaf");
     public bool HasStillWater => HasSoulCharm("StillWater");
 
-    // Slot 1 (Tide) Inscriptions
     public bool HasBloodLotus => HasTideCharm("BloodLotus");
     public bool HasShadowMarionette => HasTideCharm("ShadowMarionette");
     public bool HasWitheredRiver => HasTideCharm("WitheredRiver");
     public bool HasShadowCrucible => HasTideCharm("ShadowCrucible");
     public bool HasDepartedSiphon => HasTideCharm("DepartedSiphon");
 
-    // Slot 2 (Ruin) Inscriptions
     public bool HasKarmaSever => HasRuinCharm("KarmaSever");
     public bool HasVoidHorizon => HasRuinCharm("VoidHorizon");
     public bool HasBladesongRain => HasRuinCharm("BladesongRain");
     public bool HasSynchronizedExecution => HasRuinCharm("SynchronizedExecution");
     public bool HasEmancipatorWill => HasRuinCharm("EmancipatorWill");
 
-    // Charm Dynamic Buff Timers & States (forwarded to NaughtCharmRuntime)
     internal int VoidPhasingTimer
     {
         get => Charms.VoidPhasingTimer;
@@ -169,12 +154,12 @@ public partial class NaughtPlayer : ModPlayer
     public bool IsThunderCoreActive => Charms.IsThunderCoreActive;
     public const int ThunderBoltTotalCount = WeepBalance.ThunderBoltTotalCount;
     public const int ThunderBoltIntervalTicks = WeepBalance.ThunderBoltIntervalTicks;
-    private int pendingThunderBolts;
-    private int thunderBoltCooldown;
-    private WeepNpcRef thunderPrimaryTarget;
-    private Vector2 thunderFallbackOrigin = Vector2.Zero;
-    private int thunderBarrageId;
-    internal int LastRewardedThunderBarrage { get; set; }
+
+    internal int LastRewardedThunderBarrage
+    {
+        get => ThunderBarrage.LastRewardedBarrage;
+        set => ThunderBarrage.LastRewardedBarrage = value;
+    }
 
     internal int EmancipatorCritBuffTimer
     {
@@ -239,16 +224,11 @@ public partial class NaughtPlayer : ModPlayer
     private bool isPropagatingMarionette;
     public bool IsPropagatingMarionette => isPropagatingMarionette;
 
-    // E2 (Mute Thunder): passive +1 Slashed Dream while wielding Naught in combat
     public const int E2CombatTimeoutTicks = WeepBalance.E2CombatTimeoutTicks;
     public static int E2SlashedDreamInterval => WeepBalance.Active.E2PassiveDreamIntervalTicks;
 
     public const int MarionetteCycleIntervalTicks = WeepBalance.MarionetteCycleIntervalTicks;
 
-    private readonly Dictionary<int, ulong> selfDebuffCooldowns = new();
-    private readonly Dictionary<int, ulong> alliedDebuffCooldowns = new();
-    private ulong selfDebuffGlobalReadyAt;
-    private ulong alliedDebuffGlobalReadyAt;
     public static int SelfDebuffGlobalCooldownTicks =>
         WeepBalance.Active.SelfDebuffGlobalCooldownTicks;
     public static int SelfDebuffCooldownTicks => WeepBalance.Active.SelfDebuffCooldownTicks;
@@ -256,8 +236,14 @@ public partial class NaughtPlayer : ModPlayer
         WeepBalance.Active.AlliedDebuffGlobalCooldownTicks;
     public static int AlliedDebuffCooldownTicks => WeepBalance.Active.AlliedDebuffCooldownTicks;
     public const int BalefireBindCooldownTicks = WeepBalance.BalefireBindCooldownTicks;
-    internal uint DebuffSession { get; private set; }
-    internal ulong MirageWeftDebuffReadyAt { get; set; }
+    internal uint DebuffSession => Debuffs.Session;
+
+    internal ulong MirageWeftDebuffReadyAt
+    {
+        get => Debuffs.MirageWeftDebuffReadyAt;
+        set => Debuffs.MirageWeftDebuffReadyAt = value;
+    }
+
     public const int AbyssGripDebuffDuration = WeepBalance.AbyssGripDebuffDurationTicks;
     public const int WitheredRiverDebuffDuration = WeepBalance.WitheredRiverDebuffDurationTicks;
 
@@ -280,9 +266,6 @@ public partial class NaughtPlayer : ModPlayer
         Charms.LoadSavedKeys(
             tag.ContainsKey("EquippedCharms") ? tag.Get<List<string>>("EquippedCharms") : null
         );
-        // Legacy "EnabledEidolons", "UnlockedEidolons", and retired starter charm keys
-        // (RedOni, AbyssGrip, ThunderCore) are cleared: A2/A4/A6 and Eidolons are now
-        // progression-unlocked base kit via ChrysosLib.
     }
 
     public override void PostUpdateRunSpeeds()

@@ -2,42 +2,30 @@ using System;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Projectiles;
-using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer : ModPlayer
 {
-    public void StartUltimateRecastCooldown()
-    {
+    public void StartUltimateRecastCooldown() =>
         UltimateRecastCooldown = ChrysosDebug.AbilityCooldown(
             WeepBalance.Active.UltimateRecastCooldownTicks
         );
-    }
 
-    public int GetEffectiveDashCooldownTicks()
-    {
-        NaughtBalanceProfile profile = WeepBalance.Active;
-        float charmMult = 1f;
-        if (HasFleetingStep)
-            charmMult = MathF.Min(charmMult, profile.FleetingStepDashCdMult);
-        if (HasMirageWeft)
-            charmMult = MathF.Min(charmMult, profile.MirageWeftDashCdMult);
-        return NaughtAttackSpeed
-            .ComputeFlashStep(GetMeleeAttackSpeed(), charmMult, profile)
-            .CooldownTicks;
-    }
+    public int GetEffectiveDashCooldownTicks() =>
+        NaughtCombatMath.GetEffectiveDashCooldownTicks(
+            GetMeleeAttackSpeed(),
+            HasFleetingStep,
+            HasMirageWeft
+        );
 
     public int GetEffectiveDashRecastCooldownTicks() =>
-        NaughtAttackSpeed
-            .ComputeFlashStep(GetMeleeAttackSpeed(), 1f, WeepBalance.Active)
-            .RecastCooldownTicks;
+        NaughtCombatMath.GetEffectiveDashRecastCooldownTicks(GetMeleeAttackSpeed());
 
     public bool CanCastFlashStep() =>
         Dash.CanCastPrecheck()
@@ -53,21 +41,6 @@ public partial class NaughtPlayer : ModPlayer
 
     public void MarkRedOniBossEncounterTriggered() => Charms.MarkRedOniBossEncounterTriggered();
 
-    private static bool IsAnyBossAliveInWorld()
-    {
-        for (int i = 0; i < Main.maxNPCs; i++)
-        {
-            NPC npc = Main.npc[i];
-            if (npc.active && npc.lifeMax > 5 && CrimsonKnotGlobalNpc.IsBossTarget(npc))
-                return true;
-        }
-        return false;
-    }
-
-    /// <summary>
-    /// Mark of the Red Oni opener: floors Slashed Dream and Crimson Knots on the highest-HP
-    /// valid target within 1800f px to RedOniOpenerFloor stacks.
-    /// </summary>
     public void TryTriggerRedOniOpener(bool applyKnots = true)
     {
         if (!WeepNet.Authority || !HasRedOniTrace)
@@ -106,21 +79,11 @@ public partial class NaughtPlayer : ModPlayer
         }
     }
 
-    internal static void PlayRedOniOpenerSoundClient(Vector2 pos)
-    {
-        if (Main.dedServ)
-            return;
+    internal static void PlayRedOniOpenerSoundClient(Vector2 pos) =>
+        NaughtClientSync.PlayRedOniOpenerSound(pos);
 
-        SoundEngine.PlaySound(SoundID.Item4 with { Pitch = 0.25f, Volume = 0.8f }, pos);
-    }
-
-    internal static void PlayOctoboltCycleRewardSoundClient(Vector2 pos)
-    {
-        if (Main.dedServ)
-            return;
-
-        SoundEngine.PlaySound(SoundID.Item29 with { Volume = 0.65f, Pitch = 0.35f }, pos);
-    }
+    internal static void PlayOctoboltCycleRewardSoundClient(Vector2 pos) =>
+        NaughtClientSync.PlayOctoboltCycleRewardSound(pos);
 
     private void TriggerVoidPhasing()
     {
@@ -138,55 +101,22 @@ public partial class NaughtPlayer : ModPlayer
         }
         else if (Main.netMode == NetmodeID.SinglePlayer && !Main.dedServ)
         {
-            prevClientVoidPhasingTimer = VoidPhasingTimer;
-            SpawnVoidPhasingBurst();
+            ClientSync.LatchVoidPhasingAndBurst(
+                Player.whoAmI,
+                Player.MountedCenter,
+                VoidPhasingTimer
+            );
         }
     }
 
     private void ResetStillWaterOnDamage()
     {
-        bool wasActive = Charms.ResetStillWaterOnDamage();
-
-        if (wasActive && Player.whoAmI == Main.myPlayer && !Main.dedServ)
-        {
-            SoundEngine.PlaySound(
-                SoundID.Item27 with
-                {
-                    Pitch = -0.25f,
-                    Volume = 0.55f,
-                },
-                Player.Center
+        if (Charms.ResetStillWaterOnDamage() && Player.whoAmI == Main.myPlayer && !Main.dedServ)
+            NaughtClientSync.SpawnStillWaterBreakFx(
+                Player.whoAmI,
+                Player.Center,
+                Player.MountedCenter
             );
-            for (int i = 0; i < 8; i++)
-            {
-                float ang = MathHelper.TwoPi * i / 8f + Main.rand.NextFloat(-0.2f, 0.2f);
-                Vector2 dir = ang.ToRotationVector2();
-                Color col = i % 2 == 0 ? new Color(140, 220, 255) : new Color(195, 165, 255);
-                WeepParticles.SpawnNaught<VoidSparkPrt>(
-                    Player.whoAmI,
-                    Player.MountedCenter + dir * 8f,
-                    dir * Main.rand.NextFloat(2.5f, 4.5f),
-                    col,
-                    0.65f
-                );
-            }
-        }
-    }
-
-    private bool IsAnyBossAliveNearby(float maxDist)
-    {
-        float maxDistSq = maxDist * maxDist;
-        for (int i = 0; i < Main.maxNPCs; i++)
-        {
-            NPC npc = Main.npc[i];
-            if (
-                npc.active
-                && CrimsonKnotGlobalNpc.IsBossTarget(npc)
-                && Vector2.DistanceSquared(Player.MountedCenter, npc.Center) <= maxDistSq
-            )
-                return true;
-        }
-        return false;
     }
 
     internal void MarkE2CombatActivity(NPC target, int damageDone)
@@ -200,22 +130,5 @@ public partial class NaughtPlayer : ModPlayer
         Charms.MarkE2CombatActivity();
     }
 
-    internal int TrySelectNaughtHotbarSlot()
-    {
-        int naughtType = WeepProjectileKinds.NaughtItemType;
-        if (naughtType > 0 && Player.inventory != null)
-        {
-            for (int i = 0; i < 10 && i < Player.inventory.Length; i++)
-            {
-                Item item = Player.inventory[i];
-                if (item != null && !item.IsAir && item.type == naughtType)
-                {
-                    Player.selectedItem = i;
-                    return i;
-                }
-            }
-        }
-
-        return Player.selectedItem;
-    }
+    internal int TrySelectNaughtHotbarSlot() => NaughtCombatMath.TrySelectNaughtHotbarSlot(Player);
 }

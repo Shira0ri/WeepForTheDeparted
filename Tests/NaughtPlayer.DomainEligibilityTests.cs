@@ -44,12 +44,12 @@ public partial class NaughtPlayer
             throw new InvalidOperationException("Eligibility escaped its strike context.");
         VerifyDescendantPayload();
         player.QueueThunderCoreBarrage(-1, Vector2.One, DomainEligibilityParams.Partial);
-        if (player.thunderDomainEligibility != DomainEligibilityParams.Partial)
+        if (player.ThunderBarrage.DomainEligibility != DomainEligibilityParams.Partial)
             throw new InvalidOperationException("Barrage did not retain eligibility.");
         player.ClearPendingThunderBarrage();
         if (
-            player.thunderDomainEligibility != DomainEligibilityParams.None
-            || player.pendingThunderBolts != 0
+            player.ThunderBarrage.DomainEligibility != DomainEligibilityParams.None
+            || player.ThunderBarrage.PendingBolts != 0
         )
             throw new InvalidOperationException("Canceled barrage retained eligibility.");
     }

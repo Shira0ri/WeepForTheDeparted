@@ -27,9 +27,7 @@ public partial class NaughtPlayer : ModPlayer
         ClearPendingCycleVolley();
         ClearPendingThunderBarrage();
         lastCycleSlashAngle = null;
-        prevClientVoidPhasingTimer = 0;
-        prevClientVoidPhasingCooldown = 0;
-        prevClientStillWaterReady = false;
+        ClientSync.Reset();
         LastCloneCycleFrame = 0;
         HasLastCloneCycleFrame = false;
         Dash.Reset();
@@ -42,13 +40,9 @@ public partial class NaughtPlayer : ModPlayer
 
     private void ResetCharmAndDebuffTimers()
     {
-        selfDebuffCooldowns.Clear();
-        alliedDebuffCooldowns.Clear();
-        selfDebuffGlobalReadyAt = 0;
-        alliedDebuffGlobalReadyAt = 0;
+        Debuffs.ResetTimers();
         if (Charms.ResetTransientTimers() && WeepNet.Authority)
             FleetingStepSystem.WindowExpired(Player.whoAmI);
-        MirageWeftDebuffReadyAt = 0;
         prevStatLife = Player.statLife;
     }
 
@@ -58,9 +52,8 @@ public partial class NaughtPlayer : ModPlayer
             Charms.PreferredLoadout ??= Charms.CaptureLoadout();
         SlashedDream = OverflowDream = 0;
         ResetCommonTransientTimers();
-        DebuffSession++;
-        thunderBarrageId = 0;
-        LastRewardedThunderBarrage = 0;
+        Debuffs.AdvanceSession();
+        ThunderBarrage.ResetIds();
 
         if (WeepNet.Authority && HasRedOniTrace)
             TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
@@ -96,9 +89,8 @@ public partial class NaughtPlayer : ModPlayer
         SlashedDream = OverflowDream = 0;
         ClearPendingThunderBarrage();
         ResetCommonTransientTimers();
-        DebuffSession++;
-        thunderBarrageId = 0;
-        LastRewardedThunderBarrage = 0;
+        Debuffs.AdvanceSession();
+        ThunderBarrage.ResetIds();
     }
 
     public override void SetControls()
@@ -119,7 +111,8 @@ public partial class NaughtPlayer : ModPlayer
 
     public bool IsInUltimate =>
         Main.netMode == NetmodeID.MultiplayerClient
-            ? replicaUltimate || CasterProjectile.Find<SlashedDreamUltimate>(Player.whoAmI) != null
+            ? NetSync.ReplicaUltimate
+                || CasterProjectile.Find<SlashedDreamUltimate>(Player.whoAmI) != null
             : CasterProjectile.Find<SlashedDreamUltimate>(Player.whoAmI) != null;
 
     public override bool ImmuneTo(

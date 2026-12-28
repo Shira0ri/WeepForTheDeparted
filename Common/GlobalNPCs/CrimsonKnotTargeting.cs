@@ -4,6 +4,7 @@ using System.Diagnostics.CodeAnalysis;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
+using WeepForTheDeparted.Common.Networking;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
@@ -334,4 +335,173 @@ internal static class CrimsonKnotTargeting
             return FindBestVisibleSegment(anchor, screenPos) ?? anchor;
         return anchor;
     }
+
+    internal static bool IsAnyBossAliveInWorld()
+    {
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC npc = Main.npc[i];
+            if (npc.active && npc.lifeMax > 5 && IsBossTarget(npc))
+                return true;
+        }
+
+        return false;
+    }
+
+    internal static bool IsAnyBossAliveNearby(Vector2 origin, float maxDist)
+    {
+        float maxDistSq = maxDist * maxDist;
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC npc = Main.npc[i];
+            if (
+                npc.active
+                && IsBossTarget(npc)
+                && Vector2.DistanceSquared(origin, npc.Center) <= maxDistSq
+            )
+                return true;
+        }
+
+        return false;
+    }
+
+    internal static bool IsValidCycleSlashTarget(NPC? npc)
+    {
+        if (npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC || npc.life <= 0)
+            return false;
+
+        if (npc.type == NPCID.TargetDummy)
+            return true;
+
+        if (npc.dontTakeDamage)
+            return false;
+
+        return IsBossTarget(npc) || npc.CanBeChasedBy();
+    }
+
+    internal static NPC? FindPrioritizedEnemy(
+        Vector2 searchOrigin,
+        float maxDistance = 1800f,
+        bool ignoreMaxedKnots = false,
+        bool ignoreInvulnerable = false,
+        Dictionary<WeepNpcRef, int>? dashHitCounts = null,
+        NPC? excludedAnchor = null,
+        Func<NPC, bool>? isKnotMaxed = null
+    )
+    {
+        NPC? target = null;
+        int highestPriority = -1;
+        int highestDashHits = -1;
+        int highestHp = 0;
+
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC other = Main.npc[i];
+            if (
+                !TryGetEnemyPriority(
+                    other,
+                    ignoreMaxedKnots,
+                    ignoreInvulnerable,
+                    isKnotMaxed,
+                    out NPC? knotAnchor,
+                    out int priority
+                )
+            )
+                continue;
+
+            if (knotAnchor != null && (knotAnchor == excludedAnchor || knotAnchor.life <= 0))
+                continue;
+
+            if (Vector2.Distance(searchOrigin, other.Center) >= maxDistance)
+                continue;
+
+            int dashHits = 0;
+            if (dashHitCounts is { Count: > 0 })
+            {
+                NPC anchorForHits = knotAnchor ?? other;
+                dashHitCounts.TryGetValue(WeepNpcRef.Of(anchorForHits.whoAmI), out dashHits);
+            }
+
+            if (
+                IsBetterEnemyTarget(
+                    priority,
+                    dashHits,
+                    other.life,
+                    highestPriority,
+                    highestDashHits,
+                    highestHp
+                )
+            )
+            {
+                highestPriority = priority;
+                highestDashHits = dashHits;
+                highestHp = other.life;
+                target = other;
+            }
+        }
+
+        return target != null ? ResolveKnotAnchor(target) : null;
+    }
+
+    private static bool TryGetEnemyPriority(
+        NPC other,
+        bool ignoreMaxedKnots,
+        bool ignoreInvulnerable,
+        Func<NPC, bool>? isKnotMaxed,
+        out NPC? knotAnchor,
+        out int priority
+    )
+    {
+        knotAnchor = null;
+        priority = -1;
+        if (!other.active || other.friendly || other.isLikeATownNPC || other.lifeMax <= 5)
+            return false;
+
+        bool isDummy = other.type == NPCID.TargetDummy;
+        bool isBoss = IsBossTarget(other);
+        if (!other.CanBeChasedBy() && !isDummy && !isBoss)
+            return false;
+
+        if (ignoreInvulnerable && other.dontTakeDamage && !isDummy)
+            return false;
+
+        knotAnchor = ResolveKnotAnchor(other);
+        if (
+            ignoreInvulnerable
+            && knotAnchor != null
+            && knotAnchor.dontTakeDamage
+            && knotAnchor.type != NPCID.TargetDummy
+        )
+            return false;
+
+        if (
+            ignoreMaxedKnots
+            && knotAnchor != null
+            && isKnotMaxed != null
+            && isKnotMaxed(knotAnchor)
+        )
+            return false;
+
+        if (isBoss)
+            priority = 2;
+        else if (!isDummy)
+            priority = 1;
+        else
+            priority = 0;
+        return true;
+    }
+
+    private static bool IsBetterEnemyTarget(
+        int priority,
+        int dashHits,
+        int hp,
+        int bestPriority,
+        int bestDashHits,
+        int bestHp
+    ) =>
+        priority > bestPriority
+        || (
+            priority == bestPriority
+            && (dashHits > bestDashHits || (dashHits == bestDashHits && hp > bestHp))
+        );
 }

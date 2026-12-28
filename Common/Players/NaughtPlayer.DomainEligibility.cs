@@ -1,4 +1,5 @@
 using Terraria;
+using Terraria.ModLoader;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -6,7 +7,6 @@ public partial class NaughtPlayer
 {
     private DomainEligibilityParams strikeDomainEligibility;
     private Projectile? strikeDomainSource;
-    private DomainEligibilityParams thunderDomainEligibility;
 
     private (
         bool Ultimate,
@@ -57,15 +57,13 @@ public partial class NaughtPlayer
         ) = previous;
 
     internal static bool AllowsDomainE4(DomainEligibilityParams eligibility, bool inside) =>
-        eligibility != DomainEligibilityParams.None || inside;
+        NaughtCombatMath.AllowsDomainE4(eligibility, inside);
 
     internal static bool AllowsDomainShred(
         DomainEligibilityParams eligibility,
         bool full,
         bool inside
-    ) =>
-        eligibility == DomainEligibilityParams.Full
-        || (eligibility == DomainEligibilityParams.None && full && inside);
+    ) => NaughtCombatMath.AllowsDomainShred(eligibility, full, inside);
 
     internal DomainEligibilityParams GetAttackDomainEligibility(Projectile? source) =>
         isInsideStrikeNPC && ReferenceEquals(source, strikeDomainSource)
@@ -76,9 +74,6 @@ public partial class NaughtPlayer
         GetModProjectileDomainEligibility(source?.ModProjectile);
 
     internal static DomainEligibilityParams GetModProjectileDomainEligibility(
-        Terraria.ModLoader.ModProjectile? source
-    ) =>
-        source is WeepBalance.IDomainEligibleProjectile eligible
-            ? eligible.DomainEligibilityParams
-            : DomainEligibilityParams.None;
+        ModProjectile? source
+    ) => NaughtCombatMath.GetModProjectileDomainEligibility(source);
 }

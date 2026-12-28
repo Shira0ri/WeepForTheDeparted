@@ -1,11 +1,9 @@
-using System;
 using System.IO;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.GameInput;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Content.Projectiles;
 
@@ -13,47 +11,12 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer
 {
-    private const uint InputSequenceJumpLimit = 120;
-    private const uint InputResyncIdleTicks = 60;
-    private byte blockedHeld;
-    private uint lastInputResyncTick;
-    private bool hasInputResync;
-
-    private static bool IsLocalWorldInputBlocked =>
-        !Main.dedServ && ChrysosUltInput.IsWorldInputBlocked();
-
-    private static byte SamplePhysicalHeld() =>
-        (byte)(
-            (Main.mouseLeft ? 1 : 0)
-            | (ChrysosKeybinds.UltKeybind?.Current == true ? 2 : 0)
-            | (Main.mouseRight ? 4 : 0)
-        );
-
-    private void AdmitLocalInput(bool blocked, byte physicalHeld, ref byte held, ref byte edges)
-    {
-        blockedHeld &= physicalHeld;
-        if (blocked)
-        {
-            blockedHeld |= physicalHeld;
-            held = edges = 0;
-            return;
-        }
-
-        held &= (byte)~blockedHeld;
-        if ((blockedHeld & 1) != 0)
-            edges &= unchecked((byte)~4);
-        if ((blockedHeld & 2) != 0)
-            edges &= unchecked((byte)~32);
-        if ((blockedHeld & 4) != 0)
-            edges &= unchecked((byte)~8);
-    }
-
     public override void ProcessTriggers(TriggersSet triggersSet)
     {
         if (Main.dedServ || Player.whoAmI != Main.myPlayer)
             return;
 
-        byte physicalHeld = SamplePhysicalHeld();
+        byte physicalHeld = NaughtInputState.SamplePhysicalHeld();
         byte held = (byte)((physicalHeld & 2) | (Player.mouseInterface ? 0 : physicalHeld & 1));
         byte edges = (byte)(
             (ChrysosKeybinds.SkillKeybind?.JustPressed == true ? 16 : 0)
@@ -68,13 +31,18 @@ public partial class NaughtPlayer
             && CasterProjectile.Find<NaughtHeldSwing>(Player.whoAmI) != null
         )
             edges |= 8;
-        AdmitLocalInput(IsLocalWorldInputBlocked, physicalHeld, ref held, ref edges);
+        Input.AdmitLocalInput(
+            NaughtInputState.IsLocalWorldInputBlocked,
+            physicalHeld,
+            ref held,
+            ref edges
+        );
         bool domain = (edges & 16) != 0;
         bool ultimate = (edges & 32) != 0;
 
         if (Main.netMode == NetmodeID.SinglePlayer)
         {
-            localHeld = held;
+            Input.LocalHeld = held;
             if (domain)
                 ToggleDomain();
             if (ultimate && (ChrysosDebug.BypassActiveLocks || !IsInUltimate))
@@ -82,32 +50,20 @@ public partial class NaughtPlayer
             return;
         }
 
-        if (!IsNaughtActive && !IsInUltimate && localHeld == 0)
+        if (!IsNaughtActive && !IsInUltimate && Input.LocalHeld == 0)
             return;
 
-        bool changed = localHeld != held;
-        localHeld = held;
-        if (changed || edges != 0 || unchecked(WeepNet.Tick - lastSentTick) >= 10)
+        bool changed = Input.LocalHeld != held;
+        Input.LocalHeld = held;
+        if (changed || edges != 0 || unchecked(WeepNet.Tick - Input.LastSentTick) >= 10)
             SendInput(edges);
     }
 
     internal void SendWeaponInput(bool dash) => SendInput(dash ? (byte)8 : (byte)4);
 
-    internal uint NextInputSequence()
-    {
-        inputSequence = inputSequence == uint.MaxValue ? 1u : inputSequence + 1u;
-        return inputSequence;
-    }
+    internal uint NextInputSequence() => Input.NextInputSequence();
 
-    internal bool ShouldForceInputResync(uint now)
-    {
-        if (hasInputResync && unchecked(now - lastInputResyncTick) < 30)
-            return false;
-
-        hasInputResync = true;
-        lastInputResyncTick = now;
-        return true;
-    }
+    internal bool ShouldForceInputResync(uint now) => Input.ShouldForceInputResync(now);
 
     private void SendInput(byte edges)
     {
@@ -118,20 +74,26 @@ public partial class NaughtPlayer
         )
             return;
 
-        byte held = localHeld;
+        byte held = Input.LocalHeld;
         bool rainleafRequest = (edges & 64) != 0;
-        AdmitLocalInput(IsLocalWorldInputBlocked, SamplePhysicalHeld(), ref held, ref edges);
+        Input.AdmitLocalInput(
+            NaughtInputState.IsLocalWorldInputBlocked,
+            NaughtInputState.SamplePhysicalHeld(),
+            ref held,
+            ref edges
+        );
         if (rainleafRequest)
             edges |= 64;
-        localHeld = held;
+        Input.LocalHeld = held;
 
         using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.ActionInput);
-        packet.Write(NextInputSequence());
-        packet.Write((byte)(localHeld | edges));
+        uint seq = Input.NextInputSequence();
+        packet.Write(seq);
+        packet.Write((byte)(Input.LocalHeld | edges));
         Vector2 aim = Main.MouseWorld;
         packet.WriteVector(aim);
         packet.Send();
-        lastSentTick = WeepNet.Tick;
+        Input.LastSentTick = WeepNet.Tick;
         if (
             (edges & 8) != 0
             && CanCastFlashStep()
@@ -143,7 +105,7 @@ public partial class NaughtPlayer
         {
             var path = NaughtDash.FindPath(Player, aim);
             Dash.BeginPreview(
-                inputSequence,
+                seq,
                 WeepNet.Tick,
                 Player.position,
                 path.End,
@@ -166,18 +128,8 @@ public partial class NaughtPlayer
 
     internal void RebaseInputSequenceFromAck(uint inputAck)
     {
-        if (inputAck == 0)
-            return;
-
-        bool tooFarAhead =
-            WeepNet.Newer(inputSequence, inputAck)
-            && unchecked(inputSequence - inputAck) > InputSequenceJumpLimit;
-        bool behindServer = WeepNet.Newer(inputAck, inputSequence);
-        if (!tooFarAhead && !behindServer)
-            return;
-
-        inputSequence = inputAck;
-        RollbackAndClearDashPreview();
+        if (Input.RebaseFromAck(inputAck))
+            RollbackAndClearDashPreview();
     }
 
     private void PredictDash()
@@ -208,60 +160,44 @@ public partial class NaughtPlayer
         uint sequence = r.ReadUInt32();
         byte buttons = r.ReadByte();
         Vector2 aim = r.ReadFiniteVector();
-        if (!WeepNet.Complete(r) || buttons > 127 || !WeepNet.Newer(sequence, acceptedInput))
+        if (!WeepNet.Complete(r))
             return;
 
-        if (
-            acceptedInput != 0
-            && unchecked(sequence - acceptedInput) > InputSequenceJumpLimit
-            && unchecked(WeepNet.Tick - lastInputTick) < InputResyncIdleTicks
-        )
+        NaughtInputState.RemoteInputDecision decision = Input.AcceptRemoteInput(
+            sequence,
+            buttons,
+            aim,
+            Player.MountedCenter,
+            WeepNet.Tick
+        );
+        if (decision.RequestResync)
         {
-            if (Main.netMode == NetmodeID.Server && ShouldForceInputResync(WeepNet.Tick))
+            if (Main.netMode == NetmodeID.Server)
                 PublishState(Player.whoAmI, force: true);
             return;
         }
 
-        if (
-            lastInputTick == WeepNet.Tick
-            && acceptedInput != 0
-            && (buttons & 124) == 0
-            && (buttons & 3) == (remoteButtons & 3)
-        )
+        if (!decision.Accepted)
             return;
 
-        if (lastInputTick != WeepNet.Tick)
-            edgesThisTick = 0;
-        byte edges = (byte)(buttons & 124 & ~edgesThisTick);
-        edgesThisTick |= edges;
-        buttons = (byte)((buttons & 3) | edges);
-        acceptedInput = sequence;
-        lastInputTick = WeepNet.Tick;
-        remoteButtons = (byte)((remoteButtons & 32) | (buttons & 35));
-        var delta = Vector2.Clamp(
-            aim - Player.MountedCenter,
-            new Vector2(-5600f),
-            new Vector2(5600f)
-        );
-        acceptedAim = Player.MountedCenter + delta;
-        if ((edges & 64) != 0)
+        if ((decision.Edges & 64) != 0)
             HandleRainleafTriggerRequestServer();
         if (Player.dead || Player.ghost || Player.CCed || !IsNaughtActive)
         {
-            if ((edges & 8) != 0)
+            if ((decision.Edges & 8) != 0)
                 PublishState(Player.whoAmI, force: true);
             return;
         }
 
-        if ((buttons & 16) != 0)
+        if ((decision.Buttons & 16) != 0)
             ToggleDomain();
-        if ((buttons & 32) != 0 && (ChrysosDebug.BypassActiveLocks || !IsInUltimate))
+        if ((decision.Buttons & 32) != 0 && (ChrysosDebug.BypassActiveLocks || !IsInUltimate))
         {
-            remoteButtons &= 3;
+            Input.ClearRemoteUltimateEdge();
             TryActivateUltimate();
         }
 
-        ProcessRemoteWeaponActions(sequence, buttons, edges);
+        ProcessRemoteWeaponActions(decision.Sequence, decision.Buttons, decision.Edges);
     }
 
     private void ProcessRemoteWeaponActions(uint sequence, byte buttons, byte edges)
@@ -281,7 +217,7 @@ public partial class NaughtPlayer
         }
 
         NaughtHeldSwing? swing = CasterProjectile.Find<NaughtHeldSwing>(Player.whoAmI);
-        Vector2 direction = (acceptedAim - Player.MountedCenter).SafeNormalize(
+        Vector2 direction = (AimWorld - Player.MountedCenter).SafeNormalize(
             Vector2.UnitX * Player.direction
         );
         if ((buttons & 8) != 0)
@@ -300,7 +236,7 @@ public partial class NaughtPlayer
                 );
                 if (spawn < Main.maxProjectiles)
                 {
-                    acceptedDashSequence = sequence;
+                    Input.MarkDashAccepted(sequence);
                     Dash.EnforceServerRecastFloor();
                 }
                 else
@@ -325,40 +261,10 @@ public partial class NaughtPlayer
         }
     }
 
-    private bool HasFreshInput =>
-        unchecked(WeepNet.Tick - lastInputTick) <= 30 && acceptedInput != 0;
-    internal bool SwingHeld =>
-        Main.netMode == NetmodeID.SinglePlayer
-            ? !IsLocalWorldInputBlocked && (blockedHeld & 1) == 0 && Player.channel
-            : HasFreshInput && (remoteButtons & 1) != 0;
-    internal bool UltimateHeld =>
-        Main.netMode == NetmodeID.SinglePlayer
-            ? !IsLocalWorldInputBlocked
-                && (blockedHeld & 2) == 0
-                && ChrysosKeybinds.UltKeybind?.Current == true
-            : HasFreshInput && (remoteButtons & 2) != 0;
+    internal bool SwingHeld => Input.IsSwingHeld(Player, WeepNet.Tick);
+    internal bool UltimateHeld => Input.IsUltimateHeld(WeepNet.Tick);
 
-    internal bool ConsumeUltimatePress()
-    {
-        if (Main.netMode == NetmodeID.SinglePlayer)
-            return !IsLocalWorldInputBlocked
-                && (blockedHeld & 2) == 0
-                && ChrysosKeybinds.UltKeybind?.JustPressed == true;
+    internal bool ConsumeUltimatePress() => Input.ConsumeUltimatePress(WeepNet.Tick);
 
-        bool pressed = HasFreshInput && (remoteButtons & 32) != 0;
-        remoteButtons &= 3;
-        return pressed;
-    }
-
-    internal Vector2 AimWorld
-    {
-        get
-        {
-            if (Main.netMode == NetmodeID.SinglePlayer && !Main.dedServ)
-                return Main.MouseWorld;
-            return HasFreshInput
-                ? acceptedAim
-                : Player.MountedCenter + Vector2.UnitX * Player.direction * 160f;
-        }
-    }
+    internal Vector2 AimWorld => Input.GetAimWorld(Player, WeepNet.Tick);
 }
