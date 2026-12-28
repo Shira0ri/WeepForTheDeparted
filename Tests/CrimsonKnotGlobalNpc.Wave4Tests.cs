@@ -5,7 +5,6 @@ using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
-using WeepForTheDeparted.Common.UI;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
@@ -319,7 +318,11 @@ public partial class CrimsonKnotGlobalNpc
                 $"Vanilla stage tables must have {vanillaStageCount} entries matching ChrysosVanillaStage."
             );
 
-        foreach (string charmKey in AcheronCharmsCatalog.AllCharms.Select(static c => c.Key))
+        foreach (
+            string charmKey in NaughtPlayer
+                .CharmOrderTable.SelectMany(static slot => slot)
+                .Where(static key => !string.IsNullOrEmpty(key))
+        )
         {
             ChrysosVanillaStage req = NihilityProgression.GetCharmRequiredStage(charmKey);
             if (!Enum.IsDefined(req))

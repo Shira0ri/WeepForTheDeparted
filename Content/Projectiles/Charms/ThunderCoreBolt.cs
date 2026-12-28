@@ -13,7 +13,6 @@ using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
-using WeepForTheDeparted.Common.UI.NihilityLedger;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Shaders;
 using WeepForTheDeparted.Content.Visuals.Particles;

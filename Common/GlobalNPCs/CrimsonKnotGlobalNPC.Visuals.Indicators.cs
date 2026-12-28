@@ -5,7 +5,6 @@ using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Common.UI.NihilityLedger;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Projectiles;
 using WeepForTheDeparted.Content.Shaders;
@@ -71,9 +70,9 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             0.5f + 0.5f * MathF.Sin(Main.GlobalTimeWrappedHourly * (isHeating ? 7.5f : 3.2f));
         Vector2 center = npc.Center - screenPos;
         float radius = MathHelper.Clamp(Math.Max(npc.width, npc.height) * 0.48f, 20f, 44f);
-        Color hotCrimson = NihilityLedgerTheme.AcheronScarlet;
+        Color hotCrimson = WeepPalette.AcheronScarlet;
         var ringColor = Color.Lerp(
-            NihilityLedgerTheme.NihilityViolet,
+            WeepPalette.NihilityViolet,
             hotCrimson,
             Math.Max(chargeRatio, isHeating ? 0.25f + 0.2f * overlap : 0f)
         );
@@ -118,7 +117,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         float startAngle = -MathHelper.PiOver2;
         float step = MathHelper.TwoPi / totalSegs;
         Color chargeCore =
-            Color.Lerp(new Color(225, 110, 255), NihilityLedgerTheme.HotWhite, chargeRatio * 0.65f)
+            Color.Lerp(new Color(225, 110, 255), WeepPalette.HotWhite, chargeRatio * 0.65f)
             * (0.72f + 0.25f * pulse);
         Color chargeGlow = hotCrimson * (0.35f + 0.35f * chargeRatio);
 
@@ -155,7 +154,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (overlap > 0)
         {
             Color pipGlow = hotCrimson * 0.78f;
-            Color pipCore = NihilityLedgerTheme.HotWhite * 0.92f;
+            Color pipCore = WeepPalette.HotWhite * 0.92f;
             for (int i = 0; i < overlap; i++)
             {
                 float ang = rot + MathHelper.TwoPi * i / overlap;

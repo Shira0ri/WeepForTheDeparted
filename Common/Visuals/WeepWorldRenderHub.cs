@@ -151,6 +151,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         ScreenBreakFinisherSystem.ClearAll();
         DomainPresentation.ClearBreakState();
         WeepVisualFrameBuckets.ClearAll();
+        OctoboltPortalRenderSystem.ClearFrameBuckets();
         NaughtSlashRenderSystem.ClearAll();
         Ult3DRenderHandle.DisposeAllResources();
         Ult3DRenderHandle.SetLogger(null);
@@ -231,6 +232,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         ScreenBreakFinisherSystem.ClearAll();
         DomainPresentation.ClearBreakState();
         WeepVisualFrameBuckets.ClearAll();
+        OctoboltPortalRenderSystem.ClearFrameBuckets();
         NaughtSlashRenderSystem.ClearAll();
         DomainWater.ResetWorld();
         DomainAtmosphereSystem.Reset();
@@ -259,6 +261,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         if (Main.gameMenu)
         {
             WeepVisualFrameBuckets.ClearAll();
+            OctoboltPortalRenderSystem.ClearFrameBuckets();
             DomainPresentation.ClearBreakState();
             NihilityDismember.ResetSession();
         }
@@ -278,6 +281,7 @@ public sealed class WeepWorldRenderHub : ModSystem
     private static void RefreshProjectileBuckets()
     {
         WeepVisualFrameBuckets.Clear();
+        OctoboltPortalRenderSystem.ClearFrameBuckets();
         if (Main.gameMenu)
             return;
 
@@ -325,10 +329,10 @@ public sealed class WeepWorldRenderHub : ModSystem
         switch (WeepProjectileBucketClassifier.Classify(snapshot))
         {
             case WeepProjectileBucket.Rift:
-                WeepVisualFrameBuckets.AddRift((IRiftRenderable)modProj);
+                OctoboltPortalRenderSystem.AddRift((IRiftRenderable)modProj);
                 break;
             case WeepProjectileBucket.CycleSlash:
-                WeepVisualFrameBuckets.AddCycleSlash((ICycleSlashRenderable)modProj);
+                OctoboltPortalRenderSystem.AddCycleSlash((ICycleSlashRenderable)modProj);
                 break;
             case WeepProjectileBucket.Swing:
                 WeepVisualFrameBuckets.AddSwing((INaughtSwingRenderable)modProj);

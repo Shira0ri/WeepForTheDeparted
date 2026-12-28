@@ -111,12 +111,12 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (dealt > 0)
         {
             if (Main.netMode == NetmodeID.Server)
-                WeepCueRouter.Emit(
+                WeepCueRouter.EmitTargeted(
                     naughtPlayer,
                     WeepCueId.CrucibleDetonation,
                     hitTarget.Center,
-                    value: dealt,
-                    impactSize: hitTarget.Size
+                    WeepCueTarget.FromImpactSize(hitTarget.Size),
+                    value: dealt
                 );
             else if (!Main.dedServ)
                 SpawnCrucibleDetonationFx(hitTarget.Center, finalBurst, maxCap, ref playedAudio);

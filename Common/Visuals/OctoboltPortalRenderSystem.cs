@@ -8,10 +8,28 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 /// <summary>
 /// Client-only split-depth render coordinator for the Octobolt Cross-Rift finale.
-/// Registered by WeepWorldRenderHub and fed by WeepVisualFrameBuckets.
+/// Registered and fed per-frame by WeepWorldRenderHub.
 /// </summary>
 public static class OctoboltPortalRenderSystem
 {
+    private static readonly List<IRiftRenderable> ActiveRiftsScratch = new(8);
+    private static readonly List<ICycleSlashRenderable> ActiveCycleSlashesScratch = new(8);
+
+    internal static IReadOnlyList<IRiftRenderable> ActiveRifts => ActiveRiftsScratch;
+    internal static IReadOnlyList<ICycleSlashRenderable> ActiveCycleSlashes =>
+        ActiveCycleSlashesScratch;
+
+    internal static void AddRift(IRiftRenderable rift) => ActiveRiftsScratch.Add(rift);
+
+    internal static void AddCycleSlash(ICycleSlashRenderable slash) =>
+        ActiveCycleSlashesScratch.Add(slash);
+
+    internal static void ClearFrameBuckets()
+    {
+        ActiveRiftsScratch.Clear();
+        ActiveCycleSlashesScratch.Clear();
+    }
+
     private static bool IsWithinViewport(Vector2 worldCenter, float pad)
     {
         float zoomX = MathHelper.Clamp(MathF.Abs(Main.GameViewMatrix.Zoom.X), 0.25f, 4f);
@@ -26,7 +44,7 @@ public static class OctoboltPortalRenderSystem
 
     internal static bool HasAnyPortalBackground()
     {
-        IReadOnlyList<IRiftRenderable> rifts = WeepVisualFrameBuckets.ActiveRifts;
+        List<IRiftRenderable> rifts = ActiveRiftsScratch;
         for (int i = 0; i < rifts.Count; i++)
         {
             IRiftRenderable rift = rifts[i];
@@ -47,7 +65,7 @@ public static class OctoboltPortalRenderSystem
 
     internal static bool HasAnyForegroundRift()
     {
-        IReadOnlyList<IRiftRenderable> rifts = WeepVisualFrameBuckets.ActiveRifts;
+        List<IRiftRenderable> rifts = ActiveRiftsScratch;
         for (int i = 0; i < rifts.Count; i++)
         {
             IRiftRenderable rift = rifts[i];
@@ -62,7 +80,7 @@ public static class OctoboltPortalRenderSystem
             }
         }
 
-        IReadOnlyList<ICycleSlashRenderable> slashes = WeepVisualFrameBuckets.ActiveCycleSlashes;
+        List<ICycleSlashRenderable> slashes = ActiveCycleSlashesScratch;
         for (int i = 0; i < slashes.Count; i++)
         {
             ICycleSlashRenderable slash = slashes[i];
@@ -99,7 +117,7 @@ public static class OctoboltPortalRenderSystem
 
         try
         {
-            IReadOnlyList<IRiftRenderable> rifts = WeepVisualFrameBuckets.ActiveRifts;
+            List<IRiftRenderable> rifts = ActiveRiftsScratch;
             for (int i = 0; i < rifts.Count; i++)
             {
                 IRiftRenderable rift = rifts[i];
@@ -129,8 +147,7 @@ public static class OctoboltPortalRenderSystem
 
         try
         {
-            IReadOnlyList<ICycleSlashRenderable> slashes =
-                WeepVisualFrameBuckets.ActiveCycleSlashes;
+            List<ICycleSlashRenderable> slashes = ActiveCycleSlashesScratch;
             for (int i = 0; i < slashes.Count; i++)
             {
                 ICycleSlashRenderable slash = slashes[i];
@@ -144,7 +161,7 @@ public static class OctoboltPortalRenderSystem
                 }
             }
 
-            IReadOnlyList<IRiftRenderable> rifts = WeepVisualFrameBuckets.ActiveRifts;
+            List<IRiftRenderable> rifts = ActiveRiftsScratch;
             for (int i = 0; i < rifts.Count; i++)
             {
                 IRiftRenderable rift = rifts[i];

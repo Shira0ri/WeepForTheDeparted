@@ -35,7 +35,30 @@ internal static partial class VisualDagTests
         "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub",
         "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem",
         "WeepForTheDeparted.Common.Visuals.OctoboltPortalRenderSystem",
+        "WeepForTheDeparted.Common.Visuals.OctoboltVfxRenderer",
         "WeepForTheDeparted.Common.Visuals.Water.DomainWater",
+    ];
+
+    private static readonly string[] UiForbiddenSources =
+    [
+        "WeepForTheDeparted.Content.Items",
+        "WeepForTheDeparted.Content.Buffs",
+        "WeepForTheDeparted.Content.Projectiles",
+        "WeepForTheDeparted.Content.Visuals",
+        "WeepForTheDeparted.Content.Shaders",
+        "WeepForTheDeparted.Common.Configs",
+        "WeepForTheDeparted.Common.Players",
+        "WeepForTheDeparted.Common.GlobalNPCs",
+        "WeepForTheDeparted.Common.GlobalProjectiles",
+        "WeepForTheDeparted.Common.Systems",
+        "WeepForTheDeparted.Common.Networking",
+        "WeepForTheDeparted.Common.Visuals",
+    ];
+
+    private static readonly string[] DomainNetForbiddenTargets =
+    [
+        "WeepForTheDeparted.Content.Projectiles",
+        "WeepForTheDeparted.Common.GlobalNPCs",
     ];
 
     internal static void Run()
@@ -43,6 +66,7 @@ internal static partial class VisualDagTests
         TestDomainPresentationLeaf();
         TestDomainPresentationBreakHold();
         TestWeepVisualFrameBuckets();
+        TestOctoboltPortalFrameBuckets();
         TestWeepVisualHostFallbacksAndClear();
         TestScreenBreakUnregisteredHostFailsClosed();
         TestPendingRainDropsClearedWhenDomainInactive();
@@ -179,16 +203,12 @@ internal static partial class VisualDagTests
         {
             Assert(
                 !WeepVisualFrameBuckets.HasActiveUltimate
-                    && WeepVisualFrameBuckets.ActiveRifts.Count == 0
-                    && WeepVisualFrameBuckets.ActiveCycleSlashes.Count == 0
                     && WeepVisualFrameBuckets.ActiveSwings.Count == 0
                     && WeepVisualFrameBuckets.ActiveMirrors.Count == 0
                     && WeepVisualFrameBuckets.ActiveUltScenes.Count == 0,
                 "Cleared WeepVisualFrameBuckets must be empty."
             );
 
-            WeepVisualFrameBuckets.AddRift(new FakeRift());
-            WeepVisualFrameBuckets.AddCycleSlash(new FakeCycleSlash());
             WeepVisualFrameBuckets.AddSwing(new FakeSwing());
             WeepVisualFrameBuckets.AddMirror(new FakeMirror());
 
@@ -231,7 +251,8 @@ internal static partial class VisualDagTests
             WeepVisualFrameBuckets.Clear();
             Assert(
                 !WeepVisualFrameBuckets.HasActiveUltimate
-                    && WeepVisualFrameBuckets.ActiveRifts.Count == 0
+                    && WeepVisualFrameBuckets.ActiveSwings.Count == 0
+                    && WeepVisualFrameBuckets.ActiveMirrors.Count == 0
                     && WeepVisualFrameBuckets.PendingRainDrops.Count == 1,
                 "Clear() must reset frame buckets without discarding pending raindrops."
             );
@@ -244,6 +265,36 @@ internal static partial class VisualDagTests
             WeepVisualFrameBuckets.PendingRainDrops.Count == 0,
             "ClearAll() must discard pending raindrops."
         );
+    }
+
+    private static void TestOctoboltPortalFrameBuckets()
+    {
+        OctoboltPortalRenderSystem.ClearFrameBuckets();
+        try
+        {
+            Assert(
+                OctoboltPortalRenderSystem.ActiveRifts.Count == 0
+                    && OctoboltPortalRenderSystem.ActiveCycleSlashes.Count == 0,
+                "Cleared OctoboltPortalRenderSystem buckets must be empty."
+            );
+            OctoboltPortalRenderSystem.AddRift(new FakeRift());
+            OctoboltPortalRenderSystem.AddCycleSlash(new FakeCycleSlash());
+            Assert(
+                OctoboltPortalRenderSystem.ActiveRifts.Count == 1
+                    && OctoboltPortalRenderSystem.ActiveCycleSlashes.Count == 1,
+                "OctoboltPortalRenderSystem buckets did not record rift/cycle slash entries."
+            );
+            OctoboltPortalRenderSystem.ClearFrameBuckets();
+            Assert(
+                OctoboltPortalRenderSystem.ActiveRifts.Count == 0
+                    && OctoboltPortalRenderSystem.ActiveCycleSlashes.Count == 0,
+                "OctoboltPortalRenderSystem.ClearFrameBuckets must empty rift/cycle slash entries."
+            );
+        }
+        finally
+        {
+            OctoboltPortalRenderSystem.ClearFrameBuckets();
+        }
     }
 
     private static void TestWeepVisualHostFallbacksAndClear()
@@ -433,6 +484,14 @@ internal static partial class VisualDagTests
                 );
                 CollectForbiddenTargets(sourceType, edges.Targets, ["ChrysosLib.UI"], violations);
             }
+
+            if (UiForbiddenSources.Any(prefix => IsInNamespacePrefix(edges.OuterNamespace, prefix)))
+                CollectForbiddenTargets(
+                    sourceType,
+                    edges.Targets,
+                    ["WeepForTheDeparted.Common.UI"],
+                    violations
+                );
         }
 
         CheckLeafDisallowed(
@@ -443,6 +502,12 @@ internal static partial class VisualDagTests
         CheckLeafDisallowed(
             graph,
             "WeepForTheDeparted.Common.Visuals.DomainPresentation",
+            violations
+        );
+        CheckTypeDisallowed(
+            graph,
+            "WeepForTheDeparted.Common.Networking.DomainNet",
+            DomainNetForbiddenTargets,
             violations
         );
 
@@ -477,13 +542,20 @@ internal static partial class VisualDagTests
         Dictionary<string, TypeEdgeSet> graph,
         string leafType,
         List<string> violations
+    ) => CheckTypeDisallowed(graph, leafType, LeafDisallowedTargets, violations);
+
+    private static void CheckTypeDisallowed(
+        Dictionary<string, TypeEdgeSet> graph,
+        string typeName,
+        string[] disallowedTargets,
+        List<string> violations
     )
     {
-        if (!graph.TryGetValue(leafType, out TypeEdgeSet? edges))
+        if (!graph.TryGetValue(typeName, out TypeEdgeSet? edges))
             throw new InvalidOperationException(
-                $"[VisualDagTests] Leaf type not found in IL graph: {leafType}"
+                $"[VisualDagTests] Type not found in IL graph: {typeName}"
             );
-        CollectForbiddenTargets(leafType, edges.Targets, LeafDisallowedTargets, violations);
+        CollectForbiddenTargets(typeName, edges.Targets, disallowedTargets, violations);
     }
 
     private static void AssertEdgeExists(

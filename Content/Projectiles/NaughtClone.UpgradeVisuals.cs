@@ -2,7 +2,7 @@ using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using WeepForTheDeparted.Common.UI.NihilityLedger;
+using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -93,9 +93,9 @@ public partial class NaughtClone
             0.5f
             + 0.5f * MathF.Sin(Main.GlobalTimeWrappedHourly * (hasBurningTarget ? 6.5f : 3.2f));
 
-        Color coolViolet = NihilityLedgerTheme.NihilityViolet;
+        Color coolViolet = WeepPalette.NihilityViolet;
         var moltenMagenta = new Color(225, 45, 175);
-        Color searingScarlet = NihilityLedgerTheme.AcheronScarlet;
+        Color searingScarlet = WeepPalette.AcheronScarlet;
 
         Color baseCol =
             heatRatio <= 0.4f
@@ -155,7 +155,7 @@ public partial class NaughtClone
         float baseRot = Main.GlobalTimeWrappedHourly * rotSpeed;
         Color tickGlow = baseCol * (visibility * (0.28f + 0.32f * heatRatio));
         Color tickCore =
-            Color.Lerp(baseCol, NihilityLedgerTheme.HotWhite, 0.45f)
+            Color.Lerp(baseCol, WeepPalette.HotWhite, 0.45f)
             * (visibility * (0.55f + 0.35f * heatRatio));
         for (int i = 0; i < tickCount; i++)
         {

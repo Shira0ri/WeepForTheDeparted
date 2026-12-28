@@ -2,7 +2,6 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
-using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Projectiles;
@@ -20,46 +19,64 @@ internal static partial class WeepCueRouter
                 target.whoAmI
             );
         else
-            Emit(
-                caster,
-                WeepCueId.KnotTransferBeam,
-                origin,
-                target: (ushort)target.whoAmI,
-                targetGeneration: target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
-            );
+            EmitTargeted(caster, WeepCueId.KnotTransferBeam, origin, WeepCueTarget.FromNpc(target));
     }
 
     internal static void Emit(
         NaughtPlayer caster,
         WeepCueId cue,
         Vector2 position,
-        uint cast = 0,
         byte variant = 0,
         int value = 0,
-        ushort target = ushort.MaxValue,
-        uint targetGeneration = 0,
-        float? escalation = null,
-        Vector2 impactSize = default
+        float? escalation = null
     )
     {
         if (Main.netMode == NetmodeID.Server)
         {
-            DomainNet.SendCue(
-                caster,
-                cue,
-                position,
-                cast,
-                variant,
-                value,
-                target,
-                targetGeneration,
-                impactSize
-            );
+            SendCue(caster, cue, position, cast: 0, variant, value, WeepCueTarget.None);
             return;
         }
 
         if (Main.netMode == NetmodeID.SinglePlayer)
             PlayCue(cue, position, variant, escalation);
+    }
+
+    internal static void EmitCast(
+        NaughtPlayer caster,
+        WeepCueId cue,
+        Vector2 position,
+        uint cast,
+        byte variant = 0
+    )
+    {
+        if (Main.netMode == NetmodeID.Server)
+        {
+            SendCue(caster, cue, position, cast, variant, value: 0, WeepCueTarget.None);
+            return;
+        }
+
+        if (Main.netMode == NetmodeID.SinglePlayer)
+            PlayCue(cue, position, variant);
+    }
+
+    internal static void EmitTargeted(
+        NaughtPlayer caster,
+        WeepCueId cue,
+        Vector2 position,
+        WeepCueTarget target,
+        byte variant = 0,
+        int value = 0,
+        uint cast = 0
+    )
+    {
+        if (Main.netMode == NetmodeID.Server)
+        {
+            SendCue(caster, cue, position, cast, variant, value, target);
+            return;
+        }
+
+        if (Main.netMode == NetmodeID.SinglePlayer)
+            PlayCue(cue, position, variant);
     }
 
     internal static void PlayCue(

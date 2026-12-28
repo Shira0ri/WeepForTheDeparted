@@ -156,7 +156,7 @@ internal static class WeepNet
                 DismemberNet.Receive(reader);
                 break;
             case WeepPacketType.PresentationCue:
-                DomainNet.ReceiveCue(reader);
+                WeepCueRouter.Receive(reader);
                 break;
             case WeepPacketType.PlayerVitals:
                 NaughtPlayer.ReceiveVitals(reader);

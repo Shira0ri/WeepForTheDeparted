@@ -356,12 +356,11 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             }
         }
         if (source != null)
-            WeepCueRouter.Emit(
+            WeepCueRouter.EmitTargeted(
                 source,
                 WeepCueId.KnotTransferBeam,
                 origin.Center,
-                target: (ushort)target.whoAmI,
-                targetGeneration: target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
+                WeepCueTarget.FromNpc(target)
             );
     }
 }

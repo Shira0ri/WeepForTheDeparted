@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using Terraria.Localization;
 
 namespace WeepForTheDeparted.Common.UI;
@@ -39,23 +38,14 @@ internal static partial class AcheronCharmsCatalog
         new("EmancipatorWill", 2),
     };
 
-    public static int ToPercent(float ratio) => (int)MathF.Round(ratio * 100f);
+    public static int ToPercent(float ratio) => WeepTextFormatting.ToPercent(ratio);
 
-    public static string FormatSeconds(int ticks)
-    {
-        float seconds = ticks / 60f;
-        if (ticks % 60 == 0)
-            return ((int)seconds).ToString(CultureInfo.InvariantCulture);
-        if (ticks % 6 == 0)
-            return seconds.ToString("0.#", CultureInfo.InvariantCulture);
-        return seconds.ToString("0.##", CultureInfo.InvariantCulture);
-    }
+    public static string FormatSeconds(int ticks) => WeepTextFormatting.FormatSeconds(ticks);
 
     public static string FormatUpdatesSeconds(int updates) =>
-        (updates / 120f).ToString("0.##", CultureInfo.InvariantCulture);
+        WeepTextFormatting.FormatUpdatesSeconds(updates);
 
-    public static string FormatTiles(float pixels) =>
-        (pixels / 16f).ToString("0.##", CultureInfo.InvariantCulture);
+    public static string FormatTiles(float pixels) => WeepTextFormatting.FormatTiles(pixels);
 
     public static bool TryFind(string key, out AcheronCharmDef def)
     {

@@ -314,13 +314,12 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         {
             if (bossAnchor == null)
                 return;
-            WeepCueRouter.Emit(
+            WeepCueRouter.EmitTargeted(
                 player.GetModPlayer<NaughtPlayer>(),
                 WeepCueId.RedOniMilestone,
                 bossAnchor.Center,
-                value: dreamGain,
-                target: (ushort)bossAnchor.whoAmI,
-                targetGeneration: bossAnchor.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
+                WeepCueTarget.FromNpc(bossAnchor),
+                value: dreamGain
             );
             return;
         }

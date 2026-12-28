@@ -101,10 +101,13 @@ internal static partial class DomainNet
     }
 
     private static readonly Field[] fields = new Field[Main.maxPlayers];
-    private static uint eventId,
-        lastCue;
     internal static int SelectedCaster { get; private set; } = -1;
     internal static Field? Selected => SelectedCaster < 0 ? null : fields[SelectedCaster];
+
+    internal static Vector2 GetAudienceOrigin(int slot, Vector2 fallback) =>
+        (uint)slot < (uint)fields.Length && fields[slot] is { } field
+            ? field.AudienceOrigin(slot)
+            : fallback;
 
     internal static ushort ScalePhaseDuration(ushort baseTicks) =>
         (ushort)ChrysosAnimSpeed.ScaleCinematicTicks(baseTicks, minTicks: 1);
@@ -357,7 +360,6 @@ internal static partial class DomainNet
     {
         Array.Clear(fields);
         SelectedCaster = -1;
-        eventId = lastCue = 0;
     }
 
     internal static void Select()

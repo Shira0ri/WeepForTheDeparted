@@ -22,6 +22,7 @@ public sealed class WeepNetworkSystem : ModSystem
         CasterProjectile.ResetGenerations();
         CrimsonKnotGlobalNpc.ResetGenerations();
         DomainNet.Clear();
+        WeepCueRouter.Clear();
         UltimateNet.Clear();
         DismemberNet.Clear();
         WeepNet.ResetMalformedLog();

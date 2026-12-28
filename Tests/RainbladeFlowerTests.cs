@@ -368,10 +368,15 @@ internal static class RainbladeFlowerTests
         Vector2 expectedSize = new(256f, 96f);
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
-            DomainNet.WriteImpactTarget(writer, expectedTarget, expectedGeneration, expectedSize);
+            WeepCueRouter.WriteImpactTarget(
+                writer,
+                expectedTarget,
+                expectedGeneration,
+                expectedSize
+            );
         stream.Position = 0;
         using var reader = new BinaryReader(stream);
-        DomainNet.ReadImpactTarget(
+        WeepCueRouter.ReadImpactTarget(
             reader,
             out ushort target,
             out uint generation,

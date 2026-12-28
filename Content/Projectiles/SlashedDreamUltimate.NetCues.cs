@@ -18,7 +18,13 @@ public partial class SlashedDreamUltimate
     {
         if (Owner is not { } owner)
             return;
-        WeepCueRouter.Emit(owner.GetModPlayer<NaughtPlayer>(), cue, owner.Center, CastId, variant);
+        WeepCueRouter.EmitCast(
+            owner.GetModPlayer<NaughtPlayer>(),
+            cue,
+            owner.Center,
+            CastId,
+            variant
+        );
     }
 
     private Vector2 finisherFocal;
@@ -97,16 +103,14 @@ public partial class SlashedDreamUltimate
     )
     {
         if (Main.netMode == NetmodeID.Server && Owner != null)
-            WeepCueRouter.Emit(
+            WeepCueRouter.EmitTargeted(
                 Owner.GetModPlayer<NaughtPlayer>(),
                 cue,
                 position,
-                CastId,
-                variant,
+                WeepCueTarget.FromNpc(target, includeSize: true),
+                variant: variant,
                 value: value,
-                target: target == null ? ushort.MaxValue : (ushort)target.whoAmI,
-                targetGeneration: target?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0,
-                impactSize: target == null ? Vector2.Zero : new Vector2(target.width, target.height)
+                cast: CastId
             );
     }
 

@@ -16,13 +16,13 @@ public static class NihilityLedgerTheme
     public static readonly Color TextDim = new Color(158, 134, 124);
     public static readonly Color TextDisabled = new Color(96, 78, 74);
 
-    public static readonly Color AcheronScarlet = new Color(238, 26, 56);
+    public static readonly Color AcheronScarlet = WeepPalette.AcheronScarlet;
     public static readonly Color DeepBurgundy = new Color(108, 10, 26);
     public static readonly Color DarkShadow = new Color(38, 4, 10);
 
-    public static readonly Color NihilityViolet = new Color(165, 35, 235);
+    public static readonly Color NihilityViolet = WeepPalette.NihilityViolet;
     public static readonly Color VioletGlow = new Color(205, 75, 255);
-    public static readonly Color HotWhite = new Color(255, 246, 242);
+    public static readonly Color HotWhite = WeepPalette.HotWhite;
 
     public static readonly Color CosmicSurface = new Color(12, 15, 29);
     public static readonly Color CosmicSurfaceAlt = new Color(18, 22, 41);

@@ -9,7 +9,6 @@ using Terraria.Localization;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.UI;
 
 namespace WeepForTheDeparted.Content.Items.Accessories;
 
@@ -65,9 +64,7 @@ public class AlongThePassingShore : ModItem
     private List<TooltipLine> BuildLightConeTooltipLines(int tier)
     {
         const string prefix = "Mods.WeepForTheDeparted.Items.AlongThePassingShore.";
-        string? ledgerKey = AcheronChrysosRegistration.ResolveOptionalKey(
-            ChrysosKeybinds.LedgerKeybind
-        );
+        string? ledgerKey = WeepTextFormatting.ResolveOptionalKey(ChrysosKeybinds.LedgerKeybind);
         string ledgerHint =
             ledgerKey != null
                 ? Language.GetTextValue(prefix + "LedgerHintBound", ledgerKey)

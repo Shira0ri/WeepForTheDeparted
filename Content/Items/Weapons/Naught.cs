@@ -13,7 +13,6 @@ using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
-using WeepForTheDeparted.Common.UI;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Content.Items.Weapons;
@@ -190,9 +189,7 @@ public class Naught : ModItem
 
         int effectiveBase = NihilityProgression.GetScaledBaseDamage();
         int bonusDmg = Math.Max(0, effectiveBase - b.BaseSwordDamage);
-        string? ledgerKey = AcheronChrysosRegistration.ResolveOptionalKey(
-            ChrysosKeybinds.LedgerKeybind
-        );
+        string? ledgerKey = WeepTextFormatting.ResolveOptionalKey(ChrysosKeybinds.LedgerKeybind);
         string ledgerHint =
             ledgerKey != null
                 ? Language.GetTextValue(prefix + "LedgerHintBound", ledgerKey)

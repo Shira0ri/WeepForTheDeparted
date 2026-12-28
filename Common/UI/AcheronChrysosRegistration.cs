@@ -16,7 +16,6 @@ using WeepForTheDeparted.Common.UI.NihilityLedger;
 using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Items.Weapons;
 using WeepForTheDeparted.Content.Projectiles;
-using RT = ChrysosLib.UI.ChrysosUiText;
 
 namespace WeepForTheDeparted.Common.UI;
 
@@ -66,19 +65,10 @@ public class AcheronChrysosRegistration : ModSystem
     }
 
     internal static string ResolveKey(ModKeybind? keybind, string fallback) =>
-        keybind != null ? RT.ResolveKeybind(keybind, fallback) : fallback;
+        WeepTextFormatting.ResolveKey(keybind, fallback);
 
-    internal static string? ResolveOptionalKey(ModKeybind? keybind)
-    {
-        if (keybind == null)
-            return null;
-        string resolved = RT.ResolveKeybind(keybind, string.Empty);
-        return
-            string.IsNullOrEmpty(resolved)
-            || string.Equals(resolved, "None", StringComparison.OrdinalIgnoreCase)
-            ? null
-            : resolved;
-    }
+    internal static string? ResolveOptionalKey(ModKeybind? keybind) =>
+        WeepTextFormatting.ResolveOptionalKey(keybind);
 
     public override void Unload()
     {

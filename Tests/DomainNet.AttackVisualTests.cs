@@ -22,6 +22,7 @@ internal static partial class DomainNet
             for (int i = 0; i < Main.projectile.Length; i++)
                 Main.projectile[i] = new Projectile { active = false };
             RunAttackVisualSnapshotChecks();
+            VerifyAudienceOriginFallback();
             VerifyRevealSurgeCurve();
         }
         finally
@@ -61,8 +62,7 @@ internal static partial class DomainNet
         bool IWeepDomainVisualHost.Contains(int owner, Vector2 worldPos) =>
             Contains(owner, worldPos);
 
-        bool IWeepDomainVisualHost.HasActiveUltimateForOwner(int owner) =>
-            CasterProjectile.Find<Content.Projectiles.SlashedDreamUltimate>(owner) != null;
+        bool IWeepDomainVisualHost.HasActiveUltimateForOwner(int owner) => false;
 
         bool IWeepDomainVisualHost.IsUltimateSilencingMusic(int casterSlot) => false;
 
@@ -98,6 +98,20 @@ internal static partial class DomainNet
         CheckAttackSnapshot(0, Vector2.Zero, false);
         fields[0].Phase = 0;
         CheckAttackSnapshot(0, Vector2.Zero, false);
+    }
+
+    private static void VerifyAudienceOriginFallback()
+    {
+        fields[0] = new Field { Phase = 2, Origin = new Vector2(320f, 180f) };
+        fields[1] = null!;
+        var fallback = new Vector2(99f, 77f);
+        if (
+            GetAudienceOrigin(0, fallback) != fields[0].Origin
+            || GetAudienceOrigin(1, fallback) != fallback
+        )
+            throw new InvalidOperationException(
+                "GetAudienceOrigin must return active field origin and fallback for null slots."
+            );
     }
 
     private static void VerifyRevealSurgeCurve()

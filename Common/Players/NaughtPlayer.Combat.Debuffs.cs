@@ -89,13 +89,12 @@ public partial class NaughtPlayer : ModPlayer
         if (after > before)
         {
             if (Main.netMode == NetmodeID.Server)
-                WeepCueRouter.Emit(
+                WeepCueRouter.EmitTargeted(
                     this,
                     WeepCueId.WitheredRiverApply,
                     target.Center,
-                    variant: before == 0 ? (byte)1 : (byte)0,
-                    target: (ushort)anchor.whoAmI,
-                    targetGeneration: anchorData.SpawnGeneration
+                    WeepCueTarget.FromNpc(anchor),
+                    variant: before == 0 ? (byte)1 : (byte)0
                 );
             if (!Main.dedServ)
             {
