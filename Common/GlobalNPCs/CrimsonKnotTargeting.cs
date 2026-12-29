@@ -19,8 +19,12 @@ internal static class CrimsonKnotTargeting
         if (npc == null || !npc.active)
             return null;
 
-        if (npc.realLife >= 0 && npc.realLife < Main.maxNPCs && Main.npc[npc.realLife].active)
-            return Main.npc[npc.realLife];
+        if (
+            npc.realLife >= 0
+            && npc.realLife < Main.maxNPCs
+            && Main.npc[npc.realLife] is { active: true } anchor
+        )
+            return anchor;
 
         return npc;
     }
@@ -81,7 +85,7 @@ internal static class CrimsonKnotTargeting
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC n = Main.npc[i];
-            if (!n.active)
+            if (n is not { active: true })
                 continue;
 
             if (

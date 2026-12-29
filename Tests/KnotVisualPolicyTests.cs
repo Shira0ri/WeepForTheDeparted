@@ -15,6 +15,7 @@ internal static class KnotVisualPolicyTests
         VerifyBrightnessPulseDoesNotChangeScale();
         VerifySpawnResetClearsVisualFeedback();
         VerifyFlowerAnchorAndHaloMath();
+        VerifyWitheredRiverApplyFlashPolicy();
     }
 
     private static void VerifyStackIndependentPalette()
@@ -279,6 +280,27 @@ internal static class KnotVisualPolicyTests
         )
             throw new InvalidOperationException(
                 "Knot halo offset must clamp sample01 into [minScale, maxScale]."
+            );
+    }
+
+    private static void VerifyWitheredRiverApplyFlashPolicy()
+    {
+        float clampedZero = CrimsonKnotIndicatorRenderer.ComputeWitheredRiverFlashAlpha(-0.4f);
+        float atThreshold = CrimsonKnotIndicatorRenderer.ComputeWitheredRiverFlashAlpha(0.02f);
+        float belowThreshold = CrimsonKnotIndicatorRenderer.ComputeWitheredRiverFlashAlpha(0.015f);
+        float aboveThreshold = CrimsonKnotIndicatorRenderer.ComputeWitheredRiverFlashAlpha(0.025f);
+        float clampedFull = CrimsonKnotIndicatorRenderer.ComputeWitheredRiverFlashAlpha(1.8f);
+        float mid = CrimsonKnotIndicatorRenderer.ComputeWitheredRiverFlashAlpha(0.35f);
+        if (
+            MathF.Abs(clampedZero) > 0.001f
+            || MathF.Abs(atThreshold) > 0.001f
+            || MathF.Abs(belowThreshold) > 0.001f
+            || MathF.Abs(aboveThreshold - 0.025f) > 0.001f
+            || MathF.Abs(clampedFull - 1f) > 0.001f
+            || MathF.Abs(mid - 0.35f) > 0.001f
+        )
+            throw new InvalidOperationException(
+                "Withered River apply-confirm flash alpha must zero <= 0.02f and clamp > 0.02f to [0, 1]."
             );
     }
 }

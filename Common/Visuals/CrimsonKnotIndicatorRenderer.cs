@@ -196,17 +196,24 @@ internal static class CrimsonKnotIndicatorRenderer
         }
     }
 
+    internal const float WitheredRiverFlashThreshold = 0.02f;
+
+    internal static float ComputeWitheredRiverFlashAlpha(float flash)
+    {
+        float clamped = MathHelper.Clamp(flash, 0f, 1f);
+        return clamped <= WitheredRiverFlashThreshold ? 0f : clamped;
+    }
+
     private static void DrawWitheredRiverIndicator(
         SpriteBatch spriteBatch,
         Vector2 screenPos,
         in CrimsonKnotVisualSnapshot snapshot
     )
     {
-        float fade = MathHelper.Clamp(snapshot.WitheredRiverFade, 0f, 1f);
-        if (fade <= 0.02f)
+        float flash = ComputeWitheredRiverFlashAlpha(snapshot.WitheredRiverFlash);
+        if (flash <= 0f)
             return;
 
-        float flash = MathHelper.Clamp(snapshot.WitheredRiverFlash, 0f, 1f);
         float seed = (snapshot.WhoAmI * 0.618f) % 1f;
         Vector2 center = snapshot.Center - screenPos;
         float radius = MathHelper.Clamp(
@@ -215,10 +222,10 @@ internal static class CrimsonKnotIndicatorRenderer
             62f
         );
 
-        if (TryDrawWitheredSealShader(spriteBatch, center, radius, fade, flash, seed))
+        if (TryDrawWitheredSealShader(spriteBatch, center, radius, flash, flash, seed))
             return;
 
-        DrawWitheredSealFallback(spriteBatch, center, radius, fade, seed);
+        DrawWitheredSealFallback(spriteBatch, center, radius, flash, seed);
     }
 
     private static bool TryDrawWitheredSealShader(

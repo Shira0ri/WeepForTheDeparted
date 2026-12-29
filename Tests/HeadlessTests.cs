@@ -97,6 +97,7 @@ public static partial class HeadlessTests
         Run(nameof(NaughtPlayer.RunDomainEligibilityTests), NaughtPlayer.RunDomainEligibilityTests);
         Run("AcheronLightConeTests.Run", AcheronLightConeTests.Run);
         Run("AcheronUiTests.Run", AcheronUiTests.Run);
+        Run("AcheronStatusRegistrationTests.Run", AcheronStatusRegistrationTests.Run);
         Run("NaughtAttackSpeedTests.Run", NaughtAttackSpeedTests.Run);
         Run(nameof(NaughtPlayer.RunWave2AuditTests), NaughtPlayer.RunWave2AuditTests);
         Run("Beat3HitGeometryTests.Run", Beat3HitGeometryTests.Run);

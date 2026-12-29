@@ -629,4 +629,53 @@ InscriptionsUI: {
 	SocketLocked: "{0} [Locked]"
 }
 
+UI: {
+	EnemyStatus: {
+		AbyssGrip: {
+			Name: The Abyss
+			Summary: "{0:0.#}% Vulnerability (+{1:0.#}%/debuff, {2}/{3} debuffs; {4}% cap)"
+		}
+
+		WitheredRiver: {
+			Name: Withered River
+			Summary: "Proportional {0}% DR bypass (up to {1}% cap); armor-pen fallback vs 0% DR"
+		}
+
+		NihilityDomain: {
+			Name: Crimson Nihility
+			Summary: "-{0}% DR ({1}% DEF fallback)"
+		}
+
+		MirageFizzle: {
+			Name: Mirage Fizzle
+			Summary: "Up to +{0:0.#}% Final Melee DMG (scales with close proximity; max +{1:0.#}% at {2} debuffs)"
+		}
+
+		ShadowCrucible: {
+			Name: Shadow Crucible
+			Summary: "{0:0.##}x DoT amp; stores {1}% for cycle detonation"
+		}
+
+		CrimsonKnot: {
+			Name: Crimson Knot
+			Summary: "{0}/{1} stacks (anchored; detonates on Ultimate)"
+		}
+
+		MarionetteBind: {
+			Name: Marionette Bind
+			Summary: "{0}/{1} tethers ({2}% shared DMG)"
+		}
+
+		CrucibleBrand: {
+			Name: Crucible Brand
+			Summary: "{0}/{1} auras · {2}% charge ({3:0.##}x DoT)"
+		}
+
+		NihilityTimeStop: {
+			Name: Suspended State
+			Summary: Frozen in Nihility stasis (AI, velocity, and DoTs suspended)
+		}
+	}
+}
+
 Conditions.SinglePlayerOnly: Only craftable in Single Player

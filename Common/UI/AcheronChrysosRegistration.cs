@@ -38,6 +38,7 @@ public class AcheronChrysosRegistration : ModSystem
     {
         _emblemAsset = Main.dedServ ? null : ModContent.Request<Texture2D>(EmblemTexturePath);
         AcheronUltOrbRenderer.Load(Mod);
+        AcheronStatusRegistration.RegisterAll();
 
         if (!Main.dedServ)
         {
@@ -64,6 +65,7 @@ public class AcheronChrysosRegistration : ModSystem
     public override void Unload()
     {
         _emblemAsset = null;
+        AcheronStatusRegistration.Unload();
         AcheronUltOrbRenderer.Unload();
         AcheronLedgerBuilder.Unload();
         AcheronCharmsTab.Unload();
