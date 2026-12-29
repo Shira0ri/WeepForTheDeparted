@@ -63,6 +63,7 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
     internal readonly UltimateTimeline timeline = new();
     internal readonly UltimateChoreoState choreo = new();
     private readonly UltimateCameraDirector cameraDirector = new();
+    private UltimateStrikePlanner.SwingCueState swingCueState;
 
     internal bool IsFastUltimateEnabled => timeline.IsFastUltimateEnabled;
 
@@ -129,8 +130,7 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
     public float BladeMidZ => choreo.BladeMidZ;
     public float BladeGlowIntensity => choreo.BladeGlowIntensity;
     public bool IsSheathPoseActive =>
-        Timer <= UnsheathDuration
-        || (isSheathing && UltimateFinisherBridge.IsClassicSheathEnabled());
+        UltimateChoreographyEvaluator.IsSheathPoseActive(Timer, UnsheathDuration, isSheathing);
     public float CurrentSheathSlideDist => choreo.CurrentSheathSlideDist;
 
     internal readonly Ult3DScene Scene = new();
@@ -236,7 +236,8 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
         if (AdvanceHitstop(naughtPlayer))
             return;
 
-        Scene.AdvanceBuffers();
+        if (!Main.dedServ)
+            Scene.AdvanceBuffers();
 
         ProcessUnsheathMilestones(naughtPlayer);
         ProcessPendingStrikes();
@@ -254,10 +255,18 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
             }
         }
 
-        UpdateChoreographyAndPlayerPose();
-        Owner.direction = VisualDrawDirection >= 0 ? 1 : -1;
-        SyncScene();
-        UpdateUltCameraDirector(naughtPlayer);
+        int authorityDir = UpdateAuthorityCueAndAnchorState();
+        if (!Main.dedServ)
+        {
+            UpdateChoreographyAndPlayerPose();
+            Owner.direction = VisualDrawDirection >= 0 ? 1 : -1;
+            SyncScene();
+            UpdateUltCameraDirector(naughtPlayer);
+        }
+        else
+        {
+            Owner.direction = authorityDir;
+        }
     }
 
     public override bool PreDraw(ref Color lightColor) => false;

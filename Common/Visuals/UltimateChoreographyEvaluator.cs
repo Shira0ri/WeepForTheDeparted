@@ -11,6 +11,16 @@ namespace WeepForTheDeparted.Common.Visuals;
 internal static class UltimateChoreographyEvaluator
 {
     [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct ResurgeSeamGeometry(
+        Vector2 WindupWorld,
+        Vector2 FlashEndWorld,
+        Vector2 FinalSettleWorld,
+        Vector2 EpicenterWorld,
+        float WorldSeamAngle,
+        float RibbonZoom
+    );
+
+    [StructLayout(LayoutKind.Auto)]
     internal readonly struct FrameInput
     {
         public int OwnerSlot { get; init; }
@@ -37,72 +47,57 @@ internal static class UltimateChoreographyEvaluator
         public int SheathSettleDuration { get; init; }
         public bool IsFastUltimateEnabled { get; init; }
         public float PreemptiveForwardOffset { get; init; }
-        public Vector2 ResurgeWindupWorld { get; init; }
-        public Vector2 ResurgeFlashEndWorld { get; init; }
-        public Vector2 ResurgeFinalSettleWorld { get; init; }
-        public Vector2 ResurgeEpicenterWorld { get; init; }
-        public float ResurgeWorldSeamAngle { get; init; }
-        public float ResurgeRibbonZoom { get; init; }
+        public ResurgeSeamGeometry ResurgeSeam { get; init; }
     }
+
+    internal static bool IsSheathPoseActive(int timer, int unsheathDuration, bool isSheathing) =>
+        timer <= unsheathDuration
+        || (isSheathing && UltimateFinisherBridge.IsClassicSheathEnabled());
 
     internal static void UpdateFrame(
         UltimateChoreoState state,
         Ult3DScene scene,
         Player owner,
-        in FrameInput input,
-        out bool triggerWindupCue,
-        out int katanaVariantCue
+        in FrameInput input
     )
     {
-        triggerWindupCue = false;
-        katanaVariantCue = -1;
+        if (Main.dedServ)
+            return;
 
-        int firstNewAfterimage = scene.Afterimages.Count;
-        UpdateChoreographyAndBlade(
-            state,
-            scene,
-            owner,
-            in input,
-            ref triggerWindupCue,
-            ref katanaVariantCue
+        bool isSheathPoseActive = IsSheathPoseActive(
+            input.Timer,
+            input.UnsheathDuration,
+            input.IsSheathing
         );
+        int firstNewAfterimage = scene.Afterimages.Count;
+        UpdateChoreographyAndBlade(state, scene, owner, in input, isSheathPoseActive);
 
-        bool isSheathPoseActive =
-            input.Timer <= input.UnsheathDuration
-            || (input.IsSheathing && UltimateFinisherBridge.IsClassicSheathEnabled());
-        if (!Main.dedServ)
-        {
-            state.SetPlayerPose(
-                UltimatePlayerPoseBuilder.EvaluateAndApplyToAfterimages(
-                    scene,
-                    firstNewAfterimage,
-                    owner,
-                    state.VisualDrawDirection,
-                    state.Hilt3D,
-                    state.Tip3D,
-                    input.SafeFrameOrigin,
-                    input.LockedFacingDir,
-                    isSheathPoseActive,
-                    input.IsSheathing,
-                    input.IsSwinging,
-                    input.Timer,
-                    input.UnsheathDuration,
-                    input.SheathTimer,
-                    input.SheathSlideDuration
-                )
-            );
-        }
+        state.SetPlayerPose(
+            UltimatePlayerPoseBuilder.EvaluateAndApplyToAfterimages(
+                scene,
+                firstNewAfterimage,
+                owner,
+                state.VisualDrawDirection,
+                state.Hilt3D,
+                state.Tip3D,
+                input.SafeFrameOrigin,
+                input.LockedFacingDir,
+                isSheathPoseActive,
+                input.IsSheathing,
+                input.IsSwinging,
+                input.Timer,
+                input.UnsheathDuration,
+                input.SheathTimer,
+                input.SheathSlideDuration
+            )
+        );
     }
 
-    internal static (
-        Vector2 WindupWorld,
-        Vector2 FlashEndWorld,
-        Vector2 FinalSettleWorld,
-        Vector2 EpicenterWorld,
-        float WorldSeamAngle
-    ) ComputeFallbackResurgeSeamGeometry(Vector2 anchorWorld, int lockedFacingDir)
-    {
-        return (
+    internal static ResurgeSeamGeometry ComputeFallbackResurgeSeamGeometry(
+        Vector2 anchorWorld,
+        int lockedFacingDir
+    ) =>
+        new(
             UltimateResurgePose.ComputeFallbackSeamPoint(
                 anchorWorld,
                 ScreenBreakFinisherTuning.ResurgeWindupArtX,
@@ -119,17 +114,16 @@ internal static class UltimateChoreographyEvaluator
                 lockedFacingDir
             ),
             anchorWorld,
-            UltimateFinisherBridge.GetSeamAngle(lockedFacingDir)
+            UltimateFinisherBridge.GetSeamAngle(lockedFacingDir),
+            RibbonZoom: 1f
         );
-    }
 
     private static void UpdateChoreographyAndBlade(
         UltimateChoreoState state,
         Ult3DScene scene,
         Player owner,
         in FrameInput input,
-        ref bool triggerWindupCue,
-        ref int katanaVariantCue
+        bool isSheathPoseActive
     )
     {
         UltCoord3D prevPos = state.PlayerPos3D;
@@ -142,7 +136,7 @@ internal static class UltimateChoreographyEvaluator
 
         if (input.IsSheathing)
         {
-            if (UltimateFinisherBridge.IsClassicSheathEnabled())
+            if (isSheathPoseActive)
                 UpdateReverseSheathingPose(state, scene, owner, prevPos, in input);
             else
                 UpdateScreenBreakHoldPose(state, prevPos, in input);
@@ -151,14 +145,7 @@ internal static class UltimateChoreographyEvaluator
 
         if (input.IsSwinging)
         {
-            UpdateActiveSlash3D(
-                state,
-                scene,
-                prevPos,
-                in input,
-                ref triggerWindupCue,
-                ref katanaVariantCue
-            );
+            UpdateActiveSlash3D(state, scene, prevPos, in input);
         }
         else
         {
@@ -178,9 +165,7 @@ internal static class UltimateChoreographyEvaluator
         UltimateChoreoState state,
         Ult3DScene scene,
         UltCoord3D prevPos,
-        in FrameInput input,
-        ref bool triggerWindupCue,
-        ref int katanaVariantCue
+        in FrameInput input
     )
     {
         if (input.SwingType == 0)
@@ -197,9 +182,7 @@ internal static class UltimateChoreographyEvaluator
                 input.PrePhaseEndTick,
                 input.CoilEndTick,
                 input.BlurEndTick,
-                input.SwingDuration,
-                ref triggerWindupCue,
-                ref katanaVariantCue
+                input.SwingDuration
             );
         }
         else if (input.SwingType == 1)
@@ -216,9 +199,7 @@ internal static class UltimateChoreographyEvaluator
                 input.PrePhaseEndTick,
                 input.CoilEndTick,
                 input.BlurEndTick,
-                input.SwingDuration,
-                ref triggerWindupCue,
-                ref katanaVariantCue
+                input.SwingDuration
             );
         }
         else if (input.SwingType == 2)
@@ -245,24 +226,18 @@ internal static class UltimateChoreographyEvaluator
                 SafeFrameOrigin = input.SafeFrameOrigin,
                 LockedFacingDir = input.LockedFacingDir,
                 IsFastUltimateEnabled = input.IsFastUltimateEnabled,
-                WindupWorld = input.ResurgeWindupWorld,
-                FlashEndWorld = input.ResurgeFlashEndWorld,
-                FinalSettleWorld = input.ResurgeFinalSettleWorld,
-                EpicenterWorld = input.ResurgeEpicenterWorld,
-                WorldSeamAngle = input.ResurgeWorldSeamAngle,
-                RibbonZoom = input.ResurgeRibbonZoom,
+                WindupWorld = input.ResurgeSeam.WindupWorld,
+                FlashEndWorld = input.ResurgeSeam.FlashEndWorld,
+                FinalSettleWorld = input.ResurgeSeam.FinalSettleWorld,
+                EpicenterWorld = input.ResurgeSeam.EpicenterWorld,
+                WorldSeamAngle = input.ResurgeSeam.WorldSeamAngle,
+                RibbonZoom = input.ResurgeSeam.RibbonZoom,
                 SwingTimer = input.SwingTimer,
                 CoilEndTick = input.CoilEndTick,
                 BlurEndTick = input.BlurEndTick,
                 SwingDuration = input.SwingDuration,
             };
-            UltimateResurgePose.Evaluate(
-                state,
-                scene,
-                prevPos,
-                in resurgeInput,
-                ref katanaVariantCue
-            );
+            UltimateResurgePose.Evaluate(state, scene, prevPos, in resurgeInput);
         }
     }
 

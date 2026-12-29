@@ -33,7 +33,7 @@ public partial class NaughtHeldSwing
             bool inDomain =
                 slash.DomainRed
                 || owner.GetModPlayer<NaughtPlayer>().IsTargetInAnyDomainForE4(owner.MountedCenter);
-            bool checking = NaughtSureHitEvaluator.IsSureHitDebugChecking(
+            bool checking = NaughtSureHitDebugRenderer.IsSureHitDebugChecking(
                 slash.LastSureHitCheckAge,
                 ComboAge
             );
@@ -57,13 +57,13 @@ public partial class NaughtHeldSwing
     {
         float maxRange = inDomain ? WeepBalance.SureHitDomainRangePx : WeepBalance.SureHitRangePx;
         float maxRangeSq = maxRange * maxRange;
-        Rectangle viewport = NaughtSureHitEvaluator.ComputeDebugViewport();
+        Rectangle viewport = NaughtSureHitDebugRenderer.ComputeDebugViewport();
 
         foreach (NPC npc in Main.ActiveNPCs)
         {
             if (
                 !NaughtSureHitEvaluator.IsSureHitCandidate(npc)
-                || !NaughtSureHitEvaluator.IsNearbyAndVisible(
+                || !NaughtSureHitDebugRenderer.IsNearbyAndVisible(
                     npc,
                     owner.Center,
                     maxRangeSq,
@@ -72,15 +72,27 @@ public partial class NaughtHeldSwing
             )
                 continue;
 
-            Color color = NaughtSureHitEvaluator.ResolveSureHitDebugColor(
-                owner.Center,
-                npc,
-                slash.SureHitTargets.Contains(npc.whoAmI),
-                slash.Beat,
-                slash.Aim,
-                inDomain
+            bool alreadyHit = slash.SureHitTargets.Contains(npc.whoAmI);
+            bool isRailExecution = false;
+            bool accepted =
+                !alreadyHit
+                && NaughtSureHitEvaluator.IsSureHitTarget(
+                    owner.Center,
+                    npc,
+                    alreadyHit: false,
+                    slash.Beat,
+                    inDomain,
+                    slash.Aim.ToRotationVector2(),
+                    out _,
+                    out isRailExecution
+                );
+            NaughtSureHitDebugRenderer.DrawSureHitDebugTarget(
+                spriteBatch,
+                npc.Hitbox,
+                alreadyHit,
+                accepted,
+                isRailExecution
             );
-            NaughtSureHitDebugRenderer.DrawNpcHitbox(spriteBatch, npc.Hitbox, color);
         }
     }
 }

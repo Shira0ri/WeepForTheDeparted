@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Tests;
@@ -15,6 +16,8 @@ internal static class NaughtSureHitAndE4Tests
     {
         TestHeldSwingDoubleHitModifyAndTracking();
         TestE4DomainShredAndDefenseCap();
+        TestSureHitDebugRendererHelpers();
+        TestHeldSwingDedServAuthoritativePose();
     }
 
     private static void TestHeldSwingDoubleHitModifyAndTracking()
@@ -152,6 +155,162 @@ internal static class NaughtSureHitAndE4Tests
         Check(
             MathF.Abs(ChrysosCombatModifiers.GetDefenseShredMultiplier(npc) - 1f) < 0.0001f,
             "UnregisterDamageReductionShredBuff must fully restore neutral defense multiplier."
+        );
+    }
+
+    private static void TestSureHitDebugRendererHelpers()
+    {
+        Check(
+            NaughtSureHitDebugRenderer.ResolveSureHitDebugColor(
+                alreadyHit: true,
+                accepted: true,
+                isRailExecution: true
+            ) == NaughtSureHitDebugTuning.HitTarget,
+            "Already-hit debug color mismatch."
+        );
+        Check(
+            NaughtSureHitDebugRenderer.ResolveSureHitDebugColor(
+                alreadyHit: false,
+                accepted: false,
+                isRailExecution: false
+            ) == NaughtSureHitDebugTuning.RejectedTarget,
+            "Rejected debug color mismatch."
+        );
+        Check(
+            NaughtSureHitDebugRenderer.ResolveSureHitDebugColor(
+                alreadyHit: false,
+                accepted: true,
+                isRailExecution: true
+            ) == NaughtSureHitDebugTuning.PrecisionTarget,
+            "Precision rail debug color mismatch."
+        );
+        Check(
+            NaughtSureHitDebugRenderer.ResolveSureHitDebugColor(
+                alreadyHit: false,
+                accepted: true,
+                isRailExecution: false
+            ) == NaughtSureHitDebugTuning.DomainTarget,
+            "Domain debug color mismatch."
+        );
+
+        Check(
+            NaughtSureHitDebugRenderer.IsSureHitDebugChecking(
+                10f,
+                10f + NaughtSureHitDebugTuning.CheckAgeTolerance * 0.5f
+            )
+                && !NaughtSureHitDebugRenderer.IsSureHitDebugChecking(
+                    10f,
+                    10f + NaughtSureHitDebugTuning.CheckAgeTolerance + 1f
+                ),
+            "IsSureHitDebugChecking tolerance mismatch."
+        );
+
+        var viewport = new Rectangle(0, 0, 800, 600);
+        var nearVisible = new NPC
+        {
+            position = new Vector2(120f, 100f),
+            width = 32,
+            height = 32,
+        };
+        var offscreen = new NPC
+        {
+            position = new Vector2(900f, 100f),
+            width = 32,
+            height = 32,
+        };
+        Check(
+            NaughtSureHitDebugRenderer.IsNearbyAndVisible(
+                nearVisible,
+                new Vector2(100f, 100f),
+                maxRangeSq: 400f * 400f,
+                viewport
+            ),
+            "Nearby visible NPC should pass visibility filter."
+        );
+        Check(
+            !NaughtSureHitDebugRenderer.IsNearbyAndVisible(
+                nearVisible,
+                new Vector2(100f, 100f),
+                maxRangeSq: 10f * 10f,
+                viewport
+            ),
+            "Out-of-range NPC should fail visibility filter."
+        );
+        Check(
+            !NaughtSureHitDebugRenderer.IsNearbyAndVisible(
+                offscreen,
+                new Vector2(780f, 100f),
+                maxRangeSq: 400f * 400f,
+                viewport
+            ),
+            "Offscreen NPC should fail visibility filter."
+        );
+    }
+
+    private static void TestHeldSwingDedServAuthoritativePose()
+    {
+        Player? previousPlayer = Main.player[0];
+        bool previousDedServ = Main.dedServ;
+        try
+        {
+            Main.dedServ = true;
+            var owner = new Player
+            {
+                whoAmI = 0,
+                active = true,
+                position = new Vector2(240f, 180f),
+                width = 20,
+                height = 42,
+                direction = 1,
+                heldProj = -1,
+                itemTime = 0,
+                itemAnimation = 0,
+                itemRotation = 0.42f,
+            };
+            Main.player[0] = owner;
+
+            var projectile = new Projectile
+            {
+                whoAmI = 19,
+                active = true,
+                owner = 0,
+                timeLeft = 1,
+                Center = Vector2.Zero,
+            };
+            var swing = (NaughtHeldSwing)new NaughtHeldSwing().NewInstance(projectile);
+            swing.ActiveSlashes.Add(new NaughtHeldSwing.ActiveSlash { Facing = -1 });
+
+            swing.UpdateAuthoritativePose();
+            AssertAuthoritativePose(Main.player[0], projectile, expectedFacing: -1);
+
+            var presenter = new NaughtHeldSwingBladePresenter();
+            presenter.UpdateClientPlayerPose(owner);
+            Check(
+                MathF.Abs(owner.itemRotation - 0.42f) < 0.0001f,
+                "NaughtHeldSwingBladePresenter.UpdateClientPlayerPose must be a no-op on dedServ."
+            );
+        }
+        finally
+        {
+            Main.player[0] = previousPlayer;
+            Main.dedServ = previousDedServ;
+        }
+    }
+
+    private static void AssertAuthoritativePose(
+        Player owner,
+        Projectile projectile,
+        int expectedFacing
+    )
+    {
+        Check(
+            owner.heldProj == projectile.whoAmI
+                && owner.direction == expectedFacing
+                && owner.itemTime == 2
+                && owner.itemAnimation == 2
+                && projectile.timeLeft == 10
+                && Vector2.DistanceSquared(projectile.Center, owner.MountedCenter) < 0.001f,
+            "NaughtHeldSwing.UpdateAuthoritativePose failed to apply authoritative entity state on dedServ."
         );
     }
 

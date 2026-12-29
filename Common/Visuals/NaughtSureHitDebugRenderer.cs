@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -6,6 +7,67 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 internal static class NaughtSureHitDebugRenderer
 {
+    internal static bool IsSureHitDebugChecking(float lastCheckAge, float currentAge) =>
+        MathF.Abs(lastCheckAge - currentAge) <= NaughtSureHitDebugTuning.CheckAgeTolerance;
+
+    internal static Rectangle ComputeDebugViewport()
+    {
+        float zoomX = Math.Max(0.25f, MathF.Abs(Main.GameViewMatrix.Zoom.X));
+        float zoomY = Math.Max(0.25f, MathF.Abs(Main.GameViewMatrix.Zoom.Y));
+        float viewW = Main.screenWidth / zoomX;
+        float viewH = Main.screenHeight / zoomY;
+        return new Rectangle(
+            (int)(Main.screenPosition.X + (Main.screenWidth - viewW) * 0.5f),
+            (int)(Main.screenPosition.Y + (Main.screenHeight - viewH) * 0.5f),
+            (int)viewW,
+            (int)viewH
+        );
+    }
+
+    internal static bool IsNearbyAndVisible(
+        NPC npc,
+        Vector2 ownerCenter,
+        float maxRangeSq,
+        Rectangle viewport
+    )
+    {
+        Vector2 nearestPoint = npc.Hitbox.ClosestPointInRect(ownerCenter);
+        if (Vector2.DistanceSquared(nearestPoint, ownerCenter) > maxRangeSq)
+            return false;
+
+        return viewport.Intersects(npc.Hitbox);
+    }
+
+    internal static Color ResolveSureHitDebugColor(
+        bool alreadyHit,
+        bool accepted,
+        bool isRailExecution
+    )
+    {
+        if (alreadyHit)
+            return NaughtSureHitDebugTuning.HitTarget;
+
+        if (!accepted)
+            return NaughtSureHitDebugTuning.RejectedTarget;
+
+        return isRailExecution
+            ? NaughtSureHitDebugTuning.PrecisionTarget
+            : NaughtSureHitDebugTuning.DomainTarget;
+    }
+
+    internal static void DrawSureHitDebugTarget(
+        SpriteBatch spriteBatch,
+        Rectangle hitbox,
+        bool alreadyHit,
+        bool accepted,
+        bool isRailExecution
+    ) =>
+        DrawNpcHitbox(
+            spriteBatch,
+            hitbox,
+            ResolveSureHitDebugColor(alreadyHit, accepted, isRailExecution)
+        );
+
     internal static void DrawSureHitDebugRail(
         SpriteBatch spriteBatch,
         Vector2 origin,

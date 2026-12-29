@@ -230,8 +230,12 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
         UpdateActiveSlashEvents();
         if (!localHitStopped)
         {
-            UpdateBladePose();
-            bladePresenter.UpdatePlayerPose(Owner, Projectile);
+            UpdateAuthoritativePose();
+            if (!Main.dedServ)
+            {
+                UpdateBladePose();
+                bladePresenter.UpdateClientPlayerPose(Owner);
+            }
         }
 
         if (WeepNet.Authority && beatElapsed >= BeatDuration)
@@ -246,6 +250,19 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
                 Projectile.Kill();
             }
         }
+    }
+
+    internal void UpdateAuthoritativePose()
+    {
+        if (Owner == null)
+            return;
+
+        int facing = ActiveSlashes.Count > 0 ? ActiveSlashes[^1].Facing : lockedDirection;
+        Owner.heldProj = Projectile.whoAmI;
+        Owner.direction = facing;
+        Owner.itemTime = Owner.itemAnimation = 2;
+        Projectile.Center = Owner.MountedCenter;
+        Projectile.timeLeft = 10;
     }
 
     private void UpdateBladePose()

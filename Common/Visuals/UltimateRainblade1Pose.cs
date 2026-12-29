@@ -19,9 +19,7 @@ internal static class UltimateRainblade1Pose
         int prePhaseEndTick,
         int coilEndTick,
         int blurEndTick,
-        int swingDuration,
-        ref bool triggerWindupCue,
-        ref int katanaVariantCue
+        int swingDuration
     )
     {
         UltCoord3D preEndPos = new(preFwd, -6f, -215f);
@@ -41,8 +39,7 @@ internal static class UltimateRainblade1Pose
                 preFwd,
                 preEndPos,
                 swingTimer,
-                prePhaseEndTick,
-                ref katanaVariantCue
+                prePhaseEndTick
             );
         }
         else if (swingTimer < coilEndTick)
@@ -56,8 +53,7 @@ internal static class UltimateRainblade1Pose
                 coilPos,
                 swingTimer,
                 prePhaseEndTick,
-                coilEndTick,
-                ref triggerWindupCue
+                coilEndTick
             );
         }
         else if (swingTimer <= blurEndTick)
@@ -104,14 +100,12 @@ internal static class UltimateRainblade1Pose
         UltCoord3D coilPos,
         int swingTimer,
         int prePhaseEndTick,
-        int coilEndTick,
-        ref bool triggerWindupCue
+        int coilEndTick
     )
     {
-        if (!state.WindupAudioPlayed)
+        if (!state.CoilRippleSpawned)
         {
-            state.WindupAudioPlayed = true;
-            triggerWindupCue = true;
+            state.CoilRippleSpawned = true;
             UltimateChoreoState.SpawnWaterRipple(
                 scene,
                 new UltCoord3D(coilPos.F, UltimateChoreoState.WaterPlaneU, coilPos.Z),
@@ -329,8 +323,7 @@ internal static class UltimateRainblade1Pose
         float preFwd,
         UltCoord3D preEndPos,
         int swingTimer,
-        int prePhaseEndTick,
-        ref int katanaVariantCue
+        int prePhaseEndTick
     )
     {
         float p = swingTimer / (float)Math.Max(1, prePhaseEndTick);
@@ -340,7 +333,6 @@ internal static class UltimateRainblade1Pose
         if (!state.PreRippleSpawned)
         {
             state.PreRippleSpawned = true;
-            katanaVariantCue = 0;
             UltimateChoreoState.SpawnWaterRipple(
                 scene,
                 new UltCoord3D(

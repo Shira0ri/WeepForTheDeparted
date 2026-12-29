@@ -1,5 +1,4 @@
 using System;
-using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -8,6 +7,7 @@ using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -37,18 +37,20 @@ public partial class NaughtHeldSwing
             return;
 
         Vector2 aimDir = slash.Aim.ToRotationVector2();
-        TriggerSureHitSwingStart(owner, slash, inDomain, isLocalOwner, aimDir);
+        if (isLocalOwner && !inDomain && !slash.SureHitJuiceTriggered)
+        {
+            slash.SureHitJuiceTriggered = true;
+            NaughtHeldSwingVfx.TriggerSureHitSwingJuice(owner.Center, aimDir);
+        }
 
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         int beatDamage = WeepNet.Authority ? ResolveBeatDamage(naughtPlayer, slash) : 0;
         var targets = ProcessSureHitTargets(owner, slash, inDomain, beatDamage, aimDir);
-        TriggerSureHitCompletion(
-            slash,
-            isLocalOwner,
-            targets.HasRailExecution,
-            targets.RailHitPos,
-            aimDir
-        );
+        if (targets.HasRailExecution && isLocalOwner && !slash.RailExecutionJuiceTriggered)
+        {
+            slash.RailExecutionJuiceTriggered = true;
+            NaughtHeldSwingVfx.TriggerRailExecutionJuice(targets.RailHitPos, aimDir);
+        }
     }
 
     private (bool HasRailExecution, Vector2 RailHitPos) ProcessSureHitTargets(
@@ -94,36 +96,6 @@ public partial class NaughtHeldSwing
         }
 
         return (hasRailExecution, railHitPos);
-    }
-
-    private static void TriggerSureHitCompletion(
-        ActiveSlash slash,
-        bool isLocalOwner,
-        bool hasRailExecution,
-        Vector2 railHitPos,
-        Vector2 aimDir
-    )
-    {
-        if (hasRailExecution && isLocalOwner && !slash.RailExecutionJuiceTriggered)
-        {
-            slash.RailExecutionJuiceTriggered = true;
-            TriggerRailExecutionJuice(railHitPos, aimDir);
-        }
-    }
-
-    private static void TriggerSureHitSwingStart(
-        Player owner,
-        ActiveSlash slash,
-        bool inDomain,
-        bool isLocalOwner,
-        Vector2 aimDir
-    )
-    {
-        if (!isLocalOwner || inDomain || slash.SureHitJuiceTriggered)
-            return;
-
-        slash.SureHitJuiceTriggered = true;
-        TriggerSureHitSwingJuice(owner.Center, aimDir);
     }
 
     private void ApplySureHitStrike(
@@ -249,23 +221,4 @@ public partial class NaughtHeldSwing
             * sizeScaling.OvercapDamageMult;
         return naughtPlayer.GetNaughtDamage(dmgMult);
     }
-
-    private static void TriggerSureHitSwingJuice(Vector2 origin, Vector2 aimDir) =>
-        ChrysosJuice.Trigger(
-            ChrysosJuiceTier.Small,
-            origin,
-            aimDir,
-            traumaCap: 0.25f,
-            allowZoom: false
-        );
-
-    private static void TriggerRailExecutionJuice(Vector2 hitPos, Vector2 aimDir) =>
-        ChrysosJuice.Trigger(
-            ChrysosJuiceTier.Medium,
-            hitPos,
-            aimDir,
-            traumaCap: 0.58f,
-            allowZoom: false,
-            hitStopOverride: 4
-        );
 }

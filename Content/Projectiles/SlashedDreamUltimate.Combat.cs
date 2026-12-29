@@ -27,9 +27,12 @@ public partial class SlashedDreamUltimate : WeepProjectile
             MirrorRainbladeWithClones();
         }
 
-        choreo.StageStartPos3D = choreo.PlayerPos3D;
-        choreo.StageStartLean = choreo.PlayerLeanShear;
-        choreo.ResetSwingFlags();
+        if (!Main.dedServ)
+        {
+            choreo.StageStartPos3D = choreo.PlayerPos3D;
+            choreo.StageStartLean = choreo.PlayerLeanShear;
+            choreo.ResetSwingFlags();
+        }
 
         if (SlashStage == 3)
         {
@@ -44,10 +47,10 @@ public partial class SlashedDreamUltimate : WeepProjectile
             abilityAnimSpeed
         );
         SlashStage = started.NextSlashStage;
+        swingCueState.Reset(windupAlreadySent: started.PlayWindupImmediately);
 
         if (started.PlayWindupImmediately)
         {
-            choreo.WindupAudioPlayed = true;
             PlayWindupSounds();
         }
 
@@ -111,16 +114,15 @@ public partial class SlashedDreamUltimate : WeepProjectile
         int nextFacing = ResolveResurgeFacingDir(LockedFacingDir, UltOrigin, primary);
         if (nextFacing != LockedFacingDir)
         {
-            Vector2 prevWorld = UltimateChoreoState.Project(
-                choreo.StageStartPos3D,
-                SafeFrameOrigin,
-                LockedFacingDir,
-                out _
-            );
+            int prevFacing = LockedFacingDir;
             LockedFacingDir = nextFacing;
-            choreo.VisualDrawDirection = nextFacing;
-            choreo.StageStartPos3D = WorldPosTo3DAtZ(prevWorld, choreo.StageStartPos3D.Z);
-            choreo.PlayerPos3D = choreo.StageStartPos3D;
+            if (!Main.dedServ)
+                choreo.ReprojectOnFacingFlip(
+                    SafeFrameOrigin,
+                    prevFacing,
+                    nextFacing,
+                    syncStageStart: true
+                );
             if (Owner != null)
                 Owner.direction = nextFacing;
         }
@@ -128,7 +130,10 @@ public partial class SlashedDreamUltimate : WeepProjectile
         resurgeAnchorWorld = primary != null ? primary.Center : SafeFrameOrigin;
         resurgeAnchorInitialized = true;
         resurgeAnchorLocked = false;
-        cameraDirector.ResetResurgeCapture();
-        choreo.ResurgeSettlePos3D = UltCoord3D.Zero;
+        if (!Main.dedServ)
+        {
+            cameraDirector.ResetResurgeCapture();
+            choreo.ResurgeSettlePos3D = UltCoord3D.Zero;
+        }
     }
 }

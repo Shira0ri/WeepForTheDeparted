@@ -137,8 +137,11 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (step.Started)
         {
             hiddenCameraReleased = false;
-            choreo.SheathStartPos3D = choreo.PlayerPos3D;
-            choreo.SheathStartLean = choreo.PlayerLeanShear;
+            if (!Main.dedServ)
+            {
+                choreo.SheathStartPos3D = choreo.PlayerPos3D;
+                choreo.SheathStartLean = choreo.PlayerLeanShear;
+            }
             Cue(WeepCueId.UltSheath);
             if (WeepNet.Authority)
                 DomainNet.BeginUltClosure(

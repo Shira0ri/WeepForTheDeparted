@@ -48,8 +48,7 @@ internal static class UltimateResurgePose
         UltimateChoreoState state,
         Ult3DScene scene,
         UltCoord3D prevPos,
-        in ResurgeInput input,
-        ref int katanaVariantCue
+        in ResurgeInput input
     )
     {
         state.ResurgeSettlePos3D = UltimateChoreoState.WorldPosTo3DAtZ(
@@ -60,7 +59,7 @@ internal static class UltimateResurgePose
         );
 
         if (input.SwingTimer < input.CoilEndTick)
-            EvaluateWindup(state, scene, prevPos, in input, ref katanaVariantCue);
+            EvaluateWindup(state, scene, prevPos, in input);
         else if (input.SwingTimer <= input.BlurEndTick)
             EvaluateDash(state, scene, prevPos, in input);
         else
@@ -131,8 +130,7 @@ internal static class UltimateResurgePose
         UltimateChoreoState state,
         Ult3DScene scene,
         UltCoord3D prevPos,
-        in ResurgeInput input,
-        ref int katanaVariantCue
+        in ResurgeInput input
     )
     {
         int dir = input.LockedFacingDir;
@@ -185,15 +183,14 @@ internal static class UltimateResurgePose
             UltimateChoreoState.Screen3D(dir, 0.15f * dir, 0.92f, 0.35f)
         );
         state.BladeGlowIntensity = 0.55f + 0.85f * c;
-        EmitWindupAccents(state, scene, in input, c, ref katanaVariantCue);
+        EmitWindupAccents(state, scene, in input, c);
     }
 
     private static void EmitWindupAccents(
         UltimateChoreoState state,
         Ult3DScene scene,
         in ResurgeInput input,
-        float c,
-        ref int katanaVariantCue
+        float c
     )
     {
         if (input.SwingTimer == Math.Min(2, Math.Max(1, input.CoilEndTick - 1)))
@@ -237,19 +234,19 @@ internal static class UltimateResurgePose
             UltimateVfxPresenter.SpawnResurgeWindupSpark(input.OwnerSlot, hiltWorld, tipWorld);
         }
 
-        EmitWindupGleam(state, scene, in input, c, ref katanaVariantCue);
+        EmitWindupGleam(state, scene, in input, c);
     }
 
     private static void EmitWindupGleam(
         UltimateChoreoState state,
         Ult3DScene scene,
         in ResurgeInput input,
-        float c,
-        ref int katanaVariantCue
+        float c
     )
     {
         if (
-            !input.HasOwner
+            Main.dedServ
+            || !input.HasOwner
             || (
                 c < 0.70f
                 && !(input.IsFastUltimateEnabled && input.SwingTimer >= input.CoilEndTick - 1)
@@ -257,37 +254,28 @@ internal static class UltimateResurgePose
         )
             return;
 
-        if (!Main.dedServ)
-        {
-            Vector2 hiltWorld = Ult3DProjection.Project(
-                state.Hilt3D,
-                input.SafeFrameOrigin,
-                input.LockedFacingDir,
-                out float persp
-            );
-            Vector2 tipWorld = Ult3DProjection.Project(
-                state.Tip3D,
-                input.SafeFrameOrigin,
-                input.LockedFacingDir,
-                out _
-            );
-            float gProg = c >= 0.70f ? (c - 0.70f) / 0.30f : 0.5f;
-            scene.ActiveGleams.Add(
-                new UltGleamFlash3D
-                {
-                    WorldPos = Vector2.Lerp(hiltWorld, tipWorld, 0.35f),
-                    AxisAngle = (tipWorld - hiltWorld).ToRotation(),
-                    Alpha = MathF.Sin(gProg * MathHelper.Pi) * 0.95f,
-                    Scale = persp * 0.85f,
-                }
-            );
-        }
-
-        if (!state.ResurgeWindupFlashSpawned)
-        {
-            state.ResurgeWindupFlashSpawned = true;
-            katanaVariantCue = 2;
-        }
+        Vector2 hiltWorld = Ult3DProjection.Project(
+            state.Hilt3D,
+            input.SafeFrameOrigin,
+            input.LockedFacingDir,
+            out float persp
+        );
+        Vector2 tipWorld = Ult3DProjection.Project(
+            state.Tip3D,
+            input.SafeFrameOrigin,
+            input.LockedFacingDir,
+            out _
+        );
+        float gProg = c >= 0.70f ? (c - 0.70f) / 0.30f : 0.5f;
+        scene.ActiveGleams.Add(
+            new UltGleamFlash3D
+            {
+                WorldPos = Vector2.Lerp(hiltWorld, tipWorld, 0.35f),
+                AxisAngle = (tipWorld - hiltWorld).ToRotation(),
+                Alpha = MathF.Sin(gProg * MathHelper.Pi) * 0.95f,
+                Scale = persp * 0.85f,
+            }
+        );
     }
 
     private static void SpawnRibbon(

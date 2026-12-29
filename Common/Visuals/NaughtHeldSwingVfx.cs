@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -189,5 +190,34 @@ internal static class NaughtHeldSwingVfx
                 );
             }
         }
+    }
+
+    internal static void TriggerSureHitSwingJuice(Vector2 origin, Vector2 aimDir)
+    {
+        if (Main.dedServ)
+            return;
+
+        ChrysosJuice.Trigger(
+            ChrysosJuiceTier.Small,
+            origin,
+            aimDir,
+            traumaCap: 0.25f,
+            allowZoom: false
+        );
+    }
+
+    internal static void TriggerRailExecutionJuice(Vector2 hitPos, Vector2 aimDir)
+    {
+        if (Main.dedServ)
+            return;
+
+        ChrysosJuice.Trigger(
+            ChrysosJuiceTier.Medium,
+            hitPos,
+            aimDir,
+            traumaCap: 0.58f,
+            allowZoom: false,
+            hitStopOverride: 4
+        );
     }
 }

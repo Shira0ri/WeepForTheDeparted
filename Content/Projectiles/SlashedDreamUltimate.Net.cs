@@ -126,7 +126,7 @@ public partial class SlashedDreamUltimate
             bool startCamera = !replicaReady && naught.Player.whoAmI == Main.myPlayer;
             if (!replicaReady)
                 choreo.VisualDrawDirection = state.Facing;
-            bool newSwing = ApplyReplicaState(state, elapsed, startCamera, naught);
+            bool newSwing = ApplyReplicaState(state, elapsed, enteredSheath, startCamera, naught);
             seedPose |= newSwing || enteredSheath;
         }
         else if (replicaReady)
@@ -162,10 +162,13 @@ public partial class SlashedDreamUltimate
     private bool ApplyReplicaState(
         UltimateNet.State state,
         int elapsed,
+        bool enteredSheath,
         bool startCamera,
         NaughtPlayer naught
     )
     {
+        bool wasReady = replicaReady;
+        int prevFacing = LockedFacingDir;
         replicaReady = hasSetFreezePos = true;
         UltOrigin = state.Origin;
         freezePosition = state.FreezePosition;
@@ -190,16 +193,27 @@ public partial class SlashedDreamUltimate
         SlashStage = state.Stage;
         IsPartialDomain = (state.Flags & 4) != 0;
         resurgeAnchorLocked = (state.Flags & 8) != 0;
-        choreo.StageStartPos3D = new(state.StageXY.X, state.StageXY.Y, state.StageZ);
-        choreo.StageStartLean = state.StageLean;
-        choreo.SheathStartPos3D = new(state.SheathXY.X, state.SheathXY.Y, state.SheathZ);
-        choreo.SheathStartLean = state.SheathLean;
-
-        if (newSwing)
-            choreo.ResetSwingFlags(markWindupPlayed: true);
 
         Vector2 screenAnchor = ComputeCombatAnchorScreenPos();
         SafeFrameOrigin = UltimateChoreoState.ComputeSafeFrameOrigin(UltOrigin, screenAnchor);
+        choreo.ApplyReplicaAnchors(
+            SafeFrameOrigin,
+            prevFacing,
+            LockedFacingDir,
+            wasReady,
+            newSwing,
+            enteredSheath,
+            state.StageXY,
+            state.StageZ,
+            state.StageLean,
+            state.SheathXY,
+            state.SheathZ,
+            state.SheathLean
+        );
+
+        if (newSwing)
+            choreo.ResetSwingFlags();
+
         ApplyReplicaResurgeState(state, newSwing);
         if (startCamera)
             naught.BeginUltCamera(Main.screenPosition, screenAnchor);

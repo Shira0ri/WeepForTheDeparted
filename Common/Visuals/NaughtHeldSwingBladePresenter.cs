@@ -118,6 +118,9 @@ internal sealed class NaughtHeldSwingBladePresenter
         float speedMult
     )
     {
+        if (Main.dedServ)
+            return;
+
         drawer.AgeSmearRing();
         bladeInBurst = false;
         bladeLanding = false;
@@ -166,17 +169,15 @@ internal sealed class NaughtHeldSwingBladePresenter
         ApplyBladePose(targetRot, targetDepth);
     }
 
-    internal void UpdatePlayerPose(Player owner, Projectile projectile)
+    internal void UpdateClientPlayerPose(Player owner)
     {
-        owner.heldProj = projectile.whoAmI;
-        owner.direction = bladeFacing;
-        owner.itemTime = owner.itemAnimation = 2;
+        if (Main.dedServ)
+            return;
+
         owner.itemRotation = (bladeRotation.ToRotationVector2() * owner.direction).ToRotation();
 
         float armAngle = bladeRotation - MathHelper.PiOver2;
         bladeHandWorld = owner.GetFrontHandPosition(bladeArmStretch, armAngle);
-        projectile.Center = owner.MountedCenter;
-        projectile.timeLeft = 10;
     }
 
     internal void DrawBladeLayer(

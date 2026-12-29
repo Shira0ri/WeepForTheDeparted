@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -203,5 +204,157 @@ internal static class UltimateStrikePlanner
             _ => 0f,
         };
         return (anomalyPulse, negativeFlash);
+    }
+
+    [StructLayout(LayoutKind.Auto)]
+    internal struct SwingCueState
+    {
+        internal bool PreemptiveKatanaCueSent;
+        internal bool WindupCueSent;
+        internal bool ResurgeWindupFlashCueSent;
+
+        internal void Reset(bool windupAlreadySent = false)
+        {
+            PreemptiveKatanaCueSent = false;
+            WindupCueSent = windupAlreadySent;
+            ResurgeWindupFlashCueSent = false;
+        }
+    }
+
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct AuthorityTiming(
+        int Timer,
+        int UnsheathDuration,
+        bool IsSheathing,
+        bool IsSwinging,
+        int SwingType,
+        int SwingTimer,
+        int PrePhaseEndTick,
+        int CoilEndTick,
+        int SlashStage,
+        bool IsFastUltimateEnabled
+    );
+
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct SwingCueEdges(bool TriggerWindupCue, int KatanaVariantCue);
+
+    internal static SwingCueEdges EvaluateSwingCueEdges(
+        ref SwingCueState cueState,
+        in AuthorityTiming timing
+    )
+    {
+        if (timing.Timer <= timing.UnsheathDuration || timing.IsSheathing || !timing.IsSwinging)
+            return new SwingCueEdges(false, -1);
+
+        if (timing.SwingType is 0 or 1)
+        {
+            if (timing.SwingTimer <= timing.PrePhaseEndTick)
+            {
+                if (!cueState.PreemptiveKatanaCueSent)
+                {
+                    cueState.PreemptiveKatanaCueSent = true;
+                    return new SwingCueEdges(false, timing.SwingType);
+                }
+
+                return new SwingCueEdges(false, -1);
+            }
+
+            if (timing.SwingTimer < timing.CoilEndTick && !cueState.WindupCueSent)
+            {
+                cueState.WindupCueSent = true;
+                return new SwingCueEdges(true, -1);
+            }
+
+            return new SwingCueEdges(false, -1);
+        }
+
+        if (timing.SwingType == 3 && timing.SwingTimer < timing.CoilEndTick)
+        {
+            float progress = timing.SwingTimer / (float)Math.Max(1, timing.CoilEndTick);
+            bool reachedFlash =
+                progress >= 0.70f
+                || (timing.IsFastUltimateEnabled && timing.SwingTimer >= timing.CoilEndTick - 1);
+            if (reachedFlash && !cueState.ResurgeWindupFlashCueSent)
+            {
+                cueState.ResurgeWindupFlashCueSent = true;
+                return new SwingCueEdges(false, 2);
+            }
+        }
+
+        return new SwingCueEdges(false, -1);
+    }
+
+    internal static int ResolveAuthorityDirection(int lockedFacingDir, in AuthorityTiming timing)
+    {
+        int dir = lockedFacingDir >= 0 ? 1 : -1;
+        if (timing.Timer <= timing.UnsheathDuration || timing.IsSheathing)
+            return dir;
+
+        if (!timing.IsSwinging)
+            return timing.SlashStage == 2 ? -dir : dir;
+
+        return timing.SwingType switch
+        {
+            0 => timing.SwingTimer > timing.PrePhaseEndTick
+            && timing.SwingTimer < timing.CoilEndTick
+                ? -dir
+                : dir,
+            1 => timing.SwingTimer > timing.PrePhaseEndTick ? -dir : dir,
+            _ => dir,
+        };
+    }
+
+    internal static float ResolvePreemptiveForwardOffset(
+        NPC? primary,
+        float ultOriginX,
+        int lockedFacingDir,
+        float fallbackF
+    )
+    {
+        if (primary != null)
+        {
+            float forwardProj = (primary.Center.X - ultOriginX) * lockedFacingDir;
+            if (forwardProj > 12f)
+                return MathHelper.Clamp(forwardProj * 0.55f, 44f, 96f);
+        }
+
+        return fallbackF;
+    }
+
+    internal static void UpdateResurgeAnchor(
+        ref Vector2 anchorWorld,
+        ref bool initialized,
+        ref bool locked,
+        bool isRemoteSpectator,
+        bool isAuthority,
+        int swingTimer,
+        int coilEndTick,
+        Vector2 safeFrameOrigin,
+        NPC? primary
+    )
+    {
+        if (isRemoteSpectator)
+        {
+            if (!initialized)
+            {
+                anchorWorld = safeFrameOrigin;
+                initialized = true;
+            }
+            return;
+        }
+
+        if (!initialized)
+        {
+            anchorWorld = primary != null ? primary.Center : safeFrameOrigin;
+            initialized = true;
+        }
+
+        if (!locked)
+        {
+            if (primary != null)
+                anchorWorld = primary.Center;
+            if (isAuthority && swingTimer >= coilEndTick)
+                locked = true;
+        }
     }
 }

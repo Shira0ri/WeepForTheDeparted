@@ -35,9 +35,8 @@ internal sealed class UltimateChoreoState
 
     internal bool PreRibbonSpawned { get; set; }
     internal bool PreRippleSpawned { get; set; }
-    internal bool WindupAudioPlayed { get; set; }
+    internal bool CoilRippleSpawned { get; set; }
     internal bool RealRibbonSpawned { get; set; }
-    internal bool ResurgeWindupFlashSpawned { get; set; }
 
     private UltCoord3D prevHilt3D = UltCoord3D.Zero;
     private UltCoord3D prevTip3D = UltCoord3D.Zero;
@@ -52,13 +51,12 @@ internal sealed class UltimateChoreoState
 
     internal void ResetBladeTrail() => hasPrevBladePose = false;
 
-    internal void ResetSwingFlags(bool markWindupPlayed = false)
+    internal void ResetSwingFlags()
     {
         PreRibbonSpawned = false;
         PreRippleSpawned = false;
-        WindupAudioPlayed = markWindupPlayed;
+        CoilRippleSpawned = false;
         RealRibbonSpawned = false;
-        ResurgeWindupFlashSpawned = false;
     }
 
     internal static UltCoord3D Screen3D(int lockedFacingDir, float right, float up, float z) =>
@@ -440,4 +438,67 @@ internal sealed class UltimateChoreoState
         int direction = hasSetFreezePos ? lockedFacingDir : owner.direction;
         return playerPose ?? UltimatePlayerPoseBuilder.CreateFallback(owner, direction);
     }
+
+    internal void ReprojectOnFacingFlip(
+        Vector2 safeFrameOrigin,
+        int prevFacing,
+        int nextFacing,
+        bool syncStageStart
+    )
+    {
+        UltCoord3D source = syncStageStart ? StageStartPos3D : PlayerPos3D;
+        Vector2 prevWorld = Project(source, safeFrameOrigin, prevFacing, out _);
+        UltCoord3D reprojected = WorldPosTo3DAtZ(prevWorld, source.Z, safeFrameOrigin, nextFacing);
+        VisualDrawDirection = nextFacing;
+        if (syncStageStart)
+            StageStartPos3D = reprojected;
+        PlayerPos3D = reprojected;
+    }
+
+    internal void ApplyReplicaAnchors(
+        Vector2 safeFrameOrigin,
+        int prevFacing,
+        int nextFacing,
+        bool wasReady,
+        bool newSwing,
+        bool enteredSheath,
+        Vector2 stageXY,
+        float stageZ,
+        float stageLean,
+        Vector2 sheathXY,
+        float sheathZ,
+        float sheathLean
+    )
+    {
+        if (wasReady && prevFacing != nextFacing)
+            ReprojectOnFacingFlip(safeFrameOrigin, prevFacing, nextFacing, syncStageStart: false);
+
+        if (HasAnchorPayload(stageXY, stageZ, stageLean))
+        {
+            StageStartPos3D = new(stageXY.X, stageXY.Y, stageZ);
+            StageStartLean = stageLean;
+        }
+        else if (newSwing)
+        {
+            StageStartPos3D = PlayerPos3D;
+            StageStartLean = PlayerLeanShear;
+        }
+
+        if (HasAnchorPayload(sheathXY, sheathZ, sheathLean))
+        {
+            SheathStartPos3D = new(sheathXY.X, sheathXY.Y, sheathZ);
+            SheathStartLean = sheathLean;
+        }
+        else if (enteredSheath)
+        {
+            SheathStartPos3D = PlayerPos3D;
+            SheathStartLean = PlayerLeanShear;
+        }
+    }
+
+    private static bool HasAnchorPayload(Vector2 xy, float z, float lean) =>
+        MathF.Abs(xy.X) > 0.0001f
+        || MathF.Abs(xy.Y) > 0.0001f
+        || MathF.Abs(z) > 0.0001f
+        || MathF.Abs(lean) > 0.0001f;
 }

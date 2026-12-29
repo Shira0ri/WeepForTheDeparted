@@ -370,4 +370,18 @@ internal static class UltimateVfxPresenter
             );
         }
     }
+
+    internal static void PlayKatanaVariantSound(Vector2 center, int variant)
+    {
+        if (Main.dedServ)
+            return;
+
+        SoundStyle sound = variant switch
+        {
+            0 => WeepSound.KatanaA with { Volume = 0.62f, Pitch = 0.25f },
+            1 => WeepSound.KatanaB with { Volume = 0.62f, Pitch = 0.28f },
+            _ => SoundID.Item29 with { Pitch = 0.65f, Volume = 0.65f },
+        };
+        SoundEngine.PlaySound(sound, center);
+    }
 }
