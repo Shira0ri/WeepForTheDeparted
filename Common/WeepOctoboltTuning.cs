@@ -16,6 +16,18 @@ internal static class WeepOctoboltTuning
     public static readonly Vector3 ColDeepVec = new(0.38f, 0.06f, 0.90f);
     public static readonly Vector3 ColAbyssVec = new(0.03f, 0.008f, 0.09f);
 
+    public static readonly Vector3 LightningHotVec = new(1.00f, 0.95f, 1.00f);
+    public static readonly Vector3 LightningBrightVec = new(0.76f, 0.32f, 1.00f);
+    public static readonly Vector3 LightningDeepVec = new(0.36f, 0.10f, 0.88f);
+    public static readonly Vector3 LightningDarkVec = new(0.06f, 0.02f, 0.16f);
+    public static readonly Vector3 LightningGlintVec = new(0.92f, 0.72f, 1.00f);
+
+    public static readonly Vector3 DomainLightningHotVec = new(1.00f, 0.94f, 0.95f);
+    public static readonly Vector3 DomainLightningBrightVec = new(1.00f, 0.18f, 0.34f);
+    public static readonly Vector3 DomainLightningDeepVec = new(0.62f, 0.04f, 0.16f);
+    public static readonly Vector3 DomainLightningDarkVec = new(0.14f, 0.01f, 0.04f);
+    public static readonly Vector3 DomainLightningGlintVec = new(1.00f, 0.58f, 0.66f);
+
     public static readonly Color HotLavender = new(246, 224, 255);
     public static readonly Color ElectricViolet = new(182, 72, 255);
     public static readonly Color DeepIndigo = new(42, 16, 112);
@@ -77,11 +89,18 @@ internal static class WeepOctoboltTuning
     public const int CollectorLaunchFlashTicks = 2;
     public const int CollectorLaunchGlintTicks = 9;
     public const float CollectorLaunchStarHalfSize = 66f;
-    public const float CollectorRibbonHalfWidth = 6.5f;
-    public const float CollectorRibbonTailSpan = 0.45f;
     public const int CollectorLightningFadeTicks = 6;
-    public const float CollectorLightningHalfWidth = 3.8f;
-    public const float CollectorLightningBranchHalfWidth = 2.1f;
+    public const float CollectorLightningHalfWidth = 9.0f;
+    public const float CollectorLightningBranchHalfWidth = 5.4f;
+    public const float CollectorArcCompanionHalfWidth = 5.2f;
+    public const float LightningCoreWidth = 0.21f;
+    public const float LightningCrackAmp = 0.11f;
+    public const float LightningDarkEdge = 0.78f;
+    public const float LightningMiterLimit = 1.85f;
+    public const float LightningJitterRatio = 0.21f;
+    public const float LightningMinAmpPx = 11f;
+    public const float LightningMaxAmpPx = 46f;
+    public const float LightningJitterDecay = 0.56f;
     public const float CollectorTargetCutHalfLen = 155f;
     public const float CollectorTargetCutMaxHalfLen = 240f;
     public const float CollectorTargetCutHalfWidth = 13.5f;
@@ -124,9 +143,10 @@ internal static class WeepOctoboltTuning
     public const float RiftParallaxMaxShiftX = 0.28f;
     public const float RiftParallaxMaxShiftY = 0.16f;
     public const float RiftShardShadowPadPx = 3.5f;
-    public const float RiftLightningTipHalfWidth = 3.2f;
-    public const float RiftLightningArcHalfWidth = 2.4f;
-    public const float RiftLightningBranchHalfWidth = 1.9f;
+    public const float RiftLightningTipHalfWidth = 8.4f;
+    public const float RiftLightningArcHalfWidth = 6.8f;
+    public const float RiftLightningBranchHalfWidth = 4.6f;
+    public const float RiftLightningArcBranchHalfWidth = 3.8f;
     public static readonly float[] RiftCameraPunches = [4.5f, 7.0f, 10.0f];
     public const float RiftCameraPunchMaxPx = 11f;
     public const int RiftCameraRumbleTicks = 14;

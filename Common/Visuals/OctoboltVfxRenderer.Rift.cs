@@ -25,7 +25,7 @@ internal static partial class OctoboltVfxRenderer
         );
     }
 
-    private static Texture2D? GetRiftNoiseTexture()
+    internal static Texture2D? GetRiftNoiseTexture()
     {
         if (ChrysosShaders.NoiseSoft01 is { IsLoaded: true, Value: { IsDisposed: false } soft })
             return soft;

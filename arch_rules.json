@@ -497,7 +497,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{NaughtClone*,NaughtHeldSwing*,NaughtSureHitDebugRenderer,OctoboltCrossRift*}.cs"
+        "Common/Visuals/{NaughtClone*,NaughtHeldSwing*,NaughtSureHitDebugRenderer,OctoboltCrossRift*,OctoboltCycleSlashVisuals}.cs"
       ],
       "responsibility": "Pure visual presenters, pose renderers, shard/lightning geometry and VFX for swing, clone and cross-rift",
       "isNoiseDefault": false
@@ -585,7 +585,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,ICycleSlashRenderable,IRiftRenderable}.cs"
+        "Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,OctoboltLightningDrawer,ICycleSlashRenderable,IRiftRenderable}.cs"
       ],
       "responsibility": "Portal passes, rift/cycle-slash buckets and VFX geometry",
       "isNoiseDefault": false

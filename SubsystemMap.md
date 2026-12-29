@@ -60,7 +60,7 @@
 | Crimson Knot & Wither Renderers | `visuals` | `Common/Visuals/CrimsonKnot{Indicator,Sprite}Renderer.cs` | Pure visual renderers for Withered River body shaders, NPC charm indicators and knot sprites |
 | Naught Player Presentation | `visuals` |  | Merged into NaughtClientSync (player-leaves) |
 | Ultimate Choreography & VFX | `visuals` | `Common/Visuals/Ultimate*.cs` | Pure ultimate 3D choreography state, pose evaluators and VFX presentation |
-| Swing, Clone & Cross-Rift Presentation | `visuals` | `Common/Visuals/{NaughtClone*,NaughtHeldSwing*,NaughtSureHitDebugRenderer,OctoboltCrossRift*}.cs` | Pure visual presenters, pose renderers, shard/lightning geometry and VFX for swing, clone and cross-rift |
+| Swing, Clone & Cross-Rift Presentation | `visuals` | `Common/Visuals/{NaughtClone*,NaughtHeldSwing*,NaughtSureHitDebugRenderer,OctoboltCrossRift*,OctoboltCycleSlashVisuals}.cs` | Pure visual presenters, pose renderers, shard/lightning geometry and VFX for swing, clone and cross-rift |
 | Render Scopes & Primitives | `visuals` | `Common/Visuals/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive, SpriteBatch and reflection scopes, quads, lines and circles |
 | Domain Presentation | `visuals` | `Common/Visuals/DomainPresentation*.cs` | Pure leaf domain live/hold snapshot seam, mask/waterline and shader params |
 | Ultimate 3D Data | `visuals` | `Common/Visuals/Ult3D/{Ult3DScene,Ult3DProjection,UltPlayerPose,Ult*3D,UltRenderTuning}.cs` | Pure per-cast Ult3DScene seam, 3D geometry, projection and tuning |
@@ -68,7 +68,7 @@
 | Afterimages & Sheath | `visuals` | `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer,NaughtSheathTuning}.cs` | Player trails, sheath layer and sheath offsets/palette tuning |
 | Ultimate 3D Presentation | `visuals` | `Common/Visuals/Ult3D/Ult3DRenderHandle*.cs` | Weapon, environment, ribbon, sheath and seam 2.5D rendering |
 | Slash Rendering | `visuals` | `Common/Visuals/{NaughtSlashArcRenderer,NaughtSlashRenderSystem}.cs` | GPU arc renderer consuming swing/mirror renderable seams |
-| Octobolt Rendering | `visuals` | `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,ICycleSlashRenderable,IRiftRenderable}.cs` | Portal passes, rift/cycle-slash buckets and VFX geometry |
+| Octobolt Rendering | `visuals` | `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,OctoboltLightningDrawer,ICycleSlashRenderable,IRiftRenderable}.cs` | Portal passes, rift/cycle-slash buckets and VFX geometry |
 | Rainblade Flower | `visuals` | `Common/Visuals/RainbladeFlower*.cs` | Target-following five-petal cleave bloom and lingering core |
 | Domain Atmosphere | `visuals` | `Common/Visuals/{DomainAtmosphereSystem*,DomainAtmosphereTuning}.cs` | Client-local atmosphere particles and rain impacts |
 | Domain Water | `visuals` | `Common/Visuals/Water/*.cs`, `Common/Visuals/DomainWaterWakeTuning.cs` | Reflection capture/composite, wakes, waterline, tuning and ult ripples |

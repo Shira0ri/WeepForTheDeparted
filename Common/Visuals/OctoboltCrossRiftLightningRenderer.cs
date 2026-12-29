@@ -29,7 +29,7 @@ internal static class OctoboltCrossRiftLightningRenderer
         if (lightningFade <= 0.02f)
             return;
 
-        int jitterStep = riftAge / 3;
+        int jitterStep = riftAge / 2;
         float scaleEnv =
             MathHelper.Clamp(phase.X, 0.2f, 1.05f)
             * (1f - ChrysosEasing.SmoothStep(collapseT / 0.85f) * 0.65f);
@@ -109,10 +109,11 @@ internal static class OctoboltCrossRiftLightningRenderer
 
             float startR = visualHalf * 0.60f * scaleEnv;
             float endR = visualHalf * (WeepOctoboltTuning.RiftArmTipRatios[k] + 0.14f) * scaleEnv;
-            scope.DrawAnimeLightningBolt(
+            OctoboltLightningDrawer.DrawAnimeLightningBolt(
+                ref scope,
                 riftCenter + dir * startR,
                 riftCenter + dir * endR,
-                WeepOctoboltTuning.RiftLightningTipHalfWidth + (tier - 1) * 0.35f,
+                WeepOctoboltTuning.RiftLightningTipHalfWidth + (tier - 1) * 0.75f,
                 WeepOctoboltTuning.RiftLightningBranchHalfWidth,
                 0.12f,
                 flash * 0.8f + 0.2f,
@@ -143,7 +144,7 @@ internal static class OctoboltCrossRiftLightningRenderer
             tiltAngle + WeepOctoboltTuning.RiftSecondaryArmAngle + MathHelper.Pi,
             tiltAngle + WeepOctoboltTuning.RiftPrimaryArmAngle + MathHelper.Pi,
         };
-        int perimStep = riftAge / 4;
+        int perimStep = riftAge / 3;
         for (int p = 0; p < 4; p++)
         {
             float gate = MathF.Sin(perimStep * 2.3f + p * 2.1f + seed * 29f);
@@ -169,19 +170,21 @@ internal static class OctoboltCrossRiftLightningRenderer
                 * domainBoost;
             float arcSeed = seed + 0.55f + p * 0.19f + perimStep * 0.41f;
 
-            scope.DrawAnimeLightningBolt(
+            OctoboltLightningDrawer.DrawAnimeLightningBolt(
+                ref scope,
                 pStart,
                 pMid,
                 WeepOctoboltTuning.RiftLightningArcHalfWidth,
-                0f,
+                WeepOctoboltTuning.RiftLightningArcBranchHalfWidth,
                 0.18f,
                 0.45f,
                 arcAlpha,
                 arcSeed,
                 perimStep,
-                includeBranches: false
+                includeBranches: true
             );
-            scope.DrawAnimeLightningBolt(
+            OctoboltLightningDrawer.DrawAnimeLightningBolt(
+                ref scope,
                 pMid,
                 pEnd,
                 WeepOctoboltTuning.RiftLightningArcHalfWidth * 0.92f,
@@ -213,7 +216,7 @@ internal static class OctoboltCrossRiftLightningRenderer
             return;
 
         int maxShardArcs = WeepOctoboltTuning.RiftShardArcCounts[Math.Clamp(tier - 1, 0, 2)];
-        int shardStep = riftAge / 5;
+        int shardStep = riftAge / 3;
         for (int a = 0; a < maxShardArcs; a++)
         {
             int idx = Math.Abs(
@@ -229,17 +232,18 @@ internal static class OctoboltCrossRiftLightningRenderer
             Vector2 anchorPos = riftCenter + dir * (visualHalf * 0.55f * scaleEnv);
             float arcPulse = 0.55f + 0.45f * MathF.Abs(MathF.Sin(riftAge * 0.31f + a * 2.4f));
 
-            scope.DrawAnimeLightningBolt(
+            OctoboltLightningDrawer.DrawAnimeLightningBolt(
+                ref scope,
                 anchorPos,
                 targetPos,
                 WeepOctoboltTuning.RiftLightningArcHalfWidth,
-                WeepOctoboltTuning.RiftLightningBranchHalfWidth * 0.8f,
+                WeepOctoboltTuning.RiftLightningBranchHalfWidth * (tier >= 2 ? 0.95f : 0.78f),
                 0.15f,
                 0.55f,
                 lightningFade * arcPulse * 0.85f * domainBoost,
                 seed + 0.81f + a * 0.23f + shardStep * 0.37f,
                 shardStep,
-                includeBranches: tier >= 2
+                includeBranches: true
             );
         }
     }
