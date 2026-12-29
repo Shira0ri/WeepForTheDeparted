@@ -9,7 +9,7 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 internal static class OctoboltCrossRiftShardGeometry
 {
-    internal const int MaxShardCount = 16;
+    private const int MaxShardCount = 16;
     private const int MaxShardSides = 5;
     private static readonly VertexPositionColorTexture[] shardVertScratch =
         new VertexPositionColorTexture[MaxShardCount * MaxShardSides * 3];
@@ -43,13 +43,10 @@ internal static class OctoboltCrossRiftShardGeometry
         float tiltAngle,
         float seed,
         float visualHalf,
-        out VertexPositionColorTexture[] vertices,
-        Span<Vector2> outLiveCenters,
-        out int liveCenterCount
+        out VertexPositionColorTexture[] vertices
     )
     {
         vertices = shardVertScratch;
-        liveCenterCount = 0;
 
         int shardCount = Math.Clamp(
             WeepOctoboltTuning.RiftShardCounts[Math.Clamp(tier - 1, 0, 2)],
@@ -76,13 +73,6 @@ internal static class OctoboltCrossRiftShardGeometry
                 )
             )
                 continue;
-
-            if (
-                liveCenterCount < outLiveCenters.Length
-                && frame.ImplodeT < 0.45f
-                && frame.CurrentDist > visualHalf * 0.56f
-            )
-                outLiveCenters[liveCenterCount++] = frame.Center;
 
             int sides = BuildShardWorldPoints(seed, i, visualHalf, ref frame, worldPts);
             EmitShardPolygon(

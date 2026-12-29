@@ -68,7 +68,6 @@ public partial class NaughtCycleSlash : ICycleSlashRenderable, IDomainWaterRefle
             Escalate,
             seed,
             timer,
-            travelTicks,
             strikeTick,
             lingerDuration,
             srcDir,

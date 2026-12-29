@@ -32,7 +32,6 @@ internal static partial class OctoboltVfxRenderer
 
         public bool IsValid { get; }
         public bool DomainRed { get; set; }
-        internal GraphicsDevice? Device => ended ? null : device;
 
         private PassScope(
             SpriteBatch? sb,

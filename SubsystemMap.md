@@ -68,7 +68,7 @@
 | Afterimages & Sheath | `visuals` | `Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer,NaughtSheathTuning}.cs` | Player trails, sheath layer and sheath offsets/palette tuning |
 | Ultimate 3D Presentation | `visuals` | `Common/Visuals/Ult3D/Ult3DRenderHandle*.cs` | Weapon, environment, ribbon, sheath and seam 2.5D rendering |
 | Slash Rendering | `visuals` | `Common/Visuals/{NaughtSlashArcRenderer,NaughtSlashRenderSystem}.cs` | GPU arc renderer consuming swing/mirror renderable seams |
-| Octobolt Rendering | `visuals` | `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,OctoboltLightningDrawer,ICycleSlashRenderable,IRiftRenderable}.cs` | Portal passes, rift/cycle-slash buckets and VFX geometry |
+| Octobolt Rendering | `visuals` | `Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,ICycleSlashRenderable,IRiftRenderable}.cs` | Portal passes, rift/cycle-slash buckets and VFX geometry |
 | Rainblade Flower | `visuals` | `Common/Visuals/RainbladeFlower*.cs` | Target-following five-petal cleave bloom and lingering core |
 | Domain Atmosphere | `visuals` | `Common/Visuals/{DomainAtmosphereSystem*,DomainAtmosphereTuning}.cs` | Client-local atmosphere particles and rain impacts |
 | Domain Water | `visuals` | `Common/Visuals/Water/*.cs`, `Common/Visuals/DomainWaterWakeTuning.cs` | Reflection capture/composite, wakes, waterline, tuning and ult ripples |

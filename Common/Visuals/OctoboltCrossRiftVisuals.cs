@@ -31,7 +31,7 @@ internal static class OctoboltCrossRiftVisuals
             return;
         if (
             state.PortalBackgroundFactor <= 0.01f
-            || !TryComputeRiftPhase(in state, out Vector4 phase, out float riftOpacity, out _)
+            || !TryComputeRiftPhase(in state, out Vector4 phase, out float riftOpacity)
         )
             return;
 
@@ -56,9 +56,7 @@ internal static class OctoboltCrossRiftVisuals
             state.TiltAngle,
             state.Seed,
             state.VisualHalfSize,
-            out var shardVerts,
-            Span<Vector2>.Empty,
-            out _
+            out var shardVerts
         );
         if (triCount > 0)
             scope.DrawPortalShards(
@@ -87,9 +85,7 @@ internal static class OctoboltCrossRiftVisuals
         scope.DomainRed = false;
         DrawImpactFrame(ref scope, in state);
 
-        if (
-            TryComputeRiftPhase(in state, out Vector4 phase, out float riftOpacity, out int riftAge)
-        )
+        if (TryComputeRiftPhase(in state, out Vector4 phase, out float riftOpacity))
         {
             scope.DrawCrossRiftOverlay(
                 state.Center,
@@ -100,8 +96,6 @@ internal static class OctoboltCrossRiftVisuals
                 state.Seed
             );
 
-            Span<Vector2> liveShardCenters =
-                stackalloc Vector2[OctoboltCrossRiftShardGeometry.MaxShardCount];
             int triCount = OctoboltCrossRiftShardGeometry.BuildShardBatch(
                 state.Center,
                 state.Tier,
@@ -109,9 +103,7 @@ internal static class OctoboltCrossRiftVisuals
                 state.TiltAngle,
                 state.Seed,
                 state.VisualHalfSize,
-                out var shardVerts,
-                liveShardCenters,
-                out int liveShardCount
+                out var shardVerts
             );
             if (triCount > 0)
                 scope.DrawPortalShards(
@@ -124,20 +116,6 @@ internal static class OctoboltCrossRiftVisuals
                     state.Seed,
                     shardPass: 1f
                 );
-
-            OctoboltCrossRiftLightningRenderer.DrawPerimeterAnimeLightning(
-                ref scope,
-                state.Center,
-                state.Tier,
-                state.TiltAngle,
-                state.Seed,
-                state.DomainBlend,
-                state.VisualHalfSize,
-                phase,
-                riftOpacity,
-                riftAge,
-                liveShardCenters.Slice(0, liveShardCount)
-            );
         }
 
         DrawCollapseGlint(ref scope, in state);
@@ -146,8 +124,7 @@ internal static class OctoboltCrossRiftVisuals
     private static bool TryComputeRiftPhase(
         in RiftVisualState state,
         out Vector4 phase,
-        out float riftOpacity,
-        out int riftAge
+        out float riftOpacity
     )
     {
         int start = WeepOctoboltTuning.RiftPortalStartTick;
@@ -159,11 +136,10 @@ internal static class OctoboltCrossRiftVisuals
         {
             phase = Vector4.Zero;
             riftOpacity = 0f;
-            riftAge = 0;
             return false;
         }
 
-        riftAge = state.Timer - start;
+        int riftAge = state.Timer - start;
         float ripNorm = MathHelper.Clamp(
             (state.Timer - start)
                 / (float)Math.Max(1, WeepOctoboltTuning.RiftRipOpenEndTick - start),

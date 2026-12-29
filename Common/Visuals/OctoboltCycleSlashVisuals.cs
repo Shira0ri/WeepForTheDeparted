@@ -8,7 +8,7 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 /// <summary>
 /// Pure static visual presenter for NaughtCycleSlash direct-pass seams, glints,
-/// double-strand jagged lightning hops, and strike/runner sparks.
+/// final crescent, and strike/runner sparks.
 /// </summary>
 internal static class OctoboltCycleSlashVisuals
 {
@@ -21,7 +21,6 @@ internal static class OctoboltCycleSlashVisuals
         float Escalate,
         float Seed,
         int Timer,
-        int TravelTicks,
         int StrikeTick,
         int LingerDuration,
         int SrcDirection,
@@ -73,11 +72,6 @@ internal static class OctoboltCycleSlashVisuals
                 state.Seed + 0.11f
             );
         }
-
-        if ((state.WorldEnd - state.WorldStart).LengthSquared() < 16f)
-            return;
-
-        DrawCollectorLightningHop(ref scope, in state);
     }
 
     internal static void SpawnRunnerSparks(
@@ -136,67 +130,6 @@ internal static class OctoboltCycleSlashVisuals
                 vel,
                 NaughtDomainAttackVisuals.Tint(col, domainRed),
                 0.90f + 0.16f * escalate
-            );
-        }
-    }
-
-    private static void DrawCollectorLightningHop(
-        ref OctoboltVfxRenderer.PassScope scope,
-        in State state
-    )
-    {
-        int totalTicks = state.TravelTicks + WeepOctoboltTuning.CollectorLightningFadeTicks;
-        if (state.Timer > totalTicks)
-            return;
-
-        float rawU = MathHelper.Clamp(state.Timer / (float)Math.Max(1, state.TravelTicks), 0f, 1f);
-        Vector2 boltEnd =
-            state.Timer <= state.TravelTicks
-                ? Vector2.Lerp(state.WorldStart, state.WorldEnd, FlowEase(rawU))
-                : state.WorldEnd;
-        float postFade =
-            state.Timer <= state.TravelTicks
-                ? 1f
-                : MathHelper.Clamp(
-                    1f
-                        - (state.Timer - state.TravelTicks)
-                            / (float)Math.Max(1, WeepOctoboltTuning.CollectorLightningFadeTicks),
-                    0f,
-                    1f
-                );
-        float prog = MathHelper.Clamp(state.Timer / (float)Math.Max(1, totalTicks), 0f, 1f);
-        float widthScale = 0.90f + 0.25f * state.Escalate;
-
-        OctoboltLightningDrawer.DrawAnimeLightningBolt(
-            ref scope,
-            state.WorldStart,
-            boltEnd,
-            WeepOctoboltTuning.CollectorLightningHalfWidth * widthScale,
-            WeepOctoboltTuning.CollectorLightningBranchHalfWidth * widthScale,
-            prog * 0.75f,
-            0.14f + 0.24f * postFade,
-            0.86f * postFade,
-            state.Seed + 0.17f,
-            state.Timer / 2,
-            includeBranches: true,
-            jitterScale: 0.85f
-        );
-
-        if (state.Timer <= state.TravelTicks)
-        {
-            OctoboltLightningDrawer.DrawAnimeLightningBolt(
-                ref scope,
-                state.WorldStart,
-                boltEnd,
-                WeepOctoboltTuning.CollectorArcCompanionHalfWidth * widthScale,
-                0f,
-                prog * 0.55f,
-                0.20f,
-                0.56f * postFade,
-                state.Seed + 0.53f,
-                (state.Timer + 1) / 2,
-                includeBranches: false,
-                jitterScale: 1.05f
             );
         }
     }

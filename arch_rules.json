@@ -585,7 +585,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,OctoboltLightningDrawer,ICycleSlashRenderable,IRiftRenderable}.cs"
+        "Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,ICycleSlashRenderable,IRiftRenderable}.cs"
       ],
       "responsibility": "Portal passes, rift/cycle-slash buckets and VFX geometry",
       "isNoiseDefault": false
