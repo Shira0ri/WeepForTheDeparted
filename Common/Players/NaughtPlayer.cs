@@ -205,7 +205,7 @@ public partial class NaughtPlayer : ModPlayer
         Player.HeldItem != null && WeepProjectileKinds.IsNaughtItemType(Player.HeldItem.type);
     public bool IsNaughtActive =>
         IsNaughtHeld
-        || ChrysosStow.IsPlayerInStowWindow(Player.whoAmI, NihilityProgression.AcheronHeirKey);
+        || ChrysosResonance.IsPlayerResonating(Player.whoAmI, NihilityProgression.AcheronHeirKey);
     public bool IsNaughtEquipped => IsNaughtActive;
     internal int UltLockedSlot { get; set; } = -1;
     private int bladeUltimateCastId;
@@ -269,7 +269,7 @@ public partial class NaughtPlayer : ModPlayer
 
     public override void PostUpdateRunSpeeds()
     {
-        ChrysosCinematicLockHelper.FinishRegenFreezeTick(Player, ref cinematicFreeze, IsInUltimate);
+        ChrysosSuspendedStateHelper.FinishRegenFreezeTick(Player, ref suspendedState, IsInUltimate);
         if (VoidPhasingTimer > 0)
         {
             float rainleafMult = WeepBalance.Active.RainleafSpeedMult;

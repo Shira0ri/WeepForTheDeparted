@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Graphics;
-using Terraria;
 using Terraria.GameContent;
 using Terraria.UI.Chat;
 using WeepForTheDeparted.Common.Players;
@@ -22,12 +20,6 @@ internal static partial class AcheronCharmsTab
     private static string? _cachedDescSource;
     private static string? _cachedLoreSource;
 
-    private static readonly Dictionary<
-        (string Text, int MaxWidthPx, int ScaleKey),
-        string
-    > _truncateCache = new(64);
-    private const int MaxTruncateCacheEntries = 128;
-
     private static void ResetWrapCache()
     {
         _cachedWrapFont = null;
@@ -37,7 +29,7 @@ internal static partial class AcheronCharmsTab
         _cachedLoreSource = null;
         _descWrapScratch.Clear();
         _loreWrapScratch.Clear();
-        _truncateCache.Clear();
+        AcheronCharmsRichText.ResetCache();
     }
 
     private static void DrawInspectorPanel(
@@ -203,37 +195,15 @@ internal static partial class AcheronCharmsTab
 
         int wrapWidth = Math.Max(40, maxW - 8);
         string descText = AcheronCharmsCatalog.GetDescription(charm.Key);
-        string loreText = charm.Lore;
-        if (
-            !ReferenceEquals(_cachedWrapFont, font)
-            || _cachedWrapWidth != wrapWidth
-            || !string.Equals(_cachedWrapKey, charm.Key, StringComparison.Ordinal)
-            || !string.Equals(_cachedDescSource, descText, StringComparison.Ordinal)
-            || !string.Equals(_cachedLoreSource, loreText, StringComparison.Ordinal)
-        )
-        {
-            WrapRichText(
-                font,
-                descText,
-                wrapWidth,
-                textScale,
-                NihilityLedgerTheme.PaperWhite,
-                _descWrapScratch
-            );
-            WrapRichText(
-                font,
-                loreText,
-                wrapWidth,
-                loreScale,
-                NihilityLedgerTheme.CosmicTextDim,
-                _loreWrapScratch
-            );
-            _cachedWrapFont = font;
-            _cachedWrapKey = charm.Key;
-            _cachedWrapWidth = wrapWidth;
-            _cachedDescSource = descText;
-            _cachedLoreSource = loreText;
-        }
+        EnsureInspectorWrapCache(
+            font,
+            charm.Key,
+            descText,
+            charm.Lore,
+            wrapWidth,
+            textScale,
+            loreScale
+        );
         float totalH = _descWrapScratch.Count * lineH + 14f + _loreWrapScratch.Count * loreH + 8f;
         float maxScroll = Math.Max(0f, totalH - layout.InspectorBody.Height);
         float drawScroll;
@@ -257,108 +227,70 @@ internal static partial class AcheronCharmsTab
             return;
 
         float y = layout.InspectorBody.Y - drawScroll;
-        DrawWrappedRichLines(sb, font, _descWrapScratch, x, ref y, lineH, textScale, alpha);
-        y += 12f;
-        DrawWrappedRichLines(sb, font, _loreWrapScratch, x, ref y, loreH, loreScale, alpha);
+        float descH = ChrysosLedger.DrawWrappedWithTerms(
+            sb,
+            descText,
+            new Vector2(x, y),
+            wrapWidth,
+            textScale,
+            NihilityLedgerTheme.PaperWhite,
+            layout.InspectorBody,
+            alpha,
+            200
+        );
+        y += descH + 12f;
+        AcheronCharmsRichText.DrawWrappedRichLines(
+            sb,
+            font,
+            _loreWrapScratch,
+            x,
+            ref y,
+            loreH,
+            loreScale,
+            alpha
+        );
     }
 
-    private static void DrawWrappedRichLines(
-        SpriteBatch sb,
+    private static void EnsureInspectorWrapCache(
         DynamicSpriteFont font,
-        List<TextSnippet[]> lines,
-        int x,
-        ref float y,
-        float lineHeight,
-        float scale,
-        float alpha
+        string charmKey,
+        string descText,
+        string loreText,
+        int wrapWidth,
+        float textScale,
+        float loreScale
     )
     {
-        Vector2 scaleVec = new(scale);
-        Color shadowCol = Color.Black * (0.85f * alpha);
+        if (
+            ReferenceEquals(_cachedWrapFont, font)
+            && _cachedWrapWidth == wrapWidth
+            && string.Equals(_cachedWrapKey, charmKey, StringComparison.Ordinal)
+            && string.Equals(_cachedDescSource, descText, StringComparison.Ordinal)
+            && string.Equals(_cachedLoreSource, loreText, StringComparison.Ordinal)
+        )
+            return;
 
-        for (int i = 0; i < lines.Count; i++)
-        {
-            TextSnippet[] line = lines[i];
-            if (line.Length > 0)
-            {
-                Vector2 pos = new(x, y);
-                if (alpha >= 0.99f)
-                {
-                    ChatManager.DrawColorCodedStringWithShadow(
-                        sb,
-                        font,
-                        line,
-                        pos,
-                        0f,
-                        Vector2.Zero,
-                        scaleVec,
-                        out _,
-                        -1f,
-                        1.5f
-                    );
-                }
-                else
-                {
-                    DrawFadedRichLine(sb, font, line, pos, shadowCol, scaleVec, alpha);
-                }
-            }
-
-            y += lineHeight;
-        }
-    }
-
-    private static void DrawFadedRichLine(
-        SpriteBatch sb,
-        DynamicSpriteFont font,
-        TextSnippet[] line,
-        Vector2 pos,
-        Color shadowCol,
-        Vector2 scaleVec,
-        float alpha
-    )
-    {
-        Span<Color> savedBuf = stackalloc Color[32];
-        Span<Color> saved =
-            line.Length <= savedBuf.Length ? savedBuf[..line.Length] : new Color[line.Length];
-        for (int s = 0; s < line.Length; s++)
-        {
-            saved[s] = line[s].Color;
-            line[s].Color = saved[s] * alpha;
-        }
-
-        try
-        {
-            ChatManager.DrawColorCodedStringShadow(
-                sb,
-                font,
-                line,
-                pos,
-                shadowCol,
-                0f,
-                Vector2.Zero,
-                scaleVec,
-                -1f,
-                1.5f
-            );
-            ChatManager.DrawColorCodedString(
-                sb,
-                font,
-                line,
-                pos,
-                Color.White,
-                0f,
-                Vector2.Zero,
-                scaleVec,
-                out _,
-                -1f,
-                ignoreColors: false
-            );
-        }
-        finally
-        {
-            for (int s = 0; s < line.Length; s++)
-                line[s].Color = saved[s];
-        }
+        WrapRichText(
+            font,
+            descText,
+            wrapWidth,
+            textScale,
+            NihilityLedgerTheme.PaperWhite,
+            _descWrapScratch
+        );
+        WrapRichText(
+            font,
+            loreText,
+            wrapWidth,
+            loreScale,
+            NihilityLedgerTheme.CosmicTextDim,
+            _loreWrapScratch
+        );
+        _cachedWrapFont = font;
+        _cachedWrapKey = charmKey;
+        _cachedWrapWidth = wrapWidth;
+        _cachedDescSource = descText;
+        _cachedLoreSource = loreText;
     }
 
     private static void DrawScrollbar(
@@ -404,69 +336,23 @@ internal static partial class AcheronCharmsTab
         float scale,
         Color color,
         int? panelBottom = null
-    )
-    {
-        if (string.IsNullOrEmpty(text) || maxWidth <= 8f)
-            return;
-        if (panelBottom.HasValue && pos.Y + font.LineSpacing * scale > panelBottom.Value - 4)
-            return;
-
-        var cacheKey = (text, (int)MathF.Floor(maxWidth), (int)MathF.Round(scale * 1000f));
-        if (!_truncateCache.TryGetValue(cacheKey, out string? output))
-        {
-            output = TruncateWithEllipsis(text, maxWidth, candidate =>
-                font.MeasureString(candidate).X * scale
-            );
-            if (_truncateCache.Count >= MaxTruncateCacheEntries)
-                _truncateCache.Clear();
-            _truncateCache[cacheKey] = output;
-        }
-
-        if (string.IsNullOrEmpty(output))
-            return;
-
-        Utils.DrawBorderStringFourWay(
+    ) =>
+        AcheronCharmsRichText.DrawClippedSingleLine(
             sb,
             font,
-            output,
-            pos.X,
-            pos.Y,
+            text,
+            pos,
+            maxWidth,
+            scale,
             color,
-            Color.Black * (color.A / 255f),
-            Vector2.Zero,
-            scale
+            panelBottom
         );
-    }
 
     internal static string TruncateWithEllipsis(
         string text,
         float maxWidth,
         Func<string, float> measure
-    )
-    {
-        if (string.IsNullOrEmpty(text) || maxWidth <= 0f)
-            return string.Empty;
-        if (measure(text) <= maxWidth)
-            return text;
-        if (measure("...") > maxWidth)
-            return string.Empty;
-
-        int[] elements = StringInfo.ParseCombiningCharacters(text);
-        int lo = 0;
-        int hi = elements.Length;
-        while (lo < hi)
-        {
-            int mid = (lo + hi + 1) / 2;
-            int charEnd = mid == elements.Length ? text.Length : elements[mid];
-            if (measure(text[..charEnd] + "...") <= maxWidth)
-                lo = mid;
-            else
-                hi = mid - 1;
-        }
-
-        int finalEnd = lo == elements.Length ? text.Length : elements[lo];
-        return finalEnd <= 0 ? "..." : text[..finalEnd] + "...";
-    }
+    ) => AcheronCharmsRichText.TruncateWithEllipsis(text, maxWidth, measure);
 
     private static void WrapRichText(
         DynamicSpriteFont font,
@@ -475,8 +361,5 @@ internal static partial class AcheronCharmsTab
         float scale,
         Color baseColor,
         List<TextSnippet[]> dst
-    )
-    {
-        ChrysosUiText.WrapRichText(text, font, maxWidth, scale, baseColor, dst, 200);
-    }
+    ) => AcheronCharmsRichText.WrapRichText(font, text, maxWidth, scale, baseColor, dst);
 }

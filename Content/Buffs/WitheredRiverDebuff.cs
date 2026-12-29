@@ -20,6 +20,6 @@ public class WitheredRiverDebuff : ModBuff
     public override void ModifyBuffText(ref string buffName, ref string tip, ref int rare)
     {
         int bypassPct = (int)MathF.Round(WeepBalance.Active.WitheredRiverDrPeel * 100f);
-        tip = Description.Format(bypassPct, bypassPct);
+        tip = Description.Format(bypassPct);
     }
 }

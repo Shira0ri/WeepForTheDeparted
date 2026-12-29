@@ -24,7 +24,7 @@ public partial class NaughtPlayer : ModPlayer
         FlushPendingOctoboltCycle();
         bool isPartial = DomainNet.BeginUlt(this);
         UltLockedSlot = IsNaughtHeld ? Player.selectedItem : TrySelectNaughtHotbarSlot();
-        ChrysosCinematicLockHelper.BeginCinematicRelease(Player);
+        ChrysosSuspendedStateHelper.BeginSuspendedRelease(Player);
 
         int projIdx = CasterProjectile.Spawn(
             Player.GetSource_FromThis(),

@@ -15,12 +15,12 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer : ModPlayer
 {
-    private ChrysosCinematicFreezeState cinematicFreeze;
+    private ChrysosSuspendedState suspendedState;
 
     private void ResetCommonTransientTimers()
     {
         UltLockedSlot = -1;
-        cinematicFreeze.Reset();
+        suspendedState.Reset();
         lastKnownNaughtItem = null;
         fallbackNaughtItem = null;
         ResetUltVisualAndCameraState(immediateCamera: true);
@@ -72,7 +72,7 @@ public partial class NaughtPlayer : ModPlayer
             DomainNet.Remove(this);
         DomainHoldTimer = 0;
         UltLockedSlot = -1;
-        cinematicFreeze.Reset();
+        suspendedState.Reset();
         ResetUltVisualAndCameraState(immediateCamera: true);
     }
 
@@ -96,7 +96,7 @@ public partial class NaughtPlayer : ModPlayer
     {
         if (IsInUltimate)
         {
-            ChrysosCinematicLockHelper.LockCinematicControls(Player, UltLockedSlot);
+            ChrysosSuspendedStateHelper.LockSuspendedControls(Player, UltLockedSlot);
             Player.HotbarOffset = 0;
             Player.changeItem = -1;
         }
@@ -105,7 +105,7 @@ public partial class NaughtPlayer : ModPlayer
     public override void PreUpdateBuffs()
     {
         if (IsInUltimate)
-            ChrysosCinematicLockHelper.FreezeBuffDurations(Player);
+            ChrysosSuspendedStateHelper.FreezeBuffDurations(Player);
     }
 
     public bool IsInUltimate =>
@@ -247,7 +247,7 @@ public partial class NaughtPlayer : ModPlayer
     public override void NaturalLifeRegen(ref float regen)
     {
         if (IsInUltimate)
-            ChrysosCinematicLockHelper.FreezeRegen(Player, ref cinematicFreeze, ref regen);
+            ChrysosSuspendedStateHelper.FreezeRegen(Player, ref suspendedState, ref regen);
     }
 
     public override void PreUpdateMovement()
