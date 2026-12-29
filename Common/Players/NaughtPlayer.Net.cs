@@ -52,8 +52,6 @@ public partial class NaughtPlayer
         Dash.ClearPreview();
     }
 
-    public void EquipCharm(int slot, string key) => SetCharmPreference(slot, key);
-
     internal void SetCharmPreference(int slot, string key)
     {
         if (Charms.SetPreference(slot, key, Main.netMode == NetmodeID.SinglePlayer))

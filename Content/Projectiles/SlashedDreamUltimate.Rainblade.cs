@@ -163,12 +163,12 @@ public partial class SlashedDreamUltimate : WeepProjectile
         );
     }
 
-    private int RainbladeFlowerScaledTotalTicks(NaughtPlayer? naughtPlayer)
-    {
-        float abilityAnimSpeed = naughtPlayer != null ? naughtPlayer.GetAbilityAnimSpeed() : 1f;
-        bool hasBladesong = naughtPlayer != null && naughtPlayer.HasBladesongRain;
-        return ComputeFlowerScaledTotalTicks(abilityAnimSpeed, cinematicSpeed, hasBladesong);
-    }
+    private int RainbladeFlowerScaledTotalTicks(NaughtPlayer naughtPlayer) =>
+        ComputeFlowerScaledTotalTicks(
+            naughtPlayer.GetAbilityAnimSpeed(),
+            cinematicSpeed,
+            naughtPlayer.HasBladesongRain
+        );
 
     internal static int ComputeFlowerScaledTotalTicks(
         float abilityAnimSpeed,

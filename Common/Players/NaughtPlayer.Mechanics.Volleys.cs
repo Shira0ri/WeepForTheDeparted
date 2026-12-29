@@ -78,23 +78,6 @@ public partial class NaughtPlayer : ModPlayer
 
     public void FlushPendingOctoboltCycle() => octoboltVolley?.Flush();
 
-    internal float PickNextCycleSlashAngle()
-    {
-        float angle;
-        if (lastCycleSlashAngle is { } previousAngle)
-        {
-            float step = Main.rand.NextFloat(0.95f, 1.85f) * (Main.rand.NextBool() ? 1f : -1f);
-            angle = MathHelper.WrapAngle(previousAngle + step);
-        }
-        else
-        {
-            angle = Main.rand.NextFloat(-MathHelper.Pi, MathHelper.Pi);
-        }
-
-        lastCycleSlashAngle = angle;
-        return angle;
-    }
-
     internal static bool IsValidCycleSlashTarget(NPC? npc) =>
         CrimsonKnotTargeting.IsValidCycleSlashTarget(npc);
 

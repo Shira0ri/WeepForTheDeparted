@@ -25,12 +25,8 @@ public partial class NaughtPlayer
         if (Player.whoAmI == Main.myPlayer && !Main.gamePaused)
             Camera.UpdateLocalPresentation();
 
-        if (!IsInUltimate)
-        {
-            ultLockedSlot = -1;
-            if (IsUltVisualActive || UltCameraLocked || ActiveUltProjIndex >= 0)
-                ResetUltVisualAndCameraState(immediateCamera: false);
-        }
+        if (!IsInUltimate && (IsUltVisualActive || UltCameraLocked || ActiveUltProjIndex >= 0))
+            ResetUltVisualAndCameraState(immediateCamera: false);
     }
 
     internal static void SpawnPassiveDreamSparks(int playerSlot, Vector2 center) =>

@@ -12,6 +12,9 @@ public partial class NaughtPlayer : ModPlayer
 {
     public override void PostUpdate()
     {
+        if (!IsInUltimate)
+            UltLockedSlot = -1;
+
         UpdateClientPresentation();
 
         if (!WeepNet.Authority)

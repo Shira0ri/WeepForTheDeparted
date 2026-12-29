@@ -60,15 +60,9 @@ internal sealed partial class NaughtHeldSwingBladePresenter
         naughtUltBladeAsset = null;
     }
 
-    private static Texture2D? FetchBladeTexture(
-        int ownerSlot,
-        Vector2 ownerMounted,
-        Vector2 fallbackPos
-    )
+    private static Texture2D? FetchBladeTexture(int ownerSlot, Vector2 ownerMounted)
     {
         string path = NaughtDomainAttackVisuals.BladeTexturePath(ownerSlot, ownerMounted);
-        if (string.IsNullOrEmpty(path))
-            path = NaughtDomainAttackVisuals.BladeTexturePath(ownerSlot, fallbackPos);
         Asset<Texture2D>? asset = string.Equals(path, NaughtUltBladePath, StringComparison.Ordinal)
             ? naughtUltBladeAsset
             : naughtBladeAsset;
@@ -134,12 +128,11 @@ internal sealed partial class NaughtHeldSwingBladePresenter
         SpriteBatch sb,
         Player owner,
         int ownerSlot,
-        Vector2 fallbackPos,
         bool nearSide,
         bool isFinisher
     )
     {
-        Texture2D? tex = FetchBladeTexture(ownerSlot, owner.MountedCenter, fallbackPos);
+        Texture2D? tex = FetchBladeTexture(ownerSlot, owner.MountedCenter);
         if (tex is null)
             return;
 

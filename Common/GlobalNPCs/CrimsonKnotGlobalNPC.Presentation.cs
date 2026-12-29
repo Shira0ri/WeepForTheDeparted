@@ -266,33 +266,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         return primary == null ? null : CrimsonKnotTargeting.ResolveKnotAnchor(primary);
     }
 
-    public static void DrawKnotDirect(NPC npc, SpriteBatch spriteBatch, Vector2 screenPos)
-    {
-        ArgumentNullException.ThrowIfNull(spriteBatch);
-        if (Main.dedServ || npc == null || !npc.active)
-            return;
-
-        NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
-        if (anchor == null || !anchor.active)
-            return;
-
-        CrimsonKnotGlobalNpc knotData = anchor.GetGlobalNPC<CrimsonKnotGlobalNpc>();
-        if (knotData.CrimsonKnotStacks <= 0)
-            return;
-
-        NPC? primaryAnchor = ResolvePresentedPrimaryAnchor(out bool presentedUltimate);
-        bool isPrimary = primaryAnchor != null && primaryAnchor.whoAmI == anchor.whoAmI;
-        CrimsonKnotVisualSnapshot snapshot = BuildVisualSnapshot(
-            npc,
-            knotData,
-            CrimsonKnotTargeting.IsKnotBoss(npc),
-            CrimsonKnotSpriteRenderer.ResolveMode(presentedUltimate, isPrimary),
-            hasWithered: false,
-            hasCrucible: false
-        );
-        CrimsonKnotSpriteRenderer.DrawKnot(spriteBatch, screenPos, in snapshot);
-    }
-
     private void UpdateKnotVisualState(NPC npc)
     {
         NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
@@ -321,7 +294,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         );
     }
 
-    internal static Vector2 ComputeAnchorWorldPosition(NPC anchor, out bool isBoss)
+    private static Vector2 ComputeAnchorWorldPosition(NPC anchor, out bool isBoss)
     {
         ArgumentNullException.ThrowIfNull(anchor);
         if (Main.dedServ || Main.screenWidth <= 0 || Main.screenHeight <= 0)

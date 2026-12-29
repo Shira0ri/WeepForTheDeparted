@@ -114,7 +114,7 @@ public sealed partial class ScreenBreakFinisherSystem
         return farX * farX + farY * farY <= radius * radius;
     }
 
-    internal static void DrawAfterDust(SpriteBatch batch, GraphicsDevice device)
+    private static void DrawAfterDust(SpriteBatch batch, GraphicsDevice device)
     {
         if (!HasAnyDrawable() || aftermath)
             return;
@@ -133,8 +133,6 @@ public sealed partial class ScreenBreakFinisherSystem
             size,
             BuildRenderContext(size)
         );
-        if (Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size))
-            DrawForeground(batch);
     }
 
     private static void PrepareShardFrame(GameTime time)

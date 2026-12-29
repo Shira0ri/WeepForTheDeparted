@@ -31,10 +31,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
             anomalyPulse: 0.85f
         );
 
-        bool hasThunder = np != null && NaughtPlayer.HasThunderCore;
-        bool hasSync = np != null && np.HasSynchronizedExecution;
-        if (np != null)
-            Projectile.CritChance = np.GetNaughtCritChance();
+        bool hasThunder = NaughtPlayer.HasThunderCore;
+        bool hasSync = np.HasSynchronizedExecution;
+        Projectile.CritChance = np.GetNaughtCritChance();
 
         NPC? primaryTarget = null;
         ApplyPendingResurgeHits(np, ref primaryTarget);
@@ -42,7 +41,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (primaryTarget is not { active: true, life: > 0 })
             primaryTarget = FindPrimaryTarget();
 
-        if (hasThunder && np != null)
+        if (hasThunder)
         {
             Vector2 strikeOrigin =
                 primaryTarget != null
@@ -51,16 +50,16 @@ public partial class SlashedDreamUltimate : WeepProjectile
             np.QueueThunderCoreBarrage(primaryTarget?.whoAmI ?? -1, strikeOrigin, SnapEligibility);
         }
 
-        if (np != null && np.HasVoidHorizon)
+        if (np.HasVoidHorizon)
             SpawnVoidHorizonFissures(np, primaryTarget);
 
         if (hasSync)
             PerformCloneSheathingCrossSlash(ref primaryTarget);
 
-        if (np != null && np.HasEmancipatorWill)
+        if (np.HasEmancipatorWill)
             np.EmancipatorCritBuffTimer = 600;
 
-        if (np != null && np.Player.whoAmI == Main.myPlayer && !Main.dedServ)
+        if (np.Player.whoAmI == Main.myPlayer && !Main.dedServ)
         {
             np.AddUltCameraRecoil(new Vector2(LockedFacingDir * 14f, 2f));
             np.PunchUltCameraZoom(-0.24f);
@@ -69,7 +68,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         timeline.ApplyHitstop(8, minTicks: 1);
     }
 
-    private void ApplyPendingResurgeHits(NaughtPlayer? np, ref NPC? primaryTarget)
+    private void ApplyPendingResurgeHits(NaughtPlayer np, ref NPC? primaryTarget)
     {
         for (int i = 0; i < pendingResurgeHits.Count; i++)
         {
@@ -88,29 +87,16 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     if (primaryTarget == null || target.boss)
                         primaryTarget = target;
 
-                    if (np != null)
-                    {
-                        np.StrikeNPC(
-                            target,
-                            hit.Damage,
-                            LockedFacingDir,
-                            crit: true,
-                            knockBack: 10f,
-                            sourceProj: Projectile,
-                            isUltimate: true,
-                            domainEligibility: SnapEligibility
-                        );
-                    }
-                    else
-                    {
-                        target.SimpleStrikeNPC(
-                            hit.Damage,
-                            LockedFacingDir,
-                            true,
-                            10f,
-                            WeepCompatibility.TrueMelee
-                        );
-                    }
+                    np.StrikeNPC(
+                        target,
+                        hit.Damage,
+                        LockedFacingDir,
+                        crit: true,
+                        knockBack: 10f,
+                        sourceProj: Projectile,
+                        isUltimate: true,
+                        domainEligibility: SnapEligibility
+                    );
 
                     UltimateVfxPresenter.SpawnImpactVisuals(
                         CasterProjectile.Slot(Projectile),

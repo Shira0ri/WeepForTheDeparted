@@ -152,7 +152,4 @@ public partial class NaughtPlayer : ModPlayer
         perDebuff = profile.AbyssGripPerDebuff;
         maxDebuffs = profile.AbyssGripMaxDebuffs;
     }
-
-    public static int CountUniqueDebuffsAcrossTarget(NPC target, int excludeBuffType = -1) =>
-        CrimsonKnotTargeting.CountUniqueDebuffs(target, excludeBuffType);
 }

@@ -41,23 +41,6 @@ public partial class BloodBlossomNeedle : WeepProjectile
     /// </summary>
     private int OriginRootWhoAmI => (int)Projectile.ai[0] - 1;
 
-    public static int GetRootNpcIndex(NPC npc)
-    {
-        if (npc == null)
-            return -1;
-        return (npc.realLife >= 0 && npc.realLife < Main.maxNPCs) ? npc.realLife : npc.whoAmI;
-    }
-
-    /// <summary>
-    /// Enforces a per-player active needle cap by retiring the oldest needle when at limit.
-    /// </summary>
-    public static void EnforceCap(int ownerWhoAmI, int maxActive = MaxActivePerPlayer) =>
-        CasterProjectile.EnforceCap(
-            ownerWhoAmI,
-            ModContent.ProjectileType<BloodBlossomNeedle>(),
-            maxActive
-        );
-
     public override void SetStaticDefaults()
     {
         base.SetStaticDefaults();
@@ -93,7 +76,7 @@ public partial class BloodBlossomNeedle : WeepProjectile
         if (
             ageUpdates < launchBurstUpdates
             && OriginRootWhoAmI >= 0
-            && GetRootNpcIndex(target) == OriginRootWhoAmI
+            && CasterProjectile.RootNpcIndex(target) == OriginRootWhoAmI
         )
             return false;
 
@@ -212,7 +195,7 @@ public partial class BloodBlossomNeedle : WeepProjectile
             if (dSq >= maxDistSq)
                 continue;
 
-            bool isOrigin = originRoot >= 0 && GetRootNpcIndex(npc) == originRoot;
+            bool isOrigin = originRoot >= 0 && CasterProjectile.RootNpcIndex(npc) == originRoot;
             if (isOrigin)
             {
                 if (dSq < bestOriginDistSq)

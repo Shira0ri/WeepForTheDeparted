@@ -52,7 +52,7 @@ public partial class SlashedDreamUltimate
 
     private void UpdateUltCameraDirector(NaughtPlayer np)
     {
-        if (np == null || !np.UltCameraLocked || np.Player.whoAmI != Main.myPlayer || Main.dedServ)
+        if (!np.UltCameraLocked || np.Player.whoAmI != Main.myPlayer || Main.dedServ)
             return;
 
         NPC? primary = UltimateCameraDirector.NeedsPrimaryTarget(isSheathing, isSwinging, swingType)
@@ -84,9 +84,6 @@ public partial class SlashedDreamUltimate
                 CurrentAppliedZoom = np.UltCameraAppliedZoom,
             }
         );
-
-        if (directive.UpdateBaseAnchor)
-            np.UpdateUltBaseAnchor(directive.BaseAnchorScreen);
 
         switch (directive.Mode)
         {

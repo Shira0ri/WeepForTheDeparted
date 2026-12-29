@@ -210,7 +210,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         )
         {
             var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-            if (naughtPlayer != null && naughtPlayer.HasDepartedSiphon)
+            if (naughtPlayer.HasDepartedSiphon)
             {
                 naughtPlayer.SiphonMoveSpeedTimer = WeepBalance.SiphonMoveSpeedTicks;
                 if (Owner.whoAmI == Main.myPlayer)

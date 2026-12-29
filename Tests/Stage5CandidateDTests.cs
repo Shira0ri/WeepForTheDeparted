@@ -144,8 +144,6 @@ internal static class Stage5CandidateDTests
             WeepProjectileKinds.SlashedDreamUltimateType == baseType + 0
                 && WeepProjectileKinds.ThunderCoreBoltType == baseType + 1
                 && WeepProjectileKinds.BloodBlossomNeedleType == baseType + 2
-                && WeepProjectileKinds.VoidFissureType == baseType + 3
-                && WeepProjectileKinds.NaughtExWaveType == baseType + 4
                 && WeepProjectileKinds.NaughtCloneType == baseType + 5
                 && WeepProjectileKinds.NaughtDashType == baseType + 6
                 && WeepProjectileKinds.BloodLotusShockwaveType == baseType + 7
@@ -213,7 +211,7 @@ internal static class Stage5CandidateDTests
             );
             var presenter = new NaughtHeldSwingBladePresenter();
 
-            presenter.UpdateBladePose(owner, 0, owner.MountedCenter, in def, in input, 0f, 1f);
+            presenter.UpdateBladePose(owner, 0, in def, in input, 0f, 1f);
             Check(presenter.HasGatherSource, "Gather pose should initialize HasGatherSource.");
             Check(
                 presenter.TryGetArmPose(
@@ -227,15 +225,7 @@ internal static class Stage5CandidateDTests
             );
 
             float gatherRot = presenter.Rotation;
-            presenter.UpdateBladePose(
-                owner,
-                0,
-                owner.MountedCenter,
-                in def,
-                in input,
-                def.GatherFrames + 2f,
-                1f
-            );
+            presenter.UpdateBladePose(owner, 0, in def, in input, def.GatherFrames + 2f, 1f);
             float sweepRot = presenter.Rotation;
             Check(
                 MathF.Abs(MathHelper.WrapAngle(sweepRot - gatherRot)) > 0.09f,
@@ -247,15 +237,7 @@ internal static class Stage5CandidateDTests
             );
 
             presenter.NotifyHitRecoil(owner, in def, aim: 0f, facing: 1);
-            presenter.UpdateBladePose(
-                owner,
-                0,
-                owner.MountedCenter,
-                in def,
-                in input,
-                def.GatherFrames + 2f,
-                1f
-            );
+            presenter.UpdateBladePose(owner, 0, in def, in input, def.GatherFrames + 2f, 1f);
             Check(
                 MathF.Abs(MathHelper.WrapAngle(presenter.Rotation - sweepRot)) > 0.01f,
                 "NotifyHitRecoil should shift blade rotation on the next pose update."
@@ -304,7 +286,7 @@ internal static class Stage5CandidateDTests
                 false
             );
             var presenter = new NaughtHeldSwingBladePresenter();
-            presenter.UpdateBladePose(owner, 0, owner.MountedCenter, in def, in input, 0f, 1f);
+            presenter.UpdateBladePose(owner, 0, in def, in input, 0f, 1f);
             Check(!presenter.HasGatherSource, "UpdateBladePose must be a no-op on dedServ.");
         }
         finally

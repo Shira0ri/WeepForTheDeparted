@@ -130,5 +130,5 @@ public partial class NaughtPlayer : ModPlayer
         Charms.MarkE2CombatActivity();
     }
 
-    internal int TrySelectNaughtHotbarSlot() => NaughtCombatMath.TrySelectNaughtHotbarSlot(Player);
+    private int TrySelectNaughtHotbarSlot() => NaughtCombatMath.TrySelectNaughtHotbarSlot(Player);
 }

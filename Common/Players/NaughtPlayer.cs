@@ -207,7 +207,7 @@ public partial class NaughtPlayer : ModPlayer
         IsNaughtHeld
         || ChrysosStow.IsPlayerInStowWindow(Player.whoAmI, NihilityProgression.AcheronHeirKey);
     public bool IsNaughtEquipped => IsNaughtActive;
-    private int ultLockedSlot = -1;
+    internal int UltLockedSlot { get; set; } = -1;
     private int bladeUltimateCastId;
 
     public int CountActiveClones() => NaughtClone.CountForOwner(Player.whoAmI);
@@ -252,7 +252,6 @@ public partial class NaughtPlayer : ModPlayer
 
     internal uint LastCloneCycleFrame;
     internal bool HasLastCloneCycleFrame;
-    private float? lastCycleSlashAngle;
 
     public override void SaveData(TagCompound tag)
     {

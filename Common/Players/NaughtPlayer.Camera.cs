@@ -8,9 +8,6 @@ public partial class NaughtPlayer
 {
     public bool UltCameraLocked => Camera.Locked;
     public Vector2 UltLockedScreenPos => Camera.LockedScreenPos;
-    public Vector2 UltBaseAnchorScreenPos => Camera.BaseAnchorScreenPos;
-    public Vector2 UltCameraVelocity => Camera.Velocity;
-    public Vector2 UltCameraRecoil => Camera.Recoil;
     public float UltCameraZoom => Camera.Zoom;
     public float UltCameraAppliedZoom => Camera.AppliedZoom;
     public float UltCameraVignetteIntensity => Camera.VignetteIntensity;
@@ -105,13 +102,8 @@ public partial class NaughtPlayer
 
     public void HoldUltCamera() => Camera.Hold();
 
-    public void UpdateUltBaseAnchor(Vector2 baseAnchorScreenPos) =>
-        Camera.UpdateBaseAnchor(baseAnchorScreenPos);
-
     public void PunchUltCameraZoom(float zoomVelocityKick, float immediateDelta = 0f) =>
         Camera.PunchZoom(zoomVelocityKick, immediateDelta);
-
-    public void LockUltCamera(Vector2 screenPos) => BeginUltCamera(screenPos, screenPos);
 
     public void AddUltCameraRecoil(Vector2 impulse) => Camera.AddRecoil(impulse);
 
@@ -126,6 +118,7 @@ public partial class NaughtPlayer
 
     public void ResetUltVisualAndCameraState(bool immediateCamera = true)
     {
+        UltLockedSlot = -1;
         IsUltVisualActive = false;
         ActiveUltProjIndex = -1;
         lastUltScanTick = ulong.MaxValue;

@@ -14,12 +14,6 @@ public partial class OctoboltCrossRift : IRiftRenderable, IVolumetricMistEmitter
     float IRiftRenderable.PortalBackgroundFactor => PortalBackgroundFactor;
     bool IRiftRenderable.IsAnyVisualVisible => IsAnyVisualVisible;
 
-    void IRiftRenderable.DrawPortalBackground(ref OctoboltVfxRenderer.PassScope scope) =>
-        DrawPortalBackground(ref scope);
-
-    void IRiftRenderable.DrawForegroundOverlay(ref OctoboltVfxRenderer.PassScope scope) =>
-        DrawForegroundOverlay(ref scope);
-
     bool IVolumetricMistEmitter.TryGetVolumetricMistRegion(
         out Vector2 worldCenter,
         out float worldRadius
@@ -38,13 +32,13 @@ public partial class OctoboltCrossRift : IRiftRenderable, IVolumetricMistEmitter
 
     public override bool PreDraw(ref Color lightColor) => false;
 
-    internal void DrawPortalBackground(ref OctoboltVfxRenderer.PassScope scope)
+    void IRiftRenderable.DrawPortalBackground(ref OctoboltVfxRenderer.PassScope scope)
     {
         OctoboltCrossRiftVisuals.RiftVisualState state = CaptureVisualState();
         OctoboltCrossRiftVisuals.DrawPortalBackground(ref scope, in state);
     }
 
-    internal void DrawForegroundOverlay(ref OctoboltVfxRenderer.PassScope scope)
+    void IRiftRenderable.DrawForegroundOverlay(ref OctoboltVfxRenderer.PassScope scope)
     {
         if (!IsAnyVisualVisible)
             return;

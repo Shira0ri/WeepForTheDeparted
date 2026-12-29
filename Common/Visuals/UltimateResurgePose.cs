@@ -13,7 +13,6 @@ internal static class UltimateResurgePose
     internal readonly struct ResurgeInput
     {
         public int OwnerSlot { get; init; }
-        public bool HasOwner { get; init; }
         public Vector2 SafeFrameOrigin { get; init; }
         public int LockedFacingDir { get; init; }
         public bool IsFastUltimateEnabled { get; init; }
@@ -246,7 +245,6 @@ internal static class UltimateResurgePose
     {
         if (
             Main.dedServ
-            || !input.HasOwner
             || (
                 c < 0.70f
                 && !(input.IsFastUltimateEnabled && input.SwingTimer >= input.CoilEndTick - 1)

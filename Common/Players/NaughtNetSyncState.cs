@@ -55,6 +55,8 @@ internal sealed class NaughtNetSyncState
         int HealAmount
     );
 
+    private const int StateByteCount = 7;
+
     private static uint nextSession;
 
     internal uint NetworkSession { get; set; }
@@ -68,8 +70,12 @@ internal sealed class NaughtNetSyncState
     internal uint VitalsRevision { get; set; }
     internal bool ReplicaUltimate { get; set; }
 
-    private byte[]? lastState;
-    private ushort[]? lastTimers;
+    private readonly byte[] stateScratch = new byte[StateByteCount];
+    private readonly byte[] lastState = new byte[StateByteCount];
+    private readonly ushort[] timersScratch = new ushort[(int)SyncTimer.Count];
+    private readonly ushort[] lastTimers = new ushort[(int)SyncTimer.Count];
+    private bool hasLastState;
+    private bool hasLastTimers;
 
     internal static void ResetGlobalSessionCounter() => nextSession = 0;
 
@@ -94,8 +100,12 @@ internal sealed class NaughtNetSyncState
         LastLoadoutSend = 0;
         LastStateTick = 0;
         VitalsRevision = 0;
-        lastState = null;
-        lastTimers = null;
+        hasLastState = false;
+        hasLastTimers = false;
+        Array.Clear(stateScratch);
+        Array.Clear(lastState);
+        Array.Clear(timersScratch);
+        Array.Clear(lastTimers);
         ReplicaUltimate = false;
     }
 
@@ -242,31 +252,36 @@ internal sealed class NaughtNetSyncState
 
     internal static ushort ClampTimer(int value) => (ushort)Math.Clamp(value, 0, ushort.MaxValue);
 
-    internal static ushort[] CaptureTimers(
+    internal static void CaptureTimers(
+        Span<ushort> destination,
         NaughtDashState dash,
         NaughtCharmRuntime charms,
         int ultimateRecastCooldown,
         int domainCooldown,
         int domainHoldTimer
-    ) =>
-        [
-            ClampTimer(dash.Cooldown),
-            ClampTimer(ultimateRecastCooldown),
-            ClampTimer(charms.FleetingStepDreamCooldown),
-            ClampTimer(charms.VoidPhasingTimer),
-            ClampTimer(charms.VoidPhasingCooldown),
-            ClampTimer(charms.StillWaterFocusTimer),
-            ClampTimer(charms.ThunderCoreBuffTimer),
-            ClampTimer(charms.EmancipatorCritBuffTimer),
-            ClampTimer(charms.SiphonMoveSpeedTimer),
-            ClampTimer(charms.E2CombatActivityTimer),
-            ClampTimer(charms.E2PassiveDreamTimer),
-            ClampTimer(dash.RecastCooldown),
-            ClampTimer(dash.RecastWindow),
-            ClampTimer(domainCooldown),
-            ClampTimer(domainHoldTimer),
-            ClampTimer(charms.FleetingStepSlowTimer),
-        ];
+    )
+    {
+        destination[(int)SyncTimer.DashCooldown] = ClampTimer(dash.Cooldown);
+        destination[(int)SyncTimer.UltimateRecastCooldown] = ClampTimer(ultimateRecastCooldown);
+        destination[(int)SyncTimer.FleetingStepDreamCooldown] = ClampTimer(
+            charms.FleetingStepDreamCooldown
+        );
+        destination[(int)SyncTimer.VoidPhasingTimer] = ClampTimer(charms.VoidPhasingTimer);
+        destination[(int)SyncTimer.VoidPhasingCooldown] = ClampTimer(charms.VoidPhasingCooldown);
+        destination[(int)SyncTimer.StillWaterFocus] = ClampTimer(charms.StillWaterFocusTimer);
+        destination[(int)SyncTimer.ThunderCoreBuff] = ClampTimer(charms.ThunderCoreBuffTimer);
+        destination[(int)SyncTimer.EmancipatorCritBuff] = ClampTimer(
+            charms.EmancipatorCritBuffTimer
+        );
+        destination[(int)SyncTimer.SiphonMoveSpeed] = ClampTimer(charms.SiphonMoveSpeedTimer);
+        destination[(int)SyncTimer.E2CombatActivity] = ClampTimer(charms.E2CombatActivityTimer);
+        destination[(int)SyncTimer.E2PassiveDream] = ClampTimer(charms.E2PassiveDreamTimer);
+        destination[(int)SyncTimer.DashRecastCooldown] = ClampTimer(dash.RecastCooldown);
+        destination[(int)SyncTimer.DashRecastWindow] = ClampTimer(dash.RecastWindow);
+        destination[(int)SyncTimer.DomainCooldown] = ClampTimer(domainCooldown);
+        destination[(int)SyncTimer.DomainHold] = ClampTimer(domainHoldTimer);
+        destination[(int)SyncTimer.FleetingStepSlow] = ClampTimer(charms.FleetingStepSlowTimer);
+    }
 
     internal bool TryPrepareStatePublish(
         int toWho,
@@ -282,22 +297,22 @@ internal sealed class NaughtNetSyncState
         int ultimateRecastCooldown,
         int domainCooldown,
         int domainHoldTimer,
-        out byte[] state,
-        out ushort[] timers
+        out ReadOnlySpan<byte> state,
+        out ReadOnlySpan<ushort> timers
     )
     {
         NaughtCharmRuntime.CharmLoadout loadout = charms.CaptureLoadout();
-        state =
-        [
-            (byte)((playerActive ? 1 : 0) | (inUltimate ? 2 : 0) | (domainActive ? 4 : 0)),
-            loadout.Soul,
-            loadout.Tide,
-            loadout.Ruin,
-            (byte)slashedDream,
-            (byte)overflowDream,
-            (byte)Math.Clamp(dash.Charges, 0, MaxSyncedDashCharges),
-        ];
-        timers = CaptureTimers(
+        stateScratch[0] = (byte)(
+            (playerActive ? 1 : 0) | (inUltimate ? 2 : 0) | (domainActive ? 4 : 0)
+        );
+        stateScratch[1] = loadout.Soul;
+        stateScratch[2] = loadout.Tide;
+        stateScratch[3] = loadout.Ruin;
+        stateScratch[4] = (byte)slashedDream;
+        stateScratch[5] = (byte)overflowDream;
+        stateScratch[6] = (byte)Math.Clamp(dash.Charges, 0, MaxSyncedDashCharges);
+        CaptureTimers(
+            timersScratch,
             dash,
             charms,
             ultimateRecastCooldown,
@@ -305,28 +320,42 @@ internal sealed class NaughtNetSyncState
             domainHoldTimer
         );
 
-        bool dirty = lastState == null || !state.AsSpan().SequenceEqual(lastState);
+        bool dirty = !hasLastState || !stateScratch.AsSpan().SequenceEqual(lastState);
         bool ticking = false;
-        for (int i = 0; i < timers.Length; i++)
+        for (int i = 0; i < timersScratch.Length; i++)
         {
-            ticking |= timers[i] != 0;
+            ticking |= timersScratch[i] != 0;
             bool countUp = IsCountUpTimer((SyncTimer)i);
             dirty |=
-                lastTimers == null
-                || (timers[i] == 0) != (lastTimers[i] == 0)
-                || (countUp ? timers[i] < lastTimers[i] : timers[i] > lastTimers[i] + 1);
+                !hasLastTimers
+                || (timersScratch[i] == 0) != (lastTimers[i] == 0)
+                || (
+                    countUp
+                        ? timersScratch[i] < lastTimers[i]
+                        : timersScratch[i] > lastTimers[i] + 1
+                );
         }
-
-        if (toWho < 0)
-            lastTimers = timers;
-        if (!force && !dirty && (!ticking || unchecked(tick - LastStateTick) < 60))
-            return false;
 
         if (toWho < 0)
         {
-            lastState = state;
+            timersScratch.CopyTo(lastTimers, 0);
+            hasLastTimers = true;
+        }
+        if (!force && !dirty && (!ticking || unchecked(tick - LastStateTick) < 60))
+        {
+            state = default;
+            timers = default;
+            return false;
+        }
+
+        if (toWho < 0)
+        {
+            stateScratch.CopyTo(lastState, 0);
+            hasLastState = true;
             LastStateTick = tick;
         }
+        state = stateScratch;
+        timers = timersScratch;
         return true;
     }
 
@@ -335,8 +364,8 @@ internal sealed class NaughtNetSyncState
         uint tick,
         uint acceptedInput,
         uint acceptedDashSequence,
-        byte[] state,
-        ushort[] timers
+        ReadOnlySpan<byte> state,
+        ReadOnlySpan<ushort> timers
     )
     {
         writer.Write(++StateRevision);

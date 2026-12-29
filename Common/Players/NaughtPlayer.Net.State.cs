@@ -29,8 +29,8 @@ public partial class NaughtPlayer
                 UltimateRecastCooldown,
                 DomainCooldown,
                 DomainHoldTimer,
-                out byte[] state,
-                out ushort[] timers
+                out ReadOnlySpan<byte> state,
+                out ReadOnlySpan<ushort> timers
             )
         )
             return;
@@ -53,37 +53,46 @@ public partial class NaughtPlayer
         NaughtPlayer? naught = WeepNet.ReadPlayer(r, out uint session);
         Span<ushort> timers = stackalloc ushort[(int)NaughtNetSyncState.SyncTimer.Count];
         var data = NaughtNetSyncState.ReadPlayerStatePayload(r, timers);
-        if (
-            !WeepNet.Complete(r)
-            || naught == null
-            || !naught.NetSync.CanAcceptPlayerState(session, in data)
-        )
+        if (!WeepNet.Complete(r) || naught == null)
+            return;
+
+        naught.ApplyReceivedPlayerState(session, in data, timers);
+    }
+
+    internal void ApplyReceivedPlayerState(
+        uint session,
+        in NaughtNetSyncState.PlayerStatePacketData data,
+        ReadOnlySpan<ushort> timers
+    )
+    {
+        if (!NetSync.CanAcceptPlayerState(session, in data))
             return;
 
         bool justFilled =
-            naught.MatchesSession(session)
-            && naught.SlashedDream < MaxSlashedDream
+            MatchesSession(session)
+            && SlashedDream < MaxSlashedDream
             && data.Dream == MaxSlashedDream;
-        naught.NetSync.NetworkSession = session;
-        naught.NetSync.StateRevision = data.Revision;
-        if (naught.Player.whoAmI == Main.myPlayer)
+        NetSync.NetworkSession = session;
+        NetSync.StateRevision = data.Revision;
+        if (Player.whoAmI == Main.myPlayer)
         {
-            naught.NetSync.LoadoutAcknowledgement = data.LoadoutAck;
-            naught.RebaseInputSequenceFromAck(data.InputAck);
+            NetSync.LoadoutAcknowledgement = data.LoadoutAck;
+            RebaseInputSequenceFromAck(data.InputAck);
         }
-        bool enteredUlt = !naught.NetSync.ReplicaUltimate && (data.Flags & 2) != 0;
-        naught.NetSync.ReplicaUltimate = (data.Flags & 2) != 0;
-        if (enteredUlt && naught.Player.whoAmI == Main.myPlayer)
-            naught.ultLockedSlot = naught.IsNaughtHeld
-                ? naught.Player.selectedItem
-                : naught.TrySelectNaughtHotbarSlot();
-        naught.Charms.ApplyLoadout(data.Loadout);
-        naught.SlashedDream = data.Dream;
-        naught.OverflowDream = data.Overflow;
-        naught.DashCharges = data.DashCharges;
-        naught.ApplyReceivedTimers(timers, data.InputAck, data.DashAck);
-        if (!Main.dedServ && justFilled && naught.Player.whoAmI == Main.myPlayer)
-            NaughtClientSync.PlaySlashedDreamFullSound(naught.Player.Center);
+        bool inUltFlag = (data.Flags & 2) != 0;
+        bool enteredUlt = !NetSync.ReplicaUltimate && inUltFlag;
+        NetSync.ReplicaUltimate = inUltFlag;
+        if (enteredUlt && Player.whoAmI == Main.myPlayer)
+            UltLockedSlot = IsNaughtHeld ? Player.selectedItem : TrySelectNaughtHotbarSlot();
+        else if (!inUltFlag)
+            UltLockedSlot = -1;
+        Charms.ApplyLoadout(data.Loadout);
+        SlashedDream = data.Dream;
+        OverflowDream = data.Overflow;
+        DashCharges = data.DashCharges;
+        ApplyReceivedTimers(timers, data.InputAck, data.DashAck);
+        if (!Main.dedServ && justFilled && Player.whoAmI == Main.myPlayer)
+            NaughtClientSync.PlaySlashedDreamFullSound(Player.Center);
     }
 
     internal static bool ShouldRollbackDashPreview(

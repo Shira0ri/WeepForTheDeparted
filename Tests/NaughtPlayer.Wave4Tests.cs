@@ -78,7 +78,9 @@ public partial class NaughtPlayer
             var src = (NaughtPlayer)new NaughtPlayer().NewInstance(owner);
             src.EquippedCharms[0] = "FleetingStep";
             src.FleetingStepSlowTimer = 24;
-            ushort[] timers = NaughtNetSyncState.CaptureTimers(
+            Span<ushort> timers = stackalloc ushort[(int)NaughtNetSyncState.SyncTimer.Count];
+            NaughtNetSyncState.CaptureTimers(
+                timers,
                 src.Dash,
                 src.Charms,
                 src.UltimateRecastCooldown,

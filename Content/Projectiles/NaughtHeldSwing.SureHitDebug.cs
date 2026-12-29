@@ -10,7 +10,7 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class NaughtHeldSwing
 {
-    internal void DrawSureHitDebug(SpriteBatch spriteBatch)
+    void INaughtSwingRenderable.DrawSureHitDebug(SpriteBatch sb)
     {
         if (
             Main.dedServ
@@ -38,13 +38,13 @@ public partial class NaughtHeldSwing
                 ComboAge
             );
             NaughtSureHitDebugRenderer.DrawSureHitDebugRail(
-                spriteBatch,
+                sb,
                 owner.Center,
                 slash.Aim,
                 inDomain,
                 checking
             );
-            DrawSureHitTargets(spriteBatch, owner, slash, inDomain);
+            DrawSureHitTargets(sb, owner, slash, inDomain);
         }
     }
 
@@ -83,7 +83,6 @@ public partial class NaughtHeldSwing
                     slash.Beat,
                     inDomain,
                     slash.Aim.ToRotationVector2(),
-                    out _,
                     out isRailExecution
                 );
             NaughtSureHitDebugRenderer.DrawSureHitDebugTarget(

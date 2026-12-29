@@ -15,21 +15,11 @@ public partial class NaughtHeldSwing : WeepProjectile, INaughtSwingRenderable
     bool INaughtSwingRenderable.IsRenderActive => Projectile.active;
     int INaughtSwingRenderable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
     Player? INaughtSwingRenderable.RenderOwner => Owner;
-    bool INaughtSwingRenderable.NeedsFarBladeDraw => NeedsFarBladeDraw;
-
-    void INaughtSwingRenderable.DrawArcLayers(GraphicsDevice device, Effect fx, bool farPass) =>
-        DrawArcLayers(device, fx, farPass);
-
-    void INaughtSwingRenderable.DrawBladeLayer(SpriteBatch sb, bool nearSide) =>
-        DrawBladeLayer(sb, nearSide);
-
-    void INaughtSwingRenderable.DrawSureHitDebug(SpriteBatch sb) => DrawSureHitDebug(sb);
-
-    internal bool NeedsFarBladeDraw => bladePresenter.NeedsFarBladeDraw;
+    bool INaughtSwingRenderable.NeedsFarBladeDraw => bladePresenter.NeedsFarBladeDraw;
 
     public override bool PreDraw(ref Color lightColor) => false;
 
-    internal void DrawArcLayers(GraphicsDevice device, Effect fx, bool farPass)
+    void INaughtSwingRenderable.DrawArcLayers(GraphicsDevice device, Effect fx, bool farPass)
     {
         if (Owner == null)
             return;
@@ -48,14 +38,13 @@ public partial class NaughtHeldSwing : WeepProjectile, INaughtSwingRenderable
         }
     }
 
-    internal void DrawBladeLayer(SpriteBatch sb, bool nearSide)
+    void INaughtSwingRenderable.DrawBladeLayer(SpriteBatch sb, bool nearSide)
     {
         if (Owner != null)
             bladePresenter.DrawBladeLayer(
                 sb,
                 Owner,
                 CasterProjectile.Slot(Projectile),
-                Projectile.Center,
                 nearSide,
                 IsFinisher
             );

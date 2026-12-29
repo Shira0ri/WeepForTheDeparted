@@ -48,8 +48,6 @@ internal sealed class UltimateCameraDirector
     internal readonly struct CameraDirective
     {
         public DirectiveMode Mode { get; init; }
-        public bool UpdateBaseAnchor { get; init; }
-        public Vector2 BaseAnchorScreen { get; init; }
         public Vector2 ScreenPos { get; init; }
         public float PosStiffness { get; init; }
         public float Zoom { get; init; }
@@ -177,8 +175,6 @@ internal sealed class UltimateCameraDirector
             return new CameraDirective
             {
                 Mode = DirectiveMode.Target,
-                UpdateBaseAnchor = true,
-                BaseAnchorScreen = baseAnchorScreen,
                 ScreenPos = baseAnchorScreen,
                 PosStiffness = 5.5f,
                 Zoom = MathHelper.Lerp(1.00f, 1.06f, ease),
@@ -277,8 +273,6 @@ internal sealed class UltimateCameraDirector
         return new CameraDirective
         {
             Mode = DirectiveMode.Target,
-            UpdateBaseAnchor = true,
-            BaseAnchorScreen = baseAnchorScreen,
             ScreenPos = desiredScreen,
             PosStiffness = active.PosStiffness,
             Zoom = active.Zoom,

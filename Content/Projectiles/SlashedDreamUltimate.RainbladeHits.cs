@@ -14,7 +14,7 @@ namespace WeepForTheDeparted.Content.Projectiles;
 public partial class SlashedDreamUltimate
 {
     private void StrikePreemptiveRainbladeTargets(
-        NaughtPlayer? naughtPlayer,
+        NaughtPlayer naughtPlayer,
         int preDamage,
         float angle,
         ref int enemiesHit
@@ -33,28 +33,15 @@ public partial class SlashedDreamUltimate
                 {
                     if (!target.dontTakeDamage || target.type == NPCID.TargetDummy)
                     {
-                        if (naughtPlayer != null)
-                        {
-                            naughtPlayer.StrikeNPC(
-                                target,
-                                preDamage,
-                                LockedFacingDir,
-                                crit: null,
-                                knockBack: 2f,
-                                sourceProj: Projectile,
-                                isUltimate: true
-                            );
-                        }
-                        else
-                        {
-                            target.SimpleStrikeNPC(
-                                preDamage,
-                                LockedFacingDir,
-                                false,
-                                2f,
-                                WeepCompatibility.TrueMelee
-                            );
-                        }
+                        naughtPlayer.StrikeNPC(
+                            target,
+                            preDamage,
+                            LockedFacingDir,
+                            crit: null,
+                            knockBack: 2f,
+                            sourceProj: Projectile,
+                            isUltimate: true
+                        );
                     }
 
                     UltimateVfxPresenter.SpawnPreemptiveImpactVisuals(
@@ -68,12 +55,12 @@ public partial class SlashedDreamUltimate
         }
     }
 
-    private void ApplyRainbladeCameraRecoil(int index, NaughtPlayer? naughtPlayer)
+    private void ApplyRainbladeCameraRecoil(int index, NaughtPlayer naughtPlayer)
     {
         if (Owner == null)
             return;
 
-        if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
+        if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
         {
             Vector2 recoilVec = index switch
             {
@@ -87,7 +74,7 @@ public partial class SlashedDreamUltimate
     }
 
     private void StrikeRainbladeTarget(
-        NaughtPlayer? naughtPlayer,
+        NaughtPlayer naughtPlayer,
         NaughtBalanceProfile profile,
         int index,
         int baseDamage,
@@ -95,38 +82,24 @@ public partial class SlashedDreamUltimate
         NPC target
     )
     {
-        bool hasE3 = naughtPlayer != null && NaughtPlayer.HasEidolon3;
         int strikeDamage = UltimateStrikePlanner.ComputeRainbladeDamage(
             profile,
             index,
             baseDamage,
             detonated,
-            hasE3
+            NaughtPlayer.HasEidolon3
         );
         if (!target.dontTakeDamage || target.type == NPCID.TargetDummy)
         {
-            if (naughtPlayer != null)
-            {
-                naughtPlayer.StrikeNPC(
-                    target,
-                    strikeDamage,
-                    LockedFacingDir,
-                    crit: null,
-                    knockBack: 4f,
-                    sourceProj: Projectile,
-                    isUltimate: true
-                );
-            }
-            else
-            {
-                target.SimpleStrikeNPC(
-                    strikeDamage,
-                    LockedFacingDir,
-                    false,
-                    4f,
-                    WeepCompatibility.TrueMelee
-                );
-            }
+            naughtPlayer.StrikeNPC(
+                target,
+                strikeDamage,
+                LockedFacingDir,
+                crit: null,
+                knockBack: 4f,
+                sourceProj: Projectile,
+                isUltimate: true
+            );
         }
     }
 
@@ -149,7 +122,7 @@ public partial class SlashedDreamUltimate
         && Vector2.Distance(Owner.MountedCenter, anchor.Center) < 1800f;
 
     private void ApplyRainbladeTargetHit(
-        NaughtPlayer? naughtPlayer,
+        NaughtPlayer naughtPlayer,
         NaughtBalanceProfile profile,
         int index,
         int baseDamage,
@@ -171,15 +144,15 @@ public partial class SlashedDreamUltimate
             ? knotNPC.DetonateKnots(3)
             : 0;
         totalKnotsDetonatedInUlt += detonated;
-        if (detonated > 0 && naughtPlayer != null)
+        if (detonated > 0)
             TryTriggerDepartedSiphon(naughtPlayer, target.Center, detonated);
 
-        if (naughtPlayer != null && naughtPlayer.HasBladesongRain && detonated > 0)
+        if (naughtPlayer.HasBladesongRain && detonated > 0)
             SpawnBladesongNeedles(naughtPlayer, profile, target, detonated);
 
         StrikeRainbladeTarget(naughtPlayer, profile, index, baseDamage, detonated, target);
 
-        if (naughtPlayer != null && cutRoots.Add(root.whoAmI))
+        if (cutRoots.Add(root.whoAmI))
             DismemberNet.TriggerGroup(
                 naughtPlayer,
                 CastId,
@@ -211,7 +184,7 @@ public partial class SlashedDreamUltimate
         );
 
     private void StrikeRainbladeTargets(
-        NaughtPlayer? naughtPlayer,
+        NaughtPlayer naughtPlayer,
         NaughtBalanceProfile profile,
         int index,
         int baseDamage,

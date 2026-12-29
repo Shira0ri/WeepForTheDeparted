@@ -49,7 +49,7 @@ public partial class SlashedDreamUltimate
             out float zoom
         );
         Vector2 screenOrigin = Main.screenPosition;
-        if (naughtPlayer != null && Owner.whoAmI == Main.myPlayer && !Main.dedServ)
+        if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
         {
             screenOrigin = ComputeResurgeFrameScreenPos(
                 anchorWorld,
@@ -84,9 +84,7 @@ public partial class SlashedDreamUltimate
 
         NaughtBalanceProfile profile = WeepBalance.Active;
         int baseDamage =
-            Projectile.damage > 0
-                ? Projectile.damage
-                : (naughtPlayer?.GetNaughtAbilityDamage() ?? profile.BaseSwordDamage);
+            Projectile.damage > 0 ? Projectile.damage : naughtPlayer.GetNaughtAbilityDamage();
 
         QueueResurgeTargets(
             naughtPlayer,
@@ -99,8 +97,7 @@ public partial class SlashedDreamUltimate
         uniqueKnotRootsScratch.Clear();
         cutRootsScratch.Clear();
 
-        if (naughtPlayer != null)
-            RefundResurgeDream(naughtPlayer, profile);
+        RefundResurgeDream(naughtPlayer, profile);
     }
 
     private void PresentAuthorityResurgeImpact(
@@ -137,7 +134,7 @@ public partial class SlashedDreamUltimate
         );
 
     private void QueueResurgeTargets(
-        NaughtPlayer? naughtPlayer,
+        NaughtPlayer naughtPlayer,
         NaughtBalanceProfile profile,
         int baseDamage,
         HashSet<int> uniqueKnotRoots,
@@ -165,7 +162,7 @@ public partial class SlashedDreamUltimate
                         knotNPC.ClearCrimsonKnot();
 
                     totalKnotsDetonatedInUlt += remainingKnots;
-                    if (remainingKnots > 0 && naughtPlayer != null)
+                    if (remainingKnots > 0)
                         TryTriggerDepartedSiphon(naughtPlayer, target.Center, remainingKnots);
 
                     QueueResurgeHit(
@@ -184,7 +181,7 @@ public partial class SlashedDreamUltimate
     }
 
     private void QueueResurgeHit(
-        NaughtPlayer? naughtPlayer,
+        NaughtPlayer naughtPlayer,
         NaughtBalanceProfile profile,
         int baseDamage,
         HashSet<int> cutRoots,
@@ -194,14 +191,12 @@ public partial class SlashedDreamUltimate
         int remainingKnots
     )
     {
-        bool hasE5 = naughtPlayer != null && NaughtPlayer.HasEidolon5;
-        bool hasKarma = naughtPlayer != null && naughtPlayer.HasKarmaSever;
         int resurgeDamage = UltimateStrikePlanner.ComputeResurgeDamage(
             profile,
             baseDamage,
             remainingKnots,
-            hasE5,
-            hasKarma
+            NaughtPlayer.HasEidolon5,
+            naughtPlayer.HasKarmaSever
         );
 
         pendingResurgeHits.Add(
@@ -213,7 +208,7 @@ public partial class SlashedDreamUltimate
             }
         );
 
-        if (naughtPlayer != null && cutRoots.Add(root.whoAmI))
+        if (cutRoots.Add(root.whoAmI))
             DismemberNet.TriggerGroup(naughtPlayer, CastId, target, resurgeAngle, 280, 2);
 
         UltimateVfxPresenter.SpawnResurgeTargetDust(

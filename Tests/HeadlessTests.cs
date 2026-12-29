@@ -121,6 +121,7 @@ public static partial class HeadlessTests
         );
         Run("Phase2AuditFixTests.Run", Phase2AuditFixTests.Run);
         Run("Stage5CandidateDTests.Run", Stage5CandidateDTests.Run);
+        Run("Stage6CleanupTests.Run", Stage6CleanupTests.Run);
         var owner = new NihilityDismember();
         Run(nameof(owner.OnWorldLoad), () => VerifyReset(owner.OnWorldLoad));
         Run(nameof(owner.ClearWorld), () => VerifyReset(owner.ClearWorld));

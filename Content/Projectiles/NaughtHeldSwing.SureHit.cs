@@ -75,7 +75,6 @@ public partial class NaughtHeldSwing
                     slash.Beat,
                     inDomain,
                     aimDir,
-                    out _,
                     out bool isRailExecution
                 )
             )

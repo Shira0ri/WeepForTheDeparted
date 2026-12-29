@@ -218,7 +218,6 @@ public partial class SlashedDreamUltimate
         var resurgeInput = new UltimateResurgePose.ResurgeInput
         {
             OwnerSlot = ult.OwnerSlot,
-            HasOwner = true,
             SafeFrameOrigin = ult.SafeFrameOrigin,
             LockedFacingDir = ult.LockedFacingDir,
             RibbonZoom = 1f,
@@ -747,7 +746,6 @@ public partial class SlashedDreamUltimate
         );
         if (
             unsheath.Mode != UltimateCameraDirector.DirectiveMode.Target
-            || !unsheath.UpdateBaseAnchor
             || unsheath.Zoom < 1.0f
             || unsheath.Zoom > 1.061f
         )

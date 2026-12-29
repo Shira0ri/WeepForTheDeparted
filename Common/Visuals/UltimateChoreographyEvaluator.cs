@@ -199,7 +199,6 @@ internal static class UltimateChoreographyEvaluator
             var resurgeInput = new UltimateResurgePose.ResurgeInput
             {
                 OwnerSlot = input.OwnerSlot,
-                HasOwner = true,
                 SafeFrameOrigin = input.SafeFrameOrigin,
                 LockedFacingDir = input.LockedFacingDir,
                 IsFastUltimateEnabled = input.IsFastUltimateEnabled,

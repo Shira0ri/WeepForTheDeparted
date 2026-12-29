@@ -31,11 +31,9 @@ internal static class NaughtSureHitEvaluator
         int beat,
         bool inDomain,
         Vector2 aimDir,
-        out float distSq,
         out bool isRailExecution
     )
     {
-        distSq = float.MaxValue;
         isRailExecution = false;
         if (!IsSureHitCandidate(npc) || alreadyHit)
             return false;
@@ -43,7 +41,7 @@ internal static class NaughtSureHitEvaluator
         float maxRangeSq = inDomain ? SureHitDomainRangeSq : SureHitRangeSq;
         Vector2 targetPoint = npc.Hitbox.ClosestPointInRect(ownerCenter);
         Vector2 delta = targetPoint - ownerCenter;
-        distSq = delta.LengthSquared();
+        float distSq = delta.LengthSquared();
         if (distSq > maxRangeSq)
             return false;
 

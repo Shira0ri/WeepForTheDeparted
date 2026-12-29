@@ -25,6 +25,8 @@ internal static class ScreenBreakCaptureCache
     private static int maskHeight;
     private static Effect? cachedEffect;
     private static EffectParameter? splitLineParameter,
+        breakParamsParameter,
+        crimsonStartParameter,
         hdrScaleParameter,
         craterStartParameter,
         meltParameter,
@@ -182,9 +184,9 @@ internal static class ScreenBreakCaptureCache
             size,
             Main.GameViewMatrix.TransformationMatrix
         );
-        effect.Parameters["uSplitLine"]?.SetValue(context.SplitLine);
-        effect.Parameters["uBreakParams"]?.SetValue(context.BreakWeights);
-        effect.Parameters["uCrimsonStart"]?.SetValue(ScreenBreakFinisherTuning.CrimsonStart);
+        splitLineParameter?.SetValue(context.SplitLine);
+        breakParamsParameter?.SetValue(context.BreakWeights);
+        crimsonStartParameter?.SetValue(ScreenBreakFinisherTuning.CrimsonStart);
         screenParameter?.SetValue(size);
         ScreenBreakEnvelope envelope = context.Envelope;
         int duration = envelope.Fast
@@ -273,6 +275,8 @@ internal static class ScreenBreakCaptureCache
             return;
         cachedEffect = effect;
         splitLineParameter = effect.Parameters["uSplitLine"];
+        breakParamsParameter = effect.Parameters["uBreakParams"];
+        crimsonStartParameter = effect.Parameters["uCrimsonStart"];
         hdrScaleParameter = effect.Parameters["uHdrEncodeScale"];
         craterStartParameter = effect.Parameters["uCraterStart"];
         meltParameter = effect.Parameters["uMelt"];
@@ -291,7 +295,8 @@ internal static class ScreenBreakCaptureCache
 
     private static void ResetParameterCaches()
     {
-        splitLineParameter = hdrScaleParameter = craterStartParameter = null;
+        splitLineParameter = breakParamsParameter = crimsonStartParameter = null;
+        hdrScaleParameter = craterStartParameter = null;
         meltParameter = hotMixParameter = pulseParameter = null;
         snapAdvanceParameter = texelSizeParameter = null;
         screenParameter = progressParameter = null;

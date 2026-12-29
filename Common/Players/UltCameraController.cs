@@ -28,7 +28,6 @@ internal sealed class UltCameraController
     private const int CameraReleaseDurationTicks = 18;
 
     private bool held;
-    private Vector2 baseAnchorScreenPos;
     private Vector2 currentScreenPos;
     private Vector2 desiredScreenPos;
     private Vector2 velocity;
@@ -46,9 +45,7 @@ internal sealed class UltCameraController
 
     internal bool Locked { get; private set; }
     internal Vector2 LockedScreenPos => ClampScreenPosition(currentScreenPos);
-    internal Vector2 BaseAnchorScreenPos => baseAnchorScreenPos;
-    internal Vector2 Velocity => velocity;
-    internal Vector2 Recoil { get; private set; }
+    private Vector2 Recoil { get; set; }
     internal float Zoom { get; private set; } = 1f;
     internal float AppliedZoom { get; private set; } = 1f;
     internal float VignetteIntensity { get; private set; }
@@ -84,9 +81,8 @@ internal sealed class UltCameraController
 
         Locked = true;
         held = false;
-        baseAnchorScreenPos = ClampScreenPosition(anchorScreenPos);
         currentScreenPos = ClampScreenPosition(initialScreenPos);
-        desiredScreenPos = baseAnchorScreenPos;
+        desiredScreenPos = ClampScreenPosition(anchorScreenPos);
         velocity = Vector2.Zero;
         stiffness = BeginCameraStiffness;
         Recoil = Vector2.Zero;
@@ -165,11 +161,6 @@ internal sealed class UltCameraController
         HoldAt(currentScreenPos + Recoil, Zoom);
     }
 
-    internal void UpdateBaseAnchor(Vector2 anchorScreenPos)
-    {
-        baseAnchorScreenPos = ClampScreenPosition(anchorScreenPos);
-    }
-
     internal void PunchZoom(float zoomVelocityKick, float immediateDelta = 0f)
     {
         if (held)
@@ -178,9 +169,6 @@ internal sealed class UltCameraController
         Zoom = MathHelper.Clamp(Zoom + immediateDelta, MinPunchZoom, MaxPunchZoom);
         zoomVelocity += zoomVelocityKick;
     }
-
-    internal void Lock(Vector2 screenPos, bool isLocalClient) =>
-        Begin(screenPos, screenPos, isLocalClient);
 
     internal void AddRecoil(Vector2 impulse)
     {

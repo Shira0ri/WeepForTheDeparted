@@ -295,7 +295,6 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
         bladePresenter.UpdateBladePose(
             Owner,
             CasterProjectile.Slot(Projectile),
-            Projectile.Center,
             in a.Def,
             in poseInput,
             ComboAge,

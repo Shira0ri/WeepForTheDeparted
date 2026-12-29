@@ -17,9 +17,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         var np = Owner.GetModPlayer<NaughtPlayer>();
         bool isHolding = np.UltimateHeld;
-        bool hasBladesong = np != null && np.HasBladesongRain;
-        bool hasSync = np != null && np.HasSynchronizedExecution;
-        float abilityAnimSpeed = np != null ? np.GetAbilityAnimSpeed() : 1f;
+        bool hasBladesong = np.HasBladesongRain;
+        bool hasSync = np.HasSynchronizedExecution;
+        float abilityAnimSpeed = np.GetAbilityAnimSpeed();
 
         // Synchronized Execution: clones mirror Rainblade strikes 1-3
         if (hasSync && SlashStage < 3)

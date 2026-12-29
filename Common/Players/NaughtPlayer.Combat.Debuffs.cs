@@ -154,9 +154,6 @@ public partial class NaughtPlayer : ModPlayer
     public bool IsUltimateProjectile(Projectile? proj) =>
         IsTrueUltimateStrike(proj) || IsE6InheritedUltimateStrike(proj);
 
-    public bool IsCurrentStrikeUltimate(Projectile? proj = null) =>
-        IsTrueUltimateStrike(proj) || IsCurrentE6InheritedUltimateStrike(proj);
-
     public void ApplyNaughtHitModifiers(
         NPC target,
         ref NPC.HitModifiers modifiers,

@@ -22,7 +22,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         Vector2 capturedScreenPos = Main.dedServ ? Vector2.Zero : Main.screenPosition;
         Vector2 baseAnchorScreenPos = Main.dedServ ? UltOrigin : ComputeCombatAnchorScreenPos();
-        if (naughtPlayer != null && !Main.dedServ)
+        if (!Main.dedServ)
         {
             if (naughtPlayer.Player.whoAmI == Main.myPlayer)
                 naughtPlayer.BeginUltCamera(capturedScreenPos, baseAnchorScreenPos);
@@ -45,7 +45,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         if (output.StartWave)
         {
-            if (WeepNet.Authority && naughtPlayer != null)
+            if (WeepNet.Authority)
                 DomainNet.SetWave(
                     naughtPlayer,
                     1,
@@ -58,11 +58,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (output.Complete)
         {
             Cue(WeepCueId.UltReady);
-            if (
-                naughtPlayer != null
-                && naughtPlayer.Player.whoAmI == Main.myPlayer
-                && !Main.dedServ
-            )
+            if (naughtPlayer.Player.whoAmI == Main.myPlayer && !Main.dedServ)
             {
                 naughtPlayer.AddUltCameraRecoil(new Vector2(LockedFacingDir * 9f, 0f));
                 naughtPlayer.PunchUltCameraZoom(-0.18f);
@@ -104,8 +100,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
     {
         bool isHolding = naughtPlayer.UltimateHeld;
         bool justPressed = naughtPlayer.ConsumeUltimatePress();
-        bool bladesongFast = naughtPlayer != null && naughtPlayer.HasBladesongRain;
-        float abilityAnimSpeed = naughtPlayer != null ? naughtPlayer.GetAbilityAnimSpeed() : 1f;
+        bool bladesongFast = naughtPlayer.HasBladesongRain;
+        float abilityAnimSpeed = naughtPlayer.GetAbilityAnimSpeed();
 
         if (
             timeline.StepSlashingAdmission(
@@ -186,7 +182,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         NihilityTimeStopSystem.Enter("SlashedDreamUltimate");
         UltimateVfxPresenter.SpawnUnsheathPetals(CasterProjectile.Slot(Projectile));
         Cue(WeepCueId.UltCast);
-        if (naughtPlayer != null && naughtPlayer.Player.whoAmI == Main.myPlayer && !Main.dedServ)
+        if (naughtPlayer.Player.whoAmI == Main.myPlayer && !Main.dedServ)
         {
             naughtPlayer.AddUltCameraRecoil(new Vector2(-LockedFacingDir * 7f, 0f));
             naughtPlayer.PunchUltCameraZoom(0.10f);

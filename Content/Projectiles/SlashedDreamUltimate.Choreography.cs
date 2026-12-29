@@ -187,7 +187,7 @@ public partial class SlashedDreamUltimate
         NaughtPlayer? np = isLocalOwner ? Owner!.GetModPlayer<NaughtPlayer>() : null;
         Matrix viewTransform = ResolveResurgeViewTransform(np, screenSize, out float ribbonZoom);
         Vector2 screenOrigin =
-            isLocalOwner && np != null
+            np != null
                 ? ComputeResurgeFrameScreenPos(anchor, LockedFacingDir, screenSize, viewTransform)
                 : Main.screenPosition;
 

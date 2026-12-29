@@ -19,14 +19,13 @@ public partial class NaughtPlayer : ModPlayer
 
     private void ResetCommonTransientTimers()
     {
-        ultLockedSlot = -1;
+        UltLockedSlot = -1;
         cinematicFreeze.Reset();
         lastKnownNaughtItem = null;
         fallbackNaughtItem = null;
         ResetUltVisualAndCameraState(immediateCamera: true);
         ClearPendingCycleVolley();
         ClearPendingThunderBarrage();
-        lastCycleSlashAngle = null;
         ClientSync.Reset();
         LastCloneCycleFrame = 0;
         HasLastCloneCycleFrame = false;
@@ -72,7 +71,7 @@ public partial class NaughtPlayer : ModPlayer
         if (WeepNet.Authority && !IsInUltimate)
             DomainNet.Remove(this);
         DomainHoldTimer = 0;
-        ultLockedSlot = -1;
+        UltLockedSlot = -1;
         cinematicFreeze.Reset();
         ResetUltVisualAndCameraState(immediateCamera: true);
     }
@@ -97,7 +96,7 @@ public partial class NaughtPlayer : ModPlayer
     {
         if (IsInUltimate)
         {
-            ChrysosCinematicLockHelper.LockCinematicControls(Player, ultLockedSlot);
+            ChrysosCinematicLockHelper.LockCinematicControls(Player, UltLockedSlot);
             Player.HotbarOffset = 0;
             Player.changeItem = -1;
         }

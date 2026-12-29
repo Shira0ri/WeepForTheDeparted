@@ -90,7 +90,6 @@ internal sealed partial class NaughtHeldSwingBladePresenter
     internal void UpdateBladePose(
         Player owner,
         int ownerSlot,
-        Vector2 fallbackPos,
         in NaughtSlashArcDef def,
         in SlashPoseInput active,
         float comboAge,
@@ -116,7 +115,7 @@ internal sealed partial class NaughtHeldSwingBladePresenter
         float sweepDir = ResolveSweepDirection(owner, in def, active.Aim, active.Facing);
         bladeFlipVertically = sweepDir < 0f;
 
-        Texture2D? bladeTex = FetchBladeTexture(ownerSlot, owner.MountedCenter, fallbackPos);
+        Texture2D? bladeTex = FetchBladeTexture(ownerSlot, owner.MountedCenter);
         float spriteLen = bladeTex != null ? MeasureSpriteBladeSpan(bladeTex) : 176f;
         bladeScale = active.ReachPx / spriteLen;
 

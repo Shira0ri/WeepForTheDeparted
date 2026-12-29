@@ -10,9 +10,7 @@ internal static class WeepProjectileKinds
     internal static int BloodLotusShockwaveType { get; private set; }
     internal static int BloodBlossomNeedleType { get; private set; }
     internal static int ThunderCoreBoltType { get; private set; }
-    internal static int VoidFissureType { get; private set; }
     internal static int MirageWeftThreadType { get; private set; }
-    internal static int NaughtExWaveType { get; private set; }
     internal static int NaughtCloneType { get; private set; }
     internal static int NaughtDashType { get; private set; }
     internal static int NaughtHeldSwingType { get; private set; }
@@ -45,12 +43,8 @@ internal static class WeepProjectileKinds
             BloodBlossomNeedleType = projectileType;
         if ((kind & WeepBalance.ProjectileKind.ThunderCoreBolt) != WeepBalance.ProjectileKind.None)
             ThunderCoreBoltType = projectileType;
-        if ((kind & WeepBalance.ProjectileKind.VoidFissure) != WeepBalance.ProjectileKind.None)
-            VoidFissureType = projectileType;
         if ((kind & WeepBalance.ProjectileKind.MirageWeftThread) != WeepBalance.ProjectileKind.None)
             MirageWeftThreadType = projectileType;
-        if ((kind & WeepBalance.ProjectileKind.NaughtExWave) != WeepBalance.ProjectileKind.None)
-            NaughtExWaveType = projectileType;
         if ((kind & WeepBalance.ProjectileKind.NaughtClone) != WeepBalance.ProjectileKind.None)
             NaughtCloneType = projectileType;
         if ((kind & WeepBalance.ProjectileKind.NaughtDash) != WeepBalance.ProjectileKind.None)
@@ -76,9 +70,7 @@ internal static class WeepProjectileKinds
         BloodLotusShockwaveType = 0;
         BloodBlossomNeedleType = 0;
         ThunderCoreBoltType = 0;
-        VoidFissureType = 0;
         MirageWeftThreadType = 0;
-        NaughtExWaveType = 0;
         NaughtCloneType = 0;
         NaughtDashType = 0;
         NaughtHeldSwingType = 0;

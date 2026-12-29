@@ -23,7 +23,7 @@ public partial class NaughtPlayer : ModPlayer
 
         FlushPendingOctoboltCycle();
         bool isPartial = DomainNet.BeginUlt(this);
-        ultLockedSlot = IsNaughtHeld ? Player.selectedItem : TrySelectNaughtHotbarSlot();
+        UltLockedSlot = IsNaughtHeld ? Player.selectedItem : TrySelectNaughtHotbarSlot();
         ChrysosCinematicLockHelper.BeginCinematicRelease(Player);
 
         int projIdx = CasterProjectile.Spawn(
@@ -43,7 +43,7 @@ public partial class NaughtPlayer : ModPlayer
 
         if (Main.netMode != NetmodeID.SinglePlayer || isPartial)
             DomainNet.EndUlt(this, isPartial);
-        ultLockedSlot = -1;
+        UltLockedSlot = -1;
         return false;
     }
 
