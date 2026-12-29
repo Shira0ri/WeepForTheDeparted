@@ -98,34 +98,24 @@ public static partial class RainbladeFlowerSystem
         if (inkSplashAsset is not { IsLoaded: true, Value: { IsDisposed: false } texture })
             return;
 
-        bool began = false;
-        try
+        using var _ = RainbladeFlowerInkSplash.BeginPass(batch);
+        for (int i = 0; i < Flowers.Count; i++)
         {
-            RainbladeFlowerInkSplash.BeginPass(batch);
-            began = true;
-            for (int i = 0; i < Flowers.Count; i++)
-            {
-                Flower flower = Flowers[i];
-                if (!CanPresent(flower))
-                    continue;
-                RainbladeFlowerTimeline.FlowerState state = flower.State;
-                if (!state.Active || state.InkSplashAlpha <= RainbladeFlowerTuning.MinDrawAlpha)
-                    continue;
-                RainbladeFlowerInkSplash.DrawSingleInkSplash(
-                    batch,
-                    texture,
-                    flower.Center - Main.screenPosition,
-                    PetalRadius(flower.Diameter),
-                    flower.SlashAngle,
-                    flower.Aura,
-                    state
-                );
-            }
-        }
-        finally
-        {
-            if (began && !batch.IsDisposed)
-                batch.End();
+            Flower flower = Flowers[i];
+            if (!CanPresent(flower))
+                continue;
+            RainbladeFlowerTimeline.FlowerState state = flower.State;
+            if (!state.Active || state.InkSplashAlpha <= RainbladeFlowerTuning.MinDrawAlpha)
+                continue;
+            RainbladeFlowerInkSplash.DrawSingleInkSplash(
+                batch,
+                texture,
+                flower.Center - Main.screenPosition,
+                PetalRadius(flower.Diameter),
+                flower.SlashAngle,
+                flower.Aura,
+                state
+            );
         }
     }
 

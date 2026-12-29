@@ -25,6 +25,7 @@ public class WeepForTheDepartedMod : Mod
     {
         OctoboltVolleyController.ClearStaticScratch();
         WeepProjectileKinds.Clear();
+        WeepBalance.AdvanceWorldGeneration();
         WeepCompatibility.Unload();
         WeepModRuntime.Clear();
     }

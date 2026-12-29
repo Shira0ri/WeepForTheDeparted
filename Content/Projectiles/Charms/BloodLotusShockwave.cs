@@ -24,6 +24,9 @@ public partial class BloodLotusShockwave : WeepProjectile, IDistortionEmitter
 
     internal override bool ExemptFromTimeStop => true;
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.BloodLotusShockwave;
+
     private const int MaxLifetime = 35;
     private const float MinRadius = 10f;
 

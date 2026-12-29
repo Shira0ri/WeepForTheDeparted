@@ -44,6 +44,10 @@ public partial class NaughtCycleSlash : WeepProjectile
 
     public override string Texture => "ChrysosLib/Assets/Textures/SlashBrush01";
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.NaughtCycleSlash
+        | WeepBalance.ProjectileKind.E6InheritedUltimateStrike;
+
     public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     public int TargetWhoAmI

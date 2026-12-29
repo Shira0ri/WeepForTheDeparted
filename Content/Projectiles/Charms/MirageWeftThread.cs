@@ -21,6 +21,9 @@ public partial class MirageWeftThread : WeepProjectile
 
     internal override bool ExemptFromTimeStop => true;
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.MirageWeftThread;
+
     internal override DebuffRewardSource DebuffRewardSource => DebuffRewardSource.MirageWeft;
 
     private const float ThreadHitWidth = 16f;

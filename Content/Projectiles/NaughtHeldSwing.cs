@@ -42,6 +42,10 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
 
     internal override bool ExemptFromTimeStop => true;
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.NaughtHeldSwing
+        | WeepBalance.ProjectileKind.E6InheritedUltimateStrike;
+
     public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     public int ComboStep
@@ -270,30 +274,29 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
         if (Owner == null)
             return;
 
-        bool hasActive = ActiveSlashes.Count > 0;
-        NaughtHeldSwingBladePresenter.SlashPoseInput poseInput = default;
-        if (hasActive)
+        if (ActiveSlashes.Count == 0)
         {
-            ActiveSlash a = ActiveSlashes[^1];
-            poseInput = new NaughtHeldSwingBladePresenter.SlashPoseInput(
-                in a.Def,
-                a.BirthAge,
-                a.Beat,
-                a.DomainRed,
-                a.Aim,
-                a.Facing,
-                a.ReachPx,
-                a.GatherFromRot,
-                a.GatherFromDepth,
-                a.HasGatherFrom
-            );
+            bladePresenter.ClearBladePose();
+            return;
         }
 
+        ActiveSlash a = ActiveSlashes[^1];
+        var poseInput = new NaughtHeldSwingBladePresenter.SlashPoseInput(
+            a.BirthAge,
+            a.Beat,
+            a.DomainRed,
+            a.Aim,
+            a.Facing,
+            a.ReachPx,
+            a.GatherFromRot,
+            a.GatherFromDepth,
+            a.HasGatherFrom
+        );
         bladePresenter.UpdateBladePose(
             Owner,
             CasterProjectile.Slot(Projectile),
             Projectile.Center,
-            hasActive,
+            in a.Def,
             in poseInput,
             ComboAge,
             speedMult

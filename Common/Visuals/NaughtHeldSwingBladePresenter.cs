@@ -7,52 +7,23 @@ using Terraria;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
-internal sealed class NaughtHeldSwingBladePresenter
+internal sealed partial class NaughtHeldSwingBladePresenter
 {
     private const float BladeArcMinU = 0.06f;
     private const float BladeArcMaxU = 0.94f;
 
     [StructLayout(LayoutKind.Auto)]
-    internal readonly struct SlashPoseInput
-    {
-        public readonly NaughtSlashArcDef Def;
-        public readonly float BirthAge;
-        public readonly int Beat;
-        public readonly bool DomainRed;
-        public readonly float Aim;
-        public readonly int Facing;
-        public readonly float ReachPx;
-        public readonly float GatherFromRot;
-        public readonly float GatherFromDepth;
-        public readonly bool HasGatherFrom;
-
-        public SlashPoseInput(
-            in NaughtSlashArcDef def,
-            float birthAge,
-            int beat,
-            bool domainRed,
-            float aim,
-            int facing,
-            float reachPx,
-            float gatherFromRot,
-            float gatherFromDepth,
-            bool hasGatherFrom
-        )
-        {
-            Def = def;
-            BirthAge = birthAge;
-            Beat = beat;
-            DomainRed = domainRed;
-            Aim = aim;
-            Facing = facing;
-            ReachPx = reachPx;
-            GatherFromRot = gatherFromRot;
-            GatherFromDepth = gatherFromDepth;
-            HasGatherFrom = hasGatherFrom;
-        }
-    }
-
-    private readonly NaughtHeldSwingBladeDrawer drawer = new();
+    internal readonly record struct SlashPoseInput(
+        float BirthAge,
+        int Beat,
+        bool DomainRed,
+        float Aim,
+        int Facing,
+        float ReachPx,
+        float GatherFromRot,
+        float GatherFromDepth,
+        bool HasGatherFrom
+    );
 
     private float bladeRotation;
     private float bladeDepth;
@@ -78,11 +49,6 @@ internal sealed class NaughtHeldSwingBladePresenter
     internal float Rotation => bladeRotation;
     internal float Depth => bladeDepth;
     internal bool HasGatherSource => bladePoseInitialized && bladeOpacity > 0.05f;
-    internal bool NeedsFarBladeDraw => drawer.NeedsFarBladeDraw(bladeOpacity, bladeDepth);
-
-    internal static void LoadTextures() => NaughtHeldSwingBladeDrawer.LoadTextures();
-
-    internal static void UnloadTextures() => NaughtHeldSwingBladeDrawer.UnloadTextures();
 
     internal bool TryGetArmPose(
         out float frontRotation,
@@ -108,11 +74,24 @@ internal sealed class NaughtHeldSwingBladePresenter
         bladeScalePulse = 0.045f;
     }
 
+    internal void ClearBladePose()
+    {
+        if (Main.dedServ)
+            return;
+
+        AgeSmearRing();
+        bladeInBurst = false;
+        bladeLanding = false;
+        bladeSpeedFade *= 0.55f;
+        bladeOpacity = 0f;
+        bladePoseInitialized = false;
+    }
+
     internal void UpdateBladePose(
         Player owner,
         int ownerSlot,
         Vector2 fallbackPos,
-        bool hasActive,
+        in NaughtSlashArcDef def,
         in SlashPoseInput active,
         float comboAge,
         float speedMult
@@ -121,40 +100,29 @@ internal sealed class NaughtHeldSwingBladePresenter
         if (Main.dedServ)
             return;
 
-        drawer.AgeSmearRing();
+        AgeSmearRing();
         bladeInBurst = false;
         bladeLanding = false;
         bladeSpeedFade *= 0.55f;
-
-        if (!hasActive)
-        {
-            bladeOpacity = 0f;
-            bladePoseInitialized = false;
-            return;
-        }
 
         bladeDomainRed = active.DomainRed;
         float localTick = MathF.Max(0f, comboAge - active.BirthAge);
         bladeFacing = active.Facing;
         bladeOpacity = 1f;
 
-        float depthAmp = NaughtSlashArcGeometry.DepthAmp(in active.Def);
+        float depthAmp = NaughtSlashArcGeometry.DepthAmp(in def);
         bladeDepthAmpPx = depthAmp > 0f ? depthAmp * 0.9f : 150f;
 
-        float sweepDir = ResolveSweepDirection(owner, in active.Def, active.Aim, active.Facing);
+        float sweepDir = ResolveSweepDirection(owner, in def, active.Aim, active.Facing);
         bladeFlipVertically = sweepDir < 0f;
 
-        Texture2D? bladeTex = NaughtHeldSwingBladeDrawer.FetchBladeTexture(
-            ownerSlot,
-            owner.MountedCenter,
-            fallbackPos
-        );
-        float spriteLen =
-            bladeTex != null ? NaughtHeldSwingBladeDrawer.MeasureSpriteBladeSpan(bladeTex) : 176f;
+        Texture2D? bladeTex = FetchBladeTexture(ownerSlot, owner.MountedCenter, fallbackPos);
+        float spriteLen = bladeTex != null ? MeasureSpriteBladeSpan(bladeTex) : 176f;
         bladeScale = active.ReachPx / spriteLen;
 
         ComputeTargetBladePose(
             owner,
+            in def,
             in active,
             localTick,
             comboAge,
@@ -178,32 +146,6 @@ internal sealed class NaughtHeldSwingBladePresenter
 
         float armAngle = bladeRotation - MathHelper.PiOver2;
         bladeHandWorld = owner.GetFrontHandPosition(bladeArmStretch, armAngle);
-    }
-
-    internal void DrawBladeLayer(
-        SpriteBatch sb,
-        Player owner,
-        int ownerSlot,
-        Vector2 fallbackPos,
-        bool nearSide,
-        bool isFinisher
-    )
-    {
-        float drawScale = bladeScale * DepthScaleFactor(bladeDepth) * (1f + bladeScalePulse);
-        var state = new NaughtHeldSwingBladeDrawer.BladeDrawState(
-            bladeHandWorld,
-            bladeRotation,
-            bladeDepth,
-            bladeOpacity,
-            drawScale,
-            bladeSpeedFade,
-            bladeFacing,
-            bladeFlipVertically,
-            bladeInBurst,
-            bladeDomainRed,
-            bladeLanding
-        );
-        drawer.DrawBladeLayer(sb, owner, ownerSlot, fallbackPos, nearSide, isFinisher, in state);
     }
 
     private static Vector2 HandPivot(Player owner, int facing) =>
@@ -279,21 +221,12 @@ internal sealed class NaughtHeldSwingBladePresenter
             ? targetDepth
             : MathHelper.Lerp(bladeDepth, targetDepth, depthLerp);
 
-        var sample = new NaughtHeldSwingBladeDrawer.SmearSample(
-            bladeRotation,
-            prevRotation,
-            bladeDepth,
-            priorDepth,
-            bladeScale * DepthScaleFactor(bladeDepth),
-            bladeOpacity,
-            bladeFlipVertically,
-            bladeDomainRed
-        );
-        drawer.RecordSmearSlice(in sample);
+        RecordSmearSlice(prevRotation, priorDepth);
     }
 
     private void ComputeTargetBladePose(
         Player owner,
+        in NaughtSlashArcDef def,
         in SlashPoseInput active,
         float localTick,
         float comboAge,
@@ -305,20 +238,12 @@ internal sealed class NaughtHeldSwingBladePresenter
         out Player.CompositeArmStretchAmount armStretch
     )
     {
-        float entryRot = SolveBladeAngle(
-            owner,
-            in active.Def,
-            active.Aim,
-            active.Facing,
-            BladeArcMinU
-        );
+        float entryRot = SolveBladeAngle(owner, in def, active.Aim, active.Facing, BladeArcMinU);
         armStretch = Player.CompositeArmStretchAmount.Full;
 
-        if (localTick < active.Def.GatherFrames)
+        if (localTick < def.GatherFrames)
         {
-            float chamberT = ChrysosEasing.CubicOut(
-                (localTick + 1f) / (active.Def.GatherFrames + 1f)
-            );
+            float chamberT = ChrysosEasing.CubicOut((localTick + 1f) / (def.GatherFrames + 1f));
             float pullBack = active.Beat == 3 ? 0.62f : 0.52f;
             float chamberRot = entryRot - sweepDir * pullBack;
             float startRot = active.HasGatherFrom
@@ -334,36 +259,28 @@ internal sealed class NaughtHeldSwingBladePresenter
             return;
         }
 
-        if (localTick <= active.Def.SweepFrames)
+        if (localTick <= def.SweepFrames)
         {
             bladeInBurst = true;
-            bladeLanding = localTick + speedMult > active.Def.SweepFrames;
+            bladeLanding = localTick + speedMult > def.SweepFrames;
             float sweepFrac = ChrysosEasing.Clamp01(
-                NaughtSlashArcGeometry.Sweep(in active.Def, localTick)
+                NaughtSlashArcGeometry.Sweep(in def, localTick)
             );
             float bladeU = MathHelper.Clamp(sweepFrac * 1.04f, BladeArcMinU, BladeArcMaxU);
             targetRot =
-                SolveBladeAngle(owner, in active.Def, active.Aim, active.Facing, bladeU)
+                SolveBladeAngle(owner, in def, active.Aim, active.Facing, bladeU)
                 + (bladeLanding ? sweepDir * 0.07f : 0f);
             targetDepth =
                 depthAmp > 0f
-                    ? NaughtSlashArcGeometry.DepthAt(in active.Def, bladeU) / depthAmp
+                    ? NaughtSlashArcGeometry.DepthAt(in def, bladeU) / depthAmp
                     : MathHelper.Lerp(-0.4f, 0.9f, sweepFrac);
             return;
         }
 
-        float restRot = SolveBladeAngle(
-            owner,
-            in active.Def,
-            active.Aim,
-            active.Facing,
-            BladeArcMaxU
-        );
+        float restRot = SolveBladeAngle(owner, in def, active.Aim, active.Facing, BladeArcMaxU);
         targetRot = restRot + MathF.Sin(comboAge * 0.85f) * 0.011f;
         targetDepth =
-            depthAmp > 0f
-                ? NaughtSlashArcGeometry.DepthAt(in active.Def, BladeArcMaxU) / depthAmp
-                : 0.85f;
+            depthAmp > 0f ? NaughtSlashArcGeometry.DepthAt(in def, BladeArcMaxU) / depthAmp : 0.85f;
     }
 
     private float ConsumeImpactRecoil()

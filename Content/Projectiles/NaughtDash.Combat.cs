@@ -342,10 +342,9 @@ public partial class NaughtDash : WeepProjectile
     private static bool HasActiveMirageWeftThread(int ownerWhoAmI)
     {
         int threadType = WeepProjectileKinds.MirageWeftThreadType;
-        for (int i = 0; i < Main.maxProjectiles; i++)
+        foreach (Projectile p in Main.ActiveProjectiles)
         {
-            Projectile p = Main.projectile[i];
-            if (p.active && CasterProjectile.Slot(p) == ownerWhoAmI && p.type == threadType)
+            if (CasterProjectile.Slot(p) == ownerWhoAmI && p.type == threadType)
                 return true;
         }
         return false;

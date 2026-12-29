@@ -16,6 +16,10 @@ public partial class BloodBlossomNeedle : WeepProjectile
 {
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.BloodBlossomNeedle
+        | WeepBalance.ProjectileKind.TrueUltimateStrike;
+
     public const int MaxActivePerPlayer = WeepBalance.BladesongMaxActiveNeedlesPerPlayer;
     private const int MaxTrailPoints = 16;
     private const int DefaultLaunchUpdates = 36; // 18 real ticks (with extraUpdates = 1)

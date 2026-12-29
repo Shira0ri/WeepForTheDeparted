@@ -39,6 +39,9 @@ public partial class VoidFissure
 
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.VoidFissure | WeepBalance.ProjectileKind.TrueUltimateStrike;
+
     private static readonly uint[] lastPullTick = new uint[Main.maxPlayers * Main.maxNPCs];
     private static readonly uint[] lastSlowTick = new uint[Main.maxPlayers * Main.maxNPCs];
     private static readonly uint[] lastDamageTick = new uint[Main.maxPlayers * Main.maxNPCs];

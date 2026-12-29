@@ -211,13 +211,9 @@ internal sealed class NaughtClientSync
 
     internal static void SyncLocalBuffMirrors(
         Player player,
+        NaughtCharmRuntime charms,
         bool timeStopFrozen,
-        int voidPhasingCooldown,
-        bool emancipatorActive,
-        int emancipatorCritBuffTimer,
-        bool siphonActive,
-        int siphonMoveSpeedTimer,
-        bool stillWaterActive
+        bool isNaughtActive
     )
     {
         if (Main.dedServ || player.whoAmI != Main.myPlayer)
@@ -226,8 +222,10 @@ internal sealed class NaughtClientSync
         bool alive = player.active && !player.dead && !player.ghost;
 
         int rainleafTicks = 0;
-        if (voidPhasingCooldown > 0)
-            rainleafTicks = timeStopFrozen ? Math.Max(2, voidPhasingCooldown) : voidPhasingCooldown;
+        if (charms.VoidPhasingCooldown > 0)
+            rainleafTicks = timeStopFrozen
+                ? Math.Max(2, charms.VoidPhasingCooldown)
+                : charms.VoidPhasingCooldown;
         ChrysosBuffMirrorHelper.SyncLocalBuff(
             player,
             ModContent.BuffType<RainleafCooldownBuff>(),
@@ -235,7 +233,9 @@ internal sealed class NaughtClientSync
             rainleafTicks
         );
 
-        int emancipatorTicks = emancipatorActive ? Math.Max(2, emancipatorCritBuffTimer) : 0;
+        int emancipatorTicks = charms.IsEmancipatorCritActive
+            ? Math.Max(2, charms.EmancipatorCritBuffTimer)
+            : 0;
         ChrysosBuffMirrorHelper.SyncLocalBuff(
             player,
             ModContent.BuffType<EmancipatorWillBuff>(),
@@ -243,7 +243,9 @@ internal sealed class NaughtClientSync
             emancipatorTicks
         );
 
-        int siphonTicks = siphonActive ? Math.Max(2, siphonMoveSpeedTimer) : 0;
+        int siphonTicks = charms.IsSiphonMoveSpeedActive
+            ? Math.Max(2, charms.SiphonMoveSpeedTimer)
+            : 0;
         ChrysosBuffMirrorHelper.SyncLocalBuff(
             player,
             ModContent.BuffType<SiphonHasteBuff>(),
@@ -254,27 +256,20 @@ internal sealed class NaughtClientSync
         ChrysosBuffMirrorHelper.SyncLocalBuff(
             player,
             ModContent.BuffType<StillWaterFocusBuff>(),
-            alive && stillWaterActive,
+            alive && charms.IsStillWaterActive(isNaughtActive),
             2
         );
     }
 
     internal void UpdateAmbientEffects(
         Player player,
+        NaughtCharmRuntime charms,
         bool timeStopFrozen,
         bool isInUltimate,
-        bool hasRainleafPhasing,
-        int voidPhasingTimer,
-        int voidPhasingCooldown,
-        bool stillWaterReady,
-        bool hasEmancipatorWill,
-        int emancipatorCritBuffTimer,
-        bool hasDepartedSiphon,
-        int siphonMoveSpeedTimer,
-        bool hasFleetingStep,
-        int fleetingStepSlowTimer
+        bool isNaughtActive
     )
     {
+        int voidPhasingTimer = charms.VoidPhasingTimer;
         if (
             Main.netMode == NetmodeID.MultiplayerClient
             && prevVoidPhasingTimer == 0
@@ -287,15 +282,17 @@ internal sealed class NaughtClientSync
             SpawnVoidPhasingSpark(player.whoAmI, player.MountedCenter, player.velocity);
 
         bool isLocal = player.whoAmI == Main.myPlayer;
+        int voidPhasingCooldown = charms.VoidPhasingCooldown;
         if (
             isLocal
             && prevVoidPhasingCooldown > 0
             && voidPhasingCooldown == 0
-            && hasRainleafPhasing
+            && charms.HasSoul("Rainleaf")
         )
             PlayRainleafReadySound(player.Center);
         prevVoidPhasingCooldown = voidPhasingCooldown;
 
+        bool stillWaterReady = charms.IsStillWaterActive(isNaughtActive);
         if (
             isLocal
             && !prevStillWaterReady
@@ -316,12 +313,7 @@ internal sealed class NaughtClientSync
             player.MountedCenter,
             player.velocity,
             isInUltimate,
-            hasEmancipatorWill,
-            emancipatorCritBuffTimer,
-            hasDepartedSiphon,
-            siphonMoveSpeedTimer,
-            hasFleetingStep,
-            fleetingStepSlowTimer
+            charms
         );
     }
 
@@ -411,22 +403,17 @@ internal sealed class NaughtClientSync
         Vector2 mountedCenter,
         Vector2 playerVelocity,
         bool isInUltimate,
-        bool hasEmancipatorWill,
-        int emancipatorCritBuffTimer,
-        bool hasDepartedSiphon,
-        int siphonMoveSpeedTimer,
-        bool hasFleetingStep,
-        int fleetingStepSlowTimer
+        NaughtCharmRuntime charms
     )
     {
         if (Main.dedServ)
             return;
 
         if (
-            hasEmancipatorWill
-            && emancipatorCritBuffTimer > 0
+            charms.HasRuin("EmancipatorWill")
+            && charms.EmancipatorCritBuffTimer > 0
             && !isInUltimate
-            && emancipatorCritBuffTimer % 10 == 0
+            && charms.EmancipatorCritBuffTimer % 10 == 0
         )
         {
             Vector2 offset = Main.rand.NextVector2Circular(26f, 34f);
@@ -439,11 +426,11 @@ internal sealed class NaughtClientSync
         }
 
         if (
-            hasDepartedSiphon
-            && siphonMoveSpeedTimer > 0
+            charms.HasTide("DepartedSiphon")
+            && charms.SiphonMoveSpeedTimer > 0
             && !isInUltimate
             && playerVelocity.LengthSquared() > 4f
-            && siphonMoveSpeedTimer % 5 == 0
+            && charms.SiphonMoveSpeedTimer % 5 == 0
         )
         {
             Vector2 offset = Main.rand.NextVector2Circular(12f, 16f);
@@ -454,7 +441,11 @@ internal sealed class NaughtClientSync
             WeepParticles.SpawnNaught<VoidSparkPrt>(owner, mountedCenter + offset, vel, col, 0.65f);
         }
 
-        if (hasFleetingStep && fleetingStepSlowTimer > 0 && fleetingStepSlowTimer % 8 == 0)
+        if (
+            charms.HasSoul("FleetingStep")
+            && charms.FleetingStepSlowTimer > 0
+            && charms.FleetingStepSlowTimer % 8 == 0
+        )
         {
             Vector2 offset = Main.rand.NextVector2Circular(34f, 38f);
             var vel = new Vector2(

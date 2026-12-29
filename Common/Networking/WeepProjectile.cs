@@ -15,6 +15,8 @@ public abstract class WeepProjectile : ModProjectile, IWeepCasterProjectile
 
     internal virtual bool ExemptFromTimeStop => false;
 
+    internal virtual WeepBalance.ProjectileKind ProjectileKind => WeepBalance.ProjectileKind.None;
+
     internal virtual void OnCasterLost() { }
 
     internal virtual DebuffRewardSource DebuffRewardSource => DebuffRewardSource.Normal;
@@ -23,11 +25,13 @@ public abstract class WeepProjectile : ModProjectile, IWeepCasterProjectile
 
     DebuffRewardSource IWeepCasterProjectile.DebuffRewardSource => DebuffRewardSource;
 
-    public override void SetStaticDefaults()
+    public override void SetStaticDefaults() => RegisterStaticDefaults(Type);
+
+    internal void RegisterStaticDefaults(int projectileType)
     {
         if (ExemptFromTimeStop)
-            NihilityTimeStopState.RegisterExemptProjectileType(Type);
-        WeepProjectileKinds.Register(Type, GetType().Name);
+            NihilityTimeStopState.RegisterExemptProjectileType(projectileType);
+        WeepProjectileKinds.Register(projectileType, ProjectileKind);
     }
 
     internal static void ResetMalformedLog()

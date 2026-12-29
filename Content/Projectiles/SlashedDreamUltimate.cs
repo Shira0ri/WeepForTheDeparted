@@ -18,6 +18,10 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
 
     internal override bool ExemptFromTimeStop => true;
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.SlashedDreamUltimate
+        | WeepBalance.ProjectileKind.TrueUltimateStrike;
+
     private int cachedOwnerSlot = -1;
 
     internal int OwnerSlot

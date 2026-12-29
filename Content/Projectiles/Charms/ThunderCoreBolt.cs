@@ -23,6 +23,9 @@ public class ThunderCoreBolt : WeepProjectile, WeepBalance.IDomainEligibleProjec
 {
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.ThunderCoreBolt | WeepBalance.ProjectileKind.TrueUltimateStrike;
+
     public const int MaxLifetime = 28;
     public const float StrikeRadius = 110f;
     private const float BoltHalfWidth = 90f;

@@ -59,6 +59,9 @@ public partial class NaughtClone : WeepProjectile, IDomainWaterReflectable
 
     internal override bool ExemptFromTimeStop => true;
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.NaughtClone;
+
     internal override void OnCasterLost() => SuppressCycleOnKill = true;
 
     public Player? Owner => CasterProjectile.GetCaster(Projectile);

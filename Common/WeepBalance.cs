@@ -321,6 +321,27 @@ public static class WeepBalance
         bool IsExecutingSureHit { get; }
     }
 
+    [Flags]
+    internal enum ProjectileKind : uint
+    {
+        None = 0,
+        TrueUltimateStrike = 1u << 0,
+        E6InheritedUltimateStrike = 1u << 1,
+        NaughtClone = 1u << 2,
+        NaughtHeldSwing = 1u << 3,
+        NaughtDash = 1u << 4,
+        SlashedDreamUltimate = 1u << 5,
+        ThunderCoreBolt = 1u << 6,
+        BloodBlossomNeedle = 1u << 7,
+        BloodLotusShockwave = 1u << 8,
+        VoidFissure = 1u << 9,
+        MirageWeftThread = 1u << 10,
+        NaughtExWave = 1u << 11,
+        NaughtSlashVisual = 1u << 12,
+        NaughtCycleSlash = 1u << 13,
+        OctoboltCrossRift = 1u << 14,
+    }
+
     internal static uint WorldGeneration { get; private set; }
 
     internal static void AdvanceWorldGeneration() => WorldGeneration++;

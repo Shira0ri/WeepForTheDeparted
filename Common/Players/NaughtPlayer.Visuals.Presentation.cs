@@ -19,31 +19,9 @@ public partial class NaughtPlayer
             DashBlinkHideTicks--;
 
         bool timeStopFrozen = NihilityTimeStopSystem.IsFrozen;
-        ClientSync.UpdateAmbientEffects(
-            Player,
-            timeStopFrozen,
-            IsInUltimate,
-            HasRainleafPhasing,
-            VoidPhasingTimer,
-            VoidPhasingCooldown,
-            IsStillWaterActive,
-            HasEmancipatorWill,
-            EmancipatorCritBuffTimer,
-            HasDepartedSiphon,
-            SiphonMoveSpeedTimer,
-            HasFleetingStep,
-            FleetingStepSlowTimer
-        );
-        NaughtClientSync.SyncLocalBuffMirrors(
-            Player,
-            timeStopFrozen,
-            VoidPhasingCooldown,
-            IsEmancipatorCritActive,
-            EmancipatorCritBuffTimer,
-            IsSiphonMoveSpeedActive,
-            SiphonMoveSpeedTimer,
-            IsStillWaterActive
-        );
+        bool naughtActive = IsNaughtActive;
+        ClientSync.UpdateAmbientEffects(Player, Charms, timeStopFrozen, IsInUltimate, naughtActive);
+        NaughtClientSync.SyncLocalBuffMirrors(Player, Charms, timeStopFrozen, naughtActive);
         if (Player.whoAmI == Main.myPlayer && !Main.gamePaused)
             Camera.UpdateLocalPresentation();
 

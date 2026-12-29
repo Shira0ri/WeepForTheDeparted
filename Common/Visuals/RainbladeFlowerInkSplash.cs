@@ -57,16 +57,37 @@ internal static class RainbladeFlowerInkSplash
         }
     }
 
-    internal static void BeginPass(SpriteBatch batch) =>
-        batch.Begin(
-            SpriteSortMode.Deferred,
-            ChrysosRenderState.NonPremultipliedToRT,
-            Main.DefaultSamplerState,
-            DepthStencilState.None,
-            Main.Rasterizer,
-            null,
-            Main.GameViewMatrix.TransformationMatrix
-        );
+    internal ref struct PassScope
+    {
+        private readonly SpriteBatch? batch;
+        private bool active;
+
+        internal PassScope(SpriteBatch batch)
+        {
+            batch.Begin(
+                SpriteSortMode.Deferred,
+                ChrysosRenderState.NonPremultipliedToRT,
+                Main.DefaultSamplerState,
+                DepthStencilState.None,
+                Main.Rasterizer,
+                null,
+                Main.GameViewMatrix.TransformationMatrix
+            );
+            this.batch = batch;
+            active = true;
+        }
+
+        public void Dispose()
+        {
+            if (!active)
+                return;
+            active = false;
+            if (batch is { IsDisposed: false })
+                batch.End();
+        }
+    }
+
+    internal static PassScope BeginPass(SpriteBatch batch) => new(batch);
 
     internal static void DrawSingleInkSplash(
         SpriteBatch batch,

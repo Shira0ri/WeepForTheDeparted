@@ -12,11 +12,6 @@ public partial class NaughtCycleSlash : ICycleSlashRenderable, IDomainWaterRefle
 {
     bool ICycleSlashRenderable.IsRenderActive => Projectile.active;
     int ICycleSlashRenderable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
-    bool ICycleSlashRenderable.IsSlashVfxVisible => IsSlashVfxVisible;
-
-    void ICycleSlashRenderable.DrawSlashVfxDirect(ref OctoboltVfxRenderer.PassScope scope) =>
-        DrawSlashVfxDirect(ref scope);
-
     int IDomainWaterReflectable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
 
     bool IDomainWaterReflectable.DrawWaterReflection(ref Color lightColor) =>
@@ -64,7 +59,7 @@ public partial class NaughtCycleSlash : ICycleSlashRenderable, IDomainWaterRefle
         );
     }
 
-    internal bool IsSlashVfxVisible =>
+    public bool IsSlashVfxVisible =>
         initialized && timer > 0 && timer < lingerDuration && Owner != null && Owner.active;
 
     public override bool PreDraw(ref Color lightColor)
@@ -77,7 +72,7 @@ public partial class NaughtCycleSlash : ICycleSlashRenderable, IDomainWaterRefle
         return false;
     }
 
-    internal void DrawSlashVfxDirect(ref OctoboltVfxRenderer.PassScope scope)
+    void ICycleSlashRenderable.DrawSlashVfxDirect(ref OctoboltVfxRenderer.PassScope scope)
     {
         if (!IsSlashVfxVisible)
             return;

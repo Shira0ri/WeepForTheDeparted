@@ -217,7 +217,7 @@ internal static class NaughtCombatMath
         if (sourceProj != null)
         {
             int type = sourceProj.type;
-            if (WeepProjectileKinds.HasFlag(type, WeepProjectileKinds.Kind.TrueUltimateStrike))
+            if (WeepProjectileKinds.HasFlag(type, WeepBalance.ProjectileKind.TrueUltimateStrike))
                 return true;
 
             if (IsE6InheritedUltimateStrike(sourceProj, hasEidolon6))
@@ -225,7 +225,7 @@ internal static class NaughtCombatMath
 
             if (
                 activeStrikeIsUltimate
-                && WeepProjectileKinds.HasFlag(type, WeepProjectileKinds.Kind.NaughtClone)
+                && WeepProjectileKinds.HasFlag(type, WeepBalance.ProjectileKind.NaughtClone)
             )
                 return true;
 
@@ -240,7 +240,7 @@ internal static class NaughtCombatMath
         && sourceProj != null
         && WeepProjectileKinds.HasFlag(
             sourceProj.type,
-            WeepProjectileKinds.Kind.E6InheritedUltimateStrike
+            WeepBalance.ProjectileKind.E6InheritedUltimateStrike
         );
 
     internal static bool IsCurrentE6InheritedUltimateStrike(
@@ -273,19 +273,27 @@ internal static class NaughtCombatMath
         return 0f;
     }
 
-    internal static bool DoesE1CritApplyToStrike(
-        int uniqueDebuffCount,
+    private static bool CanEvaluateE1Crit(DamageClass damageType, bool hasEidolon1) =>
+        hasEidolon1
+        && damageType.UseStandardCritCalcs
+        && WeepCompatibility.IsTrueMeleeDamageClass(damageType);
+
+    internal static bool CanApplyE1CritToStrike(
         DamageClass damageType,
         bool? crit,
         bool applyHitModifiers,
         bool hasEidolon1
+    ) => applyHitModifiers && crit == null && CanEvaluateE1Crit(damageType, hasEidolon1);
+
+    internal static bool CanApplyE1NativeCritBonus(
+        DamageClass damageType,
+        bool isInsideStrikeNpc,
+        bool hasEidolon1,
+        int baseCritChanceForNative
     ) =>
-        applyHitModifiers
-        && crit == null
-        && damageType.UseStandardCritCalcs
-        && hasEidolon1
-        && WeepCompatibility.IsTrueMeleeDamageClass(damageType)
-        && uniqueDebuffCount > 0;
+        !isInsideStrikeNpc
+        && baseCritChanceForNative < 100
+        && CanEvaluateE1Crit(damageType, hasEidolon1);
 
     internal static void ApplyUltimateAndDomainModifiers(
         ref NPC.HitModifiers modifiers,
@@ -344,24 +352,14 @@ internal static class NaughtCombatMath
         );
     }
 
-    internal static void TryApplyE1NativeCritBonus(
+    internal static void ApplyE1NativeCritBonus(
         int uniqueDebuffCount,
         ref NPC.HitModifiers modifiers,
-        DamageClass damageType,
         NaughtBalanceProfile profile,
-        bool isInsideStrikeNpc,
-        bool hasEidolon1,
         int baseCritChanceForNative
     )
     {
-        if (
-            isInsideStrikeNpc
-            || !hasEidolon1
-            || !WeepCompatibility.IsTrueMeleeDamageClass(damageType)
-            || uniqueDebuffCount <= 0
-            || !damageType.UseStandardCritCalcs
-            || baseCritChanceForNative >= 100
-        )
+        if (uniqueDebuffCount <= 0 || baseCritChanceForNative >= 100)
             return;
 
         float baseCritProb = Math.Clamp(baseCritChanceForNative / 100f, 0f, 0.99f);

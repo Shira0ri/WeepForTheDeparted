@@ -116,32 +116,28 @@ public partial class NaughtDash
     )
     {
         int existingRemaining = -1;
-        for (int i = 0; i < Main.maxProjectiles; i++)
+        foreach (Projectile p in Main.ActiveProjectiles)
         {
-            Projectile p = Main.projectile[i];
             if (
-                p.active
-                && CasterProjectile.Slot(p) == naughtPlayer.Player.whoAmI
-                && p.type == cloneType
-                && p.ModProjectile is NaughtClone existingClone
+                CasterProjectile.Slot(p) != naughtPlayer.Player.whoAmI
+                || p.type != cloneType
+                || p.ModProjectile is not NaughtClone existingClone
             )
+                continue;
+
+            if (naughtPlayer.HasShadowMarionette)
             {
-                if (naughtPlayer.HasShadowMarionette)
+                activeClones.Add(existingClone);
+            }
+            else if (!existingClone.SyncDissipating)
+            {
+                // Account for Main.projectile update order so slot reuse never causes a 1-tick expiry desync
+                int rem = p.timeLeft - (p.whoAmI > Projectile.whoAmI ? 1 : 0);
+                if (rem > 0)
                 {
+                    if (existingRemaining < 0)
+                        existingRemaining = rem;
                     activeClones.Add(existingClone);
-                }
-                else if (!existingClone.SyncDissipating)
-                {
-                    // Account for Main.projectile update order so slot reuse never causes a 1-tick expiry desync
-                    int rem = p.timeLeft - (i > Projectile.whoAmI ? 1 : 0);
-                    if (rem > 0)
-                    {
-                        if (existingRemaining < 0)
-                        {
-                            existingRemaining = rem;
-                        }
-                        activeClones.Add(existingClone);
-                    }
                 }
             }
         }

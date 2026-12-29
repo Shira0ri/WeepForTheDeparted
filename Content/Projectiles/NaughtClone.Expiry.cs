@@ -13,14 +13,11 @@ public partial class NaughtClone
         if (!SuppressCycleOnKill && Owner is { active: true, dead: false } && timeLeft <= 0)
         {
             var np = Owner.GetModPlayer<NaughtPlayer>();
-            if (np != null)
+            hasCrucible = np.HasShadowCrucible;
+            if (WeepNet.Authority)
             {
-                hasCrucible = np.HasShadowCrucible;
-                if (WeepNet.Authority)
-                {
-                    int expiringCount = CountExpiringCycleClones();
-                    np.OnCloneCycleComplete(Projectile.Center, expiringCount, CycleId);
-                }
+                int expiringCount = CountExpiringCycleClones();
+                np.OnCloneCycleComplete(Projectile.Center, expiringCount, CycleId);
             }
         }
 

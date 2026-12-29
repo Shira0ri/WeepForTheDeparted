@@ -1,32 +1,10 @@
-using System;
 using System.Collections.Generic;
 
 namespace WeepForTheDeparted.Common;
 
 internal static class WeepProjectileKinds
 {
-    [Flags]
-    internal enum Kind : uint
-    {
-        None = 0,
-        TrueUltimateStrike = 1u << 0,
-        E6InheritedUltimateStrike = 1u << 1,
-        NaughtClone = 1u << 2,
-        NaughtHeldSwing = 1u << 3,
-        NaughtDash = 1u << 4,
-        SlashedDreamUltimate = 1u << 5,
-        ThunderCoreBolt = 1u << 6,
-        BloodBlossomNeedle = 1u << 7,
-        BloodLotusShockwave = 1u << 8,
-        VoidFissure = 1u << 9,
-        MirageWeftThread = 1u << 10,
-        NaughtExWave = 1u << 11,
-        NaughtSlashVisual = 1u << 12,
-        NaughtCycleSlash = 1u << 13,
-        OctoboltCrossRift = 1u << 14,
-    }
-
-    private static readonly Dictionary<int, Kind> kindsByType = new();
+    private static readonly Dictionary<int, WeepBalance.ProjectileKind> kindsByType = new();
 
     internal static int NaughtItemType { get; set; }
     internal static int BloodLotusShockwaveType { get; private set; }
@@ -44,70 +22,56 @@ internal static class WeepProjectileKinds
         itemType > 0 && itemType == NaughtItemType;
 
     internal static bool IsMirageWeftThread(int projectileType) =>
-        HasFlag(projectileType, Kind.MirageWeftThread);
+        HasFlag(projectileType, WeepBalance.ProjectileKind.MirageWeftThread);
 
     internal static bool IsNaughtExWave(int projectileType) =>
-        HasFlag(projectileType, Kind.NaughtExWave);
+        HasFlag(projectileType, WeepBalance.ProjectileKind.NaughtExWave);
 
-    internal static void Register(int projectileType, string typeName)
+    internal static void Register(int projectileType, WeepBalance.ProjectileKind kind)
     {
-        Kind kind = typeName switch
-        {
-            "SlashedDreamUltimate" => Kind.SlashedDreamUltimate | Kind.TrueUltimateStrike,
-            "ThunderCoreBolt" => Kind.ThunderCoreBolt | Kind.TrueUltimateStrike,
-            "BloodBlossomNeedle" => Kind.BloodBlossomNeedle | Kind.TrueUltimateStrike,
-            "VoidFissure" => Kind.VoidFissure | Kind.TrueUltimateStrike,
-            "NaughtExWave" => Kind.NaughtExWave | Kind.TrueUltimateStrike,
-            "NaughtClone" => Kind.NaughtClone,
-            "NaughtDash" => Kind.NaughtDash,
-            "BloodLotusShockwave" => Kind.BloodLotusShockwave,
-            "MirageWeftThread" => Kind.MirageWeftThread,
-            "NaughtHeldSwing" => Kind.NaughtHeldSwing | Kind.E6InheritedUltimateStrike,
-            "NaughtSlashVisual" => Kind.NaughtSlashVisual | Kind.E6InheritedUltimateStrike,
-            "NaughtCycleSlash" => Kind.NaughtCycleSlash | Kind.E6InheritedUltimateStrike,
-            "OctoboltCrossRift" => Kind.OctoboltCrossRift | Kind.E6InheritedUltimateStrike,
-            _ => Kind.None,
-        };
-        Register(projectileType, kind);
-    }
-
-    internal static void Register(int projectileType, Kind kind)
-    {
-        if (projectileType <= 0 || kind == Kind.None)
+        if (projectileType <= 0 || kind == WeepBalance.ProjectileKind.None)
             return;
 
         kindsByType[projectileType] = kind;
-        if ((kind & Kind.BloodLotusShockwave) != Kind.None)
+        if (
+            (kind & WeepBalance.ProjectileKind.BloodLotusShockwave)
+            != WeepBalance.ProjectileKind.None
+        )
             BloodLotusShockwaveType = projectileType;
-        if ((kind & Kind.BloodBlossomNeedle) != Kind.None)
+        if (
+            (kind & WeepBalance.ProjectileKind.BloodBlossomNeedle)
+            != WeepBalance.ProjectileKind.None
+        )
             BloodBlossomNeedleType = projectileType;
-        if ((kind & Kind.ThunderCoreBolt) != Kind.None)
+        if ((kind & WeepBalance.ProjectileKind.ThunderCoreBolt) != WeepBalance.ProjectileKind.None)
             ThunderCoreBoltType = projectileType;
-        if ((kind & Kind.VoidFissure) != Kind.None)
+        if ((kind & WeepBalance.ProjectileKind.VoidFissure) != WeepBalance.ProjectileKind.None)
             VoidFissureType = projectileType;
-        if ((kind & Kind.MirageWeftThread) != Kind.None)
+        if ((kind & WeepBalance.ProjectileKind.MirageWeftThread) != WeepBalance.ProjectileKind.None)
             MirageWeftThreadType = projectileType;
-        if ((kind & Kind.NaughtExWave) != Kind.None)
+        if ((kind & WeepBalance.ProjectileKind.NaughtExWave) != WeepBalance.ProjectileKind.None)
             NaughtExWaveType = projectileType;
-        if ((kind & Kind.NaughtClone) != Kind.None)
+        if ((kind & WeepBalance.ProjectileKind.NaughtClone) != WeepBalance.ProjectileKind.None)
             NaughtCloneType = projectileType;
-        if ((kind & Kind.NaughtDash) != Kind.None)
+        if ((kind & WeepBalance.ProjectileKind.NaughtDash) != WeepBalance.ProjectileKind.None)
             NaughtDashType = projectileType;
-        if ((kind & Kind.NaughtHeldSwing) != Kind.None)
+        if ((kind & WeepBalance.ProjectileKind.NaughtHeldSwing) != WeepBalance.ProjectileKind.None)
             NaughtHeldSwingType = projectileType;
-        if ((kind & Kind.SlashedDreamUltimate) != Kind.None)
+        if (
+            (kind & WeepBalance.ProjectileKind.SlashedDreamUltimate)
+            != WeepBalance.ProjectileKind.None
+        )
             SlashedDreamUltimateType = projectileType;
     }
 
-    internal static bool HasFlag(int projectileType, Kind flag) =>
+    internal static bool HasFlag(int projectileType, WeepBalance.ProjectileKind flag) =>
         projectileType > 0
-        && kindsByType.TryGetValue(projectileType, out Kind kind)
+        && kindsByType.TryGetValue(projectileType, out WeepBalance.ProjectileKind kind)
         && (kind & flag) == flag;
 
     internal static void Clear()
     {
         kindsByType.Clear();
-        WeepBalance.AdvanceWorldGeneration();
         NaughtItemType = 0;
         BloodLotusShockwaveType = 0;
         BloodBlossomNeedleType = 0;

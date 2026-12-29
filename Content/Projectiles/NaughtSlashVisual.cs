@@ -46,6 +46,10 @@ public class NaughtSlashVisual : WeepProjectile, INaughtMirrorRenderable
 
     internal override bool ExemptFromTimeStop => true;
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.NaughtSlashVisual
+        | WeepBalance.ProjectileKind.E6InheritedUltimateStrike;
+
     public override void SetDefaults()
     {
         Projectile.width = 16;

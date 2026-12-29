@@ -22,6 +22,10 @@ public partial class OctoboltCrossRift : WeepProjectile
 
     internal override bool ExemptFromTimeStop => true;
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.OctoboltCrossRift
+        | WeepBalance.ProjectileKind.E6InheritedUltimateStrike;
+
     public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     private WeepNpcRef targetRef;

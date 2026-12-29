@@ -120,6 +120,7 @@ public static partial class HeadlessTests
             SlashedDreamUltimate.RunPhase2UltimateTests
         );
         Run("Phase2AuditFixTests.Run", Phase2AuditFixTests.Run);
+        Run("Stage5CandidateDTests.Run", Stage5CandidateDTests.Run);
         var owner = new NihilityDismember();
         Run(nameof(owner.OnWorldLoad), () => VerifyReset(owner.OnWorldLoad));
         Run(nameof(owner.ClearWorld), () => VerifyReset(owner.ClearWorld));

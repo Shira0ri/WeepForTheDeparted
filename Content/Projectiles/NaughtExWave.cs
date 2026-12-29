@@ -40,6 +40,9 @@ public partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEligibleP
 
     public override string Texture => "ChrysosLib/Assets/Textures/SlashBrush01";
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.NaughtExWave | WeepBalance.ProjectileKind.TrueUltimateStrike;
+
     private Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     public int Phase
@@ -454,17 +457,11 @@ public partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEligibleP
 
         foreach (NPC npc in Main.ActiveNPCs)
         {
-            bool isDummy = npc.type == NPCID.TargetDummy;
-            if (!npc.active || npc.friendly || npc.dontTakeDamage || npc.lifeMax <= 5)
-                continue;
-            if (npc.immortal && !isDummy)
+            if (npc.friendly || npc.lifeMax <= 5 || !IsEligibleSplitTarget(npc))
                 continue;
 
             NPC anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(npc) ?? npc;
-            bool anchorIsDummy = anchor.type == NPCID.TargetDummy;
-            if (!anchor.active || anchor.dontTakeDamage || (anchor.immortal && !anchorIsDummy))
-                continue;
-            if (!seenAnchorScratch.Add(anchor.whoAmI))
+            if (!IsEligibleSplitTarget(anchor) || !seenAnchorScratch.Add(anchor.whoAmI))
                 continue;
 
             Vector2 closest = anchor.Hitbox.ClosestPointInRect(Projectile.Center);
@@ -472,6 +469,9 @@ public partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEligibleP
                 candidateScratch.Add(anchor);
         }
     }
+
+    private static bool IsEligibleSplitTarget(NPC npc) =>
+        npc.active && !npc.dontTakeDamage && (!npc.immortal || npc.type == NPCID.TargetDummy);
 
     private NPC? ResolveLiveTarget()
     {

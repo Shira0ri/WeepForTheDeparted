@@ -23,6 +23,9 @@ public partial class NaughtDash : WeepProjectile
 
     internal override bool ExemptFromTimeStop => true;
 
+    internal override WeepBalance.ProjectileKind ProjectileKind =>
+        WeepBalance.ProjectileKind.NaughtDash;
+
     public Player? Owner => CasterProjectile.GetCaster(Projectile);
 
     internal const int DashDuration = WeepOctoboltTuning.DashDuration;

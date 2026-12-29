@@ -223,22 +223,19 @@ public partial class NaughtPlayer : ModPlayer
             priorPeel
         );
 
-        int e1Debuffs =
-            !isInsideStrikeNPC
-            && HasEidolon1
-            && WeepCompatibility.IsTrueMeleeDamageClass(damageType)
-            && damageType.UseStandardCritCalcs
-            && baseCritChanceForNative < 100
-                ? CrimsonKnotTargeting.CountUniqueDebuffs(target)
-                : 0;
-        NaughtCombatMath.TryApplyE1NativeCritBonus(
-            e1Debuffs,
-            ref modifiers,
-            damageType,
-            profile,
-            isInsideStrikeNPC,
-            HasEidolon1,
-            baseCritChanceForNative
-        );
+        if (
+            NaughtCombatMath.CanApplyE1NativeCritBonus(
+                damageType,
+                isInsideStrikeNPC,
+                HasEidolon1,
+                baseCritChanceForNative
+            )
+        )
+            NaughtCombatMath.ApplyE1NativeCritBonus(
+                CrimsonKnotTargeting.CountUniqueDebuffs(target),
+                ref modifiers,
+                profile,
+                baseCritChanceForNative
+            );
     }
 }
