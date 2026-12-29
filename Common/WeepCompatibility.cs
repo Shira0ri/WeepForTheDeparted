@@ -52,8 +52,8 @@ public static class WeepCompatibility
     }
 
     /// <summary>
-    /// Applies ChrysosLib-unified proportional Calamity DR bypass (respecting unbreakableDR and
-    /// the shared 25% cap), with Vanilla / 0%-DR armor-penetration fallback matching
+    /// Applies ChrysosLib-unified proportional Calamity DR bypass (respecting unbreakableDR,
+    /// the shared 30% cap, and the 1.50x combined DR gain ceiling), with Vanilla / 0%-DR armor-penetration fallback matching
     /// <see cref="ChrysosCombatModifiers.ApplyDamageBypassToHit"/>.
     /// </summary>
     public static void ApplyProportionalDrBypass(

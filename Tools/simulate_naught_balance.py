@@ -837,7 +837,7 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
         if boss_dr > 0.0 or boss_def <= 0.0:
             return 0.0
         # WeepCompatibility.ApplyProportionalDrBypass uses post-shred defense (not ScalingArmorPenetration)
-        # and floors WitheredRiver and KarmaSever separately under the shared 25% DR bypass cap.
+        # and floors WitheredRiver and KarmaSever separately under the shared 30% DR bypass cap.
         post_shred_def = boss_def * (1.0 - min(shb.CHRYSOS_CAPS["def_shred"], kit_data.get("domain_def_shred", 0.0)))
         cap = shb.CHRYSOS_CAPS["dr_bypass"]
         if "withered_dr_bypass" in kit_data or "karma_dr_bypass" in kit_data:
