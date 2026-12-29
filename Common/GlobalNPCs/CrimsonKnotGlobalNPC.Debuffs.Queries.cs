@@ -50,21 +50,6 @@ public partial class CrimsonKnotGlobalNpc
         }
     }
 
-    private static bool HasAnchorOrSelfDebuff(NPC npc, int debuffType)
-    {
-        if (npc == null || !npc.active)
-            return false;
-
-        if (npc.HasBuff(debuffType))
-            return true;
-
-        NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
-        return anchor != null
-            && anchor.active
-            && anchor.whoAmI != npc.whoAmI
-            && anchor.HasBuff(debuffType);
-    }
-
     public static bool HasWitheredRiverDebuff(NPC npc)
     {
         if (npc == null || !npc.active)
@@ -96,7 +81,7 @@ public partial class CrimsonKnotGlobalNpc
     }
 
     public static bool HasAbyssGripDebuff(NPC npc) =>
-        HasAnchorOrSelfDebuff(npc, ModContent.BuffType<AbyssGripDebuff>());
+        CrimsonKnotCharmEngine.HasAnchorOrSelfDebuff(npc, ModContent.BuffType<AbyssGripDebuff>());
 
     public static int CountUniqueDebuffs(NPC target, int excludeBuffType = -1) =>
         CrimsonKnotTargeting.CountUniqueDebuffs(target, excludeBuffType);

@@ -19,7 +19,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms;
 
-public class ThunderCoreBolt : WeepProjectile, WeepBalance.IDomainEligibleProjectile
+public sealed class ThunderCoreBolt : WeepProjectile, WeepBalance.IDomainEligibleProjectile
 {
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/Naught";
 

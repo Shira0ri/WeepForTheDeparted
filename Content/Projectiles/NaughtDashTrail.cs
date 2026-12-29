@@ -9,7 +9,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public class NaughtDashTrail : WeepProjectile, IDomainWaterReflectable
+public sealed class NaughtDashTrail : WeepProjectile, IDomainWaterReflectable
 {
     int IDomainWaterReflectable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
 

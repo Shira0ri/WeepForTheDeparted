@@ -294,37 +294,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         );
     }
 
-    private static Vector2 ComputeAnchorWorldPosition(NPC anchor, out bool isBoss)
-    {
-        ArgumentNullException.ThrowIfNull(anchor);
-        if (Main.dedServ || Main.screenWidth <= 0 || Main.screenHeight <= 0)
-        {
-            isBoss = CrimsonKnotTargeting.IsKnotBoss(anchor);
-            return CrimsonKnotSpriteRenderer.ComputeUnclampedWorldPosition(
-                anchor.Center,
-                anchor.height
-            );
-        }
-
-        Vector2 screenPos = Main.screenPosition;
-        NPC drawTarget = CrimsonKnotTargeting.ResolveIndicatorDrawTarget(
-            anchor,
-            screenPos,
-            CrimsonKnotSpriteRenderer.BuildKnotScreenRect(screenPos)
-        );
-        isBoss = CrimsonKnotTargeting.IsKnotBoss(drawTarget);
-        return CrimsonKnotSpriteRenderer.ComputeKnotDrawPosition(
-                drawTarget.Center,
-                drawTarget.height,
-                isBoss,
-                screenPos
-            ) + screenPos;
-    }
-
     internal static Vector2 ComputeKnotWorldPosition(NPC npc, out bool isBoss)
     {
         ArgumentNullException.ThrowIfNull(npc);
-        return ComputeAnchorWorldPosition(
+        return CrimsonKnotCharmFx.ComputeAnchorWorldPosition(
             CrimsonKnotTargeting.ResolveKnotAnchor(npc) ?? npc,
             out isBoss
         );

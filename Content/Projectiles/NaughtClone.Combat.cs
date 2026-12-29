@@ -10,7 +10,7 @@ using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public partial class NaughtClone : WeepProjectile
+public sealed partial class NaughtClone : WeepProjectile
 {
     private void PruneInactiveMarionetteTethers()
     {

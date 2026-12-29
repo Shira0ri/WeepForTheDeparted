@@ -51,6 +51,17 @@ public sealed partial class CasterProjectile
         using var invalid = new BinaryReader(new MemoryStream(new byte[] { 1, 0 }));
         if (WeepNet.TryReadFrame(invalid, out _))
             throw new InvalidOperationException("Invalid packet length was accepted.");
+
+        using var directStream = new MemoryStream();
+        using (var directWriter = new BinaryWriter(directStream, System.Text.Encoding.UTF8, true))
+        {
+            WeepNet.WriteFrame(directWriter, new byte[] { 1, 4, 42 });
+            WeepNet.WriteFrame(directWriter, new byte[] { 1, 5, 9, 8 });
+        }
+        if (!directStream.ToArray().SequenceEqual(first.Concat(second)))
+            throw new InvalidOperationException(
+                "WriteFrame wire format diverged from EncodeFrame."
+            );
     }
 
     internal static void RunCasterContractTests()

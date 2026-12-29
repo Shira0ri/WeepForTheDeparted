@@ -32,6 +32,7 @@ internal static class WeepEntityChainSystem
     private static readonly List<QueuedNpc> Npcs = new();
     private static Effect? _cachedShader;
     private static Effect[]? _cachedPassArray;
+    private static string[]? _npcKeys;
     private static bool capturing;
     private static bool playerQueued;
 
@@ -53,6 +54,7 @@ internal static class WeepEntityChainSystem
         Reset();
         _cachedShader = null;
         _cachedPassArray = null;
+        _npcKeys = null;
     }
 
     internal static void Reset()
@@ -259,7 +261,13 @@ internal static class WeepEntityChainSystem
         bool behindTilesMatches
     ) => dismembered || !active || !behindTilesMatches;
 
-    private static string NpcKey(int index) => $"Weep.Entity.Npc.{index}";
+    private static string NpcKey(int index)
+    {
+        if ((uint)index > (uint)Main.maxNPCs)
+            return $"Weep.Entity.Npc.{index}";
+        string[] keys = _npcKeys ??= new string[Main.maxNPCs + 1];
+        return keys[index] ??= $"Weep.Entity.Npc.{index}";
+    }
 
     private static void DrawNpcs(On_Main.orig_DrawNPCs orig, Main self, bool behindTiles)
     {

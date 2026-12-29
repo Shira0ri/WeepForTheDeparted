@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -36,30 +35,17 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (!Main.dedServ)
         {
             UpdateKnotVisualState(npc);
-            SpawnAmbientDebuffDust(npc, hasWitheredRiver);
+            CrimsonKnotCharmFx.SpawnAmbientDebuffDust(
+                npc,
+                hasWitheredRiver,
+                HasAbyssGripDebuff(npc),
+                CrimsonKnotStacks,
+                IsUltPresented()
+            );
         }
 
         if (WeepNet.Authority)
             SyncCrucibleState(npc);
-    }
-
-    private void SpawnAmbientDebuffDust(NPC npc, bool hasWitheredRiver)
-    {
-        if (
-            CrimsonKnotStacks > 0
-            && CrimsonKnotTargeting.ResolveKnotAnchor(npc)?.whoAmI == npc.whoAmI
-            && Main.rand.NextBool(CrimsonKnotVisualTuning.AmbientDustChanceDenominator)
-        )
-        {
-            Vector2 flowerCenter = ComputeAnchorWorldPosition(npc, out bool isBoss);
-            CrimsonKnotCharmFx.SpawnAmbientKnotDust(flowerCenter, isBoss, IsUltPresented());
-        }
-
-        if (hasWitheredRiver)
-            CrimsonKnotCharmFx.SpawnWitheredRiverDust(npc);
-
-        if (HasAbyssGripDebuff(npc) && Main.rand.NextBool(8))
-            CrimsonKnotCharmFx.SpawnAbyssGripDust(npc);
     }
 
     public override void OnHitByProjectile(
@@ -166,124 +152,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         }
     }
 
-    public static void PropagateMarionetteDamage(
-        NaughtPlayer naughtPlayer,
-        NPC sourceNpc,
-        int damageDone,
-        bool isTrueUltimateStrike = false
-    )
-    {
-        if (
-            naughtPlayer == null
-            || !naughtPlayer.HasShadowMarionette
-            || sourceNpc == null
-            || !sourceNpc.active
-            || damageDone <= 0
-        )
-            return;
-
-        var shareCounts = CollectMarionetteShareCounts(
-            (CrimsonKnotTargeting.ResolveKnotAnchor(sourceNpc) ?? sourceNpc).whoAmI,
-            naughtPlayer.Player.whoAmI
-        );
-        if (shareCounts == null)
-            return;
-
-        NaughtBalanceProfile profile = WeepBalance.Active;
-        foreach (var kvp in shareCounts)
-            ApplyMarionetteSharedHit(
-                naughtPlayer,
-                Main.npc[kvp.Key],
-                kvp.Value,
-                damageDone,
-                isTrueUltimateStrike,
-                profile
-            );
-    }
-
-    internal static Dictionary<int, int>? CollectMarionetteShareCounts(
-        int sourceAnchorId,
-        int ownerWhoAmI
-    )
-    {
-        int cloneProjType = WeepProjectileKinds.NaughtCloneType;
-        Dictionary<int, int>? shareCounts = null;
-
-        for (int i = 0; i < Main.maxProjectiles; i++)
-        {
-            Projectile p = Main.projectile[i];
-            if (
-                !p.active
-                || CasterProjectile.Slot(p) != ownerWhoAmI
-                || p.type != cloneProjType
-                || p.ModProjectile is not NaughtClone clone
-                || !clone.MarionetteTetherNPCs.Contains(WeepNpcRef.Of(sourceAnchorId))
-            )
-                continue;
-
-            for (int t = 0; t < clone.MarionetteTetherNPCs.Count; t++)
-            {
-                NPC? target = clone.MarionetteTetherNPCs[t].Resolve();
-                if (target == null || target.whoAmI == sourceAnchorId)
-                    continue;
-
-                int targetId = target.whoAmI;
-                if (
-                    !target.active
-                    || target.friendly
-                    || target.isLikeATownNPC
-                    || (target.dontTakeDamage && target.type != NPCID.TargetDummy)
-                )
-                    continue;
-
-                shareCounts ??= new Dictionary<int, int>();
-                shareCounts.TryGetValue(targetId, out int count);
-                shareCounts[targetId] = count + 1;
-            }
-        }
-
-        return shareCounts;
-    }
-
-    private static void ApplyMarionetteSharedHit(
-        NaughtPlayer naughtPlayer,
-        NPC target,
-        int cloneCount,
-        int damageDone,
-        bool isTrueUltimateStrike,
-        NaughtBalanceProfile profile
-    )
-    {
-        if (!target.active)
-            return;
-
-        int sharedDmg = CrimsonKnotCharmEngine.ComputeMarionetteSharedDamage(
-            cloneCount,
-            damageDone,
-            isTrueUltimateStrike,
-            profile
-        );
-        if (sharedDmg <= 0)
-            return;
-
-        naughtPlayer.StrikeNPC(
-            target,
-            sharedDmg,
-            hitDirection: 0,
-            crit: false,
-            knockBack: 0f,
-            damageType: WeepCompatibility.TrueMelee,
-            damageVariation: false,
-            applyHitModifiers: false,
-            allowDamageShare: false
-        );
-
-        CrimsonKnotCharmEngine.ApplyMarionetteKnockbackDampen(target);
-        WeepCueRouter.Emit(naughtPlayer, WeepCueId.MarionetteSharedHitSpark, target.Center);
-        if (!Main.dedServ)
-            CrimsonKnotCharmFx.PresentMarionetteSharedHitSparksClient(target.Center);
-    }
-
     public int EvaluateRedOniMilestones(float currentRatio, bool canAward, NaughtPlayer player)
     {
         ArgumentNullException.ThrowIfNull(player);
@@ -333,10 +201,12 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             && contributor.DebuffSession == contributorSession
                 ? contributor
                 : null;
-        HashSet<int> marionetteSurvivors = CollectMarionetteSurvivorsOnKill(
+        Span<int> marionetteSurvivors = stackalloc int[Main.maxNPCs];
+        int survivorCount = CollectMarionetteSurvivorsOnKill(
             npc,
             deadAnchor.whoAmI,
-            naughtPlayer
+            naughtPlayer,
+            marionetteSurvivors
         );
 
         if (CrimsonKnotStacks <= 0)
@@ -346,7 +216,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         TransferMarionetteSurvivorKnots(
             npc,
             naughtPlayer,
-            marionetteSurvivors,
+            marionetteSurvivors[..survivorCount],
             basekitTargetWhoAmI
         );
         ClearCrimsonKnot();
@@ -390,57 +260,20 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         }
     }
 
-    private static HashSet<int> CollectMarionetteSurvivorsOnKill(
-        NPC npc,
-        int deadAnchorId,
-        NaughtPlayer? naughtPlayer
-    )
-    {
-        var survivors = new HashSet<int>();
-        var deadAnchorRef = new WeepNpcRef(
-            (ushort)deadAnchorId,
-            Main.npc[deadAnchorId].GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
-        );
-        var deadNpcRef = new WeepNpcRef(
-            (ushort)npc.whoAmI,
-            npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
-        );
-        int cloneProjType = WeepProjectileKinds.NaughtCloneType;
-        for (int i = 0; i < Main.maxProjectiles; i++)
-        {
-            Projectile p = Main.projectile[i];
-            if (
-                !p.active
-                || p.type != cloneProjType
-                || p.ModProjectile is not NaughtClone clone
-                || !(
-                    (npc.whoAmI == deadAnchorId && clone.MarionetteTetherNPCs.Remove(deadAnchorRef))
-                    || (npc.whoAmI != deadAnchorId && clone.MarionetteTetherNPCs.Remove(deadNpcRef))
-                )
-                || clone.Owner != naughtPlayer?.Player
-            )
-                continue;
-
-            foreach (WeepNpcRef tether in clone.MarionetteTetherNPCs)
-            {
-                if (
-                    tether.Resolve() is { } target
-                    && target.whoAmI != deadAnchorId
-                    && target.whoAmI != npc.whoAmI
-                )
-                    survivors.Add(target.whoAmI);
-            }
-        }
-        return survivors;
-    }
-
     private int TransferKnotsOnKill(NPC npc, NaughtPlayer? naughtPlayer)
     {
         if (naughtPlayer != null && naughtPlayer.HasBloodLotus)
         {
-            IReadOnlyList<NPC> targets = FindTopHpEnemies(npc.Center, 2, 1800f, npc.whoAmI);
-            foreach (var target in targets)
+            Span<int> targetIds = stackalloc int[2];
+            int targetCount = CrimsonKnotTargeting.FindTopHpEnemyIds(
+                npc.Center,
+                targetIds,
+                1800f,
+                npc.whoAmI
+            );
+            for (int i = 0; i < targetCount; i++)
             {
+                NPC target = Main.npc[targetIds[i]];
                 AddKnot(target, CrimsonKnotStacks, naughtPlayer);
                 SendTransfer(naughtPlayer, npc, target);
             }
@@ -477,30 +310,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         }
 
         return -1;
-    }
-
-    private void TransferMarionetteSurvivorKnots(
-        NPC npc,
-        NaughtPlayer? naughtPlayer,
-        HashSet<int> marionetteSurvivors,
-        int basekitTargetWhoAmI
-    )
-    {
-        if (naughtPlayer is not { HasShadowMarionette: true } || marionetteSurvivors.Count == 0)
-            return;
-
-        foreach (int survivorId in marionetteSurvivors)
-        {
-            if (survivorId == basekitTargetWhoAmI)
-                continue;
-
-            NPC survivor = Main.npc[survivorId];
-            if (survivor.active)
-            {
-                AddKnot(survivor, CrimsonKnotStacks, naughtPlayer);
-                SendTransfer(naughtPlayer, npc, survivor);
-            }
-        }
     }
 
     private static void SendTransfer(NaughtPlayer? source, NPC origin, NPC target)

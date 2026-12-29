@@ -262,7 +262,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         CrucibleDisplayedChargeRatio = charge;
         if (gainedStacks)
             CrimsonKnotCharmFx.SpawnKnotGainParticles(
-                ComputeAnchorWorldPosition(npc, out bool isBoss),
+                CrimsonKnotCharmFx.ComputeAnchorWorldPosition(npc, out bool isBoss),
                 isBoss,
                 CrimsonKnotStacks,
                 -1,
@@ -338,7 +338,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             return;
 
         bool isBoss = CrimsonKnotTargeting.IsKnotBoss(anchor);
-        Vector2 center = visualPos ?? ComputeAnchorWorldPosition(anchor, out isBoss);
+        Vector2 center = visualPos
+            ?? CrimsonKnotCharmFx.ComputeAnchorWorldPosition(anchor, out isBoss);
 
         if (center != Vector2.Zero)
             CrimsonKnotCharmFx.SpawnKnotGainParticles(

@@ -8,7 +8,7 @@ using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public partial class NaughtClone
+public sealed partial class NaughtClone
 {
     public override void AI()
     {

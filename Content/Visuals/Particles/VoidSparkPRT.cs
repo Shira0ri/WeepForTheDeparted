@@ -8,7 +8,7 @@ using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Visuals.Particles;
 
-public class VoidSparkPrt : WeepParticle
+public sealed class VoidSparkPrt : WeepParticle
 {
     private float lengthMult = 1f;
 

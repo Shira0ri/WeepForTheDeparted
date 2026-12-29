@@ -308,4 +308,56 @@ internal static class CrimsonKnotCharmFx
             WeepParticles.Spawn<CrimsonPetalPrt>(bossPos, pVel, new Color(245, 30, 55, 230), 0.9f);
         }
     }
+
+    internal static void SpawnAmbientDebuffDust(
+        NPC npc,
+        bool hasWitheredRiver,
+        bool hasAbyssGrip,
+        int crimsonKnotStacks,
+        bool isUltPresented
+    )
+    {
+        if (
+            crimsonKnotStacks > 0
+            && CrimsonKnotTargeting.ResolveKnotAnchor(npc)?.whoAmI == npc.whoAmI
+            && Main.rand.NextBool(CrimsonKnotVisualTuning.AmbientDustChanceDenominator)
+        )
+        {
+            Vector2 flowerCenter = ComputeAnchorWorldPosition(npc, out bool isBoss);
+            SpawnAmbientKnotDust(flowerCenter, isBoss, isUltPresented);
+        }
+
+        if (hasWitheredRiver)
+            SpawnWitheredRiverDust(npc);
+
+        if (hasAbyssGrip && Main.rand.NextBool(8))
+            SpawnAbyssGripDust(npc);
+    }
+
+    internal static Vector2 ComputeAnchorWorldPosition(NPC anchor, out bool isBoss)
+    {
+        ArgumentNullException.ThrowIfNull(anchor);
+        if (Main.dedServ || Main.screenWidth <= 0 || Main.screenHeight <= 0)
+        {
+            isBoss = CrimsonKnotTargeting.IsKnotBoss(anchor);
+            return CrimsonKnotSpriteRenderer.ComputeUnclampedWorldPosition(
+                anchor.Center,
+                anchor.height
+            );
+        }
+
+        Vector2 screenPos = Main.screenPosition;
+        NPC drawTarget = CrimsonKnotTargeting.ResolveIndicatorDrawTarget(
+            anchor,
+            screenPos,
+            CrimsonKnotSpriteRenderer.BuildKnotScreenRect(screenPos)
+        );
+        isBoss = CrimsonKnotTargeting.IsKnotBoss(drawTarget);
+        return CrimsonKnotSpriteRenderer.ComputeKnotDrawPosition(
+                drawTarget.Center,
+                drawTarget.height,
+                isBoss,
+                screenPos
+            ) + screenPos;
+    }
 }

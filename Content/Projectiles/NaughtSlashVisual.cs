@@ -14,7 +14,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public class NaughtSlashVisual : WeepProjectile, INaughtMirrorRenderable
+public sealed class NaughtSlashVisual : WeepProjectile, INaughtMirrorRenderable
 {
     public int FlipDirection
     {

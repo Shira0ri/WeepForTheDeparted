@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using Terraria.ModLoader;
 
@@ -20,10 +21,11 @@ internal sealed class WeepNetPacket : BinaryWriter
 
     internal void Send(int toWho = -1, int fromWho = -1)
     {
-        byte[] payload = buffer.ToArray();
-        byte[] frame = WeepNet.EncodeFrame(payload);
+        Flush();
+        if (!buffer.TryGetBuffer(out ArraySegment<byte> segment))
+            throw new InvalidDataException();
         using ModPacket packet = WeepModRuntime.CreatePacket();
-        packet.Write(frame);
+        WeepNet.WriteFrame(packet, segment.AsSpan());
         packet.Send(toWho, fromWho);
     }
 }

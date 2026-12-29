@@ -20,7 +20,7 @@ namespace WeepForTheDeparted.Content.Projectiles;
 /// deals 1 AoE True Ultimate hit + 6 staggered random bounce hits, and grants +1 Slashed Dream
 /// and +1 Crimson Knot on the highest-knot target in range.
 /// </summary>
-public partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEligibleProjectile
+public sealed partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEligibleProjectile
 {
     public const int PhaseWave = 0;
     public const int PhaseSplit = 1;

@@ -9,7 +9,7 @@ using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Content.Visuals.Particles;
 
-public class CrimsonBloomPrt : WeepParticle
+public sealed class CrimsonBloomPrt : WeepParticle
 {
     private static readonly Color DefaultBloom = new(255, 30, 50);
 

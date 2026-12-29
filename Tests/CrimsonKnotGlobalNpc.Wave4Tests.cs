@@ -85,9 +85,16 @@ public partial class CrimsonKnotGlobalNpc
             Main.projectile = new Projectile[Main.maxProjectiles];
             for (int i = 0; i < Main.projectile.Length; i++)
                 Main.projectile[i] = new Projectile { active = false };
-            if (CollectMarionetteShareCounts(0, 0) != null)
+            if (
+                CollectMarionetteShareCounts(
+                    0,
+                    0,
+                    stackalloc int[Main.maxNPCs],
+                    stackalloc int[Main.maxNPCs]
+                ) != 0
+            )
                 throw new InvalidOperationException(
-                    "CollectMarionetteShareCounts should return null when no clones are active."
+                    "CollectMarionetteShareCounts should return 0 when no clones are active."
                 );
         }
         finally

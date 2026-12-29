@@ -123,6 +123,63 @@ internal static class CrimsonKnotTargeting
         }
     }
 
+    private readonly record struct TopHpCandidate(
+        int AnchorWhoAmI,
+        bool IsMaxed,
+        int Priority,
+        int Life
+    );
+
+    private readonly struct TopHpCandidateComparer : IComparer<TopHpCandidate>
+    {
+        public int Compare(TopHpCandidate a, TopHpCandidate b)
+        {
+            if (a.IsMaxed != b.IsMaxed)
+                return a.IsMaxed.CompareTo(b.IsMaxed);
+            if (a.Priority != b.Priority)
+                return b.Priority.CompareTo(a.Priority);
+            return b.Life.CompareTo(a.Life);
+        }
+    }
+
+    internal static int FindTopHpEnemyIds(
+        Vector2 searchOrigin,
+        Span<int> destination,
+        float maxDistance = 1800f,
+        int excludeWhoAmI = -1,
+        Func<NPC, bool>? isMaxed = null
+    )
+    {
+        if (destination.IsEmpty || maxDistance <= 0f)
+            return 0;
+
+        int excludeAnchorWhoAmI = ResolveExcludedAnchor(excludeWhoAmI);
+        Span<TopHpCandidate> candidates = stackalloc TopHpCandidate[Main.maxNPCs];
+        int candidateCount = CollectTopHpCandidates(
+            searchOrigin,
+            maxDistance * maxDistance,
+            excludeWhoAmI,
+            excludeAnchorWhoAmI,
+            isMaxed,
+            candidates
+        );
+        candidates[..candidateCount].Sort(default(TopHpCandidateComparer));
+
+        Span<bool> seen = stackalloc bool[Main.maxNPCs];
+        int found = 0;
+        for (int i = 0; i < candidateCount && found < destination.Length; i++)
+        {
+            int anchorId = candidates[i].AnchorWhoAmI;
+            if ((uint)anchorId < (uint)seen.Length && !seen[anchorId])
+            {
+                seen[anchorId] = true;
+                destination[found++] = anchorId;
+            }
+        }
+
+        return found;
+    }
+
     internal static IReadOnlyList<NPC> FindTopHpEnemies(
         Vector2 searchOrigin,
         int count,
@@ -131,37 +188,15 @@ internal static class CrimsonKnotTargeting
         Func<NPC, bool>? isMaxed = null
     )
     {
-        var list = new List<NPC>();
         if (count <= 0)
-            return list;
+            return Array.Empty<NPC>();
 
-        int excludeAnchorWhoAmI = ResolveExcludedAnchor(excludeWhoAmI);
-        var candidates = CollectTopHpCandidates(
-            searchOrigin,
-            maxDistance,
-            excludeWhoAmI,
-            excludeAnchorWhoAmI,
-            isMaxed
-        );
-
-        candidates.Sort(
-            static (a, b) =>
-            {
-                if (a.IsMaxed != b.IsMaxed)
-                    return a.IsMaxed.CompareTo(b.IsMaxed);
-                if (a.Priority != b.Priority)
-                    return b.Priority.CompareTo(a.Priority);
-                return b.Life.CompareTo(a.Life);
-            }
-        );
-
-        for (int i = 0; i < candidates.Count && list.Count < count; i++)
-        {
-            NPC anchor = candidates[i].Anchor;
-            if (!list.Contains(anchor))
-                list.Add(anchor);
-        }
-
+        int limit = Math.Min(count, Main.maxNPCs);
+        Span<int> ids = stackalloc int[limit];
+        int found = FindTopHpEnemyIds(searchOrigin, ids, maxDistance, excludeWhoAmI, isMaxed);
+        var list = new List<NPC>(found);
+        for (int i = 0; i < found; i++)
+            list.Add(Main.npc[ids[i]]);
         return list;
     }
 
@@ -176,16 +211,17 @@ internal static class CrimsonKnotTargeting
             : excludeWhoAmI;
     }
 
-    private static List<(NPC Anchor, bool IsMaxed, int Priority, int Life)> CollectTopHpCandidates(
+    private static int CollectTopHpCandidates(
         Vector2 searchOrigin,
-        float maxDistance,
+        float maxDistanceSq,
         int excludeWhoAmI,
         int excludeAnchorWhoAmI,
-        Func<NPC, bool>? isMaxed
+        Func<NPC, bool>? isMaxed,
+        Span<TopHpCandidate> destination
     )
     {
-        var candidates = new List<(NPC Anchor, bool IsMaxed, int Priority, int Life)>();
-        for (int i = 0; i < Main.maxNPCs; i++)
+        int count = 0;
+        for (int i = 0; i < Main.maxNPCs && count < destination.Length; i++)
         {
             NPC other = Main.npc[i];
             if (
@@ -202,7 +238,7 @@ internal static class CrimsonKnotTargeting
             bool isBoss = IsBossTarget(other);
             if (!other.CanBeChasedBy() && !isDummy && !isBoss)
                 continue;
-            if (Vector2.Distance(searchOrigin, other.Center) >= maxDistance)
+            if (Vector2.DistanceSquared(searchOrigin, other.Center) >= maxDistanceSq)
                 continue;
 
             NPC? anchor = ResolveKnotAnchor(other);
@@ -218,10 +254,15 @@ internal static class CrimsonKnotTargeting
             int priority = isBoss ? 2 : 0;
             if (!isBoss && !isDummy)
                 priority = 1;
-            candidates.Add((anchor, maxed, priority, Math.Max(other.life, anchor.life)));
+            destination[count++] = new TopHpCandidate(
+                anchor.whoAmI,
+                maxed,
+                priority,
+                Math.Max(other.life, anchor.life)
+            );
         }
 
-        return candidates;
+        return count;
     }
 
     internal static NPC? FindClosestDamageableSegment(NPC? anchor, Vector2 origin)

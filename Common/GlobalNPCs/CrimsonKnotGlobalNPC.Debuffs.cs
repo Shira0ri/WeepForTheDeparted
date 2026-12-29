@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -55,15 +55,22 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             NaughtPlayer.SelfDebuffCooldownTicks,
             Main.netMode == NetmodeID.Server
         );
-        DebuffRecipientFact[] candidates = GetRecipients(data, target, anchor, debuffType, now);
-        DebuffRewardDecision decision = DebuffRewardPolicy.Decide(fact, candidates);
+        Span<DebuffRecipientFact> candidateBuffer = stackalloc DebuffRecipientFact[Main.maxPlayers];
+        int candidateCount = FillRecipients(data, target, anchor, debuffType, now, candidateBuffer);
+        Span<int> receiverBuffer = stackalloc int[candidateCount];
+        DebuffRewardDecision decision = DebuffRewardPolicy.Decide(
+            fact,
+            candidateBuffer[..candidateCount],
+            receiverBuffer,
+            out int receiverCount
+        );
         if (before == 0 || (decision.Accepted && decision.NewOwner == inflictor.whoAmI))
             targetData.debuffOwners[debuffType] = (data, data.DebuffSession);
         if (!decision.Accepted)
             return false;
-        foreach (int id in decision.Receivers)
+        for (int i = 0; i < receiverCount; i++)
         {
-            NaughtPlayer receiver = Main.player[id].GetModPlayer<NaughtPlayer>();
+            NaughtPlayer receiver = Main.player[receiverBuffer[i]].GetModPlayer<NaughtPlayer>();
             if (receiver.TryAwardDebuffDream(data, debuffType, now))
                 WeepNet.SendDebuff(receiver, anchor, debuffType, 1);
         }
@@ -89,35 +96,34 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             : -1;
     }
 
-    private static DebuffRecipientFact[] GetRecipients(
+    private static int FillRecipients(
         NaughtPlayer source,
         NPC target,
         NPC anchor,
         int debuffType,
-        ulong now
+        ulong now,
+        Span<DebuffRecipientFact> destination
     )
     {
-        var candidates = new List<DebuffRecipientFact>(Main.maxPlayers);
+        int count = 0;
         const float rangeSquared = 1800f * 1800f;
-        for (int i = 0; i < Main.maxPlayers; i++)
+        int limit = Math.Min(Main.maxPlayers, destination.Length);
+        for (int i = 0; i < limit; i++)
         {
             Player receiver = Main.player[i];
             if (receiver is not { active: true, dead: false, ghost: false })
                 continue;
             NaughtPlayer recipient = receiver.GetModPlayer<NaughtPlayer>();
-            candidates.Add(
-                new DebuffRecipientFact(
-                    i,
-                    recipient.IsNaughtActive
-                        && recipient.CanAwardDebuffDream(source, debuffType, now),
-                    receiver.hostile,
-                    receiver.team,
-                    Vector2.DistanceSquared(receiver.Center, target.Center) <= rangeSquared
-                        || Vector2.DistanceSquared(receiver.Center, anchor.Center) <= rangeSquared
-                )
+            destination[count++] = new DebuffRecipientFact(
+                i,
+                recipient.IsNaughtActive && recipient.CanAwardDebuffDream(source, debuffType, now),
+                receiver.hostile,
+                receiver.team,
+                Vector2.DistanceSquared(receiver.Center, target.Center) <= rangeSquared
+                    || Vector2.DistanceSquared(receiver.Center, anchor.Center) <= rangeSquared
             );
         }
-        return candidates.ToArray();
+        return count;
     }
 
     private static bool CanProcessDebuffReward(

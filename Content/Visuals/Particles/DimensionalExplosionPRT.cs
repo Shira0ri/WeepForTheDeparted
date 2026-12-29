@@ -7,7 +7,7 @@ using Terraria;
 
 namespace WeepForTheDeparted.Content.Visuals.Particles;
 
-public class DimensionalExplosionPrt : WeepParticle
+public sealed class DimensionalExplosionPrt : WeepParticle
 {
     private float rotSpeed;
 

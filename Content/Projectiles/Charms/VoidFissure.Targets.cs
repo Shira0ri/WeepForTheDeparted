@@ -11,7 +11,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms;
 
-public partial class VoidFissure
+public sealed partial class VoidFissure
 {
     private static NPC? FindNearestBoss(Vector2 origin, float maxRange)
     {

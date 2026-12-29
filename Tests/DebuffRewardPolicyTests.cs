@@ -61,6 +61,34 @@ internal static class DebuffRewardPolicyTests
         );
         Check(decision.NewOwner == 1 && decision.Receivers.Length == 2, "long competing refresh");
         VerifyCaps(fact, players);
+        VerifySpanOverload(fact, players);
+    }
+
+    private static void VerifySpanOverload(
+        DebuffApplicationFact fact,
+        DebuffRecipientFact[] players
+    )
+    {
+        Span<int> receiverBuffer = stackalloc int[players.Length];
+        var decision = DebuffRewardPolicy.Decide(fact, players, receiverBuffer, out int count);
+        Check(
+            decision.Accepted
+                && decision.Receivers.Length == 0
+                && count == 2
+                && receiverBuffer[0] == 1
+                && receiverBuffer[1] == 2,
+            "span overload matches array overload"
+        );
+        decision = DebuffRewardPolicy.Decide(
+            fact with
+            {
+                Authoritative = false,
+            },
+            players,
+            receiverBuffer,
+            out count
+        );
+        Check(!decision.Accepted && count == 0, "span overload rejects non-authoritative");
     }
 
     private static void VerifyCaps(DebuffApplicationFact fact, DebuffRecipientFact[] players)

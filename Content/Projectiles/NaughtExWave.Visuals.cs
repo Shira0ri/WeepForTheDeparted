@@ -14,7 +14,7 @@ using WeepForTheDeparted.Content.Visuals.Particles;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public partial class NaughtExWave : IDomainWaterReflectable
+public sealed partial class NaughtExWave : IDomainWaterReflectable
 {
     int IDomainWaterReflectable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
 

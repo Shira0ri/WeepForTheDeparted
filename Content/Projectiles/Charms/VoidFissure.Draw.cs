@@ -8,7 +8,7 @@ using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms;
 
-public partial class VoidFissure
+public sealed partial class VoidFissure
 {
     public override bool PreDraw(ref Color lightColor)
     {

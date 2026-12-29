@@ -12,6 +12,8 @@ namespace WeepForTheDeparted.Common.Networking;
 
 internal static class WeepNet
 {
+    private const int MinFrameBytes = 2;
+    private const int MaxFrameBytes = 8192;
     private const int MalformedLogCooldownTicks = 300;
     private static uint lastMalformedLogTick;
     private static bool hasLoggedMalformed;
@@ -31,7 +33,7 @@ internal static class WeepNet
 
     internal static byte[] EncodeFrame(ReadOnlySpan<byte> payload)
     {
-        if (payload.Length is < 2 or > 8192)
+        if (payload.Length is < MinFrameBytes or > MaxFrameBytes)
             throw new InvalidDataException();
         byte[] frame = new byte[payload.Length + sizeof(ushort)];
         System.Buffers.Binary.BinaryPrimitives.WriteUInt16LittleEndian(
@@ -40,6 +42,14 @@ internal static class WeepNet
         );
         payload.CopyTo(frame.AsSpan(sizeof(ushort)));
         return frame;
+    }
+
+    internal static void WriteFrame(BinaryWriter transport, ReadOnlySpan<byte> payload)
+    {
+        if (payload.Length is < MinFrameBytes or > MaxFrameBytes)
+            throw new InvalidDataException();
+        transport.Write((ushort)payload.Length);
+        transport.Write(payload);
     }
 
     internal static bool TryReadFrame(BinaryReader transport, out byte[] payload)
@@ -54,7 +64,7 @@ internal static class WeepNet
         {
             return false;
         }
-        if (size is < 2 or > 8192)
+        if (size is < MinFrameBytes or > MaxFrameBytes)
             return false;
         payload = transport.ReadBytes(size);
         return payload.Length == size;

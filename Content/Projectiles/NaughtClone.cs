@@ -10,7 +10,7 @@ using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public partial class NaughtClone : WeepProjectile, IDomainWaterReflectable
+public sealed partial class NaughtClone : WeepProjectile, IDomainWaterReflectable
 {
     int IDomainWaterReflectable.RenderOwnerSlot => CasterProjectile.Slot(Projectile);
 

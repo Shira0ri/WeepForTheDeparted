@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -25,6 +24,21 @@ internal static class CrimsonKnotCharmEngine
 
     internal static bool IsEligibleCruciblePlayer(Player? player) =>
         player is { active: true, dead: false, ghost: false };
+
+    internal static bool HasAnchorOrSelfDebuff(NPC npc, int debuffType)
+    {
+        if (npc == null || !npc.active)
+            return false;
+
+        if (npc.HasBuff(debuffType))
+            return true;
+
+        NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
+        return anchor != null
+            && anchor.active
+            && anchor.whoAmI != npc.whoAmI
+            && anchor.HasBuff(debuffType);
+    }
 
     internal static void ClearCruciblePerFrameState(
         ref int overlapCount,
@@ -63,7 +77,12 @@ internal static class CrimsonKnotCharmEngine
     )
     {
         PruneInvalidCrucibleOwners(crucibleOwners, isValidOwner);
-        return crucibleOwners.Count == 0 ? -1 : crucibleOwners.Min();
+        if (crucibleOwners.Count == 0)
+            return -1;
+        int lowest = int.MaxValue;
+        foreach (int owner in crucibleOwners)
+            lowest = Math.Min(lowest, owner);
+        return lowest;
     }
 
     internal static float ComputeCrucibleDisplayedChargeRatio(
