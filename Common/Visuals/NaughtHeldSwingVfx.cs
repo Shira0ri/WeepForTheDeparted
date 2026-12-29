@@ -12,9 +12,6 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 internal static class NaughtHeldSwingVfx
 {
-    internal static bool CaptureDomainRed(int ownerSlot, Vector2 origin) =>
-        NaughtDomainAttackVisuals.Capture(ownerSlot, origin);
-
     internal static NaughtSlashArcDef BuildBeatDef(
         int beat,
         float aim,

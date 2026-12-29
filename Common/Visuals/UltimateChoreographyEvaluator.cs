@@ -118,7 +118,7 @@ internal static class UltimateChoreographyEvaluator
                 lockedFacingDir
             ),
             anchorWorld,
-            UltimateFinisherBridge.GetSeamAngle(lockedFacingDir),
+            ScreenBreakKinetics.GetSeamAngle(lockedFacingDir),
             RibbonZoom: 1f
         );
 

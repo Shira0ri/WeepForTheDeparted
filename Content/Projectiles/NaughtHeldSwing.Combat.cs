@@ -70,7 +70,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         Projectile.scale = beatMult * sizeScaling.SizeScale * externalSize;
         currentReachPx = sizeScaling.ScaledReachPx * externalSize;
 
-        beatDomainRed = NaughtHeldSwingVfx.CaptureDomainRed(
+        beatDomainRed = NaughtDomainAttackVisuals.Capture(
             CasterProjectile.Slot(Projectile),
             Owner.MountedCenter
         );
@@ -290,7 +290,4 @@ public partial class NaughtHeldSwing : WeepProjectile
         if (!Main.dedServ && ActiveSlashes.Count > 0 && a == ActiveSlashes[^1])
             bladePresenter.NotifyHitRecoil(Owner, in a.Def, a.Aim, a.Facing);
     }
-
-    internal static void PresentSureHitClient(int casterSlot, Vector2 pos) =>
-        NaughtHeldSwingVfx.PresentSureHitClient(casterSlot, pos);
 }

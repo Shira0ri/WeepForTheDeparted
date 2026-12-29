@@ -1,11 +1,13 @@
 using System;
 using System.Globalization;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using ReLogic.Graphics;
 using Terraria;
 using Terraria.GameContent;
+using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Content.Shaders;
 
@@ -13,10 +15,24 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 internal static class CrimsonKnotSpriteRenderer
 {
-    internal static void ResetWitherRenderer() => CrimsonKnotWitherRenderer.Reset();
+    private static bool witherShaderActive;
+    private static int witherShaderNpcIndex = -1;
+    private static ChrysosSpriteBatchSnapshot? savedWitherBatch;
+    private static EffectTechnique? savedWitherTechnique;
 
-    internal static void RestoreLeakedWitherBatch(SpriteBatch spriteBatch) =>
-        CrimsonKnotWitherRenderer.RestoreLeakedBatch(spriteBatch);
+    internal static void ResetWitherRenderer()
+    {
+        witherShaderActive = false;
+        witherShaderNpcIndex = -1;
+        savedWitherBatch = null;
+        savedWitherTechnique = null;
+    }
+
+    internal static void RestoreLeakedWitherBatch(SpriteBatch spriteBatch)
+    {
+        if (witherShaderActive)
+            EndWitherShaderBatch(spriteBatch);
+    }
 
     internal static void TryApplyWitherBodyShader(
         NPC npc,
@@ -24,27 +40,105 @@ internal static class CrimsonKnotSpriteRenderer
         float witherFade,
         float witherFlash,
         float witherSeed
-    ) =>
-        CrimsonKnotWitherRenderer.TryApplyBodyShader(
-            npc,
-            spriteBatch,
-            witherFade,
-            witherFlash,
-            witherSeed
-        );
+    )
+    {
+        Effect? shader = ShaderLoader.WitheredRiverShader;
+        if (shader == null || npc.type <= NPCID.None || npc.type >= TextureAssets.Npc.Length)
+            return;
+
+        Texture2D tex = TextureAssets.Npc[npc.type].Value;
+        if (tex == null || tex.Width <= 0 || tex.Height <= 0)
+            return;
+
+        ApplyWitherBodyShader(npc, spriteBatch, shader, tex, witherFade, witherFlash, witherSeed);
+    }
 
     internal static bool ShouldHandleWitherPostDraw(NPC? npc) =>
-        CrimsonKnotWitherRenderer.ShouldHandlePostDraw(npc);
+        witherShaderActive && (npc == null || witherShaderNpcIndex == npc.whoAmI);
 
-    internal static void EndWitherShaderBatch(SpriteBatch spriteBatch) =>
-        CrimsonKnotWitherRenderer.EndShaderBatch(spriteBatch);
+    internal static void EndWitherShaderBatch(SpriteBatch spriteBatch)
+    {
+        if (!witherShaderActive)
+            return;
+
+        witherShaderActive = false;
+        witherShaderNpcIndex = -1;
+        ChrysosSpriteBatchSnapshot? previous = savedWitherBatch;
+        EffectTechnique? prevTech = savedWitherTechnique;
+        savedWitherBatch = null;
+        savedWitherTechnique = null;
+
+        if (prevTech != null && ShaderLoader.WitheredRiverShader is { IsDisposed: false } shader)
+            shader.CurrentTechnique = prevTech;
+
+        if (!spriteBatch.IsDisposed)
+        {
+            try
+            {
+                spriteBatch.End();
+            }
+            catch (InvalidOperationException ex)
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[CrimsonKnotSpriteRenderer] Wither batch End skipped: {ex.Message}"
+                );
+            }
+            if (previous is { BeginCalled: true } snapshot)
+                WeepSpriteBatchScope.TryRestoreSnapshot(spriteBatch, in snapshot);
+        }
+    }
 
     internal static void DrawWitherBodyEmissive(
         NPC npc,
         SpriteBatch spriteBatch,
         Vector2 screenPos,
         Color drawColor
-    ) => CrimsonKnotWitherRenderer.DrawBodyEmissive(npc, spriteBatch, screenPos, drawColor);
+    )
+    {
+        Effect? shader = ShaderLoader.WitheredRiverShader;
+        if (
+            shader is not { IsDisposed: false }
+            || shader.Techniques["TechWitherBodyEmissive"] is not { } emissiveTech
+            || npc.type <= NPCID.None
+            || npc.type >= TextureAssets.Npc.Length
+        )
+            return;
+
+        Texture2D tex = TextureAssets.Npc[npc.type].Value;
+        if (tex is not { IsDisposed: false, Width: > 0, Height: > 0 })
+            return;
+
+        Rectangle frame = npc.frame;
+        if (frame.Width <= 0 || frame.Height <= 0)
+            frame = tex.Bounds;
+
+        using var techniqueScope = new ChrysosEffectTechniqueScope(shader);
+        shader.CurrentTechnique = emissiveTech;
+        using var scope = WeepSpriteBatchScope.Begin(
+            spriteBatch,
+            SpriteSortMode.Immediate,
+            ChrysosRenderState.PremultipliedAdditive,
+            Main.DefaultSamplerState,
+            shader
+        );
+        if (!scope.IsValid)
+            return;
+
+        SpriteEffects effects =
+            npc.spriteDirection == 1 ? SpriteEffects.FlipHorizontally : SpriteEffects.None;
+        Vector2 drawPos = npc.Center - screenPos + new Vector2(0f, npc.gfxOffY);
+        spriteBatch.Draw(
+            tex,
+            drawPos,
+            frame,
+            npc.GetAlpha(drawColor),
+            npc.rotation,
+            frame.Size() * 0.5f,
+            npc.scale,
+            effects,
+            0f
+        );
+    }
 
     internal static KnotVisualMode ResolveMode(bool presentedUltimate, bool isPrimary) =>
         KnotVisualPolicy.ResolveMode(presentedUltimate, isPrimary);
@@ -54,7 +148,8 @@ internal static class CrimsonKnotSpriteRenderer
 
     internal static void BeginDefaultKnotBatch(SpriteBatch spriteBatch)
     {
-        CrimsonKnotWitherRenderer.ClearActiveFlag();
+        witherShaderActive = false;
+        witherShaderNpcIndex = -1;
         spriteBatch.Begin(
             SpriteSortMode.Deferred,
             BlendState.AlphaBlend,
@@ -179,6 +274,95 @@ internal static class CrimsonKnotSpriteRenderer
         );
         DrawKnotSprite(spriteBatch, knotTex, drawPos, scale, pulse, flash, snapshot.KnotMode);
         DrawKnotStackCount(spriteBatch, drawPos, snapshot.KnotStacks, snapshot.KnotMode, pulse);
+    }
+
+    private static void ApplyWitherBodyShader(
+        NPC npc,
+        SpriteBatch spriteBatch,
+        Effect shader,
+        Texture2D tex,
+        float witherFade,
+        float witherFlash,
+        float witherSeed
+    )
+    {
+        if (shader.IsDisposed || spriteBatch.IsDisposed)
+            return;
+
+        Rectangle frame = npc.frame;
+        if (frame.Width <= 0 || frame.Height <= 0)
+            frame = tex.Bounds;
+
+        shader.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
+        shader.Parameters["uTexelSize"]?.SetValue(new Vector2(1f / tex.Width, 1f / tex.Height));
+        shader
+            .Parameters["uUvRect"]
+            ?.SetValue(
+                new Vector4(
+                    (frame.X + 0.5f) / tex.Width,
+                    (frame.Y + 0.5f) / tex.Height,
+                    (frame.X + frame.Width - 0.5f) / tex.Width,
+                    (frame.Y + frame.Height - 0.5f) / tex.Height
+                )
+            );
+        shader.Parameters["uFade"]?.SetValue(witherFade);
+        shader.Parameters["uFlash"]?.SetValue(witherFlash);
+        shader.Parameters["uSeed"]?.SetValue(witherSeed);
+
+        var snapshot = ChrysosSpriteBatchSnapshot.Capture(spriteBatch);
+        EffectTechnique? previousTechnique = shader.CurrentTechnique;
+        bool batchRestarted = false;
+        try
+        {
+            savedWitherBatch = snapshot;
+            savedWitherTechnique = previousTechnique;
+            if (snapshot.BeginCalled)
+                spriteBatch.End();
+            spriteBatch.Begin(
+                SpriteSortMode.Immediate,
+                BlendState.AlphaBlend,
+                Main.DefaultSamplerState,
+                DepthStencilState.None,
+                Main.Rasterizer,
+                null,
+                snapshot.BeginCalled
+                    ? snapshot.TransformMatrix
+                    : Main.GameViewMatrix.TransformationMatrix
+            );
+            batchRestarted = true;
+
+            EffectTechnique? bodyTech = shader.Techniques["TechWitherBody"];
+            if (bodyTech != null)
+                shader.CurrentTechnique = bodyTech;
+            shader.CurrentTechnique.Passes[0].Apply();
+
+            witherShaderActive = true;
+            witherShaderNpcIndex = npc.whoAmI;
+        }
+        catch
+        {
+            witherShaderActive = false;
+            witherShaderNpcIndex = -1;
+            savedWitherBatch = null;
+            savedWitherTechnique = null;
+            if (previousTechnique != null && !shader.IsDisposed)
+                shader.CurrentTechnique = previousTechnique;
+            if (batchRestarted && !spriteBatch.IsDisposed)
+            {
+                try
+                {
+                    spriteBatch.End();
+                }
+                catch (InvalidOperationException ex)
+                {
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[CrimsonKnotSpriteRenderer] Wither batch rollback End skipped: {ex.Message}"
+                    );
+                }
+            }
+            WeepSpriteBatchScope.TryRestoreSnapshot(spriteBatch, in snapshot);
+            throw;
+        }
     }
 
     private static float ComputeKnotDrawScale(Texture2D knotTex, bool isBoss)

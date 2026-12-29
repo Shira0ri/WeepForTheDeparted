@@ -141,34 +141,25 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (Main.netMode != NetmodeID.SinglePlayer)
             return;
 
-        UltimateChoreoState.AddSeam(
-            Scene,
-            cutCenter,
-            angle,
-            Main.screenWidth * 0.72f,
-            index == 3 ? 28f : 18f,
-            0.23f * index,
-            44,
-            persistUntilSnap: false
-        );
         ushort targetId = primaryTarget == null ? ushort.MaxValue : (ushort)primaryTarget.whoAmI;
-        UltimateVfxPresenter.SpawnImpactVisuals(
-            CasterProjectile.Slot(Projectile),
-            cutCenter,
-            isResurge: false,
-            suppressPetals: UltimateFinisherBridge.ShouldCreateRainbladeFlower(targetId)
-        );
-        UltimateFinisherBridge.SpawnRainbladeFlower(
-            (byte)index,
-            CasterProjectile.Slot(Projectile),
-            cutCenter,
-            targetId,
-            primaryTarget?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0,
-            primaryTarget == null
-                ? Vector2.Zero
-                : new Vector2(primaryTarget.width, primaryTarget.height),
-            angle,
-            flowerDurationScale
+        UltimateFinisherBridge.PresentRainbladeImpact(
+            new UltimateFinisherBridge.RainbladeImpactEvent
+            {
+                Scene = Scene,
+                OwnerSlot = CasterProjectile.Slot(Projectile),
+                Variant = (byte)index,
+                Position = cutCenter,
+                Angle = angle,
+                Target = targetId,
+                TargetGeneration = primaryTarget
+                    ?.GetGlobalNPC<CrimsonKnotGlobalNpc>()
+                    .SpawnGeneration ?? 0,
+                TargetSize =
+                    primaryTarget == null
+                        ? Vector2.Zero
+                        : new Vector2(primaryTarget.width, primaryTarget.height),
+                FlowerDurationScale = flowerDurationScale,
+            }
         );
     }
 

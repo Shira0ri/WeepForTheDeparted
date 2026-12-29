@@ -325,7 +325,7 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
                     (Main.MouseWorld - Owner.MountedCenter).SafeNormalize(
                         Vector2.UnitX * Owner.direction
                     ),
-                    ModContent.ProjectileType<NaughtDash>(),
+                    WeepProjectileKinds.NaughtDashType,
                     0,
                     0f,
                     Owner.whoAmI

@@ -22,6 +22,10 @@ public partial class SlashedDreamUltimate
         CheckRainbladeStageParity();
         CheckCameraDirectorInputStruct();
         CheckPlayerPoseBuilderInputStruct();
+        CheckFinisherBridgeDedServGuards();
+        CheckFinisherBridgeLifecycleAndSync();
+        CheckFinisherBridgeDetonationAndCleanup();
+        CheckResurgeRemoteAudienceFractureThenSeamProjection();
     }
 
     private static void CheckMultiSegmentAnchorKnotBonus()
@@ -868,5 +872,289 @@ public partial class SlashedDreamUltimate
             || scene.Afterimages[1].Pose?.FrontArm.stretch != Player.CompositeArmStretchAmount.Full
         )
             throw new InvalidOperationException("PlayerPoseInput active swing pose mismatch.");
+    }
+
+    private static void CheckFinisherBridgeDedServGuards()
+    {
+        bool prevDedServ = Main.dedServ;
+        try
+        {
+            var scene = new Common.Visuals.Ult3D.Ult3DScene();
+            Main.dedServ = true;
+            UltimateFinisherBridge.PresentRainbladeImpact(
+                new UltimateFinisherBridge.RainbladeImpactEvent
+                {
+                    Scene = scene,
+                    OwnerSlot = 0,
+                    Variant = 1,
+                    Position = new Vector2(100f, 200f),
+                    Angle = 0.5f,
+                    Target = ushort.MaxValue,
+                }
+            );
+            UltimateFinisherBridge.PresentResurgeImpact(
+                new UltimateFinisherBridge.ResurgeImpactEvent
+                {
+                    Scene = scene,
+                    OwnerSlot = 0,
+                    FocalPosition = new Vector2(100f, 200f),
+                    ImpactPosition = new Vector2(100f, 200f),
+                    ScreenOrigin = Vector2.Zero,
+                    ScreenSize = new Vector2(1920f, 1080f),
+                    ViewTransform = Matrix.Identity,
+                    Zoom = 1f,
+                    SeamSeed = 0.91f,
+                    Target = ushort.MaxValue,
+                    FacingDir = 1,
+                    BeginFracture = true,
+                    HasViewTransform = true,
+                    ProjectFromViewport = true,
+                }
+            );
+            if (scene.ActiveSeams.Count != 0)
+                throw new InvalidOperationException(
+                    "Deepened finisher bridge mutated scene seams on dedicated server."
+                );
+        }
+        finally
+        {
+            Main.dedServ = prevDedServ;
+        }
+    }
+
+    private static void CheckFinisherBridgeLifecycleAndSync()
+    {
+        bool prevDedServ = Main.dedServ;
+        int prevNetMode = Main.netMode;
+        bool prevGameMenu = Main.gameMenu;
+        try
+        {
+            Main.dedServ = false;
+            Main.gameMenu = false;
+            Main.netMode = NetmodeID.SinglePlayer;
+            ScreenBreakFinisherSystem.Start(0, new Vector2(500f, 300f), ushort.MaxValue, 0, 1);
+            bool musicStarted = false;
+            var baseSync = new UltimateFinisherBridge.FinisherMusicSyncInput
+            {
+                OwnerSlot = 0,
+                CastId = 1,
+                CanPresent = true,
+                SyncMusic = false,
+                IsSheathing = true,
+                SheathTimer = 1,
+                SheathSlideDuration = 100,
+                FinisherFocal = new Vector2(500f, 300f),
+                IsFastUltimate = false,
+            };
+            bool releaseBeforeOpaque = UltimateFinisherBridge.SyncFinisherAndMusic(
+                in baseSync,
+                ref musicStarted
+            );
+            var opaqueSync = baseSync with { SheathTimer = 100 };
+            bool releaseWhenOpaque = UltimateFinisherBridge.SyncFinisherAndMusic(
+                in opaqueSync,
+                ref musicStarted
+            );
+            if (releaseBeforeOpaque || !releaseWhenOpaque)
+                throw new InvalidOperationException(
+                    "SyncFinisherAndMusic hidden-camera release threshold mismatch."
+                );
+
+            Main.netMode = NetmodeID.MultiplayerClient;
+            musicStarted = true;
+            var mpOutSync = baseSync with { CanPresent = false, SyncMusic = true };
+            bool mpOutsideRelease = UltimateFinisherBridge.SyncFinisherAndMusic(
+                in mpOutSync,
+                ref musicStarted
+            );
+            if (mpOutsideRelease || musicStarted)
+                throw new InvalidOperationException(
+                    "SyncFinisherAndMusic failed to clear audience music flag outside MP audience."
+                );
+        }
+        finally
+        {
+            ScreenBreakFinisherSystem.ClearAll();
+            Main.dedServ = prevDedServ;
+            Main.netMode = prevNetMode;
+            Main.gameMenu = prevGameMenu;
+        }
+    }
+
+    private static void CheckFinisherBridgeDetonationAndCleanup()
+    {
+        bool prevDedServ = Main.dedServ;
+        int prevNetMode = Main.netMode;
+        bool prevGameMenu = Main.gameMenu;
+        int prevW = Main.screenWidth;
+        int prevH = Main.screenHeight;
+        float prevAnomaly = NihilityDomainSystem.AnomalyPulse;
+        float prevSilence = NihilityDomainSystem.TargetMusicSilence;
+        float prevReassemble = Common.Visuals.Dismember.NihilityDismember.ReassembleFactor;
+        try
+        {
+            var scene = new Common.Visuals.Ult3D.Ult3DScene();
+            Main.dedServ = false;
+            Main.gameMenu = false;
+            Main.screenWidth = 0;
+            Main.screenHeight = 0;
+            Main.netMode = NetmodeID.SinglePlayer;
+            NihilityDomainSystem.AnomalyPulse = 0f;
+            NihilityDomainSystem.TargetMusicSilence = 1f;
+            Common.Visuals.Dismember.NihilityDismember.ReassembleFactor = 0.75f;
+
+            ScreenBreakFinisherSystem.Start(0, new Vector2(500f, 300f), ushort.MaxValue, 0, 1);
+            bool releasedOnDetonation = UltimateFinisherBridge.PresentFinisherDetonation(
+                scene,
+                ownerSlot: 0,
+                focal: new Vector2(500f, 300f),
+                safeFrameOrigin: new Vector2(500f, 300f),
+                lockedFacingDir: 1,
+                waterPlaneU: -22f,
+                triggerScreenBreakDetonation: true,
+                anomalyPulse: 0.85f
+            );
+            if (
+                !releasedOnDetonation
+                || scene.WaterRipples.Count == 0
+                || MathF.Abs(NihilityDomainSystem.AnomalyPulse - 0.85f) > 1e-4f
+            )
+                throw new InvalidOperationException(
+                    "PresentFinisherDetonation did not coordinate detonation, ripple, and pulse."
+                );
+
+            ScreenBreakFinisherSystem.Start(0, new Vector2(500f, 300f), ushort.MaxValue, 0, 1);
+            UltimateFinisherBridge.EndPresentation(0, 1);
+            if (
+                UltimateFinisherBridge.IsFinisherPresentingFor(0)
+                || MathF.Abs(NihilityDomainSystem.TargetMusicSilence) > 1e-4f
+                || MathF.Abs(Common.Visuals.Dismember.NihilityDismember.ReassembleFactor) > 1e-4f
+            )
+                throw new InvalidOperationException(
+                    "EndPresentation failed to cancel finisher and reset SP presentation state."
+                );
+        }
+        finally
+        {
+            ScreenBreakFinisherSystem.ClearAll();
+            Main.dedServ = prevDedServ;
+            Main.netMode = prevNetMode;
+            Main.gameMenu = prevGameMenu;
+            Main.screenWidth = prevW;
+            Main.screenHeight = prevH;
+            NihilityDomainSystem.AnomalyPulse = prevAnomaly;
+            NihilityDomainSystem.TargetMusicSilence = prevSilence;
+            Common.Visuals.Dismember.NihilityDismember.ReassembleFactor = prevReassemble;
+        }
+    }
+
+    private sealed class StubDomainVisualHost(bool canPresentPlayer) : IWeepDomainVisualHost
+    {
+        public DomainFieldPresentationState SelectDomainField() => default;
+
+        public LocalPlayerVignetteState GetLocalPlayerVignettes() => default;
+
+        public bool IsLocalPlayerInUltimate() => false;
+
+        public bool CanDrawIdleSheath(Player player) => false;
+
+        public bool CanPresentPlayer(Player player) => canPresentPlayer;
+
+        public bool CanCaptureDomainAttack(int owner, Vector2 worldPos) => false;
+
+        public bool Contains(int owner, Vector2 worldPos) => false;
+    }
+
+    private static void CheckResurgeRemoteAudienceFractureThenSeamProjection()
+    {
+        (bool prevDedServ, bool prevGameMenu, int prevMyPlayer, int prevW, int prevH) = (
+            Main.dedServ,
+            Main.gameMenu,
+            Main.myPlayer,
+            Main.screenWidth,
+            Main.screenHeight
+        );
+        Player prevRemotePlayer = Main.player[1];
+        IWeepDomainVisualHost? prevDomainHost = WeepVisualHost.Domain;
+        try
+        {
+            (Main.dedServ, Main.gameMenu, Main.myPlayer, Main.screenWidth, Main.screenHeight) = (
+                false,
+                false,
+                0,
+                1920,
+                1080
+            );
+            Main.player[1] = new Player { whoAmI = 1, active = true };
+
+            Vector2 screenOrigin = new(4000f, 2000f);
+            Vector2 screenSize = new(1920f, 1080f);
+            Vector2 focalWorld = new(100f, 100f);
+            var expected = ScreenBreakKinetics.GetResurgeSeamWorld(
+                screenOrigin,
+                screenSize,
+                Matrix.Identity,
+                1,
+                focalWorld
+            );
+
+            WeepVisualHost.RegisterDomain(new StubDomainVisualHost(canPresentPlayer: true));
+            var audienceScene = new Common.Visuals.Ult3D.Ult3DScene();
+            var baseEvent = new UltimateFinisherBridge.ResurgeImpactEvent
+            {
+                Scene = audienceScene,
+                OwnerSlot = 1,
+                FocalPosition = focalWorld,
+                ImpactPosition = focalWorld,
+                ScreenOrigin = screenOrigin,
+                ScreenSize = screenSize,
+                SeamSeed = 0.23f,
+                Target = ushort.MaxValue,
+                FacingDir = 1,
+                BeginFracture = true,
+                ProjectFromViewport = false,
+                ProjectWhenPresenting = true,
+            };
+            UltimateFinisherBridge.PresentResurgeImpact(in baseEvent);
+            if (
+                !ScreenBreakFinisherSystem.IsPresentingFor(1)
+                || audienceScene.ActiveSeams.Count != 1
+                || Vector2.Distance(audienceScene.ActiveSeams[0].WorldCenter, expected.WorldCenter)
+                    > 0.1f
+            )
+                throw new InvalidOperationException(
+                    "Remote audience resurge impact did not begin fracture before projecting viewport seam."
+                );
+
+            ScreenBreakFinisherSystem.ClearAll();
+            WeepVisualHost.RegisterDomain(new StubDomainVisualHost(canPresentPlayer: false));
+            var outsideScene = new Common.Visuals.Ult3D.Ult3DScene();
+            var outsideEvent = baseEvent with { Scene = outsideScene };
+            UltimateFinisherBridge.PresentResurgeImpact(in outsideEvent);
+            if (
+                ScreenBreakFinisherSystem.IsPresentingFor(1)
+                || outsideScene.ActiveSeams.Count != 1
+                || outsideScene.ActiveSeams[0].WorldCenter != focalWorld
+            )
+                throw new InvalidOperationException(
+                    "Non-audience remote resurge impact should not start fracture or project viewport seam."
+                );
+        }
+        finally
+        {
+            ScreenBreakFinisherSystem.ClearAll();
+            if (prevDomainHost != null)
+                WeepVisualHost.RegisterDomain(prevDomainHost);
+            else
+                WeepVisualHost.ClearDomain();
+            Main.player[1] = prevRemotePlayer;
+            (Main.myPlayer, Main.dedServ, Main.gameMenu, Main.screenWidth, Main.screenHeight) = (
+                prevMyPlayer,
+                prevDedServ,
+                prevGameMenu,
+                prevW,
+                prevH
+            );
+        }
     }
 }

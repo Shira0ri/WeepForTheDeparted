@@ -28,57 +28,6 @@ public sealed partial class ScreenBreakFinisherSystem
     internal static Vector4 GetDomainBreakWeights() =>
         ScreenBreakKinetics.ComputeDomainBreakWeights(HasAnyDrawable(), aftermath, progress);
 
-    internal static float GetSeamAngle(int facingDir) =>
-        ScreenBreakKinetics.GetSeamAngle(facingDir);
-
-    internal static Vector2 GetSeamScreenPos(
-        float canonicalArtX,
-        Vector2 screenSize,
-        int facingDir
-    ) => ScreenBreakKinetics.GetSeamScreenPos(canonicalArtX, screenSize, facingDir);
-
-    internal static Vector2 GetEpicenterScreenPos(Vector2 screenSize, int facingDir) =>
-        ScreenBreakKinetics.GetEpicenterScreenPos(screenSize, facingDir);
-
-    internal static Matrix AdjustViewTransformZoom(
-        Matrix viewTransform,
-        Vector2 screenSize,
-        float currentUltZoom,
-        float targetUltZoom
-    ) =>
-        ScreenBreakKinetics.AdjustViewTransformZoom(
-            viewTransform,
-            screenSize,
-            currentUltZoom,
-            targetUltZoom
-        );
-
-    internal static Vector2 ScreenPosToWorld(
-        Vector2 screenPos,
-        Vector2 screenPosition,
-        Matrix viewTransform
-    ) => ScreenBreakKinetics.ScreenPosToWorld(screenPos, screenPosition, viewTransform);
-
-    internal static (Vector2 WorldCenter, float WorldAngle) GetResurgeSeamWorld(
-        Vector2 screenPosition,
-        Vector2 screenSize,
-        Matrix viewTransform,
-        int facingDir,
-        Vector2 fallbackWorld
-    ) =>
-        ScreenBreakKinetics.GetResurgeSeamWorld(
-            screenPosition,
-            screenSize,
-            viewTransform,
-            facingDir,
-            fallbackWorld
-        );
-
-    internal static (Vector2 WorldCenter, float WorldAngle) GetResurgeSeamWorld(
-        int facingDir,
-        Vector2 fallbackWorld
-    ) => ScreenBreakKinetics.GetResurgeSeamWorld(facingDir, fallbackWorld);
-
     internal static bool IsPointInDomainTear(Vector2 screenPos, Vector2 screenSize)
     {
         var weights = GetDomainBreakWeights();
@@ -434,13 +383,13 @@ public sealed partial class ScreenBreakFinisherSystem
             return;
         Vector2 epicenter =
             size.X > 0f && size.Y > 0f
-                ? GetEpicenterScreenPos(size, activeFacingDir)
+                ? ScreenBreakKinetics.GetEpicenterScreenPos(size, activeFacingDir)
                 : new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
         var settings = CreateFractureSettings(
             epicenter,
             Matrix.Identity,
             fast,
-            GetSeamAngle(activeFacingDir)
+            ScreenBreakKinetics.GetSeamAngle(activeFacingDir)
         );
         snapshotHandle = ChrysosScreenFracture.TriggerFracture(settings);
     }

@@ -5,6 +5,7 @@ using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Networking;
@@ -199,7 +200,7 @@ internal static partial class WeepCueRouter
                 break;
             case WeepCueId.SlashHit:
                 PlayCue(cueId, position, variant);
-                NaughtHeldSwing.PresentSureHitClient(slot, position);
+                NaughtHeldSwingVfx.PresentSureHitClient(slot, position);
                 break;
             default:
                 DispatchDefaultCue(

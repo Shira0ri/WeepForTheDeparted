@@ -38,6 +38,9 @@ public static class WeepParticles
     )
         where T : ChrysosParticle, new()
     {
+        if (Main.dedServ || Main.gameMenu || Main.GameViewMatrix == null)
+            return null;
+
         T? particle = ChrysosParticles.Spawn<T>(position);
         if (particle == null)
             return null;

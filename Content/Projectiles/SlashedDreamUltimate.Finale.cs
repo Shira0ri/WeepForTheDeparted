@@ -7,7 +7,6 @@ using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Common.Visuals.Ult3D;
 using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -20,11 +19,17 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private void ExecuteSheathingSnap(NaughtPlayer np)
     {
         DismemberNet.EndCast(OwnerSlot, CastId);
-        UltimateChoreoState.ShatterPersistentSeams(Scene);
-
         Cue(WeepCueId.UltSnap);
-        if (Main.netMode == NetmodeID.SinglePlayer && Owner != null)
-            UltimateFinisherBridge.TriggerFinisherDetonation(Owner.whoAmI, ResolveFinisherFocal());
+        UltimateFinisherBridge.PresentFinisherDetonation(
+            Scene,
+            Owner?.whoAmI ?? OwnerSlot,
+            ResolveFinisherFocal(),
+            SafeFrameOrigin,
+            LockedFacingDir,
+            WaterPlaneU,
+            triggerScreenBreakDetonation: Main.netMode == NetmodeID.SinglePlayer && Owner != null,
+            anomalyPulse: 0.85f
+        );
 
         bool hasThunder = np != null && NaughtPlayer.HasThunderCore;
         bool hasSync = np != null && np.HasSynchronizedExecution;
@@ -61,17 +66,6 @@ public partial class SlashedDreamUltimate : WeepProjectile
             np.PunchUltCameraZoom(-0.24f);
         }
 
-        ApplyDomainFlashPulse(0.85f, 0f);
-        UltimateChoreoState.SpawnWaterRipple(
-            Scene,
-            new UltCoord3D(0f, WaterPlaneU, 0f),
-            SafeFrameOrigin,
-            LockedFacingDir,
-            220f,
-            26,
-            0.85f,
-            doubleRing: true
-        );
         timeline.ApplyHitstop(8, minTicks: 1);
     }
 

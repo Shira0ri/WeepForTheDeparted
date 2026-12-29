@@ -140,18 +140,15 @@ public partial class SlashedDreamUltimate
             return;
 
         LockCaster(naught);
-        UpdateUltMusic();
+        bool canPresent = DomainNet.CanPresent(naught.Player);
+        SyncFinisherAndMusic(canPresent, syncMusic: true);
         bool inHitstop = hitstopFrames > 0;
-        if (DomainNet.CanPresent(naught.Player))
+        if (canPresent && (!inHitstop || seedPose))
         {
-            UpdateFinisherProgress();
-            if (!inHitstop || seedPose)
-            {
-                if (!inHitstop)
-                    Scene.AdvanceBuffers();
-                UpdateChoreographyAndPlayerPose();
-                SyncScene();
-            }
+            if (!inHitstop)
+                Scene.AdvanceBuffers();
+            UpdateChoreographyAndPlayerPose();
+            SyncScene();
         }
         if (inHitstop && !seedPose)
             return;

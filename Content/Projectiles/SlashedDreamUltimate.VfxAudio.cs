@@ -1,7 +1,7 @@
 using System;
 using Terraria;
-using Terraria.ID;
 using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -12,32 +12,38 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void StartUltMusic() => UltimateFinisherBridge.StartUltMusic(OwnerSlot, CastId);
 
-    private void UpdateUltMusic()
+    private void SyncFinisherAndMusic(bool canPresent, bool syncMusic)
     {
         if (Owner == null || Main.dedServ)
             return;
-
-        if (Main.netMode == NetmodeID.MultiplayerClient)
-        {
-            if (!DomainNet.CanPresent(Owner))
-            {
-                UltimateFinisherBridge.StopUltMusic(OwnerSlot, CastId);
-                musicStartedForAudience = false;
-                return;
-            }
-            if (!musicStartedForAudience && Timer >= UnsheathDuration && !isSheathing)
-            {
-                musicStartedForAudience = true;
-                StartUltMusic();
-            }
-        }
 
         int fadeTicks = Math.Max(
             1,
             Math.Min(ScaleUltTicks(UltMusicFadeOutTicks, minTicks: 1), SheathSlideDuration)
         );
-        UltimateFinisherBridge.UpdateUltMusic(OwnerSlot, CastId, isSheathing, fadeTicks);
+        var input = new UltimateFinisherBridge.FinisherMusicSyncInput
+        {
+            OwnerSlot = OwnerSlot,
+            CastId = CastId,
+            CanPresent = canPresent,
+            SyncMusic = syncMusic,
+            Timer = Timer,
+            UnsheathDuration = UnsheathDuration,
+            IsSheathing = isSheathing,
+            SheathTimer = sheathTimer,
+            SheathSlideDuration = SheathSlideDuration,
+            MusicFadeTicks = fadeTicks,
+            FinisherFocal = ResolveFinisherFocal(),
+            IsFastUltimate = IsFastUltimateEnabled,
+        };
+        bool shouldReleaseHiddenCamera = UltimateFinisherBridge.SyncFinisherAndMusic(
+            in input,
+            ref musicStartedForAudience
+        );
+        if (shouldReleaseHiddenCamera && !hiddenCameraReleased && Owner.whoAmI == Main.myPlayer)
+        {
+            hiddenCameraReleased = true;
+            Owner.GetModPlayer<NaughtPlayer>().ReleaseUltCamera(immediate: true);
+        }
     }
-
-    internal void StopUltMusic() => UltimateFinisherBridge.StopUltMusic(OwnerSlot, CastId);
 }

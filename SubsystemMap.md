@@ -57,8 +57,8 @@
 | Subsystem | Zone | Files | Responsibility |
 |---|---|---|---|
 | Visual Contracts & Buckets | `visuals` | `Common/Visuals/Contracts/*.cs`, `Common/Visuals/{WeepVisualFrameBuckets,INaught*Renderable}.cs` | Pure leaf renderable interfaces, host callback seam and frame buckets |
-| Crimson Knot & Wither Renderers | `visuals` | `Common/Visuals/CrimsonKnot{Wither,Indicator,Sprite}Renderer.cs` | Pure visual renderers for Withered River body shaders, NPC charm indicators and knot sprites |
-| Naught Player Presentation | `visuals` | `Common/Visuals/NaughtPlayerPresentation.cs` | Pure client VFX, sound, and draw-data transforms for NaughtPlayer |
+| Crimson Knot & Wither Renderers | `visuals` | `Common/Visuals/CrimsonKnot{Indicator,Sprite}Renderer.cs` | Pure visual renderers for Withered River body shaders, NPC charm indicators and knot sprites |
+| Naught Player Presentation | `visuals` |  | Merged into NaughtClientSync (player-leaves) |
 | Ultimate Choreography & VFX | `visuals` | `Common/Visuals/Ultimate*.cs` | Pure ultimate 3D choreography state, pose evaluators and VFX presentation |
 | Swing, Clone & Cross-Rift Presentation | `visuals` | `Common/Visuals/{NaughtClone*,NaughtHeldSwing*,NaughtSureHitDebugRenderer,OctoboltCrossRift*}.cs` | Pure visual presenters, pose renderers, shard/lightning geometry and VFX for swing, clone and cross-rift |
 | Render Scopes & Primitives | `visuals` | `Common/Visuals/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive, SpriteBatch and reflection scopes, quads, lines and circles |

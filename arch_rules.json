@@ -466,7 +466,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/CrimsonKnot{Wither,Indicator,Sprite}Renderer.cs"
+        "Common/Visuals/CrimsonKnot{Indicator,Sprite}Renderer.cs"
       ],
       "responsibility": "Pure visual renderers for Withered River body shaders, NPC charm indicators and knot sprites",
       "isNoiseDefault": false
@@ -476,10 +476,8 @@
       "name": "Naught Player Presentation",
       "zone": "visuals",
       "domainKey": "visuals",
-      "files": [
-        "Common/Visuals/NaughtPlayerPresentation.cs"
-      ],
-      "responsibility": "Pure client VFX, sound, and draw-data transforms for NaughtPlayer",
+      "files": [],
+      "responsibility": "Merged into NaughtClientSync (player-leaves)",
       "isNoiseDefault": false
     },
     {

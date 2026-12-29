@@ -114,10 +114,7 @@ internal sealed class UltimateCameraDirector
         Matrix targetViewTransform
     )
     {
-        Vector2 epicenterScreen = UltimateFinisherBridge.GetEpicenterScreenPos(
-            screenSize,
-            facingDir
-        );
+        Vector2 epicenterScreen = ScreenBreakKinetics.GetEpicenterScreenPos(screenSize, facingDir);
         Vector2 localOffset =
             MathF.Abs(targetViewTransform.Determinant()) <= 1e-6f
                 ? epicenterScreen

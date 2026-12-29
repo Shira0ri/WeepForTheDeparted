@@ -4,7 +4,6 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common;
-using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
@@ -116,9 +115,7 @@ public partial class OctoboltCrossRift
             if (Vector2.DistanceSquared(Projectile.Center, closest) > radiusSq)
                 continue;
 
-            NPC? anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(npc);
-            int anchorId = anchor != null ? anchor.whoAmI : npc.whoAmI;
-            if (!hitAnchors.Add(anchorId))
+            if (!hitAnchors.Add(ResolveAnchorWhoAmI(npc)))
                 continue;
 
             int hitDir = npc.Center.X >= Projectile.Center.X ? 1 : -1;
@@ -174,6 +171,11 @@ public partial class OctoboltCrossRift
         return npc.type == NPCID.TargetDummy || !npc.dontTakeDamage;
     }
 
+    private static int ResolveAnchorWhoAmI(NPC npc) =>
+        npc.realLife >= 0 && npc.realLife < Main.maxNPCs && Main.npc[npc.realLife].active
+            ? Main.npc[npc.realLife].whoAmI
+            : npc.whoAmI;
+
     private void StrikePrimaryRiftTarget(
         NPC? primary,
         NaughtPlayer naughtPlayer,
@@ -182,9 +184,7 @@ public partial class OctoboltCrossRift
     {
         if (primary != null && IsValidRiftTarget(primary))
         {
-            NPC? primaryAnchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(primary);
-            if (primaryAnchor != null)
-                hitAnchors.Add(primaryAnchor.whoAmI);
+            hitAnchors.Add(ResolveAnchorWhoAmI(primary));
             hitAnchors.Add(primary.whoAmI);
 
             int hitDir = primary.Center.X >= naughtPlayer.Player.MountedCenter.X ? 1 : -1;

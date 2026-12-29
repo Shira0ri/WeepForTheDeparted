@@ -229,8 +229,7 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
         }
 
         LockCaster(naughtPlayer);
-        UpdateUltMusic();
-        UpdateFinisherProgress();
+        SyncFinisherAndMusic(canPresent: true, syncMusic: true);
 
         // Physical Hitstop Micro-Pause (freezes motion & ribbon erosion on blade impact for weighty bite)
         if (AdvanceHitstop(naughtPlayer))

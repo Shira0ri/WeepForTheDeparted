@@ -155,7 +155,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         if (step.ClickReached)
         {
-            UpdateFinisherProgress();
+            SyncFinisherAndMusic(canPresent: true, syncMusic: false);
             Cue(WeepCueId.UltSheathClick);
             UltimateChoreoState.SpawnWaterRipple(
                 Scene,

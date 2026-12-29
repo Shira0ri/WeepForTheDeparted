@@ -8,9 +8,6 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 internal static class OctoboltCrossRiftAmbientVfx
 {
-    internal static bool CaptureDomainRed(int ownerSlot, Vector2 center) =>
-        NaughtDomainAttackVisuals.Capture(ownerSlot, center);
-
     internal static void UpdatePartialDomainBlend(
         Vector2 center,
         ref float domainBlend,

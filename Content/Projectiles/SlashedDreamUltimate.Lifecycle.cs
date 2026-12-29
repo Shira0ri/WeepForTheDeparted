@@ -153,10 +153,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
     public override void OnKill(int timeLeft)
     {
         int ownerSlot = OwnerSlot;
-        UltimateFinisherBridge.CancelFinisher(ownerSlot);
         timeline.ClearPendingStrikes();
         hiddenCameraReleased = false;
-        StopUltMusic();
         NihilityTimeStopSystem.Exit("SlashedDreamUltimate");
 
         Player? slotPlayer = Owner
@@ -192,9 +190,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 DomainNet.EndUlt(np, IsPartialDomain, interruptedBeforeClick: !sheathDamageDone);
         }
 
-        UltimateFinisherBridge.SetSinglePlayerMusicSilence(0f);
         DismemberNet.EndCast(ownerSlot, CastId);
-        UltimateFinisherBridge.ResetSinglePlayerDismemberReassemble();
+        UltimateFinisherBridge.EndPresentation(ownerSlot, CastId);
         pendingResurgeHits.Clear();
         Scene.Clear();
 

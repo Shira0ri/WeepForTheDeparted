@@ -489,9 +489,9 @@ internal static class ScreenBreakFinisherTests
         {
             foreach (int facing in new[] { 1, -1 })
             {
-                Vector2 p0 = ScreenBreakFinisherSystem.GetEpicenterScreenPos(size, facing);
+                Vector2 p0 = ScreenBreakKinetics.GetEpicenterScreenPos(size, facing);
                 Vector2 p1 = ScreenBreakKinetics.ArtUvToScreenUv(artNext, size, facing) * size;
-                float expectedAngle = ScreenBreakFinisherSystem.GetSeamAngle(facing);
+                float expectedAngle = ScreenBreakKinetics.GetSeamAngle(facing);
                 Vector2 screenDir = p1 - p0;
                 float actualAngle = MathF.Atan2(
                     facing < 0 ? -screenDir.Y : screenDir.Y,
@@ -505,8 +505,8 @@ internal static class ScreenBreakFinisherTests
         }
 
         Vector2 screen16x9 = new(1920f, 1080f);
-        Vector2 epRight = ScreenBreakFinisherSystem.GetEpicenterScreenPos(screen16x9, 1);
-        Vector2 epLeft = ScreenBreakFinisherSystem.GetEpicenterScreenPos(screen16x9, -1);
+        Vector2 epRight = ScreenBreakKinetics.GetEpicenterScreenPos(screen16x9, 1);
+        Vector2 epLeft = ScreenBreakKinetics.GetEpicenterScreenPos(screen16x9, -1);
         Check(
             MathF.Abs(epRight.X - 680f) < 0.01f
                 && MathF.Abs(epRight.Y - 456f) < 0.01f
@@ -523,7 +523,7 @@ internal static class ScreenBreakFinisherTests
                 Matrix.CreateTranslation(-half.X, -half.Y, 0f)
                 * Matrix.CreateScale(zoom, zoom, 1f)
                 * Matrix.CreateTranslation(half.X, half.Y, 0f);
-            var (worldCenter, worldAngle) = ScreenBreakFinisherSystem.GetResurgeSeamWorld(
+            var (worldCenter, worldAngle) = ScreenBreakKinetics.GetResurgeSeamWorld(
                 screenPos,
                 screen16x9,
                 view,
@@ -536,7 +536,7 @@ internal static class ScreenBreakFinisherTests
                 $"zoom {zoom} unprojection reprojects onto exact epicenter"
             );
             Check(
-                MathF.Abs(worldAngle - ScreenBreakFinisherSystem.GetSeamAngle(-1)) < 0.0005f,
+                MathF.Abs(worldAngle - ScreenBreakKinetics.GetSeamAngle(-1)) < 0.0005f,
                 $"zoom {zoom} preserves exact mirrored seam angle"
             );
         }
@@ -623,7 +623,7 @@ internal static class ScreenBreakFinisherTests
                         Matrix.CreateTranslation(-half.X, -half.Y, 0f)
                         * Matrix.CreateScale(zoom * 1.06f, zoom * 1.06f, 1f)
                         * Matrix.CreateTranslation(half.X, half.Y, 0f);
-                    Matrix adjusted = ScreenBreakFinisherSystem.AdjustViewTransformZoom(
+                    Matrix adjusted = ScreenBreakKinetics.AdjustViewTransformZoom(
                         inflatedView,
                         screenSize,
                         1.06f,
@@ -636,7 +636,7 @@ internal static class ScreenBreakFinisherTests
                         adjusted
                     );
                     var targetOnScreen = Vector2.Transform(targetWorld - camPos, targetView);
-                    Vector2 expectedEpicenter = ScreenBreakFinisherSystem.GetEpicenterScreenPos(
+                    Vector2 expectedEpicenter = ScreenBreakKinetics.GetEpicenterScreenPos(
                         screenSize,
                         facing
                     );
@@ -712,7 +712,7 @@ internal static class ScreenBreakFinisherTests
             Matrix.CreateTranslation(-flipHalf.X, -flipHalf.Y, 0f)
             * Matrix.CreateScale(1.5f * 1.05f, -1.5f * 1.05f, 1f)
             * Matrix.CreateTranslation(flipHalf.X, flipHalf.Y, 0f);
-        Matrix flipAdjusted = ScreenBreakFinisherSystem.AdjustViewTransformZoom(
+        Matrix flipAdjusted = ScreenBreakKinetics.AdjustViewTransformZoom(
             flipInflated,
             new Vector2(1920f, 1080f),
             1.05f,
@@ -728,7 +728,7 @@ internal static class ScreenBreakFinisherTests
         Check(
             Vector2.Distance(
                 flipProjected,
-                ScreenBreakFinisherSystem.GetEpicenterScreenPos(new Vector2(1920f, 1080f), 1)
+                ScreenBreakKinetics.GetEpicenterScreenPos(new Vector2(1920f, 1080f), 1)
             ) < 0.1f,
             "gravity-flipped resurge camera frames targetWorld on epicenter"
         );

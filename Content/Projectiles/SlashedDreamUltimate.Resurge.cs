@@ -61,17 +61,10 @@ public partial class SlashedDreamUltimate
                 naughtPlayer.HoldUltCameraAt(screenOrigin, zoom: 1.00f, vignette: 0.52f);
         }
 
-        var (seamCenter, seamAngle) = Main.dedServ
-            ? (anchorWorld, UltimateFinisherBridge.GetSeamAngle(LockedFacingDir))
-            : UltimateFinisherBridge.GetResurgeSeamWorld(
-                screenOrigin,
-                screenSize,
-                viewTransform,
-                LockedFacingDir,
-                anchorWorld
-            );
         Vector2 cleaveCenter = anchorWorld;
-        BeginSinglePlayerFracture(cleaveCenter, primaryTarget);
+        bool beginSinglePlayerFracture = Main.netMode == NetmodeID.SinglePlayer;
+        if (beginSinglePlayerFracture)
+            finisherFocal = cleaveCenter;
         SendImpact(
             WeepCueId.UltResurge,
             EncodeResurgeFacingVariant(LockedFacingDir),
@@ -79,7 +72,15 @@ public partial class SlashedDreamUltimate
             primaryTarget
         );
 
-        EmitResurgeSeam(seamCenter, seamAngle, zoom);
+        PresentAuthorityResurgeImpact(
+            cleaveCenter,
+            screenOrigin,
+            screenSize,
+            viewTransform,
+            zoom,
+            primaryTarget,
+            beginSinglePlayerFracture
+        );
 
         NaughtBalanceProfile profile = WeepBalance.Active;
         int baseDamage =
@@ -102,27 +103,38 @@ public partial class SlashedDreamUltimate
             RefundResurgeDream(naughtPlayer, profile);
     }
 
-    private void EmitResurgeSeam(Vector2 seamCenter, float seamAngle, float zoom)
-    {
-        bool persistSeam = UltimateFinisherBridge.IsClassicSheathEnabled();
-        float safeZoom = MathF.Max(zoom, 0.5f);
-        UltimateChoreoState.AddSeam(
-            Scene,
-            seamCenter,
-            seamAngle,
-            MathF.Max(Main.screenWidth, 960) * 0.95f / safeZoom,
-            52f / safeZoom,
-            0.91f,
-            persistSeam ? 240 : 32,
-            persistSeam
+    private void PresentAuthorityResurgeImpact(
+        Vector2 cleaveCenter,
+        Vector2 screenOrigin,
+        Vector2 screenSize,
+        Matrix viewTransform,
+        float zoom,
+        NPC? primaryTarget,
+        bool beginSinglePlayerFracture
+    ) =>
+        UltimateFinisherBridge.PresentResurgeImpact(
+            new UltimateFinisherBridge.ResurgeImpactEvent
+            {
+                Scene = Scene,
+                OwnerSlot = CasterProjectile.Slot(Projectile),
+                FocalPosition = cleaveCenter,
+                ImpactPosition = cleaveCenter,
+                ScreenOrigin = screenOrigin,
+                ScreenSize = screenSize,
+                ViewTransform = viewTransform,
+                Zoom = zoom,
+                SeamSeed = 0.91f,
+                Target = primaryTarget == null ? ushort.MaxValue : (ushort)primaryTarget.whoAmI,
+                TargetGeneration = primaryTarget
+                    ?.GetGlobalNPC<CrimsonKnotGlobalNpc>()
+                    .SpawnGeneration ?? 0,
+                FacingDir = LockedFacingDir,
+                BeginFracture = beginSinglePlayerFracture,
+                HasViewTransform = true,
+                ProjectFromViewport = true,
+                UseSeamCenterForImpactVisuals = true,
+            }
         );
-
-        UltimateVfxPresenter.SpawnImpactVisuals(
-            CasterProjectile.Slot(Projectile),
-            seamCenter,
-            isResurge: true
-        );
-    }
 
     private void QueueResurgeTargets(
         NaughtPlayer? naughtPlayer,
