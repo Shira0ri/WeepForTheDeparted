@@ -55,7 +55,7 @@ internal static class OctoboltLightningDrawer
         float widthAgeScale = MathHelper.Lerp(1f, 0.58f, clampedProgress);
         float scaledHalfWidth = halfWidth * widthAgeScale;
         float len = MathF.Sqrt(lenSq);
-        int subdivisions = len >= 150f ? 4 : 3;
+        int subdivisions = len >= 110f ? 4 : 3;
         float amp =
             MathHelper.Clamp(
                 len * WeepOctoboltTuning.LightningJitterRatio,
@@ -113,13 +113,13 @@ internal static class OctoboltLightningDrawer
     )
     {
         int lastInterior = mainPts.Length - 2;
-        int branchCount = len >= 180f ? 3 : 2;
+        int branchCount = len >= 190f ? 2 : 1;
         for (int b = 0; b < branchCount; b++)
         {
             float slotT = (b + 1f) / (branchCount + 1f);
-            float slotJitter = HashSigned(seed + 1.3f, jitterStep, b * 17 + 3) * 0.10f;
+            float slotJitter = HashSigned(seed + 1.3f, jitterStep, b * 17 + 3) * 0.12f;
             int anchorIdx = Math.Clamp(
-                (int)MathF.Round(MathHelper.Clamp(slotT + slotJitter, 0.18f, 0.82f) * lastInterior),
+                (int)MathF.Round(MathHelper.Clamp(slotT + slotJitter, 0.22f, 0.78f) * lastInterior),
                 1,
                 lastInterior
             );
@@ -129,13 +129,15 @@ internal static class OctoboltLightningDrawer
                 side = -side;
 
             float angleMag =
-                0.46f + 0.56f * MathF.Abs(HashSigned(seed + 0.7f, jitterStep, b * 29 + 5));
+                0.28f + 0.36f * MathF.Abs(HashSigned(seed + 0.7f, jitterStep, b * 29 + 5));
             Vector2 branchDir = mainDir.RotatedBy(side * angleMag);
-            float branchLen =
-                len * (0.24f + 0.18f * MathF.Abs(HashSigned(seed + 3.1f, jitterStep, b * 19 + 11)));
+            float branchLen = MathF.Min(
+                len * (0.15f + 0.12f * MathF.Abs(HashSigned(seed + 3.1f, jitterStep, b * 19 + 11))),
+                44f
+            );
             Vector2 tip = anchor + branchDir * branchLen;
             float branchSeed = seed + 0.61f + b * 0.23f;
-            float branchAmp = MathHelper.Clamp(branchLen * 0.22f, 5.5f, 22f);
+            float branchAmp = MathHelper.Clamp(branchLen * 0.16f, 3.5f, 10f);
 
             int count = BuildMidpointBolt(
                 anchor,
@@ -151,14 +153,14 @@ internal static class OctoboltLightningDrawer
                 ref scope,
                 branchPts,
                 branchHalfWidth,
-                endWidthRatio: 0.28f,
-                flash * 0.82f,
-                opacity * 0.86f,
+                endWidthRatio: 0.22f,
+                flash * 0.55f,
+                opacity * 0.72f,
                 branchSeed,
-                taperEnds: 0.45f
+                taperEnds: 0.65f
             );
 
-            if (b == 0 && len >= 165f && count >= 4 && branchHalfWidth >= 3.2f)
+            if (b == 0 && len >= 210f && branchLen >= 28f && count >= 4 && branchHalfWidth >= 2.2f)
             {
                 DrawSubBranch(
                     ref scope,
@@ -191,13 +193,13 @@ internal static class OctoboltLightningDrawer
     {
         float subSign = HashSigned(parentSeed, jitterStep, 71) >= 0f ? parentSide : -parentSide;
         float subAngle =
-            subSign * (0.48f + 0.40f * MathF.Abs(HashSigned(parentSeed, jitterStep, 73)));
-        Vector2 subTip = root + parentDir.RotatedBy(subAngle) * (parentLen * 0.52f);
+            subSign * (0.34f + 0.30f * MathF.Abs(HashSigned(parentSeed, jitterStep, 73)));
+        Vector2 subTip = root + parentDir.RotatedBy(subAngle) * (parentLen * 0.42f);
         int subCount = BuildMidpointBolt(
             root,
             subTip,
             subdivisions: 1,
-            MathHelper.Clamp(parentLen * 0.11f, 3.5f, 11f),
+            MathHelper.Clamp(parentLen * 0.10f, 2.5f, 6.5f),
             parentSeed + 0.41f,
             jitterStep,
             lightningSubBranchScratch
@@ -205,12 +207,12 @@ internal static class OctoboltLightningDrawer
         DrawLightningPolyline(
             ref scope,
             lightningSubBranchScratch.AsSpan(0, subCount),
-            parentHalfWidth * 0.66f,
-            endWidthRatio: 0.22f,
-            flash * 0.68f,
-            opacity * 0.72f,
+            parentHalfWidth * 0.65f,
+            endWidthRatio: 0.20f,
+            flash * 0.45f,
+            opacity * 0.58f,
             parentSeed + 0.41f,
-            taperEnds: 0.40f
+            taperEnds: 0.60f
         );
     }
 
@@ -351,10 +353,9 @@ internal static class OctoboltLightningDrawer
                 {
                     Vector2 perp = new(-delta.Y / segLen, delta.X / segLen);
                     float raw = HashSigned(seed, jitterStep, salt++);
-                    float shaped =
-                        step >= 4 ? MathF.CopySign(0.32f + 0.68f * MathF.Abs(raw), raw) : raw;
-                    float along = HashSigned(seed, jitterStep, salt++) * 0.14f;
-                    mid += delta * along + perp * (shaped * amp);
+                    float levelScale = step == segs ? 0.55f : 1f;
+                    float along = HashSigned(seed, jitterStep, salt++) * 0.12f;
+                    mid += delta * along + perp * (raw * amp * levelScale);
                 }
                 dest[i + half] = mid;
             }

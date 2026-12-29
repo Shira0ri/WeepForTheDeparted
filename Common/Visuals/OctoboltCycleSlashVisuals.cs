@@ -174,11 +174,12 @@ internal static class OctoboltCycleSlashVisuals
             WeepOctoboltTuning.CollectorLightningHalfWidth * widthScale,
             WeepOctoboltTuning.CollectorLightningBranchHalfWidth * widthScale,
             prog * 0.75f,
-            0.55f + 0.55f * postFade,
-            0.96f * postFade,
+            0.14f + 0.24f * postFade,
+            0.86f * postFade,
             state.Seed + 0.17f,
             state.Timer / 2,
-            includeBranches: true
+            includeBranches: true,
+            jitterScale: 0.85f
         );
 
         if (state.Timer <= state.TravelTicks)
@@ -190,12 +191,12 @@ internal static class OctoboltCycleSlashVisuals
                 WeepOctoboltTuning.CollectorArcCompanionHalfWidth * widthScale,
                 0f,
                 prog * 0.55f,
-                0.75f,
-                0.78f * postFade,
+                0.20f,
+                0.56f * postFade,
                 state.Seed + 0.53f,
                 (state.Timer + 1) / 2,
                 includeBranches: false,
-                jitterScale: 1.32f
+                jitterScale: 1.05f
             );
         }
     }

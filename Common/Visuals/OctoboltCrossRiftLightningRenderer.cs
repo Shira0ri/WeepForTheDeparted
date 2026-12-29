@@ -107,20 +107,21 @@ internal static class OctoboltCrossRiftLightningRenderer
             float jitterAng = MathF.Sin(seed * 19f + k * 3.1f + jitterStep * 1.7f) * 0.075f;
             Vector2 dir = (armAngles[k] + jitterAng).ToRotationVector2();
 
-            float startR = visualHalf * 0.60f * scaleEnv;
-            float endR = visualHalf * (WeepOctoboltTuning.RiftArmTipRatios[k] + 0.14f) * scaleEnv;
+            float startR = visualHalf * 0.56f * scaleEnv;
+            float endR = visualHalf * (WeepOctoboltTuning.RiftArmTipRatios[k] - 0.02f) * scaleEnv;
             OctoboltLightningDrawer.DrawAnimeLightningBolt(
                 ref scope,
                 riftCenter + dir * startR,
                 riftCenter + dir * endR,
-                WeepOctoboltTuning.RiftLightningTipHalfWidth + (tier - 1) * 0.75f,
+                WeepOctoboltTuning.RiftLightningTipHalfWidth + (tier - 1) * 0.45f,
                 WeepOctoboltTuning.RiftLightningBranchHalfWidth,
-                0.12f,
-                flash * 0.8f + 0.2f,
-                lightningFade * pulse * domainBoost,
+                0.15f,
+                flash * 0.35f + 0.08f,
+                lightningFade * pulse * 0.74f * domainBoost,
                 seed + k * 0.27f + jitterStep * 0.31f,
                 jitterStep,
-                includeBranches: true
+                includeBranches: true,
+                jitterScale: 0.70f
             );
         }
     }
@@ -158,15 +159,15 @@ internal static class OctoboltCrossRiftLightningRenderer
             float aMid = (a0 + a1) * 0.5f;
             float rArc =
                 visualHalf
-                * (0.55f + 0.045f * MathF.Abs(MathF.Cos(perimStep + p * 1.3f)))
+                * (0.475f + 0.025f * MathF.Abs(MathF.Cos(perimStep + p * 1.3f)))
                 * scaleEnv;
 
             Vector2 pStart = riftCenter + a0.ToRotationVector2() * rArc;
-            Vector2 pMid = riftCenter + aMid.ToRotationVector2() * (rArc * 1.08f);
-            Vector2 pEnd = riftCenter + a1.ToRotationVector2() * (rArc * 1.02f);
+            Vector2 pMid = riftCenter + aMid.ToRotationVector2() * (rArc * 1.03f);
+            Vector2 pEnd = riftCenter + a1.ToRotationVector2() * (rArc * 1.01f);
             float arcAlpha =
                 lightningFade
-                * MathHelper.Clamp((gate + 0.25f) * 0.85f, 0.25f, 0.88f)
+                * MathHelper.Clamp((gate + 0.25f) * 0.60f, 0.18f, 0.62f)
                 * domainBoost;
             float arcSeed = seed + 0.55f + p * 0.19f + perimStep * 0.41f;
 
@@ -175,13 +176,14 @@ internal static class OctoboltCrossRiftLightningRenderer
                 pStart,
                 pMid,
                 WeepOctoboltTuning.RiftLightningArcHalfWidth,
-                WeepOctoboltTuning.RiftLightningArcBranchHalfWidth,
-                0.18f,
-                0.45f,
+                0f,
+                0.20f,
+                0.14f,
                 arcAlpha,
                 arcSeed,
                 perimStep,
-                includeBranches: true
+                includeBranches: false,
+                jitterScale: 0.65f
             );
             OctoboltLightningDrawer.DrawAnimeLightningBolt(
                 ref scope,
@@ -189,12 +191,13 @@ internal static class OctoboltCrossRiftLightningRenderer
                 pEnd,
                 WeepOctoboltTuning.RiftLightningArcHalfWidth * 0.92f,
                 0f,
-                0.18f,
-                0.40f,
-                arcAlpha * 0.94f,
+                0.20f,
+                0.12f,
+                arcAlpha * 0.92f,
                 arcSeed + 0.11f,
                 perimStep,
-                includeBranches: false
+                includeBranches: false,
+                jitterScale: 0.65f
             );
         }
     }
@@ -229,21 +232,27 @@ internal static class OctoboltCrossRiftLightningRenderer
                 continue;
 
             Vector2 dir = toShard / dist;
-            Vector2 anchorPos = riftCenter + dir * (visualHalf * 0.55f * scaleEnv);
+            Vector2 anchorPos = riftCenter + dir * (visualHalf * 0.48f * scaleEnv);
+            float shardRimInset = MathF.Min(dist * 0.24f, visualHalf * 0.11f);
+            Vector2 endPos = targetPos - dir * shardRimInset;
+            if (Vector2.DistanceSquared(anchorPos, endPos) < 144f)
+                continue;
+
             float arcPulse = 0.55f + 0.45f * MathF.Abs(MathF.Sin(riftAge * 0.31f + a * 2.4f));
 
             OctoboltLightningDrawer.DrawAnimeLightningBolt(
                 ref scope,
                 anchorPos,
-                targetPos,
+                endPos,
                 WeepOctoboltTuning.RiftLightningArcHalfWidth,
-                WeepOctoboltTuning.RiftLightningBranchHalfWidth * (tier >= 2 ? 0.95f : 0.78f),
-                0.15f,
-                0.55f,
-                lightningFade * arcPulse * 0.85f * domainBoost,
+                0f,
+                0.18f,
+                0.18f,
+                lightningFade * arcPulse * 0.65f * domainBoost,
                 seed + 0.81f + a * 0.23f + shardStep * 0.37f,
                 shardStep,
-                includeBranches: true
+                includeBranches: false,
+                jitterScale: 0.78f
             );
         }
     }
