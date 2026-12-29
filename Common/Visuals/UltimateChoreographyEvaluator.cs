@@ -72,23 +72,27 @@ internal static class UltimateChoreographyEvaluator
         int firstNewAfterimage = scene.Afterimages.Count;
         UpdateChoreographyAndBlade(state, scene, owner, in input, isSheathPoseActive);
 
+        var poseInput = new UltimatePlayerPoseBuilder.PlayerPoseInput
+        {
+            VisualDrawDirection = state.VisualDrawDirection,
+            Hilt3D = state.Hilt3D,
+            Tip3D = state.Tip3D,
+            SafeFrameOrigin = input.SafeFrameOrigin,
+            LockedFacingDir = input.LockedFacingDir,
+            IsSheathPoseActive = isSheathPoseActive,
+            IsSheathing = input.IsSheathing,
+            IsSwinging = input.IsSwinging,
+            Timer = input.Timer,
+            UnsheathDuration = input.UnsheathDuration,
+            SheathTimer = input.SheathTimer,
+            SheathSlideDuration = input.SheathSlideDuration,
+        };
         state.SetPlayerPose(
             UltimatePlayerPoseBuilder.EvaluateAndApplyToAfterimages(
                 scene,
                 firstNewAfterimage,
                 owner,
-                state.VisualDrawDirection,
-                state.Hilt3D,
-                state.Tip3D,
-                input.SafeFrameOrigin,
-                input.LockedFacingDir,
-                isSheathPoseActive,
-                input.IsSheathing,
-                input.IsSwinging,
-                input.Timer,
-                input.UnsheathDuration,
-                input.SheathTimer,
-                input.SheathSlideDuration
+                in poseInput
             )
         );
     }
@@ -168,53 +172,26 @@ internal static class UltimateChoreographyEvaluator
         in FrameInput input
     )
     {
-        if (input.SwingType == 0)
+        if (input.SwingType is >= 0 and <= 2)
         {
-            UltimateRainblade1Pose.Evaluate(
+            var rainbladeInput = new UltimateRainbladePose.RainbladeInput
+            {
+                OwnerSlot = input.OwnerSlot,
+                SafeFrameOrigin = input.SafeFrameOrigin,
+                LockedFacingDir = input.LockedFacingDir,
+                PreemptiveForwardOffset = input.PreemptiveForwardOffset,
+                SwingTimer = input.SwingTimer,
+                PrePhaseEndTick = input.PrePhaseEndTick,
+                CoilEndTick = input.CoilEndTick,
+                BlurEndTick = input.BlurEndTick,
+                SwingDuration = input.SwingDuration,
+            };
+            UltimateRainbladePose.Evaluate(
+                input.SwingType,
                 state,
                 scene,
                 prevPos,
-                input.OwnerSlot,
-                input.SafeFrameOrigin,
-                input.LockedFacingDir,
-                input.PreemptiveForwardOffset,
-                input.SwingTimer,
-                input.PrePhaseEndTick,
-                input.CoilEndTick,
-                input.BlurEndTick,
-                input.SwingDuration
-            );
-        }
-        else if (input.SwingType == 1)
-        {
-            UltimateRainblade2Pose.Evaluate(
-                state,
-                scene,
-                prevPos,
-                input.OwnerSlot,
-                input.SafeFrameOrigin,
-                input.LockedFacingDir,
-                input.PreemptiveForwardOffset,
-                input.SwingTimer,
-                input.PrePhaseEndTick,
-                input.CoilEndTick,
-                input.BlurEndTick,
-                input.SwingDuration
-            );
-        }
-        else if (input.SwingType == 2)
-        {
-            UltimateRainblade3Pose.Evaluate(
-                state,
-                scene,
-                prevPos,
-                input.OwnerSlot,
-                input.SafeFrameOrigin,
-                input.LockedFacingDir,
-                input.SwingTimer,
-                input.CoilEndTick,
-                input.BlurEndTick,
-                input.SwingDuration
+                in rainbladeInput
             );
         }
         else

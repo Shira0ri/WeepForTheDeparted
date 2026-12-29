@@ -20,6 +20,31 @@ internal sealed class UltimateCameraDirector
     }
 
     [StructLayout(LayoutKind.Auto)]
+    internal readonly struct CameraEvalInput
+    {
+        public bool IsSheathing { get; init; }
+        public bool HiddenCameraReleased { get; init; }
+        public bool IsSwinging { get; init; }
+        public int SwingType { get; init; }
+        public int SwingTimer { get; init; }
+        public int PrePhaseEndTick { get; init; }
+        public int CoilEndTick { get; init; }
+        public int BlurEndTick { get; init; }
+        public int Timer { get; init; }
+        public int UnsheathDuration { get; init; }
+        public int LockedFacingDir { get; init; }
+        public Vector2 UltOrigin { get; init; }
+        public Vector2 SafeFrameOrigin { get; init; }
+        public UltCoord3D PlayerPos3D { get; init; }
+        public Vector2? PrimaryTargetCenter { get; init; }
+        public Vector2 ResurgeAnchor { get; init; }
+        public Vector2 CurrentLockedScreenPos { get; init; }
+        public float CurrentZoom { get; init; }
+        public float CurrentVignette { get; init; }
+        public float CurrentAppliedZoom { get; init; }
+    }
+
+    [StructLayout(LayoutKind.Auto)]
     internal readonly struct CameraDirective
     {
         public DirectiveMode Mode { get; init; }
@@ -31,6 +56,15 @@ internal sealed class UltimateCameraDirector
         public float ZoomStiffness { get; init; }
         public float Vignette { get; init; }
     }
+
+    [StructLayout(LayoutKind.Auto)]
+    private readonly record struct ActiveCameraParams(
+        Vector2 LookAhead,
+        float PosStiffness,
+        float Zoom,
+        float ZoomStiffness,
+        float Vignette
+    );
 
     private Vector2 resurgeCamStartScreenPos;
     private float resurgeCamStartZoom = 1f;
@@ -122,55 +156,26 @@ internal sealed class UltimateCameraDirector
         return UltCameraController.ClampScreenPosition(ultOrigin + targetOffset - halfScreen);
     }
 
-    internal CameraDirective Evaluate(
-        bool isSheathing,
-        bool hiddenCameraReleased,
-        bool isSwinging,
-        int swingType,
-        int swingTimer,
-        int prePhaseEndTick,
-        int coilEndTick,
-        int blurEndTick,
-        int timer,
-        int unsheathDuration,
-        int lockedFacingDir,
-        Vector2 ultOrigin,
-        Vector2 safeFrameOrigin,
-        UltCoord3D playerPos3D,
-        Vector2? primaryTargetCenter,
-        Vector2 resurgeAnchor,
-        Vector2 currentLockedScreenPos,
-        float currentZoom,
-        float currentVignette,
-        float currentAppliedZoom
-    )
+    internal CameraDirective Evaluate(in CameraEvalInput input)
     {
-        if (isSheathing)
+        if (input.IsSheathing)
         {
-            return hiddenCameraReleased
+            return input.HiddenCameraReleased
                 ? default
                 : new CameraDirective { Mode = DirectiveMode.Hold };
         }
 
-        if (isSwinging && swingType == 3)
-        {
-            return EvaluateResurgeCamera(
-                swingTimer,
-                coilEndTick,
-                lockedFacingDir,
-                resurgeAnchor,
-                currentLockedScreenPos,
-                currentZoom,
-                currentVignette,
-                currentAppliedZoom
-            );
-        }
+        if (input.IsSwinging && input.SwingType == 3)
+            return EvaluateResurgeCamera(in input);
 
-        Vector2 baseAnchorScreen = ComputeCombatAnchorScreenPos(ultOrigin, primaryTargetCenter);
-        if (timer <= unsheathDuration)
+        Vector2 baseAnchorScreen = ComputeCombatAnchorScreenPos(
+            input.UltOrigin,
+            input.PrimaryTargetCenter
+        );
+        if (input.Timer <= input.UnsheathDuration)
         {
             float ease = Ult3DProjection.EaseInOutQuart(
-                MathHelper.Clamp(timer / (float)unsheathDuration, 0f, 1f)
+                MathHelper.Clamp(input.Timer / (float)input.UnsheathDuration, 0f, 1f)
             );
             return new CameraDirective
             {
@@ -186,53 +191,34 @@ internal sealed class UltimateCameraDirector
         }
 
         Vector2 projectedPlayer2D = Ult3DProjection.Project(
-            playerPos3D,
-            safeFrameOrigin,
-            lockedFacingDir,
+            input.PlayerPos3D,
+            input.SafeFrameOrigin,
+            input.LockedFacingDir,
             out _
         );
-        Vector2 softFollow = (projectedPlayer2D - safeFrameOrigin) * 0.36f;
+        Vector2 softFollow = (projectedPlayer2D - input.SafeFrameOrigin) * 0.36f;
         float followLen = softFollow.Length();
         if (followLen > 165f)
             softFollow *= 165f / followLen;
 
-        return EvaluateActiveCamera(
-            isSwinging,
-            swingType,
-            swingTimer,
-            prePhaseEndTick,
-            coilEndTick,
-            blurEndTick,
-            lockedFacingDir,
-            baseAnchorScreen,
-            softFollow
-        );
+        return EvaluateActiveCamera(in input, baseAnchorScreen, softFollow);
     }
 
-    private CameraDirective EvaluateResurgeCamera(
-        int swingTimer,
-        int coilEndTick,
-        int lockedFacingDir,
-        Vector2 resurgeAnchor,
-        Vector2 currentLockedScreenPos,
-        float currentZoom,
-        float currentVignette,
-        float currentAppliedZoom
-    )
+    private CameraDirective EvaluateResurgeCamera(in CameraEvalInput input)
     {
         Vector2 screenSize = new(Main.screenWidth, Main.screenHeight);
         Matrix targetView = UltimateFinisherBridge.ResolveResurgeViewTransform(
-            currentAppliedZoom,
+            input.CurrentAppliedZoom,
             screenSize,
             out _
         );
         Vector2 resurgeScreen = ComputeResurgeFrameScreenPos(
-            resurgeAnchor,
-            lockedFacingDir,
+            input.ResurgeAnchor,
+            input.LockedFacingDir,
             screenSize,
             targetView
         );
-        if (swingTimer >= coilEndTick)
+        if (input.SwingTimer >= input.CoilEndTick)
         {
             return new CameraDirective
             {
@@ -246,12 +232,16 @@ internal sealed class UltimateCameraDirector
         if (!resurgeCamStartCaptured)
         {
             resurgeCamStartCaptured = true;
-            resurgeCamStartScreenPos = currentLockedScreenPos;
-            resurgeCamStartZoom = currentZoom;
-            resurgeCamStartVignette = currentVignette;
+            resurgeCamStartScreenPos = input.CurrentLockedScreenPos;
+            resurgeCamStartZoom = input.CurrentZoom;
+            resurgeCamStartVignette = input.CurrentVignette;
         }
 
-        float t = MathHelper.Clamp(swingTimer / (float)Math.Max(1, coilEndTick), 0f, 1f);
+        float t = MathHelper.Clamp(
+            input.SwingTimer / (float)Math.Max(1, input.CoilEndTick),
+            0f,
+            1f
+        );
         float ease = Ult3DProjection.EaseOutCubic(t);
         return new CameraDirective
         {
@@ -263,58 +253,29 @@ internal sealed class UltimateCameraDirector
     }
 
     private static CameraDirective EvaluateActiveCamera(
-        bool isSwinging,
-        int swingType,
-        int swingTimer,
-        int prePhaseEndTick,
-        int coilEndTick,
-        int blurEndTick,
-        int lockedFacingDir,
+        in CameraEvalInput input,
         Vector2 baseAnchorScreen,
         Vector2 softFollow
     )
     {
-        Vector2 lookAhead = new(lockedFacingDir * 18f, 0f);
-        float posStiffness = 8.2f;
-        float desiredZoom = 1.045f;
-        float zoomStiffness = 6.0f;
-        float desiredVignette = 0.32f;
+        ActiveCameraParams active = new(
+            new Vector2(input.LockedFacingDir * 18f, 0f),
+            PosStiffness: 8.2f,
+            Zoom: 1.045f,
+            ZoomStiffness: 6.0f,
+            Vignette: 0.32f
+        );
 
-        if (isSwinging)
+        if (input.IsSwinging)
         {
-            if (swingType == 0 || swingType == 1)
-            {
-                ComputePreemptiveCamera(
-                    swingType,
-                    swingTimer,
-                    prePhaseEndTick,
-                    coilEndTick,
-                    blurEndTick,
-                    lockedFacingDir,
-                    ref lookAhead,
-                    ref posStiffness,
-                    ref desiredZoom,
-                    ref zoomStiffness,
-                    ref desiredVignette
-                );
-            }
-            else if (swingType == 2)
-            {
-                ComputeCrashCamera(
-                    swingTimer,
-                    coilEndTick,
-                    blurEndTick,
-                    ref lookAhead,
-                    ref posStiffness,
-                    ref desiredZoom,
-                    ref zoomStiffness,
-                    ref desiredVignette
-                );
-            }
+            if (input.SwingType is 0 or 1)
+                active = ComputePreemptiveCamera(in input);
+            else if (input.SwingType == 2)
+                active = ComputeCrashCamera(in input);
         }
 
         Vector2 desiredScreen = UltCameraController.ClampScreenPosition(
-            baseAnchorScreen + softFollow + lookAhead
+            baseAnchorScreen + softFollow + active.LookAhead
         );
         return new CameraDirective
         {
@@ -322,99 +283,37 @@ internal sealed class UltimateCameraDirector
             UpdateBaseAnchor = true,
             BaseAnchorScreen = baseAnchorScreen,
             ScreenPos = desiredScreen,
-            PosStiffness = posStiffness,
-            Zoom = desiredZoom,
-            ZoomStiffness = zoomStiffness,
-            Vignette = desiredVignette,
+            PosStiffness = active.PosStiffness,
+            Zoom = active.Zoom,
+            ZoomStiffness = active.ZoomStiffness,
+            Vignette = active.Vignette,
         };
     }
 
-    private static void ComputePreemptiveCamera(
-        int swingType,
-        int swingTimer,
-        int prePhaseEndTick,
-        int coilEndTick,
-        int blurEndTick,
-        int lockedFacingDir,
-        ref Vector2 lookAhead,
-        ref float posStiffness,
-        ref float desiredZoom,
-        ref float zoomStiffness,
-        ref float desiredVignette
-    )
+    private static ActiveCameraParams ComputePreemptiveCamera(in CameraEvalInput input)
     {
-        Vector2 preLook = new(lockedFacingDir * 24f, swingType == 1 ? 14f : 0f);
+        Vector2 preLook = new(input.LockedFacingDir * 24f, input.SwingType == 1 ? 14f : 0f);
         Vector2 realLook =
-            swingType == 0 ? new Vector2(lockedFacingDir * 34f, 0f) : new Vector2(-30f, -20f);
-        if (swingTimer <= prePhaseEndTick)
-        {
-            lookAhead = preLook;
-            posStiffness = 7.2f;
-            desiredZoom = 1.045f;
-            zoomStiffness = 7.0f;
-            desiredVignette = 0.34f;
-        }
-        else if (swingTimer < coilEndTick)
-        {
-            lookAhead = realLook;
-            posStiffness = 9.5f;
-            desiredZoom = 1.06f;
-            zoomStiffness = 8.5f;
-            desiredVignette = 0.42f;
-        }
-        else if (swingTimer <= blurEndTick)
-        {
-            lookAhead = realLook * 0.65f;
-            posStiffness = 4.6f;
-            desiredZoom = 1.005f;
-            zoomStiffness = 10.5f;
-            desiredVignette = 0.56f;
-        }
-        else
-        {
-            lookAhead = realLook * 0.75f;
-            posStiffness = 8.6f;
-            desiredZoom = 1.035f;
-            zoomStiffness = 6.5f;
-            desiredVignette = 0.36f;
-        }
+            input.SwingType == 0
+                ? new Vector2(input.LockedFacingDir * 34f, 0f)
+                : new Vector2(-30f, -20f);
+
+        if (input.SwingTimer <= input.PrePhaseEndTick)
+            return new(preLook, 7.2f, 1.045f, 7.0f, 0.34f);
+        if (input.SwingTimer < input.CoilEndTick)
+            return new(realLook, 9.5f, 1.06f, 8.5f, 0.42f);
+        if (input.SwingTimer <= input.BlurEndTick)
+            return new(realLook * 0.65f, 4.6f, 1.005f, 10.5f, 0.56f);
+        return new(realLook * 0.75f, 8.6f, 1.035f, 6.5f, 0.36f);
     }
 
-    private static void ComputeCrashCamera(
-        int swingTimer,
-        int coilEndTick,
-        int blurEndTick,
-        ref Vector2 lookAhead,
-        ref float posStiffness,
-        ref float desiredZoom,
-        ref float zoomStiffness,
-        ref float desiredVignette
-    )
+    private static ActiveCameraParams ComputeCrashCamera(in CameraEvalInput input)
     {
         var crashLook = new Vector2(24f, 26f);
-        if (swingTimer < coilEndTick)
-        {
-            lookAhead = crashLook;
-            posStiffness = 9.2f;
-            desiredZoom = 1.065f;
-            zoomStiffness = 8.5f;
-            desiredVignette = 0.46f;
-        }
-        else if (swingTimer <= blurEndTick)
-        {
-            lookAhead = crashLook * 0.6f;
-            posStiffness = 4.5f;
-            desiredZoom = 0.995f;
-            zoomStiffness = 11.0f;
-            desiredVignette = 0.62f;
-        }
-        else
-        {
-            lookAhead = new Vector2(18f, 10f);
-            posStiffness = 8.4f;
-            desiredZoom = 1.04f;
-            zoomStiffness = 6.5f;
-            desiredVignette = 0.38f;
-        }
+        if (input.SwingTimer < input.CoilEndTick)
+            return new(crashLook, 9.2f, 1.065f, 8.5f, 0.46f);
+        if (input.SwingTimer <= input.BlurEndTick)
+            return new(crashLook * 0.6f, 4.5f, 0.995f, 11.0f, 0.62f);
+        return new(new Vector2(18f, 10f), 8.4f, 1.04f, 6.5f, 0.38f);
     }
 }

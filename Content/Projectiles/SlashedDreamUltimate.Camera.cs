@@ -60,26 +60,29 @@ public partial class SlashedDreamUltimate
             : null;
         Vector2 anchor = resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin;
         UltimateCameraDirector.CameraDirective directive = cameraDirector.Evaluate(
-            isSheathing,
-            hiddenCameraReleased,
-            isSwinging,
-            swingType,
-            swingTimer,
-            prePhaseEndTick,
-            coilEndTick,
-            blurEndTick,
-            Timer,
-            UnsheathDuration,
-            LockedFacingDir,
-            UltOrigin,
-            SafeFrameOrigin,
-            choreo.PlayerPos3D,
-            primary?.Center,
-            anchor,
-            np.UltLockedScreenPos,
-            np.UltCameraZoom,
-            np.UltCameraVignetteIntensity,
-            np.UltCameraAppliedZoom
+            new UltimateCameraDirector.CameraEvalInput
+            {
+                IsSheathing = isSheathing,
+                HiddenCameraReleased = hiddenCameraReleased,
+                IsSwinging = isSwinging,
+                SwingType = swingType,
+                SwingTimer = swingTimer,
+                PrePhaseEndTick = prePhaseEndTick,
+                CoilEndTick = coilEndTick,
+                BlurEndTick = blurEndTick,
+                Timer = Timer,
+                UnsheathDuration = UnsheathDuration,
+                LockedFacingDir = LockedFacingDir,
+                UltOrigin = UltOrigin,
+                SafeFrameOrigin = SafeFrameOrigin,
+                PlayerPos3D = choreo.PlayerPos3D,
+                PrimaryTargetCenter = primary?.Center,
+                ResurgeAnchor = anchor,
+                CurrentLockedScreenPos = np.UltLockedScreenPos,
+                CurrentZoom = np.UltCameraZoom,
+                CurrentVignette = np.UltCameraVignetteIntensity,
+                CurrentAppliedZoom = np.UltCameraAppliedZoom,
+            }
         );
 
         if (directive.UpdateBaseAnchor)

@@ -19,6 +19,9 @@ public partial class SlashedDreamUltimate
         CheckSheathPosePredicateAndDedServChoreoSkip();
         CheckReplicaChoreoAnchors();
         CheckResurgeAnchorUpdate();
+        CheckRainbladeStageParity();
+        CheckCameraDirectorInputStruct();
+        CheckPlayerPoseBuilderInputStruct();
     }
 
     private static void CheckMultiSegmentAnchorKnotBonus()
@@ -112,6 +115,23 @@ public partial class SlashedDreamUltimate
         }
     }
 
+    private static UltimateRainbladePose.RainbladeInput BuildRainbladeInput(
+        SlashedDreamUltimate ult,
+        float preFwd = 58f
+    ) =>
+        new()
+        {
+            OwnerSlot = ult.OwnerSlot,
+            SafeFrameOrigin = ult.SafeFrameOrigin,
+            LockedFacingDir = ult.LockedFacingDir,
+            PreemptiveForwardOffset = preFwd,
+            SwingTimer = ult.swingTimer,
+            PrePhaseEndTick = ult.prePhaseEndTick,
+            CoilEndTick = ult.coilEndTick,
+            BlurEndTick = ult.blurEndTick,
+            SwingDuration = ult.swingDuration,
+        };
+
     private static (int R1Coil, int R1Dash, int R2Coil) SampleRainbladeFacings(
         SlashedDreamUltimate ult,
         int facing
@@ -120,47 +140,18 @@ public partial class SlashedDreamUltimate
         ult.LockedFacingDir = facing;
 
         ult.timeline.SetSwingTimerForTest(12);
-        UltimateRainblade1Pose.EvaluateCoil(
-            ult.choreo,
-            ult.Scene,
-            ult.SafeFrameOrigin,
-            ult.LockedFacingDir,
-            default,
-            default,
-            ult.swingTimer,
-            ult.prePhaseEndTick,
-            ult.coilEndTick
-        );
+        UltimateRainbladePose.RainbladeInput coilInput = BuildRainbladeInput(ult);
+        UltimateRainbladePose.EvaluateCoil(0, ult.choreo, ult.Scene, in coilInput);
         int r1Coil = ult.VisualDrawDirection;
 
         ult.timeline.SetSwingTimerForTest(16);
-        UltimateRainblade1Pose.EvaluateDash(
-            ult.choreo,
-            ult.Scene,
-            default,
-            ult.OwnerSlot,
-            ult.SafeFrameOrigin,
-            ult.LockedFacingDir,
-            default,
-            default,
-            ult.swingTimer,
-            ult.coilEndTick,
-            ult.blurEndTick
-        );
+        UltimateRainbladePose.RainbladeInput dashInput = BuildRainbladeInput(ult);
+        UltimateRainbladePose.EvaluateDash(0, ult.choreo, ult.Scene, default, in dashInput);
         int r1Dash = ult.VisualDrawDirection;
 
         ult.timeline.SetSwingTimerForTest(12);
-        UltimateRainblade2Pose.EvaluateCoil(
-            ult.choreo,
-            ult.Scene,
-            ult.SafeFrameOrigin,
-            ult.LockedFacingDir,
-            default,
-            default,
-            ult.swingTimer,
-            ult.prePhaseEndTick,
-            ult.coilEndTick
-        );
+        coilInput = BuildRainbladeInput(ult);
+        UltimateRainbladePose.EvaluateCoil(1, ult.choreo, ult.Scene, in coilInput);
         return (r1Coil, r1Dash, ult.VisualDrawDirection);
     }
 
@@ -209,49 +200,14 @@ public partial class SlashedDreamUltimate
         ult.choreo.StageStartLean = 0f;
         ult.timeline.SetSwingTimerForTest(16);
 
-        UltimateRainblade1Pose.EvaluateDash(
-            ult.choreo,
-            ult.Scene,
-            default,
-            ult.OwnerSlot,
-            ult.SafeFrameOrigin,
-            ult.LockedFacingDir,
-            default,
-            default,
-            ult.swingTimer,
-            ult.coilEndTick,
-            ult.blurEndTick
-        );
+        UltimateRainbladePose.RainbladeInput dashInput = BuildRainbladeInput(ult);
+        UltimateRainbladePose.EvaluateDash(0, ult.choreo, ult.Scene, default, in dashInput);
         float r1Lean = ult.PlayerLeanShear;
 
-        UltimateRainblade2Pose.EvaluateDash(
-            ult.choreo,
-            ult.Scene,
-            default,
-            ult.OwnerSlot,
-            ult.SafeFrameOrigin,
-            ult.LockedFacingDir,
-            default,
-            default,
-            ult.swingTimer,
-            ult.coilEndTick,
-            ult.blurEndTick
-        );
+        UltimateRainbladePose.EvaluateDash(1, ult.choreo, ult.Scene, default, in dashInput);
         float r2Lean = ult.PlayerLeanShear;
 
-        UltimateRainblade3Pose.EvaluateDash(
-            ult.choreo,
-            ult.Scene,
-            default,
-            ult.OwnerSlot,
-            ult.SafeFrameOrigin,
-            ult.LockedFacingDir,
-            default,
-            default,
-            ult.swingTimer,
-            ult.coilEndTick,
-            ult.blurEndTick
-        );
+        UltimateRainbladePose.EvaluateDash(2, ult.choreo, ult.Scene, default, in dashInput);
         int r3Facing = ult.VisualDrawDirection;
         float r3Lean = ult.PlayerLeanShear;
 
@@ -620,5 +576,297 @@ public partial class SlashedDreamUltimate
             throw new InvalidOperationException(
                 "Resurge anchor failed to track primary target and lock at coilEndTick."
             );
+    }
+
+    private static void CheckRainbladeStageParity()
+    {
+        bool prevDedServ = Main.dedServ;
+        try
+        {
+            Main.dedServ = false;
+            CheckRainbladeStageFullCycle(0, expectedDashDirSign: 1, expectedPreRibbon: true);
+            CheckRainbladeStageFullCycle(1, expectedDashDirSign: -1, expectedPreRibbon: true);
+            CheckRainbladeStageFullCycle(2, expectedDashDirSign: 1, expectedPreRibbon: false);
+            CheckRainbladePhaseLeanSymmetry();
+        }
+        finally
+        {
+            Main.dedServ = prevDedServ;
+        }
+    }
+
+    private static void CheckRainbladeStageFullCycle(
+        int stageIndex,
+        int expectedDashDirSign,
+        bool expectedPreRibbon
+    )
+    {
+        var origin = new Vector2(400f, 300f);
+        foreach (int facing in new[] { -1, 1 })
+        {
+            var state = new UltimateChoreoState
+            {
+                StageStartPos3D = new Common.Visuals.Ult3D.UltCoord3D(10f, 0f, 0f),
+                StageStartLean = 0f,
+            };
+            var scene = new Common.Visuals.Ult3D.Ult3DScene();
+            int[] sampleTicks = [1, 4, 9, 12, 16, 22];
+            foreach (int tick in sampleTicks)
+            {
+                var input = new UltimateRainbladePose.RainbladeInput
+                {
+                    OwnerSlot = Main.maxPlayers,
+                    SafeFrameOrigin = origin,
+                    LockedFacingDir = facing,
+                    PreemptiveForwardOffset = stageIndex == 1 ? 56f : 58f,
+                    SwingTimer = tick,
+                    PrePhaseEndTick = 10,
+                    CoilEndTick = 14,
+                    BlurEndTick = 18,
+                    SwingDuration = 24,
+                };
+                UltimateRainbladePose.Evaluate(
+                    stageIndex,
+                    state,
+                    scene,
+                    state.PlayerPos3D,
+                    in input
+                );
+                if (tick == 16 && state.VisualDrawDirection != expectedDashDirSign * facing)
+                    throw new InvalidOperationException(
+                        $"Stage {stageIndex} dash facing mismatch for facing={facing}."
+                    );
+                if (tick == 22 && state.VisualDrawDirection != expectedDashDirSign * facing)
+                    throw new InvalidOperationException(
+                        $"Stage {stageIndex} zanshin facing mismatch for facing={facing}."
+                    );
+            }
+
+            if (state.PreRibbonSpawned != expectedPreRibbon || !state.RealRibbonSpawned)
+                throw new InvalidOperationException(
+                    $"Stage {stageIndex} ribbon spawn flags mismatch (pre={state.PreRibbonSpawned}, real={state.RealRibbonSpawned})."
+                );
+            if (state.PreRippleSpawned != expectedPreRibbon)
+                throw new InvalidOperationException(
+                    $"Stage {stageIndex} preemptive ripple flag mismatch."
+                );
+            bool expectedCoilRipple = stageIndex < 2;
+            if (state.CoilRippleSpawned != expectedCoilRipple)
+                throw new InvalidOperationException(
+                    $"Stage {stageIndex} coil ripple flag mismatch."
+                );
+            int expectedRibbonCount = expectedPreRibbon ? 2 : 1;
+            if (scene.ActiveRibbons.Count != expectedRibbonCount)
+                throw new InvalidOperationException(
+                    $"Stage {stageIndex} spawned {scene.ActiveRibbons.Count} ribbons, expected {expectedRibbonCount}."
+                );
+        }
+    }
+
+    private static void CheckRainbladePhaseLeanSymmetry()
+    {
+        var origin = new Vector2(400f, 300f);
+        int[] phases = [4, 12, 16, 22];
+        for (int stage = 0; stage < 3; stage++)
+        {
+            foreach (int tick in phases)
+            {
+                float leftLean = EvalStageLean(stage, tick, -1, origin);
+                float rightLean = EvalStageLean(stage, tick, 1, origin);
+                if (MathF.Abs(leftLean + rightLean) > 0.001f)
+                    throw new InvalidOperationException(
+                        $"Stage {stage} tick {tick} lean asymmetry: left={leftLean}, right={rightLean}."
+                    );
+            }
+        }
+    }
+
+    private static float EvalStageLean(int stage, int tick, int facing, Vector2 origin)
+    {
+        var state = new UltimateChoreoState
+        {
+            StageStartPos3D = default,
+            StageStartLean = 0f,
+            PreRippleSpawned = true,
+            PreRibbonSpawned = true,
+            CoilRippleSpawned = true,
+            RealRibbonSpawned = true,
+        };
+        var scene = new Common.Visuals.Ult3D.Ult3DScene();
+        var input = new UltimateRainbladePose.RainbladeInput
+        {
+            OwnerSlot = Main.maxPlayers,
+            SafeFrameOrigin = origin,
+            LockedFacingDir = facing,
+            PreemptiveForwardOffset = 58f,
+            SwingTimer = tick,
+            PrePhaseEndTick = 10,
+            CoilEndTick = 14,
+            BlurEndTick = 18,
+            SwingDuration = 24,
+        };
+        UltimateRainbladePose.Evaluate(stage, state, scene, default, in input);
+        return state.PlayerLeanShear;
+    }
+
+    private static void CheckCameraDirectorInputStruct()
+    {
+        var director = new UltimateCameraDirector();
+        var hold = director.Evaluate(
+            new UltimateCameraDirector.CameraEvalInput
+            {
+                IsSheathing = true,
+                HiddenCameraReleased = false,
+            }
+        );
+        var released = director.Evaluate(
+            new UltimateCameraDirector.CameraEvalInput
+            {
+                IsSheathing = true,
+                HiddenCameraReleased = true,
+            }
+        );
+        if (
+            hold.Mode != UltimateCameraDirector.DirectiveMode.Hold
+            || released.Mode != UltimateCameraDirector.DirectiveMode.None
+        )
+            throw new InvalidOperationException("CameraEvalInput sheathing directive mismatch.");
+
+        var unsheath = director.Evaluate(
+            new UltimateCameraDirector.CameraEvalInput
+            {
+                Timer = 10,
+                UnsheathDuration = 20,
+                LockedFacingDir = 1,
+                UltOrigin = new Vector2(1000f, 800f),
+            }
+        );
+        if (
+            unsheath.Mode != UltimateCameraDirector.DirectiveMode.Target
+            || !unsheath.UpdateBaseAnchor
+            || unsheath.Zoom < 1.0f
+            || unsheath.Zoom > 1.061f
+        )
+            throw new InvalidOperationException("CameraEvalInput unsheath directive mismatch.");
+
+        var crashDash = director.Evaluate(
+            new UltimateCameraDirector.CameraEvalInput
+            {
+                IsSwinging = true,
+                SwingType = 2,
+                SwingTimer = 16,
+                CoilEndTick = 14,
+                BlurEndTick = 18,
+                Timer = 40,
+                UnsheathDuration = 20,
+                LockedFacingDir = 1,
+                UltOrigin = new Vector2(1000f, 800f),
+                SafeFrameOrigin = new Vector2(1000f, 800f),
+            }
+        );
+        if (
+            crashDash.Mode != UltimateCameraDirector.DirectiveMode.Target
+            || MathF.Abs(crashDash.Zoom - 0.995f) > 0.001f
+            || MathF.Abs(crashDash.Vignette - 0.62f) > 0.001f
+        )
+            throw new InvalidOperationException("CameraEvalInput crash dash directive mismatch.");
+
+        var resurgeWindup = director.Evaluate(
+            new UltimateCameraDirector.CameraEvalInput
+            {
+                IsSwinging = true,
+                SwingType = 3,
+                SwingTimer = 5,
+                CoilEndTick = 10,
+                LockedFacingDir = 1,
+                ResurgeAnchor = new Vector2(1000f, 800f),
+                CurrentLockedScreenPos = new Vector2(500f, 400f),
+                CurrentZoom = 1.04f,
+                CurrentVignette = 0.36f,
+                CurrentAppliedZoom = 1.0f,
+            }
+        );
+        var resurgeHold = director.Evaluate(
+            new UltimateCameraDirector.CameraEvalInput
+            {
+                IsSwinging = true,
+                SwingType = 3,
+                SwingTimer = 10,
+                CoilEndTick = 10,
+                LockedFacingDir = 1,
+                ResurgeAnchor = new Vector2(1000f, 800f),
+                CurrentAppliedZoom = 1.0f,
+            }
+        );
+        if (
+            resurgeWindup.Mode != UltimateCameraDirector.DirectiveMode.Exact
+            || resurgeHold.Mode != UltimateCameraDirector.DirectiveMode.HoldAt
+            || MathF.Abs(resurgeHold.Zoom - 1.00f) > 0.001f
+        )
+            throw new InvalidOperationException("CameraEvalInput resurge directive mismatch.");
+    }
+
+    private static void CheckPlayerPoseBuilderInputStruct()
+    {
+        var scene = new Common.Visuals.Ult3D.Ult3DScene();
+        var owner = new Player
+        {
+            whoAmI = 0,
+            active = true,
+            gravDir = 1f,
+            bodyFrame = new Rectangle(0, 56, 40, 56),
+            legFrame = new Rectangle(0, 0, 40, 56),
+        };
+        var preservedPose = UltimatePlayerPoseBuilder.CreateFallback(owner, -1);
+        scene.Afterimages.Add(new Common.Visuals.Ult3D.UltAfterimage3D { Pose = preservedPose });
+        scene.Afterimages.Add(new Common.Visuals.Ult3D.UltAfterimage3D());
+
+        var sheathPose = UltimatePlayerPoseBuilder.EvaluateAndApplyToAfterimages(
+            scene,
+            firstNewAfterimage: 1,
+            owner,
+            new UltimatePlayerPoseBuilder.PlayerPoseInput
+            {
+                VisualDrawDirection = 1,
+                SafeFrameOrigin = new Vector2(400f, 300f),
+                LockedFacingDir = 1,
+                IsSheathPoseActive = true,
+                IsSheathing = false,
+                Timer = 10,
+                UnsheathDuration = 20,
+                SheathSlideDuration = 20,
+            }
+        );
+        if (
+            sheathPose.Direction != 1
+            || sheathPose.BodyFrame.Y != 0
+            || scene.Afterimages[0].Pose?.Direction != -1
+            || scene.Afterimages[1].Pose?.Direction != 1
+        )
+            throw new InvalidOperationException(
+                "PlayerPoseInput sheath pose or afterimage slice update mismatch."
+            );
+
+        var swingPose = UltimatePlayerPoseBuilder.EvaluateAndApplyToAfterimages(
+            scene,
+            firstNewAfterimage: 1,
+            owner,
+            new UltimatePlayerPoseBuilder.PlayerPoseInput
+            {
+                VisualDrawDirection = -1,
+                Hilt3D = default,
+                Tip3D = new Common.Visuals.Ult3D.UltCoord3D(60f, 0f, 0f),
+                SafeFrameOrigin = new Vector2(400f, 300f),
+                LockedFacingDir = 1,
+                IsSheathPoseActive = false,
+                IsSwinging = true,
+            }
+        );
+        if (
+            swingPose.Direction != -1
+            || swingPose.FrontArm.stretch != Player.CompositeArmStretchAmount.Full
+            || scene.Afterimages[1].Pose?.FrontArm.stretch != Player.CompositeArmStretchAmount.Full
+        )
+            throw new InvalidOperationException("PlayerPoseInput active swing pose mismatch.");
     }
 }
