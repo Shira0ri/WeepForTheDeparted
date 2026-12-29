@@ -123,7 +123,8 @@ internal sealed class NaughtInputState
         byte buttons,
         Vector2 aim,
         Vector2 mountedCenter,
-        uint currentTick
+        uint currentTick,
+        bool isServer
     )
     {
         if (buttons > 127 || !IsNewerSequence(sequence, AcceptedInput))
@@ -137,7 +138,7 @@ internal sealed class NaughtInputState
         {
             return new RemoteInputDecision(
                 Accepted: false,
-                RequestResync: ShouldForceInputResync(currentTick),
+                RequestResync: isServer && ShouldForceInputResync(currentTick),
                 Sequence: 0,
                 Buttons: 0,
                 Edges: 0

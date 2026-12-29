@@ -381,7 +381,8 @@ internal sealed class NaughtNetSyncState
     }
 
     internal bool CanAcceptPlayerState(uint session, in PlayerStatePacketData data) =>
-        data.Flags <= 7
+        session != 0
+        && data.Flags <= 7
         && data.Loadout.Valid
         && data.Dream <= WeepBalance.MaxSlashedDream
         && data.Overflow <= WeepBalance.E5MaxOverflowDream

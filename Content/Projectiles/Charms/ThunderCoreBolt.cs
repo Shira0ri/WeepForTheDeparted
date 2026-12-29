@@ -54,7 +54,7 @@ public class ThunderCoreBolt : WeepProjectile, WeepBalance.IDomainEligibleProjec
 
     public override bool ShouldUpdatePosition() => false;
 
-    public void Init(Vector2 targetPos)
+    private void Init(Vector2 targetPos)
     {
         TargetPos = targetPos;
         StrikeStart = targetPos - new Vector2(Main.rand.NextFloat(-52f, 52f), 720f);
@@ -67,6 +67,8 @@ public class ThunderCoreBolt : WeepProjectile, WeepBalance.IDomainEligibleProjec
 
     internal override void WriteState(BinaryWriter writer)
     {
+        if (!initialized)
+            Init(Projectile.Center);
         writer.WriteVector(TargetPos);
         writer.WriteVector(StrikeStart);
         writer.Write(seed);

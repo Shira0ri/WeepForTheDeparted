@@ -270,6 +270,7 @@ public partial class NaughtPlayer : ModPlayer
 
     public override void PostUpdateRunSpeeds()
     {
+        ChrysosCinematicLockHelper.FinishRegenFreezeTick(Player, ref cinematicFreeze, IsInUltimate);
         if (VoidPhasingTimer > 0)
         {
             float rainleafMult = WeepBalance.Active.RainleafSpeedMult;

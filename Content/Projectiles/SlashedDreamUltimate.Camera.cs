@@ -55,7 +55,9 @@ public partial class SlashedDreamUltimate
         if (np == null || !np.UltCameraLocked || np.Player.whoAmI != Main.myPlayer || Main.dedServ)
             return;
 
-        NPC? primary = FindPrimaryTargetForCamera();
+        NPC? primary = UltimateCameraDirector.NeedsPrimaryTarget(isSheathing, isSwinging, swingType)
+            ? FindPrimaryTargetForCamera()
+            : null;
         Vector2 anchor = resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin;
         UltimateCameraDirector.CameraDirective directive = cameraDirector.Evaluate(
             isSheathing,

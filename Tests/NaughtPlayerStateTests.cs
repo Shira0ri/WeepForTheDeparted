@@ -15,6 +15,7 @@ public static class NaughtPlayerStateTests
         TestDashPreviewStepAndRollback();
         TestCharmLoadoutPersistenceAndGating();
         TestCharmRuntimeTimersAndTriggers();
+        TestAuditCorrectnessGuards();
     }
 
     private static void TestDashChargeAndRecastLifecycle()
@@ -426,5 +427,97 @@ public static class NaughtPlayerStateTests
             || charms.FleetingStepSlowTimer != 0
         )
             throw new InvalidOperationException("ResetTransientTimers did not clear charm state.");
+    }
+
+    private static void TestAuditCorrectnessGuards()
+    {
+        int prevItemType = WeepProjectileKinds.NaughtItemType;
+        try
+        {
+            WeepProjectileKinds.NaughtItemType = 0;
+            if (WeepProjectileKinds.IsNaughtItemType(0))
+                throw new InvalidOperationException(
+                    "IsNaughtItemType must reject ItemID.None (0) even when unregistered."
+                );
+
+            WeepProjectileKinds.NaughtItemType = 42;
+            if (
+                !WeepProjectileKinds.IsNaughtItemType(42) || WeepProjectileKinds.IsNaughtItemType(0)
+            )
+                throw new InvalidOperationException(
+                    "IsNaughtItemType failed positive registered item matching."
+                );
+        }
+        finally
+        {
+            WeepProjectileKinds.NaughtItemType = prevItemType;
+        }
+
+        var input = new NaughtInputState();
+        NaughtInputState.RemoteInputDecision first = input.AcceptRemoteInput(
+            sequence: 1u,
+            buttons: 1,
+            aim: Vector2.Zero,
+            mountedCenter: Vector2.Zero,
+            currentTick: 10u,
+            isServer: false
+        );
+        if (!first.Accepted)
+            throw new InvalidOperationException("Initial remote input should be accepted.");
+
+        NaughtInputState.RemoteInputDecision clientJump = input.AcceptRemoteInput(
+            sequence: 200u,
+            buttons: 1,
+            aim: Vector2.Zero,
+            mountedCenter: Vector2.Zero,
+            currentTick: 12u,
+            isServer: false
+        );
+        if (
+            clientJump.Accepted
+            || clientJump.RequestResync
+            || input.HasInputResync
+            || input.LastInputResyncTick != 0
+        )
+            throw new InvalidOperationException(
+                "Non-server AcceptRemoteInput must not request resync or mutate resync throttle."
+            );
+
+        NaughtInputState.RemoteInputDecision serverJump = input.AcceptRemoteInput(
+            sequence: 201u,
+            buttons: 1,
+            aim: Vector2.Zero,
+            mountedCenter: Vector2.Zero,
+            currentTick: 12u,
+            isServer: true
+        );
+        if (
+            serverJump.Accepted
+            || !serverJump.RequestResync
+            || !input.HasInputResync
+            || input.LastInputResyncTick != 12u
+        )
+            throw new InvalidOperationException(
+                "Server AcceptRemoteInput failed to request resync and record throttle tick."
+            );
+
+        var sync = new NaughtNetSyncState();
+        var validPacket = new NaughtNetSyncState.PlayerStatePacketData(
+            Revision: 1u,
+            LoadoutAck: 0u,
+            InputAck: 0u,
+            DashAck: 0u,
+            Flags: 0,
+            Loadout: new NaughtCharmRuntime.CharmLoadout(0, 0, 0),
+            Dream: 0,
+            Overflow: 0,
+            DashCharges: 0
+        );
+        if (sync.CanAcceptPlayerState(0u, in validPacket))
+            throw new InvalidOperationException("CanAcceptPlayerState must reject session 0.");
+        if (!sync.CanAcceptPlayerState(1u, in validPacket))
+            throw new InvalidOperationException(
+                "CanAcceptPlayerState rejected valid non-zero session packet."
+            );
     }
 }

@@ -17,6 +17,9 @@ internal static class OctoboltCrossRiftAmbientVfx
         ref bool domainBlendInitialized
     )
     {
+        if (Main.dedServ)
+            return;
+
         bool inDomain =
             NihilityDomainSystem.IsPartialDomain
             && NihilityDomainSystem.DomainIntensity > 0.02f
@@ -43,12 +46,12 @@ internal static class OctoboltCrossRiftAmbientVfx
 
     internal static void UpdateDomainFinaleLight(Vector2 center, int timer, float visualHalfSize)
     {
-        if (timer >= NaughtDomainAttackTuning.FinaleVisualTicks)
+        if (Main.dedServ || timer >= NaughtDomainAttackTuning.FinaleVisualTicks)
             return;
 
         float life = 1f - timer / (float)NaughtDomainAttackTuning.FinaleVisualTicks;
         Lighting.AddLight(center, NaughtDomainAttackTuning.Deep * life);
-        if (!Main.dedServ && life > 0.05f)
+        if (life > 0.05f)
         {
             float horizonRadius =
                 visualHalfSize
@@ -75,6 +78,9 @@ internal static class OctoboltCrossRiftAmbientVfx
         float halfSize
     )
     {
+        if (Main.dedServ)
+            return;
+
         float collapseT = MathHelper.Clamp(
             (timer - WeepOctoboltTuning.RiftCollapseStartTick)
                 / (float)
@@ -134,6 +140,9 @@ internal static class OctoboltCrossRiftAmbientVfx
         bool domainRed
     )
     {
+        if (Main.dedServ)
+            return;
+
         if (domainRed)
         {
             SpawnDomainFinaleSparks(ownerSlot, center, timer);

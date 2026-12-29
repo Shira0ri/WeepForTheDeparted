@@ -36,8 +36,42 @@ internal sealed class UltimateCameraDirector
     private float resurgeCamStartZoom = 1f;
     private float resurgeCamStartVignette = 0.36f;
     private bool resurgeCamStartCaptured;
+    private uint cachedPrimaryTargetTick = uint.MaxValue;
+    private int cachedPrimaryTargetSlot = -1;
+    private uint cachedPrimaryTargetGen;
 
     internal void ResetResurgeCapture() => resurgeCamStartCaptured = false;
+
+    internal static bool NeedsPrimaryTarget(bool isSheathing, bool isSwinging, int swingType) =>
+        !isSheathing && !(isSwinging && swingType == 3);
+
+    internal bool TryGetCachedPrimaryTarget(uint tick, out NPC? cached, out uint expectedGen)
+    {
+        if (cachedPrimaryTargetTick != tick)
+        {
+            cached = null;
+            expectedGen = 0;
+            return false;
+        }
+
+        if (cachedPrimaryTargetSlot < 0 || cachedPrimaryTargetSlot >= Main.maxNPCs)
+        {
+            cached = null;
+            expectedGen = 0;
+            return true;
+        }
+
+        cached = Main.npc[cachedPrimaryTargetSlot];
+        expectedGen = cachedPrimaryTargetGen;
+        return true;
+    }
+
+    internal void CachePrimaryTarget(uint tick, int slot, uint generation)
+    {
+        cachedPrimaryTargetTick = tick;
+        cachedPrimaryTargetSlot = slot;
+        cachedPrimaryTargetGen = generation;
+    }
 
     internal static Vector2 ComputeResurgeFrameScreenPos(
         Vector2 targetWorld,

@@ -11,16 +11,7 @@ namespace WeepForTheDeparted.Common.GlobalNPCs;
 
 public partial class CrimsonKnotGlobalNpc : GlobalNPC
 {
-    internal static bool IsDebuffTarget(NPC npc)
-    {
-        return npc is { active: true, life: > 0 }
-            && (uint)npc.whoAmI < Main.maxNPCs
-            && ReferenceEquals(Main.npc[npc.whoAmI], npc)
-            && (
-                npc.type == NPCID.TargetDummy
-                || (!npc.friendly && !npc.isLikeATownNPC && !npc.CountsAsACritter)
-            );
-    }
+    internal static bool IsDebuffTarget(NPC npc) => CrimsonKnotTargeting.IsDebuffTarget(npc);
 
     internal static bool NotifyDebuffApplied(
         Player inflictor,

@@ -40,7 +40,8 @@ internal static class WeepProjectileKinds
     internal static int NaughtHeldSwingType { get; private set; }
     internal static int SlashedDreamUltimateType { get; private set; }
 
-    internal static bool IsNaughtItemType(int itemType) => itemType == NaughtItemType;
+    internal static bool IsNaughtItemType(int itemType) =>
+        itemType > 0 && itemType == NaughtItemType;
 
     internal static bool IsMirageWeftThread(int projectileType) =>
         HasFlag(projectileType, Kind.MirageWeftThread);

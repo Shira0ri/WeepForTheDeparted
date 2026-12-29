@@ -251,9 +251,6 @@ public partial class NaughtPlayer : ModPlayer
             ChrysosCinematicLockHelper.FreezeRegen(Player, ref cinematicFreeze, ref regen);
     }
 
-    public override void PostUpdateMiscEffects() =>
-        ChrysosCinematicLockHelper.FinishRegenFreezeTick(Player, ref cinematicFreeze, IsInUltimate);
-
     public override void PreUpdateMovement()
     {
         PredictDash();

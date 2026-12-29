@@ -129,31 +129,24 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private NPC? FindPrimaryTargetForCamera()
     {
         uint tick = Main.GameUpdateCount;
-        if (cachedPrimaryTargetTick == tick)
-        {
-            if (cachedPrimaryTargetSlot < 0 || cachedPrimaryTargetSlot >= Main.maxNPCs)
-                return null;
-            NPC cached = Main.npc[cachedPrimaryTargetSlot];
-            if (
-                UltimateStrikePlanner.IsValidUltimateTarget(cached)
-                && cached.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
-                    == cachedPrimaryTargetGen
+        if (
+            cameraDirector.TryGetCachedPrimaryTarget(tick, out NPC? cached, out uint expectedGen)
+            && (
+                cached == null
+                || (
+                    UltimateStrikePlanner.IsValidUltimateTarget(cached)
+                    && cached.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration == expectedGen
+                )
             )
-                return cached;
-        }
+        )
+            return cached;
 
         NPC? target = FindPrimaryTarget();
-        cachedPrimaryTargetTick = tick;
-        if (target != null)
-        {
-            cachedPrimaryTargetSlot = target.whoAmI;
-            cachedPrimaryTargetGen = target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration;
-        }
-        else
-        {
-            cachedPrimaryTargetSlot = -1;
-            cachedPrimaryTargetGen = 0;
-        }
+        cameraDirector.CachePrimaryTarget(
+            tick,
+            target != null ? target.whoAmI : -1,
+            target != null ? target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration : 0u
+        );
         return target;
     }
 

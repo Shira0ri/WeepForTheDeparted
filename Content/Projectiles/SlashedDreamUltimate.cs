@@ -177,9 +177,6 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
     private readonly HashSet<int> uniqueKnotRootsScratch = new();
     private readonly HashSet<int> cutRootsScratch = new();
     private readonly List<NaughtClone> syncClonesScratch = new();
-    private uint cachedPrimaryTargetTick = uint.MaxValue;
-    private int cachedPrimaryTargetSlot = -1;
-    private uint cachedPrimaryTargetGen;
     private int totalKnotsDetonatedInUlt;
     private int siphonHealedHpInUlt;
 

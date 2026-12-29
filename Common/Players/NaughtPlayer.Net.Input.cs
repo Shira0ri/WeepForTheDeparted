@@ -168,7 +168,8 @@ public partial class NaughtPlayer
             buttons,
             aim,
             Player.MountedCenter,
-            WeepNet.Tick
+            WeepNet.Tick,
+            Main.netMode == NetmodeID.Server
         );
         if (decision.RequestResync)
         {

@@ -198,7 +198,7 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
             || Owner.dead
             || Owner.CCed
             || Owner.noItems
-            || Owner.HeldItem?.type != WeepProjectileKinds.NaughtItemType
+            || !WeepProjectileKinds.IsNaughtItemType(Owner.HeldItem?.type ?? 0)
         )
         {
             Projectile.Kill();
