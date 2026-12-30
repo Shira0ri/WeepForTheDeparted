@@ -168,27 +168,51 @@ float4 PS_IconSingularity(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0
 
     if (uMode < 0.5)
     {
-        // Backdrop: crimson accretion ring pulse aligned to painted black hole center (18.5, 13.5)/40 + faint violet void drift.
+        // Backdrop: dramatic breathing crimson-rose corona + slow orbital accretion flare
+        // aligned to painted black hole center (18.5, 13.5)/40 while preserving the pitch-black core.
         float2 delta = uv - float2(0.4625, 0.3375);
         float dist = length(delta);
-        float ring = exp(-(((dist - 0.16) / 0.068) * ((dist - 0.16) / 0.068)));
-        float coreMask = smoothstep(0.095, 0.135, dist);
-        float drift = ValueNoise(float2(uv.x * 4.5 + t * 0.22, uv.y * 4.5 - t * 0.16));
-        float pulse = 0.88 + 0.12 * sin(t * 3.4) * pulseAmp;
+        float angle = atan2(delta.y, delta.x);
 
+        // Smooth 2-beat breathing cycle (~1.6s/beat at full motion) plus slow orbital hotspot.
+        float breath = (0.5 - 0.5 * cos(t * 3.927)) * pulseAmp;
+        float ringRadius = 0.148 + 0.024 * breath;
+        float ringWidth = 0.056 + 0.026 * breath;
+        float ring = exp(-(((dist - ringRadius) / ringWidth) * ((dist - ringRadius) / ringWidth)));
+        float innerRim = exp(-(((dist - (0.132 + 0.010 * breath)) / 0.024) * ((dist - (0.132 + 0.010 * breath)) / 0.024)));
+        float outerCorona = exp(-(((dist - (0.195 + 0.022 * breath)) / 0.088) * ((dist - (0.195 + 0.022 * breath)) / 0.088)));
+
+        // Strictly protect the pitch-black event horizon core (dist < ~4.6 cells).
+        float coreMask = smoothstep(0.104, 0.128, dist);
+
+        // Slow orbital accretion flare gliding smoothly around the ring (no grainy void noise).
+        float orbitPrimary = pow(saturate(0.5 + 0.5 * cos(angle - t * 1.963)), 3.0);
+        float orbitCounter = pow(saturate(0.5 + 0.5 * cos(angle - t * 1.963 + 3.14159)), 4.0) * 0.45;
+        float orbitFlare = (orbitPrimary + orbitCounter) * ring * pulseAmp;
+
+        // Horizontal accretion disk streak accent (rows 13..16).
+        float diskBand = exp(-(((uv.y - 0.3625) / 0.042) * ((uv.y - 0.3625) / 0.042))) * smoothstep(0.40, 0.12, abs(uv.x - 0.4625));
+
+        float hoverBoost = 1.0 + 0.38 * hover;
+        float3 hotRose = float3(1.0, 0.72, 0.80);
         float3 rgb = baseSample.rgb;
-        rgb += uCrimsonColor * ring * coreMask * (0.14 + 0.28 * hover) * pulse * baseSample.a;
-        rgb += uVioletColor * drift * smoothstep(0.16, 0.48, dist) * (0.07 + 0.10 * hover) * baseSample.a;
+        rgb += uCrimsonColor * outerCorona * coreMask * (0.10 + 0.30 * breath) * hoverBoost * baseSample.a;
+        rgb += lerp(uCrimsonColor, hotRose, 0.32 * breath) * ring * coreMask * (0.16 + 0.42 * breath) * hoverBoost * baseSample.a;
+        rgb += hotRose * innerRim * coreMask * (0.12 + 0.36 * breath) * hoverBoost * baseSample.a;
+        rgb += lerp(uCrimsonColor, float3(1.0, 0.86, 0.90), 0.65) * orbitFlare * coreMask * (0.34 + 0.18 * hover) * baseSample.a;
+        rgb += uCrimsonColor * diskBand * coreMask * (0.08 + 0.22 * breath) * baseSample.a;
+
         rgb = ApplyEnabledGrade(rgb);
         float a = baseSample.a * sampleColor.a;
         return float4(rgb * sampleColor.rgb, a);
     }
     else
     {
-        // Horizon line shimmer (row 25): traveling scarlet-rose glint along the water's edge.
+        // Horizon line shimmer (row 25): traveling scarlet-rose glint synced to black hole breath.
+        float breath = (0.5 - 0.5 * cos(t * 3.927)) * pulseAmp;
         float isHorizon = step(24.5, artCell.y) * step(artCell.y, 25.5);
         float horizonTravel = 0.5 + 0.5 * sin(artCell.x * 0.45 - t * 3.4);
-        float horizonPulse = isHorizon * (0.14 + 0.22 * horizonTravel * horizonTravel);
+        float horizonPulse = isHorizon * (0.18 + 0.24 * horizonTravel * horizonTravel + 0.22 * breath);
 
         // Traveling 1-art-pixel-tall horizontal wave crests gliding across the dark water (rows 26..37).
         float crestField =
@@ -196,17 +220,17 @@ float4 PS_IconSingularity(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0
             + 0.65 * sin(artCell.x * 0.72 + t * 2.1 - artCell.y * 2.25);
         float crestBar = step(1.12, crestField) * isBelowHorizon;
 
-        // Traveling crimson reflection shimmer centered beneath the black hole.
+        // Traveling crimson reflection shimmer centered beneath the black hole, pulsing with the corona.
         float reflColumn = exp(-(((uv.x - 0.475) / 0.26) * ((uv.x - 0.475) / 0.26)));
         float reflShimmer = saturate(0.5 + 0.5 * primaryWave) * isBelowHorizon;
         float paintedLum = max(waterSample.r, max(waterSample.g, waterSample.b));
         float isReflection = smoothstep(0.18, 0.42, paintedLum) * isBelowHorizon;
 
-        float3 crestTint = lerp(uVioletColor * 0.58 + float3(0.08, 0.06, 0.12), uCrimsonColor * 0.95, reflColumn);
+        float3 crestTint = lerp(uVioletColor * 0.58 + float3(0.08, 0.06, 0.12), uCrimsonColor * 0.98, reflColumn);
         float3 rgb = waterSample.rgb;
-        rgb += uCrimsonColor * horizonPulse * (0.85 + 0.45 * hover) * pulseAmp * waterSample.a;
+        rgb += uCrimsonColor * horizonPulse * (0.88 + 0.42 * hover) * pulseAmp * waterSample.a;
         rgb += crestTint * crestBar * (0.28 + 0.18 * hover) * pulseAmp * waterSample.a;
-        rgb += uCrimsonColor * reflShimmer * reflColumn * (0.12 + 0.16 * hover + 0.14 * isReflection) * pulseAmp * waterSample.a;
+        rgb += lerp(uCrimsonColor, float3(1.0, 0.62, 0.72), 0.30 * breath) * reflColumn * (0.14 * reflShimmer + 0.24 * breath + 0.16 * hover + 0.16 * isReflection) * pulseAmp * waterSample.a;
 
         rgb = ApplyEnabledGrade(rgb);
         float a = waterSample.a * sampleColor.a;

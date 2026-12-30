@@ -28,16 +28,16 @@ internal static class WeepModIconEffects
         int seedBase = foreground ? 41 : 0;
         int streakLen = foreground ? 4 : 3;
         float fallEnd = WeepModPanelTuning.IconRainFallFraction;
-        float minX = foreground ? 3.0f : -3.0f;
-        float spanX = 35.5f - minX;
-        float phaseOffset = foreground ? 0.31f : 0.07f;
+        float minX = foreground ? 5.5f : -1.0f;
+        float spanX = (foreground ? 32.5f : 34.5f) - minX;
+        float phaseOffset = foreground ? 0.37f : 0.09f;
 
         for (int i = 0; i < count; i++)
         {
             int seed = seedBase + i;
             float phase = PositiveMod((i * 0.618034f) + phaseOffset, 1f);
             float laneCenter = minX + (((i + 0.5f) / count) * spanX);
-            float impactX = laneCenter + ((HashFloat(seed, 5.91f) - 0.5f) * 1.8f);
+            float impactX = laneCenter + ((HashFloat(seed, 5.91f) - 0.5f) * 1.6f);
             float impactY =
                 WeepModPanelTuning.IconWaterHorizonRow + 2f + (HashFloat(seed, 9.43f) * 8.5f);
             float speedMul = 0.88f + (HashFloat(seed, 13.17f) * 0.26f);
