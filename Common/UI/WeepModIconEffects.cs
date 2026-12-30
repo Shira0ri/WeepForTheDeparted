@@ -28,16 +28,20 @@ internal static class WeepModIconEffects
         int seedBase = foreground ? 41 : 0;
         int streakLen = foreground ? 4 : 3;
         float fallEnd = WeepModPanelTuning.IconRainFallFraction;
+        float minX = foreground ? 3.0f : -3.0f;
+        float spanX = 35.5f - minX;
+        float phaseOffset = foreground ? 0.31f : 0.07f;
 
         for (int i = 0; i < count; i++)
         {
             int seed = seedBase + i;
-            float phase = HashFloat(seed, 1.37f);
-            float impactX = 4f + (HashFloat(seed, 5.91f) * 31f);
+            float phase = PositiveMod((i * 0.618034f) + phaseOffset, 1f);
+            float laneCenter = minX + (((i + 0.5f) / count) * spanX);
+            float impactX = laneCenter + ((HashFloat(seed, 5.91f) - 0.5f) * 1.8f);
             float impactY =
-                WeepModPanelTuning.IconWaterHorizonRow + 2f + (HashFloat(seed, 9.43f) * 9f);
-            float speedMul = 0.84f + (HashFloat(seed, 13.17f) * 0.34f);
-            bool crimsonTint = HashFloat(seed, 17.61f) > 0.62f;
+                WeepModPanelTuning.IconWaterHorizonRow + 2f + (HashFloat(seed, 9.43f) * 8.5f);
+            float speedMul = 0.88f + (HashFloat(seed, 13.17f) * 0.26f);
+            bool crimsonTint = i % 3 == 1;
 
             float p = PositiveMod(
                 (ctx.TimeSeconds * WeepModPanelTuning.IconRainCyclesPerSec * speedMul * speedScale)
@@ -75,7 +79,7 @@ internal static class WeepModIconEffects
                     DrawArtCell(sb, pixel, bounds, sx, sy, segColor);
                 }
             }
-            else
+            else if (impactX is >= 2.5f and <= 36.5f)
             {
                 float su = (p - fallEnd) / (1f - fallEnd);
                 Point impactCell = new((int)MathF.Round(impactX), (int)MathF.Round(impactY));

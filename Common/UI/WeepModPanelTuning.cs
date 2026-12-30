@@ -22,10 +22,10 @@ internal static class WeepModPanelTuning
     internal const float NaughtReducedFlashFps = 3.0f;
     internal const int PixelSnapPx = 2;
 
-    internal const int IconBackRainCount = 8;
-    internal const int IconFrontRainCount = 5;
+    internal const int IconBackRainCount = 10;
+    internal const int IconFrontRainCount = 6;
     internal const float IconRainCyclesPerSec = 0.78f;
-    internal const float IconRainSlant = 0.38f;
+    internal const float IconRainSlant = 0.22f;
     internal const float IconRainFallFraction = 0.72f;
     internal const int IconPetalCount = 4;
     internal const float IconPetalSpeedCells = 4.6f;
