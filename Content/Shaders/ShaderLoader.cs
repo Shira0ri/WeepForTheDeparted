@@ -35,6 +35,7 @@ public sealed class ShaderLoader : ModSystem
         UltGauge,
         ScreenBreakFinisher,
         DomainWaterWake,
+        ModPanel,
         Count,
     }
 
@@ -56,6 +57,17 @@ public sealed class ShaderLoader : ModSystem
     private static EffectParameter? knotAmbient;
     private static EffectParameter? knotGlowColor;
     private static EffectParameter? knotCoreHaze;
+    private static Effect? cachedModPanelEffect;
+    private static EffectParameter? modPanelTime;
+    private static EffectParameter? modPanelHover;
+    private static EffectParameter? modPanelEnabled;
+    private static EffectParameter? modPanelReducedFlash;
+    private static EffectParameter? modPanelMode;
+    private static EffectParameter? modPanelResolution;
+    private static EffectParameter? modPanelVoidColor;
+    private static EffectParameter? modPanelCrimsonColor;
+    private static EffectParameter? modPanelVioletColor;
+    private static EffectParameter? modPanelGoldColor;
 
     public override void Load() => ownerMod = Mod;
 
@@ -102,6 +114,22 @@ public sealed class ShaderLoader : ModSystem
         Array.Clear(attempted);
         ResetCrimsonKnotBindings();
         ResetPetalBindings();
+        ResetModPanelBindings();
+    }
+
+    private static void ResetModPanelBindings()
+    {
+        cachedModPanelEffect = null;
+        modPanelTime = null;
+        modPanelHover = null;
+        modPanelEnabled = null;
+        modPanelReducedFlash = null;
+        modPanelMode = null;
+        modPanelResolution = null;
+        modPanelVoidColor = null;
+        modPanelCrimsonColor = null;
+        modPanelVioletColor = null;
+        modPanelGoldColor = null;
     }
 
     private static void ResetPetalBindings()
@@ -238,4 +266,74 @@ public sealed class ShaderLoader : ModSystem
         Get(Slot.DomainWaterWake, "Content/Shaders/DomainWaterWake");
     public static Effect? ScreenBreakFinisherShader =>
         Get(Slot.ScreenBreakFinisher, "Content/Shaders/ScreenBreakFinisher");
+    internal static Effect? ModPanelShader => Get(Slot.ModPanel, "Content/Shaders/WeepModPanel");
+
+    private static void BindModPanel(Effect effect)
+    {
+        if (ReferenceEquals(cachedModPanelEffect, effect))
+            return;
+
+        cachedModPanelEffect = effect;
+        modPanelTime = effect.Parameters["uTime"];
+        modPanelHover = effect.Parameters["uHover"];
+        modPanelEnabled = effect.Parameters["uEnabled"];
+        modPanelReducedFlash = effect.Parameters["uReducedFlash"];
+        modPanelMode = effect.Parameters["uMode"];
+        modPanelResolution = effect.Parameters["uResolution"];
+        modPanelVoidColor = effect.Parameters["uVoidColor"];
+        modPanelCrimsonColor = effect.Parameters["uCrimsonColor"];
+        modPanelVioletColor = effect.Parameters["uVioletColor"];
+        modPanelGoldColor = effect.Parameters["uGoldColor"];
+    }
+
+    internal static void ConfigureModPanelVoid(
+        Effect effect,
+        float timeSeconds,
+        float hoverProgress,
+        bool isEnabled,
+        bool reducedFlash,
+        Vector2 resolution,
+        Vector3 voidColor,
+        Vector3 crimsonColor,
+        Vector3 violetColor,
+        Vector3 goldColor
+    )
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        BindModPanel(effect);
+        modPanelTime?.SetValue(timeSeconds);
+        modPanelHover?.SetValue(hoverProgress);
+        modPanelEnabled?.SetValue(isEnabled ? 1f : 0f);
+        modPanelReducedFlash?.SetValue(reducedFlash ? 1f : 0f);
+        modPanelMode?.SetValue(0f);
+        modPanelResolution?.SetValue(resolution);
+        modPanelVoidColor?.SetValue(voidColor);
+        modPanelCrimsonColor?.SetValue(crimsonColor);
+        modPanelVioletColor?.SetValue(violetColor);
+        modPanelGoldColor?.SetValue(goldColor);
+    }
+
+    internal static void ConfigureModIconSingularity(
+        Effect effect,
+        float timeSeconds,
+        float hoverProgress,
+        bool isEnabled,
+        bool reducedFlash,
+        Vector2 resolution,
+        float mode,
+        Vector3 crimsonColor,
+        Vector3 violetColor
+    )
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        BindModPanel(effect);
+        modPanelTime?.SetValue(timeSeconds);
+        modPanelHover?.SetValue(hoverProgress);
+        modPanelEnabled?.SetValue(isEnabled ? 1f : 0f);
+        modPanelReducedFlash?.SetValue(reducedFlash ? 1f : 0f);
+        modPanelMode?.SetValue(mode);
+        modPanelResolution?.SetValue(resolution);
+        modPanelCrimsonColor?.SetValue(crimsonColor);
+        modPanelVioletColor?.SetValue(violetColor);
+    }
 }

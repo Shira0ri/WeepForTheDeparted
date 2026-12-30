@@ -44,6 +44,8 @@ public class AcheronChrysosRegistration : ModSystem
         {
             ChrysosHud.Register(BuildHudDescriptor());
             ChrysosLedger.Register(AcheronLedgerBuilder.BuildDescriptor());
+            WeepModPanelStyle.Load(Mod);
+            ChrysosModPanel.Register(WeepModPanelStyle.BuildDescriptor());
         }
     }
 
@@ -69,6 +71,7 @@ public class AcheronChrysosRegistration : ModSystem
         AcheronUltOrbRenderer.Unload();
         AcheronLedgerBuilder.Unload();
         AcheronCharmsTab.Unload();
+        WeepModPanelStyle.Unload();
     }
 
     internal static ChrysosHudDescriptor BuildHudDescriptor()
