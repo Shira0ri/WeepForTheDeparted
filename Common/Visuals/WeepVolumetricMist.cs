@@ -205,15 +205,26 @@ internal static class WeepVolumetricMist
 
     private static void DrawFissureMask(SpriteBatch batch, Vector2 center, float radius)
     {
-        if (radius <= 0f || TextureAssets.MagicPixel?.Value is not { IsDisposed: false } pixel)
+        if (
+            radius <= 0f
+            || ChrysosShaders.SoftBloomOrb
+                is not { IsLoaded: true, Value: { IsDisposed: false } orb }
+            || orb.Width <= 0
+            || orb.Height <= 0
+        )
             return;
-        Weep2DPrimitives.DrawStripDisc(
-            batch,
-            pixel,
+        float scaleX = radius * 2f / orb.Width;
+        float scaleY = radius * 2f / orb.Height;
+        batch.Draw(
+            orb,
             center,
-            radius,
-            WeepMistTuning.MaskStrips,
-            alphaFade: true
+            null,
+            Color.White,
+            0f,
+            new Vector2(orb.Width * 0.5f, orb.Height * 0.5f),
+            new Vector2(scaleX, scaleY),
+            SpriteEffects.None,
+            0f
         );
     }
 }
