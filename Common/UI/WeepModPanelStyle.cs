@@ -247,7 +247,8 @@ internal static class WeepModPanelStyle
         if (water is not null)
             DrawSingularityLayer(sb, water, bounds, ctx, shader, mode: 1f);
 
-        DrawIconRainAndPetals(sb, cutout, ctx);
+        WeepModIconEffects.DrawRainLayer(sb, bounds, ctx, foreground: false);
+        WeepModIconEffects.DrawPetals(sb, bounds, ctx);
 
         Texture2D? naught = TryGetTex(_iconNaught);
         if (naught is not null)
@@ -263,13 +264,15 @@ internal static class WeepModPanelStyle
             sb.Draw(naught, bounds, src, naughtTint);
         }
 
+        WeepModIconEffects.DrawRainLayer(sb, bounds, ctx, foreground: true);
+
         if (
             !ctx.ReducedFlash
             && ctx.IsEnabled
             && ctx.HoverProgress > WeepModPanelTuning.KatanaGlintMinHover
         )
         {
-            DrawKatanaGlint(sb, cutout, ctx);
+            WeepModIconEffects.DrawKatanaGlint(sb, cutout, ctx);
         }
     }
 
@@ -304,79 +307,6 @@ internal static class WeepModPanelStyle
 
         // Shader ApplyEnabledGrade already handles disabled dimming/desaturation.
         DrawWithPointClamp(sb, shader, batch => batch.Draw(texture, bounds, Color.White));
-    }
-
-    private static void DrawIconRainAndPetals(
-        SpriteBatch sb,
-        Rectangle cutout,
-        ChrysosModIconContext ctx
-    )
-    {
-        Texture2D? pixel = TextureAssets.MagicPixel.Value;
-        if (pixel is null || cutout.Width <= 0 || cutout.Height <= 0)
-            return;
-
-        float speedScale = ctx.ReducedFlash ? 0.4f : 1f;
-        float alphaScale = ctx.IsEnabled ? 1f : 0.45f;
-        Color rainColor = WeepModPanelTuning.RainColor * alphaScale;
-        int snap = WeepModPanelTuning.PixelSnapPx;
-
-        for (int i = 0; i < WeepModPanelTuning.IconRainCount; i++)
-        {
-            float h = HashFloat(i, 1.37f);
-            float h2 = HashFloat(i, 5.91f);
-            float cycle =
-                (ctx.TimeSeconds * WeepModPanelTuning.IconRainSpeed * speedScale) + (h * 120f);
-            float yOff = PositiveMod(cycle, cutout.Height + 16f) - 8f;
-            float xOff = PositiveMod((h2 * cutout.Width) - (yOff * 0.30f), cutout.Width);
-            int px = cutout.X + SnapInt(xOff, snap);
-            int py = cutout.Y + SnapInt(yOff, snap);
-            sb.Draw(pixel, new Rectangle(px, py, snap, snap * 3), rainColor);
-        }
-
-        Color petalColor = WeepModPanelTuning.PetalColor * alphaScale;
-        for (int i = 0; i < WeepModPanelTuning.IconPetalCount; i++)
-        {
-            float h = HashFloat(i + 17, 2.71f);
-            float h2 = HashFloat(i + 23, 8.13f);
-            float t = ctx.TimeSeconds * speedScale;
-            float yOff = PositiveMod(
-                (t * WeepModPanelTuning.IconPetalSpeed) + (h * 90f),
-                cutout.Height
-            );
-            float sway = MathF.Sin((t * 1.6f) + (h2 * MathF.Tau)) * 4f;
-            float xOff = PositiveMod((h2 * cutout.Width) - (t * 4.5f) + sway, cutout.Width);
-            int px = cutout.X + SnapInt(xOff, snap);
-            int py = cutout.Y + SnapInt(yOff, snap);
-            sb.Draw(pixel, new Rectangle(px, py, snap, snap), petalColor);
-        }
-    }
-
-    private static void DrawKatanaGlint(SpriteBatch sb, Rectangle cutout, ChrysosModIconContext ctx)
-    {
-        Texture2D? pixel = TextureAssets.MagicPixel.Value;
-        if (pixel is null)
-            return;
-
-        float phase = PositiveMod(ctx.TimeSeconds, WeepModPanelTuning.KatanaGlintPeriodSec);
-        if (phase > WeepModPanelTuning.KatanaGlintDurationSec)
-            return;
-
-        float u = phase / WeepModPanelTuning.KatanaGlintDurationSec;
-        float env = MathF.Sin(u * MathF.PI) * ctx.HoverProgress;
-        Color glintColor =
-            NihilityLedgerTheme.HotWhite * (WeepModPanelTuning.KatanaGlintAlpha * env);
-        int snap = WeepModPanelTuning.PixelSnapPx;
-        int steps = Math.Max(1, cutout.Height / snap);
-        float startX = MathHelper.Lerp(-cutout.Width * 0.35f, cutout.Width * 1.15f, u);
-
-        for (int row = 0; row < steps; row++)
-        {
-            int py = cutout.Y + (row * snap);
-            int px = cutout.X + SnapInt(startX - (row * snap * 0.55f), snap);
-            if (px >= cutout.X && px + snap <= cutout.Right)
-                sb.Draw(pixel, new Rectangle(px, py, snap * 2, snap), glintColor);
-        }
     }
 
     private static void DrawBackground(SpriteBatch sb, ChrysosModPanelContext ctx)
@@ -503,18 +433,4 @@ internal static class WeepModPanelStyle
 
     private static Texture2D? TryGetTex(Asset<Texture2D>? asset) =>
         asset is { IsLoaded: true, Value: { IsDisposed: false } tex } ? tex : null;
-
-    private static int SnapInt(float value, int step) => (int)MathF.Floor(value / step) * step;
-
-    private static float PositiveMod(float value, float modulus)
-    {
-        float r = value % modulus;
-        return r < 0f ? r + modulus : r;
-    }
-
-    private static float HashFloat(int index, float seed)
-    {
-        float x = MathF.Sin((index * 12.9898f) + (seed * 78.233f)) * 43758.5453f;
-        return x - MathF.Floor(x);
-    }
 }

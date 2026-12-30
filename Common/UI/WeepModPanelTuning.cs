@@ -13,17 +13,22 @@ internal static class WeepModPanelTuning
     internal const string IconFramePath = "Assets/UI/ModIcon/IconFrame";
 
     internal const int IconExportSize = 80;
+    internal const int IconArtGridSize = 40;
     internal const int IconFrameBorderPx = 4;
+    internal const int IconWaterHorizonRow = 25;
     internal const int NaughtFrameCount = 4;
     internal const float NaughtFrameFps = 5.5f;
     internal const float NaughtDisabledFps = 2.0f;
     internal const float NaughtReducedFlashFps = 3.0f;
     internal const int PixelSnapPx = 2;
 
-    internal const int IconRainCount = 9;
-    internal const float IconRainSpeed = 48f;
-    internal const int IconPetalCount = 3;
-    internal const float IconPetalSpeed = 9f;
+    internal const int IconBackRainCount = 8;
+    internal const int IconFrontRainCount = 5;
+    internal const float IconRainCyclesPerSec = 0.78f;
+    internal const float IconRainSlant = 0.38f;
+    internal const float IconRainFallFraction = 0.72f;
+    internal const int IconPetalCount = 4;
+    internal const float IconPetalSpeedCells = 4.6f;
 
     internal const float KatanaGlintPeriodSec = 3.6f;
     internal const float KatanaGlintDurationSec = 0.55f;
@@ -56,6 +61,11 @@ internal static class WeepModPanelTuning
     internal static readonly Color DisabledPillTextHover = new(196, 164, 168);
 
     internal static readonly Color TitleDisabledColor = new(142, 122, 126);
-    internal static readonly Color RainColor = new(214, 186, 210, 118);
-    internal static readonly Color PetalColor = new(238, 52, 82, 205);
+    internal static readonly Color RainHeadColor = new(220, 206, 232);
+    internal static readonly Color RainCrimsonHeadColor = new(255, 134, 158);
+    internal static readonly Color RainTailColor = new(118, 96, 146);
+    internal static readonly Color WaterRippleColor = new(235, 72, 104);
+    internal static readonly Color WaterRippleSoftColor = new(166, 140, 188);
+    internal static readonly Color PetalColor = new(238, 52, 82);
+    internal static readonly Color PetalHighlightColor = new(255, 120, 140);
 }

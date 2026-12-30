@@ -137,23 +137,31 @@ float4 PS_PanelVoid(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : CO
 // -----------------------------------------------------------------------------
 float4 PS_IconSingularity(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0) : COLOR0
 {
-    float2 res = max(uResolution, float2(2.0, 2.0));
-    float2 snapPx = floor(coords * res * 0.5) * 2.0;
-    float2 uv = (snapPx + 1.0) / res;
+    // Lock strictly to the 40x40 logical pixel-art grid of the icon sprites so
+    // water ripples and glints step in crisp whole art pixels on both 80x80 and 40x40 icons.
+    float2 artCell = floor(coords * 40.0);
+    float2 uv = (artCell + 0.5) / 40.0;
 
-    float motionScale = lerp(1.0, 0.35, saturate(uReducedFlash));
+    float motionScale = lerp(1.0, 0.42, saturate(uReducedFlash));
     float t = uTime * motionScale;
     float hover = saturate(uHover);
-    float pulseAmp = lerp(1.0, 0.28, saturate(uReducedFlash));
+    float pulseAmp = lerp(1.0, 0.35, saturate(uReducedFlash));
 
-    // Mode 1 (Water): gentle 2px-snapped horizontal ripple distortion strictly below the y=25 horizon line (25.5/40 = 0.6375).
-    float waterZone = smoothstep(0.675, 0.72, uv.y);
-    float rippleWave = sin(uv.y * 54.0 - t * 3.8 + sin(uv.x * 16.0 + t * 1.4) * 1.2);
-    float rawWaterX = clamp(uv.x + rippleWave * 0.016 * waterZone * (0.85 + 0.35 * hover), 0.0, 1.0);
-    float2 waterUv = float2(
-        (floor(rawWaterX * res.x * 0.5) * 2.0 + 1.0) / res.x,
-        uv.y
-    );
+    // Mode 1 (Water): crisp art-pixel horizontal scanline ripple strictly below the
+    // y = 25 crimson horizon line (rows 26..37 inside the frame cutout).
+    float isBelowHorizon = step(25.5, artCell.y) * step(artCell.y, 37.5);
+    float waterDepth = saturate((artCell.y - 25.0) / 12.0);
+    float primaryWave = sin(artCell.y * 1.15 - t * 4.4 + sin(artCell.x * 0.32 + t * 1.7) * 1.15);
+    float crossWave = 0.55 * sin(artCell.y * 2.15 + t * 3.1 - artCell.x * 0.26);
+    float waveSum = primaryWave + crossWave;
+    float ampCells = lerp(0.60, 1.35, waterDepth) * (1.0 + 0.30 * hover) * lerp(1.0, 0.55, saturate(uReducedFlash));
+
+    // Round to whole art-pixel shifts (-2..+2) using ps_3_0-safe floor(x + 0.5)
+    // and clamp inside the frame cutout (x in [2..37]) so borders never bleed in.
+    float rawShift = waveSum * ampCells * isBelowHorizon;
+    float shiftCells = clamp(floor(rawShift + 0.5), -2.0, 2.0);
+    float shiftedX = clamp(artCell.x + shiftCells, 2.0, 37.0);
+    float2 waterUv = float2((shiftedX + 0.5) / 40.0, uv.y);
 
     float4 baseSample = tex2D(uImage0, uv);
     float4 waterSample = tex2D(uImage0, waterUv);
@@ -177,14 +185,29 @@ float4 PS_IconSingularity(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0
     }
     else
     {
-        // Water: ripple-offset sprite + shimmering scarlet horizon reflection (horizon at y=25 -> 0.6375).
-        float horizonGlow = exp(-(((uv.y - 0.6375) / 0.055) * ((uv.y - 0.6375) / 0.055)));
-        float reflStreak = exp(-(((uv.x - 0.465) / 0.20) * ((uv.x - 0.465) / 0.20)));
-        float shimmer = (0.5 + 0.5 * rippleWave) * waterZone;
+        // Horizon line shimmer (row 25): traveling scarlet-rose glint along the water's edge.
+        float isHorizon = step(24.5, artCell.y) * step(artCell.y, 25.5);
+        float horizonTravel = 0.5 + 0.5 * sin(artCell.x * 0.45 - t * 3.4);
+        float horizonPulse = isHorizon * (0.14 + 0.22 * horizonTravel * horizonTravel);
 
+        // Traveling 1-art-pixel-tall horizontal wave crests gliding across the dark water (rows 26..37).
+        float crestField =
+            sin(artCell.x * 0.40 - t * 2.8 + artCell.y * 1.55)
+            + 0.65 * sin(artCell.x * 0.72 + t * 2.1 - artCell.y * 2.25);
+        float crestBar = step(1.12, crestField) * isBelowHorizon;
+
+        // Traveling crimson reflection shimmer centered beneath the black hole.
+        float reflColumn = exp(-(((uv.x - 0.475) / 0.26) * ((uv.x - 0.475) / 0.26)));
+        float reflShimmer = saturate(0.5 + 0.5 * primaryWave) * isBelowHorizon;
+        float paintedLum = max(waterSample.r, max(waterSample.g, waterSample.b));
+        float isReflection = smoothstep(0.18, 0.42, paintedLum) * isBelowHorizon;
+
+        float3 crestTint = lerp(uVioletColor * 0.58 + float3(0.08, 0.06, 0.12), uCrimsonColor * 0.95, reflColumn);
         float3 rgb = waterSample.rgb;
-        rgb += uCrimsonColor * (horizonGlow * 0.12 + shimmer * reflStreak * 0.16)
-            * (0.85 + 0.55 * hover) * pulseAmp * waterSample.a;
+        rgb += uCrimsonColor * horizonPulse * (0.85 + 0.45 * hover) * pulseAmp * waterSample.a;
+        rgb += crestTint * crestBar * (0.28 + 0.18 * hover) * pulseAmp * waterSample.a;
+        rgb += uCrimsonColor * reflShimmer * reflColumn * (0.12 + 0.16 * hover + 0.14 * isReflection) * pulseAmp * waterSample.a;
+
         rgb = ApplyEnabledGrade(rgb);
         float a = waterSample.a * sampleColor.a;
         return float4(rgb * sampleColor.rgb, a);
