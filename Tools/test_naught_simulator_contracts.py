@@ -445,7 +445,7 @@ class SimulatorContractTests(unittest.TestCase):
     def test_balance_profile_parser_parity_and_missing_const_or_lc_raises(self):
         import re
 
-        profile_cs = (simulator.WEEP_ROOT / "Common" / "NaughtBalanceProfile.cs").read_text(encoding="utf-8")
+        profile_cs = (simulator.WEEP_ROOT / "Common" / "Tuning" / "NaughtBalanceProfile.cs").read_text(encoding="utf-8")
         expected_props = set(re.findall(r"public\s+[\w<>]+\s+(\w+)\s*\{\s*get;\s*init;\s*\}", profile_cs))
         self.assertGreater(len(expected_props), 0)
 
@@ -468,11 +468,11 @@ class SimulatorContractTests(unittest.TestCase):
         parsed = simulator.parse_profile_block(no_trailing_comma, "Synthetic")
         self.assertEqual(parsed, {"BaseSwordDamage": 12, "ExFollowUpCooldownTicks": 1080})
 
-        balance_text = (simulator.WEEP_ROOT / "Common" / "WeepBalance.cs").read_text(encoding="utf-8")
-        lc_text = (simulator.WEEP_ROOT / "Common" / "WeepLightConeTuning.cs").read_text(encoding="utf-8")
+        balance_text = (simulator.WEEP_ROOT / "Common" / "Tuning" / "WeepBalance.cs").read_text(encoding="utf-8")
+        lc_text = (simulator.WEEP_ROOT / "Common" / "Tuning" / "WeepLightConeTuning.cs").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as temp:
-            common = Path(temp) / "Common"
-            common.mkdir()
+            common = Path(temp) / "Common" / "Tuning"
+            common.mkdir(parents=True)
             (common / "WeepBalance.cs").write_text(
                 re.sub(r".*SureHitRailDefPen.*\n", "", balance_text),
                 encoding="utf-8",

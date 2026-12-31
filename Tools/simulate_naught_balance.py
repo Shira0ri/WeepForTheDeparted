@@ -1,6 +1,6 @@
 """Deterministic tick-level single-target rotation simulator for Naught (WeepForTheDeparted).
 
-Reads live constants from Common/WeepBalance.cs & Common/WeepLightConeTuning.cs,
+Reads live constants from Common/Tuning/WeepBalance.cs & Common/Tuning/WeepLightConeTuning.cs,
 simulates Naught's full combat rotation across ChrysosLib progression unlock nodes,
 and compares current WeepBalance base damage tables against ClassSetupData Boss-TTK curves.
 
@@ -139,8 +139,8 @@ def parse_profile_block(text: str, name: str, profiles: dict | None = None) -> d
 
 
 def load_weep_balance() -> dict:
-    text = (WEEP_ROOT / "Common" / "WeepBalance.cs").read_text(encoding="utf-8")
-    lc_text = (WEEP_ROOT / "Common" / "WeepLightConeTuning.cs").read_text(encoding="utf-8")
+    text = (WEEP_ROOT / "Common" / "Tuning" / "WeepBalance.cs").read_text(encoding="utf-8")
+    lc_text = (WEEP_ROOT / "Common" / "Tuning" / "WeepLightConeTuning.cs").read_text(encoding="utf-8")
 
     def parse_lc_arr(name: str) -> list[float]:
         m = re.search(rf"{name}\s*=\s*\[([^\]]+)\]", lc_text)
@@ -245,7 +245,7 @@ def simulate_rotation(
     if ruin_override is not None:
         ruin = ruin_override
 
-    # Effective speed scaling (mirrors Common/NaughtAttackSpeed.cs)
+    # Effective speed scaling (mirrors Common/Tuning/NaughtAttackSpeed.cs)
     melee_spd = max(0.01, 1.0 + atk_spd_bonus)
     lmb_floor = prof.get("LmbSwingSpeedFloor", 0.70)
     lmb_cap = prof.get("LmbSwingSpeedCap", 2.25)
@@ -909,8 +909,8 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
         "scenario": scenario, "rail_hit_rate": rail_hit_rate, "has_sig": has_sig,
         "ext_debuffs": ext_debuffs, "target_source": source_provenance(CURVE_CSV),
         "input_source": source_provenance(STATS_CSV),
-        "balance_source": [source_provenance(WEEP_ROOT / "Common" / "WeepBalance.cs"),
-                           source_provenance(WEEP_ROOT / "Common" / "WeepLightConeTuning.cs")],
+        "balance_source": [source_provenance(WEEP_ROOT / "Common" / "Tuning" / "WeepBalance.cs"),
+                           source_provenance(WEEP_ROOT / "Common" / "Tuning" / "WeepLightConeTuning.cs")],
     }
     for row in rows:
         row["comparability"] = provenance

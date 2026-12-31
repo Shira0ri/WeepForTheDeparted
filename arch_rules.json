@@ -183,8 +183,7 @@
       "zone": "entry",
       "domainKey": "net",
       "files": [
-        "Common/WeepProjectileKinds.cs",
-        "Common/Networking/{WeepModRuntime,WeepRoutingTypes,WeepNpcRef,WeepProjectileRef,WeepCueTarget,WeepCueId}.cs"
+        "Common/Networking/{WeepProjectileKinds,WeepModRuntime,WeepRoutingTypes,WeepNpcRef,WeepProjectileRef,WeepCueTarget,WeepCueId}.cs"
       ],
       "responsibility": "Runtime handle, NPC generation table and entity/cue leaf primitives",
       "isNoiseDefault": false
@@ -206,7 +205,7 @@
       "zone": "tuning",
       "domainKey": "tuning",
       "files": [
-        "Common/{WeepBalance,NaughtBalanceProfile,NaughtAttackSpeed,WeepLightConeTuning,WeepCompatibility,WeepTextFormatting}.cs",
+        "Common/Tuning/{WeepBalance,NaughtBalanceProfile,NaughtAttackSpeed,WeepLightConeTuning,WeepCompatibility,WeepTextFormatting}.cs",
         "Common/Configs/*.cs"
       ],
       "responsibility": "Balance profiles, attack speed, compatibility, text formatting and configs",
@@ -218,8 +217,7 @@
       "zone": "tuning",
       "domainKey": "tuning",
       "files": [
-        "Common/{WeepOctobolt,CrimsonKnotVisual,WeepAudio,ScreenBreak*,RainbladeFlower,NaughtSureHitDebug,WeepDistortion,WeepEntityChain,WeepMist}*Tuning.cs",
-        "Common/{OctoboltClonePosePreset,WeepSound,WeepPalette}.cs"
+        "Common/Tuning/{CrimsonKnotVisualTuning,RainbladeFlowerTuning,ScreenBreakFinisherTuning,ScreenBreakMeshTuning,WeepOctoboltTuning,WeepSound,WeepPresentationTuning}.cs"
       ],
       "responsibility": "Audio, palette, pose, VFX and post-process tuning",
       "isNoiseDefault": true
@@ -230,7 +228,7 @@
       "zone": "tuning",
       "domainKey": "tuning",
       "files": [
-        "Common/{NihilityDomainVisualTuning,DomainStarTuning,DomainWaveTuning,NaughtDomainAttackTuning,DomainEligibilityParams}.cs"
+        "Common/Tuning/NihilityDomainTuning.cs"
       ],
       "responsibility": "Domain palette, starfield lensing, wave, attack visual and eligibility parameters",
       "isNoiseDefault": true
@@ -469,15 +467,6 @@
         "Common/Visuals/Knot/CrimsonKnot{Indicator,Sprite}Renderer.cs"
       ],
       "responsibility": "Pure visual renderers for Withered River body shaders, NPC charm indicators and knot sprites",
-      "isNoiseDefault": false
-    },
-    {
-      "id": "player-visuals",
-      "name": "Naught Player Presentation",
-      "zone": "visuals",
-      "domainKey": "visuals",
-      "files": [],
-      "responsibility": "Merged into NaughtClientSync (player-leaves)",
       "isNoiseDefault": false
     },
     {

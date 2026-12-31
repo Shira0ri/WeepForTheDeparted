@@ -9,7 +9,7 @@
 | Progression | `sealed` | `zero` | 1 |
 | Leaf State Controllers | `sealed` | `zero` | 4 |
 | Time Control | `sealed` | `zero` | 1 |
-| Visuals & Rendering | `sealed` | `zero` | 23 |
+| Visuals & Rendering | `sealed` | `zero` | 22 |
 | Shaders | `sealed` | `zero` | 1 |
 | Particles | `sealed` | `zero` | 1 |
 | UI & Ledger | `sealed` | `zero` | 1 |
@@ -20,16 +20,16 @@
 | Subsystem | Zone | Files | Responsibility |
 |---|---|---|---|
 | Mod Entry | `entry` | `WeepForTheDepartedMod.cs` | Mod lifecycle, compatibility init and packet dispatch |
-| Routing Primitives | `entry` | `Common/WeepProjectileKinds.cs`, `Common/Networking/{WeepModRuntime,WeepRoutingTypes,WeepNpcRef,WeepProjectileRef,WeepCueTarget,WeepCueId}.cs` | Runtime handle, NPC generation table and entity/cue leaf primitives |
+| Routing Primitives | `entry` | `Common/Networking/{WeepProjectileKinds,WeepModRuntime,WeepRoutingTypes,WeepNpcRef,WeepProjectileRef,WeepCueTarget,WeepCueId}.cs` | Runtime handle, NPC generation table and entity/cue leaf primitives |
 | Cue Router | `entry` | `Common/Networking/WeepCueRouter*.cs` | Routed feedback dispatch, PresentationCue framing, dedup and delivery |
 
 ## Balance, Tuning & Config
 
 | Subsystem | Zone | Files | Responsibility |
 |---|---|---|---|
-| Balance & Config | `tuning` | `Common/{WeepBalance,NaughtBalanceProfile,NaughtAttackSpeed,WeepLightConeTuning,WeepCompatibility,WeepTextFormatting}.cs`, `Common/Configs/*.cs` | Balance profiles, attack speed, compatibility, text formatting and configs |
-| Presentation Tuning | `tuning` | `Common/{WeepOctobolt,CrimsonKnotVisual,WeepAudio,ScreenBreak*,RainbladeFlower,NaughtSureHitDebug,WeepDistortion,WeepEntityChain,WeepMist}*Tuning.cs`, `Common/{OctoboltClonePosePreset,WeepSound,WeepPalette}.cs` | Audio, palette, pose, VFX and post-process tuning |
-| Domain Tuning | `tuning` | `Common/{NihilityDomainVisualTuning,DomainStarTuning,DomainWaveTuning,NaughtDomainAttackTuning,DomainEligibilityParams}.cs` | Domain palette, starfield lensing, wave, attack visual and eligibility parameters |
+| Balance & Config | `tuning` | `Common/Tuning/{WeepBalance,NaughtBalanceProfile,NaughtAttackSpeed,WeepLightConeTuning,WeepCompatibility,WeepTextFormatting}.cs`, `Common/Configs/*.cs` | Balance profiles, attack speed, compatibility, text formatting and configs |
+| Presentation Tuning | `tuning` | `Common/Tuning/{CrimsonKnotVisualTuning,RainbladeFlowerTuning,ScreenBreakFinisherTuning,ScreenBreakMeshTuning,WeepOctoboltTuning,WeepSound,WeepPresentationTuning}.cs` | Audio, palette, pose, VFX and post-process tuning |
+| Domain Tuning | `tuning` | `Common/Tuning/NihilityDomainTuning.cs` | Domain palette, starfield lensing, wave, attack visual and eligibility parameters |
 
 ## Progression
 
@@ -58,7 +58,6 @@
 |---|---|---|---|
 | Visual Contracts & Buckets | `visuals` | `Common/Visuals/Contracts/*.cs`, `Common/Visuals/Core/{WeepVisualFrameBuckets,NaughtRenderableContracts}.cs` | Pure leaf renderable interfaces, host callback seam and frame buckets |
 | Crimson Knot & Wither Renderers | `visuals` | `Common/Visuals/Knot/CrimsonKnot{Indicator,Sprite}Renderer.cs` | Pure visual renderers for Withered River body shaders, NPC charm indicators and knot sprites |
-| Naught Player Presentation | `visuals` |  | Merged into NaughtClientSync (player-leaves) |
 | Ultimate Choreography & VFX | `visuals` | `Common/Visuals/Ultimate/Ultimate*.cs` | Pure ultimate 3D choreography state, pose evaluators and VFX presentation |
 | Swing, Clone & Cross-Rift Presentation | `visuals` | `Common/Visuals/Slash/{NaughtClone*,NaughtHeldSwing*,NaughtSureHitDebugRenderer}.cs`, `Common/Visuals/Octobolt/{OctoboltCrossRift*,OctoboltCycleSlashVisuals}.cs` | Presenters, pose renderers, geometry and VFX for swing, clone and cross-rift |
 | Render Scopes & Primitives | `visuals` | `Common/Visuals/Core/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive, SpriteBatch and reflection scopes, quads, lines and circles |

@@ -150,7 +150,7 @@ class RainbladePetalTests(unittest.TestCase):
         root_y = ph * 0.5
 
         iw, ih = petal.INK_SPLASH_OUT_SIZE
-        tuning = (petal.ROOT / 'Common/RainbladeFlowerTuning.cs').read_text()
+        tuning = (petal.ROOT / 'Common/Tuning/RainbladeFlowerTuning.cs').read_text()
         for name, expected in (
             ('CoreTextureSize', petal.CORE_SIZE),
             ('CoreDiamondHalfWidthRatio', petal.DIAMOND_RX),
