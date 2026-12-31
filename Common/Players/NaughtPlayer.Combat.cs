@@ -118,7 +118,7 @@ public partial class NaughtPlayer : ModPlayer
         ArgumentNullException.ThrowIfNull(target);
         MarkE2CombatActivity(target, damageDone);
 
-        if (!suppressNaughtItemOnHit && WeepProjectileKinds.IsNaughtItemType(item.type))
+        if (!strikeState.SuppressNaughtItemOnHit && WeepProjectileKinds.IsNaughtItemType(item.type))
         {
             TryApplyTideHitDebuffs(target);
             TryApplyDomainShred(target, damageDone);

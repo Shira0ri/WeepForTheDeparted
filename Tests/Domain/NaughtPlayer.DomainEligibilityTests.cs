@@ -28,18 +28,18 @@ public partial class NaughtPlayer
 
         var player = new NaughtPlayer();
         var source = new Projectile();
-        player.isInsideStrikeNPC = true;
-        player.strikeDomainSource = source;
-        player.strikeDomainEligibility = DomainEligibilityParams.Full;
+        player.strikeState.IsInsideStrikeNPC = true;
+        player.strikeState.StrikeDomainSource = source;
+        player.strikeState.StrikeDomainEligibility = DomainEligibilityParams.Full;
         if (
             player.GetAttackDomainEligibility(source) != DomainEligibilityParams.Full
             || player.GetAttackDomainEligibility(new Projectile()) != DomainEligibilityParams.None
         )
             throw new InvalidOperationException("Strike eligibility escaped its source.");
-        player.strikeDomainSource = null;
+        player.strikeState.StrikeDomainSource = null;
         if (player.GetAttackDomainEligibility(null) != DomainEligibilityParams.Full)
             throw new InvalidOperationException("Null-source strike lost scoped eligibility.");
-        player.isInsideStrikeNPC = false;
+        player.strikeState.IsInsideStrikeNPC = false;
         if (player.GetAttackDomainEligibility(null) != DomainEligibilityParams.None)
             throw new InvalidOperationException("Eligibility escaped its strike context.");
         VerifyDescendantPayload();

@@ -102,7 +102,7 @@
 | Subsystem | Zone | Files | Responsibility |
 |---|---|---|---|
 | Items | `combat-peer` | `Content/Items/{Weapons/Naught,Accessories/AlongThePassingShore,Debug/NihilityDebugItem}.cs` | Weapon input dispatch, Signature Light Cone accessory and debug controls |
-| Player State & Combat | `combat-peer` | `Common/Players/{NaughtPlayer*,AcheronLightConePlayer,NihilityDebugPlayer,UltCameraSystem}.cs` | NaughtPlayer combat/domain/net/input, Light Cone runtime, debug and camera |
+| Player State & Combat | `combat-peer` | `Common/Players/{NaughtPlayer*,NaughtArmPoseHook,NaughtStrikeExecutor,NaughtDebuffApplier,AcheronLightConePlayer,NihilityDebugPlayer,UltCameraSystem}.cs` | NaughtPlayer combat/domain/net/input, Light Cone runtime, debug and camera |
 | Octobolt Controller | `combat-peer` | `Common/Players/OctoboltVolleyController*.cs` | Player-owned volley state, planning, rewards and execution |
 | Knot & Debuff NPC State | `combat-peer` | `Common/GlobalNPCs/CrimsonKnot*.cs` | CrimsonKnotGlobalNpc attribution, targeting, charm engine/fx and knot presentation |
 | Debuff & Knot Systems | `combat-peer` | `Common/Systems/{CrimsonKnotSystem*,AttributedNpcDebuffSystem*,Debuff*,LegacyBladeCompatBridge}.cs` | Knot passes, attributed debuff adapters, reward policy and ally bridge |

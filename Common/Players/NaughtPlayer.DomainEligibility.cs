@@ -5,57 +5,6 @@ namespace WeepForTheDeparted.Common.Players;
 
 public partial class NaughtPlayer
 {
-    private DomainEligibilityParams strikeDomainEligibility;
-    private Projectile? strikeDomainSource;
-
-    private (
-        bool Ultimate,
-        bool E6Inherited,
-        bool Inside,
-        DomainEligibilityParams Eligibility,
-        Projectile? Source
-    ) EnterStrikeDomainContext(
-        Projectile? source,
-        bool isUltimate,
-        bool isE6InheritedUlt,
-        DomainEligibilityParams eligibility
-    )
-    {
-        var previous = (
-            activeStrikeIsUltimate,
-            activeStrikeIsE6InheritedUlt,
-            isInsideStrikeNPC,
-            strikeDomainEligibility,
-            strikeDomainSource
-        );
-        strikeDomainEligibility =
-            eligibility != DomainEligibilityParams.None
-                ? eligibility
-                : GetProjectileDomainEligibility(source);
-        strikeDomainSource = source;
-        activeStrikeIsUltimate = isUltimate || IsUltimateProjectile(source);
-        activeStrikeIsE6InheritedUlt = isE6InheritedUlt;
-        isInsideStrikeNPC = true;
-        return previous;
-    }
-
-    private void RestoreStrikeDomainContext(
-        (
-            bool Ultimate,
-            bool E6Inherited,
-            bool Inside,
-            DomainEligibilityParams Eligibility,
-            Projectile? Source
-        ) previous
-    ) =>
-        (
-            activeStrikeIsUltimate,
-            activeStrikeIsE6InheritedUlt,
-            isInsideStrikeNPC,
-            strikeDomainEligibility,
-            strikeDomainSource
-        ) = previous;
-
     internal static bool AllowsDomainE4(DomainEligibilityParams eligibility, bool inside) =>
         NaughtCombatMath.AllowsDomainE4(eligibility, inside);
 
@@ -66,9 +15,7 @@ public partial class NaughtPlayer
     ) => NaughtCombatMath.AllowsDomainShred(eligibility, full, inside);
 
     internal DomainEligibilityParams GetAttackDomainEligibility(Projectile? source) =>
-        isInsideStrikeNPC && ReferenceEquals(source, strikeDomainSource)
-            ? strikeDomainEligibility
-            : GetProjectileDomainEligibility(source);
+        strikeState.GetAttackDomainEligibility(source);
 
     internal static DomainEligibilityParams GetProjectileDomainEligibility(Projectile? source) =>
         GetModProjectileDomainEligibility(source?.ModProjectile);

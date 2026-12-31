@@ -4,8 +4,6 @@ using Terraria.Graphics;
 using Terraria.Graphics.Renderers;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
-using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Common.Visuals.Ult3D;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.Players;
@@ -28,29 +26,13 @@ public partial class NaughtPlayer
         On_LegacyPlayerRenderer.DrawPlayerInternal -= DrawWithNaughtArmPose;
     }
 
-    private static bool IsWorldPlayer(Player player) =>
-        player != null
-        && (uint)player.whoAmI < Main.maxPlayers
-        && ReferenceEquals(Main.player[player.whoAmI], player);
-
-    private static bool IsHoldingNaught(Player player) =>
-        player != null
-        && player.active
-        && !player.dead
-        && !player.ghost
-        && player.HeldItem != null
-        && WeepProjectileKinds.IsNaughtItemType(player.HeldItem.type);
-
-    private static bool IsIdleSheathPose(Player player, ModProjectile? controller) =>
-        player.itemAnimation <= 0 && controller == null;
-
     internal static bool CanDrawIdleSheath(Player player)
     {
-        if (!IsHoldingNaught(player))
+        if (!NaughtArmPoseHook.IsHoldingNaught(player))
             return false;
 
-        if (IsWorldPlayer(player))
-            return IsIdleSheathPose(player, FindArmPoseController(player));
+        if (NaughtArmPoseHook.IsWorldPlayer(player))
+            return player.itemAnimation <= 0 && FindArmPoseController(player) == null;
 
         return player.itemAnimation <= 0
             && player.ownedProjectileCounts[WeepProjectileKinds.NaughtHeldSwingType] == 0
@@ -105,7 +87,7 @@ public partial class NaughtPlayer
     {
         ModProjectile? controller =
             !headOnly
-            && IsWorldPlayer(drawPlayer)
+            && NaughtArmPoseHook.IsWorldPlayer(drawPlayer)
             && drawPlayer.active
             && !drawPlayer.dead
             && !drawPlayer.ghost
@@ -113,11 +95,14 @@ public partial class NaughtPlayer
                 : null;
         if (
             headOnly
-            || !IsWorldPlayer(drawPlayer)
+            || !NaughtArmPoseHook.IsWorldPlayer(drawPlayer)
             || !drawPlayer.active
             || drawPlayer.dead
             || drawPlayer.ghost
-            || (controller is not SlashedDreamUltimate && !IsHoldingNaught(drawPlayer))
+            || (
+                controller is not SlashedDreamUltimate
+                && !NaughtArmPoseHook.IsHoldingNaught(drawPlayer)
+            )
         )
         {
             orig(
@@ -135,7 +120,8 @@ public partial class NaughtPlayer
             return;
         }
 
-        DrawWithSavedNaughtPose(
+        NaughtArmPoseHook.PoseOverride pose = ResolvePoseOverride(drawPlayer, controller);
+        NaughtArmPoseHook.DrawWithSavedPose(
             orig,
             renderer,
             camera,
@@ -147,71 +133,17 @@ public partial class NaughtPlayer
             alpha,
             scale,
             headOnly,
-            controller
+            in pose
         );
     }
 
-    private static void DrawWithSavedNaughtPose(
-        On_LegacyPlayerRenderer.orig_DrawPlayerInternal orig,
-        LegacyPlayerRenderer renderer,
-        Camera camera,
+    private static NaughtArmPoseHook.PoseOverride ResolvePoseOverride(
         Player drawPlayer,
-        Vector2 position,
-        float rotation,
-        Vector2 rotationOrigin,
-        float shadow,
-        float alpha,
-        float scale,
-        bool headOnly,
         ModProjectile? controller
     )
     {
-        var frontArm = drawPlayer.compositeFrontArm;
-        var backArm = drawPlayer.compositeBackArm;
-        var bodyFrame = drawPlayer.bodyFrame;
-        int direction = drawPlayer.direction;
-        float gravDir = drawPlayer.gravDir;
-        try
-        {
-            ApplyNaughtArmPoseOverride(drawPlayer, controller);
-            orig(
-                renderer,
-                camera,
-                drawPlayer,
-                position,
-                rotation,
-                rotationOrigin,
-                shadow,
-                alpha,
-                scale,
-                headOnly
-            );
-        }
-        finally
-        {
-            drawPlayer.compositeFrontArm = frontArm;
-            drawPlayer.compositeBackArm = backArm;
-            if (controller is SlashedDreamUltimate)
-            {
-                drawPlayer.bodyFrame = bodyFrame;
-                drawPlayer.direction = direction;
-                drawPlayer.gravDir = gravDir;
-            }
-        }
-    }
-
-    private static void ApplyNaughtArmPoseOverride(Player drawPlayer, ModProjectile? controller)
-    {
         if (controller is SlashedDreamUltimate ultimate)
-        {
-            UltPlayerPose pose = ultimate.GetPlayerPose(drawPlayer);
-            drawPlayer.direction = pose.Direction;
-            drawPlayer.gravDir = pose.GravDir;
-            drawPlayer.bodyFrame = pose.BodyFrame;
-            drawPlayer.compositeFrontArm = pose.FrontArm;
-            drawPlayer.compositeBackArm = pose.BackArm;
-            return;
-        }
+            return NaughtArmPoseHook.PoseOverride.FromUlt(ultimate.GetPlayerPose(drawPlayer));
 
         if (
             controller is NaughtHeldSwing swing
@@ -222,37 +154,18 @@ public partial class NaughtPlayer
                 out var backStretch
             )
         )
-        {
-            drawPlayer.SetCompositeArmFront(true, frontStretch, frontRotation);
-            drawPlayer.SetCompositeArmBack(true, backStretch, backRotation);
-            return;
-        }
+            return NaughtArmPoseHook.PoseOverride.FromSwing(
+                frontRotation,
+                frontStretch,
+                backRotation,
+                backStretch
+            );
 
         if (controller is NaughtDash)
-        {
-            float dir = drawPlayer.direction;
-            float g = drawPlayer.gravDir;
-            drawPlayer.SetCompositeArmFront(
-                true,
-                Player.CompositeArmStretchAmount.Full,
-                -dir * 1.35f * g
-            );
-            drawPlayer.SetCompositeArmBack(
-                true,
-                Player.CompositeArmStretchAmount.ThreeQuarters,
-                dir * 0.85f * g
-            );
-            return;
-        }
+            return NaughtArmPoseHook.PoseOverride.Dash;
 
-        if (IsIdleSheathPose(drawPlayer, controller))
-        {
-            float idleRotation = -drawPlayer.direction * 0.28f * drawPlayer.gravDir;
-            drawPlayer.SetCompositeArmFront(
-                true,
-                Player.CompositeArmStretchAmount.Quarter,
-                idleRotation
-            );
-        }
+        return drawPlayer.itemAnimation <= 0 && controller == null
+            ? NaughtArmPoseHook.PoseOverride.IdleSheath
+            : default;
     }
 }

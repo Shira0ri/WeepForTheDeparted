@@ -319,7 +319,7 @@
       "zone": "combat-peer",
       "domainKey": "player",
       "files": [
-        "Common/Players/{NaughtPlayer*,AcheronLightConePlayer,NihilityDebugPlayer,UltCameraSystem}.cs"
+        "Common/Players/{NaughtPlayer*,NaughtArmPoseHook,NaughtStrikeExecutor,NaughtDebuffApplier,AcheronLightConePlayer,NihilityDebugPlayer,UltCameraSystem}.cs"
       ],
       "responsibility": "NaughtPlayer combat/domain/net/input, Light Cone runtime, debug and camera",
       "isNoiseDefault": false
@@ -1200,7 +1200,7 @@
       "defaultCap": 500,
       "overrides": {
         "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 2321,
-        "WeepForTheDeparted.Common.Players.NaughtPlayer": 2725,
+        "WeepForTheDeparted.Common.Players.NaughtPlayer": 2321,
         "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 1689,
         "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 695,
         "WeepForTheDeparted.Common.Visuals.RainbladeFlowerSystem": 794,
@@ -1231,7 +1231,7 @@
     "maxEfferentFanOut": {
       "defaultCap": 12,
       "overrides": {
-        "WeepForTheDeparted.Common.Players.NaughtPlayer": 40,
+        "WeepForTheDeparted.Common.Players.NaughtPlayer": 39,
         "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 28,
         "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 29,
         "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub": 26,

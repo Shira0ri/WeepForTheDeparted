@@ -277,16 +277,18 @@ public partial class NaughtPlayer
     private static void VerifyE6InheritedContextIsolation()
     {
         var player = (NaughtPlayer)new NaughtPlayer().NewInstance(new Player { active = true });
-        var prev = player.EnterStrikeDomainContext(
+        var prev = NaughtStrikeExecutor.EnterDomainContext(
+            ref player.strikeState,
             source: null,
             isUltimate: false,
             isE6InheritedUlt: true,
-            DomainEligibilityParams.None
+            DomainEligibilityParams.None,
+            player.IsUltimateProjectile
         );
-        if (!player.activeStrikeIsE6InheritedUlt)
+        if (!player.strikeState.ActiveStrikeIsE6InheritedUlt)
             throw new InvalidOperationException("EnterStrikeDomainContext did not store E6 flag.");
-        player.RestoreStrikeDomainContext(prev);
-        if (player.activeStrikeIsE6InheritedUlt)
+        NaughtStrikeExecutor.RestoreDomainContext(ref player.strikeState, in prev);
+        if (player.strikeState.ActiveStrikeIsE6InheritedUlt)
             throw new InvalidOperationException("RestoreStrikeDomainContext leaked E6 flag.");
     }
 

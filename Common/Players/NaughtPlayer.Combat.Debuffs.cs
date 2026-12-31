@@ -6,7 +6,6 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
-using WeepForTheDeparted.Content.Buffs;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -20,91 +19,59 @@ public partial class NaughtPlayer : ModPlayer
         TryApplyWitheredRiverDebuff(target);
     }
 
-    public void TryApplyAbyssGripDebuff(NPC target)
-    {
-        if (target == null)
-            return;
-        if (!WeepNet.Authority || !HasAbyssGrip || !CrimsonKnotTargeting.IsDebuffTarget(target))
-            return;
-
-        NPC anchor = CrimsonKnotTargeting.ResolveKnotAnchor(target) ?? target;
-        AttributedNpcDebuffSystem.Apply(
+    public void TryApplyAbyssGripDebuff(NPC target) =>
+        NaughtDebuffApplier.TryApplyAbyssGrip(
             Player,
-            anchor,
-            ModContent.BuffType<AbyssGripDebuff>(),
-            AbyssGripDebuffDuration
+            target,
+            WeepNet.Authority,
+            HasAbyssGrip,
+            AbyssGripDebuffDuration,
+            static (p, a, d, dur) => AttributedNpcDebuffSystem.Apply(p, a, d, dur)
         );
-    }
 
     public void TryApplyWitheredRiverDebuff(NPC target)
     {
-        if (target == null)
-            return;
-        if (!WeepNet.Authority || !HasWitheredRiver || !CrimsonKnotTargeting.IsDebuffTarget(target))
+        if (
+            target == null
+            || !WeepNet.Authority
+            || !HasWitheredRiver
+            || !CrimsonKnotTargeting.IsDebuffTarget(target)
+        )
             return;
 
         NPC anchor = CrimsonKnotTargeting.ResolveKnotAnchor(target) ?? target;
         if (!anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData))
             return;
 
-        int debuffType = ModContent.BuffType<WitheredRiverDebuff>();
-        int nativeBefore = AttributedNpcDebuffSystem.ReadRemaining(anchor, debuffType);
-        int before = Math.Max(nativeBefore, anchorData.WitheredRiverFallbackTimer);
-        int after = AttributedNpcDebuffSystem.Apply(
-            Player,
-            anchor,
-            debuffType,
-            WitheredRiverDebuffDuration
+        var hooks = new NaughtDebuffApplier.DebuffHooks(
+            static (p, a, d, dur) => AttributedNpcDebuffSystem.Apply(p, a, d, dur),
+            AttributedNpcDebuffSystem.ReadRemaining,
+            static (p, a, d, b, f) =>
+                _ = AttributedNpcDebuffSystem.NotifyEffectiveApplication(p, a, d, b, f)
         );
+        if (
+            !NaughtDebuffApplier.TryApplyWitheredRiver(
+                Player,
+                target,
+                anchor,
+                ref anchorData.WitheredRiverFallbackTimer,
+                WitheredRiverDebuffDuration,
+                in hooks,
+                out bool isFirstApply
+            )
+        )
+            return;
 
-        if (Main.netMode != NetmodeID.MultiplayerClient)
-        {
-            if (after > 0)
-            {
-                if (after >= anchorData.WitheredRiverFallbackTimer)
-                    anchorData.WitheredRiverFallbackTimer = 0;
-                else
-                    after = anchorData.WitheredRiverFallbackTimer;
-            }
-            else
-            {
-                int duration = WitheredRiverDebuffDuration;
-                if (before == 0 && CrimsonKnotTargeting.IsBossTarget(anchor))
-                    duration = (int)
-                        MathF.Round(duration * WeepBalance.Active.WitheredRiverBossDurationMult);
-
-                after = Math.Max(before, duration);
-                anchorData.WitheredRiverFallbackTimer = after;
-                AttributedNpcDebuffSystem.NotifyEffectiveApplication(
-                    Player,
-                    anchor,
-                    debuffType,
-                    before,
-                    after
-                );
-            }
-        }
-
-        if (after > before)
-        {
-            if (Main.netMode == NetmodeID.Server)
-                WeepCueRouter.EmitTargeted(
-                    this,
-                    WeepCueId.WitheredRiverApply,
-                    target.Center,
-                    WeepCueTarget.FromNpc(anchor),
-                    variant: before == 0 ? (byte)1 : (byte)0
-                );
-            if (!Main.dedServ)
-            {
-                anchorData.WitheredRiverApplyFlash = 1f;
-                NaughtClientSync.SpawnWitheredRiverApplyBurst(
-                    Player.whoAmI,
-                    target.Center,
-                    before == 0
-                );
-            }
-        }
+        if (!Main.dedServ)
+            anchorData.WitheredRiverApplyFlash = 1f;
+        if (Main.netMode == NetmodeID.Server)
+            WeepCueRouter.EmitTargeted(
+                this,
+                WeepCueId.WitheredRiverApply,
+                target.Center,
+                WeepCueTarget.FromNpc(anchor),
+                variant: isFirstApply ? (byte)1 : (byte)0
+            );
     }
 
     internal static void PresentWitheredRiverApplyClient(
@@ -131,7 +98,11 @@ public partial class NaughtPlayer : ModPlayer
     }
 
     public bool IsTrueUltimateStrike(Projectile? sourceProj) =>
-        NaughtCombatMath.IsTrueUltimateStrike(sourceProj, activeStrikeIsUltimate, HasEidolon6);
+        NaughtCombatMath.IsTrueUltimateStrike(
+            sourceProj,
+            strikeState.ActiveStrikeIsUltimate,
+            HasEidolon6
+        );
 
     public static bool IsE6InheritedUltimateStrike(Projectile? sourceProj) =>
         NaughtCombatMath.IsE6InheritedUltimateStrike(sourceProj, HasEidolon6);
@@ -140,14 +111,14 @@ public partial class NaughtPlayer : ModPlayer
         NaughtCombatMath.IsCurrentE6InheritedUltimateStrike(
             sourceProj,
             HasEidolon6,
-            activeStrikeIsE6InheritedUlt
+            strikeState.ActiveStrikeIsE6InheritedUlt
         );
 
     public float GetKarmaSeverEffectiveness(Projectile? sourceProj) =>
         NaughtCombatMath.GetKarmaSeverEffectiveness(
             sourceProj,
-            activeStrikeIsUltimate,
-            activeStrikeIsE6InheritedUlt,
+            strikeState.ActiveStrikeIsUltimate,
+            strikeState.ActiveStrikeIsE6InheritedUlt,
             HasEidolon6
         );
 
@@ -164,7 +135,7 @@ public partial class NaughtPlayer : ModPlayer
     {
         ArgumentNullException.ThrowIfNull(damageType);
         if (
-            suppressNaughtHitModifiers
+            strikeState.SuppressNaughtHitModifiers
             || target == null
             || !target.active
             || !WeepCompatibility.IsNaughtDamageClass(damageType)
@@ -190,7 +161,7 @@ public partial class NaughtPlayer : ModPlayer
             profile,
             allyBonuses.Additive,
             allyBonuses.Ultimate,
-            isInsideStrikeNPC,
+            strikeState.IsInsideStrikeNPC,
             isTrueUlt,
             isE6InheritedUlt,
             HasEidolon4,
@@ -223,7 +194,7 @@ public partial class NaughtPlayer : ModPlayer
         if (
             NaughtCombatMath.CanApplyE1NativeCritBonus(
                 damageType,
-                isInsideStrikeNPC,
+                strikeState.IsInsideStrikeNPC,
                 HasEidolon1,
                 baseCritChanceForNative
             )

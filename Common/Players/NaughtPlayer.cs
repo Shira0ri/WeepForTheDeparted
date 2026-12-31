@@ -210,19 +210,15 @@ public partial class NaughtPlayer : ModPlayer
     internal int UltLockedSlot { get; set; } = -1;
     private int bladeUltimateCastId;
 
+    internal NaughtStrikeExecutor.State strikeState;
+
     public int CountActiveClones() => NaughtClone.CountForOwner(Player.whoAmI);
 
     public int ActiveCloneCount => CountActiveClones();
 
     private Item? lastKnownNaughtItem;
     private Item? fallbackNaughtItem;
-    private bool suppressNaughtHitModifiers;
-    private bool suppressNaughtItemOnHit;
-    private bool activeStrikeIsUltimate;
-    private bool activeStrikeIsE6InheritedUlt;
-    private bool isInsideStrikeNPC;
-    private bool isPropagatingMarionette;
-    public bool IsPropagatingMarionette => isPropagatingMarionette;
+    public bool IsPropagatingMarionette => strikeState.IsPropagatingMarionette;
 
     public const int E2CombatTimeoutTicks = WeepBalance.E2CombatTimeoutTicks;
     public static int E2SlashedDreamInterval => WeepBalance.Active.E2PassiveDreamIntervalTicks;

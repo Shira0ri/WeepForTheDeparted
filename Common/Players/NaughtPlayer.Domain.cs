@@ -2,10 +2,8 @@ using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ModLoader;
-using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Systems;
-using WeepForTheDeparted.Content.Buffs;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -33,29 +31,22 @@ public partial class NaughtPlayer : ModPlayer
 
     internal void TryApplyDomainShred(NPC target, int damageDone, Projectile? sourceProj = null)
     {
-        if (
-            !WeepNet.Authority
-            || !Player.active
-            || Player.dead
-            || Player.ghost
-            || damageDone <= 0
-            || TrueDamageHelper.IsDealingTrueDamage
-            || isPropagatingMarionette
-            || !CrimsonKnotTargeting.IsDebuffTarget(target)
-            || !AllowsDomainShred(
-                GetAttackDomainEligibility(sourceProj),
-                IsFullDomainActive,
-                IsTargetInFullDomain(target.Center)
-            )
-        )
-            return;
-
-        NPC anchor = CrimsonKnotTargeting.ResolveKnotAnchor(target) ?? target;
-        AttributedNpcDebuffSystem.Apply(
+        bool allowShred = AllowsDomainShred(
+            GetAttackDomainEligibility(sourceProj),
+            IsFullDomainActive,
+            IsTargetInFullDomain(target.Center)
+        );
+        var request = new NaughtDebuffApplier.DomainShredRequest(
             Player,
-            anchor,
-            ModContent.BuffType<NihilityDomainDebuff>(),
-            WeepBalance.ActiveDomainShredDurationTicks(HasEidolon4)
+            target,
+            damageDone,
+            WeepNet.Authority,
+            strikeState.IsPropagatingMarionette,
+            allowShred,
+            HasEidolon4
+        );
+        NaughtDebuffApplier.TryApplyDomainShred(in request, static (p, a, d, dur) =>
+            AttributedNpcDebuffSystem.Apply(p, a, d, dur)
         );
     }
 
