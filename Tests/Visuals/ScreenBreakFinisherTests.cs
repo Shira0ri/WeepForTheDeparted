@@ -545,11 +545,11 @@ internal static class ScreenBreakFinisherTests
     private static void CheckResurgeCameraFramingAndFacingCodec()
     {
         Check(
-            SlashedDreamUltimate.DecodeResurgeFacingVariant(
-                SlashedDreamUltimate.EncodeResurgeFacingVariant(1)
+            UltimateStrikePlanner.DecodeResurgeFacingVariant(
+                UltimateStrikePlanner.EncodeResurgeFacingVariant(1)
             ) == 1
-                && SlashedDreamUltimate.DecodeResurgeFacingVariant(
-                    SlashedDreamUltimate.EncodeResurgeFacingVariant(-1)
+                && UltimateStrikePlanner.DecodeResurgeFacingVariant(
+                    UltimateStrikePlanner.EncodeResurgeFacingVariant(-1)
                 ) == -1,
             "resurge facing cue variant round-trip"
         );
@@ -574,10 +574,10 @@ internal static class ScreenBreakFinisherTests
         };
         Vector2 origin = new(20000f, 8000f);
         Check(
-            SlashedDreamUltimate.ResolveResurgeFacingDir(1, origin, leftNpc) == -1
-                && SlashedDreamUltimate.ResolveResurgeFacingDir(-1, origin, rightNpc) == 1
-                && SlashedDreamUltimate.ResolveResurgeFacingDir(-1, origin, nearNpc) == -1
-                && SlashedDreamUltimate.ResolveResurgeFacingDir(1, origin, null) == 1,
+            UltimateStrikePlanner.ResolveResurgeFacingDir(1, origin, leftNpc) == -1
+                && UltimateStrikePlanner.ResolveResurgeFacingDir(-1, origin, rightNpc) == 1
+                && UltimateStrikePlanner.ResolveResurgeFacingDir(-1, origin, nearNpc) == -1
+                && UltimateStrikePlanner.ResolveResurgeFacingDir(1, origin, null) == 1,
             "resurge facing re-orients toward primary target and preserves facing on null/near"
         );
 
@@ -629,7 +629,7 @@ internal static class ScreenBreakFinisherTests
                         1.06f,
                         1.00f
                     );
-                    Vector2 camPos = SlashedDreamUltimate.ComputeResurgeFrameScreenPos(
+                    Vector2 camPos = UltimateCameraDirector.ComputeResurgeFrameScreenPos(
                         targetWorld,
                         facing,
                         screenSize,
@@ -646,7 +646,7 @@ internal static class ScreenBreakFinisherTests
                     );
 
                     var (windup, flashEnd, settle, epicenter, seamAngle) =
-                        SlashedDreamUltimate.ComputeResurgeSeamPointsForViewport(
+                        UltimateCuePresenter.ComputeResurgeSeamPointsForViewport(
                             camPos,
                             screenSize,
                             adjusted,
@@ -682,14 +682,14 @@ internal static class ScreenBreakFinisherTests
         Terraria.Main.screenWidth = 1920;
         Terraria.Main.screenHeight = 1080;
         Vector2 edgeTarget = new(120f, 120f);
-        Vector2 edgeCam = SlashedDreamUltimate.ComputeResurgeFrameScreenPos(
+        Vector2 edgeCam = UltimateCameraDirector.ComputeResurgeFrameScreenPos(
             edgeTarget,
             1,
             new Vector2(1920f, 1080f),
             1.0f
         );
         var (edgeWindup, _, edgeSettle, edgeEpicenter, edgeAngle) =
-            SlashedDreamUltimate.ComputeResurgeSeamPointsForViewport(
+            UltimateCuePresenter.ComputeResurgeSeamPointsForViewport(
                 edgeCam,
                 new Vector2(1920f, 1080f),
                 Matrix.Identity,
@@ -718,7 +718,7 @@ internal static class ScreenBreakFinisherTests
             1.05f,
             1.00f
         );
-        Vector2 flipCam = SlashedDreamUltimate.ComputeResurgeFrameScreenPos(
+        Vector2 flipCam = UltimateCameraDirector.ComputeResurgeFrameScreenPos(
             targetWorld,
             1,
             new Vector2(1920f, 1080f),
@@ -744,7 +744,12 @@ internal static class ScreenBreakFinisherTests
             }
         )
         {
-            UltCoord3D coord = ult.WorldPosTo3DAtZ(farWorld, z);
+            UltCoord3D coord = UltimateChoreoState.WorldPosTo3DAtZ(
+                farWorld,
+                z,
+                ult.SafeFrameOrigin,
+                ult.LockedFacingDir
+            );
             Vector2 projected = Ult3DProjection.Project(
                 coord,
                 ult.SafeFrameOrigin,

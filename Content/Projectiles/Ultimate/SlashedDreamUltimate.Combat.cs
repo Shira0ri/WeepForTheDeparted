@@ -1,9 +1,7 @@
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Common.Visuals.Ult3D;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -23,9 +21,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         // Synchronized Execution: clones mirror Rainblade strikes 1-3
         if (hasSync && SlashStage < 3)
-        {
             MirrorRainbladeWithClones();
-        }
 
         if (!Main.dedServ)
         {
@@ -69,31 +65,14 @@ public partial class SlashedDreamUltimate : WeepProjectile
         if (Owner == null)
             return;
 
-        int cloneType = ModContent.ProjectileType<NaughtClone>();
-        syncClonesScratch.Clear();
         try
         {
-            for (int i = 0; i < Main.maxProjectiles; i++)
-            {
-                Projectile p = Main.projectile[i];
-                if (
-                    p.active
-                    && CasterProjectile.Slot(p) == Owner.whoAmI
-                    && p.type == cloneType
-                    && p.ModProjectile is NaughtClone clone
-                    && !clone.SyncDissipating
-                    && !clone.IsBeingCollected
-                )
-                    syncClonesScratch.Add(clone);
-            }
-
+            CollectActiveSyncClones(Owner.whoAmI, syncClonesScratch);
             syncClonesScratch.Sort(static (a, b) => a.SpawnSequence.CompareTo(b.SpawnSequence));
             float syncScale = NaughtPlayer.GetSynchronizedCloneScale(syncClonesScratch.Count);
             Vector2 mirrorDir = new(LockedFacingDir, 0f);
             for (int i = 0; i < syncClonesScratch.Count; i++)
-            {
                 syncClonesScratch[i].PerformMirrorRainblade(SlashStage, mirrorDir, syncScale);
-            }
         }
         finally
         {
@@ -101,17 +80,15 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
     }
 
-    internal static int ResolveResurgeFacingDir(
-        int currentFacing,
-        Vector2 referenceWorld,
-        NPC? primary
-    ) => UltimateRainbladeExecutor.ResolveResurgeFacingDir(currentFacing, referenceWorld, primary);
-
     private void PrepareResurgeAnchorAndFacing()
     {
         // Stygian Resurge: Calm Lethal Windup on Seam -> Instant Flash-Step Cleave Through Primary Target
         NPC? primary = FindPrimaryTarget();
-        int nextFacing = ResolveResurgeFacingDir(LockedFacingDir, UltOrigin, primary);
+        int nextFacing = UltimateStrikePlanner.ResolveResurgeFacingDir(
+            LockedFacingDir,
+            UltOrigin,
+            primary
+        );
         if (nextFacing != LockedFacingDir)
         {
             int prevFacing = LockedFacingDir;
@@ -127,9 +104,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 Owner.direction = nextFacing;
         }
 
-        resurgeAnchorWorld = primary != null ? primary.Center : SafeFrameOrigin;
-        resurgeAnchorInitialized = true;
-        resurgeAnchorLocked = false;
+        finaleExecutor.PrepareResurgeAnchor(primary, SafeFrameOrigin);
         if (!Main.dedServ)
         {
             cameraDirector.ResetResurgeCapture();

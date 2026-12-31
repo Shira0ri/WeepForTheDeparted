@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -65,7 +63,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 SendImpact(WeepCueId.UltRainblade, variant, pos, target, flowerTicks),
             AddCameraRecoil: naughtPlayer.AddUltCameraRecoil,
             PunchCameraZoom: zoom => naughtPlayer.PunchUltCameraZoom(zoom),
-            ApplyDomainFlashPulse: ApplyDomainFlashPulse,
+            ApplyDomainFlashPulse: UltimateCuePresenter.ApplyDomainFlashPulse,
             ApplyHitstop: ticks => timeline.ApplyHitstop(ticks, minTicks: 0),
             GetHitstopFrames: () => hitstopFrames,
             ExtendSlashCooldown: timeline.ExtendSlashCooldown,
@@ -204,63 +202,9 @@ public partial class SlashedDreamUltimate : WeepProjectile
     }
 
     private int RainbladeFlowerScaledTotalTicks(NaughtPlayer naughtPlayer) =>
-        ComputeFlowerScaledTotalTicks(
+        UltimateStrikePlanner.ComputeFlowerScaledTotalTicks(
             naughtPlayer.GetAbilityAnimSpeed(),
             cinematicSpeed,
             naughtPlayer.HasBladesongRain
-        );
-
-    internal static int ComputeFlowerScaledTotalTicks(
-        float abilityAnimSpeed,
-        float cinematicSpeed,
-        bool hasBladesong
-    ) =>
-        UltimateRainbladeExecutor.ComputeFlowerScaledTotalTicks(
-            abilityAnimSpeed,
-            cinematicSpeed,
-            hasBladesong
-        );
-
-    internal static float ComputeFlowerDurationScale(int scaledTotalTicks) =>
-        UltimateRainbladeExecutor.ComputeFlowerDurationScale(scaledTotalTicks);
-
-    internal static int ComputeFlowerLockoutRealTicks(byte variant, float durationScale) =>
-        UltimateRainbladeExecutor.ComputeFlowerLockoutRealTicks(variant, durationScale);
-
-    internal static int ComputeFlowerLockoutCooldownTicks(
-        byte variant,
-        float durationScale,
-        int hitstopTicks
-    ) =>
-        UltimateRainbladeExecutor.ComputeFlowerLockoutCooldownTicks(
-            variant,
-            durationScale,
-            hitstopTicks
-        );
-
-    internal static bool ShouldAwardKnotBonus(
-        int targetWhoAmI,
-        int anchorWhoAmI,
-        bool anchorInStrikeSet,
-        HashSet<int> uniqueKnotRoots
-    ) =>
-        UltimateRainbladeExecutor.ShouldAwardKnotBonus(
-            targetWhoAmI,
-            anchorWhoAmI,
-            anchorInStrikeSet,
-            uniqueKnotRoots
-        );
-
-    internal static void OrderStrikeTargetsAnchorsFirst(
-        IReadOnlyList<int> candidates,
-        Func<int, int> resolveAnchorWhoAmI,
-        List<int> ordered,
-        List<int> segmentsScratch
-    ) =>
-        UltimateRainbladeExecutor.OrderStrikeTargetsAnchorsFirst(
-            candidates,
-            resolveAnchorWhoAmI,
-            ordered,
-            segmentsScratch
         );
 }

@@ -2,7 +2,6 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
-using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -122,37 +121,6 @@ internal sealed class UltimateNetCodec
         writer.Write(payload.SheathStartLean);
         writer.Write(payload.CinematicSpeed);
         WriteVector(writer, payload.ResurgeAnchor);
-    }
-
-    internal static void ApplyReplicaResurgeState(
-        UltimateChoreoState choreo,
-        UltimateCameraDirector cameraDirector,
-        bool newSwing,
-        int swingType,
-        int stage,
-        bool isSheathing,
-        bool resurgeAnchorLocked,
-        Vector2 stateResurgeAnchor,
-        ref Vector2 resurgeAnchorWorld,
-        ref bool resurgeAnchorInitialized
-    )
-    {
-        if (newSwing && swingType == 3)
-            cameraDirector.ResetResurgeCapture();
-        if (stage >= 4 || resurgeAnchorLocked)
-        {
-            resurgeAnchorWorld = stateResurgeAnchor;
-            resurgeAnchorInitialized = true;
-        }
-
-        if (
-            isSheathing
-            && (stage >= 4 || resurgeAnchorLocked)
-            && choreo.ResurgeSettlePos3D.F == 0f
-            && choreo.ResurgeSettlePos3D.U == 0f
-            && choreo.ResurgeSettlePos3D.Z == 0f
-        )
-            choreo.ResurgeSettlePos3D = choreo.SheathStartPos3D;
     }
 
     private static ushort ClampUShort(int value) => (ushort)Math.Clamp(value, 0, ushort.MaxValue);

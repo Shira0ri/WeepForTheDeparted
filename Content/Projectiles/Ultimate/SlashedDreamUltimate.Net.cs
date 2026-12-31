@@ -18,7 +18,7 @@ public partial class SlashedDreamUltimate
         (byte)(
             timeline.ComputeSheathNetFlags()
             | (IsPartialDomain ? 4 : 0)
-            | (resurgeAnchorLocked ? 8 : 0)
+            | (finaleExecutor.ResurgeAnchorLocked ? 8 : 0)
         );
 
     internal override void WriteState(BinaryWriter writer) =>
@@ -80,7 +80,7 @@ public partial class SlashedDreamUltimate
             SheathStartZ: choreo.SheathStartPos3D.Z,
             SheathStartLean: choreo.SheathStartLean,
             CinematicSpeed: cinematicSpeed,
-            ResurgeAnchor: resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin
+            ResurgeAnchor: finaleExecutor.ResolveResurgeAnchor(SafeFrameOrigin)
         );
         netCodec.WritePublishPayload(packet, in payload);
         packet.Send(toWho);
@@ -167,7 +167,7 @@ public partial class SlashedDreamUltimate
         Timer = reconstructedTimer;
         SlashStage = state.Stage;
         IsPartialDomain = (state.Flags & 4) != 0;
-        resurgeAnchorLocked = (state.Flags & 8) != 0;
+        finaleExecutor.ResurgeAnchorLocked = (state.Flags & 8) != 0;
 
         Vector2 screenAnchor = ComputeCombatAnchorScreenPos();
         SafeFrameOrigin = UltimateChoreoState.ComputeSafeFrameOrigin(UltOrigin, screenAnchor);
@@ -189,18 +189,17 @@ public partial class SlashedDreamUltimate
         if (newSwing)
             choreo.ResetSwingFlags();
 
-        UltimateNetCodec.ApplyReplicaResurgeState(
-            choreo,
-            cameraDirector,
-            newSwing,
-            swingType,
-            state.Stage,
-            isSheathing,
-            resurgeAnchorLocked,
-            state.ResurgeAnchor,
-            ref resurgeAnchorWorld,
-            ref resurgeAnchorInitialized
-        );
+        if (newSwing && swingType == 3)
+            cameraDirector.ResetResurgeCapture();
+        finaleExecutor.ApplyReplicaAnchor(state.Stage, state.ResurgeAnchor);
+        if (
+            isSheathing
+            && (state.Stage >= 4 || finaleExecutor.ResurgeAnchorLocked)
+            && choreo.ResurgeSettlePos3D.F == 0f
+            && choreo.ResurgeSettlePos3D.U == 0f
+            && choreo.ResurgeSettlePos3D.Z == 0f
+        )
+            choreo.ResurgeSettlePos3D = choreo.SheathStartPos3D;
         if (startCamera)
             naught.BeginUltCamera(Main.screenPosition, screenAnchor);
         return newSwing;

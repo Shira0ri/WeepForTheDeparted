@@ -6,43 +6,6 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate
 {
-    internal static Matrix ResolveResurgeViewTransform(
-        NaughtPlayer? np,
-        Vector2 screenSize,
-        out float zoom
-    ) =>
-        UltimateCuePresenter.ResolveResurgeViewTransform(
-            np?.UltCameraAppliedZoom,
-            screenSize,
-            out zoom
-        );
-
-    internal static Vector2 ComputeResurgeFrameScreenPos(
-        Vector2 targetWorld,
-        int facingDir,
-        Vector2 screenSize,
-        Matrix targetViewTransform
-    ) =>
-        UltimateCameraDirector.ComputeResurgeFrameScreenPos(
-            targetWorld,
-            facingDir,
-            screenSize,
-            targetViewTransform
-        );
-
-    internal static Vector2 ComputeResurgeFrameScreenPos(
-        Vector2 targetWorld,
-        int facingDir,
-        Vector2 screenSize,
-        float zoom
-    ) =>
-        UltimateCameraDirector.ComputeResurgeFrameScreenPos(
-            targetWorld,
-            facingDir,
-            screenSize,
-            zoom
-        );
-
     private Vector2 ComputeCombatAnchorScreenPos()
     {
         NPC? primary = FindPrimaryTargetForCamera();
@@ -57,12 +20,12 @@ public partial class SlashedDreamUltimate
         NPC? primary = UltimateCameraDirector.NeedsPrimaryTarget(isSheathing, isSwinging, swingType)
             ? FindPrimaryTargetForCamera()
             : null;
-        Vector2 anchor = resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin;
+        Vector2 anchor = finaleExecutor.ResolveResurgeAnchor(SafeFrameOrigin);
         UltimateCameraDirector.CameraDirective directive = cameraDirector.Evaluate(
             new UltimateCameraDirector.CameraEvalInput
             {
                 IsSheathing = isSheathing,
-                HiddenCameraReleased = hiddenCameraReleased,
+                HiddenCameraReleased = cameraDirector.HiddenCameraReleased,
                 IsSwinging = isSwinging,
                 SwingType = swingType,
                 SwingTimer = swingTimer,

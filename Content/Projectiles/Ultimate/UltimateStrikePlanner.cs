@@ -42,6 +42,11 @@ internal static class UltimateStrikePlanner
         return currentFacing >= 0 ? 1 : -1;
     }
 
+    internal static byte EncodeResurgeFacingVariant(int facingDir) =>
+        facingDir < 0 ? (byte)1 : (byte)0;
+
+    internal static int DecodeResurgeFacingVariant(byte variant) => variant == 1 ? -1 : 1;
+
     internal static bool ShouldAwardKnotBonus(
         int targetWhoAmI,
         int anchorWhoAmI,

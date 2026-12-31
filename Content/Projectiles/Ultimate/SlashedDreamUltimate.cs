@@ -103,10 +103,6 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
     private int hitstopFrames => timeline.HitstopFrames;
     private float cinematicSpeed => timeline.CinematicSpeed;
 
-    private Vector2 resurgeAnchorWorld;
-    private bool resurgeAnchorInitialized;
-    private bool resurgeAnchorLocked;
-    private bool hiddenCameraReleased;
     private const int UltMusicFadeOutTicks = 30;
 
     // Absolute freeze anchor in world space (player never moves physically into tiles)

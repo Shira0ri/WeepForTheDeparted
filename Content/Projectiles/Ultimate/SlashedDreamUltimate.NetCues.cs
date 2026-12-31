@@ -1,3 +1,4 @@
+using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -21,13 +22,43 @@ public partial class SlashedDreamUltimate
         );
     }
 
-    internal static void ApplyDomainFlashPulse(float anomalyPulse, float negativeFlash) =>
-        UltimateCuePresenter.ApplyDomainFlashPulse(anomalyPulse, negativeFlash);
+    private void PlayWindupSounds() => Cue(WeepCueId.UltWindup);
 
-    internal static byte EncodeResurgeFacingVariant(int facingDir) =>
-        facingDir < 0 ? (byte)1 : (byte)0;
+    private void StartUltMusic() => UltimateCuePresenter.StartUltMusic(OwnerSlot, CastId);
 
-    internal static int DecodeResurgeFacingVariant(byte variant) => variant == 1 ? -1 : 1;
+    private void SyncFinisherAndMusic(bool canPresent, bool syncMusic)
+    {
+        if (Owner == null || Main.dedServ)
+            return;
+
+        int fadeTicks = Math.Max(
+            1,
+            Math.Min(ScaleUltTicks(UltMusicFadeOutTicks, minTicks: 1), SheathSlideDuration)
+        );
+        bool shouldReleaseHiddenCamera = cuePresenter.SyncFinisherAndMusic(
+            OwnerSlot,
+            CastId,
+            canPresent,
+            syncMusic,
+            Timer,
+            UnsheathDuration,
+            isSheathing,
+            sheathTimer,
+            SheathSlideDuration,
+            fadeTicks,
+            UltOrigin,
+            IsFastUltimateEnabled
+        );
+        if (
+            shouldReleaseHiddenCamera
+            && !cameraDirector.HiddenCameraReleased
+            && Owner.whoAmI == Main.myPlayer
+        )
+        {
+            cameraDirector.HiddenCameraReleased = true;
+            Owner.GetModPlayer<NaughtPlayer>().ReleaseUltCamera(immediate: true);
+        }
+    }
 
     private void SendImpact(
         WeepCueId cue,
@@ -81,7 +112,7 @@ public partial class SlashedDreamUltimate
             ImpactSize: impactSize,
             Value: value,
             CameraFeedback: cameraFeedback,
-            HiddenCameraReleased: hiddenCameraReleased,
+            HiddenCameraReleased: cameraDirector.HiddenCameraReleased,
             AppliedZoom: np?.UltCameraAppliedZoom,
             CameraLocked: np is { UltCameraLocked: true },
             LockedScreenPos: np is { UltCameraLocked: true }
@@ -93,7 +124,7 @@ public partial class SlashedDreamUltimate
                 RainbladeFlowerScaledTotalTicks(Owner.GetModPlayer<NaughtPlayer>()),
             ReleaseHiddenCamera: () =>
             {
-                hiddenCameraReleased = true;
+                cameraDirector.HiddenCameraReleased = true;
                 Owner.GetModPlayer<NaughtPlayer>().ReleaseUltCamera(immediate: true);
             },
             HoldCamera: () => Owner.GetModPlayer<NaughtPlayer>().HoldUltCamera(),

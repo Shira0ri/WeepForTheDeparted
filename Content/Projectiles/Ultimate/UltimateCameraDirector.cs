@@ -72,6 +72,8 @@ internal sealed class UltimateCameraDirector
     private int cachedPrimaryTargetSlot = -1;
     private uint cachedPrimaryTargetGen;
 
+    internal bool HiddenCameraReleased { get; set; }
+
     internal void ResetResurgeCapture() => resurgeCamStartCaptured = false;
 
     internal static bool NeedsPrimaryTarget(bool isSheathing, bool isSwinging, int swingType) =>

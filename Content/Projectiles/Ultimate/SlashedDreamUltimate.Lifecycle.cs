@@ -101,7 +101,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
     {
         int ownerSlot = OwnerSlot;
         timeline.ClearPendingStrikes();
-        hiddenCameraReleased = false;
+        cameraDirector.HiddenCameraReleased = false;
         NihilityTimeStopSystem.Exit("SlashedDreamUltimate");
 
         Player? slotPlayer = Owner

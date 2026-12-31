@@ -4,42 +4,11 @@ using Terraria.ID;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Common.Visuals.Ult3D;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate
 {
-    internal static float ComputeSheathGleamRotation(int facingDir, float gravDir) =>
-        UltimateChoreoState.ComputeSheathGleamRotation(facingDir, gravDir);
-
-    internal static Vector2 ComputeSheathMouthOffset(int facingDir, float gravDir, float persp) =>
-        UltimateChoreoState.ComputeSheathMouthOffset(facingDir, gravDir, persp);
-
-    internal static (
-        Vector2 WindupWorld,
-        Vector2 FlashEndWorld,
-        Vector2 FinalSettleWorld,
-        Vector2 EpicenterWorld,
-        float WorldSeamAngle
-    ) ComputeResurgeSeamPointsForViewport(
-        Vector2 screenOrigin,
-        Vector2 screenSize,
-        Matrix viewTransform,
-        int facingDir,
-        Vector2 fallbackWorld
-    ) =>
-        UltimateCuePresenter.ComputeResurgeSeamPointsForViewport(
-            screenOrigin,
-            screenSize,
-            viewTransform,
-            facingDir,
-            fallbackWorld
-        );
-
-    internal UltCoord3D WorldPosTo3DAtZ(Vector2 worldPos, float z) =>
-        UltimateChoreoState.WorldPosTo3DAtZ(worldPos, z, SafeFrameOrigin, LockedFacingDir);
-
     private int UpdateAuthorityCueAndAnchorState()
     {
         if (Timer > UnsheathDuration && !isSheathing && isSwinging && swingType == 3)
@@ -128,7 +97,7 @@ public partial class SlashedDreamUltimate
             IsFastUltimateEnabled: IsFastUltimateEnabled,
             PreemptiveForwardOffset: preFwd,
             ProjectResurgeFromViewport: projectFromViewport,
-            ResurgeAnchor: resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin,
+            ResurgeAnchor: finaleExecutor.ResolveResurgeAnchor(SafeFrameOrigin),
             AppliedZoom: appliedZoom
         );
         UltimateCuePresenter.UpdateChoreographyFrame(choreo, Scene, Owner, in req);
@@ -149,11 +118,9 @@ public partial class SlashedDreamUltimate
     {
         bool isRemoteSpectator =
             !WeepNet.Authority && Owner != null && Owner.whoAmI != Main.myPlayer;
-        NPC? primary = isRemoteSpectator || resurgeAnchorLocked ? null : FindPrimaryTarget();
-        UltimateRainbladeExecutor.UpdateResurgeAnchor(
-            ref resurgeAnchorWorld,
-            ref resurgeAnchorInitialized,
-            ref resurgeAnchorLocked,
+        NPC? primary =
+            isRemoteSpectator || finaleExecutor.ResurgeAnchorLocked ? null : FindPrimaryTarget();
+        finaleExecutor.UpdateResurgeAnchor(
             isRemoteSpectator,
             WeepNet.Authority,
             swingTimer,

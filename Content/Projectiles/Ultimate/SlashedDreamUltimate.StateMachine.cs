@@ -132,7 +132,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
         if (step.Started)
         {
-            hiddenCameraReleased = false;
+            cameraDirector.HiddenCameraReleased = false;
             if (!Main.dedServ)
             {
                 choreo.SheathStartPos3D = choreo.PlayerPos3D;

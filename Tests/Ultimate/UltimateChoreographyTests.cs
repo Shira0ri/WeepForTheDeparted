@@ -344,22 +344,22 @@ public static class UltimateChoreographyTests
 
     private static void TestFlowerLockoutScalingAndHitstop()
     {
-        int baseTicks = SlashedDreamUltimate.ComputeFlowerScaledTotalTicks(1f, 1f, false);
-        float baseScale = SlashedDreamUltimate.ComputeFlowerDurationScale(baseTicks);
-        int baseRealLockout = SlashedDreamUltimate.ComputeFlowerLockoutRealTicks(1, baseScale);
+        int baseTicks = UltimateStrikePlanner.ComputeFlowerScaledTotalTicks(1f, 1f, false);
+        float baseScale = UltimateStrikePlanner.ComputeFlowerDurationScale(baseTicks);
+        int baseRealLockout = UltimateStrikePlanner.ComputeFlowerLockoutRealTicks(1, baseScale);
         if (baseTicks != 150 || baseRealLockout != 30)
             throw new InvalidOperationException(
                 $"Baseline flower lockout mismatch: total={baseTicks}, lockout={baseRealLockout}."
             );
 
-        int bladesongTicks = SlashedDreamUltimate.ComputeFlowerScaledTotalTicks(1f, 1f, true);
-        int speedAndBladesongTicks = SlashedDreamUltimate.ComputeFlowerScaledTotalTicks(
+        int bladesongTicks = UltimateStrikePlanner.ComputeFlowerScaledTotalTicks(1f, 1f, true);
+        int speedAndBladesongTicks = UltimateStrikePlanner.ComputeFlowerScaledTotalTicks(
             1.5f,
             1f,
             true
         );
-        int fastUltTicks = SlashedDreamUltimate.ComputeFlowerScaledTotalTicks(1f, 4f, false);
-        int extremeTicks = SlashedDreamUltimate.ComputeFlowerScaledTotalTicks(1.5f, 10f, true);
+        int fastUltTicks = UltimateStrikePlanner.ComputeFlowerScaledTotalTicks(1f, 4f, false);
+        int extremeTicks = UltimateStrikePlanner.ComputeFlowerScaledTotalTicks(1.5f, 10f, true);
         if (
             !(
                 bladesongTicks < baseTicks
@@ -383,12 +383,12 @@ public static class UltimateChoreographyTests
         ];
         foreach (int scaledTicks in testTotalTicks)
         {
-            float scale = SlashedDreamUltimate.ComputeFlowerDurationScale(scaledTicks);
+            float scale = UltimateStrikePlanner.ComputeFlowerDurationScale(scaledTicks);
             float totalSec = RainbladeFlowerSystem.ComputeTotalDuration(1, scale);
             foreach (int hitstop in new[] { 0, 1, 3, 5 })
             {
-                int realLockout = SlashedDreamUltimate.ComputeFlowerLockoutRealTicks(1, scale);
-                int cooldown = SlashedDreamUltimate.ComputeFlowerLockoutCooldownTicks(
+                int realLockout = UltimateStrikePlanner.ComputeFlowerLockoutRealTicks(1, scale);
+                int cooldown = UltimateStrikePlanner.ComputeFlowerLockoutCooldownTicks(
                     1,
                     scale,
                     hitstop

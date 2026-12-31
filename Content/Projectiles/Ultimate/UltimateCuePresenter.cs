@@ -463,7 +463,7 @@ internal sealed class UltimateCuePresenter
     private void PresentResurgeCueImpact(in ImpactRequest req)
     {
         FinisherFocal = req.Position;
-        int resurgeFacing = req.Variant == 1 ? -1 : 1;
+        int resurgeFacing = UltimateStrikePlanner.DecodeResurgeFacingVariant(req.Variant);
         Vector2 screenOrigin = req.CameraLocked ? req.LockedScreenPos : Main.screenPosition;
         UltimateFinisherBridge.PresentResurgeImpact(
             new UltimateFinisherBridge.ResurgeImpactEvent

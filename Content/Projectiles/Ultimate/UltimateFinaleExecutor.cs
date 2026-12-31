@@ -24,7 +24,55 @@ internal sealed class UltimateFinaleExecutor
     private readonly HashSet<int> uniqueKnotRootsScratch = new();
     private readonly HashSet<int> cutRootsScratch = new();
 
+    private Vector2 resurgeAnchorWorld;
+    private bool resurgeAnchorInitialized;
+
     internal void ClearPendingHits() => pendingResurgeHits.Clear();
+
+    internal bool ResurgeAnchorLocked { get; set; }
+
+    internal Vector2 ResolveResurgeAnchor(Vector2 fallback) =>
+        resurgeAnchorInitialized ? resurgeAnchorWorld : fallback;
+
+    internal void PrepareResurgeAnchor(NPC? primary, Vector2 fallback)
+    {
+        resurgeAnchorWorld = primary != null ? primary.Center : fallback;
+        resurgeAnchorInitialized = true;
+        ResurgeAnchorLocked = false;
+    }
+
+    internal void UpdateResurgeAnchor(
+        bool isRemoteSpectator,
+        bool isAuthority,
+        int swingTimer,
+        int coilEndTick,
+        Vector2 safeFrameOrigin,
+        NPC? primary
+    )
+    {
+        bool locked = ResurgeAnchorLocked;
+        UltimateStrikePlanner.UpdateResurgeAnchor(
+            ref resurgeAnchorWorld,
+            ref resurgeAnchorInitialized,
+            ref locked,
+            isRemoteSpectator,
+            isAuthority,
+            swingTimer,
+            coilEndTick,
+            safeFrameOrigin,
+            primary
+        );
+        ResurgeAnchorLocked = locked;
+    }
+
+    internal void ApplyReplicaAnchor(int stage, Vector2 stateResurgeAnchor)
+    {
+        if (stage >= 4 || ResurgeAnchorLocked)
+        {
+            resurgeAnchorWorld = stateResurgeAnchor;
+            resurgeAnchorInitialized = true;
+        }
+    }
 
     internal int TotalKnotsDetonatedInUlt { get; private set; }
     internal int SiphonHealedHpInUlt { get; private set; }
@@ -156,9 +204,6 @@ internal sealed class UltimateFinaleExecutor
     internal void ExecuteStygianResurge(
         in ResurgeContext ctx,
         in ResurgeHost host,
-        ref Vector2 resurgeAnchorWorld,
-        ref bool resurgeAnchorInitialized,
-        ref bool resurgeAnchorLocked,
         float resurgeAngle
     )
     {
@@ -176,11 +221,11 @@ internal sealed class UltimateFinaleExecutor
             resurgeAnchorWorld = primaryTarget != null ? primaryTarget.Center : ctx.SafeFrameOrigin;
             resurgeAnchorInitialized = true;
         }
-        else if (!resurgeAnchorLocked && primaryTarget != null)
+        else if (!ResurgeAnchorLocked && primaryTarget != null)
         {
             resurgeAnchorWorld = primaryTarget.Center;
         }
-        resurgeAnchorLocked = true;
+        ResurgeAnchorLocked = true;
 
         Vector2 anchorWorld = resurgeAnchorWorld;
         Vector2 screenSize = new(Main.screenWidth, Main.screenHeight);
@@ -203,7 +248,7 @@ internal sealed class UltimateFinaleExecutor
         if (beginSinglePlayerFracture)
             host.SetFinisherFocal(cleaveCenter);
 
-        byte facingVariant = ctx.LockedFacingDir < 0 ? (byte)1 : (byte)0;
+        byte facingVariant = UltimateStrikePlanner.EncodeResurgeFacingVariant(ctx.LockedFacingDir);
         host.SendResurgeImpact(facingVariant, cleaveCenter, primaryTarget);
         host.PresentAuthorityResurge(
             cleaveCenter,

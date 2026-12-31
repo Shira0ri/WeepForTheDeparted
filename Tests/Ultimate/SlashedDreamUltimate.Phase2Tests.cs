@@ -31,22 +31,22 @@ public partial class SlashedDreamUltimate
     private static void CheckMultiSegmentAnchorKnotBonus()
     {
         var seen = new HashSet<int>();
-        if (ShouldAwardKnotBonus(2, 5, anchorInStrikeSet: true, seen))
+        if (UltimateStrikePlanner.ShouldAwardKnotBonus(2, 5, anchorInStrikeSet: true, seen))
             throw new InvalidOperationException(
                 "Lower-whoAmI body segment stole knot bonus from in-range anchor."
             );
-        if (!ShouldAwardKnotBonus(5, 5, anchorInStrikeSet: true, seen))
+        if (!UltimateStrikePlanner.ShouldAwardKnotBonus(5, 5, anchorInStrikeSet: true, seen))
             throw new InvalidOperationException(
                 "In-range anchor failed to receive knot bonus after body segment was visited."
             );
-        if (ShouldAwardKnotBonus(8, 5, anchorInStrikeSet: true, seen))
+        if (UltimateStrikePlanner.ShouldAwardKnotBonus(8, 5, anchorInStrikeSet: true, seen))
             throw new InvalidOperationException(
                 "Second segment incorrectly received duplicate knot bonus."
             );
 
         var ordered = new List<int>();
         var segmentsScratch = new List<int>();
-        OrderStrikeTargetsAnchorsFirst(
+        UltimateStrikePlanner.OrderStrikeTargetsAnchorsFirst(
             [2, 5, 8],
             static id => id is 2 or 5 or 8 ? 5 : id,
             ordered,
@@ -64,7 +64,7 @@ public partial class SlashedDreamUltimate
         {
             if (!bossAlive)
                 break;
-            if (ShouldAwardKnotBonus(id, 5, anchorInStrikeSet: true, seen))
+            if (UltimateStrikePlanner.ShouldAwardKnotBonus(id, 5, anchorInStrikeSet: true, seen))
                 awardedTo = id;
             if (id == 2)
                 bossAlive = false;
@@ -75,11 +75,11 @@ public partial class SlashedDreamUltimate
             );
 
         seen.Clear();
-        if (!ShouldAwardKnotBonus(3, 9, anchorInStrikeSet: false, seen))
+        if (!UltimateStrikePlanner.ShouldAwardKnotBonus(3, 9, anchorInStrikeSet: false, seen))
             throw new InvalidOperationException(
                 "Fallback segment failed to claim knot bonus when anchor was out of range."
             );
-        if (ShouldAwardKnotBonus(4, 9, anchorInStrikeSet: false, seen))
+        if (UltimateStrikePlanner.ShouldAwardKnotBonus(4, 9, anchorInStrikeSet: false, seen))
             throw new InvalidOperationException(
                 "Second fallback segment incorrectly claimed duplicate knot bonus."
             );

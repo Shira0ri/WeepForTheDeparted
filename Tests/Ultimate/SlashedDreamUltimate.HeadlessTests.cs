@@ -116,8 +116,8 @@ public partial class SlashedDreamUltimate
         {
             NihilityDomainSystem.AnomalyPulse = 0.2f;
             NihilityDomainSystem.NegativeFlash = 0.1f;
-            ApplyDomainFlashPulse(1.0f, 1.0f);
-            ApplyDomainFlashPulse(0.36f, 0f);
+            UltimateCuePresenter.ApplyDomainFlashPulse(1.0f, 1.0f);
+            UltimateCuePresenter.ApplyDomainFlashPulse(0.36f, 0f);
             if (
                 MathF.Abs(NihilityDomainSystem.AnomalyPulse - 1.0f) > 0.001f
                 || MathF.Abs(NihilityDomainSystem.NegativeFlash - 1.0f) > 0.001f
@@ -135,10 +135,10 @@ public partial class SlashedDreamUltimate
 
     private static void VerifySheathGleamGravityFlip()
     {
-        float rotNormal = ComputeSheathGleamRotation(1, 1f);
-        float rotInverted = ComputeSheathGleamRotation(1, -1f);
-        Vector2 offNormal = ComputeSheathMouthOffset(1, 1f, 1f);
-        Vector2 offInverted = ComputeSheathMouthOffset(1, -1f, 1f);
+        float rotNormal = UltimateChoreoState.ComputeSheathGleamRotation(1, 1f);
+        float rotInverted = UltimateChoreoState.ComputeSheathGleamRotation(1, -1f);
+        Vector2 offNormal = UltimateChoreoState.ComputeSheathMouthOffset(1, 1f, 1f);
+        Vector2 offInverted = UltimateChoreoState.ComputeSheathMouthOffset(1, -1f, 1f);
         if (
             MathF.Abs(rotNormal + rotInverted) > 0.001f
             || MathF.Abs(offNormal.Y + offInverted.Y) > 0.001f
