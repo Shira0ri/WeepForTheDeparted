@@ -10,7 +10,7 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember;
 /// Intercepts NPCLoader PreDraw/PostDraw so modded bosses (including custom PreDraw)
 /// yield cleanly to severed shard rendering while dismembered.
 /// </summary>
-public sealed class NihilityDismemberDrawHook : ModSystem
+public sealed partial class NihilityDismemberNpc
 {
     private delegate bool PreDrawFn(
         NPC npc,
@@ -74,7 +74,7 @@ public sealed class NihilityDismemberDrawHook : ModSystem
     {
         if (NihilityDismemberRender.IsCapturingSnapshot || NihilityDismember.Actors.Count == 0)
             return orig(npc, spriteBatch, screenPos, drawColor);
-        return !NihilityDismemberNpc.TryDrawDismembered(npc, spriteBatch, drawColor)
+        return !TryDrawDismembered(npc, spriteBatch, drawColor)
             && orig(npc, spriteBatch, screenPos, drawColor);
     }
 
@@ -89,7 +89,7 @@ public sealed class NihilityDismemberDrawHook : ModSystem
         if (
             !NihilityDismemberRender.IsCapturingSnapshot
             && NihilityDismember.Actors.Count > 0
-            && NihilityDismemberNpc.CanTakeOverDraw(npc)
+            && CanTakeOverDraw(npc)
         )
             return;
         orig(npc, spriteBatch, screenPos, drawColor);

@@ -3,18 +3,34 @@ using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Graphics;
 using Terraria;
 using Terraria.GameContent;
-using WeepForTheDeparted.Common.Players;
+using Terraria.Localization;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.UI.NihilityLedger;
 
 namespace WeepForTheDeparted.Common.UI;
 
-internal static partial class AcheronCharmsTab
+internal static class AcheronCharmsSocketsRenderer
 {
-    private static void DrawSocketBar(
+    private readonly record struct SocketDrawContext(
+        int SelectedSlot,
+        string[]? EquippedCharms,
+        Point Mouse,
+        float Alpha
+    );
+
+    private static string Text(string key, params object[] args) =>
+        Language.GetTextValue("Mods.WeepForTheDeparted.InscriptionsUI." + key, args);
+
+    private static string GetEquipped(string[]? equippedCharms, int slot) =>
+        equippedCharms != null && (uint)slot < (uint)equippedCharms.Length
+            ? equippedCharms[slot] ?? string.Empty
+            : string.Empty;
+
+    internal static void DrawSocketBar(
         SpriteBatch sb,
-        NaughtPlayer mp,
-        in TabLayout layout,
+        in AcheronCharmsLayout layout,
+        int selectedSlot,
+        string[]? equippedCharms,
         Point mouse,
         float alpha
     )
@@ -26,27 +42,26 @@ internal static partial class AcheronCharmsTab
         )
             return;
 
+        SocketDrawContext ctx = new(selectedSlot, equippedCharms, mouse, alpha);
         for (int slot = 0; slot < 3; slot++)
-            DrawSocketSlot(sb, font, mp, in layout, slot, mouse, alpha);
+            DrawSocketSlot(sb, font, in layout, slot, in ctx);
     }
 
     private static void DrawSocketSlot(
         SpriteBatch sb,
         DynamicSpriteFont font,
-        NaughtPlayer mp,
-        in TabLayout layout,
+        in AcheronCharmsLayout layout,
         int slot,
-        Point mouse,
-        float alpha
+        in SocketDrawContext ctx
     )
     {
         Rectangle rect = layout.GetSocketRect(slot);
         if (rect.Width <= 0 || rect.Height <= 0)
             return;
 
-        bool selected = slot == _selectedSlot;
-        bool hovered = rect.Contains(mouse);
-        string eqKey = GetEquippedCharm(mp, slot);
+        bool selected = slot == ctx.SelectedSlot;
+        bool hovered = rect.Contains(ctx.Mouse);
+        string eqKey = GetEquipped(ctx.EquippedCharms, slot);
         bool hasEquipped = !string.IsNullOrEmpty(eqKey);
         bool eqUnlocked = hasEquipped && NihilityProgression.IsCharmUnlocked(eqKey);
 
@@ -57,26 +72,36 @@ internal static partial class AcheronCharmsTab
                     NihilityLedgerTheme.CosmicSurfaceAlt,
                     NihilityLedgerTheme.CosmicCrimson,
                     0.12f
-                ) * (0.88f * alpha);
+                ) * (0.88f * ctx.Alpha);
         else
             bg =
                 (
                     hovered
                         ? NihilityLedgerTheme.CosmicSurfaceHover
                         : NihilityLedgerTheme.CosmicSurface
-                ) * ((hovered ? 0.84f : 0.72f) * alpha);
+                ) * ((hovered ? 0.84f : 0.72f) * ctx.Alpha);
         Color border;
         if (selected)
-            border = NihilityLedgerTheme.CosmicCrimson * (0.90f * alpha);
+            border = NihilityLedgerTheme.CosmicCrimson * (0.90f * ctx.Alpha);
         else if (hovered)
-            border = NihilityLedgerTheme.CosmicGold * (0.72f * alpha);
+            border = NihilityLedgerTheme.CosmicGold * (0.72f * ctx.Alpha);
         else
-            border = Color.White * (0.14f * alpha);
+            border = Color.White * (0.14f * ctx.Alpha);
 
         NihilityLedgerTheme.DrawBeveledBox(sb, rect, bg, border, 1f);
-        DrawSocketSlotText(sb, font, rect, slot, selected, eqKey, hasEquipped, eqUnlocked, alpha);
+        DrawSocketSlotText(
+            sb,
+            font,
+            rect,
+            slot,
+            selected,
+            eqKey,
+            hasEquipped,
+            eqUnlocked,
+            ctx.Alpha
+        );
         if (hasEquipped)
-            DrawSocketClearButton(sb, font, layout.GetSocketClearRect(slot), mouse, alpha);
+            DrawSocketClearButton(sb, font, layout.GetSocketClearRect(slot), ctx.Mouse, ctx.Alpha);
     }
 
     private static void DrawSocketSlotText(
@@ -95,7 +120,7 @@ internal static partial class AcheronCharmsTab
             $"{AcheronCharmsCatalog.GetSlotRoman(slot)} · {AcheronCharmsCatalog.GetSlotName(slot).ToUpperInvariant()}";
         Color headerCol =
             (selected ? NihilityLedgerTheme.CosmicGold : NihilityLedgerTheme.CosmicTextDim) * alpha;
-        DrawClippedSingleLine(
+        AcheronCharmsRichText.DrawClippedSingleLine(
             sb,
             font,
             header,
@@ -121,7 +146,7 @@ internal static partial class AcheronCharmsTab
             eqCol = NihilityLedgerTheme.PaperWhite * alpha;
         else
             eqCol = new Color(220, 128, 142) * alpha;
-        DrawClippedSingleLine(
+        AcheronCharmsRichText.DrawClippedSingleLine(
             sb,
             font,
             eqLabel,

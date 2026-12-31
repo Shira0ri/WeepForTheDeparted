@@ -1,17 +1,20 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Terraria;
 using Terraria.GameContent;
 
 namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
-public static partial class Ult3DRenderHandle
+internal static class Ult3DEnvironmentPass
 {
+    private static readonly List<UltAfterimage3D> sortedAfterimagesScratch = new();
     private static readonly VertexPositionColorTexture[] vignetteQuadScratch =
         new VertexPositionColorTexture[4];
 
-    private static void DrawFramingVignette(GraphicsDevice gd, Effect ultQuad, float intensity)
+    internal static void ClearScratch() => sortedAfterimagesScratch.Clear();
+
+    internal static void DrawFramingVignette(GraphicsDevice gd, Effect ultQuad, float intensity)
     {
         Texture2D? magicPixel = TextureAssets.MagicPixel?.Value;
         if (magicPixel is not { IsDisposed: false })
@@ -19,7 +22,7 @@ public static partial class Ult3DRenderHandle
         gd.BlendState = BlendState.AlphaBlend;
         gd.SamplerStates[0] = SamplerState.LinearClamp;
         if (
-            !ApplyUltQuadPass(
+            !Ult3DRenderPrimitives.ApplyUltQuadPass(
                 ultQuad,
                 "VignetteTech",
                 Matrix.Identity,
@@ -40,7 +43,7 @@ public static partial class Ult3DRenderHandle
         gd.DrawUserPrimitives(PrimitiveType.TriangleStrip, vignetteQuadScratch, 0, 2);
     }
 
-    private static void DrawAfterimages(
+    internal static void DrawAfterimages(
         SpriteBatch sb,
         Ult3DScene scene,
         Vector2 origin,

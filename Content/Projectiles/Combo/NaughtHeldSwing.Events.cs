@@ -14,7 +14,7 @@ public partial class NaughtHeldSwing
 
         for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
         {
-            ActiveSlash a = ActiveSlashes[i];
+            NaughtHeldSwingActiveSlash a = ActiveSlashes[i];
             float lt = ComboAge - a.BirthAge;
             if (lt >= a.Def.Life)
             {
@@ -39,14 +39,9 @@ public partial class NaughtHeldSwing
 
             if (lt >= a.Def.GatherFrames && lt <= a.Def.SweepFrames)
             {
-                float sweepP = NaughtSlashArcGeometry.Sweep(in a.Def, lt);
+                float sweepP = a.ComputeSweep(lt);
                 Vector2 center = CenterOf(Owner, a);
-                Vector2 tip = NaughtSlashArcGeometry.OuterPointAt(
-                    in a.Def,
-                    center,
-                    MathHelper.Clamp(sweepP, 0.05f, 0.95f),
-                    lt
-                );
+                Vector2 tip = a.OuterTipAt(center, lt, sweepP);
                 OnBeatSlash(a.Beat, sweepP, tip);
 
                 if (!a.DomainSureHitTriggered && sweepP >= 0.45f && a.DomainRed && a.Beat != 3)
@@ -71,7 +66,7 @@ public partial class NaughtHeldSwing
         }
     }
 
-    private void ProcessLiveSureHitSweep(ActiveSlash a, float lt)
+    private void ProcessLiveSureHitSweep(NaughtHeldSwingActiveSlash a, float lt)
     {
         if (Owner is null)
             return;

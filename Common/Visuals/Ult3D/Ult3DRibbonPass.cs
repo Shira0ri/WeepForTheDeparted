@@ -7,7 +7,7 @@ using Terraria;
 
 namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
-public static partial class Ult3DRenderHandle
+internal static class Ult3DRibbonPass
 {
     private sealed class CachedRibbonGeometry
     {
@@ -20,11 +20,30 @@ public static partial class Ult3DRenderHandle
         CachedRibbonGeometry
     > ribbonCache = new();
 
-    internal static int RibbonCacheEntryCount => ribbonCache.Count;
-
     private static readonly List<(int RenderId, int Index)> staleRibbonKeysScratch = new();
+    private static readonly List<ChrysosVertex2D> farRibbonVertsScratch = new();
+    private static readonly List<ChrysosVertex2D> nearRibbonVertsScratch = new();
+    private static ChrysosVertex2D[] ribbonDrawBuffer = new ChrysosVertex2D[256];
+    private static bool ribbonCacheValidForFrame;
+    private static uint ribbonCacheTick;
 
-    internal static void ClearRibbonCache()
+    internal static int EntryCount => ribbonCache.Count;
+    internal static bool ValidForFrame => ribbonCacheValidForFrame;
+
+    internal static void BeginFrame(uint currentTick)
+    {
+        ClearCache();
+        ribbonCacheTick = currentTick;
+        ribbonCacheValidForFrame = true;
+    }
+
+    internal static void EnsureFrameValid(uint currentTick)
+    {
+        if (!ribbonCacheValidForFrame || ribbonCacheTick != currentTick)
+            ClearCache();
+    }
+
+    internal static void ClearCache()
     {
         foreach (var entry in ribbonCache.Values)
         {
@@ -34,7 +53,20 @@ public static partial class Ult3DRenderHandle
         ribbonCacheValidForFrame = false;
     }
 
-    internal static void PruneInactiveRibbonCache(IReadOnlyList<Ult3DScene> activeScenes)
+    internal static void ResetCache()
+    {
+        ClearCache();
+        ribbonCache.Clear();
+    }
+
+    internal static void DisposeBuffers()
+    {
+        ResetCache();
+        farRibbonVertsScratch.Clear();
+        nearRibbonVertsScratch.Clear();
+    }
+
+    internal static void PruneInactive(IReadOnlyList<Ult3DScene> activeScenes)
     {
         if (ribbonCache.Count == 0)
             return;
@@ -80,7 +112,7 @@ public static partial class Ult3DRenderHandle
         return false;
     }
 
-    internal static void MarkRibbonCacheFrame(int renderId, int index, uint currentTick)
+    internal static void MarkFrame(int renderId, int index, uint currentTick)
     {
         var key = (renderId, index);
         if (!ribbonCache.TryGetValue(key, out CachedRibbonGeometry? cached))
@@ -93,13 +125,15 @@ public static partial class Ult3DRenderHandle
         ribbonCacheValidForFrame = true;
     }
 
-    private static void DrawSlashRibbonsSplit(
+    internal static void DrawSplit(
         GraphicsDevice gd,
         Matrix transformMatrix,
         Ult3DScene scene,
         Vector2 origin,
         int facing,
         float playerZ,
+        Texture2D? brushTex,
+        Texture2D? noiseTex,
         bool drawNearHalf
     )
     {
@@ -107,13 +141,20 @@ public static partial class Ult3DRenderHandle
         if (
             fx is not { IsDisposed: false }
             || fx.CurrentTechnique is not { Passes.Count: > 0 } technique
-            || cachedBrushTex is not { IsDisposed: false }
-            || cachedNoiseTex is not { IsDisposed: false }
+            || brushTex is not { IsDisposed: false }
+            || noiseTex is not { IsDisposed: false }
             || scene.ActiveRibbons.Count == 0
         )
             return;
 
-        ConfigureSlashShaderPass(gd, fx, transformMatrix, frontGlow: 0.85f);
+        Ult3DRenderPrimitives.ConfigureSlashShaderPass(
+            gd,
+            fx,
+            transformMatrix,
+            brushTex,
+            noiseTex,
+            frontGlow: 0.85f
+        );
 
         for (int r = 0; r < scene.ActiveRibbons.Count; r++)
         {
@@ -160,33 +201,6 @@ public static partial class Ult3DRenderHandle
 
         gd.Textures[1] = null;
         gd.SamplerStates[1] = SamplerState.LinearClamp;
-    }
-
-    private static void ConfigureSlashShaderPass(
-        GraphicsDevice gd,
-        Effect fx,
-        Matrix transformMatrix,
-        float? frontGlow
-    )
-    {
-        gd.BlendState = BlendState.AlphaBlend;
-        gd.RasterizerState = RasterizerState.CullNone;
-        gd.DepthStencilState = DepthStencilState.None;
-        gd.Textures[0] = cachedBrushTex;
-        gd.SamplerStates[0] = ChrysosRenderState.LinearWrapUClampV;
-        gd.Textures[1] = cachedNoiseTex;
-        gd.SamplerStates[1] = SamplerState.LinearWrap;
-
-        fx.Parameters["uWorldViewProjection"]?.SetValue(transformMatrix);
-        fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-        fx.Parameters["uFarSel"]?.SetValue(0f);
-        fx.Parameters["uFarDim"]?.SetValue(0f);
-        fx.Parameters["uFarDirLocal"]?.SetValue(new Vector2(0f, -1f));
-        if (frontGlow.HasValue)
-            fx.Parameters["uFrontGlow"]?.SetValue(frontGlow.Value);
-        fx.Parameters["uFlip"]?.SetValue(1f);
-        fx.Parameters["uGlint"]?.SetValue(0f);
-        fx.Parameters["uColBurn"]?.SetValue(new Vector3(1.15f, 0.24f, 0.36f));
     }
 
     private static void SampleRibbonGeometry(

@@ -16,11 +16,6 @@ internal static partial class AcheronCharmsTab
     private static string Text(string key, params object[] args) =>
         Language.GetTextValue("Mods.WeepForTheDeparted.InscriptionsUI." + key, args);
 
-    private const int SocketBarHeight = 68;
-    private const int SectionGap = 12;
-    private const int CardHeight = 96;
-    private const int CardGap = 10;
-
     private static int _selectedSlot;
     private static string? _focusedCharmKey;
     private static bool _isHoverPreview;
@@ -55,7 +50,7 @@ internal static partial class AcheronCharmsTab
         _inspectorScroll = 0f;
         _inspectorMaxScroll = 0f;
         _slotCharms.Clear();
-        ResetWrapCache();
+        AcheronCharmsInspectorRenderer.ResetWrapCache();
     }
 
     public static void Unload() => ResetSessionState();
@@ -98,7 +93,7 @@ internal static partial class AcheronCharmsTab
 
     private static AcheronCharmDef ResolveInspectedCharm(
         NaughtPlayer mp,
-        in TabLayout layout,
+        in AcheronCharmsLayout layout,
         Point mouse
     )
     {
@@ -147,7 +142,7 @@ internal static partial class AcheronCharmsTab
         if (!CanInteract(player, out NaughtPlayer? mp))
             return;
 
-        TabLayout layout = new(bodyRect);
+        AcheronCharmsLayout layout = new(bodyRect);
         PopulateSlotCharms(_selectedSlot);
 
         if (TryHandleSocketClick(mp, in layout, mouse))
@@ -156,7 +151,11 @@ internal static partial class AcheronCharmsTab
             TryHandleCardClick(mp, in layout, mouse);
     }
 
-    private static bool TryHandleSocketClick(NaughtPlayer mp, in TabLayout layout, Point mouse)
+    private static bool TryHandleSocketClick(
+        NaughtPlayer mp,
+        in AcheronCharmsLayout layout,
+        Point mouse
+    )
     {
         for (int slot = 0; slot < 3; slot++)
         {
@@ -186,7 +185,11 @@ internal static partial class AcheronCharmsTab
         return false;
     }
 
-    private static void TryHandleCardClick(NaughtPlayer mp, in TabLayout layout, Point mouse)
+    private static void TryHandleCardClick(
+        NaughtPlayer mp,
+        in AcheronCharmsLayout layout,
+        Point mouse
+    )
     {
         for (int i = 0; i < _slotCharms.Count; i++)
         {
@@ -228,7 +231,7 @@ internal static partial class AcheronCharmsTab
         if (!CanInteract(player, out _))
             return;
 
-        TabLayout layout = new(bodyRect);
+        AcheronCharmsLayout layout = new(bodyRect);
         float delta = -(wheelDelta / 120f) * 34f;
 
         if (layout.InspectorPanel.Contains(mouse))

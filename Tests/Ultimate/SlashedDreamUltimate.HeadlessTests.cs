@@ -50,7 +50,7 @@ public partial class SlashedDreamUltimate
         foreach (bool dedicated in new[] { true, false })
         {
             Main.dedServ = dedicated;
-            swing.ActiveSlashes.Add(new NaughtHeldSwing.ActiveSlash());
+            swing.ActiveSlashes.Add(new NaughtHeldSwingActiveSlash());
             swing.OnKill(0);
             if (swing.ActiveSlashes.Count != 0)
                 throw new InvalidOperationException(

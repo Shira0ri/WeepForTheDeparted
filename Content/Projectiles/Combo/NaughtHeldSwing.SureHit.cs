@@ -1,207 +1,87 @@
 using System;
-using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
-public partial class NaughtHeldSwing
+public partial class NaughtHeldSwing : NaughtHeldSwingSureHitExecutor.IHost
 {
     public bool IsExecutingSureHit { get; private set; }
 
-    private void ExecuteSureHit(ActiveSlash slash)
+    bool NaughtHeldSwingSureHitExecutor.IHost.IsExecutingSureHit
+    {
+        get => IsExecutingSureHit;
+        set => IsExecutingSureHit = value;
+    }
+
+    int NaughtHeldSwingSureHitExecutor.IHost.GetRailKnotStacks(NPC target)
+    {
+        NPC? anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(target);
+        if (anchor?.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knotData) != true)
+            return -1;
+
+        return Math.Clamp(knotData.CrimsonKnotStacks, 0, CrimsonKnotGlobalNpc.MaxKnotStacks);
+    }
+
+    void NaughtHeldSwingSureHitExecutor.IHost.OnSureHitApplied(
+        NaughtHeldSwingActiveSlash slash,
+        NPC target,
+        NPC.HitInfo hit,
+        int damageDone
+    ) => HandleBeatStrikeOnHit(slash, target, hit, damageDone, isSureHit: true);
+
+    void NaughtHeldSwingSureHitExecutor.IHost.TriggerMiniCut(
+        NPC target,
+        float cutAngle,
+        int durationTicks
+    )
+    {
+        if (Owner is { } owner)
+        {
+            DismemberNet.TriggerMiniCut(
+                owner,
+                target,
+                cutAngle,
+                durationTicks,
+                WeepBalance.SureHitMiniCutHoldTicks
+            );
+        }
+    }
+
+    private void ExecuteSureHit(NaughtHeldSwingActiveSlash slash)
     {
         if (Owner is not { } owner)
             return;
 
         bool isLocalOwner = !Main.dedServ && owner.whoAmI == Main.myPlayer;
-        if (!WeepNet.Authority && !isLocalOwner)
+        bool isAuthority = WeepNet.Authority;
+        if (!isAuthority && !isLocalOwner)
             return;
 
-        slash.LastSureHitCheckAge = ComboAge;
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         bool inDomain =
             slash.DomainRed || naughtPlayer.IsTargetInAnyDomainForE4(owner.MountedCenter);
-        ExecuteSureHit(owner, slash, inDomain, isLocalOwner);
-    }
-
-    private void ExecuteSureHit(Player owner, ActiveSlash slash, bool inDomain, bool isLocalOwner)
-    {
-        if (!inDomain && slash.Beat != 3)
-            return;
-
-        Vector2 aimDir = slash.Aim.ToRotationVector2();
-        if (isLocalOwner && !inDomain && !slash.SureHitJuiceTriggered)
-        {
-            slash.SureHitJuiceTriggered = true;
-            NaughtHeldSwingVfx.TriggerSureHitSwingJuice(owner.Center, aimDir);
-        }
-
-        var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
-        int beatDamage = WeepNet.Authority ? ResolveBeatDamage(naughtPlayer, slash) : 0;
-        var targets = ProcessSureHitTargets(owner, slash, inDomain, beatDamage, aimDir);
-        if (targets.HasRailExecution && isLocalOwner && !slash.RailExecutionJuiceTriggered)
-        {
-            slash.RailExecutionJuiceTriggered = true;
-            NaughtHeldSwingVfx.TriggerRailExecutionJuice(targets.RailHitPos, aimDir);
-        }
-    }
-
-    private (bool HasRailExecution, Vector2 RailHitPos) ProcessSureHitTargets(
-        Player owner,
-        ActiveSlash slash,
-        bool inDomain,
-        int beatDamage,
-        Vector2 aimDir
-    )
-    {
-        int hitCount = 0;
-        bool hasRailExecution = false;
-        Vector2 railHitPos = owner.Center;
-
-        foreach (NPC npc in Main.ActiveNPCs)
-        {
-            if (
-                !NaughtSureHitEvaluator.IsSureHitTarget(
-                    owner.Center,
-                    npc,
-                    slash.SureHitTargets.Contains(npc.whoAmI),
-                    slash.Beat,
-                    inDomain,
-                    aimDir,
-                    out bool isRailExecution
-                )
-            )
-                continue;
-
-            if (WeepNet.Authority)
-                ApplySureHitStrike(owner, slash, npc, beatDamage, hitCount, isRailExecution);
-            else
-                slash.SureHitTargets.Add(npc.whoAmI);
-
-            if (isRailExecution && !hasRailExecution)
-            {
-                hasRailExecution = true;
-                railHitPos = npc.Center;
-            }
-
-            hitCount++;
-        }
-
-        return (hasRailExecution, railHitPos);
-    }
-
-    private void ApplySureHitStrike(
-        Player owner,
-        ActiveSlash slash,
-        NPC npc,
-        int beatDamage,
-        int targetIndex,
-        bool isRailExecution
-    )
-    {
-        bool isDoubleHitEcho = !isRailExecution && slash.ArcHitTargets.Contains(npc.whoAmI);
-        int hitDir = npc.Center.X >= owner.MountedCenter.X ? 1 : -1;
-        NPC.HitModifiers modifiers = npc.GetIncomingStrikeModifiers(Projectile.DamageType, hitDir);
-        modifiers.ArmorPenetration +=
-            owner.GetTotalArmorPenetration(Projectile.DamageType) + Projectile.ArmorPenetration;
-        IsExecutingSureHit = true;
-        try
-        {
-            ProjectileLoader.ModifyHitNPC(Projectile, npc, ref modifiers);
-            PlayerLoader.ModifyHitNPCWithProj(owner, Projectile, npc, ref modifiers);
-            NPCLoader.ModifyHitByProjectile(npc, Projectile, ref modifiers);
-
-            if (isRailExecution)
-                ApplyRailExecutionModifiers(npc, ref modifiers);
-            if (isDoubleHitEcho)
-                modifiers.FinalDamage *= WeepBalance.SureHitDoubleHitMult;
-
-            bool crit = isRailExecution || Main.rand.Next(100) < Projectile.CritChance;
-            var hit = modifiers.ToHitInfo(
-                beatDamage,
-                crit,
-                Projectile.knockBack,
-                damageVariation: true,
-                owner.luck
-            );
-
-            if (Main.netMode == NetmodeID.Server)
-                npc.PlayerInteraction(owner.whoAmI);
-            int damageDone = npc.StrikeNPC(hit);
-            if (damageDone > 0)
-                owner.addDPS(damageDone);
-
-            ProjectileLoader.OnHitNPC(Projectile, npc, hit, damageDone);
-            NPCLoader.OnHitByProjectile(npc, Projectile, hit, damageDone);
-            PlayerLoader.OnHitNPCWithProj(owner, Projectile, npc, hit, damageDone);
-            HandleBeatStrikeOnHit(slash, npc, hit, damageDone, isSureHit: true);
-
-            SendSureHitStrikeToClients(npc, hit);
-        }
-        finally
-        {
-            IsExecutingSureHit = false;
-        }
-
-        TriggerSureHitMiniCut(owner, slash, npc, targetIndex, isRailExecution);
-    }
-
-    private static void ApplyRailExecutionModifiers(NPC npc, ref NPC.HitModifiers modifiers)
-    {
-        modifiers.SetCrit();
-        modifiers.ScalingArmorPenetration += WeepBalance.SureHitRailDefPen;
-        NPC? anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(npc);
-        if (anchor?.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knotData) != true)
-            return;
-
-        int knotStacks = Math.Clamp(
-            knotData.CrimsonKnotStacks,
-            0,
-            CrimsonKnotGlobalNpc.MaxKnotStacks
-        );
-        modifiers.FinalDamage *= 1f + knotStacks * WeepBalance.SureHitRailKnotBonusPerStack;
-    }
-
-    private static void SendSureHitStrikeToClients(NPC npc, NPC.HitInfo hit)
-    {
-        if (Main.netMode == NetmodeID.Server)
-            NetMessage.SendStrikeNPC(npc, in hit);
-    }
-
-    private void TriggerSureHitMiniCut(
-        Player owner,
-        ActiveSlash slash,
-        NPC npc,
-        int targetIndex,
-        bool isRailExecution
-    )
-    {
-        NaughtSureHitEvaluator.ComputeMiniCutParams(
-            slash.Beat,
-            slash.Aim,
-            speedMult,
-            targetIndex,
-            isRailExecution,
-            out float cutAngle,
-            out int miniCutDuration
-        );
-        DismemberNet.TriggerMiniCut(
+        int beatDamage =
+            isAuthority && (inDomain || slash.Beat == 3)
+                ? ResolveBeatDamage(naughtPlayer, slash)
+                : 0;
+        var context = new NaughtHeldSwingSureHitExecutor.Context(
+            Projectile,
             owner,
-            npc,
-            cutAngle,
-            miniCutDuration,
-            WeepBalance.SureHitMiniCutHoldTicks
+            ComboAge,
+            speedMult,
+            beatDamage,
+            inDomain,
+            isAuthority,
+            isLocalOwner
         );
+        NaughtHeldSwingSureHitExecutor.Execute(slash, in context, this);
     }
 
-    private int ResolveBeatDamage(NaughtPlayer naughtPlayer, ActiveSlash slash)
+    private int ResolveBeatDamage(NaughtPlayer naughtPlayer, NaughtHeldSwingActiveSlash slash)
     {
         if (ActiveSlashes.Count > 0 && ReferenceEquals(ActiveSlashes[^1], slash))
             return Projectile.damage;

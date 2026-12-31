@@ -554,7 +554,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/Ult3D/Ult3DRenderHandle*.cs"
+        "Common/Visuals/Ult3D/{Ult3DRender*,Ult3D*Pass}.cs"
       ],
       "responsibility": "Weapon, environment, ribbon, sheath and seam 2.5D rendering",
       "isNoiseDefault": false
@@ -740,7 +740,6 @@
       "WeepForTheDeparted.Common.Systems.WeepSnapshotSystem",
       "WeepForTheDeparted.Common.UI.AcheronChrysosRegistration",
       "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember",
-      "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismemberDrawHook",
       "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem",
       "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem",
       "WeepForTheDeparted.Common.Visuals.UltMusicSystem",
@@ -1205,16 +1204,13 @@
         "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 1306,
         "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 695,
         "WeepForTheDeparted.Common.Visuals.RainbladeFlowerSystem": 794,
-        "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 940,
+        "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 722,
         "WeepForTheDeparted.Content.Projectiles.NaughtClone": 845,
-        "WeepForTheDeparted.Common.Visuals.Ult3D.Ult3DRenderHandle": 1414,
-        "WeepForTheDeparted.Common.UI.AcheronCharmsTab": 1017,
         "WeepForTheDeparted.Common.Players.OctoboltVolleyController": 938,
         "WeepForTheDeparted.Common.Visuals.OctoboltVfxRenderer": 799,
         "WeepForTheDeparted.Content.Projectiles.NaughtCycleSlash": 742,
         "WeepForTheDeparted.Common.UI.AcheronLedgerBuilder": 870,
-        "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember": 863,
-        "WeepForTheDeparted.Content.Projectiles.NaughtExWave": 851,
+        "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember": 579,
         "WeepForTheDeparted.Common.UI.AcheronUltOrbRenderer": 849,
         "WeepForTheDeparted.Common.Visuals.Water.DomainWater": 793,
         "WeepForTheDeparted.Common.Systems.AttributedNpcDebuffSystem": 644,
@@ -1239,9 +1235,7 @@
         "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 17,
         "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem": 19,
         "WeepForTheDeparted.Content.Projectiles.NaughtClone": 13,
-        "WeepForTheDeparted.Content.Projectiles.NaughtExWave": 19,
         "WeepForTheDeparted.Content.Projectiles.Charms.VoidFissure": 17,
-        "WeepForTheDeparted.Common.Visuals.Ult3D.Ult3DRenderHandle": 16,
         "WeepForTheDeparted.Common.Visuals.Water.DomainWater": 16,
         "WeepForTheDeparted.Content.Projectiles.Charms.BloodLotusShockwave": 16,
         "WeepForTheDeparted.Content.Projectiles.NaughtDash": 16,
@@ -1263,6 +1257,6 @@
     "WeepVisualHost is the sole visual consumer of IWeepDomainVisualHost; DomainNet never touches Projectiles or GlobalNPCs; WeepNetworkSystem never touches Projectiles.",
     "UltimateTimeline, NaughtDashState, and NaughtCharmRuntime remain pure leaf controllers.",
     "ModContent.GetInstance<WeepForTheDepartedMod>() is banned outside WeepForTheDepartedMod; callers use WeepModRuntime.",
-    "All 17 concrete ModSystem subclasses are locked in arch_rules.json (New-System Gate)."
+    "All 16 concrete ModSystem subclasses are locked in arch_rules.json (New-System Gate)."
   ]
 }

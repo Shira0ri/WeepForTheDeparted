@@ -9,7 +9,7 @@ using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals.Dismember;
 
-public sealed class NihilityDismemberNpc : GlobalNPC
+public sealed partial class NihilityDismemberNpc : GlobalNPC
 {
     public override bool InstancePerEntity => false;
 
@@ -202,7 +202,7 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         bool pureMiniCut = actor.IsPureMiniCut;
         float chillProgress = pureMiniCut
             ? 0f
-            : NihilityDismember.SlideEase(
+            : NihilityDismemberGeometry.SlideEase(
                 actor.Age - actor.Planes[0].SpawnTick,
                 actor.Planes[0].HoldTicks
             );
@@ -278,7 +278,7 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         }
         else
         {
-            float slide = NihilityDismember.SlideEase(elapsed, plane.HoldTicks);
+            float slide = NihilityDismemberGeometry.SlideEase(elapsed, plane.HoldTicks);
             energy =
                 MathHelper.Lerp(1.15f, 0.72f, slide)
                 + 0.06f * MathF.Sin(Main.GlobalTimeWrappedHourly * 5.1f + plane.SpawnTick);
@@ -300,7 +300,7 @@ public sealed class NihilityDismemberNpc : GlobalNPC
         float baseRadius =
             elapsed < plane.HoldTicks && plane.HoldTicks > 0
                 ? 7f - 3f * elapsed / (float)plane.HoldTicks
-                : 4f - 1.6f * NihilityDismember.SlideEase(elapsed, plane.HoldTicks);
+                : 4f - 1.6f * NihilityDismemberGeometry.SlideEase(elapsed, plane.HoldTicks);
 
         float fadePinch =
             plane.Duration > 0 ? MathHelper.Lerp(0.35f, 1f, ComputePlaneOpacity(actor, plane)) : 1f;
@@ -326,7 +326,13 @@ public sealed class NihilityDismemberNpc : GlobalNPC
             Vector2 shift = Vector2.Zero;
             float angle = 0f;
             if (!pureMiniCut)
-                NihilityDismember.EvaluateShardMotion(actor, shard, out shift, out angle);
+                NihilityDismemberGeometry.EvaluateShardMotion(
+                    actor,
+                    shard,
+                    NihilityDismember.ReassembleFactor,
+                    out shift,
+                    out angle
+                );
             float sinA = MathF.Sin(angle);
             float cosA = MathF.Cos(angle);
             Vector2 pivot = actor.WorldPivot + shard.CenterOfMass + shift;

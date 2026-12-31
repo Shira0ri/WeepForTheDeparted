@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -9,11 +8,29 @@ using Terraria.ID;
 
 namespace WeepForTheDeparted.Common.Visuals.Dismember;
 
-public partial class NihilityDismember
+internal static class NihilityDismemberGeometry
 {
+    public const int SlideFrames = 24;
+    public const float MinShardArea = 20f;
+    public const int MaxShardCount = 64;
+
+    private const int MaxPlanesPerActor = 12;
+    private const float PadFraction = 0.25f;
+    private const float MinPadPx = 24f;
+    private const float MaxPadPx = 160f;
+    private const int MinTargetPx = 64;
+    private const int MaxTargetPx = 1600;
+
     private static readonly List<Vector2> posHalfScratch = new(16);
     private static readonly List<Vector2> negHalfScratch = new(16);
     private static readonly List<SeverShard> nextShardsScratch = new(MaxShardCount);
+
+    internal static void ClearScratch()
+    {
+        posHalfScratch.Clear();
+        negHalfScratch.Clear();
+        nextShardsScratch.Clear();
+    }
 
     private static Vector2 MeasureRotatedBounds(NPC npc)
     {
@@ -63,7 +80,7 @@ public partial class NihilityDismember
         return Math.Clamp(px, MinTargetPx, MaxTargetPx);
     }
 
-    private static void ComputeTargetBounds(NPC npc, out int width, out int height)
+    internal static void ComputeTargetBounds(NPC npc, out int width, out int height)
     {
         Vector2 body = MeasureRotatedBounds(npc);
         float padX = MathHelper.Clamp(body.X * PadFraction, MinPadPx, MaxPadPx);
@@ -77,7 +94,7 @@ public partial class NihilityDismember
         height = EvenClampedDimension(body.Y + padY * 2f);
     }
 
-    private static void AppendPlane(
+    internal static void AppendPlane(
         SeveredActor actor,
         Vector2 cutWorld,
         float angle,
@@ -152,7 +169,7 @@ public partial class NihilityDismember
         }
     }
 
-    private static void PartitionShards(SeveredActor actor, SeverPlane plane)
+    internal static void PartitionShards(SeveredActor actor, SeverPlane plane)
     {
         nextShardsScratch.Clear();
         for (int i = 0; i < actor.Shards.Count; i++)
@@ -294,6 +311,7 @@ public partial class NihilityDismember
     internal static void EvaluateShardMotion(
         SeveredActor actor,
         SeverShard shard,
+        float reassembleFactor,
         out Vector2 shift,
         out float angle
     )
@@ -315,9 +333,9 @@ public partial class NihilityDismember
                 angle += shard.AngularRates[i] * ease;
         }
 
-        if (ReassembleFactor > 0f)
+        if (reassembleFactor > 0f)
         {
-            float keep = MathHelper.Clamp(1f - ReassembleFactor, 0f, 1f);
+            float keep = MathHelper.Clamp(1f - reassembleFactor, 0f, 1f);
             shift *= keep;
             angle *= keep;
         }

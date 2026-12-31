@@ -5,26 +5,26 @@ using Terraria;
 
 namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
-public static partial class Ult3DRenderHandle
+internal static class Ult3DSheathPass
 {
-    private static void DrawSheathAndHilt3D(
+    internal static void DrawSheathAndHilt3D(
         SpriteBatch sb,
         Ult3DScene scene,
         Vector2 origin,
-        int facing
+        int facing,
+        Texture2D? sheathTex,
+        Texture2D? hiltTex,
+        Texture2D? fallbackBladeTex
     )
     {
         if (scene.Owner == null)
             return;
 
-        Texture2D? sheathTex = cachedSheathTex;
         if (sheathTex is not { IsDisposed: false })
             return;
 
-        Texture2D? hiltTex = cachedHiltTex is { IsDisposed: false }
-            ? cachedHiltTex
-            : cachedUltBladeTex;
-        if (hiltTex is not { IsDisposed: false })
+        Texture2D? resolvedHiltTex = hiltTex is { IsDisposed: false } ? hiltTex : fallbackBladeTex;
+        if (resolvedHiltTex is not { IsDisposed: false })
             return;
 
         Vector2 playerWorld = Ult3DProjection.Project(
@@ -64,7 +64,7 @@ public static partial class Ult3DRenderHandle
 
         DrawSheathLayers(
             sb,
-            hiltTex,
+            resolvedHiltTex,
             sheathTex,
             hiltScreenPos,
             sheathScreenPos,

@@ -13,19 +13,13 @@ public partial class NihilityDismember : ModSystem
 {
     public const int DefaultDuration = 240;
     public const int DefaultHoldFrames = 14;
-    public const int SlideFrames = 24;
-    public const float MinShardArea = 20f;
-    public const int MaxShardCount = 64;
+    public const int SlideFrames = NihilityDismemberGeometry.SlideFrames;
+    public const float MinShardArea = NihilityDismemberGeometry.MinShardArea;
+    public const int MaxShardCount = NihilityDismemberGeometry.MaxShardCount;
 
     internal const int MiniCutCasterSlot = -2;
-    private const int MaxPlanesPerActor = 12;
     private const int MaxMiniCutsPerActor = 4;
     private const float DefaultMiniCutScale = 0.55f;
-    private const float PadFraction = 0.25f;
-    private const float MinPadPx = 24f;
-    private const float MaxPadPx = 160f;
-    private const int MinTargetPx = 64;
-    private const int MaxTargetPx = 1600;
 
     internal static readonly List<SeveredActor> Actors = new();
     internal static readonly Dictionary<
@@ -130,7 +124,13 @@ public partial class NihilityDismember : ModSystem
             }
         }
 
-        AppendPlane(actor, cutPointWorld, cutAngle, holdFrames, seamIntensity: seamIntensity);
+        NihilityDismemberGeometry.AppendPlane(
+            actor,
+            cutPointWorld,
+            cutAngle,
+            holdFrames,
+            seamIntensity: seamIntensity
+        );
         BackdateLastPlane(actor, age);
         return true;
     }
@@ -181,7 +181,7 @@ public partial class NihilityDismember : ModSystem
         }
 
         EnforceMiniCutCap(actor);
-        AppendPlane(
+        NihilityDismemberGeometry.AppendPlane(
             actor,
             npc.Center,
             cutAngle,
@@ -253,7 +253,7 @@ public partial class NihilityDismember : ModSystem
         if (oldestIndex < 0)
             return false;
 
-        RemovePlaneAt(actor, oldestIndex);
+        NihilityDismemberGeometry.RemovePlaneAt(actor, oldestIndex);
         return true;
     }
 
@@ -292,7 +292,7 @@ public partial class NihilityDismember : ModSystem
             BehindTiles = npc.behindTiles,
         };
 
-        ComputeTargetBounds(npc, out int targetW, out int targetH);
+        NihilityDismemberGeometry.ComputeTargetBounds(npc, out int targetW, out int targetH);
         actor.SnapshotWidth = targetW;
         actor.SnapshotHeight = targetH;
 
@@ -537,7 +537,7 @@ public partial class NihilityDismember : ModSystem
         {
             SeverPlane plane = actor.Planes[p];
             if (plane.Duration > 0 && actor.Age - plane.SpawnTick >= plane.Duration)
-                RemovePlaneAt(actor, p);
+                NihilityDismemberGeometry.RemovePlaneAt(actor, p);
         }
     }
 
@@ -545,9 +545,7 @@ public partial class NihilityDismember : ModSystem
     {
         SnapBackAll();
         groupBuffer.Clear();
-        posHalfScratch.Clear();
-        negHalfScratch.Clear();
-        nextShardsScratch.Clear();
+        NihilityDismemberGeometry.ClearScratch();
         lastAudioTick = 0;
     }
 

@@ -41,7 +41,10 @@ public partial class NihilityDismember
             shard.AngularRates.Add(0.02f);
             actor.Shards.Add(shard);
         }
-        PartitionShards(actor, new SeverPlane { UnitNormal = Vector2.UnitX });
+        NihilityDismemberGeometry.PartitionShards(
+            actor,
+            new SeverPlane { UnitNormal = Vector2.UnitX }
+        );
         if (actor.Shards.Count != expected)
             throw new InvalidOperationException("Shard cap lost shards or exceeded capacity.");
         foreach (SeverShard shard in actor.Shards)
@@ -171,11 +174,25 @@ public partial class NihilityDismember
                 "GetEntry did not prefer non-mini-cut cast:0 actor."
             );
 
-        AppendPlane(actor, Vector2.Zero, 0f, 0, durationTicks: 20, isMiniCut: true);
-        AppendPlane(actor, Vector2.Zero, 0.5f, 0, isMiniCut: false);
-        AppendPlane(actor, Vector2.Zero, 1.2f, 0, durationTicks: 20, isMiniCut: true);
+        NihilityDismemberGeometry.AppendPlane(
+            actor,
+            Vector2.Zero,
+            0f,
+            0,
+            durationTicks: 20,
+            isMiniCut: true
+        );
+        NihilityDismemberGeometry.AppendPlane(actor, Vector2.Zero, 0.5f, 0, isMiniCut: false);
+        NihilityDismemberGeometry.AppendPlane(
+            actor,
+            Vector2.Zero,
+            1.2f,
+            0,
+            durationTicks: 20,
+            isMiniCut: true
+        );
         AssertShardPlaneAlignment(actor, 3);
-        RemovePlaneAt(actor, 0);
+        NihilityDismemberGeometry.RemovePlaneAt(actor, 0);
         AssertShardPlaneAlignment(actor, 2);
         if (actor.Planes[0].IsMiniCut)
             throw new InvalidOperationException("RemovePlaneAt removed wrong plane index.");

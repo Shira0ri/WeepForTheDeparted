@@ -39,7 +39,7 @@ internal static class NaughtSureHitAndE4Tests
 
             var projectile = new Projectile { active = true, owner = 0 };
             var swing = (NaughtHeldSwing)new NaughtHeldSwing().NewInstance(projectile);
-            var slash = new NaughtHeldSwing.ActiveSlash { Beat = 3, DomainRed = false };
+            var slash = new NaughtHeldSwingActiveSlash { Beat = 3, DomainRed = false };
             swing.ActiveSlashes.Add(slash);
 
             var target = new NPC
@@ -278,7 +278,7 @@ internal static class NaughtSureHitAndE4Tests
                 Center = Vector2.Zero,
             };
             var swing = (NaughtHeldSwing)new NaughtHeldSwing().NewInstance(projectile);
-            swing.ActiveSlashes.Add(new NaughtHeldSwing.ActiveSlash { Facing = -1 });
+            swing.ActiveSlashes.Add(new NaughtHeldSwingActiveSlash { Facing = -1 });
 
             swing.UpdateAuthoritativePose();
             AssertAuthoritativePose(Main.player[0], projectile, expectedFacing: -1);

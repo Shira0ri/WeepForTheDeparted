@@ -28,7 +28,7 @@ public static class AcheronUiTests
 
     private static void TestTabLayout()
     {
-        var wide = new AcheronCharmsTab.TabLayout(new Rectangle(10, 20, 1000, 600));
+        var wide = new AcheronCharmsLayout(new Rectangle(10, 20, 1000, 600));
         Check(wide.Columns == 2 && wide.CardWidth > 0);
         Check(wide.GridViewport.Width > 0 && wide.GridViewport.Height > 0);
         Check(wide.InspectorBody.Width > 0 && wide.InspectorBody.Height > 0);
@@ -41,10 +41,10 @@ public static class AcheronUiTests
         Check(wide.ComputeGridContentHeight(1) > 0);
         Check(wide.ComputeGridContentHeight(6) > wide.ComputeGridContentHeight(1));
 
-        var narrow = new AcheronCharmsTab.TabLayout(new Rectangle(0, 0, 300, 400));
+        var narrow = new AcheronCharmsLayout(new Rectangle(0, 0, 300, 400));
         Check(narrow.Columns == 1 && narrow.CardWidth >= 0);
 
-        var empty = new AcheronCharmsTab.TabLayout(new Rectangle(0, 0, 0, 0));
+        var empty = new AcheronCharmsLayout(new Rectangle(0, 0, 0, 0));
         Check(empty.GridViewport.Width == 0 && empty.InspectorBody.Height == 0);
         Check(empty.GetSocketClearRect(0) == Rectangle.Empty);
     }
@@ -167,17 +167,19 @@ public static class AcheronUiTests
     {
         Check(
             string.Equals(
-                AcheronCharmsTab.TruncateWithEllipsis("hello", 10f, s => s.Length),
+                AcheronCharmsRichText.TruncateWithEllipsis("hello", 10f, s => s.Length),
                 "hello",
                 StringComparison.Ordinal
             )
         );
         Check(
-            string.IsNullOrEmpty(AcheronCharmsTab.TruncateWithEllipsis("hello", 2f, s => s.Length))
+            string.IsNullOrEmpty(
+                AcheronCharmsRichText.TruncateWithEllipsis("hello", 2f, s => s.Length)
+            )
         );
 
         const string emoji = "a\uD83D\uDE00bcd";
-        string truncated = AcheronCharmsTab.TruncateWithEllipsis(emoji, 5f, s => s.Length);
+        string truncated = AcheronCharmsRichText.TruncateWithEllipsis(emoji, 5f, s => s.Length);
         Check(string.Equals(truncated, "a...", StringComparison.Ordinal));
 
         float[] sample = [1f, 2f];

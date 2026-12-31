@@ -5,22 +5,34 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Graphics;
 using Terraria.GameContent;
+using Terraria.Localization;
 using Terraria.UI.Chat;
-using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.UI.NihilityLedger;
 
 namespace WeepForTheDeparted.Common.UI;
 
-internal static partial class AcheronCharmsTab
+internal static class AcheronCharmsInspectorRenderer
 {
+    internal readonly record struct DrawContext(
+        string EquippedCharmKey,
+        bool IsHoverPreview,
+        float Alpha
+    );
+
+    private static readonly List<TextSnippet[]> _descWrapScratch = new(24);
+    private static readonly List<TextSnippet[]> _loreWrapScratch = new(8);
+
     private static DynamicSpriteFont? _cachedWrapFont;
     private static string? _cachedWrapKey;
     private static int _cachedWrapWidth;
     private static string? _cachedDescSource;
     private static string? _cachedLoreSource;
 
-    private static void ResetWrapCache()
+    private static string Text(string key, params object[] args) =>
+        Language.GetTextValue("Mods.WeepForTheDeparted.InscriptionsUI." + key, args);
+
+    internal static void ResetWrapCache()
     {
         _cachedWrapFont = null;
         _cachedWrapKey = null;
@@ -32,12 +44,13 @@ internal static partial class AcheronCharmsTab
         AcheronCharmsRichText.ResetCache();
     }
 
-    private static void DrawInspectorPanel(
+    internal static void DrawInspectorPanel(
         SpriteBatch sb,
-        NaughtPlayer mp,
-        in TabLayout layout,
+        in AcheronCharmsLayout layout,
         AcheronCharmDef charm,
-        float alpha
+        in DrawContext context,
+        ref float inspectorScroll,
+        ref float inspectorMaxScroll
     )
     {
         if (
@@ -51,41 +64,52 @@ internal static partial class AcheronCharmsTab
         NihilityLedgerTheme.DrawBeveledBox(
             sb,
             layout.InspectorPanel,
-            NihilityLedgerTheme.CosmicSurface * (0.84f * alpha),
-            Color.White * (0.14f * alpha),
+            NihilityLedgerTheme.CosmicSurface * (0.84f * context.Alpha),
+            Color.White * (0.14f * context.Alpha),
             1f
         );
 
-        int x = layout.InspectorPanel.X + 14;
-        int maxW = Math.Max(0, layout.InspectorPanel.Width - 28);
-        DrawInspectorHeader(sb, font, mp, in layout, charm, x, maxW, alpha);
-        DrawInspectorBody(sb, font, in layout, charm, x, maxW, alpha);
+        DrawInspectorHeader(sb, font, in layout, charm, in context);
+        DrawInspectorBody(
+            sb,
+            font,
+            in layout,
+            charm,
+            in context,
+            ref inspectorScroll,
+            ref inspectorMaxScroll
+        );
 
         if (
-            _inspectorMaxScroll > 0.5f
+            inspectorMaxScroll > 0.5f
             && layout.InspectorBody.Width > 0
             && layout.InspectorBody.Height > 0
         )
-            DrawScrollbar(sb, layout.InspectorBody, _inspectorScroll, _inspectorMaxScroll, alpha);
+            DrawScrollbar(
+                sb,
+                layout.InspectorBody,
+                inspectorScroll,
+                inspectorMaxScroll,
+                context.Alpha
+            );
     }
 
     private static void DrawInspectorHeader(
         SpriteBatch sb,
         DynamicSpriteFont font,
-        NaughtPlayer mp,
-        in TabLayout layout,
+        in AcheronCharmsLayout layout,
         AcheronCharmDef charm,
-        int x,
-        int maxW,
-        float alpha
+        in DrawContext context
     )
     {
+        int x = layout.InspectorPanel.X + 14;
+        int maxW = Math.Max(0, layout.InspectorPanel.Width - 28);
         if (layout.InspectorPanel.Height < 36 || maxW <= 8)
             return;
 
         bool unlocked = NihilityProgression.IsCharmUnlocked(charm.Key);
         bool equipped = string.Equals(
-            GetEquippedCharm(mp, charm.Slot),
+            context.EquippedCharmKey,
             charm.Key,
             StringComparison.Ordinal
         );
@@ -93,35 +117,35 @@ internal static partial class AcheronCharmsTab
             "InspectorTag",
             AcheronCharmsCatalog.GetSlotName(charm.Slot).ToUpperInvariant()
         );
-        DrawClippedSingleLine(
+        AcheronCharmsRichText.DrawClippedSingleLine(
             sb,
             font,
             tag,
             new Vector2(x, layout.InspectorPanel.Y + 12),
             maxW,
             0.68f,
-            NihilityLedgerTheme.CosmicCrimson * alpha,
+            NihilityLedgerTheme.CosmicCrimson * context.Alpha,
             layout.InspectorPanel.Bottom
         );
 
-        DrawClippedSingleLine(
+        AcheronCharmsRichText.DrawClippedSingleLine(
             sb,
             font,
             charm.Title,
             new Vector2(x, layout.InspectorPanel.Y + 32),
             maxW,
             0.90f,
-            NihilityLedgerTheme.PaperWhite * alpha,
+            NihilityLedgerTheme.PaperWhite * context.Alpha,
             layout.InspectorPanel.Bottom
         );
-        DrawClippedSingleLine(
+        AcheronCharmsRichText.DrawClippedSingleLine(
             sb,
             font,
             charm.Subtitle,
             new Vector2(x, layout.InspectorPanel.Y + 58),
             maxW,
             0.68f,
-            NihilityLedgerTheme.CosmicTextDim * alpha,
+            NihilityLedgerTheme.CosmicTextDim * context.Alpha,
             layout.InspectorPanel.Bottom
         );
 
@@ -129,11 +153,11 @@ internal static partial class AcheronCharmsTab
             charm.Key,
             unlocked,
             equipped,
-            alpha,
+            context.Alpha,
             out string statusLine,
             out Color statusCol
         );
-        DrawClippedSingleLine(
+        AcheronCharmsRichText.DrawClippedSingleLine(
             sb,
             font,
             statusLine,
@@ -174,17 +198,19 @@ internal static partial class AcheronCharmsTab
     private static void DrawInspectorBody(
         SpriteBatch sb,
         DynamicSpriteFont font,
-        in TabLayout layout,
+        in AcheronCharmsLayout layout,
         AcheronCharmDef charm,
-        int x,
-        int maxW,
-        float alpha
+        in DrawContext context,
+        ref float inspectorScroll,
+        ref float inspectorMaxScroll
     )
     {
+        int x = layout.InspectorPanel.X + 14;
+        int maxW = Math.Max(0, layout.InspectorPanel.Width - 28);
         if (layout.InspectorBody.Width <= 0 || layout.InspectorBody.Height <= 0 || maxW <= 16)
         {
-            _inspectorMaxScroll = 0f;
-            _inspectorScroll = 0f;
+            inspectorMaxScroll = 0f;
+            inspectorScroll = 0f;
             return;
         }
 
@@ -207,15 +233,15 @@ internal static partial class AcheronCharmsTab
         float totalH = _descWrapScratch.Count * lineH + 14f + _loreWrapScratch.Count * loreH + 8f;
         float maxScroll = Math.Max(0f, totalH - layout.InspectorBody.Height);
         float drawScroll;
-        if (_isHoverPreview)
+        if (context.IsHoverPreview)
         {
             drawScroll = 0f;
         }
         else
         {
-            _inspectorMaxScroll = maxScroll;
-            _inspectorScroll = MathHelper.Clamp(_inspectorScroll, 0f, _inspectorMaxScroll);
-            drawScroll = _inspectorScroll;
+            inspectorMaxScroll = maxScroll;
+            inspectorScroll = MathHelper.Clamp(inspectorScroll, 0f, inspectorMaxScroll);
+            drawScroll = inspectorScroll;
         }
 
         using var scissor = ChrysosUiScissorScope.Begin(
@@ -235,7 +261,7 @@ internal static partial class AcheronCharmsTab
             textScale,
             NihilityLedgerTheme.PaperWhite,
             layout.InspectorBody,
-            alpha,
+            context.Alpha,
             200
         );
         y += descH + 12f;
@@ -247,7 +273,7 @@ internal static partial class AcheronCharmsTab
             ref y,
             loreH,
             loreScale,
-            alpha
+            context.Alpha
         );
     }
 
@@ -270,7 +296,7 @@ internal static partial class AcheronCharmsTab
         )
             return;
 
-        WrapRichText(
+        AcheronCharmsRichText.WrapRichText(
             font,
             descText,
             wrapWidth,
@@ -278,7 +304,7 @@ internal static partial class AcheronCharmsTab
             NihilityLedgerTheme.PaperWhite,
             _descWrapScratch
         );
-        WrapRichText(
+        AcheronCharmsRichText.WrapRichText(
             font,
             loreText,
             wrapWidth,
@@ -293,7 +319,7 @@ internal static partial class AcheronCharmsTab
         _cachedLoreSource = loreText;
     }
 
-    private static void DrawScrollbar(
+    internal static void DrawScrollbar(
         SpriteBatch sb,
         Rectangle viewport,
         float scroll,
@@ -326,40 +352,4 @@ internal static partial class AcheronCharmsTab
             NihilityLedgerTheme.CosmicCrimson * (0.88f * alpha)
         );
     }
-
-    private static void DrawClippedSingleLine(
-        SpriteBatch sb,
-        DynamicSpriteFont font,
-        string text,
-        Vector2 pos,
-        float maxWidth,
-        float scale,
-        Color color,
-        int? panelBottom = null
-    ) =>
-        AcheronCharmsRichText.DrawClippedSingleLine(
-            sb,
-            font,
-            text,
-            pos,
-            maxWidth,
-            scale,
-            color,
-            panelBottom
-        );
-
-    internal static string TruncateWithEllipsis(
-        string text,
-        float maxWidth,
-        Func<string, float> measure
-    ) => AcheronCharmsRichText.TruncateWithEllipsis(text, maxWidth, measure);
-
-    private static void WrapRichText(
-        DynamicSpriteFont font,
-        string text,
-        float maxWidth,
-        float scale,
-        Color baseColor,
-        List<TextSnippet[]> dst
-    ) => AcheronCharmsRichText.WrapRichText(font, text, maxWidth, scale, baseColor, dst);
 }

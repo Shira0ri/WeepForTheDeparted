@@ -189,7 +189,7 @@ public sealed partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEl
         if (!launchCuePlayed && !Main.dedServ)
         {
             launchCuePlayed = true;
-            PlayLaunchAudio();
+            NaughtExWaveRenderer.PlayLaunchAudio(slashOrigin);
         }
 
         age++;
@@ -223,7 +223,13 @@ public sealed partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEl
         if (Projectile.velocity.LengthSquared() > 0.01f)
             Projectile.rotation = Projectile.velocity.ToRotation();
 
-        SpawnWaveTrailParticles();
+        NaughtExWaveRenderer.SpawnWaveTrailParticles(
+            CasterProjectile.Slot(Projectile),
+            Projectile.Center,
+            Projectile.rotation,
+            WaveHalfWidth,
+            DomainRed
+        );
 
         if (!WeepNet.Authority)
             return;
@@ -256,11 +262,19 @@ public sealed partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEl
         {
             splitCuePlayed = true;
             Projectile.timeLeft = ResolveSplitCueTimeLeft(splitTimer, SplitDurationTicks);
-            PlaySplitAudioAndJuice();
-            SpawnDomainSplitSparks();
+            NaughtExWaveRenderer.PlaySplitAudioAndJuice(Owner, Projectile.Center, slashAimAngle);
+            NaughtExWaveRenderer.SpawnDomainSplitSparks(
+                CasterProjectile.Slot(Projectile),
+                Projectile.Center,
+                SplitDurationTicks
+            );
         }
 
-        UpdateDomainSplitLight();
+        NaughtExWaveRenderer.UpdateDomainSplitLight(
+            Projectile.Center,
+            splitTimer,
+            SplitDurationTicks
+        );
 
         if (
             WeepNet.Authority

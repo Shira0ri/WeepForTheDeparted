@@ -26,7 +26,7 @@ public partial class NaughtHeldSwing : WeepProjectile, INaughtSwingRenderable
 
         for (int i = 0; i < ActiveSlashes.Count; i++)
         {
-            ActiveSlash slash = ActiveSlashes[i];
+            NaughtHeldSwingActiveSlash slash = ActiveSlashes[i];
             NaughtHeldSwingVfx.DrawArcLayer(
                 device,
                 fx,

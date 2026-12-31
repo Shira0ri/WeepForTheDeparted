@@ -2,25 +2,24 @@ using System;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
-using Terraria;
 
 namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
-public static partial class Ult3DRenderHandle
+internal static class Ult3DWeaponPass
 {
     private static readonly VertexPositionColorTexture[] bladeQuadScratch =
         new VertexPositionColorTexture[4];
 
-    private static void DrawBladeGhostsAndSword(
+    internal static void DrawBladeGhostsAndSword(
         GraphicsDevice gd,
         Effect ultQuad,
         Matrix transformMatrix,
         Ult3DScene scene,
         Vector2 origin,
-        int facing
+        int facing,
+        Texture2D? bladeTexture
     )
     {
-        Texture2D? bladeTexture = cachedUltBladeTex;
         if (bladeTexture is not { IsDisposed: false })
             return;
 
@@ -68,7 +67,7 @@ public static partial class Ult3DRenderHandle
         );
 
         if (
-            ApplyUltQuadPass(
+            Ult3DRenderPrimitives.ApplyUltQuadPass(
                 ultQuad,
                 "QuadLinearTech",
                 transformMatrix,
@@ -114,7 +113,7 @@ public static partial class Ult3DRenderHandle
             );
 
             if (
-                ApplyUltQuadPass(
+                Ult3DRenderPrimitives.ApplyUltQuadPass(
                     ultQuad,
                     "QuadLinearTech",
                     transformMatrix,
@@ -163,7 +162,7 @@ public static partial class Ult3DRenderHandle
             );
 
             if (
-                ApplyUltQuadPass(
+                Ult3DRenderPrimitives.ApplyUltQuadPass(
                     ultQuad,
                     "QuadLinearTech",
                     transformMatrix,

@@ -15,29 +15,6 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProjectile
 {
-    internal sealed class ActiveSlash
-    {
-        public NaughtSlashArcDef Def;
-        public float BirthAge;
-        public int Beat;
-        public bool DomainRed;
-        public float Aim;
-        public int Facing;
-        public float ReachPx;
-        public float GatherFromRot;
-        public float GatherFromDepth;
-        public bool HasGatherFrom;
-        public bool SoundPlayed;
-        public bool DomainSureHitTriggered;
-        public bool FinisherReleased;
-        public bool SureHitSweepFinished;
-        public bool SureHitJuiceTriggered;
-        public bool RailExecutionJuiceTriggered;
-        public float LastSureHitCheckAge = float.NegativeInfinity;
-        public readonly HashSet<int> ArcHitTargets = new();
-        public readonly HashSet<int> SureHitTargets = new();
-    }
-
     public override string Texture => "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";
 
     internal override bool ExemptFromTimeStop => true;
@@ -56,7 +33,7 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
 
     public bool IsFinisher => ComboStep == 3;
 
-    internal readonly List<ActiveSlash> ActiveSlashes = new(6);
+    internal readonly List<NaughtHeldSwingActiveSlash> ActiveSlashes = new(6);
     internal float ComboAge;
 
     private readonly NaughtHeldSwingBladePresenter bladePresenter = new();
@@ -85,7 +62,7 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
         }
     }
 
-    private static Vector2 CenterOf(Player owner, ActiveSlash slash) =>
+    private static Vector2 CenterOf(Player owner, NaughtHeldSwingActiveSlash slash) =>
         owner.MountedCenter + slash.Aim.ToRotationVector2() * slash.Def.OffsetAlongAim;
 
     public override void SetDefaults()
@@ -178,7 +155,13 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
         {
             lastReceivedBeatSerial = serial;
             beatElapsed = elapsed;
-            ActiveSlash slash = BuildActiveSlash(beat, aim, facing, reachPx, ComboAge - elapsed);
+            NaughtHeldSwingActiveSlash slash = BuildActiveSlash(
+                beat,
+                aim,
+                facing,
+                reachPx,
+                ComboAge - elapsed
+            );
             slash.SoundPlayed = elapsed >= slash.Def.GatherFrames;
             slash.DomainSureHitTriggered = elapsed >= slash.Def.SweepFrames;
             slash.FinisherReleased = elapsed >= slash.Def.GatherFrames;
@@ -280,7 +263,7 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
             return;
         }
 
-        ActiveSlash a = ActiveSlashes[^1];
+        NaughtHeldSwingActiveSlash a = ActiveSlashes[^1];
         var poseInput = new NaughtHeldSwingBladePresenter.SlashPoseInput(
             a.BirthAge,
             a.Beat,
@@ -349,7 +332,7 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
             int maxRemain = flashStepCancelled ? 6 : -1;
             for (int i = 0; i < ActiveSlashes.Count; i++)
             {
-                ActiveSlash a = ActiveSlashes[i];
+                NaughtHeldSwingActiveSlash a = ActiveSlashes[i];
                 NaughtHeldSwingVfx.AddLingeringSlash(
                     in a.Def,
                     CenterOf(Owner, a),

@@ -1,12 +1,10 @@
 using System;
-using System.Collections.Generic;
 using ChrysosLib.UI;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Graphics;
 using Terraria;
 using Terraria.GameContent;
-using Terraria.UI.Chat;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 using WeepForTheDeparted.Common.UI.NihilityLedger;
@@ -15,9 +13,6 @@ namespace WeepForTheDeparted.Common.UI;
 
 internal static partial class AcheronCharmsTab
 {
-    private static readonly List<TextSnippet[]> _descWrapScratch = new(24);
-    private static readonly List<TextSnippet[]> _loreWrapScratch = new(8);
-
     private static void Draw(
         SpriteBatch sb,
         Player player,
@@ -36,24 +31,43 @@ internal static partial class AcheronCharmsTab
             return;
 
         NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
-        TabLayout layout = new(bodyRect);
+        AcheronCharmsLayout layout = new(bodyRect);
         PopulateSlotCharms(_selectedSlot);
 
         int contentH = layout.ComputeGridContentHeight(_slotCharms.Count);
         _gridMaxScroll = Math.Max(0f, contentH - layout.GridViewport.Height);
         _gridScroll = MathHelper.Clamp(_gridScroll, 0f, _gridMaxScroll);
 
-        DrawSocketBar(sb, mp, in layout, mouse, alpha);
+        AcheronCharmsSocketsRenderer.DrawSocketBar(
+            sb,
+            in layout,
+            _selectedSlot,
+            mp.EquippedCharms,
+            mouse,
+            alpha
+        );
         DrawGridPanel(sb, mp, in layout, mouse, alpha);
 
         AcheronCharmDef inspected = ResolveInspectedCharm(mp, in layout, mouse);
-        DrawInspectorPanel(sb, mp, in layout, inspected, alpha);
+        AcheronCharmsInspectorRenderer.DrawContext inspectorCtx = new(
+            GetEquippedCharm(mp, inspected.Slot),
+            _isHoverPreview,
+            alpha
+        );
+        AcheronCharmsInspectorRenderer.DrawInspectorPanel(
+            sb,
+            in layout,
+            inspected,
+            in inspectorCtx,
+            ref _inspectorScroll,
+            ref _inspectorMaxScroll
+        );
     }
 
     private static void DrawGridPanel(
         SpriteBatch sb,
         NaughtPlayer mp,
-        in TabLayout layout,
+        in AcheronCharmsLayout layout,
         Point mouse,
         float alpha
     )
@@ -78,7 +92,7 @@ internal static partial class AcheronCharmsTab
             AcheronCharmsCatalog.GetSlotName(_selectedSlot),
             AcheronCharmsCatalog.GetSlotSubtitle(_selectedSlot)
         );
-        DrawClippedSingleLine(
+        AcheronCharmsRichText.DrawClippedSingleLine(
             sb,
             font,
             slotHeader,
@@ -124,7 +138,13 @@ internal static partial class AcheronCharmsTab
         }
 
         if (_gridMaxScroll > 0.5f)
-            DrawScrollbar(sb, layout.GridViewport, _gridScroll, _gridMaxScroll, alpha);
+            AcheronCharmsInspectorRenderer.DrawScrollbar(
+                sb,
+                layout.GridViewport,
+                _gridScroll,
+                _gridMaxScroll,
+                alpha
+            );
     }
 
     private static void DrawCharmCard(
@@ -155,7 +175,7 @@ internal static partial class AcheronCharmsTab
         );
         NihilityLedgerTheme.DrawBeveledBox(sb, rect, bg, border, 1f);
 
-        DrawClippedSingleLine(
+        AcheronCharmsRichText.DrawClippedSingleLine(
             sb,
             font,
             charm.Title,
@@ -167,7 +187,7 @@ internal static partial class AcheronCharmsTab
         Color subCol =
             (unlocked ? NihilityLedgerTheme.CosmicTextDim : NihilityLedgerTheme.CosmicTextMuted)
             * alpha;
-        DrawClippedSingleLine(
+        AcheronCharmsRichText.DrawClippedSingleLine(
             sb,
             font,
             charm.Subtitle,
@@ -186,7 +206,7 @@ internal static partial class AcheronCharmsTab
             out string badgeText,
             out Color badgeCol
         );
-        DrawClippedSingleLine(
+        AcheronCharmsRichText.DrawClippedSingleLine(
             sb,
             font,
             badgeText,

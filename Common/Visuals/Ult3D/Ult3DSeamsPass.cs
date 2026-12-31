@@ -8,27 +8,36 @@ using Terraria.ID;
 
 namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 
-public static partial class Ult3DRenderHandle
+internal static class Ult3DSeamsPass
 {
     private static readonly ChrysosVertex2D[] seamQuadScratch = new ChrysosVertex2D[4];
 
-    private static void DrawCleavedSeams(
+    internal static void DrawCleavedSeams(
         GraphicsDevice gd,
         Matrix transformMatrix,
-        Ult3DScene scene
+        Ult3DScene scene,
+        Texture2D? brushTex,
+        Texture2D? noiseTex
     )
     {
         Effect? fx = ChrysosShaders.SlashShader?.Value;
         if (
             fx is not { IsDisposed: false }
             || fx.CurrentTechnique is not { Passes.Count: > 0 } technique
-            || cachedBrushTex is not { IsDisposed: false }
-            || cachedNoiseTex is not { IsDisposed: false }
+            || brushTex is not { IsDisposed: false }
+            || noiseTex is not { IsDisposed: false }
             || scene.ActiveSeams.Count == 0
         )
             return;
 
-        ConfigureSlashShaderPass(gd, fx, transformMatrix, frontGlow: null);
+        Ult3DRenderPrimitives.ConfigureSlashShaderPass(
+            gd,
+            fx,
+            transformMatrix,
+            brushTex,
+            noiseTex,
+            frontGlow: null
+        );
 
         for (int i = 0; i < scene.ActiveSeams.Count; i++)
         {
@@ -169,7 +178,7 @@ public static partial class Ult3DRenderHandle
         fx.Parameters["uColGlint"]?.SetValue(seamHot);
     }
 
-    private static void DrawGleamFlashes(SpriteBatch sb, Ult3DScene scene)
+    internal static void DrawGleamFlashes(SpriteBatch sb, Ult3DScene scene)
     {
         if (scene.ActiveGleams.Count == 0)
             return;

@@ -11,7 +11,7 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class NaughtHeldSwing : WeepProjectile
 {
-    private ActiveSlash BuildActiveSlash(
+    private NaughtHeldSwingActiveSlash BuildActiveSlash(
         int beat,
         float aim,
         int facing,
@@ -20,7 +20,7 @@ public partial class NaughtHeldSwing : WeepProjectile
     )
     {
         float seed = (beat * 0.191f + ComboAge * 0.037f) % 1f;
-        return new ActiveSlash
+        return new NaughtHeldSwingActiveSlash
         {
             Def = NaughtHeldSwingVfx.BuildBeatDef(beat, aim, facing, reachPx, seed, beatDomainRed),
             DomainRed = beatDomainRed,
@@ -35,7 +35,7 @@ public partial class NaughtHeldSwing : WeepProjectile
         };
     }
 
-    private void PushActiveSlash(ActiveSlash slash)
+    private void PushActiveSlash(NaughtHeldSwingActiveSlash slash)
     {
         if (ActiveSlashes.Count >= 6)
             ActiveSlashes.RemoveAt(0);
@@ -98,50 +98,34 @@ public partial class NaughtHeldSwing : WeepProjectile
     {
         if (ActiveSlashes.Count == 0)
             return false;
-        ActiveSlash latest = ActiveSlashes[^1];
+        NaughtHeldSwingActiveSlash latest = ActiveSlashes[^1];
         return latest.ArcHitTargets.Contains(npcWhoAmI)
             || latest.SureHitTargets.Contains(npcWhoAmI);
     }
 
-    private bool IsSlashHittingTarget(ActiveSlash a, Rectangle greedyBox)
-    {
-        if (Owner == null)
-            return false;
+    private bool IsSlashHittingTarget(NaughtHeldSwingActiveSlash a, Rectangle greedyBox) =>
+        Owner != null && a.IntersectsArc(Owner.MountedCenter, ComboAge, greedyBox);
 
-        float lt = ComboAge - a.BirthAge;
-        if (lt < a.Def.DamageStart || lt > a.Def.DamageEnd)
-            return false;
-
-        return NaughtSlashArcGeometry.IntersectsArc(
-            in a.Def,
-            CenterOf(Owner, a),
-            Owner.MountedCenter,
-            lt,
-            greedyBox,
-            0.03f
-        );
-    }
-
-    private ActiveSlash? FindDamagingSlash(NPC target)
+    private NaughtHeldSwingActiveSlash? FindDamagingSlash(NPC target)
     {
         Rectangle greedyBox = target.Hitbox;
         greedyBox.Inflate(24, 24);
 
         for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
         {
-            ActiveSlash a = ActiveSlashes[i];
+            NaughtHeldSwingActiveSlash a = ActiveSlashes[i];
             if (!a.ArcHitTargets.Contains(target.whoAmI) && IsSlashHittingTarget(a, greedyBox))
                 return a;
         }
         return null;
     }
 
-    private ActiveSlash? ResolveArcSlash(NPC target)
+    private NaughtHeldSwingActiveSlash? ResolveArcSlash(NPC target)
     {
-        ActiveSlash? slash = FindDamagingSlash(target);
+        NaughtHeldSwingActiveSlash? slash = FindDamagingSlash(target);
         if (slash is null && ActiveSlashes.Count > 0)
         {
-            ActiveSlash latest = ActiveSlashes[^1];
+            NaughtHeldSwingActiveSlash latest = ActiveSlashes[^1];
             if (!latest.ArcHitTargets.Contains(target.whoAmI))
                 slash = latest;
         }
@@ -174,9 +158,7 @@ public partial class NaughtHeldSwing : WeepProjectile
 
         for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
         {
-            ActiveSlash a = ActiveSlashes[i];
-            float lt = ComboAge - a.BirthAge;
-            if (lt >= a.Def.DamageStart && lt <= a.Def.DamageEnd)
+            if (ActiveSlashes[i].IsDamageActive(ComboAge))
                 return true;
         }
         return false;
@@ -188,31 +170,7 @@ public partial class NaughtHeldSwing : WeepProjectile
             return;
 
         for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
-        {
-            ActiveSlash a = ActiveSlashes[i];
-            float lt = ComboAge - a.BirthAge;
-            if (lt < a.Def.DamageStart || lt > a.Def.DamageEnd)
-                continue;
-
-            CutSlashArc(Owner, Projectile.trap, Owner.MountedCenter, CenterOf(Owner, a), in a.Def);
-        }
-    }
-
-    private static void CutSlashArc(
-        Player owner,
-        bool isTrap,
-        Vector2 rayOrigin,
-        Vector2 arcCenter,
-        in NaughtSlashArcDef def
-    )
-    {
-        DelegateMethods.tilecut_0 = Terraria.Enums.TileCuttingContext.AttackProjectile;
-        DelegateMethods.tileCutIgnore = owner.GetTileCutIgnorance(false, isTrap);
-        for (int k = 0; k < 12; k++)
-        {
-            Vector2 tip = NaughtSlashArcGeometry.StaticPointAt(in def, arcCenter, k / 11f);
-            Utils.PlotTileLine(rayOrigin, tip, 36f, DelegateMethods.CutTiles);
-        }
+            ActiveSlashes[i].CutTiles(Owner, Projectile.trap, ComboAge);
     }
 
     public override void ModifyHitNPC(NPC target, ref NPC.HitModifiers modifiers)
@@ -225,7 +183,7 @@ public partial class NaughtHeldSwing : WeepProjectile
 
         if (!IsExecutingSureHit)
         {
-            ActiveSlash? slash = ResolveArcSlash(target);
+            NaughtHeldSwingActiveSlash? slash = ResolveArcSlash(target);
             if (slash is not null && slash.SureHitTargets.Contains(target.whoAmI))
                 modifiers.FinalDamage *= WeepBalance.SureHitDoubleHitMult;
         }
@@ -237,13 +195,13 @@ public partial class NaughtHeldSwing : WeepProjectile
             return;
 
         ArgumentNullException.ThrowIfNull(target);
-        ActiveSlash? a = ResolveArcSlash(target);
+        NaughtHeldSwingActiveSlash? a = ResolveArcSlash(target);
         if (a != null)
             HandleBeatStrikeOnHit(a, target, hit, damageDone, isSureHit: false);
     }
 
     internal void HandleBeatStrikeOnHit(
-        ActiveSlash a,
+        NaughtHeldSwingActiveSlash a,
         NPC target,
         NPC.HitInfo hit,
         int damageDone,

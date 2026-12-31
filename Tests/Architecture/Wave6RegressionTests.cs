@@ -75,7 +75,7 @@ public static class Wave6RegressionTests
         for (int i = 0; i < cases.Length; i++)
         {
             Rectangle body = cases[i];
-            var layout = new AcheronCharmsTab.TabLayout(body);
+            var layout = new AcheronCharmsLayout(body);
 
             Check(
                 layout.SocketBar.Width >= 0
@@ -346,16 +346,16 @@ public static class Wave6RegressionTests
 
     private static void RunExWaveSplitDenominatorTests()
     {
-        float holdBoundary = NaughtExWave.ComputeSplitCollapseProgress(40, 60, 40f);
-        float zeroDenom = NaughtExWave.ComputeSplitCollapseProgress(80, 60, 60f);
-        float negDenom = NaughtExWave.ComputeSplitCollapseProgress(100, 60, 90f);
+        float holdBoundary = NaughtExWaveRenderer.ComputeSplitCollapseProgress(40, 60, 40f);
+        float zeroDenom = NaughtExWaveRenderer.ComputeSplitCollapseProgress(80, 60, 60f);
+        float negDenom = NaughtExWaveRenderer.ComputeSplitCollapseProgress(100, 60, 90f);
         Check(
             MathF.Abs(holdBoundary) < 0.0001f
                 && float.IsFinite(zeroDenom)
                 && MathF.Abs(zeroDenom - 1f) < 0.0001f
                 && float.IsFinite(negDenom)
                 && MathF.Abs(negDenom - 1f) < 0.0001f,
-            "NaughtExWave.ComputeSplitCollapseProgress failed denominator guard."
+            "NaughtExWaveRenderer.ComputeSplitCollapseProgress failed denominator guard."
         );
     }
 

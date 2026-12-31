@@ -6,7 +6,6 @@ using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using ReLogic.Content;
 using Terraria;
-using Terraria.GameContent;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Content.Shaders;
 
@@ -18,13 +17,9 @@ namespace WeepForTheDeparted.Common.Visuals.Ult3D;
 /// - DrawBeforePlayers: far (-Z) SlashShader ribbons, Z-sorted NihilityAfterimageRenderer afterimages, and far 3D blade.
 /// - DrawAfterPlayers: front 3D blade/sheath, near (+Z) SlashShader ribbons, cleaved reality seams, crimson vignette, and gleam flashes.
 /// </summary>
-public static partial class Ult3DRenderHandle
+public static class Ult3DRenderHandle
 {
     private static readonly List<Ult3DScene> activeScenesScratch = new();
-    private static readonly List<UltAfterimage3D> sortedAfterimagesScratch = new();
-    private static readonly List<ChrysosVertex2D> farRibbonVertsScratch = new();
-    private static readonly List<ChrysosVertex2D> nearRibbonVertsScratch = new();
-    private static ChrysosVertex2D[] ribbonDrawBuffer = new ChrysosVertex2D[256];
 
     private static Texture2D? cachedUltBladeTex;
     private static Texture2D? cachedSheathTex;
@@ -36,8 +31,6 @@ public static partial class Ult3DRenderHandle
     private static int consecutiveRenderErrors;
     private static long lastCooldownDecrementTick = -1;
     private static long beforePassSucceededTick = -1;
-    private static bool ribbonCacheValidForFrame;
-    private static uint ribbonCacheTick;
     private static ILog? logger;
     private const int ErrorRetryCooldownTicks = 60;
     private const int MaxConsecutiveRenderErrors = 5;
@@ -48,7 +41,16 @@ public static partial class Ult3DRenderHandle
     internal static int RenderErrorCooldown => renderErrorCooldown;
     internal static int ConsecutiveRenderErrors => consecutiveRenderErrors;
     internal static long BeforePassSucceededTick => beforePassSucceededTick;
-    internal static bool RibbonCacheValidForFrame => ribbonCacheValidForFrame;
+    internal static bool RibbonCacheValidForFrame => Ult3DRibbonPass.ValidForFrame;
+    internal static int RibbonCacheEntryCount => Ult3DRibbonPass.EntryCount;
+
+    internal static void ClearRibbonCache() => Ult3DRibbonPass.ClearCache();
+
+    internal static void PruneInactiveRibbonCache(IReadOnlyList<Ult3DScene> activeScenes) =>
+        Ult3DRibbonPass.PruneInactive(activeScenes);
+
+    internal static void MarkRibbonCacheFrame(int renderId, int index, uint currentTick) =>
+        Ult3DRibbonPass.MarkFrame(renderId, index, currentTick);
 
     internal static void RecordBeforePassSuccess(uint currentTick) =>
         beforePassSucceededTick = currentTick;
@@ -69,8 +71,7 @@ public static partial class Ult3DRenderHandle
         consecutiveRenderErrors = 0;
         lastCooldownDecrementTick = -1;
         beforePassSucceededTick = -1;
-        ClearRibbonCache();
-        ribbonCache.Clear();
+        Ult3DRibbonPass.ResetCache();
     }
 
     private static bool CanAttemptUltRender() => CanAttemptUltRender(Main.GameUpdateCount);
@@ -100,8 +101,7 @@ public static partial class Ult3DRenderHandle
         renderErrorCooldown = ErrorRetryCooldownTicks;
         lastCooldownDecrementTick = currentTick;
         beforePassSucceededTick = -1;
-        ClearRibbonCache();
-        ribbonCache.Clear();
+        Ult3DRibbonPass.ResetCache();
         if (consecutiveRenderErrors >= MaxConsecutiveRenderErrors)
             IsUltShaderAndRenderHealthy = false;
         logger?.Warn(
@@ -118,9 +118,8 @@ public static partial class Ult3DRenderHandle
         cachedHiltTex = null;
         cachedBrushTex = null;
         cachedNoiseTex = null;
-        farRibbonVertsScratch.Clear();
-        nearRibbonVertsScratch.Clear();
-        sortedAfterimagesScratch.Clear();
+        Ult3DRibbonPass.DisposeBuffers();
+        Ult3DEnvironmentPass.ClearScratch();
         activeScenesScratch.Clear();
     }
 
@@ -167,44 +166,6 @@ public static partial class Ult3DRenderHandle
         return asset is { IsLoaded: true, Value: { IsDisposed: false } tex } ? tex : null;
     }
 
-    private static bool ApplyUltQuadPass(
-        Effect ultQuad,
-        string techniqueName,
-        Matrix transformMatrix,
-        Texture2D texture,
-        Color silhouetteColor,
-        float silhouetteStrength
-    )
-    {
-        if (ultQuad.IsDisposed)
-            return false;
-        using var techniqueScope = new ChrysosEffectTechniqueScope(ultQuad);
-        EffectTechnique? tech = ultQuad.Techniques[techniqueName];
-        if (tech != null)
-            ultQuad.CurrentTechnique = tech;
-
-        EffectTechnique? activeTech = ultQuad.CurrentTechnique;
-        Texture2D? quadTex = texture ?? TextureAssets.MagicPixel?.Value;
-        if (activeTech is not { Passes.Count: > 0 } || quadTex is not { IsDisposed: false })
-            return false;
-
-        ultQuad.Parameters["transformMatrix"]?.SetValue(transformMatrix);
-        ultQuad.Parameters["uQuadTex"]?.SetValue(quadTex);
-        ultQuad
-            .Parameters["uSilhouetteColor"]
-            ?.SetValue(
-                new Vector4(
-                    silhouetteColor.R / 255f,
-                    silhouetteColor.G / 255f,
-                    silhouetteColor.B / 255f,
-                    silhouetteColor.A / 255f
-                )
-            );
-        ultQuad.Parameters["uSilhouetteStrength"]?.SetValue(silhouetteStrength);
-        activeTech.Passes[0].Apply();
-        return true;
-    }
-
     internal static void DrawBeforePlayers(SpriteBatch spriteBatch, GraphicsDevice graphicsDevice)
     {
         if (Main.gameMenu || Main.dedServ || graphicsDevice.IsDisposed)
@@ -219,9 +180,7 @@ public static partial class Ult3DRenderHandle
             return;
 
         EnsureAssets();
-        ClearRibbonCache();
-        ribbonCacheTick = Main.GameUpdateCount;
-        ribbonCacheValidForFrame = true;
+        Ult3DRibbonPass.BeginFrame(Main.GameUpdateCount);
         Matrix transformMatrix = WeepRenderScope.BuildWorldViewProjection(graphicsDevice);
         using var deviceScope = new ChrysosGraphicsDeviceScope(
             graphicsDevice,
@@ -263,8 +222,7 @@ public static partial class Ult3DRenderHandle
             return;
 
         EnsureAssets();
-        if (!ribbonCacheValidForFrame || ribbonCacheTick != Main.GameUpdateCount)
-            ClearRibbonCache();
+        Ult3DRibbonPass.EnsureFrameValid(Main.GameUpdateCount);
         Matrix transformMatrix = WeepRenderScope.BuildWorldViewProjection(graphicsDevice);
         using var deviceScope = new ChrysosGraphicsDeviceScope(
             graphicsDevice,
@@ -292,8 +250,8 @@ public static partial class Ult3DRenderHandle
         }
         finally
         {
-            ClearRibbonCache();
-            PruneInactiveRibbonCache(activeScenesScratch);
+            Ult3DRibbonPass.ClearCache();
+            Ult3DRibbonPass.PruneInactive(activeScenesScratch);
         }
     }
 
@@ -316,23 +274,33 @@ public static partial class Ult3DRenderHandle
         gd.DepthStencilState = DepthStencilState.None;
 
         // 1. Far Layer of 3D Slash Ribbons (behind player in Z)
-        DrawSlashRibbonsSplit(
+        Ult3DRibbonPass.DrawSplit(
             gd,
             transformMatrix,
             scene,
             origin,
             facing,
             playerZ,
+            cachedBrushTex,
+            cachedNoiseTex,
             drawNearHalf: false
         );
 
         // 3. Z-sorted 3D Afterimage Ghosts via native NihilityAfterimageRenderer directly onto screenTarget
-        DrawAfterimages(sb, scene, origin, facing);
+        Ult3DEnvironmentPass.DrawAfterimages(sb, scene, origin, facing);
 
         // 4a. Blade behind player when mid-Z sits further back than player Z
         if (!scene.IsSheathPoseActive && scene.BladeMidZ < playerZ - 6f)
         {
-            DrawBladeGhostsAndSword(gd, ultQuad, transformMatrix, scene, origin, facing);
+            Ult3DWeaponPass.DrawBladeGhostsAndSword(
+                gd,
+                ultQuad,
+                transformMatrix,
+                scene,
+                origin,
+                facing,
+                cachedUltBladeTex
+            );
         }
     }
 
@@ -360,27 +328,45 @@ public static partial class Ult3DRenderHandle
         {
             if (scene.IsSheathPoseActive)
             {
-                DrawSheathAndHilt3D(sb, scene, origin, facing);
+                Ult3DSheathPass.DrawSheathAndHilt3D(
+                    sb,
+                    scene,
+                    origin,
+                    facing,
+                    cachedSheathTex,
+                    cachedHiltTex,
+                    cachedUltBladeTex
+                );
             }
             else
             {
-                DrawBladeGhostsAndSword(gd, ultQuad, transformMatrix, scene, origin, facing);
+                Ult3DWeaponPass.DrawBladeGhostsAndSword(
+                    gd,
+                    ultQuad,
+                    transformMatrix,
+                    scene,
+                    origin,
+                    facing,
+                    cachedUltBladeTex
+                );
             }
         }
 
         // 5. Near Layer of 3D Slash Ribbons (in front of player in Z)
-        DrawSlashRibbonsSplit(
+        Ult3DRibbonPass.DrawSplit(
             gd,
             transformMatrix,
             scene,
             origin,
             facing,
             playerZ,
+            cachedBrushTex,
+            cachedNoiseTex,
             drawNearHalf: true
         );
 
         // 6. Monumental Cleaved Reality Seams (Stygian Resurge & dimensional scars)
-        DrawCleavedSeams(gd, transformMatrix, scene);
+        Ult3DSeamsPass.DrawCleavedSeams(gd, transformMatrix, scene, cachedBrushTex, cachedNoiseTex);
 
         // 7. Subtle Dark-Crimson Edge Vignette Anchoring Smooth Camera Glides
         float vignetteIntensity =
@@ -389,10 +375,10 @@ public static partial class Ult3DRenderHandle
                 : 0f;
         if (vignetteIntensity > 0.01f)
         {
-            DrawFramingVignette(gd, ultQuad, vignetteIntensity);
+            Ult3DEnvironmentPass.DrawFramingVignette(gd, ultQuad, vignetteIntensity);
         }
 
         // 8. Scabbard Mouth / Blade Condensation Anamorphic Gleam Flashes
-        DrawGleamFlashes(sb, scene);
+        Ult3DSeamsPass.DrawGleamFlashes(sb, scene);
     }
 }

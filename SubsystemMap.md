@@ -65,7 +65,7 @@
 | Ultimate 3D Data | `visuals` | `Common/Visuals/Ult3D/{Ult3DScene,Ult3DProjection,Ult3DTypes,UltCoord3D,UltSlashRibbon3D,UltRenderTuning}.cs` | Pure per-cast Ult3DScene seam, 3D geometry, projection and tuning |
 | Slash Geometry | `visuals` | `Common/Visuals/Slash/{NaughtSlashArcTypes,NaughtSlashArcGeometry*}.cs` | Server-safe deterministic slash arc geometry and beat presets |
 | Afterimages & Sheath | `visuals` | `Common/Visuals/Slash/{NihilityAfterimage*,NaughtSheathLayer,NaughtSheathTuning}.cs` | Player trails, sheath layer and sheath offsets/palette tuning |
-| Ultimate 3D Presentation | `visuals` | `Common/Visuals/Ult3D/Ult3DRenderHandle*.cs` | Weapon, environment, ribbon, sheath and seam 2.5D rendering |
+| Ultimate 3D Presentation | `visuals` | `Common/Visuals/Ult3D/{Ult3DRender*,Ult3D*Pass}.cs` | Weapon, environment, ribbon, sheath and seam 2.5D rendering |
 | Slash Rendering | `visuals` | `Common/Visuals/Slash/{NaughtSlashArcRenderer,NaughtSlashRenderSystem}.cs` | GPU arc renderer consuming swing/mirror renderable seams |
 | Octobolt Rendering | `visuals` | `Common/Visuals/Octobolt/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,OctoboltRenderableContracts}.cs` | Portal passes, rift/cycle-slash buckets and VFX geometry |
 | Rainblade Flower | `visuals` | `Common/Visuals/Rainblade/*.cs` | Target-following five-petal cleave bloom and lingering core |
@@ -117,7 +117,7 @@
 
 ## ModSystem Roster
 
-Declared concrete `ModSystem` subclasses: 17 (`exact`).
+Declared concrete `ModSystem` subclasses: 16 (`exact`).
 
 ## Architectural Invariants
 
@@ -128,4 +128,4 @@ Declared concrete `ModSystem` subclasses: 17 (`exact`).
 - WeepVisualHost is the sole visual consumer of IWeepDomainVisualHost; DomainNet never touches Projectiles or GlobalNPCs; WeepNetworkSystem never touches Projectiles.
 - UltimateTimeline, NaughtDashState, and NaughtCharmRuntime remain pure leaf controllers.
 - ModContent.GetInstance<WeepForTheDepartedMod>() is banned outside WeepForTheDepartedMod; callers use WeepModRuntime.
-- All 17 concrete ModSystem subclasses are locked in arch_rules.json (New-System Gate).
+- All 16 concrete ModSystem subclasses are locked in arch_rules.json (New-System Gate).
