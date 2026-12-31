@@ -1202,7 +1202,7 @@
       "overrides": {
         "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 1699,
         "WeepForTheDeparted.Common.Players.NaughtPlayer": 2321,
-        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 1689,
+        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 1306,
         "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 695,
         "WeepForTheDeparted.Common.Visuals.RainbladeFlowerSystem": 794,
         "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 940,
@@ -1234,7 +1234,7 @@
       "overrides": {
         "WeepForTheDeparted.Common.Players.NaughtPlayer": 39,
         "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 28,
-        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 29,
+        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 24,
         "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub": 26,
         "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 17,
         "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem": 19,

@@ -135,7 +135,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         CrimsonKnotCharmEngine.ApplyMarionetteKnockbackDampen(target);
         WeepCueRouter.Emit(naughtPlayer, WeepCueId.MarionetteSharedHitSpark, target.Center);
         if (!Main.dedServ)
-            CrimsonKnotCharmFx.PresentMarionetteSharedHitSparksClient(target.Center);
+            CrimsonKnotPresentationBridge.PresentMarionetteSharedHitSparksClient(target.Center);
     }
 
     private static int CollectMarionetteSurvivorsOnKill(

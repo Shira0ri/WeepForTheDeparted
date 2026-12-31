@@ -25,25 +25,29 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     )
     {
         if (
-            !CanProcessDebuffReward(
+            !CrimsonKnotDebuffCoordinator.CanProcessDebuffReward(
                 inflictor,
                 target,
                 debuffType,
                 before,
                 after,
-                out var targetData
-            )
+                Main.netMode == NetmodeID.MultiplayerClient
+            ) || !target.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var targetData)
         )
             return false;
+
         NaughtPlayer data = inflictor.GetModPlayer<NaughtPlayer>();
         ulong now = applicationTick ?? CrimsonKnotSystem.DebuffTick;
         int previousOwner = GetCurrentOwner(targetData, debuffType);
         NPC anchor = CrimsonKnotTargeting.ResolveKnotAnchor(target) ?? target;
         if (!anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData))
             return false;
-        var fact = new DebuffApplicationFact(
-            true,
-            inflictor.whoAmI,
+
+        var request = new CrimsonKnotDebuffCoordinator.EvalRequest(
+            inflictor,
+            target,
+            anchor,
+            debuffType,
             before,
             after,
             previousOwner,
@@ -53,14 +57,17 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             data.MirageWeftDebuffReadyAt,
             data.LastRewardedThunderBarrage,
             NaughtPlayer.SelfDebuffCooldownTicks,
-            Main.netMode == NetmodeID.Server
+            Main.netMode == NetmodeID.Server,
+            receiver =>
+            {
+                NaughtPlayer recipient = receiver.GetModPlayer<NaughtPlayer>();
+                return recipient.IsNaughtActive
+                    && recipient.CanAwardDebuffDream(data, debuffType, now);
+            }
         );
-        Span<DebuffRecipientFact> candidateBuffer = stackalloc DebuffRecipientFact[Main.maxPlayers];
-        int candidateCount = FillRecipients(data, target, anchor, debuffType, now, candidateBuffer);
-        Span<int> receiverBuffer = stackalloc int[candidateCount];
-        DebuffRewardDecision decision = DebuffRewardPolicy.Decide(
-            fact,
-            candidateBuffer[..candidateCount],
+        Span<int> receiverBuffer = stackalloc int[Main.maxPlayers];
+        DebuffRewardDecision decision = CrimsonKnotDebuffCoordinator.EvaluateReward(
+            in request,
             receiverBuffer,
             out int receiverCount
         );
@@ -68,6 +75,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             targetData.debuffOwners[debuffType] = (data, data.DebuffSession);
         if (!decision.Accepted)
             return false;
+
         for (int i = 0; i < receiverCount; i++)
         {
             NaughtPlayer receiver = Main.player[receiverBuffer[i]].GetModPlayer<NaughtPlayer>();
@@ -96,56 +104,50 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             : -1;
     }
 
-    private static int FillRecipients(
-        NaughtPlayer source,
-        NPC target,
-        NPC anchor,
-        int debuffType,
-        ulong now,
-        Span<DebuffRecipientFact> destination
-    )
+    public static float GetAbyssGripVulnerability(NPC npc)
     {
-        int count = 0;
-        const float rangeSquared = 1800f * 1800f;
-        int limit = Math.Min(Main.maxPlayers, destination.Length);
-        for (int i = 0; i < limit; i++)
-        {
-            Player receiver = Main.player[i];
-            if (receiver is not { active: true, dead: false, ghost: false })
-                continue;
-            NaughtPlayer recipient = receiver.GetModPlayer<NaughtPlayer>();
-            destination[count++] = new DebuffRecipientFact(
-                i,
-                recipient.IsNaughtActive && recipient.CanAwardDebuffDream(source, debuffType, now),
-                receiver.hostile,
-                receiver.team,
-                Vector2.DistanceSquared(receiver.Center, target.Center) <= rangeSquared
-                    || Vector2.DistanceSquared(receiver.Center, anchor.Center) <= rangeSquared
-            );
-        }
-        return count;
+        int debuffCount = CrimsonKnotDebuffCoordinator.GetAbyssGripDebuffCount(npc);
+        if (debuffCount <= 0)
+            return 0f;
+
+        NaughtPlayer.GetAbyssGripScaling(out float perDebuff, out int maxDebuffs);
+        return Math.Min(debuffCount, maxDebuffs) * perDebuff;
     }
 
-    private static bool CanProcessDebuffReward(
-        Player inflictor,
-        NPC target,
-        int debuffType,
-        int before,
-        int after,
-        out CrimsonKnotGlobalNpc targetData
-    )
+    public override void ModifyIncomingHit(NPC npc, ref NPC.HitModifiers modifiers)
     {
-        targetData = null!;
-        return Main.netMode != NetmodeID.MultiplayerClient
-            && CrimsonKnotTargeting.IsDebuffTarget(target)
-            && inflictor is { active: true, dead: false, ghost: false }
-            && (uint)inflictor.whoAmI < Main.maxPlayers
-            && ReferenceEquals(Main.player[inflictor.whoAmI], inflictor)
-            && debuffType > 0
-            && debuffType < Main.debuff.Length
-            && Main.debuff[debuffType]
-            && before >= 0
-            && after > before
-            && target.TryGetGlobalNPC(out targetData);
+        NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
+        if (
+            anchor != null
+            && anchor.active
+            && anchor.lifeMax > 5
+            && CrimsonKnotTargeting.IsBossTarget(anchor)
+            && !CrimsonKnotTargeting.IsVanillaEoWSegment(anchor)
+            && anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData)
+        )
+        {
+            float preHitRatio = MathHelper.Clamp(anchor.life / (float)anchor.lifeMax, 0f, 1f);
+            if (preHitRatio > anchorData.HighestObservedHpRatio)
+                anchorData.HighestObservedHpRatio = preHitRatio;
+        }
+
+        CrimsonKnotDebuffCoordinator.ApplyIncomingWitheredRiverDrPeel(
+            npc,
+            ref modifiers,
+            HasWitheredRiverFallback
+        );
     }
+
+    private static bool HasWitheredRiverFallback(NPC npc) =>
+        npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var data)
+        && data.WitheredRiverFallbackTimer > 0;
+
+    public static bool HasWitheredRiverDebuff(NPC npc) =>
+        CrimsonKnotDebuffCoordinator.HasWitheredRiverDebuff(npc, HasWitheredRiverFallback);
+
+    public static bool HasAbyssGripDebuff(NPC npc) =>
+        CrimsonKnotDebuffCoordinator.HasAbyssGripDebuff(npc);
+
+    public static int CountUniqueDebuffs(NPC target, int excludeBuffType = -1) =>
+        CrimsonKnotTargeting.CountUniqueDebuffs(target, excludeBuffType);
 }

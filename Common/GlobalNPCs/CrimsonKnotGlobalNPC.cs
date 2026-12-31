@@ -8,7 +8,6 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
@@ -18,21 +17,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
     private static uint nextGeneration;
     internal uint SpawnGeneration { get; private set; }
-    private uint netRevision;
-    private int syncedStacks,
-        syncedTethers,
-        syncedFallback,
-        syncedOverlap,
-        syncedOwner = -1;
-    private float syncedCharge;
+    private readonly CrimsonKnotNetCodec netCodec = new();
     private NaughtPlayer? contributor;
     private uint contributorSession;
     private readonly Dictionary<uint, byte> redOniBySession = new();
-
-    private const int MalformedLogCooldownTicks = 300;
-    private static uint lastMalformedLogTick;
-    private static bool hasLoggedMalformed;
-    private static readonly List<int> pruneDebuffScratch = new();
 
     public override void Load() =>
         WeepNpcGeneration.SetResolver(static npc =>
@@ -45,33 +33,14 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         ResetGenerations();
     }
 
-    private static void LogMalformedExtraAi(IOException error)
-    {
-        if (
-            Main.netMode == NetmodeID.SinglePlayer
-            || (
-                hasLoggedMalformed
-                && unchecked(WeepNet.Tick - lastMalformedLogTick) < MalformedLogCooldownTicks
-            )
-        )
-            return;
-
-        hasLoggedMalformed = true;
-        lastMalformedLogTick = WeepNet.Tick;
-        WeepModRuntime.Warn("Discarded malformed CrimsonKnotGlobalNpc extra-AI.", error);
-    }
-
     internal static void ResetGenerations()
     {
         nextGeneration = 0;
-        lastMalformedLogTick = 0;
-        hasLoggedMalformed = false;
-        lastCrucibleOverlapFrame = uint.MaxValue;
-        crucibleTouchedAnchors.Clear();
-        crucibleActiveClones.Clear();
-        pruneDebuffScratch.Clear();
+        CrimsonKnotNetCodec.ResetStatics();
+        CrimsonKnotCrucibleController.ResetStatics();
+        CrimsonKnotDebuffCoordinator.ResetStatics();
         CrimsonKnotTargeting.ResetScratch();
-        CrimsonKnotSpriteRenderer.ResetWitherRenderer();
+        CrimsonKnotPresentationBridge.ResetStatics();
     }
 
     internal static void OnPlayerDisconnect(
@@ -95,31 +64,13 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             }
             HandleCrucibleOwnerDisconnect(npc, data, slot);
             if (data.debuffOwners.Count > 0)
-                PruneDebuffOwners(data.debuffOwners, player, debuffSession);
+                CrimsonKnotDebuffCoordinator.PruneOwners(data.debuffOwners, player, debuffSession);
         }
-    }
-
-    private static void PruneDebuffOwners(
-        Dictionary<int, (NaughtPlayer Source, uint Session)> owners,
-        NaughtPlayer player,
-        uint debuffSession
-    )
-    {
-        pruneDebuffScratch.Clear();
-        foreach (var (buffType, entry) in owners)
-            if (ReferenceEquals(entry.Source, player) && entry.Session == debuffSession)
-                pruneDebuffScratch.Add(buffType);
-        foreach (int buffType in pruneDebuffScratch)
-            owners.Remove(buffType);
-        pruneDebuffScratch.Clear();
     }
 
     internal void ResetEntityState()
     {
-        netRevision = 0;
-        syncedStacks = syncedTethers = syncedFallback = syncedOverlap = 0;
-        syncedOwner = -1;
-        syncedCharge = 0f;
+        netCodec.Reset();
         contributor = null;
         contributorSession = 0;
         redOniBySession.Clear();
@@ -144,97 +95,69 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         SpawnGeneration = WeepNet.Authority ? ++nextGeneration : 0;
     }
 
+    private CrimsonKnotNetCodec.Snapshot BuildNetSnapshot() =>
+        new(
+            CrimsonKnotStacks,
+            MarionetteTetherCount,
+            WitheredRiverFallbackTimer,
+            CrucibleOverlapCount,
+            CrucibleOwnerWhoAmI,
+            CrucibleDisplayedChargeRatio
+        );
+
     internal void MarkNetChanges(NPC npc)
     {
         if (Main.netMode != NetmodeID.Server)
             return;
-        int fallback = WitheredRiverFallbackTimer;
-        if (
-            syncedStacks != CrimsonKnotStacks
-            || syncedTethers != MarionetteTetherCount
-            || (syncedFallback == 0) != (fallback == 0)
-            || fallback > syncedFallback + 1
-            || syncedOverlap != CrucibleOverlapCount
-            || syncedOwner != CrucibleOwnerWhoAmI
-            || Math.Abs(syncedCharge - CrucibleDisplayedChargeRatio) >= 0.05f
-        )
-        {
+        CrimsonKnotNetCodec.Snapshot snapshot = BuildNetSnapshot();
+        if (netCodec.ShouldMarkNetUpdate(in snapshot))
             npc.netUpdate = true;
-            syncedCharge = CrucibleDisplayedChargeRatio;
-        }
-        syncedStacks = CrimsonKnotStacks;
-        syncedTethers = MarionetteTetherCount;
-        syncedFallback = fallback;
-        syncedOverlap = CrucibleOverlapCount;
-        syncedOwner = CrucibleOwnerWhoAmI;
     }
 
     public override void SendExtraAI(NPC npc, BitWriter bitWriter, BinaryWriter binaryWriter)
     {
         ArgumentNullException.ThrowIfNull(binaryWriter);
-        binaryWriter.Write(SpawnGeneration);
-        binaryWriter.Write(++netRevision);
-        binaryWriter.Write((byte)CrimsonKnotStacks);
-        binaryWriter.Write(
-            (byte)Math.Clamp(MarionetteTetherCount, 0, WeepBalance.MaxMarionetteClones)
+        CrimsonKnotNetCodec.Snapshot snapshot = BuildNetSnapshot();
+        int ownerWhoAmI = CrucibleOwnerWhoAmI;
+        netCodec.WriteExtraAi(
+            binaryWriter,
+            SpawnGeneration,
+            in snapshot,
+            ownerWhoAmI >= 0 && (uint)ownerWhoAmI < Main.maxPlayers
+                ? writer =>
+                {
+                    var caster = Main.player[ownerWhoAmI].GetModPlayer<NaughtPlayer>();
+                    caster.EnsureSession();
+                    caster.WritePlayerRef(writer);
+                }
+                : static writer =>
+                {
+                    writer.Write(byte.MaxValue);
+                    writer.Write(0u);
+                }
         );
-        binaryWriter.Write((ushort)Math.Clamp(WitheredRiverFallbackTimer, 0, ushort.MaxValue));
-        binaryWriter.Write((byte)CrucibleOverlapCount);
-        if ((uint)CrucibleOwnerWhoAmI < Main.maxPlayers)
-        {
-            var caster = Main.player[CrucibleOwnerWhoAmI].GetModPlayer<NaughtPlayer>();
-            caster.EnsureSession();
-            caster.WritePlayerRef(binaryWriter);
-        }
-        else
-        {
-            binaryWriter.Write(byte.MaxValue);
-            binaryWriter.Write(0u);
-        }
-        binaryWriter.Write(CrucibleDisplayedChargeRatio);
     }
 
     public override void ReceiveExtraAI(NPC npc, BitReader bitReader, BinaryReader binaryReader)
     {
         ArgumentNullException.ThrowIfNull(npc);
         ArgumentNullException.ThrowIfNull(binaryReader);
-        uint generation,
-            revision;
-        byte stacks,
-            tethers,
-            overlap;
-        ushort fallback;
-        NaughtPlayer? owner;
-        uint session;
-        float charge;
-        try
-        {
-            generation = binaryReader.ReadUInt32();
-            revision = binaryReader.ReadUInt32();
-            stacks = binaryReader.ReadByte();
-            tethers = binaryReader.ReadByte();
-            fallback = binaryReader.ReadUInt16();
-            overlap = binaryReader.ReadByte();
-            owner = WeepNet.ReadPlayer(binaryReader, out session);
-            charge = binaryReader.ReadSingle();
-        }
-        catch (IOException error)
-        {
-            LogMalformedExtraAi(error);
-            return;
-        }
+        NaughtPlayer? owner = null;
+        uint session = 0;
+        var context = new CrimsonKnotNetCodec.ReadContext(
+            WeepNet.Authority,
+            Main.netMode == NetmodeID.SinglePlayer,
+            SpawnGeneration,
+            WeepNet.Tick,
+            reader => owner = WeepNet.ReadPlayer(reader, out session),
+            WeepNet.Newer
+        );
         if (
-            WeepNet.Authority
-            || generation == 0
-            || stacks > MaxKnotStacks
-            || tethers > WeepBalance.MaxMarionetteClones
-            || overlap > WeepBalance.MaxCrucibleClones
-            || !float.IsFinite(charge)
-            || charge is < 0f or > 1f
-            || (
-                generation == SpawnGeneration
-                    ? !WeepNet.Newer(revision, netRevision)
-                    : SpawnGeneration != 0 && !WeepNet.Newer(generation, SpawnGeneration)
+            !netCodec.TryReadExtraAi(
+                binaryReader,
+                MaxKnotStacks,
+                in context,
+                out CrimsonKnotNetCodec.Payload payload
             )
         )
             return;
@@ -243,29 +166,27 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             !WeepNet.Authority
             && !Main.dedServ
             && npc.active
-            && SpawnGeneration == generation
-            && stacks > CrimsonKnotStacks;
-        if (stacks != CrimsonKnotStacks)
+            && SpawnGeneration == payload.Generation
+            && payload.Stacks > CrimsonKnotStacks;
+        if (payload.Stacks != CrimsonKnotStacks)
             PopTimer = MaxPopTimer;
-        if (fallback > WitheredRiverFallbackTimer + 1)
+        if (payload.Fallback > WitheredRiverFallbackTimer + 1)
             WitheredRiverApplyFlash = 1f;
-        if (SpawnGeneration != generation)
+        if (SpawnGeneration != payload.Generation)
             ResetKnotVisualState();
-        SpawnGeneration = generation;
-        netRevision = revision;
-        CrimsonKnotStacks = stacks;
-        MarionetteTetherCount = tethers;
-        WitheredRiverFallbackTimer = fallback;
-        CrucibleOverlapCount = overlap;
+        SpawnGeneration = payload.Generation;
+        netCodec.AcceptRevision(payload.Revision);
+        CrimsonKnotStacks = payload.Stacks;
+        MarionetteTetherCount = payload.Tethers;
+        WitheredRiverFallbackTimer = payload.Fallback;
+        CrucibleOverlapCount = payload.Overlap;
         CrucibleOwnerWhoAmI =
             owner != null && owner.MatchesActiveSession(session) ? owner.Player.whoAmI : -1;
-        CrucibleDisplayedChargeRatio = charge;
+        CrucibleDisplayedChargeRatio = payload.Charge;
         if (gainedStacks)
-            CrimsonKnotCharmFx.SpawnKnotGainParticles(
-                CrimsonKnotCharmFx.ComputeAnchorWorldPosition(npc, out bool isBoss),
-                isBoss,
+            CrimsonKnotPresentationBridge.SpawnKnotGainParticlesOnReplica(
+                npc,
                 CrimsonKnotStacks,
-                -1,
                 IsUltPresented()
             );
     }
@@ -315,10 +236,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             return;
 
         NPC anchor = CrimsonKnotTargeting.ResolveKnotAnchor(target) ?? target;
-        if (!anchor.active)
-            return;
-
-        if (!anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knotData))
+        if (!anchor.active || !anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knotData))
             return;
 
         if (source != null)
@@ -334,20 +252,13 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         CrimsonKnotStacks = Math.Clamp(CrimsonKnotStacks + count, 0, MaxKnotStacks);
         PopTimer = MaxPopTimer;
 
-        if (Main.dedServ)
-            return;
-
-        bool isBoss = CrimsonKnotTargeting.IsKnotBoss(anchor);
-        Vector2 center = visualPos
-            ?? CrimsonKnotCharmFx.ComputeAnchorWorldPosition(anchor, out isBoss);
-
-        if (center != Vector2.Zero)
-            CrimsonKnotCharmFx.SpawnKnotGainParticles(
-                center,
-                isBoss,
+        if (!Main.dedServ)
+            CrimsonKnotPresentationBridge.SpawnKnotGainParticlesForAnchor(
+                anchor,
                 CrimsonKnotStacks,
                 naughtOwner,
-                IsUltPresented()
+                IsUltPresented(),
+                visualPos
             );
     }
 

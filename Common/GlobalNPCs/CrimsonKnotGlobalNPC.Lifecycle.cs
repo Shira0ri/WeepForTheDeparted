@@ -35,7 +35,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (!Main.dedServ)
         {
             UpdateKnotVisualState(npc);
-            CrimsonKnotCharmFx.SpawnAmbientDebuffDust(
+            CrimsonKnotPresentationBridge.SpawnAmbientDebuffDust(
                 npc,
                 hasWitheredRiver,
                 HasAbyssGripDebuff(npc),
@@ -128,7 +128,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             out bool isNaughtHit
         );
 
-        DomainEligibilityParams eligibility = attacker
+        var eligibility = attacker
             .GetModPlayer<NaughtPlayer>()
             .GetAttackDomainEligibility(projectile);
         foreach (Player p in Main.ActivePlayers)
@@ -144,11 +144,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             )
                 continue;
 
-            p.GetModPlayer<NaughtPlayer>()
-                .TryLaunchExFollowUp(
-                    anchor,
-                    isSamePlayer ? eligibility : DomainEligibilityParams.None
-                );
+            if (isSamePlayer)
+                p.GetModPlayer<NaughtPlayer>().TryLaunchExFollowUp(anchor, eligibility);
+            else
+                p.GetModPlayer<NaughtPlayer>().TryLaunchExFollowUp(anchor);
         }
     }
 
@@ -184,7 +183,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             return;
         }
 
-        CrimsonKnotCharmFx.TriggerMilestoneFeedbackClient(player, bossAnchor, dreamGain);
+        CrimsonKnotPresentationBridge.TriggerMilestoneFeedbackClient(player, bossAnchor, dreamGain);
     }
 
     public override void OnKill(NPC npc)
