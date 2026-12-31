@@ -638,17 +638,17 @@ UI: {
 
 		WitheredRiver: {
 			Name: Withered River
-			Summary: "Proportional {0}% DR bypass (up to {1}% cap); armor-pen fallback vs 0% DR"
+			Summary: Proportional {0}% DR bypass (up to {1}% cap); armor-pen fallback vs 0% DR
 		}
 
 		NihilityDomain: {
 			Name: Crimson Nihility
-			Summary: "-{0}% DR ({1}% DEF fallback)"
+			Summary: -{0}% DR ({1}% DEF fallback)
 		}
 
 		MirageFizzle: {
 			Name: Mirage Fizzle
-			Summary: "Up to +{0:0.#}% Final Melee DMG (scales with close proximity; max +{1:0.#}% at {2} debuffs)"
+			Summary: Up to +{0:0.#}% Final Melee DMG (scales with close proximity; max +{1:0.#}% at {2} debuffs)
 		}
 
 		ShadowCrucible: {
