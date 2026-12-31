@@ -8,6 +8,7 @@ using Terraria.ModLoader;
 using Terraria.ModLoader.IO;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
@@ -18,6 +19,9 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     private static uint nextGeneration;
     internal uint SpawnGeneration { get; private set; }
     private readonly CrimsonKnotNetCodec netCodec = new();
+    internal readonly CrimsonKnotCrucibleController Crucible = new();
+    internal readonly CrimsonKnotMarionetteController Marionette = new();
+    internal readonly CrimsonKnotPresentationBridge KnotVisual = new();
     private NaughtPlayer? contributor;
     private uint contributorSession;
     private readonly Dictionary<uint, byte> redOniBySession = new();
@@ -62,7 +66,13 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 data.contributor = null;
                 data.contributorSession = 0;
             }
-            HandleCrucibleOwnerDisconnect(npc, data, slot);
+            data.Crucible.HandleOwnerDisconnect(
+                npc,
+                slot,
+                WeepNet.Authority,
+                static ownerSlot => TryGetValidCrucibleOwner(ownerSlot, out _),
+                ClearCrucibleOnAnchorAndSegments
+            );
             if (data.debuffOwners.Count > 0)
                 CrimsonKnotDebuffCoordinator.PruneOwners(data.debuffOwners, player, debuffSession);
         }
@@ -74,18 +84,15 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         contributor = null;
         contributorSession = 0;
         redOniBySession.Clear();
-        CrimsonKnotStacks = PopTimer = MarionetteTetherCount = CrucibleOverlapCount = 0;
+        CrimsonKnotStacks = PopTimer = 0;
         LastUpdatedFrame = ulong.MaxValue;
-        MarionetteSharedDebuffs.Clear();
-        MarionetteTetherAnchorSum = Vector2.Zero;
-        CrucibleOwnerWhoAmI = -1;
-        CrucibleAccumulatedDot = CrucibleDisplayedChargeRatio = HighestObservedHpRatio = 0f;
-        CrucibleExposedThisCycle = false;
-        crucibleOwners.Clear();
+        Marionette.Reset();
+        Crucible.ClearState();
+        HighestObservedHpRatio = 0f;
         WitheredRiverFallbackTimer = 0;
         WitheredRiverVisualFade = WitheredRiverApplyFlash = 0f;
         debuffOwners.Clear();
-        ResetKnotVisualState();
+        KnotVisual.Reset();
     }
 
     public override void SetDefaults(NPC npc)
@@ -98,11 +105,11 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     private CrimsonKnotNetCodec.Snapshot BuildNetSnapshot() =>
         new(
             CrimsonKnotStacks,
-            MarionetteTetherCount,
+            Marionette.TetherCount,
             WitheredRiverFallbackTimer,
-            CrucibleOverlapCount,
-            CrucibleOwnerWhoAmI,
-            CrucibleDisplayedChargeRatio
+            Crucible.OverlapCount,
+            Crucible.OwnerWhoAmI,
+            Crucible.DisplayedChargeRatio
         );
 
     internal void MarkNetChanges(NPC npc)
@@ -118,7 +125,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     {
         ArgumentNullException.ThrowIfNull(binaryWriter);
         CrimsonKnotNetCodec.Snapshot snapshot = BuildNetSnapshot();
-        int ownerWhoAmI = CrucibleOwnerWhoAmI;
+        int ownerWhoAmI = Crucible.OwnerWhoAmI;
         netCodec.WriteExtraAi(
             binaryWriter,
             SpawnGeneration,
@@ -173,16 +180,16 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         if (payload.Fallback > WitheredRiverFallbackTimer + 1)
             WitheredRiverApplyFlash = 1f;
         if (SpawnGeneration != payload.Generation)
-            ResetKnotVisualState();
+            KnotVisual.Reset();
         SpawnGeneration = payload.Generation;
         netCodec.AcceptRevision(payload.Revision);
         CrimsonKnotStacks = payload.Stacks;
-        MarionetteTetherCount = payload.Tethers;
+        Marionette.TetherCount = payload.Tethers;
         WitheredRiverFallbackTimer = payload.Fallback;
-        CrucibleOverlapCount = payload.Overlap;
-        CrucibleOwnerWhoAmI =
+        Crucible.OverlapCount = payload.Overlap;
+        Crucible.OwnerWhoAmI =
             owner != null && owner.MatchesActiveSession(session) ? owner.Player.whoAmI : -1;
-        CrucibleDisplayedChargeRatio = payload.Charge;
+        Crucible.DisplayedChargeRatio = payload.Charge;
         if (gainedStacks)
             CrimsonKnotPresentationBridge.SpawnKnotGainParticlesOnReplica(
                 npc,
@@ -204,17 +211,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     public const int MaxPopTimer = 16;
 
     internal ulong LastUpdatedFrame = ulong.MaxValue;
-
-    internal readonly HashSet<int> MarionetteSharedDebuffs = new();
-    internal int MarionetteTetherCount;
-    internal Vector2 MarionetteTetherAnchorSum = Vector2.Zero;
-
-    internal int CrucibleOverlapCount;
-    internal int CrucibleOwnerWhoAmI = -1;
-    internal float CrucibleAccumulatedDot;
-    internal bool CrucibleExposedThisCycle;
-    internal float CrucibleDisplayedChargeRatio;
-    private readonly HashSet<int> crucibleOwners = new();
 
     internal float HighestObservedHpRatio;
     public static readonly float[] RedOniThresholds = { 0.75f, 0.50f, 0.25f };
@@ -275,12 +271,89 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         return count;
     }
 
-    public void PruneExpiredMarionetteDebuffs(NPC npc)
+    internal int MarionetteTetherCount => Marionette.TetherCount;
+    internal Vector2 MarionetteTetherAnchorSum => Marionette.TetherAnchorSum;
+    internal int CrucibleOverlapCount => Crucible.OverlapCount;
+
+    internal void ClearMarionetteTetherAccumulation() => Marionette.ClearTetherAccumulation();
+
+    internal void RecordMarionetteTether(Vector2 anchorCenter)
     {
-        if (MarionetteSharedDebuffs.Count == 0 || npc == null || !npc.active)
+        Marionette.TetherCount++;
+        Marionette.TetherAnchorSum += anchorCenter;
+    }
+
+    internal bool HasMarionetteSharedDebuff(int debuffType) =>
+        Marionette.SharedDebuffs.Contains(debuffType);
+
+    internal void MarkMarionetteSharedDebuff(int debuffType) =>
+        Marionette.SharedDebuffs.Add(debuffType);
+
+    public void PruneExpiredMarionetteDebuffs(NPC npc) => Marionette.PruneExpiredDebuffs(npc);
+
+    public static void PropagateMarionetteDamage(
+        NaughtPlayer naughtPlayer,
+        NPC sourceNpc,
+        int damageDone,
+        bool isTrueUltimateStrike = false
+    )
+    {
+        if (
+            naughtPlayer == null
+            || !naughtPlayer.HasShadowMarionette
+            || sourceNpc == null
+            || !sourceNpc.active
+            || damageDone <= 0
+        )
             return;
 
-        MarionetteSharedDebuffs.RemoveWhere(type => !npc.HasBuff(type));
+        var callbacks = new CrimsonKnotMarionetteController.SharedHitCallbacks(
+            (target, sharedDmg) =>
+                naughtPlayer.StrikeNPC(
+                    target,
+                    sharedDmg,
+                    hitDirection: 0,
+                    crit: false,
+                    knockBack: 0f,
+                    damageType: WeepCompatibility.TrueMelee,
+                    damageVariation: false,
+                    applyHitModifiers: false,
+                    allowDamageShare: false
+                ),
+            pos => WeepCueRouter.Emit(naughtPlayer, WeepCueId.MarionetteSharedHitSpark, pos)
+        );
+        CrimsonKnotMarionetteController.PropagateDamage(
+            sourceNpc,
+            naughtPlayer.Player.whoAmI,
+            damageDone,
+            isTrueUltimateStrike,
+            TryReadMarionetteClone,
+            in callbacks
+        );
+    }
+
+    internal static bool TryReadMarionetteClone(
+        Projectile projectile,
+        out int ownerSlot,
+        out Player? owner,
+        out List<WeepNpcRef> tethers
+    )
+    {
+        if (
+            projectile.type == WeepProjectileKinds.NaughtCloneType
+            && projectile.ModProjectile is NaughtClone clone
+        )
+        {
+            ownerSlot = CasterProjectile.Slot(projectile);
+            owner = clone.Owner;
+            tethers = clone.MarionetteTetherNPCs;
+            return true;
+        }
+
+        ownerSlot = -1;
+        owner = null;
+        tethers = null!;
+        return false;
     }
 
     internal void ForgetDebuffOwner(int debuffType) => debuffOwners.Remove(debuffType);

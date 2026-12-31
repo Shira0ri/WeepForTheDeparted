@@ -4,30 +4,12 @@ using Terraria;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Projectiles;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
 public partial class CrimsonKnotGlobalNpc : GlobalNPC
 {
-    internal bool KnotVisualInitialized;
-    internal ulong KnotVisualLastTick;
-    internal int KnotVisualStacks;
-    internal int KnotPrimaryFlashTimer;
-    internal int KnotStackPulseTimer;
-    internal KnotVisualMode KnotVisualState;
-
-    internal void ResetKnotVisualState()
-    {
-        KnotVisualInitialized = false;
-        KnotVisualLastTick = 0;
-        KnotVisualStacks = 0;
-        KnotPrimaryFlashTimer = 0;
-        KnotStackPulseTimer = 0;
-        KnotVisualState = KnotVisualMode.Purple;
-    }
-
     public static bool TryGetWitheredRiverVisualState(
         NPC npc,
         out float fade,
@@ -82,14 +64,14 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                     ? new CrimsonKnotPresentationBridge.IndicatorState(
                         true,
                         knotData.CrimsonKnotStacks,
-                        knotData.KnotStackPulseTimer,
-                        knotData.KnotPrimaryFlashTimer,
+                        knotData.KnotVisual.StackPulseTimer,
+                        knotData.KnotVisual.PrimaryFlashTimer,
                         knotData.WitheredRiverVisualFade,
                         knotData.WitheredRiverApplyFlash,
                         knotData.WitheredRiverVisualFade > 0.02f || HasWitheredRiverDebuff(anchor),
-                        knotData.MarionetteTetherCount,
-                        knotData.CrucibleOverlapCount,
-                        knotData.CrucibleDisplayedChargeRatio
+                        knotData.Marionette.TetherCount,
+                        knotData.Crucible.OverlapCount,
+                        knotData.Crucible.DisplayedChargeRatio
                     )
                     : default,
             CrimsonKnotTransferBeam.DrawClientBeams
@@ -133,23 +115,17 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
 
         if (CrimsonKnotStacks <= 0)
         {
-            ResetKnotVisualState();
+            KnotVisual.Reset();
             return;
         }
 
         NPC? primaryAnchor = ResolvePresentedPrimaryAnchor(out bool presentedUltimate);
         bool isPresentedPrimary = primaryAnchor != null && primaryAnchor.whoAmI == anchor.whoAmI;
-        CrimsonKnotPresentationBridge.AdvanceKnotVisualState(
+        KnotVisual.Advance(
             presentedUltimate,
             isPresentedPrimary,
             CrimsonKnotStacks,
-            Main.GameUpdateCount,
-            ref KnotVisualInitialized,
-            ref KnotVisualLastTick,
-            ref KnotVisualState,
-            ref KnotVisualStacks,
-            ref KnotPrimaryFlashTimer,
-            ref KnotStackPulseTimer
+            Main.GameUpdateCount
         );
     }
 

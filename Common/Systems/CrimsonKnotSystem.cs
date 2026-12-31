@@ -126,10 +126,7 @@ public partial class CrimsonKnotSystem : ModSystem
             if (npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knotData))
             {
                 if (WeepNet.Authority)
-                {
-                    knotData.MarionetteTetherCount = 0;
-                    knotData.MarionetteTetherAnchorSum = Vector2.Zero;
-                }
+                    knotData.ClearMarionetteTetherAccumulation();
 
                 knotData.UpdateFromSystem(npc);
             }
@@ -249,7 +246,7 @@ public partial class CrimsonKnotSystem : ModSystem
                         duration,
                         isDebuff,
                         isDebuff && IsInternalWeepDebuff(debuffType),
-                        sourceData.MarionetteSharedDebuffs.Contains(debuffType)
+                        sourceData.HasMarionetteSharedDebuff(debuffType)
                     )
                 )
                     continue;
@@ -284,11 +281,11 @@ public partial class CrimsonKnotSystem : ModSystem
 
             targetData.PruneExpiredMarionetteDebuffs(targetNpc);
             int before = AttributedNpcDebuffSystem.ReadRemaining(targetNpc, debuffType);
-            if (before > 0 && !targetData.MarionetteSharedDebuffs.Contains(debuffType))
+            if (before > 0 && !targetData.HasMarionetteSharedDebuff(debuffType))
                 continue;
 
             if (AttributedNpcDebuffSystem.Apply(owner, targetNpc, debuffType, duration) > 0)
-                targetData.MarionetteSharedDebuffs.Add(debuffType);
+                targetData.MarkMarionetteSharedDebuff(debuffType);
         }
     }
 
@@ -322,8 +319,7 @@ public partial class CrimsonKnotSystem : ModSystem
                 NPC? tether = clone.MarionetteTetherNPCs[t].Resolve();
                 if (tether != null && tether.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var kd))
                 {
-                    kd.MarionetteTetherCount++;
-                    kd.MarionetteTetherAnchorSum += clone.Projectile.Center;
+                    kd.RecordMarionetteTether(clone.Projectile.Center);
                 }
             }
         }

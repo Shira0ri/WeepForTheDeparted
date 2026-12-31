@@ -37,7 +37,7 @@ public sealed class WeepSnapshotSystem : ModSystem
             )
                 text.AppendLine(
                     CultureInfo.InvariantCulture,
-                    $"knot npc={npc.whoAmI} stacks={knot.CrimsonKnotStacks} tethers={knot.MarionetteTetherCount} overlap={knot.CrucibleOverlapCount} owner={knot.CrucibleOwnerWhoAmI} charge={knot.CrucibleDisplayedChargeRatio} fallback={knot.WitheredRiverFallbackTimer}"
+                    $"knot npc={npc.whoAmI} stacks={knot.CrimsonKnotStacks} tethers={knot.Marionette.TetherCount} overlap={knot.Crucible.OverlapCount} owner={knot.Crucible.OwnerWhoAmI} charge={knot.Crucible.DisplayedChargeRatio} fallback={knot.WitheredRiverFallbackTimer}"
                 );
         }
     }

@@ -164,23 +164,21 @@ internal static class KnotVisualPolicyTests
 
     private static void VerifySpawnResetClearsVisualFeedback()
     {
-        var knot = new CrimsonKnotGlobalNpc
-        {
-            KnotVisualInitialized = true,
-            KnotVisualLastTick = 15,
-            KnotVisualStacks = 6,
-            KnotPrimaryFlashTimer = 9,
-            KnotStackPulseTimer = 8,
-            KnotVisualState = KnotVisualMode.PrimarySlash,
-        };
-        knot.ResetKnotVisualState();
+        var knot = new CrimsonKnotGlobalNpc();
+        knot.KnotVisual.Initialized = true;
+        knot.KnotVisual.LastTick = 15;
+        knot.KnotVisual.Stacks = 6;
+        knot.KnotVisual.PrimaryFlashTimer = 9;
+        knot.KnotVisual.StackPulseTimer = 8;
+        knot.KnotVisual.State = KnotVisualMode.PrimarySlash;
+        knot.KnotVisual.Reset();
         if (
-            knot.KnotVisualInitialized
-            || knot.KnotVisualLastTick != 0
-            || knot.KnotVisualStacks != 0
-            || knot.KnotPrimaryFlashTimer != 0
-            || knot.KnotStackPulseTimer != 0
-            || knot.KnotVisualState != KnotVisualMode.Purple
+            knot.KnotVisual.Initialized
+            || knot.KnotVisual.LastTick != 0
+            || knot.KnotVisual.Stacks != 0
+            || knot.KnotVisual.PrimaryFlashTimer != 0
+            || knot.KnotVisual.StackPulseTimer != 0
+            || knot.KnotVisual.State != KnotVisualMode.Purple
         )
             throw new InvalidOperationException("NPC slot reuse retained knot visual state.");
     }

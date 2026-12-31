@@ -111,7 +111,7 @@ internal static class AcheronStatusSummaries
     {
         int overlap =
             SafeTryGetKnotData(npc, out CrimsonKnotGlobalNpc? knotData) && knotData != null
-                ? knotData.CrucibleOverlapCount
+                ? knotData.Crucible.OverlapCount
                 : 0;
         return FormatShadowCrucibleSummary(overlap);
     }
@@ -164,7 +164,7 @@ internal static class AcheronStatusSummaries
         int overlap = Math.Clamp(reading.Stacks, 0, maxStacks);
         float chargeRatio =
             SafeTryGetKnotData(npc, out CrimsonKnotGlobalNpc? knotData) && knotData != null
-                ? knotData.CrucibleDisplayedChargeRatio
+                ? knotData.Crucible.DisplayedChargeRatio
                 : 0f;
         int chargePct = WeepTextFormatting.ToPercent(chargeRatio);
         float dotMult = overlap > 0 ? CrimsonKnotGlobalNpc.GetCrucibleDotMultiplier(overlap) : 1f;

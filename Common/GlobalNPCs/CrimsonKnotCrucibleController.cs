@@ -1,13 +1,144 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
-internal static class CrimsonKnotCrucibleController
+internal sealed class CrimsonKnotCrucibleController
 {
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct ChargeParams(int MaxCap, int FloorPerDebuff, float PopRatio);
+
+    internal int OverlapCount;
+    internal int OwnerWhoAmI = -1;
+    internal float AccumulatedDot;
+    internal bool ExposedThisCycle;
+    internal float DisplayedChargeRatio;
+    internal readonly HashSet<int> Owners = new();
+
+    internal void ClearState()
+    {
+        AccumulatedDot = 0f;
+        OverlapCount = 0;
+        ExposedThisCycle = false;
+        DisplayedChargeRatio = 0f;
+        OwnerWhoAmI = -1;
+        Owners.Clear();
+    }
+
+    internal void ClearPerFrameState(bool preserveLiveOwners, Func<int, bool> isValidOwner) =>
+        CrimsonKnotCharmEngine.ClearCruciblePerFrameState(
+            ref OverlapCount,
+            Owners,
+            preserveLiveOwners,
+            isValidOwner
+        );
+
+    internal void RegisterOverlapOwner(int ownerWhoAmI, Func<int, bool> isValidOwner) =>
+        CrimsonKnotCharmEngine.RegisterCrucibleOverlapOwner(
+            Owners,
+            ref OwnerWhoAmI,
+            ownerWhoAmI,
+            isValidOwner
+        );
+
+    internal void RegisterOverlapTouch(int ownerWhoAmI, Func<int, bool> isValidOwner)
+    {
+        RegisterOverlapOwner(ownerWhoAmI, isValidOwner);
+        OverlapCount = Math.Min(WeepBalance.MaxCrucibleClones, OverlapCount + 1);
+        ExposedThisCycle = true;
+    }
+
+    internal int FindLowestValidOwner(Func<int, bool> isValidOwner) =>
+        CrimsonKnotCharmEngine.FindLowestValidCrucibleOwner(Owners, isValidOwner);
+
+    internal void HandleOwnerDisconnect(
+        NPC npc,
+        int slot,
+        bool isAuthority,
+        Func<int, bool> isValidOwner,
+        Action<NPC, int> clearAnchorAndSegments
+    )
+    {
+        Owners.Remove(slot);
+        if (OwnerWhoAmI != slot)
+            return;
+        OwnerWhoAmI = FindLowestValidOwner(isValidOwner);
+        if (OwnerWhoAmI >= 0)
+            return;
+        if (isAuthority)
+            clearAnchorAndSegments(npc, CrimsonKnotCharmEngine.CrucibleDebuffType);
+        else
+            ClearState();
+    }
+
+    internal void SyncState(
+        NPC npc,
+        bool isClient,
+        Func<int, bool> isValidOwner,
+        Func<int, ChargeParams> readChargeParams,
+        Action<NPC, int> clearAnchorAndSegments
+    )
+    {
+        NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
+        if (anchor == null || anchor.whoAmI != npc.whoAmI)
+            return;
+
+        int crucibleDebuffType = CrimsonKnotCharmEngine.CrucibleDebuffType;
+        bool hasDebuff = npc.HasBuff(crucibleDebuffType);
+        bool hasValidOwner = isValidOwner(OwnerWhoAmI);
+
+        if (!isClient && !hasValidOwner && (OwnerWhoAmI >= 0 || Owners.Count > 0))
+        {
+            OwnerWhoAmI = FindLowestValidOwner(isValidOwner);
+            hasValidOwner = isValidOwner(OwnerWhoAmI);
+            if (!hasValidOwner)
+            {
+                clearAnchorAndSegments(npc, crucibleDebuffType);
+                return;
+            }
+        }
+
+        if (!isClient && !hasValidOwner && hasDebuff)
+        {
+            clearAnchorAndSegments(npc, crucibleDebuffType);
+            return;
+        }
+
+        if (!hasDebuff && OverlapCount == 0)
+        {
+            ClearState();
+            return;
+        }
+
+        if (hasDebuff && hasValidOwner)
+        {
+            ChargeParams charge = readChargeParams(OwnerWhoAmI);
+            DisplayedChargeRatio = ComputeChargeRatio(
+                npc,
+                crucibleDebuffType,
+                AccumulatedDot,
+                charge.MaxCap,
+                charge.FloorPerDebuff,
+                charge.PopRatio
+            );
+        }
+    }
+
+    internal AnchorState ToAnchorState() =>
+        new(true, OwnerWhoAmI, AccumulatedDot, ExposedThisCycle);
+
+    internal void AmplifyLifeRegen(NPC npc, ref int damage) =>
+        CrimsonKnotCharmEngine.AmplifyCrucibleLifeRegen(
+            npc,
+            OverlapCount,
+            ref damage,
+            ref AccumulatedDot
+        );
+
     internal readonly record struct CloneSample(Player Owner, Vector2 Center, int TimeLeft);
 
     internal readonly record struct AnchorState(

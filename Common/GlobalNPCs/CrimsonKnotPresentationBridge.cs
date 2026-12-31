@@ -7,8 +7,44 @@ using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
-internal static class CrimsonKnotPresentationBridge
+internal sealed class CrimsonKnotPresentationBridge
 {
+    internal bool Initialized;
+    internal ulong LastTick;
+    internal int Stacks;
+    internal int PrimaryFlashTimer;
+    internal int StackPulseTimer;
+    internal KnotVisualMode State;
+
+    internal void Reset()
+    {
+        Initialized = false;
+        LastTick = 0;
+        Stacks = 0;
+        PrimaryFlashTimer = 0;
+        StackPulseTimer = 0;
+        State = KnotVisualMode.Purple;
+    }
+
+    internal void Advance(
+        bool presentedUltimate,
+        bool isPresentedPrimary,
+        int crimsonKnotStacks,
+        uint gameUpdateCount
+    ) =>
+        CrimsonKnotSpriteRenderer.AdvanceVisualFeedback(
+            presentedUltimate,
+            isPresentedPrimary,
+            crimsonKnotStacks,
+            gameUpdateCount,
+            ref Initialized,
+            ref LastTick,
+            ref State,
+            ref Stacks,
+            ref PrimaryFlashTimer,
+            ref StackPulseTimer
+        );
+
     internal delegate bool WitherVisualQuery(
         NPC npc,
         out float fade,
@@ -184,31 +220,6 @@ internal static class CrimsonKnotPresentationBridge
         );
         CrimsonKnotSpriteRenderer.DrawAnchorIndicatorsAndKnot(spriteBatch, screenPos, in snapshot);
     }
-
-    internal static void AdvanceKnotVisualState(
-        bool presentedUltimate,
-        bool isPresentedPrimary,
-        int crimsonKnotStacks,
-        uint gameUpdateCount,
-        ref bool visualInitialized,
-        ref ulong visualLastTick,
-        ref KnotVisualMode visualState,
-        ref int visualStacks,
-        ref int primaryFlashTimer,
-        ref int stackPulseTimer
-    ) =>
-        CrimsonKnotSpriteRenderer.AdvanceVisualFeedback(
-            presentedUltimate,
-            isPresentedPrimary,
-            crimsonKnotStacks,
-            gameUpdateCount,
-            ref visualInitialized,
-            ref visualLastTick,
-            ref visualState,
-            ref visualStacks,
-            ref primaryFlashTimer,
-            ref stackPulseTimer
-        );
 
     internal static Vector2 ComputeKnotWorldPosition(NPC npc, out bool isBoss)
     {

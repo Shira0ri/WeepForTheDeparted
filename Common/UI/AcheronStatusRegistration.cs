@@ -363,7 +363,7 @@ internal static class AcheronStatusRegistration
             return default;
 
         int tethers = Math.Clamp(
-            knotData.MarionetteTetherCount,
+            knotData.Marionette.TetherCount,
             0,
             WeepBalance.MaxMarionetteClones
         );
@@ -388,12 +388,12 @@ internal static class AcheronStatusRegistration
         bool isAuthority = Main.netMode != NetmodeID.MultiplayerClient;
         bool activeOverride = IsCrucibleBrandServerActive(
             isAuthority,
-            knotData.CrucibleDisplayedChargeRatio,
-            knotData.CrucibleAccumulatedDot,
-            knotData.CrucibleExposedThisCycle
+            knotData.Crucible.DisplayedChargeRatio,
+            knotData.Crucible.AccumulatedDot,
+            knotData.Crucible.ExposedThisCycle
         );
         return BuildCrucibleBrandReading(
-            knotData.CrucibleOverlapCount,
+            knotData.Crucible.OverlapCount,
             remainingTicks,
             activeOverride
         );

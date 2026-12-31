@@ -201,29 +201,36 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
                 ? contributor
                 : null;
         Span<int> marionetteSurvivors = stackalloc int[Main.maxNPCs];
-        int survivorCount = CollectMarionetteSurvivorsOnKill(
+        int survivorCount = CrimsonKnotMarionetteController.CollectSurvivorsOnKill(
             npc,
             deadAnchor.whoAmI,
-            naughtPlayer,
-            marionetteSurvivors
+            SpawnGeneration,
+            deadAnchor.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration,
+            naughtPlayer?.Player,
+            marionetteSurvivors,
+            TryReadMarionetteClone
         );
 
         if (CrimsonKnotStacks <= 0)
             return;
 
         int basekitTargetWhoAmI = TransferKnotsOnKill(npc, naughtPlayer);
-        TransferMarionetteSurvivorKnots(
-            npc,
-            naughtPlayer,
-            marionetteSurvivors[..survivorCount],
-            basekitTargetWhoAmI
-        );
+        if (naughtPlayer is { HasShadowMarionette: true })
+            CrimsonKnotMarionetteController.TransferSurvivorKnots(
+                marionetteSurvivors[..survivorCount],
+                basekitTargetWhoAmI,
+                survivor =>
+                {
+                    AddKnot(survivor, CrimsonKnotStacks, naughtPlayer);
+                    SendTransfer(naughtPlayer, npc, survivor);
+                }
+            );
         ClearCrimsonKnot();
     }
 
     private void ResetTransientDebuffState()
     {
-        ClearCrucibleState();
+        Crucible.ClearState();
         WitheredRiverFallbackTimer = 0;
         WitheredRiverVisualFade = 0f;
         WitheredRiverApplyFlash = 0f;
