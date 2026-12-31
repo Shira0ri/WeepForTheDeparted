@@ -16,3 +16,14 @@ internal readonly record struct ScreenBreakEnvelope(
     internal bool UseGrabPass => !Aftermath && Progress < CrimsonStart;
     internal bool ShowCrater => !Aftermath && Progress >= CraterStart && Progress < CrimsonStart;
 }
+
+internal readonly record struct ScreenBreakRenderContext(
+    ScreenBreakEnvelope Envelope,
+    int FacingDir,
+    int AftermathAge,
+    Vector4 SplitLine,
+    Vector4 BreakWeights,
+    Vector2 AudienceOrigin,
+    float AudienceRadius,
+    bool AudienceAllowsScreen
+);

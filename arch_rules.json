@@ -184,7 +184,7 @@
       "domainKey": "net",
       "files": [
         "Common/WeepProjectileKinds.cs",
-        "Common/Networking/{WeepModRuntime,WeepNpcGeneration,WeepNpcRef,WeepProjectileGeneration,WeepProjectileRef,WeepCueTarget,WeepCueId,WeepPacketType}.cs"
+        "Common/Networking/{WeepModRuntime,WeepRoutingTypes,WeepNpcRef,WeepProjectileRef,WeepCueTarget,WeepCueId}.cs"
       ],
       "responsibility": "Runtime handle, NPC generation table and entity/cue leaf primitives",
       "isNoiseDefault": false
@@ -253,7 +253,7 @@
       "domainKey": "player",
       "files": [
         "Common/Players/{NaughtDashState,NaughtCharmRuntime,NaughtInputState,NaughtNetSyncState}.cs",
-        "Content/Projectiles/UltimateTimeline*.cs"
+        "Content/Projectiles/Ultimate/UltimateTimeline*.cs"
       ],
       "responsibility": "Pure leaf dash, charm, input, net-sync and ultimate timeline controllers",
       "isNoiseDefault": false
@@ -275,7 +275,7 @@
       "zone": "leaf-controllers",
       "domainKey": "projectiles",
       "files": [
-        "Content/Projectiles/Ultimate{CameraDirector,StrikePlanner}.cs"
+        "Content/Projectiles/Ultimate/Ultimate{CameraDirector,StrikePlanner}.cs"
       ],
       "responsibility": "Pure leaf ultimate camera director and strike/damage/cue planners",
       "isNoiseDefault": false
@@ -286,7 +286,7 @@
       "zone": "leaf-controllers",
       "domainKey": "projectiles",
       "files": [
-        "Content/Projectiles/{Beat3HitGeometry,NaughtSureHitEvaluator}.cs"
+        "Content/Projectiles/Combo/{Beat3HitGeometry,NaughtSureHitEvaluator}.cs"
       ],
       "responsibility": "Pure leaf precision-rail geometry and sure-hit target/debug evaluators",
       "isNoiseDefault": false
@@ -409,7 +409,7 @@
       "zone": "combat-peer",
       "domainKey": "projectiles",
       "files": [
-        "Content/Projectiles/Naught{Clone*,CycleSlash*,Dash*,ExWave*,HeldSwing*,SlashVisual*}.cs"
+        "Content/Projectiles/Combo/Naught{Clone*,CycleSlash*,Dash*,ExWave*,HeldSwing*,SlashVisual*}.cs"
       ],
       "responsibility": "Odachi beats, sure-hit, dash, clones, collector and EX wave",
       "isNoiseDefault": false
@@ -420,7 +420,7 @@
       "zone": "combat-peer",
       "domainKey": "projectiles",
       "files": [
-        "Content/Projectiles/OctoboltCrossRift*.cs"
+        "Content/Projectiles/Octobolt/OctoboltCrossRift*.cs"
       ],
       "responsibility": "Rift lifecycle, shard spawning, ambient effects, combat and lightning",
       "isNoiseDefault": false
@@ -431,7 +431,7 @@
       "zone": "combat-peer",
       "domainKey": "projectiles",
       "files": [
-        "Content/Projectiles/SlashedDreamUltimate*.cs"
+        "Content/Projectiles/Ultimate/SlashedDreamUltimate*.cs"
       ],
       "responsibility": "Authority, replica seams, rainblade/resurge phases, camera, siphon and finale",
       "isNoiseDefault": false
@@ -443,7 +443,7 @@
       "domainKey": "projectiles",
       "files": [
         "Content/Projectiles/Charms/*.cs",
-        "Content/Projectiles/CrimsonKnotTransferBeam.cs"
+        "Content/Projectiles/Shared/CrimsonKnotTransferBeam.cs"
       ],
       "responsibility": "Charm projectiles and client Crimson Knot transfer beam VFX",
       "isNoiseDefault": false
@@ -455,7 +455,7 @@
       "domainKey": "visuals",
       "files": [
         "Common/Visuals/Contracts/*.cs",
-        "Common/Visuals/{WeepVisualFrameBuckets,INaught*Renderable}.cs"
+        "Common/Visuals/Core/{WeepVisualFrameBuckets,NaughtRenderableContracts}.cs"
       ],
       "responsibility": "Pure leaf renderable interfaces, host callback seam and frame buckets",
       "isNoiseDefault": false
@@ -466,7 +466,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/CrimsonKnot{Indicator,Sprite}Renderer.cs"
+        "Common/Visuals/Knot/CrimsonKnot{Indicator,Sprite}Renderer.cs"
       ],
       "responsibility": "Pure visual renderers for Withered River body shaders, NPC charm indicators and knot sprites",
       "isNoiseDefault": false
@@ -486,7 +486,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/Ultimate*.cs"
+        "Common/Visuals/Ultimate/Ultimate*.cs"
       ],
       "responsibility": "Pure ultimate 3D choreography state, pose evaluators and VFX presentation",
       "isNoiseDefault": false
@@ -497,9 +497,10 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{NaughtClone*,NaughtHeldSwing*,NaughtSureHitDebugRenderer,OctoboltCrossRift*,OctoboltCycleSlashVisuals}.cs"
+        "Common/Visuals/Slash/{NaughtClone*,NaughtHeldSwing*,NaughtSureHitDebugRenderer}.cs",
+        "Common/Visuals/Octobolt/{OctoboltCrossRift*,OctoboltCycleSlashVisuals}.cs"
       ],
-      "responsibility": "Pure visual presenters, pose renderers, shard/lightning geometry and VFX for swing, clone and cross-rift",
+      "responsibility": "Presenters, pose renderers, geometry and VFX for swing, clone and cross-rift",
       "isNoiseDefault": false
     },
     {
@@ -508,7 +509,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs"
+        "Common/Visuals/Core/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs"
       ],
       "responsibility": "Primitive, SpriteBatch and reflection scopes, quads, lines and circles",
       "isNoiseDefault": false
@@ -519,7 +520,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/DomainPresentation*.cs"
+        "Common/Visuals/Domain/DomainPresentation*.cs"
       ],
       "responsibility": "Pure leaf domain live/hold snapshot seam, mask/waterline and shader params",
       "isNoiseDefault": false
@@ -530,7 +531,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/Ult3D/{Ult3DScene,Ult3DProjection,UltPlayerPose,Ult*3D,UltRenderTuning}.cs"
+        "Common/Visuals/Ult3D/{Ult3DScene,Ult3DProjection,Ult3DTypes,UltCoord3D,UltSlashRibbon3D,UltRenderTuning}.cs"
       ],
       "responsibility": "Pure per-cast Ult3DScene seam, 3D geometry, projection and tuning",
       "isNoiseDefault": false
@@ -541,7 +542,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{NaughtSlashArcDef,NaughtSlashArcGeometry*,NaughtSlashBandSample}.cs"
+        "Common/Visuals/Slash/{NaughtSlashArcTypes,NaughtSlashArcGeometry*}.cs"
       ],
       "responsibility": "Server-safe deterministic slash arc geometry and beat presets",
       "isNoiseDefault": false
@@ -552,7 +553,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{NihilityAfterimage*,NaughtSheathLayer,NaughtSheathTuning}.cs"
+        "Common/Visuals/Slash/{NihilityAfterimage*,NaughtSheathLayer,NaughtSheathTuning}.cs"
       ],
       "responsibility": "Player trails, sheath layer and sheath offsets/palette tuning",
       "isNoiseDefault": false
@@ -574,7 +575,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{NaughtSlashArcRenderer,NaughtSlashRenderSystem}.cs"
+        "Common/Visuals/Slash/{NaughtSlashArcRenderer,NaughtSlashRenderSystem}.cs"
       ],
       "responsibility": "GPU arc renderer consuming swing/mirror renderable seams",
       "isNoiseDefault": false
@@ -585,7 +586,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,ICycleSlashRenderable,IRiftRenderable}.cs"
+        "Common/Visuals/Octobolt/{OctoboltPortalRenderSystem,OctoboltVfxRenderer*,OctoboltRenderableContracts}.cs"
       ],
       "responsibility": "Portal passes, rift/cycle-slash buckets and VFX geometry",
       "isNoiseDefault": false
@@ -596,7 +597,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/RainbladeFlower*.cs"
+        "Common/Visuals/Rainblade/*.cs"
       ],
       "responsibility": "Target-following five-petal cleave bloom and lingering core",
       "isNoiseDefault": false
@@ -607,7 +608,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{DomainAtmosphereSystem*,DomainAtmosphereTuning}.cs"
+        "Common/Visuals/Domain/DomainAtmosphere*.cs"
       ],
       "responsibility": "Client-local atmosphere particles and rain impacts",
       "isNoiseDefault": false
@@ -618,8 +619,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/Water/*.cs",
-        "Common/Visuals/DomainWaterWakeTuning.cs"
+        "Common/Visuals/Water/*.cs"
       ],
       "responsibility": "Reflection capture/composite, wakes, waterline, tuning and ult ripples",
       "isNoiseDefault": false
@@ -630,7 +630,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/UltMusicSystem.cs"
+        "Common/Visuals/Ultimate/UltMusicSystem.cs"
       ],
       "responsibility": "Client-singleton ultimate music lifecycle",
       "isNoiseDefault": false
@@ -641,7 +641,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/WeepVolumetricMist.cs"
+        "Common/Visuals/Core/WeepVolumetricMist.cs"
       ],
       "responsibility": "Shared volumetric mist renderer over leaf emitter contracts",
       "isNoiseDefault": false
@@ -652,7 +652,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{NihilityDomain*,BlackHoleSky,DomainStarSystem*,NaughtDomainAttackVisuals}.cs"
+        "Common/Visuals/Domain/{NihilityDomain*,BlackHoleSky,DomainStarSystem*,NaughtDomainAttackVisuals}.cs"
       ],
       "responsibility": "Domain scenery, starfield lensing, bloom and stage attack snapshots",
       "isNoiseDefault": false
@@ -674,7 +674,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/ScreenBreak*.cs"
+        "Common/Visuals/ScreenBreak/*.cs"
       ],
       "responsibility": "Phase envelope, capture composition, shard presentation and overlay push",
       "isNoiseDefault": false
@@ -685,7 +685,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{WeepDualFieldDistortionSystem,WeepEntityChainSystem}.cs"
+        "Common/Visuals/Core/{WeepDualFieldDistortionSystem,WeepEntityChainSystem}.cs"
       ],
       "responsibility": "Dual-field distortion masks and entity shader chains",
       "isNoiseDefault": false
@@ -696,7 +696,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/{WeepWorldRenderHub,WeepProjectileBucketClassifier,CrimsonKnotDrawAdapter}.cs"
+        "Common/Visuals/Core/{WeepWorldRenderHub,WeepProjectileBucketClassifier,CrimsonKnotDrawAdapter}.cs"
       ],
       "responsibility": "Pass registration/cleanup, visual lifecycle root, bucket scan and knot draw",
       "isNoiseDefault": false
@@ -1212,16 +1212,16 @@
       "overrides": {
         "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 2321,
         "WeepForTheDeparted.Common.Players.NaughtPlayer": 2725,
-        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 1699,
+        "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 1689,
         "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 695,
         "WeepForTheDeparted.Common.Visuals.RainbladeFlowerSystem": 794,
         "WeepForTheDeparted.Content.Projectiles.NaughtHeldSwing": 940,
         "WeepForTheDeparted.Content.Projectiles.NaughtClone": 845,
         "WeepForTheDeparted.Common.Visuals.Ult3D.Ult3DRenderHandle": 1414,
-        "WeepForTheDeparted.Common.UI.AcheronCharmsTab": 1123,
+        "WeepForTheDeparted.Common.UI.AcheronCharmsTab": 1017,
         "WeepForTheDeparted.Common.Players.OctoboltVolleyController": 938,
-        "WeepForTheDeparted.Common.Visuals.OctoboltVfxRenderer": 925,
-        "WeepForTheDeparted.Content.Projectiles.NaughtCycleSlash": 923,
+        "WeepForTheDeparted.Common.Visuals.OctoboltVfxRenderer": 799,
+        "WeepForTheDeparted.Content.Projectiles.NaughtCycleSlash": 742,
         "WeepForTheDeparted.Common.UI.AcheronLedgerBuilder": 870,
         "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember": 863,
         "WeepForTheDeparted.Content.Projectiles.NaughtExWave": 851,
@@ -1260,7 +1260,7 @@
         "WeepForTheDeparted.Common.Visuals.NihilityDomainSystem": 15,
         "WeepForTheDeparted.Content.Projectiles.OctoboltCrossRift": 13,
         "WeepForTheDeparted.Content.Projectiles.Charms.ThunderCoreBolt": 14,
-        "WeepForTheDeparted.Content.Projectiles.NaughtCycleSlash": 14,
+        "WeepForTheDeparted.Content.Projectiles.NaughtCycleSlash": 13,
         "WeepForTheDeparted.Content.Projectiles.Charms.MirageWeftThread": 13
       }
     }

@@ -31,3 +31,11 @@ dotnet_naming_style.prefix_underscore_camel_case.capitalization = camel_case
 # Allow underscores in test method names (e.g., Method_Scenario_Expected)
 [*Tests/**/*.cs]
 dotnet_diagnostic.CA1707.severity = none
+
+# Co-located small leaf types, contracts, and tuning declarations (approved architectural convention).
+[*Types.cs]
+dotnet_diagnostic.MA0048.severity = none
+[*Contracts.cs]
+dotnet_diagnostic.MA0048.severity = none
+[*Tuning.cs]
+dotnet_diagnostic.MA0048.severity = none

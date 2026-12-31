@@ -8,7 +8,7 @@
     </PropertyGroup>
     <Import Project="$(USERPROFILE)\Documents\My Games\Terraria\tModLoader\ModSources\tModLoader.targets" />
     <ItemGroup>
-        <Compile Include="*.cs" />
+        <Compile Include="**/*.cs" Exclude="Runner/**/*.cs;bin/**/*.cs;obj/**/*.cs" />
         <None
             Include="../Assets/Data/ScreenBreakShards.bin"
             Link="Assets/Data/ScreenBreakShards.bin"

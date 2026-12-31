@@ -116,7 +116,7 @@ class RainbladePetalTests(unittest.TestCase):
         self.assertGreater(core_flash[mid, mid, 3], 180)
         self.assertGreater(core_flash[mid, mid, 1], 190)
 
-        draw = (petal.ROOT / 'Common/Visuals/RainbladeFlowerSystem.Draw.cs').read_text()
+        draw = (petal.ROOT / 'Common/Visuals/Rainblade/RainbladeFlowerSystem.Draw.cs').read_text()
         for name in self.images:
             self.assertIn(name.removesuffix('.png'), draw)
         self.assertIn('BlendState.AlphaBlend', draw)
@@ -139,7 +139,7 @@ class RainbladePetalTests(unittest.TestCase):
                 np.count_nonzero(opaque[:, :origin_x]),
             )
         self.assertFalse(np.array_equal(ink[:ih], ink[ih : ih * 2]))
-        ink_draw = (petal.ROOT / 'Common/Visuals/RainbladeFlowerInkSplash.cs').read_text()
+        ink_draw = (petal.ROOT / 'Common/Visuals/Rainblade/RainbladeFlowerInkSplash.cs').read_text()
         self.assertIn('ChrysosRenderState.NonPremultipliedToRT', ink_draw)
 
     def test_generator_tuning_and_shader_parity(self):

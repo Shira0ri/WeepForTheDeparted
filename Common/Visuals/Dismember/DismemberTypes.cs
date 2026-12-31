@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 
@@ -16,4 +17,12 @@ internal struct SeverPlane
     public bool IsMiniCut;
 
     public readonly float EffectiveScale => Scale > 0f ? Scale : 1f;
+}
+
+internal sealed class SeverShard
+{
+    public Vector2[] Polygon = [];
+    public Vector2 CenterOfMass;
+    public readonly List<sbyte> PlaneSigns = new();
+    public readonly List<float> AngularRates = new();
 }
