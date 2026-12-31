@@ -1,4 +1,3 @@
-using System;
 using System.IO;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -12,12 +11,7 @@ namespace WeepForTheDeparted.Content.Projectiles;
 public partial class SlashedDreamUltimate
 {
     internal uint CastId { get; private set; }
-    private uint netRevision,
-        replicaRevision,
-        lastPublishTick;
-    private (byte Phase, int Stage, bool Hitstop, byte Flags, int Facing) lastPublished;
     private bool replicaReady;
-    private bool musicStartedForAudience;
 
     private byte NetPhase => timeline.ComputeNetPhase(Timer);
     private byte NetFlags =>
@@ -27,23 +21,22 @@ public partial class SlashedDreamUltimate
             | (resurgeAnchorLocked ? 8 : 0)
         );
 
-    internal override void WriteState(BinaryWriter writer)
-    {
-        writer.Write(CastId == 0 ? CasterProjectile.Generation(Projectile) : CastId);
-        writer.Write((byte)(IsPartialDomain ? 1 : 0));
-    }
+    internal override void WriteState(BinaryWriter writer) =>
+        UltimateNetCodec.WriteState(
+            writer,
+            CastId,
+            CasterProjectile.Generation(Projectile),
+            IsPartialDomain
+        );
 
     internal override void ReadState(BinaryReader reader, bool accepted)
     {
-        uint cast = reader.ReadUInt32();
-        byte partial = reader.ReadByte();
-        if (accepted && CastId == 0 && cast != 0)
-            CastId = cast;
-        if (accepted && partial <= 1)
-            IsPartialDomain = partial == 1;
+        uint castId = CastId;
+        bool isPartial = IsPartialDomain;
+        UltimateNetCodec.ReadState(reader, accepted, ref castId, ref isPartial);
+        CastId = castId;
+        IsPartialDomain = isPartial;
     }
-
-    private static ushort ClampUShort(int value) => (ushort)Math.Clamp(value, 0, ushort.MaxValue);
 
     internal void Publish(int toWho = -1, bool ended = false, NaughtPlayer? casterOverride = null)
     {
@@ -54,68 +47,53 @@ public partial class SlashedDreamUltimate
         CastId = CasterProjectile.Generation(Projectile);
         byte phase = ended ? (byte)0 : NetPhase;
         var transition = (phase, SlashStage, hitstopFrames > 0, NetFlags, LockedFacingDir);
-        if (
-            toWho < 0
-            && !ended
-            && transition == lastPublished
-            && unchecked(WeepNet.Tick - lastPublishTick) < 15
-        )
+        if (netCodec.ShouldSkipPublish(toWho, ended, transition, WeepNet.Tick))
             return;
 
         using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.UltimateState);
-        WritePublishPayload(packet, caster, ended, phase);
+        caster.WritePlayerRef(packet);
+        var payload = new UltimateNetCodec.PublishPayload(
+            CastId: CastId,
+            Tick: WeepNet.Tick,
+            Ended: ended,
+            Owner: (byte)Projectile.owner,
+            Identity: Projectile.identity,
+            Type: Projectile.type,
+            Generation: CasterProjectile.Generation(Projectile),
+            Phase: phase,
+            Stage: (byte)SlashStage,
+            Facing: (sbyte)LockedFacingDir,
+            FreezePosition: freezePosition,
+            UltOrigin: UltOrigin,
+            Timer: Timer,
+            SwingTimer: swingTimer,
+            SwingDuration: swingDuration,
+            SheathTimer: sheathTimer,
+            RemainingSlashingTime: timeline.RemainingSlashingTime,
+            HitstopFrames: hitstopFrames,
+            SwingType: (byte)swingType,
+            NetFlags: NetFlags,
+            StageStartXY: new(choreo.StageStartPos3D.F, choreo.StageStartPos3D.U),
+            StageStartZ: choreo.StageStartPos3D.Z,
+            StageStartLean: choreo.StageStartLean,
+            SheathStartXY: new(choreo.SheathStartPos3D.F, choreo.SheathStartPos3D.U),
+            SheathStartZ: choreo.SheathStartPos3D.Z,
+            SheathStartLean: choreo.SheathStartLean,
+            CinematicSpeed: cinematicSpeed,
+            ResurgeAnchor: resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin
+        );
+        netCodec.WritePublishPayload(packet, in payload);
         packet.Send(toWho);
         if (toWho < 0)
-        {
-            lastPublished = transition;
-            lastPublishTick = WeepNet.Tick;
-        }
-    }
-
-    private void WritePublishPayload(
-        WeepNetPacket packet,
-        NaughtPlayer caster,
-        bool ended,
-        byte phase
-    )
-    {
-        caster.WritePlayerRef(packet);
-        packet.Write(CastId);
-        packet.Write(++netRevision);
-        packet.Write(WeepNet.Tick);
-        packet.Write(ended ? (byte)0 : (byte)Projectile.owner);
-        packet.Write(ended ? -1 : Projectile.identity);
-        packet.Write(ended ? 0 : Projectile.type);
-        packet.Write(ended ? 0u : CasterProjectile.Generation(Projectile));
-        packet.Write(phase);
-        packet.Write((byte)SlashStage);
-        packet.Write((sbyte)LockedFacingDir);
-        packet.WriteVector(freezePosition);
-        packet.WriteVector(UltOrigin);
-        packet.Write(ClampUShort(Timer));
-        packet.Write(ClampUShort(swingTimer));
-        packet.Write(ClampUShort(swingDuration));
-        packet.Write(ClampUShort(sheathTimer));
-        packet.Write(ClampUShort(timeline.RemainingSlashingTime));
-        packet.Write(ClampUShort(hitstopFrames));
-        packet.Write((byte)swingType);
-        packet.Write(NetFlags);
-        packet.WriteVector(new(choreo.StageStartPos3D.F, choreo.StageStartPos3D.U));
-        packet.Write(choreo.StageStartPos3D.Z);
-        packet.Write(choreo.StageStartLean);
-        packet.WriteVector(new(choreo.SheathStartPos3D.F, choreo.SheathStartPos3D.U));
-        packet.Write(choreo.SheathStartPos3D.Z);
-        packet.Write(choreo.SheathStartLean);
-        packet.Write(cinematicSpeed);
-        packet.WriteVector(resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin);
+            netCodec.RecordPublished(transition, WeepNet.Tick);
     }
 
     private void SampleReplica(NaughtPlayer naught)
     {
         bool seedPose = !choreo.HasPlayerPose;
-        if (UltimateNet.TryGet(this, replicaRevision, out var state, out int elapsed))
+        if (UltimateNet.TryGet(this, netCodec.ReplicaRevision, out var state, out int elapsed))
         {
-            replicaRevision = state.Revision;
+            netCodec.ReplicaRevision = state.Revision;
             if (state.Phase == 0)
             {
                 Projectile.Kill();
@@ -211,28 +189,20 @@ public partial class SlashedDreamUltimate
         if (newSwing)
             choreo.ResetSwingFlags();
 
-        ApplyReplicaResurgeState(state, newSwing);
+        UltimateNetCodec.ApplyReplicaResurgeState(
+            choreo,
+            cameraDirector,
+            newSwing,
+            swingType,
+            state.Stage,
+            isSheathing,
+            resurgeAnchorLocked,
+            state.ResurgeAnchor,
+            ref resurgeAnchorWorld,
+            ref resurgeAnchorInitialized
+        );
         if (startCamera)
             naught.BeginUltCamera(Main.screenPosition, screenAnchor);
         return newSwing;
-    }
-
-    private void ApplyReplicaResurgeState(UltimateNet.State state, bool newSwing)
-    {
-        if (newSwing && swingType == 3)
-            cameraDirector.ResetResurgeCapture();
-        if (state.Stage >= 4 || resurgeAnchorLocked)
-        {
-            resurgeAnchorWorld = state.ResurgeAnchor;
-            resurgeAnchorInitialized = true;
-        }
-        if (
-            isSheathing
-            && (state.Stage >= 4 || resurgeAnchorLocked)
-            && choreo.ResurgeSettlePos3D.F == 0f
-            && choreo.ResurgeSettlePos3D.U == 0f
-            && choreo.ResurgeSettlePos3D.Z == 0f
-        )
-            choreo.ResurgeSettlePos3D = choreo.SheathStartPos3D;
     }
 }

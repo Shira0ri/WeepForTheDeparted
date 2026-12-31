@@ -1,6 +1,4 @@
-using System;
 using System.Collections.Generic;
-using System.Runtime.InteropServices;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -67,7 +65,10 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
     internal readonly UltimateTimeline timeline = new();
     internal readonly UltimateChoreoState choreo = new();
     private readonly UltimateCameraDirector cameraDirector = new();
-    private UltimateStrikePlanner.SwingCueState swingCueState;
+    private readonly UltimateRainbladeExecutor rainbladeExecutor = new();
+    private readonly UltimateFinaleExecutor finaleExecutor = new();
+    private readonly UltimateCuePresenter cuePresenter = new();
+    private readonly UltimateNetCodec netCodec = new();
 
     internal bool IsFastUltimateEnabled => timeline.IsFastUltimateEnabled;
 
@@ -134,7 +135,7 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
     public float BladeMidZ => choreo.BladeMidZ;
     public float BladeGlowIntensity => choreo.BladeGlowIntensity;
     public bool IsSheathPoseActive =>
-        UltimateChoreographyEvaluator.IsSheathPoseActive(Timer, UnsheathDuration, isSheathing);
+        UltimateCuePresenter.IsSheathPoseActive(Timer, UnsheathDuration, isSheathing);
     public float CurrentSheathSlideDist => choreo.CurrentSheathSlideDist;
 
     internal readonly Ult3DScene Scene = new();
@@ -169,20 +170,7 @@ public partial class SlashedDreamUltimate : WeepProjectile, IUltSceneProvider
 
     private const float WaterPlaneU = UltimateChoreoState.WaterPlaneU;
 
-    [StructLayout(LayoutKind.Auto)]
-    private struct PendingResurgeHit
-    {
-        public int NpcWhoAmI;
-        public uint Generation;
-        public int Damage;
-    }
-
-    private readonly List<PendingResurgeHit> pendingResurgeHits = new();
-    private readonly HashSet<int> uniqueKnotRootsScratch = new();
-    private readonly HashSet<int> cutRootsScratch = new();
     private readonly List<NaughtClone> syncClonesScratch = new();
-    private int totalKnotsDetonatedInUlt;
-    private int siphonHealedHpInUlt;
 
     public override void SetDefaults()
     {

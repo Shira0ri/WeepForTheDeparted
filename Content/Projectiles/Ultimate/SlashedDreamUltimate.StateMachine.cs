@@ -52,7 +52,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     IsPartialDomain ? UltOrigin : naughtPlayer.Player.Bottom,
                     Math.Max(1, UnsheathDuration - UnsheathWaveTick)
                 );
-            UltimateFinisherBridge.SetSinglePlayerMusicSilence(1f);
+            UltimateCuePresenter.SetSinglePlayerMusicSilence(1f);
         }
 
         if (output.Complete)
@@ -147,7 +147,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 );
         }
 
-        UltimateFinisherBridge.ResetSinglePlayerDismemberReassemble();
+        UltimateCuePresenter.ResetSinglePlayerDismemberReassemble();
 
         if (step.ClickReached)
         {
@@ -180,7 +180,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private void BeginUnsheathMilestone(NaughtPlayer naughtPlayer)
     {
         NihilityTimeStopSystem.Enter("SlashedDreamUltimate");
-        UltimateVfxPresenter.SpawnUnsheathPetals(CasterProjectile.Slot(Projectile));
+        UltimateCuePresenter.SpawnUnsheathPetals(CasterProjectile.Slot(Projectile));
         Cue(WeepCueId.UltCast);
         if (naughtPlayer.Player.whoAmI == Main.myPlayer && !Main.dedServ)
         {

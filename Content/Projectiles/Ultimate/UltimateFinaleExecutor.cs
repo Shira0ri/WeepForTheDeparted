@@ -1,0 +1,414 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using ChrysosLib;
+using Microsoft.Xna.Framework;
+using Terraria;
+using Terraria.Audio;
+using Terraria.ID;
+using WeepForTheDeparted.Common;
+
+namespace WeepForTheDeparted.Content.Projectiles;
+
+internal sealed class UltimateFinaleExecutor
+{
+    [StructLayout(LayoutKind.Auto)]
+    private struct PendingResurgeHit
+    {
+        public int NpcWhoAmI;
+        public uint Generation;
+        public int Damage;
+    }
+
+    private readonly List<PendingResurgeHit> pendingResurgeHits = new();
+    private readonly HashSet<int> uniqueKnotRootsScratch = new();
+    private readonly HashSet<int> cutRootsScratch = new();
+
+    internal void ClearPendingHits() => pendingResurgeHits.Clear();
+
+    internal int TotalKnotsDetonatedInUlt { get; private set; }
+    internal int SiphonHealedHpInUlt { get; private set; }
+
+    internal static float VoidHorizonDamageMult => WeepBalance.Active.VoidHorizonDamageMult;
+
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct SiphonHost(
+        Action<int> SendVitals,
+        Action<Vector2, Vector2, int> SpawnTrails,
+        Action<Vector2, Vector2> SpawnHealFeedback
+    );
+
+    internal void TryTriggerDepartedSiphon(
+        Player ownerPlayer,
+        bool hasDepartedSiphon,
+        Vector2 sourceCenter,
+        int knotsDetonated,
+        int maxSiphonKnots,
+        in SiphonHost host
+    )
+    {
+        if (knotsDetonated > 0)
+            TotalKnotsDetonatedInUlt += knotsDetonated;
+        if (!hasDepartedSiphon || knotsDetonated <= 0)
+            return;
+
+        if (!Main.dedServ)
+            host.SpawnTrails(sourceCenter, ownerPlayer.MountedCenter, knotsDetonated);
+
+        int cappedKnots = Math.Min(maxSiphonKnots, TotalKnotsDetonatedInUlt);
+        int targetTotalHeal = (int)
+            MathF.Round(
+                ownerPlayer.statLifeMax2 * (cappedKnots * WeepBalance.Active.SiphonHealPerKnot)
+            );
+        int healNow = targetTotalHeal - SiphonHealedHpInUlt;
+        if (healNow <= 0)
+            return;
+
+        SiphonHealedHpInUlt += healNow;
+        int before = ownerPlayer.statLife;
+        int actualHeal;
+        if (Main.netMode == NetmodeID.Server)
+        {
+            ownerPlayer.statLife = Math.Min(ownerPlayer.statLifeMax2, before + healNow);
+            actualHeal = ownerPlayer.statLife - before;
+            if (actualHeal > 0)
+                host.SendVitals(actualHeal);
+        }
+        else
+        {
+            ownerPlayer.Heal(healNow);
+            actualHeal = ownerPlayer.statLife - before;
+        }
+
+        if (actualHeal > 0)
+            host.SpawnHealFeedback(ownerPlayer.Center, ownerPlayer.MountedCenter);
+    }
+
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct ResurgeContext(
+        int OwnerSlot,
+        Vector2 OwnerMountedCenter,
+        bool IsLocalOwner,
+        Vector2 SafeFrameOrigin,
+        int LockedFacingDir,
+        int ProjectileDamage,
+        int AbilityDamage,
+        bool HasEidolon5,
+        bool HasKarmaSever,
+        bool HiddenCameraReleased,
+        int OverflowDream,
+        bool HasEmancipatorWill,
+        Player OwnerPlayer
+    );
+
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct ResurgeHost(
+        Func<NPC?> FindPrimaryTarget,
+        Action EmitResurgeCue,
+        Action<byte, Vector2, NPC?> SendResurgeImpact,
+        Action<float, float> ApplyDomainFlashPulse,
+        Action<int> ApplyHitstop,
+        Func<Vector2, (Matrix ViewTransform, float Zoom)> ResolveViewTransform,
+        Action<Vector2> HoldCameraAt,
+        Action<Vector2> SetFinisherFocal,
+        Action<Vector2, Vector2, Vector2, Matrix, float, NPC?, bool> PresentAuthorityResurge,
+        Func<NPC, UltimateRainbladeExecutor.KnotTargetInfo> ResolveKnot,
+        Action<NPC> ClearKnots,
+        Func<NPC, uint> GetSpawnGeneration,
+        Action<Vector2, int> TriggerSiphon,
+        Action<NPC, float, int, int> TriggerDismember,
+        Action<Vector2> SpawnTargetDust,
+        Action<int> SetSlashedDream,
+        Action ClearOverflowDream,
+        Action<int> AddSlashedDream
+    );
+
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct SnapContext(
+        int OwnerSlot,
+        bool IsLocalOwner,
+        int LockedFacingDir,
+        bool HasThunderCore,
+        bool HasVoidHorizon,
+        bool HasSynchronizedExecution,
+        bool HasEmancipatorWill,
+        Vector2 OwnerCenter
+    );
+
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct SnapHost(
+        Action EndDismemberCast,
+        Action EmitSnapCue,
+        Action PresentFinisherDetonation,
+        Func<NPC?> FindPrimaryTarget,
+        Func<NPC, uint> GetSpawnGeneration,
+        Action<NPC, int, int, float> StrikeNpcCritical,
+        Action<Vector2> SpawnResurgeImpactVisuals,
+        Action<int, Vector2> QueueThunderCoreBarrage,
+        Action<NPC?> SpawnVoidHorizonFissures,
+        Action<NPC?> PerformCloneCrossSlash,
+        Action SetEmancipatorCritBuff,
+        Action<Vector2> AddCameraRecoil,
+        Action<float> PunchCameraZoom,
+        Action<int> ApplyHitstop
+    );
+
+    internal void ExecuteStygianResurge(
+        in ResurgeContext ctx,
+        in ResurgeHost host,
+        ref Vector2 resurgeAnchorWorld,
+        ref bool resurgeAnchorInitialized,
+        ref bool resurgeAnchorLocked,
+        float resurgeAngle
+    )
+    {
+        uniqueKnotRootsScratch.Clear();
+        cutRootsScratch.Clear();
+        if (Main.netMode == NetmodeID.SinglePlayer)
+            host.EmitResurgeCue();
+
+        host.ApplyDomainFlashPulse(1.0f, 1.0f);
+        host.ApplyHitstop(5);
+
+        NPC? primaryTarget = host.FindPrimaryTarget();
+        if (!resurgeAnchorInitialized)
+        {
+            resurgeAnchorWorld = primaryTarget != null ? primaryTarget.Center : ctx.SafeFrameOrigin;
+            resurgeAnchorInitialized = true;
+        }
+        else if (!resurgeAnchorLocked && primaryTarget != null)
+        {
+            resurgeAnchorWorld = primaryTarget.Center;
+        }
+        resurgeAnchorLocked = true;
+
+        Vector2 anchorWorld = resurgeAnchorWorld;
+        Vector2 screenSize = new(Main.screenWidth, Main.screenHeight);
+        var (viewTransform, zoom) = host.ResolveViewTransform(screenSize);
+        Vector2 screenOrigin = Main.screenPosition;
+        if (ctx.IsLocalOwner && !Main.dedServ)
+        {
+            screenOrigin = UltimateCameraDirector.ComputeResurgeFrameScreenPos(
+                anchorWorld,
+                ctx.LockedFacingDir,
+                screenSize,
+                viewTransform
+            );
+            if (!ctx.HiddenCameraReleased)
+                host.HoldCameraAt(screenOrigin);
+        }
+
+        Vector2 cleaveCenter = anchorWorld;
+        bool beginSinglePlayerFracture = Main.netMode == NetmodeID.SinglePlayer;
+        if (beginSinglePlayerFracture)
+            host.SetFinisherFocal(cleaveCenter);
+
+        byte facingVariant = ctx.LockedFacingDir < 0 ? (byte)1 : (byte)0;
+        host.SendResurgeImpact(facingVariant, cleaveCenter, primaryTarget);
+        host.PresentAuthorityResurge(
+            cleaveCenter,
+            screenOrigin,
+            screenSize,
+            viewTransform,
+            zoom,
+            primaryTarget,
+            beginSinglePlayerFracture
+        );
+
+        NaughtBalanceProfile profile = WeepBalance.Active;
+        int baseDamage = ctx.ProjectileDamage > 0 ? ctx.ProjectileDamage : ctx.AbilityDamage;
+        QueueResurgeTargets(ctx, host, profile, baseDamage, resurgeAngle);
+        uniqueKnotRootsScratch.Clear();
+        cutRootsScratch.Clear();
+
+        RefundResurgeDream(ctx, host, profile, TotalKnotsDetonatedInUlt);
+    }
+
+    internal void ExecuteSheathingSnap(in SnapContext ctx, in SnapHost host)
+    {
+        host.EndDismemberCast();
+        host.EmitSnapCue();
+        host.PresentFinisherDetonation();
+
+        NPC? primaryTarget = ApplyPendingResurgeHits(ctx, host);
+        pendingResurgeHits.Clear();
+        if (primaryTarget is not { active: true, life: > 0 })
+            primaryTarget = host.FindPrimaryTarget();
+
+        if (ctx.HasThunderCore)
+        {
+            Vector2 strikeOrigin =
+                primaryTarget != null
+                    ? primaryTarget.Center
+                    : ctx.OwnerCenter + new Vector2(ctx.LockedFacingDir * 200f, 0f);
+            host.QueueThunderCoreBarrage(primaryTarget?.whoAmI ?? -1, strikeOrigin);
+        }
+
+        if (ctx.HasVoidHorizon)
+            host.SpawnVoidHorizonFissures(primaryTarget);
+
+        if (ctx.HasSynchronizedExecution)
+            host.PerformCloneCrossSlash(primaryTarget);
+
+        if (ctx.HasEmancipatorWill)
+            host.SetEmancipatorCritBuff();
+
+        if (ctx.IsLocalOwner && !Main.dedServ)
+        {
+            host.AddCameraRecoil(new Vector2(ctx.LockedFacingDir * 14f, 2f));
+            host.PunchCameraZoom(-0.24f);
+        }
+
+        host.ApplyHitstop(8);
+    }
+
+    private void QueueResurgeTargets(
+        in ResurgeContext ctx,
+        in ResurgeHost host,
+        NaughtBalanceProfile profile,
+        int baseDamage,
+        float resurgeAngle
+    )
+    {
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            NPC target = Main.npc[i];
+            if (
+                !UltimateStrikePlanner.IsValidUltimateTarget(target)
+                || Vector2.Distance(ctx.OwnerMountedCenter, target.Center) >= 2200f
+            )
+                continue;
+
+            UltimateRainbladeExecutor.KnotTargetInfo knotInfo = host.ResolveKnot(target);
+            NPC root = knotInfo.Root;
+            int remainingKnots = uniqueKnotRootsScratch.Add(root.whoAmI) ? knotInfo.Stacks : 0;
+            if (remainingKnots > 0)
+            {
+                host.ClearKnots(root);
+                host.TriggerSiphon(target.Center, remainingKnots);
+            }
+
+            QueueResurgeHit(
+                ctx,
+                host,
+                profile,
+                baseDamage,
+                resurgeAngle,
+                target,
+                root,
+                remainingKnots
+            );
+        }
+    }
+
+    private void QueueResurgeHit(
+        in ResurgeContext ctx,
+        in ResurgeHost host,
+        NaughtBalanceProfile profile,
+        int baseDamage,
+        float resurgeAngle,
+        NPC target,
+        NPC root,
+        int remainingKnots
+    )
+    {
+        int resurgeDamage = UltimateStrikePlanner.ComputeResurgeDamage(
+            profile,
+            baseDamage,
+            remainingKnots,
+            ctx.HasEidolon5,
+            ctx.HasKarmaSever
+        );
+        pendingResurgeHits.Add(
+            new PendingResurgeHit
+            {
+                NpcWhoAmI = target.whoAmI,
+                Generation = host.GetSpawnGeneration(target),
+                Damage = resurgeDamage,
+            }
+        );
+
+        if (cutRootsScratch.Add(root.whoAmI))
+            host.TriggerDismember(target, resurgeAngle, 280, 2);
+
+        host.SpawnTargetDust(target.Center);
+    }
+
+    private static void RefundResurgeDream(
+        in ResurgeContext ctx,
+        in ResurgeHost host,
+        NaughtBalanceProfile profile,
+        int totalKnotsDetonated
+    )
+    {
+        int refundedCharges = ctx.OverflowDream;
+        host.SetSlashedDream(ChrysosDebug.InfiniteUltEnergy ? int.MaxValue : refundedCharges);
+        host.ClearOverflowDream();
+
+        if (refundedCharges > 0 && !Main.dedServ)
+            SoundEngine.PlaySound(
+                SoundID.Item4 with
+                {
+                    Pitch = 0.35f,
+                    Volume = 0.85f,
+                },
+                ctx.OwnerPlayer.Center
+            );
+
+        if (!ctx.HasEmancipatorWill)
+            return;
+
+        int knotRefund = Math.Min(totalKnotsDetonated / 3, profile.EmancipatorMaxDreamRefund);
+        if (knotRefund <= 0)
+            return;
+
+        host.AddSlashedDream(knotRefund);
+        if (refundedCharges == 0 && !Main.dedServ)
+            SoundEngine.PlaySound(
+                SoundID.Item4 with
+                {
+                    Pitch = 0.45f,
+                    Volume = 0.85f,
+                },
+                ctx.OwnerPlayer.Center
+            );
+        if (ctx.IsLocalOwner && !Main.dedServ)
+        {
+            CombatText.NewText(
+                ctx.OwnerPlayer.Hitbox,
+                new Color(255, 195, 75),
+                $"+{knotRefund} Slashed Dream",
+                dramatic: true
+            );
+        }
+    }
+
+    private NPC? ApplyPendingResurgeHits(in SnapContext ctx, in SnapHost host)
+    {
+        NPC? primaryTarget = null;
+        for (int i = 0; i < pendingResurgeHits.Count; i++)
+        {
+            PendingResurgeHit hit = pendingResurgeHits[i];
+            if (hit.NpcWhoAmI < 0 || hit.NpcWhoAmI >= Main.maxNPCs)
+                continue;
+
+            NPC target = Main.npc[hit.NpcWhoAmI];
+            if (
+                !target.active
+                || target.life <= 0
+                || target.friendly
+                || (target.dontTakeDamage && target.type != NPCID.TargetDummy)
+                || host.GetSpawnGeneration(target) != hit.Generation
+            )
+                continue;
+
+            if (primaryTarget == null || target.boss)
+                primaryTarget = target;
+
+            host.StrikeNpcCritical(target, hit.Damage, ctx.LockedFacingDir, 10f);
+            host.SpawnResurgeImpactVisuals(target.Center);
+        }
+
+        return primaryTarget;
+    }
+}

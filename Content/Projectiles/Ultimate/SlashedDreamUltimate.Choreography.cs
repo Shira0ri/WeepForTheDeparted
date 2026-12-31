@@ -1,7 +1,6 @@
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
-using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Visuals;
@@ -30,7 +29,7 @@ public partial class SlashedDreamUltimate
         int facingDir,
         Vector2 fallbackWorld
     ) =>
-        UltimateFinisherBridge.ComputeResurgeSeamPointsForViewport(
+        UltimateCuePresenter.ComputeResurgeSeamPointsForViewport(
             screenOrigin,
             screenSize,
             viewTransform,
@@ -46,7 +45,7 @@ public partial class SlashedDreamUltimate
         if (Timer > UnsheathDuration && !isSheathing && isSwinging && swingType == 3)
             UpdateResurgeAnchor();
 
-        var timing = new UltimateStrikePlanner.AuthorityTiming(
+        var input = new UltimateRainbladeExecutor.AuthorityTimingInput(
             Timer,
             UnsheathDuration,
             isSheathing,
@@ -58,16 +57,17 @@ public partial class SlashedDreamUltimate
             SlashStage,
             IsFastUltimateEnabled
         );
-        UltimateStrikePlanner.SwingCueEdges cueEdges = UltimateStrikePlanner.EvaluateSwingCueEdges(
-            ref swingCueState,
-            in timing
+        int dir = rainbladeExecutor.EvaluateAuthorityCueAndDirection(
+            LockedFacingDir,
+            in input,
+            out bool triggerWindupCue,
+            out int katanaVariantCue
         );
-        if (cueEdges.TriggerWindupCue)
+        if (triggerWindupCue)
             PlayWindupSounds();
-        if (cueEdges.KatanaVariantCue >= 0)
-            DispatchKatanaVariantCue(cueEdges.KatanaVariantCue);
-
-        return UltimateStrikePlanner.ResolveAuthorityDirection(LockedFacingDir, in timing);
+        if (katanaVariantCue >= 0)
+            DispatchKatanaVariantCue(katanaVariantCue);
+        return dir;
     }
 
     private void UpdateChoreographyAndPlayerPose()
@@ -76,64 +76,62 @@ public partial class SlashedDreamUltimate
             return;
 
         float preFwd = 58f;
-        UltimateChoreographyEvaluator.ResurgeSeamGeometry resurgeSeam = new(
-            Vector2.Zero,
-            Vector2.Zero,
-            Vector2.Zero,
-            Vector2.Zero,
-            0f,
-            1f
-        );
-
         if (Timer > UnsheathDuration && !isSheathing && isSwinging)
         {
             if (swingType is 0 or 1)
             {
-                preFwd = UltimateStrikePlanner.ResolvePreemptiveForwardOffset(
+                preFwd = UltimateRainbladeExecutor.ResolvePreemptiveForwardOffset(
                     FindPrimaryTarget(),
                     UltOrigin.X,
                     LockedFacingDir,
                     swingType == 0 ? 58f : 56f
                 );
             }
-            else if (swingType == 3)
+            else if (swingType == 3 && !WeepNet.Authority)
             {
-                if (!WeepNet.Authority)
-                    UpdateResurgeAnchor();
-                resurgeSeam = ResolveResurgeSeamGeometry();
+                UpdateResurgeAnchor();
             }
         }
 
-        var frameInput = new UltimateChoreographyEvaluator.FrameInput
-        {
-            OwnerSlot = CasterProjectile.Slot(Projectile),
-            SafeFrameOrigin = SafeFrameOrigin,
-            LockedFacingDir = LockedFacingDir,
-            Timer = Timer,
-            SlashStage = SlashStage,
-            UnsheathDuration = UnsheathDuration,
-            UnsheathWaveTick = UnsheathWaveTick,
-            UnsheathCueTick = UnsheathCueTick,
-            UnsheathGleamEndTick = UnsheathGleamEndTick,
-            UnsheathEndGleamStartTick = UnsheathEndGleamStartTick,
-            IsSwinging = isSwinging,
-            SwingType = swingType,
-            SwingTimer = swingTimer,
-            SwingDuration = swingDuration,
-            PrePhaseEndTick = prePhaseEndTick,
-            CoilEndTick = coilEndTick,
-            BlurEndTick = blurEndTick,
-            IsSheathing = isSheathing,
-            SheathTimer = sheathTimer,
-            SheathSlideDuration = SheathSlideDuration,
-            SheathGleamDuration = SheathGleamDuration,
-            SheathSettleDuration = SheathSettleDuration,
-            IsFastUltimateEnabled = IsFastUltimateEnabled,
-            PreemptiveForwardOffset = preFwd,
-            ResurgeSeam = resurgeSeam,
-        };
-
-        UltimateChoreographyEvaluator.UpdateFrame(choreo, Scene, Owner, in frameInput);
+        bool isLocalOwner = Owner.whoAmI == Main.myPlayer;
+        bool projectFromViewport =
+            !Main.dedServ
+            && Main.screenWidth > 0
+            && Main.screenHeight > 0
+            && (isLocalOwner || UltimateCuePresenter.IsFinisherPresentingFor(Owner.whoAmI));
+        float? appliedZoom = isLocalOwner
+            ? Owner.GetModPlayer<NaughtPlayer>().UltCameraAppliedZoom
+            : null;
+        var req = new UltimateCuePresenter.ChoreoFrameRequest(
+            OwnerSlot: CasterProjectile.Slot(Projectile),
+            SafeFrameOrigin: SafeFrameOrigin,
+            LockedFacingDir: LockedFacingDir,
+            Timer: Timer,
+            SlashStage: SlashStage,
+            UnsheathDuration: UnsheathDuration,
+            UnsheathWaveTick: UnsheathWaveTick,
+            UnsheathCueTick: UnsheathCueTick,
+            UnsheathGleamEndTick: UnsheathGleamEndTick,
+            UnsheathEndGleamStartTick: UnsheathEndGleamStartTick,
+            IsSwinging: isSwinging,
+            SwingType: swingType,
+            SwingTimer: swingTimer,
+            SwingDuration: swingDuration,
+            PrePhaseEndTick: prePhaseEndTick,
+            CoilEndTick: coilEndTick,
+            BlurEndTick: blurEndTick,
+            IsSheathing: isSheathing,
+            SheathTimer: sheathTimer,
+            SheathSlideDuration: SheathSlideDuration,
+            SheathGleamDuration: SheathGleamDuration,
+            SheathSettleDuration: SheathSettleDuration,
+            IsFastUltimateEnabled: IsFastUltimateEnabled,
+            PreemptiveForwardOffset: preFwd,
+            ProjectResurgeFromViewport: projectFromViewport,
+            ResurgeAnchor: resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin,
+            AppliedZoom: appliedZoom
+        );
+        UltimateCuePresenter.UpdateChoreographyFrame(choreo, Scene, Owner, in req);
     }
 
     private void DispatchKatanaVariantCue(int variant)
@@ -142,7 +140,7 @@ public partial class SlashedDreamUltimate
             return;
 
         if (Main.netMode == NetmodeID.SinglePlayer)
-            UltimateVfxPresenter.PlayKatanaVariantSound(Owner.Center, variant);
+            UltimateCuePresenter.PlayKatanaVariantSound(Owner.Center, variant);
         else if (Main.netMode == NetmodeID.Server)
             Cue(WeepCueId.UltKatanaVariant, (byte)variant);
     }
@@ -152,7 +150,7 @@ public partial class SlashedDreamUltimate
         bool isRemoteSpectator =
             !WeepNet.Authority && Owner != null && Owner.whoAmI != Main.myPlayer;
         NPC? primary = isRemoteSpectator || resurgeAnchorLocked ? null : FindPrimaryTarget();
-        UltimateStrikePlanner.UpdateResurgeAnchor(
+        UltimateRainbladeExecutor.UpdateResurgeAnchor(
             ref resurgeAnchorWorld,
             ref resurgeAnchorInitialized,
             ref resurgeAnchorLocked,
@@ -162,49 +160,6 @@ public partial class SlashedDreamUltimate
             coilEndTick,
             SafeFrameOrigin,
             primary
-        );
-    }
-
-    private UltimateChoreographyEvaluator.ResurgeSeamGeometry ResolveResurgeSeamGeometry()
-    {
-        Vector2 anchor = resurgeAnchorInitialized ? resurgeAnchorWorld : SafeFrameOrigin;
-        bool isLocalOwner = Owner != null && Owner.whoAmI == Main.myPlayer;
-        bool projectFromViewport =
-            !Main.dedServ
-            && Main.screenWidth > 0
-            && Main.screenHeight > 0
-            && (
-                isLocalOwner
-                || (Owner != null && UltimateFinisherBridge.IsFinisherPresentingFor(Owner.whoAmI))
-            );
-        if (!projectFromViewport)
-            return UltimateChoreographyEvaluator.ComputeFallbackResurgeSeamGeometry(
-                anchor,
-                LockedFacingDir
-            );
-
-        Vector2 screenSize = new(Main.screenWidth, Main.screenHeight);
-        NaughtPlayer? np = isLocalOwner ? Owner!.GetModPlayer<NaughtPlayer>() : null;
-        Matrix viewTransform = ResolveResurgeViewTransform(np, screenSize, out float ribbonZoom);
-        Vector2 screenOrigin =
-            np != null
-                ? ComputeResurgeFrameScreenPos(anchor, LockedFacingDir, screenSize, viewTransform)
-                : Main.screenPosition;
-
-        var seam = ComputeResurgeSeamPointsForViewport(
-            screenOrigin,
-            screenSize,
-            viewTransform,
-            LockedFacingDir,
-            anchor
-        );
-        return new(
-            seam.WindupWorld,
-            seam.FlashEndWorld,
-            seam.FinalSettleWorld,
-            seam.EpicenterWorld,
-            seam.WorldSeamAngle,
-            ribbonZoom
         );
     }
 }

@@ -112,7 +112,7 @@
 | World Snapshots | `combat-peer` | `Common/Systems/WeepSnapshotSystem.cs` | Diagnostic snapshot capture across player, knot, domain and time-stop |
 | Combo, Dash & Clones | `combat-peer` | `Content/Projectiles/Combo/Naught{Clone*,CycleSlash*,Dash*,ExWave*,HeldSwing*,SlashVisual*}.cs` | Odachi beats, sure-hit, dash, clones, collector and EX wave |
 | Octobolt Cross-Rift | `combat-peer` | `Content/Projectiles/Octobolt/OctoboltCrossRift*.cs` | Rift lifecycle, shard spawning, ambient effects, combat and lightning |
-| Ultimate Choreography | `combat-peer` | `Content/Projectiles/Ultimate/SlashedDreamUltimate*.cs` | Authority, replica seams, rainblade/resurge phases, camera, siphon and finale |
+| Ultimate Choreography | `combat-peer` | `Content/Projectiles/Ultimate/SlashedDreamUltimate*.cs`, `Content/Projectiles/Ultimate/Ultimate{RainbladeExecutor,FinaleExecutor,CuePresenter,NetCodec}.cs` | Authority, replica seams, rainblade/resurge phases, camera, siphon and finale |
 | Charm & Beam Projectiles | `combat-peer` | `Content/Projectiles/Charms/*.cs`, `Content/Projectiles/Shared/CrimsonKnotTransferBeam.cs` | Charm projectiles and client Crimson Knot transfer beam VFX |
 
 ## ModSystem Roster

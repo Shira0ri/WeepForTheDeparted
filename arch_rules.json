@@ -429,7 +429,8 @@
       "zone": "combat-peer",
       "domainKey": "projectiles",
       "files": [
-        "Content/Projectiles/Ultimate/SlashedDreamUltimate*.cs"
+        "Content/Projectiles/Ultimate/SlashedDreamUltimate*.cs",
+        "Content/Projectiles/Ultimate/Ultimate{RainbladeExecutor,FinaleExecutor,CuePresenter,NetCodec}.cs"
       ],
       "responsibility": "Authority, replica seams, rainblade/resurge phases, camera, siphon and finale",
       "isNoiseDefault": false
@@ -1199,7 +1200,7 @@
     "maxPartialTypeLoc": {
       "defaultCap": 500,
       "overrides": {
-        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 2321,
+        "WeepForTheDeparted.Content.Projectiles.SlashedDreamUltimate": 1699,
         "WeepForTheDeparted.Common.Players.NaughtPlayer": 2321,
         "WeepForTheDeparted.Common.GlobalNPCs.CrimsonKnotGlobalNpc": 1689,
         "WeepForTheDeparted.Common.Visuals.ScreenBreakFinisherSystem": 695,

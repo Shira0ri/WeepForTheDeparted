@@ -1,15 +1,10 @@
 using System;
-using System.Collections.Generic;
-using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
-using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -20,85 +15,68 @@ public partial class SlashedDreamUltimate
         if (Owner == null)
             return;
 
-        uniqueKnotRootsScratch.Clear();
-        cutRootsScratch.Clear();
-        if (Main.netMode == NetmodeID.SinglePlayer)
-            Cue(WeepCueId.UltResurge);
-
         var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-        ApplyDomainFlashPulse(1.0f, 1.0f);
-        timeline.ApplyHitstop(5, minTicks: 0);
-
-        NPC? primaryTarget = FindPrimaryTarget();
-        if (!resurgeAnchorInitialized)
-        {
-            resurgeAnchorWorld = primaryTarget != null ? primaryTarget.Center : SafeFrameOrigin;
-            resurgeAnchorInitialized = true;
-        }
-        else if (!resurgeAnchorLocked && primaryTarget != null)
-        {
-            resurgeAnchorWorld = primaryTarget.Center;
-        }
-        resurgeAnchorLocked = true;
-
-        Vector2 anchorWorld = resurgeAnchorWorld;
-        Vector2 screenSize = new(Main.screenWidth, Main.screenHeight);
-        Matrix viewTransform = ResolveResurgeViewTransform(
-            naughtPlayer,
-            screenSize,
-            out float zoom
+        var ctx = new UltimateFinaleExecutor.ResurgeContext(
+            OwnerSlot: CasterProjectile.Slot(Projectile),
+            OwnerMountedCenter: Owner.MountedCenter,
+            IsLocalOwner: Owner.whoAmI == Main.myPlayer,
+            SafeFrameOrigin: SafeFrameOrigin,
+            LockedFacingDir: LockedFacingDir,
+            ProjectileDamage: Projectile.damage,
+            AbilityDamage: naughtPlayer.GetNaughtAbilityDamage(),
+            HasEidolon5: NaughtPlayer.HasEidolon5,
+            HasKarmaSever: naughtPlayer.HasKarmaSever,
+            HiddenCameraReleased: hiddenCameraReleased,
+            OverflowDream: naughtPlayer.OverflowDream,
+            HasEmancipatorWill: naughtPlayer.HasEmancipatorWill,
+            OwnerPlayer: naughtPlayer.Player
         );
-        Vector2 screenOrigin = Main.screenPosition;
-        if (Owner.whoAmI == Main.myPlayer && !Main.dedServ)
-        {
-            screenOrigin = ComputeResurgeFrameScreenPos(
-                anchorWorld,
-                LockedFacingDir,
-                screenSize,
-                viewTransform
-            );
-            if (!hiddenCameraReleased)
-                naughtPlayer.HoldUltCameraAt(screenOrigin, zoom: 1.00f, vignette: 0.52f);
-        }
-
-        Vector2 cleaveCenter = anchorWorld;
-        bool beginSinglePlayerFracture = Main.netMode == NetmodeID.SinglePlayer;
-        if (beginSinglePlayerFracture)
-            finisherFocal = cleaveCenter;
-        SendImpact(
-            WeepCueId.UltResurge,
-            EncodeResurgeFacingVariant(LockedFacingDir),
-            cleaveCenter,
-            primaryTarget
-        );
-
-        PresentAuthorityResurgeImpact(
-            cleaveCenter,
-            screenOrigin,
-            screenSize,
-            viewTransform,
-            zoom,
-            primaryTarget,
-            beginSinglePlayerFracture
-        );
-
-        NaughtBalanceProfile profile = WeepBalance.Active;
-        int baseDamage =
-            Projectile.damage > 0 ? Projectile.damage : naughtPlayer.GetNaughtAbilityDamage();
-
-        QueueResurgeTargets(
-            naughtPlayer,
-            profile,
-            baseDamage,
-            uniqueKnotRootsScratch,
-            cutRootsScratch,
+        var host = BuildResurgeHost(naughtPlayer);
+        finaleExecutor.ExecuteStygianResurge(
+            in ctx,
+            in host,
+            ref resurgeAnchorWorld,
+            ref resurgeAnchorInitialized,
+            ref resurgeAnchorLocked,
             resurgeAngle
         );
-        uniqueKnotRootsScratch.Clear();
-        cutRootsScratch.Clear();
-
-        RefundResurgeDream(naughtPlayer, profile);
     }
+
+    private UltimateFinaleExecutor.ResurgeHost BuildResurgeHost(NaughtPlayer naughtPlayer) =>
+        new(
+            FindPrimaryTarget: FindPrimaryTarget,
+            EmitResurgeCue: () => Cue(WeepCueId.UltResurge),
+            SendResurgeImpact: (variant, pos, target) =>
+                SendImpact(WeepCueId.UltResurge, variant, pos, target),
+            ApplyDomainFlashPulse: ApplyDomainFlashPulse,
+            ApplyHitstop: ticks => timeline.ApplyHitstop(ticks, minTicks: 0),
+            ResolveViewTransform: screenSize =>
+            {
+                Matrix vt = ResolveResurgeViewTransform(naughtPlayer, screenSize, out float zoom);
+                return (vt, zoom);
+            },
+            HoldCameraAt: screenOrigin =>
+                naughtPlayer.HoldUltCameraAt(screenOrigin, zoom: 1.00f, vignette: 0.52f),
+            SetFinisherFocal: focal => cuePresenter.FinisherFocal = focal,
+            PresentAuthorityResurge: PresentAuthorityResurgeImpact,
+            ResolveKnot: ResolveKnotInfo,
+            ClearKnots: root => root.GetGlobalNPC<CrimsonKnotGlobalNpc>().ClearCrimsonKnot(),
+            GetSpawnGeneration: target =>
+                target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration,
+            TriggerSiphon: (center, knots) => TryTriggerDepartedSiphon(naughtPlayer, center, knots),
+            TriggerDismember: (target, angle, duration, slices) =>
+                DismemberNet.TriggerGroup(naughtPlayer, CastId, target, angle, duration, slices),
+            SpawnTargetDust: targetCenter =>
+                UltimateCuePresenter.SpawnResurgeTargetDust(
+                    CasterProjectile.Slot(Projectile),
+                    targetCenter
+                ),
+            SetSlashedDream: refunded =>
+                naughtPlayer.SlashedDream =
+                    refunded == int.MaxValue ? NaughtPlayer.MaxSlashedDream : refunded,
+            ClearOverflowDream: () => naughtPlayer.OverflowDream = 0,
+            AddSlashedDream: naughtPlayer.AddSlashedDream
+        );
 
     private void PresentAuthorityResurgeImpact(
         Vector2 cleaveCenter,
@@ -109,160 +87,17 @@ public partial class SlashedDreamUltimate
         NPC? primaryTarget,
         bool beginSinglePlayerFracture
     ) =>
-        UltimateFinisherBridge.PresentResurgeImpact(
-            new UltimateFinisherBridge.ResurgeImpactEvent
-            {
-                Scene = Scene,
-                OwnerSlot = CasterProjectile.Slot(Projectile),
-                FocalPosition = cleaveCenter,
-                ImpactPosition = cleaveCenter,
-                ScreenOrigin = screenOrigin,
-                ScreenSize = screenSize,
-                ViewTransform = viewTransform,
-                Zoom = zoom,
-                SeamSeed = 0.91f,
-                Target = primaryTarget == null ? ushort.MaxValue : (ushort)primaryTarget.whoAmI,
-                TargetGeneration = primaryTarget
-                    ?.GetGlobalNPC<CrimsonKnotGlobalNpc>()
-                    .SpawnGeneration ?? 0,
-                FacingDir = LockedFacingDir,
-                BeginFracture = beginSinglePlayerFracture,
-                HasViewTransform = true,
-                ProjectFromViewport = true,
-                UseSeamCenterForImpactVisuals = true,
-            }
-        );
-
-    private void QueueResurgeTargets(
-        NaughtPlayer naughtPlayer,
-        NaughtBalanceProfile profile,
-        int baseDamage,
-        HashSet<int> uniqueKnotRoots,
-        HashSet<int> cutRoots,
-        float resurgeAngle
-    )
-    {
-        if (Owner == null)
-            return;
-
-        for (int i = 0; i < Main.maxNPCs; i++)
-        {
-            NPC target = Main.npc[i];
-            if (UltimateStrikePlanner.IsValidUltimateTarget(target))
-            {
-                float dist = Vector2.Distance(Owner.MountedCenter, target.Center);
-                if (dist < 2200f)
-                {
-                    NPC root = CrimsonKnotGlobalNpc.ResolveKnotAnchor(target) ?? target;
-                    var knotNPC = root.GetGlobalNPC<CrimsonKnotGlobalNpc>();
-                    int remainingKnots = uniqueKnotRoots.Add(root.whoAmI)
-                        ? knotNPC.CrimsonKnotStacks
-                        : 0;
-                    if (remainingKnots > 0)
-                        knotNPC.ClearCrimsonKnot();
-
-                    totalKnotsDetonatedInUlt += remainingKnots;
-                    if (remainingKnots > 0)
-                        TryTriggerDepartedSiphon(naughtPlayer, target.Center, remainingKnots);
-
-                    QueueResurgeHit(
-                        naughtPlayer,
-                        profile,
-                        baseDamage,
-                        cutRoots,
-                        resurgeAngle,
-                        target,
-                        root,
-                        remainingKnots
-                    );
-                }
-            }
-        }
-    }
-
-    private void QueueResurgeHit(
-        NaughtPlayer naughtPlayer,
-        NaughtBalanceProfile profile,
-        int baseDamage,
-        HashSet<int> cutRoots,
-        float resurgeAngle,
-        NPC target,
-        NPC root,
-        int remainingKnots
-    )
-    {
-        int resurgeDamage = UltimateStrikePlanner.ComputeResurgeDamage(
-            profile,
-            baseDamage,
-            remainingKnots,
-            NaughtPlayer.HasEidolon5,
-            naughtPlayer.HasKarmaSever
-        );
-
-        pendingResurgeHits.Add(
-            new PendingResurgeHit
-            {
-                NpcWhoAmI = target.whoAmI,
-                Generation = target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration,
-                Damage = resurgeDamage,
-            }
-        );
-
-        if (cutRoots.Add(root.whoAmI))
-            DismemberNet.TriggerGroup(naughtPlayer, CastId, target, resurgeAngle, 280, 2);
-
-        UltimateVfxPresenter.SpawnResurgeTargetDust(
+        UltimateCuePresenter.PresentAuthorityResurgeImpact(
+            Scene,
             CasterProjectile.Slot(Projectile),
-            target.Center
+            cleaveCenter,
+            screenOrigin,
+            screenSize,
+            viewTransform,
+            zoom,
+            primaryTarget == null ? ushort.MaxValue : (ushort)primaryTarget.whoAmI,
+            primaryTarget?.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration ?? 0,
+            LockedFacingDir,
+            beginSinglePlayerFracture
         );
-    }
-
-    private void RefundResurgeDream(NaughtPlayer naughtPlayer, NaughtBalanceProfile profile)
-    {
-        int refundedCharges = naughtPlayer.OverflowDream;
-        naughtPlayer.SlashedDream = ChrysosDebug.InfiniteUltEnergy
-            ? NaughtPlayer.MaxSlashedDream
-            : refundedCharges;
-        naughtPlayer.OverflowDream = 0;
-
-        if (refundedCharges > 0 && !Main.dedServ)
-            SoundEngine.PlaySound(
-                SoundID.Item4 with
-                {
-                    Pitch = 0.35f,
-                    Volume = 0.85f,
-                },
-                naughtPlayer.Player.Center
-            );
-
-        if (naughtPlayer.HasEmancipatorWill)
-        {
-            int knotRefund = Math.Min(
-                totalKnotsDetonatedInUlt / 3,
-                profile.EmancipatorMaxDreamRefund
-            );
-            if (knotRefund > 0)
-            {
-                naughtPlayer.AddSlashedDream(knotRefund);
-                if (refundedCharges == 0 && !Main.dedServ)
-                    SoundEngine.PlaySound(
-                        SoundID.Item4 with
-                        {
-                            Pitch = 0.45f,
-                            Volume = 0.85f,
-                        },
-                        naughtPlayer.Player.Center
-                    );
-                if (naughtPlayer.Player.whoAmI == Main.myPlayer && !Main.dedServ)
-                {
-                    CombatText.NewText(
-                        naughtPlayer.Player.Hitbox,
-                        new Color(255, 195, 75),
-                        $"+{knotRefund} Slashed Dream",
-                        dramatic: true
-                    );
-                }
-            }
-        }
-    }
 }

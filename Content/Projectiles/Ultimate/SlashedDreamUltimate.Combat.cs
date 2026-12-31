@@ -47,7 +47,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
             abilityAnimSpeed
         );
         SlashStage = started.NextSlashStage;
-        swingCueState.Reset(windupAlreadySent: started.PlayWindupImmediately);
+        rainbladeExecutor.ResetSwingCueState(windupAlreadySent: started.PlayWindupImmediately);
 
         if (started.PlayWindupImmediately)
         {
@@ -105,7 +105,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
         int currentFacing,
         Vector2 referenceWorld,
         NPC? primary
-    ) => UltimateStrikePlanner.ResolveResurgeFacingDir(currentFacing, referenceWorld, primary);
+    ) => UltimateRainbladeExecutor.ResolveResurgeFacingDir(currentFacing, referenceWorld, primary);
 
     private void PrepareResurgeAnchorAndFacing()
     {

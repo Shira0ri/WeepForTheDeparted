@@ -1,7 +1,6 @@
 using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -12,7 +11,7 @@ public partial class SlashedDreamUltimate
         Vector2 screenSize,
         out float zoom
     ) =>
-        UltimateFinisherBridge.ResolveResurgeViewTransform(
+        UltimateCuePresenter.ResolveResurgeViewTransform(
             np?.UltCameraAppliedZoom,
             screenSize,
             out zoom

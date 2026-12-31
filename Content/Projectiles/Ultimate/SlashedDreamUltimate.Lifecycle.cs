@@ -2,12 +2,10 @@ using System;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
-using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
-using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
@@ -70,61 +68,10 @@ public partial class SlashedDreamUltimate : WeepProjectile
         return owner.direction >= 0 ? 1 : -1;
     }
 
-    public NPC? FindPrimaryTarget()
-    {
-        if (Owner == null)
-            return null;
-
-        NPC? bestTarget = null;
-        int highestPriority = -1;
-        int highestKnots = -1;
-        int highestHp = -1;
-
-        for (int i = 0; i < Main.maxNPCs; i++)
-        {
-            NPC target = Main.npc[i];
-            if (UltimateStrikePlanner.IsValidUltimateTarget(target))
-            {
-                float dist = Vector2.Distance(Owner.MountedCenter, target.Center);
-                if (dist < 2200f)
-                {
-                    NPC root = CrimsonKnotGlobalNpc.ResolveKnotAnchor(target) ?? target;
-                    var knotNPC = root.GetGlobalNPC<CrimsonKnotGlobalNpc>();
-                    int knots = knotNPC != null ? knotNPC.CrimsonKnotStacks : 0;
-                    bool isBoss =
-                        target.boss
-                        || NPCID.Sets.ShouldBeCountedAsBoss[target.type]
-                        || (
-                            target.realLife >= 0
-                            && target.realLife < Main.maxNPCs
-                            && Main.npc[target.realLife].boss
-                        );
-                    int priority = isBoss ? 2 : 0;
-                    if (!isBoss && target.type != NPCID.TargetDummy)
-                        priority = 1;
-
-                    if (
-                        priority > highestPriority
-                        || (
-                            priority == highestPriority
-                            && (
-                                knots > highestKnots
-                                || (knots == highestKnots && target.life > highestHp)
-                            )
-                        )
-                    )
-                    {
-                        highestPriority = priority;
-                        highestKnots = knots;
-                        highestHp = target.life;
-                        bestTarget = target;
-                    }
-                }
-            }
-        }
-
-        return bestTarget;
-    }
+    public NPC? FindPrimaryTarget() =>
+        Owner == null
+            ? null
+            : UltimateRainbladeExecutor.FindPrimaryTarget(Owner.MountedCenter, ResolveKnotInfo);
 
     private NPC? FindPrimaryTargetForCamera()
     {
@@ -182,7 +129,7 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 && sheathDamageDone
                 && NaughtPlayer.HasThunderCore
             )
-                np.ThunderCoreBuffTimer = WeepBalance.Active.ThunderCoreBuffTicks;
+                np.ThunderCoreBuffTimer = UltimateRainbladeExecutor.ThunderCoreBuffTicks;
 
             if (Main.netMode == NetmodeID.Server)
                 Publish(ended: true, casterOverride: np);
@@ -191,8 +138,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
         }
 
         DismemberNet.EndCast(ownerSlot, CastId);
-        UltimateFinisherBridge.EndPresentation(ownerSlot, CastId);
-        pendingResurgeHits.Clear();
+        UltimateCuePresenter.EndPresentation(ownerSlot, CastId);
+        finaleExecutor.ClearPendingHits();
         Scene.Clear();
 
         ApplyPostUltimateSiphonHaste();
@@ -206,16 +153,16 @@ public partial class SlashedDreamUltimate : WeepProjectile
             && Owner.active
             && !Owner.dead
             && !Owner.ghost
-            && totalKnotsDetonatedInUlt > 0
+            && finaleExecutor.TotalKnotsDetonatedInUlt > 0
         )
         {
             var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
             if (naughtPlayer.HasDepartedSiphon)
             {
-                naughtPlayer.SiphonMoveSpeedTimer = WeepBalance.SiphonMoveSpeedTicks;
+                naughtPlayer.SiphonMoveSpeedTimer = UltimateRainbladeExecutor.SiphonMoveSpeedTicks;
                 if (Owner.whoAmI == Main.myPlayer)
                 {
-                    UltimateVfxPresenter.SpawnSiphonHasteFeedback(
+                    UltimateCuePresenter.SpawnSiphonHasteFeedback(
                         CasterProjectile.Slot(Projectile),
                         Owner.Center,
                         Owner.MountedCenter

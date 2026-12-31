@@ -6,7 +6,6 @@ using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
-using WeepForTheDeparted.Common.Visuals;
 using WeepForTheDeparted.Content.Projectiles.Charms;
 
 namespace WeepForTheDeparted.Content.Projectiles;
@@ -18,99 +17,71 @@ public partial class SlashedDreamUltimate : WeepProjectile
 
     private void ExecuteSheathingSnap(NaughtPlayer np)
     {
-        DismemberNet.EndCast(OwnerSlot, CastId);
-        Cue(WeepCueId.UltSnap);
-        UltimateFinisherBridge.PresentFinisherDetonation(
-            Scene,
-            Owner?.whoAmI ?? OwnerSlot,
-            ResolveFinisherFocal(),
-            SafeFrameOrigin,
-            LockedFacingDir,
-            WaterPlaneU,
-            triggerScreenBreakDetonation: Main.netMode == NetmodeID.SinglePlayer && Owner != null,
-            anomalyPulse: 0.85f
-        );
-
-        bool hasThunder = NaughtPlayer.HasThunderCore;
-        bool hasSync = np.HasSynchronizedExecution;
         Projectile.CritChance = np.GetNaughtCritChance();
-
-        NPC? primaryTarget = null;
-        ApplyPendingResurgeHits(np, ref primaryTarget);
-        pendingResurgeHits.Clear();
-        if (primaryTarget is not { active: true, life: > 0 })
-            primaryTarget = FindPrimaryTarget();
-
-        if (hasThunder)
-        {
-            Vector2 strikeOrigin =
-                primaryTarget != null
-                    ? primaryTarget.Center
-                    : np.Player.Center + new Vector2(LockedFacingDir * 200f, 0f);
-            np.QueueThunderCoreBarrage(primaryTarget?.whoAmI ?? -1, strikeOrigin, SnapEligibility);
-        }
-
-        if (np.HasVoidHorizon)
-            SpawnVoidHorizonFissures(np, primaryTarget);
-
-        if (hasSync)
-            PerformCloneSheathingCrossSlash(ref primaryTarget);
-
-        if (np.HasEmancipatorWill)
-            np.EmancipatorCritBuffTimer = 600;
-
-        if (np.Player.whoAmI == Main.myPlayer && !Main.dedServ)
-        {
-            np.AddUltCameraRecoil(new Vector2(LockedFacingDir * 14f, 2f));
-            np.PunchUltCameraZoom(-0.24f);
-        }
-
-        timeline.ApplyHitstop(8, minTicks: 1);
-    }
-
-    private void ApplyPendingResurgeHits(NaughtPlayer np, ref NPC? primaryTarget)
-    {
-        for (int i = 0; i < pendingResurgeHits.Count; i++)
-        {
-            var hit = pendingResurgeHits[i];
-            if (hit.NpcWhoAmI >= 0 && hit.NpcWhoAmI < Main.maxNPCs)
+        var ctx = new UltimateFinaleExecutor.SnapContext(
+            OwnerSlot: OwnerSlot,
+            IsLocalOwner: np.Player.whoAmI == Main.myPlayer,
+            LockedFacingDir: LockedFacingDir,
+            HasThunderCore: NaughtPlayer.HasThunderCore,
+            HasVoidHorizon: np.HasVoidHorizon,
+            HasSynchronizedExecution: np.HasSynchronizedExecution,
+            HasEmancipatorWill: np.HasEmancipatorWill,
+            OwnerCenter: np.Player.Center
+        );
+        var host = new UltimateFinaleExecutor.SnapHost(
+            EndDismemberCast: () => DismemberNet.EndCast(OwnerSlot, CastId),
+            EmitSnapCue: () => Cue(WeepCueId.UltSnap),
+            PresentFinisherDetonation: () =>
+                cuePresenter.PresentFinisherDetonation(
+                    Scene,
+                    Owner?.whoAmI ?? OwnerSlot,
+                    UltOrigin,
+                    SafeFrameOrigin,
+                    LockedFacingDir,
+                    WaterPlaneU,
+                    triggerScreenBreakDetonation: Main.netMode == NetmodeID.SinglePlayer
+                        && Owner != null,
+                    anomalyPulse: 0.85f
+                ),
+            FindPrimaryTarget: FindPrimaryTarget,
+            GetSpawnGeneration: target =>
+                target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration,
+            StrikeNpcCritical: (target, damage, dir, kb) =>
+                np.StrikeNPC(
+                    target,
+                    damage,
+                    dir,
+                    crit: true,
+                    knockBack: kb,
+                    sourceProj: Projectile,
+                    isUltimate: true,
+                    domainEligibility: SnapEligibility
+                ),
+            SpawnResurgeImpactVisuals: pos =>
+                UltimateCuePresenter.SpawnImpactVisuals(
+                    CasterProjectile.Slot(Projectile),
+                    pos,
+                    isResurge: true
+                ),
+            QueueThunderCoreBarrage: (targetWhoAmI, origin) =>
+                np.QueueThunderCoreBarrage(targetWhoAmI, origin, SnapEligibility),
+            SpawnVoidHorizonFissures: primary => SpawnVoidHorizonFissures(np, primary),
+            PerformCloneCrossSlash: primary =>
             {
-                NPC target = Main.npc[hit.NpcWhoAmI];
-                if (
-                    target.active
-                    && target.life > 0
-                    && !target.friendly
-                    && (!target.dontTakeDamage || target.type == NPCID.TargetDummy)
-                    && target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration == hit.Generation
-                )
-                {
-                    if (primaryTarget == null || target.boss)
-                        primaryTarget = target;
-
-                    np.StrikeNPC(
-                        target,
-                        hit.Damage,
-                        LockedFacingDir,
-                        crit: true,
-                        knockBack: 10f,
-                        sourceProj: Projectile,
-                        isUltimate: true,
-                        domainEligibility: SnapEligibility
-                    );
-
-                    UltimateVfxPresenter.SpawnImpactVisuals(
-                        CasterProjectile.Slot(Projectile),
-                        target.Center,
-                        isResurge: true
-                    );
-                }
-            }
-        }
+                NPC? updated = primary;
+                PerformCloneSheathingCrossSlash(ref updated);
+            },
+            SetEmancipatorCritBuff: () => np.EmancipatorCritBuffTimer = 600,
+            AddCameraRecoil: np.AddUltCameraRecoil,
+            PunchCameraZoom: zoom => np.PunchUltCameraZoom(zoom),
+            ApplyHitstop: ticks => timeline.ApplyHitstop(ticks, minTicks: 1)
+        );
+        finaleExecutor.ExecuteSheathingSnap(in ctx, in host);
     }
 
     private void SpawnVoidHorizonFissures(NaughtPlayer np, NPC? primaryTarget)
     {
-        int fissureDmg = np.GetNaughtAbilityDamage(WeepBalance.Active.VoidHorizonDamageMult);
+        int fissureDmg = np.GetNaughtAbilityDamage(UltimateFinaleExecutor.VoidHorizonDamageMult);
         int portalCount = 0;
         int cloneType = ModContent.ProjectileType<NaughtClone>();
         for (int i = 0; i < Main.maxProjectiles; i++)
