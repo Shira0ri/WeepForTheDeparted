@@ -104,7 +104,7 @@ public static class AcheronUiTests
             {
                 PerSlotCounts = counts,
                 Charms = catalogEntries,
-                NetOrderTable = NaughtPlayer.CharmOrderTable,
+                NetOrderTable = NaughtCharmRuntime.CharmOrderTable,
             }
         );
     }

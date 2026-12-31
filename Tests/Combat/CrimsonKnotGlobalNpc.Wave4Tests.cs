@@ -347,7 +347,7 @@ public partial class CrimsonKnotGlobalNpc
             );
 
         foreach (
-            string charmKey in NaughtPlayer
+            string charmKey in NaughtCharmRuntime
                 .CharmOrderTable.SelectMany(static slot => slot)
                 .Where(static key => !string.IsNullOrEmpty(key))
         )

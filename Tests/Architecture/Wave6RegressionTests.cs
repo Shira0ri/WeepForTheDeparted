@@ -30,7 +30,7 @@ public static class Wave6RegressionTests
     private static void RunCharmCatalogOrderParityTests()
     {
         AcheronCharmDef[] catalog = AcheronCharmsCatalog.AllCharms;
-        IReadOnlyList<string[]> order = NaughtPlayer.CharmOrderTable;
+        IReadOnlyList<string[]> order = NaughtCharmRuntime.CharmOrderTable;
         Check(order.Count == 3, "CharmOrderTable must contain 3 slots.");
         Check(catalog.Length > 0, "AcheronCharmsCatalog must contain inscriptions.");
 

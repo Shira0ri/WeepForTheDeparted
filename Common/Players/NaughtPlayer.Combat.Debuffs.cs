@@ -152,7 +152,7 @@ public partial class NaughtPlayer : ModPlayer
         bool allowDomainE4 =
             HasEidolon4
             && (isTrueUlt || isE6InheritedUlt)
-            && AllowsDomainE4(
+            && NaughtCombatMath.AllowsDomainE4(
                 GetAttackDomainEligibility(sourceProj),
                 IsTargetInAnyDomainForE4(target.Center)
             );

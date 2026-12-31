@@ -17,6 +17,9 @@ public partial class NaughtPlayer : ModPlayer
     internal bool IsTargetInAnyDomainForE4(Vector2 worldPos) =>
         DomainNet.Contains(Player.whoAmI, worldPos);
 
+    internal DomainEligibilityParams GetAttackDomainEligibility(Projectile? source) =>
+        strikeState.GetAttackDomainEligibility(source);
+
     public void ToggleDomain()
     {
         if (!WeepNet.Authority || !Player.active || Player.dead || Player.ghost)
@@ -31,7 +34,7 @@ public partial class NaughtPlayer : ModPlayer
 
     internal void TryApplyDomainShred(NPC target, int damageDone, Projectile? sourceProj = null)
     {
-        bool allowShred = AllowsDomainShred(
+        bool allowShred = NaughtCombatMath.AllowsDomainShred(
             GetAttackDomainEligibility(sourceProj),
             IsFullDomainActive,
             IsTargetInFullDomain(target.Center)

@@ -128,7 +128,7 @@ public partial class NaughtPlayer : ModPlayer
             excludedAnchor: excludedAnchor
         );
 
-    internal static NPC? FindPrioritizedEnemy(
+    private static NPC? FindPrioritizedEnemy(
         Vector2 searchOrigin,
         float maxDistance = 1800f,
         bool ignoreMaxedKnots = false,

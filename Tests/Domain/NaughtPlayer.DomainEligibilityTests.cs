@@ -12,17 +12,17 @@ public partial class NaughtPlayer
     internal static void RunDomainEligibilityTests()
     {
         if (
-            !AllowsDomainE4(DomainEligibilityParams.Partial, false)
-            || !AllowsDomainE4(DomainEligibilityParams.Full, false)
-            || AllowsDomainE4(DomainEligibilityParams.None, false)
-            || !AllowsDomainE4(DomainEligibilityParams.None, true)
+            !NaughtCombatMath.AllowsDomainE4(DomainEligibilityParams.Partial, false)
+            || !NaughtCombatMath.AllowsDomainE4(DomainEligibilityParams.Full, false)
+            || NaughtCombatMath.AllowsDomainE4(DomainEligibilityParams.None, false)
+            || !NaughtCombatMath.AllowsDomainE4(DomainEligibilityParams.None, true)
         )
             throw new InvalidOperationException("Any-domain eligibility mismatch.");
         if (
-            !AllowsDomainShred(DomainEligibilityParams.Full, false, false)
-            || AllowsDomainShred(DomainEligibilityParams.Partial, true, true)
-            || AllowsDomainShred(DomainEligibilityParams.None, true, false)
-            || !AllowsDomainShred(DomainEligibilityParams.None, true, true)
+            !NaughtCombatMath.AllowsDomainShred(DomainEligibilityParams.Full, false, false)
+            || NaughtCombatMath.AllowsDomainShred(DomainEligibilityParams.Partial, true, true)
+            || NaughtCombatMath.AllowsDomainShred(DomainEligibilityParams.None, true, false)
+            || !NaughtCombatMath.AllowsDomainShred(DomainEligibilityParams.None, true, true)
         )
             throw new InvalidOperationException("Full-domain eligibility mismatch.");
 
@@ -59,7 +59,10 @@ public partial class NaughtPlayer
         var bolt = new ThunderCoreBolt();
         var fissure = new VoidFissure();
         var wave = new NaughtExWave();
-        if (GetModProjectileDomainEligibility(new NaughtClone()) != DomainEligibilityParams.None)
+        if (
+            NaughtCombatMath.GetModProjectileDomainEligibility(new NaughtClone())
+            != DomainEligibilityParams.None
+        )
             throw new InvalidOperationException("Unrelated clone inherited closure eligibility.");
         foreach (
             DomainEligibilityParams eligibility in new[]
@@ -73,13 +76,14 @@ public partial class NaughtPlayer
             fissure.DomainEligibilityParams = eligibility;
             wave.DomainEligibilityParams = eligibility;
             if (
-                GetModProjectileDomainEligibility(bolt) != eligibility
-                || GetModProjectileDomainEligibility(fissure) != eligibility
-                || GetModProjectileDomainEligibility(wave) != eligibility
+                NaughtCombatMath.GetModProjectileDomainEligibility(bolt) != eligibility
+                || NaughtCombatMath.GetModProjectileDomainEligibility(fissure) != eligibility
+                || NaughtCombatMath.GetModProjectileDomainEligibility(wave) != eligibility
             )
                 throw new InvalidOperationException("Attack-owned eligibility was lost.");
             if (
-                GetModProjectileDomainEligibility(new VoidFissure()) != DomainEligibilityParams.None
+                NaughtCombatMath.GetModProjectileDomainEligibility(new VoidFissure())
+                != DomainEligibilityParams.None
             )
                 throw new InvalidOperationException("Fresh projectile retained eligibility.");
         }

@@ -45,7 +45,7 @@ public partial class NaughtPlayer
             );
 
         player.Input.InputSequence = uint.MaxValue;
-        if (player.NextInputSequence() != 1u || player.Input.InputSequence != 1u)
+        if (player.Input.NextInputSequence() != 1u || player.Input.InputSequence != 1u)
             throw new InvalidOperationException(
                 "NextInputSequence did not skip 0 when wrapping from uint.MaxValue."
             );
@@ -59,9 +59,9 @@ public partial class NaughtPlayer
             );
 
         if (
-            !player.ShouldForceInputResync(5u)
-            || player.ShouldForceInputResync(20u)
-            || !player.ShouldForceInputResync(35u)
+            !player.Input.ShouldForceInputResync(5u)
+            || player.Input.ShouldForceInputResync(20u)
+            || !player.Input.ShouldForceInputResync(35u)
         )
             throw new InvalidOperationException(
                 "ShouldForceInputResync did not allow first resync during ticks 0..29 or enforce cooldown."
@@ -161,22 +161,28 @@ public partial class NaughtPlayer
 
     private static void VerifyDashPreviewRollback()
     {
-        if (ShouldRollbackDashPreview(inputAck: 4, dashAck: 3, previewSequence: 5))
+        if (NaughtDashState.ShouldRollbackPreview(inputAck: 4, dashAck: 3, previewSequence: 5))
             throw new InvalidOperationException("Unacked dash preview rolled back prematurely.");
-        if (!ShouldRollbackDashPreview(inputAck: 5, dashAck: 4, previewSequence: 5))
+        if (!NaughtDashState.ShouldRollbackPreview(inputAck: 5, dashAck: 4, previewSequence: 5))
             throw new InvalidOperationException("Rejected dash preview did not roll back.");
-        if (ShouldRollbackDashPreview(inputAck: 5, dashAck: 5, previewSequence: 5))
+        if (NaughtDashState.ShouldRollbackPreview(inputAck: 5, dashAck: 5, previewSequence: 5))
             throw new InvalidOperationException("Accepted dash preview rolled back falsely.");
-        if (ShouldRollbackDashPreview(inputAck: 6, dashAck: 6, previewSequence: 5))
+        if (NaughtDashState.ShouldRollbackPreview(inputAck: 6, dashAck: 6, previewSequence: 5))
             throw new InvalidOperationException("Newer accepted dash preview rolled back falsely.");
-        if (!ShouldRollbackDashPreview(inputAck: 2, dashAck: 0, previewSequence: uint.MaxValue))
+        if (
+            !NaughtDashState.ShouldRollbackPreview(
+                inputAck: 2,
+                dashAck: 0,
+                previewSequence: uint.MaxValue
+            )
+        )
             throw new InvalidOperationException("Wrapped rejected dash preview did not roll back.");
     }
 
     private static void VerifyReceiveLoadoutSupersede()
     {
         if (
-            !ShouldAcceptLoadoutUpdate(
+            !NaughtNetSyncState.ShouldAcceptLoadoutUpdate(
                 sequence: 2,
                 acceptedLoadout: 1,
                 lastLoadoutTick: 100,
@@ -188,7 +194,7 @@ public partial class NaughtPlayer
                 "Same-tick newer loadout with different charms should supersede earlier draft."
             );
         if (
-            ShouldAcceptLoadoutUpdate(
+            NaughtNetSyncState.ShouldAcceptLoadoutUpdate(
                 sequence: 2,
                 acceptedLoadout: 1,
                 lastLoadoutTick: 100,
@@ -200,7 +206,7 @@ public partial class NaughtPlayer
                 "Same-tick identical loadout duplicate should be ignored."
             );
         if (
-            ShouldAcceptLoadoutUpdate(
+            NaughtNetSyncState.ShouldAcceptLoadoutUpdate(
                 sequence: 1,
                 acceptedLoadout: 2,
                 lastLoadoutTick: 100,
@@ -210,7 +216,7 @@ public partial class NaughtPlayer
         )
             throw new InvalidOperationException("Stale loadout sequence should be rejected.");
         if (
-            !ShouldAcceptLoadoutUpdate(
+            !NaughtNetSyncState.ShouldAcceptLoadoutUpdate(
                 sequence: 1,
                 acceptedLoadout: 0,
                 lastLoadoutTick: 0,

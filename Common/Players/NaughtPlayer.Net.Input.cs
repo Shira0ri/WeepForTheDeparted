@@ -61,10 +61,6 @@ public partial class NaughtPlayer
 
     internal void SendWeaponInput(bool dash) => SendInput(dash ? (byte)8 : (byte)4);
 
-    internal uint NextInputSequence() => Input.NextInputSequence();
-
-    internal bool ShouldForceInputResync(uint now) => Input.ShouldForceInputResync(now);
-
     private void SendInput(byte edges)
     {
         if (
@@ -117,7 +113,7 @@ public partial class NaughtPlayer
 
     internal void ConfirmDashController() => Dash.ClearPreview();
 
-    internal void RollbackAndClearDashPreview()
+    private void RollbackAndClearDashPreview()
     {
         if (Dash.TryRollbackPreview(out Vector2 restoredPos, out Vector2 restoredVel))
         {

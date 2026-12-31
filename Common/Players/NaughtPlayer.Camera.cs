@@ -20,8 +20,6 @@ public partial class NaughtPlayer
 
     private bool IsLocalClientPlayer => !Main.dedServ && Player.whoAmI == Main.myPlayer;
 
-    internal void RecordUltCameraAppliedZoom(float zoom) => Camera.RecordAppliedZoom(zoom);
-
     internal SlashedDreamUltimate? FindActiveUltimate()
     {
         if (ActiveUltProjIndex >= 0 && ActiveUltProjIndex < Main.maxProjectiles)
