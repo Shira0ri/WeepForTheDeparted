@@ -15,10 +15,200 @@ internal static class NaughtSureHitAndE4Tests
     internal static void Run()
     {
         TestHeldSwingDoubleHitModifyAndTracking();
+        TestDomainSureHitWormDeduplicationAndRailException();
+        TestDomainSureHitWormOutOfRangeAnchorFallback();
         TestE4DomainShredAndDefenseCap();
         TestSureHitDebugRendererHelpers();
         TestHeldSwingDedServAuthoritativePose();
     }
+
+    private sealed class StubSureHitHost : NaughtHeldSwingSureHitExecutor.IHost
+    {
+        public bool IsExecutingSureHit { get; set; }
+
+        public int GetRailKnotStacks(NPC target) => 0;
+
+        public void OnSureHitApplied(
+            NaughtHeldSwingActiveSlash slash,
+            NPC target,
+            NPC.HitInfo hit,
+            int damageDone
+        ) { }
+
+        public void TriggerMiniCut(NPC target, float cutAngle, int durationTicks) { }
+    }
+
+    private static NPC?[] SaveAndClearNpcs()
+    {
+        var saved = new NPC?[Main.maxNPCs];
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            saved[i] = Main.npc[i];
+            Main.npc[i] = new NPC { whoAmI = i };
+        }
+        return saved;
+    }
+
+    private static void RestoreNpcs(NPC?[] saved)
+    {
+        for (int i = 0; i < Main.maxNPCs; i++)
+            Main.npc[i] = saved[i];
+    }
+
+    private static void TestDomainSureHitWormDeduplicationAndRailException()
+    {
+        NPC?[] savedNpcs = SaveAndClearNpcs();
+        bool prevDedServ = Main.dedServ;
+        try
+        {
+            Main.dedServ = true;
+            var owner = new Player
+            {
+                whoAmI = 0,
+                active = true,
+                position = new Vector2(0f, 0f),
+                width = 20,
+                height = 42,
+            };
+            var host = new StubSureHitHost();
+            var proj = new Projectile { active = true, owner = 0 };
+
+            // Worm anchor at slot 5 (off-rail), lower-whoAmI body at 2 (off-rail),
+            // two rail segments at 6 and 8 (along +X aim ray past point-blank grace),
+            // and independent EoW-style segment at 9 (realLife = -1, off-rail).
+            Main.npc[2] = MakeSureHitWormNpc(2, realLife: 5, new Vector2(400f, 500f));
+            Main.npc[5] = MakeSureHitWormNpc(5, realLife: 5, new Vector2(450f, 500f));
+            Main.npc[6] = MakeSureHitWormNpc(6, realLife: 5, new Vector2(500f, 0f));
+            Main.npc[8] = MakeSureHitWormNpc(8, realLife: 5, new Vector2(700f, 0f));
+            Main.npc[9] = MakeSureHitWormNpc(9, realLife: -1, new Vector2(520f, 500f));
+
+            var slash = new NaughtHeldSwingActiveSlash
+            {
+                Beat = 3,
+                DomainRed = true,
+                Aim = 0f,
+            };
+            var ctx = new NaughtHeldSwingSureHitExecutor.Context(
+                proj,
+                owner,
+                ComboAge: 10f,
+                SpeedMult: 1f,
+                BeatDamage: 100,
+                InDomain: true,
+                IsAuthority: false,
+                IsLocalOwner: false
+            );
+
+            NaughtHeldSwingSureHitExecutor.Execute(slash, in ctx, host);
+
+            Check(
+                slash.SureHitTargets.Contains(6) && slash.SureHitTargets.Contains(8),
+                "Beat 3 railgun segments must NOT be worm-deduplicated."
+            );
+            Check(
+                slash.SureHitTargets.Contains(5) && !slash.SureHitTargets.Contains(2),
+                "Off-rail Domain sure-hit must hit worm anchor (5) over lower-whoAmI body (2) independently of rail hits."
+            );
+            Check(
+                slash.SureHitTargets.Contains(9),
+                "Vanilla EoW-style segment (realLife == -1) must remain independent."
+            );
+
+            // Second sweep frame must NOT re-hit worm off-rail even if a new body segment appears.
+            NaughtHeldSwingSureHitExecutor.Execute(slash, in ctx, host);
+            Check(
+                !slash.SureHitTargets.Contains(2),
+                "Second Beat 3 sweep frame must not add another off-rail hit on the same worm."
+            );
+
+            // Anchor-match echo check: arc hit on body segment (2) matches anchor (5).
+            slash.ArcHitTargets.Add(2);
+            Check(
+                NaughtHeldSwingSureHitExecutor.HasArcHitForAnchor(slash, Main.npc[5]),
+                "HasArcHitForAnchor must match worm anchor when physical arc hit a body segment."
+            );
+            Check(
+                !NaughtHeldSwingSureHitExecutor.HasArcHitForAnchor(slash, Main.npc[9]),
+                "HasArcHitForAnchor must not match an unrelated NPC."
+            );
+        }
+        finally
+        {
+            RestoreNpcs(savedNpcs);
+            Main.dedServ = prevDedServ;
+        }
+    }
+
+    private static void TestDomainSureHitWormOutOfRangeAnchorFallback()
+    {
+        NPC?[] savedNpcs = SaveAndClearNpcs();
+        bool prevDedServ = Main.dedServ;
+        try
+        {
+            Main.dedServ = true;
+            var owner = new Player
+            {
+                whoAmI = 0,
+                active = true,
+                position = new Vector2(0f, 0f),
+                width = 20,
+                height = 42,
+            };
+            var host = new StubSureHitHost();
+            var proj = new Projectile { active = true, owner = 0 };
+            Main.npc[2] = MakeSureHitWormNpc(2, realLife: 5, new Vector2(400f, 500f));
+            Main.npc[5] = MakeSureHitWormNpc(5, realLife: 5, new Vector2(4000f, 4000f));
+            Main.npc[6] = MakeSureHitWormNpc(6, realLife: 5, new Vector2(500f, 0f));
+            Main.npc[8] = MakeSureHitWormNpc(8, realLife: 5, new Vector2(700f, 0f));
+            Main.npc[9] = MakeSureHitWormNpc(9, realLife: -1, new Vector2(520f, 500f));
+
+            var ctx = new NaughtHeldSwingSureHitExecutor.Context(
+                proj,
+                owner,
+                ComboAge: 10f,
+                SpeedMult: 1f,
+                BeatDamage: 100,
+                InDomain: true,
+                IsAuthority: false,
+                IsLocalOwner: false
+            );
+            var fallbackSlash = new NaughtHeldSwingActiveSlash
+            {
+                Beat = 1,
+                DomainRed = true,
+                Aim = 0f,
+            };
+            NaughtHeldSwingSureHitExecutor.Execute(fallbackSlash, in ctx, host);
+            Check(
+                fallbackSlash.SureHitTargets.Contains(2)
+                    && !fallbackSlash.SureHitTargets.Contains(6)
+                    && !fallbackSlash.SureHitTargets.Contains(8)
+                    && fallbackSlash.SureHitTargets.Contains(9),
+                "Out-of-range anchor must fall back to exactly one off-rail segment (2) while keeping EoW (9)."
+            );
+        }
+        finally
+        {
+            RestoreNpcs(savedNpcs);
+            Main.dedServ = prevDedServ;
+        }
+    }
+
+    private static NPC MakeSureHitWormNpc(int whoAmI, int realLife, Vector2 pos) =>
+        new()
+        {
+            whoAmI = whoAmI,
+            active = true,
+            friendly = false,
+            dontTakeDamage = false,
+            immortal = false,
+            lifeMax = 1000,
+            life = 1000,
+            realLife = realLife,
+            position = pos,
+            width = 32,
+            height = 32,
+        };
 
     private static void TestHeldSwingDoubleHitModifyAndTracking()
     {

@@ -81,6 +81,77 @@ internal static class UltimateStrikePlanner
         }
     }
 
+    internal static void OrderUniqueStrikeTargetsAnchorsFirst(
+        IReadOnlyList<int> candidates,
+        Func<int, int> resolveAnchorWhoAmI,
+        List<int> orderedUnique,
+        List<int> segmentsScratch,
+        HashSet<int> seenRootsScratch
+    )
+    {
+        OrderStrikeTargetsAnchorsFirst(
+            candidates,
+            resolveAnchorWhoAmI,
+            orderedUnique,
+            segmentsScratch
+        );
+        seenRootsScratch.Clear();
+        try
+        {
+            int write = 0;
+            for (int i = 0; i < orderedUnique.Count; i++)
+            {
+                int idx = orderedUnique[i];
+                if (seenRootsScratch.Add(resolveAnchorWhoAmI(idx)))
+                    orderedUnique[write++] = idx;
+            }
+            if (write < orderedUnique.Count)
+                orderedUnique.RemoveRange(write, orderedUnique.Count - write);
+        }
+        finally
+        {
+            seenRootsScratch.Clear();
+        }
+    }
+
+    internal static void CollectUniqueTargetsInRange(
+        Vector2 origin,
+        float maxRangePx,
+        Func<NPC, int> resolveAnchorWhoAmI,
+        List<int> candidatesScratch,
+        List<int> orderedUnique,
+        List<int> segmentsScratch,
+        HashSet<int> seenRootsScratch
+    )
+    {
+        candidatesScratch.Clear();
+        orderedUnique.Clear();
+        try
+        {
+            for (int i = 0; i < Main.maxNPCs; i++)
+            {
+                NPC target = Main.npc[i];
+                if (
+                    IsValidUltimateTarget(target)
+                    && Vector2.Distance(origin, target.Center) < maxRangePx
+                )
+                    candidatesScratch.Add(i);
+            }
+
+            OrderUniqueStrikeTargetsAnchorsFirst(
+                candidatesScratch,
+                whoAmI => resolveAnchorWhoAmI(Main.npc[whoAmI]),
+                orderedUnique,
+                segmentsScratch,
+                seenRootsScratch
+            );
+        }
+        finally
+        {
+            candidatesScratch.Clear();
+        }
+    }
+
     internal static int ComputeFlowerScaledTotalTicks(
         float abilityAnimSpeed,
         float cinematicSpeed,

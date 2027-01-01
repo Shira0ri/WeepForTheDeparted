@@ -21,6 +21,9 @@ internal sealed class UltimateFinaleExecutor
     }
 
     private readonly List<PendingResurgeHit> pendingResurgeHits = new();
+    private readonly List<int> resurgeCandidatesScratch = new(32);
+    private readonly List<int> resurgeOrderedScratch = new(32);
+    private readonly List<int> resurgeSegmentsScratch = new(32);
     private readonly HashSet<int> uniqueKnotRootsScratch = new();
     private readonly HashSet<int> cutRootsScratch = new();
 
@@ -315,34 +318,49 @@ internal sealed class UltimateFinaleExecutor
         float resurgeAngle
     )
     {
-        for (int i = 0; i < Main.maxNPCs; i++)
+        try
         {
-            NPC target = Main.npc[i];
-            if (
-                !UltimateStrikePlanner.IsValidUltimateTarget(target)
-                || Vector2.Distance(ctx.OwnerMountedCenter, target.Center) >= 2200f
-            )
-                continue;
-
-            UltimateRainbladeExecutor.KnotTargetInfo knotInfo = host.ResolveKnot(target);
-            NPC root = knotInfo.Root;
-            int remainingKnots = uniqueKnotRootsScratch.Add(root.whoAmI) ? knotInfo.Stacks : 0;
-            if (remainingKnots > 0)
-            {
-                host.ClearKnots(root);
-                host.TriggerSiphon(target.Center, remainingKnots);
-            }
-
-            QueueResurgeHit(
-                ctx,
-                host,
-                profile,
-                baseDamage,
-                resurgeAngle,
-                target,
-                root,
-                remainingKnots
+            var resolveKnot = host.ResolveKnot;
+            UltimateStrikePlanner.CollectUniqueTargetsInRange(
+                ctx.OwnerMountedCenter,
+                2200f,
+                npc => resolveKnot(npc).Root.whoAmI,
+                resurgeCandidatesScratch,
+                resurgeOrderedScratch,
+                resurgeSegmentsScratch,
+                uniqueKnotRootsScratch
             );
+
+            for (int i = 0; i < resurgeOrderedScratch.Count; i++)
+            {
+                NPC target = Main.npc[resurgeOrderedScratch[i]];
+                if (!UltimateStrikePlanner.IsValidUltimateTarget(target))
+                    continue;
+
+                UltimateRainbladeExecutor.KnotTargetInfo knotInfo = resolveKnot(target);
+                NPC root = knotInfo.Root;
+                int remainingKnots = uniqueKnotRootsScratch.Add(root.whoAmI) ? knotInfo.Stacks : 0;
+                if (remainingKnots > 0)
+                {
+                    host.ClearKnots(root);
+                    host.TriggerSiphon(target.Center, remainingKnots);
+                }
+
+                QueueResurgeHit(
+                    ctx,
+                    host,
+                    profile,
+                    baseDamage,
+                    resurgeAngle,
+                    target,
+                    root,
+                    remainingKnots
+                );
+            }
+        }
+        finally
+        {
+            resurgeOrderedScratch.Clear();
         }
     }
 

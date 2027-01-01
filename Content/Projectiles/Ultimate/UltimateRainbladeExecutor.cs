@@ -361,14 +361,23 @@ internal sealed class UltimateRainbladeExecutor
         float angle
     )
     {
+        var ordered = new List<int>(32);
+        var resolveKnot = host.ResolveKnot;
+        UltimateStrikePlanner.CollectUniqueTargetsInRange(
+            ctx.OwnerMountedCenter,
+            1800f,
+            npc => resolveKnot(npc).Root.whoAmI,
+            new List<int>(32),
+            ordered,
+            new List<int>(32),
+            new HashSet<int>()
+        );
+
         int enemiesHit = 0;
-        for (int i = 0; i < Main.maxNPCs; i++)
+        for (int i = 0; i < ordered.Count; i++)
         {
-            NPC target = Main.npc[i];
-            if (
-                !UltimateStrikePlanner.IsValidUltimateTarget(target)
-                || Vector2.Distance(ctx.OwnerMountedCenter, target.Center) >= 1800f
-            )
+            NPC target = Main.npc[ordered[i]];
+            if (!UltimateStrikePlanner.IsValidUltimateTarget(target))
                 continue;
 
             if (!target.dontTakeDamage || target.type == NPCID.TargetDummy)
@@ -410,26 +419,17 @@ internal sealed class UltimateRainbladeExecutor
     )
     {
         int enemiesHit = 0;
-        strikeCandidatesScratch.Clear();
-        strikeOrderedScratch.Clear();
         try
         {
-            for (int i = 0; i < Main.maxNPCs; i++)
-            {
-                NPC target = Main.npc[i];
-                if (
-                    UltimateStrikePlanner.IsValidUltimateTarget(target)
-                    && Vector2.Distance(ctx.OwnerMountedCenter, target.Center) < 1800f
-                )
-                    strikeCandidatesScratch.Add(i);
-            }
-
             var resolveKnot = host.ResolveKnot;
-            UltimateStrikePlanner.OrderStrikeTargetsAnchorsFirst(
+            UltimateStrikePlanner.CollectUniqueTargetsInRange(
+                ctx.OwnerMountedCenter,
+                1800f,
+                npc => resolveKnot(npc).Root.whoAmI,
                 strikeCandidatesScratch,
-                whoAmI => resolveKnot(Main.npc[whoAmI]).Root.whoAmI,
                 strikeOrderedScratch,
-                strikeSegmentsScratch
+                strikeSegmentsScratch,
+                uniqueKnotRootsScratch
             );
 
             for (int i = 0; i < strikeOrderedScratch.Count; i++)
@@ -451,7 +451,6 @@ internal sealed class UltimateRainbladeExecutor
         }
         finally
         {
-            strikeCandidatesScratch.Clear();
             strikeOrderedScratch.Clear();
         }
 

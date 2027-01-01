@@ -1,15 +1,19 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Visuals;
 
 namespace WeepForTheDeparted.Content.Projectiles;
 
 internal static class NaughtHeldSwingSureHitExecutor
 {
+    private static readonly Dictionary<int, int> nonRailCandidatesScratch = new();
+
     internal interface IHost
     {
         bool IsExecutingSureHit { get; set; }
@@ -71,40 +75,117 @@ internal static class NaughtHeldSwingSureHitExecutor
         bool hasRailExecution = false;
         Vector2 railHitPos = ctx.Owner.Center;
 
-        foreach (NPC npc in Main.ActiveNPCs)
+        nonRailCandidatesScratch.Clear();
+        try
         {
-            if (
-                !NaughtSureHitEvaluator.IsSureHitTarget(
-                    ctx.Owner.Center,
-                    npc,
-                    slash.SureHitTargets.Contains(npc.whoAmI),
-                    slash.Beat,
-                    ctx.InDomain,
-                    aimDir,
-                    out bool isRailExecution
+            foreach (NPC npc in Main.ActiveNPCs)
+            {
+                if (
+                    !NaughtSureHitEvaluator.IsSureHitTarget(
+                        ctx.Owner.Center,
+                        npc,
+                        slash.SureHitTargets.Contains(npc.whoAmI),
+                        slash.Beat,
+                        ctx.InDomain,
+                        aimDir,
+                        out bool isRailExecution
+                    )
                 )
-            )
-                continue;
+                    continue;
 
-            if (ctx.IsAuthority)
-            {
-                ApplySureHitStrike(slash, in ctx, host, npc, beatDamage, hitCount, isRailExecution);
-            }
-            else
-            {
-                slash.SureHitTargets.Add(npc.whoAmI);
+                if (isRailExecution)
+                {
+                    ExecuteResolvedSureHit(
+                        slash,
+                        in ctx,
+                        host,
+                        npc,
+                        beatDamage,
+                        hitCount++,
+                        isRailExecution: true
+                    );
+                    if (!hasRailExecution)
+                    {
+                        hasRailExecution = true;
+                        railHitPos = npc.Center;
+                    }
+                    continue;
+                }
+
+                // Off-rail Domain sure-hit: deduplicate shared-HP worms independently of railgun hits,
+                // preferring the anchor/head when eligible and off-rail.
+                int anchorWhoAmI = ResolveAnchorWhoAmI(npc);
+                if (slash.SureHitNonRailAnchors.Contains(anchorWhoAmI))
+                    continue;
+
+                if (
+                    !nonRailCandidatesScratch.ContainsKey(anchorWhoAmI)
+                    || npc.whoAmI == anchorWhoAmI
+                )
+                    nonRailCandidatesScratch[anchorWhoAmI] = npc.whoAmI;
             }
 
-            if (isRailExecution && !hasRailExecution)
+            foreach (var entry in nonRailCandidatesScratch)
             {
-                hasRailExecution = true;
-                railHitPos = npc.Center;
-            }
+                NPC npc = Main.npc[entry.Value];
+                if (npc == null || !npc.active || !slash.SureHitNonRailAnchors.Add(entry.Key))
+                    continue;
 
-            hitCount++;
+                ExecuteResolvedSureHit(
+                    slash,
+                    in ctx,
+                    host,
+                    npc,
+                    beatDamage,
+                    hitCount++,
+                    isRailExecution: false
+                );
+            }
+        }
+        finally
+        {
+            nonRailCandidatesScratch.Clear();
         }
 
         return (hasRailExecution, railHitPos);
+    }
+
+    private static void ExecuteResolvedSureHit(
+        NaughtHeldSwingActiveSlash slash,
+        in Context ctx,
+        IHost host,
+        NPC npc,
+        int beatDamage,
+        int targetIndex,
+        bool isRailExecution
+    )
+    {
+        if (ctx.IsAuthority)
+            ApplySureHitStrike(slash, in ctx, host, npc, beatDamage, targetIndex, isRailExecution);
+        else
+            slash.SureHitTargets.Add(npc.whoAmI);
+    }
+
+    internal static int ResolveAnchorWhoAmI(NPC target) =>
+        (CrimsonKnotTargeting.ResolveKnotAnchor(target) ?? target).whoAmI;
+
+    internal static bool HasArcHitForAnchor(NaughtHeldSwingActiveSlash slash, NPC target)
+    {
+        if (slash.ArcHitTargets.Contains(target.whoAmI))
+            return true;
+        if (slash.ArcHitTargets.Count == 0)
+            return false;
+
+        int targetAnchor = ResolveAnchorWhoAmI(target);
+        foreach (int arcWhoAmI in slash.ArcHitTargets)
+        {
+            if ((uint)arcWhoAmI >= Main.maxNPCs)
+                continue;
+            NPC arcNpc = Main.npc[arcWhoAmI];
+            if (arcNpc != null && arcNpc.active && ResolveAnchorWhoAmI(arcNpc) == targetAnchor)
+                return true;
+        }
+        return false;
     }
 
     private static void ApplySureHitStrike(
@@ -119,7 +200,7 @@ internal static class NaughtHeldSwingSureHitExecutor
     {
         Projectile projectile = ctx.Projectile;
         Player owner = ctx.Owner;
-        bool isDoubleHitEcho = !isRailExecution && slash.ArcHitTargets.Contains(npc.whoAmI);
+        bool isDoubleHitEcho = !isRailExecution && HasArcHitForAnchor(slash, npc);
         int hitDir = npc.Center.X >= owner.MountedCenter.X ? 1 : -1;
         NPC.HitModifiers modifiers = npc.GetIncomingStrikeModifiers(projectile.DamageType, hitDir);
         modifiers.ArmorPenetration +=

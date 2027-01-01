@@ -83,6 +83,34 @@ public partial class SlashedDreamUltimate
             throw new InvalidOperationException(
                 "Second fallback segment incorrectly claimed duplicate knot bonus."
             );
+
+        var uniqueOrdered = new List<int>();
+        seen.Clear();
+        UltimateStrikePlanner.OrderUniqueStrikeTargetsAnchorsFirst(
+            [2, 5, 8, 9],
+            static id => id is 2 or 5 or 8 ? 5 : id,
+            uniqueOrdered,
+            segmentsScratch,
+            seen
+        );
+        if (uniqueOrdered.Count != 2 || uniqueOrdered[0] != 5 || uniqueOrdered[1] != 9)
+            throw new InvalidOperationException(
+                $"Unique strike ordering expected [5, 9], got [{string.Join(", ", uniqueOrdered)}]."
+            );
+
+        uniqueOrdered.Clear();
+        seen.Clear();
+        UltimateStrikePlanner.OrderUniqueStrikeTargetsAnchorsFirst(
+            [3, 4, 7],
+            static id => id is 3 or 4 ? 9 : id,
+            uniqueOrdered,
+            segmentsScratch,
+            seen
+        );
+        if (uniqueOrdered.Count != 2 || uniqueOrdered[0] != 7 || uniqueOrdered[1] != 3)
+            throw new InvalidOperationException(
+                $"Fallback unique strike ordering expected [7, 3], got [{string.Join(", ", uniqueOrdered)}]."
+            );
     }
 
     private static void CheckUltInvulnerabilitySpAndMp()

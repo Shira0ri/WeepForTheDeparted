@@ -26,6 +26,7 @@ internal sealed class NaughtHeldSwingActiveSlash
     public float LastSureHitCheckAge = float.NegativeInfinity;
     public readonly HashSet<int> ArcHitTargets = new();
     public readonly HashSet<int> SureHitTargets = new();
+    public readonly HashSet<int> SureHitNonRailAnchors = new();
 
     internal Vector2 CenterOf(Vector2 mountedCenter) =>
         mountedCenter + Aim.ToRotationVector2() * Def.OffsetAlongAim;
