@@ -19,6 +19,9 @@ public partial class NaughtPlayer : ModPlayer
 
         UpdateClientPresentation();
 
+        if (!IsNaughtActive)
+            Debuffs.ClearLastHitCount();
+
         if (!WeepNet.Authority)
         {
             TickReplicaTimers();

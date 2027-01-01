@@ -31,8 +31,21 @@ internal sealed class NaughtNetSyncState
         DomainCooldown = 13,
         DomainHold = 14,
         FleetingStepSlow = 15,
-        Count = 16,
+        MarionetteCycle = 16,
+        SelfDebuffGlobalCooldown = 17,
+        AlliedDebuffGlobalCooldown = 18,
+        MirageWeftCooldown = 19,
+        LastHitReadyDebuffs = 20,
+        Count = 21,
     }
+
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct ExtraHudSyncState(
+        int SelfDebuffGlobalCd,
+        int AlliedDebuffGlobalCd,
+        int MirageWeftCd,
+        int LastHitReadyDebuffs
+    );
 
     [StructLayout(LayoutKind.Auto)]
     internal readonly record struct PlayerStatePacketData(
@@ -248,7 +261,9 @@ internal sealed class NaughtNetSyncState
     }
 
     internal static bool IsCountUpTimer(SyncTimer timer) =>
-        timer is SyncTimer.StillWaterFocus or SyncTimer.E2PassiveDream;
+        timer is SyncTimer.StillWaterFocus or SyncTimer.E2PassiveDream or SyncTimer.MarionetteCycle;
+
+    internal static bool IsDiscreteValue(SyncTimer timer) => timer is SyncTimer.LastHitReadyDebuffs;
 
     internal static ushort ClampTimer(int value) => (ushort)Math.Clamp(value, 0, ushort.MaxValue);
 
@@ -258,7 +273,8 @@ internal sealed class NaughtNetSyncState
         NaughtCharmRuntime charms,
         int ultimateRecastCooldown,
         int domainCooldown,
-        int domainHoldTimer
+        int domainHoldTimer,
+        ExtraHudSyncState extra = default
     )
     {
         destination[(int)SyncTimer.DashCooldown] = ClampTimer(dash.Cooldown);
@@ -281,7 +297,22 @@ internal sealed class NaughtNetSyncState
         destination[(int)SyncTimer.DomainCooldown] = ClampTimer(domainCooldown);
         destination[(int)SyncTimer.DomainHold] = ClampTimer(domainHoldTimer);
         destination[(int)SyncTimer.FleetingStepSlow] = ClampTimer(charms.FleetingStepSlowTimer);
+        destination[(int)SyncTimer.MarionetteCycle] = ClampTimer(charms.MarionetteCycleTimer);
+        destination[(int)SyncTimer.SelfDebuffGlobalCooldown] = ClampTimer(extra.SelfDebuffGlobalCd);
+        destination[(int)SyncTimer.AlliedDebuffGlobalCooldown] = ClampTimer(
+            extra.AlliedDebuffGlobalCd
+        );
+        destination[(int)SyncTimer.MirageWeftCooldown] = ClampTimer(extra.MirageWeftCd);
+        destination[(int)SyncTimer.LastHitReadyDebuffs] = ClampTimer(extra.LastHitReadyDebuffs);
     }
+
+    internal static ExtraHudSyncState ReadExtraHudState(ReadOnlySpan<ushort> timers) =>
+        new(
+            timers[(int)SyncTimer.SelfDebuffGlobalCooldown],
+            timers[(int)SyncTimer.AlliedDebuffGlobalCooldown],
+            timers[(int)SyncTimer.MirageWeftCooldown],
+            timers[(int)SyncTimer.LastHitReadyDebuffs]
+        );
 
     internal bool TryPrepareStatePublish(
         int toWho,
@@ -298,7 +329,8 @@ internal sealed class NaughtNetSyncState
         int domainCooldown,
         int domainHoldTimer,
         out ReadOnlySpan<byte> state,
-        out ReadOnlySpan<ushort> timers
+        out ReadOnlySpan<ushort> timers,
+        ExtraHudSyncState extra = default
     )
     {
         NaughtCharmRuntime.CharmLoadout loadout = charms.CaptureLoadout();
@@ -317,23 +349,31 @@ internal sealed class NaughtNetSyncState
             charms,
             ultimateRecastCooldown,
             domainCooldown,
-            domainHoldTimer
+            domainHoldTimer,
+            extra
         );
 
         bool dirty = !hasLastState || !stateScratch.AsSpan().SequenceEqual(lastState);
         bool ticking = false;
         for (int i = 0; i < timersScratch.Length; i++)
         {
-            ticking |= timersScratch[i] != 0;
-            bool countUp = IsCountUpTimer((SyncTimer)i);
-            dirty |=
-                !hasLastTimers
-                || (timersScratch[i] == 0) != (lastTimers[i] == 0)
-                || (
-                    countUp
-                        ? timersScratch[i] < lastTimers[i]
-                        : timersScratch[i] > lastTimers[i] + 1
-                );
+            var kind = (SyncTimer)i;
+            bool discrete = IsDiscreteValue(kind);
+            if (!discrete)
+                ticking |= timersScratch[i] != 0;
+            bool countUp = IsCountUpTimer(kind);
+            bool changed;
+            if (discrete)
+                changed = timersScratch[i] != lastTimers[i];
+            else
+                changed =
+                    (timersScratch[i] == 0) != (lastTimers[i] == 0)
+                    || (
+                        countUp
+                            ? timersScratch[i] < lastTimers[i]
+                            : timersScratch[i] > lastTimers[i] + 1
+                    );
+            dirty |= !hasLastTimers || changed;
         }
 
         if (toWho < 0)
@@ -460,5 +500,6 @@ internal sealed class NaughtNetSyncState
         domainCooldown = timers[(int)SyncTimer.DomainCooldown];
         domainHoldTimer = timers[(int)SyncTimer.DomainHold];
         charms.FleetingStepSlowTimer = timers[(int)SyncTimer.FleetingStepSlow];
+        charms.MarionetteCycleTimer = timers[(int)SyncTimer.MarionetteCycle];
     }
 }

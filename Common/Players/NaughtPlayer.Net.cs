@@ -158,6 +158,7 @@ public partial class NaughtPlayer
     {
         EnsureSession();
         uint tick = WeepNet.Tick;
+        var extraHud = Debuffs.CaptureExtraHud(CrimsonKnotSystem.DebuffTick);
         if (
             !NetSync.TryPrepareStatePublish(
                 toWho,
@@ -174,7 +175,8 @@ public partial class NaughtPlayer
                 DomainCooldown,
                 DomainHoldTimer,
                 out ReadOnlySpan<byte> state,
-                out ReadOnlySpan<ushort> timers
+                out ReadOnlySpan<ushort> timers,
+                extraHud
             )
         )
             return;
@@ -256,6 +258,7 @@ public partial class NaughtPlayer
             out Vector2 restoredVel
         );
         UltimateRecastCooldown = ultRecast;
+        Debuffs.ApplyExtraHud(NaughtNetSyncState.ReadExtraHudState(timers));
         if (rolledBackDash)
         {
             Player.position = restoredPos;
@@ -296,5 +299,6 @@ public partial class NaughtPlayer
             DomainHoldTimer--;
 
         Charms.TickReplicaTimers(alive, frozen, inUltimate, HasEidolon2, IsNaughtActive);
+        Debuffs.TickReplicaTimers(frozen);
     }
 }

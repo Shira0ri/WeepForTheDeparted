@@ -58,6 +58,7 @@ public class AcheronChrysosRegistration : ModSystem
     private static void ResetUiSessionState()
     {
         AcheronUltOrbRenderer.ResetRuntimeState();
+        AcheronPyramidHudRenderer.ResetRuntimeState();
         if (Main.dedServ)
             return;
         AcheronCharmsTab.ResetSessionState();
@@ -107,7 +108,16 @@ public class AcheronChrysosRegistration : ModSystem
             GetSecondaryStacks = GetSecondaryStacks,
             GetCustomTooltip = GetCustomTooltip,
             DrawCustomOrb = static (sb, player, ctx) =>
-                AcheronUltOrbRenderer.Draw(sb, player, ctx, _emblemAsset?.Value),
+            {
+                AcheronUltOrbRenderer.Draw(sb, player, ctx, _emblemAsset?.Value);
+                AcheronPyramidHudRenderer.Draw(
+                    sb,
+                    player,
+                    ctx.Center,
+                    ctx.OrbRadius,
+                    Main.GlobalTimeWrappedHourly
+                );
+            },
             CustomOrbVisualRadiusScale = AcheronUltOrbTuning.RingDiameterToOrbRadius * 0.5f,
             SuppressDefaultEmblem = true,
             SuppressDefaultPipTooltips = true,

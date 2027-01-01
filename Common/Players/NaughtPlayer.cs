@@ -240,6 +240,15 @@ public partial class NaughtPlayer : ModPlayer
         set => Debuffs.MirageWeftDebuffReadyAt = value;
     }
 
+    internal void RecordSelfDebuffApplication(int debuffType, ulong applicationTick) =>
+        Debuffs.RecordDebuffApplication(isSelf: true, debuffType, applicationTick);
+
+    internal void ApplyDebuffRewardCounters(ulong mirageReadyAt, int lastThunderBarrage)
+    {
+        MirageWeftDebuffReadyAt = mirageReadyAt;
+        LastRewardedThunderBarrage = lastThunderBarrage;
+    }
+
     public const int AbyssGripDebuffDuration = WeepBalance.AbyssGripDebuffDurationTicks;
     public const int WitheredRiverDebuffDuration = WeepBalance.WitheredRiverDebuffDurationTicks;
 

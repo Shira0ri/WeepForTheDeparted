@@ -73,6 +73,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         );
         if (before == 0 || (decision.Accepted && decision.NewOwner == inflictor.whoAmI))
             targetData.debuffOwners[debuffType] = (data, data.DebuffSession);
+        data.RecordSelfDebuffApplication(debuffType, now);
         if (!decision.Accepted)
             return false;
 
@@ -82,8 +83,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             if (receiver.TryAwardDebuffDream(data, debuffType, now))
                 WeepNet.SendDebuff(receiver, anchor, debuffType, 1);
         }
-        data.MirageWeftDebuffReadyAt = decision.MirageReadyAt;
-        data.LastRewardedThunderBarrage = decision.LastThunderBarrage;
+        data.ApplyDebuffRewardCounters(decision.MirageReadyAt, decision.LastThunderBarrage);
         anchorData.SetContributor(data);
         anchorData.AddCrimsonKnot(anchor, decision.KnotDelta, inflictor.whoAmI);
         anchor.netUpdate = decision.Sync || anchor.netUpdate;

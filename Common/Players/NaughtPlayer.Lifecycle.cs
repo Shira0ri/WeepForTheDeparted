@@ -72,6 +72,7 @@ public partial class NaughtPlayer : ModPlayer
             DomainNet.Remove(this);
         DomainHoldTimer = 0;
         UltLockedSlot = -1;
+        Debuffs.ClearLastHitCount();
         suspendedState.Reset();
         ResetUltVisualAndCameraState(immediateCamera: true);
     }

@@ -156,11 +156,203 @@ public static class AcheronUiTests
                 AcheronUltOrbRenderer.ConsumeBurst > 0.5f && AcheronUltOrbRenderer.ConsumeBurst < 1f
             );
             Check(MathF.Abs(AcheronUltOrbRenderer.GetSlotFlashTimer(0)) < 0.001f);
+            TestPyramidHudCellStates();
         }
         finally
         {
             AcheronUltOrbRenderer.ResetRuntimeState();
         }
+    }
+
+    private static void TestPyramidHudCellStates()
+    {
+        bool savedDowned1 = Terraria.NPC.downedBoss1;
+        bool savedDowned2 = Terraria.NPC.downedBoss2;
+        bool savedDowned3 = Terraria.NPC.downedBoss3;
+        bool savedHardMode = Terraria.Main.hardMode;
+        bool savedMech1 = Terraria.NPC.downedMechBoss1;
+        bool savedMech2 = Terraria.NPC.downedMechBoss2;
+        bool savedMech3 = Terraria.NPC.downedMechBoss3;
+        bool savedPlantera = Terraria.NPC.downedPlantBoss;
+        bool savedEmpress = Terraria.NPC.downedEmpressOfLight;
+        bool savedMoonlord = Terraria.NPC.downedMoonlord;
+        try
+        {
+            Terraria.NPC.downedBoss1 = true;
+            Terraria.NPC.downedBoss2 = true;
+            Terraria.NPC.downedBoss3 = true;
+            Terraria.Main.hardMode = true;
+            Terraria.NPC.downedMechBoss1 = true;
+            Terraria.NPC.downedMechBoss2 = true;
+            Terraria.NPC.downedMechBoss3 = true;
+            Terraria.NPC.downedPlantBoss = true;
+            Terraria.NPC.downedEmpressOfLight = true;
+            Terraria.NPC.downedMoonlord = true;
+
+            AssertPyramidCharmCells();
+            TestPyramidDebuffTrackerAndSync();
+        }
+        finally
+        {
+            Terraria.NPC.downedBoss1 = savedDowned1;
+            Terraria.NPC.downedBoss2 = savedDowned2;
+            Terraria.NPC.downedBoss3 = savedDowned3;
+            Terraria.Main.hardMode = savedHardMode;
+            Terraria.NPC.downedMechBoss1 = savedMech1;
+            Terraria.NPC.downedMechBoss2 = savedMech2;
+            Terraria.NPC.downedMechBoss3 = savedMech3;
+            Terraria.NPC.downedPlantBoss = savedPlantera;
+            Terraria.NPC.downedEmpressOfLight = savedEmpress;
+            Terraria.NPC.downedMoonlord = savedMoonlord;
+        }
+    }
+
+    private static void AssertPyramidCharmCells()
+    {
+        var mp = new NaughtPlayer();
+        Check(
+            AcheronPyramidHudState.BuildCharmCellState(mp, 0).Kind
+                == AcheronPyramidHudState.CellKind.Empty
+        );
+
+        mp.EquippedCharms[0] = "Rainleaf";
+        Check(
+            AcheronPyramidHudState.BuildCharmCellState(mp, 0).Kind
+                == AcheronPyramidHudState.CellKind.Ready
+        );
+
+        mp.VoidPhasingCooldown = 120;
+        Check(
+            AcheronPyramidHudState.BuildCharmCellState(mp, 0).Kind
+                == AcheronPyramidHudState.CellKind.Cooldown
+        );
+
+        mp.VoidPhasingTimer = 30;
+        Check(
+            AcheronPyramidHudState.BuildCharmCellState(mp, 0).Kind
+                == AcheronPyramidHudState.CellKind.Active
+        );
+
+        mp.EquippedCharms[0] = "StillWater";
+        mp.StillWaterFocusTimer = WeepBalance.StillWaterFocusDurationTicks / 2;
+        Check(
+            AcheronPyramidHudState.BuildCharmCellState(mp, 0).Kind
+                == AcheronPyramidHudState.CellKind.Charging
+        );
+
+        mp.StillWaterFocusTimer = WeepBalance.StillWaterFocusDurationTicks;
+        Check(
+            AcheronPyramidHudState.BuildCharmCellState(mp, 0).Kind
+                == AcheronPyramidHudState.CellKind.ChargeFull
+        );
+
+        mp.EquippedCharms[1] = "ShadowMarionette";
+        mp.Charms.MarionetteCycleTimer = 150;
+        Check(
+            AcheronPyramidHudState.BuildCharmCellState(mp, 1).Kind
+                == AcheronPyramidHudState.CellKind.Charging
+        );
+
+        mp.EquippedCharms[2] = "KarmaSever";
+        Check(
+            AcheronPyramidHudState.BuildCharmCellState(mp, 2).Kind
+                == AcheronPyramidHudState.CellKind.Passive
+        );
+    }
+
+    private static void TestPyramidDebuffTrackerAndSync()
+    {
+        var tracker = new NaughtDebuffTracker();
+        const ulong t0 = 500;
+        ulong selfGlobalCd = (ulong)NaughtPlayer.SelfDebuffGlobalCooldownTicks;
+        ulong alliedGlobalCd = (ulong)NaughtPlayer.AlliedDebuffGlobalCooldownTicks;
+
+        tracker.RecordDebuffApplication(isSelf: true, Terraria.ID.BuffID.OnFire, t0);
+        tracker.TryConsumeDreamCooldown(isSelf: true, Terraria.ID.BuffID.OnFire, false, t0);
+        tracker.RecordDebuffApplication(isSelf: true, Terraria.ID.BuffID.ShadowFlame, t0);
+        tracker.RecordDebuffApplication(isSelf: true, Terraria.ID.BuffID.OnFire, t0);
+        Check(tracker.LastHitReadyDebuffCount == 2);
+        uint seqAfterHit1 = tracker.LastHitUpdateSequence;
+
+        Check(tracker.GetSelfGlobalCooldownRemaining(t0 + 10) == (int)selfGlobalCd - 10);
+        tracker.TryConsumeDreamCooldown(isSelf: false, Terraria.ID.BuffID.Frostburn, false, t0);
+        Check(tracker.GetAlliedGlobalCooldownRemaining(t0 + 10) == (int)alliedGlobalCd - 10);
+        tracker.MirageWeftDebuffReadyAt = t0 + 30;
+        Check(tracker.GetMirageWeftCooldownRemaining(t0 + 10) == 20);
+
+        tracker.RecordDebuffApplication(isSelf: true, Terraria.ID.BuffID.OnFire, t0 + 60);
+        tracker.RecordDebuffApplication(isSelf: true, Terraria.ID.BuffID.ShadowFlame, t0 + 60);
+        Check(tracker.LastHitReadyDebuffCount == 1 && tracker.LastHitUpdateSequence > seqAfterHit1);
+
+        tracker.RecordDebuffApplication(isSelf: true, Terraria.ID.BuffID.OnFire, t0 + 90);
+        Check(tracker.LastHitReadyDebuffCount == 0);
+
+        tracker.ReplicaSelfGlobalCooldown = 5;
+        tracker.ReplicaAlliedGlobalCooldown = 8;
+        tracker.ReplicaMirageWeftCooldown = 3;
+        tracker.TickReplicaTimers(frozen: true);
+        Check(tracker.ReplicaSelfGlobalCooldown == 5);
+        tracker.TickReplicaTimers(frozen: false);
+        Check(
+            tracker.ReplicaSelfGlobalCooldown == 4
+                && tracker.ReplicaAlliedGlobalCooldown == 7
+                && tracker.ReplicaMirageWeftCooldown == 2
+        );
+        tracker.ClearLastHitCount();
+        Check(tracker.LastHitReadyDebuffCount == 0);
+
+        var charms = new NaughtCharmRuntime { MarionetteCycleTimer = 310 };
+        var dash = new NaughtDashState();
+        var extraSrc = new NaughtNetSyncState.ExtraHudSyncState(120, 240, 45, 3);
+        Span<ushort> timers = stackalloc ushort[(int)NaughtNetSyncState.SyncTimer.Count];
+        NaughtNetSyncState.CaptureTimers(timers, dash, charms, 0, 0, 0, extraSrc);
+        Check(
+            timers[(int)NaughtNetSyncState.SyncTimer.MarionetteCycle] == 310
+                && NaughtNetSyncState.ReadExtraHudState(timers) == extraSrc
+        );
+
+        var sync = new NaughtNetSyncState();
+        _ = sync.TryPrepareStatePublish(
+            -1,
+            force: true,
+            10u,
+            true,
+            false,
+            false,
+            charms,
+            1,
+            0,
+            dash,
+            0,
+            0,
+            0,
+            out _,
+            out _,
+            extraSrc
+        );
+        Check(
+            sync.TryPrepareStatePublish(
+                -1,
+                force: false,
+                11u,
+                true,
+                false,
+                false,
+                charms,
+                1,
+                0,
+                dash,
+                0,
+                0,
+                0,
+                out _,
+                out _,
+                extraSrc with
+                {
+                    LastHitReadyDebuffs = 2,
+                }
+            )
+        );
     }
 
     private static void TestTruncateAndSafeArray()

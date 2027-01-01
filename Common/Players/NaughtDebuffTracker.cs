@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using ChrysosLib;
 
@@ -11,11 +12,19 @@ internal sealed class NaughtDebuffTracker
 {
     private readonly Dictionary<int, ulong> selfCooldowns = new();
     private readonly Dictionary<int, ulong> alliedCooldowns = new();
+    private readonly HashSet<int> lastHitReadyDebuffs = new();
     private ulong selfGlobalReadyAt;
     private ulong alliedGlobalReadyAt;
+    private ulong lastHitTick;
+    private bool hasLastHitTick;
 
     internal uint Session { get; private set; }
     internal ulong MirageWeftDebuffReadyAt { get; set; }
+    internal int ReplicaSelfGlobalCooldown { get; set; }
+    internal int ReplicaAlliedGlobalCooldown { get; set; }
+    internal int ReplicaMirageWeftCooldown { get; set; }
+    internal int LastHitReadyDebuffCount { get; private set; }
+    internal uint LastHitUpdateSequence { get; private set; }
 
     internal void AdvanceSession() => Session++;
 
@@ -26,6 +35,109 @@ internal sealed class NaughtDebuffTracker
         selfGlobalReadyAt = 0;
         alliedGlobalReadyAt = 0;
         MirageWeftDebuffReadyAt = 0;
+        ReplicaSelfGlobalCooldown = 0;
+        ReplicaAlliedGlobalCooldown = 0;
+        ReplicaMirageWeftCooldown = 0;
+        ClearLastHitCount();
+    }
+
+    internal NaughtNetSyncState.ExtraHudSyncState CaptureExtraHud(ulong debuffTick) =>
+        new(
+            GetSelfGlobalCooldownRemaining(debuffTick),
+            GetAlliedGlobalCooldownRemaining(debuffTick),
+            GetMirageWeftCooldownRemaining(debuffTick),
+            LastHitReadyDebuffCount
+        );
+
+    internal void ApplyExtraHud(in NaughtNetSyncState.ExtraHudSyncState extra)
+    {
+        ReplicaSelfGlobalCooldown = extra.SelfDebuffGlobalCd;
+        ReplicaAlliedGlobalCooldown = extra.AlliedDebuffGlobalCd;
+        ReplicaMirageWeftCooldown = extra.MirageWeftCd;
+        SetReplicaLastHitCount(extra.LastHitReadyDebuffs);
+    }
+
+    internal void ClearLastHitCount()
+    {
+        lastHitReadyDebuffs.Clear();
+        lastHitTick = 0;
+        hasLastHitTick = false;
+        LastHitReadyDebuffCount = 0;
+    }
+
+    internal void SetReplicaLastHitCount(int count)
+    {
+        int clamped = Math.Clamp(count, 0, ushort.MaxValue);
+        if (clamped != LastHitReadyDebuffCount)
+        {
+            LastHitReadyDebuffCount = clamped;
+            LastHitUpdateSequence++;
+        }
+    }
+
+    internal int GetSelfGlobalCooldownRemaining(ulong now) =>
+        GetRemainingTicks(selfGlobalReadyAt, now);
+
+    internal int GetAlliedGlobalCooldownRemaining(ulong now) =>
+        GetRemainingTicks(alliedGlobalReadyAt, now);
+
+    internal int GetMirageWeftCooldownRemaining(ulong now) =>
+        GetRemainingTicks(MirageWeftDebuffReadyAt, now);
+
+    internal void TickReplicaTimers(bool frozen)
+    {
+        if (ChrysosDebug.NoPassiveCooldowns)
+        {
+            ReplicaSelfGlobalCooldown = 0;
+            ReplicaAlliedGlobalCooldown = 0;
+            ReplicaMirageWeftCooldown = 0;
+            return;
+        }
+
+        if (frozen)
+            return;
+
+        if (ReplicaSelfGlobalCooldown > 0)
+            ReplicaSelfGlobalCooldown--;
+        if (ReplicaAlliedGlobalCooldown > 0)
+            ReplicaAlliedGlobalCooldown--;
+        if (ReplicaMirageWeftCooldown > 0)
+            ReplicaMirageWeftCooldown--;
+    }
+
+    internal void RecordDebuffApplication(bool isSelf, int debuffType, ulong applicationTick)
+    {
+        Dictionary<int, ulong> pool = isSelf ? selfCooldowns : alliedCooldowns;
+        bool ready =
+            ChrysosDebug.NoPassiveCooldowns
+            || !pool.TryGetValue(debuffType, out ulong readyAt)
+            || applicationTick >= readyAt;
+
+        if (!hasLastHitTick || applicationTick != lastHitTick)
+        {
+            hasLastHitTick = true;
+            lastHitTick = applicationTick;
+            lastHitReadyDebuffs.Clear();
+            if (ready)
+                lastHitReadyDebuffs.Add(debuffType);
+            LastHitReadyDebuffCount = lastHitReadyDebuffs.Count;
+            LastHitUpdateSequence++;
+            return;
+        }
+
+        if (ready && lastHitReadyDebuffs.Add(debuffType))
+        {
+            LastHitReadyDebuffCount = lastHitReadyDebuffs.Count;
+            LastHitUpdateSequence++;
+        }
+    }
+
+    private static int GetRemainingTicks(ulong readyAt, ulong now)
+    {
+        if (ChrysosDebug.NoPassiveCooldowns || readyAt <= now)
+            return 0;
+        ulong delta = readyAt - now;
+        return delta > ushort.MaxValue ? ushort.MaxValue : (int)delta;
     }
 
     internal bool CanAwardDream(bool isSelf, int debuffType, ulong applicationTick)
