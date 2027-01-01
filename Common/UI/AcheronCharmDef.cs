@@ -11,6 +11,4 @@ internal readonly record struct AcheronCharmDef(string Key, int Slot)
     public string ShortTitle => Language.GetTextValue($"{InscriptionPrefix}{Key}.ShortTitle");
 
     public string Subtitle => Language.GetTextValue($"{InscriptionPrefix}{Key}.CategoryTag");
-
-    public string Lore => Language.GetTextValue($"{InscriptionPrefix}{Key}.Flavor");
 }

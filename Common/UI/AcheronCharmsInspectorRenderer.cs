@@ -21,13 +21,11 @@ internal static class AcheronCharmsInspectorRenderer
     );
 
     private static readonly List<TextSnippet[]> _descWrapScratch = new(24);
-    private static readonly List<TextSnippet[]> _loreWrapScratch = new(8);
 
     private static DynamicSpriteFont? _cachedWrapFont;
     private static string? _cachedWrapKey;
     private static int _cachedWrapWidth;
     private static string? _cachedDescSource;
-    private static string? _cachedLoreSource;
 
     private static string Text(string key, params object[] args) =>
         Language.GetTextValue("Mods.WeepForTheDeparted.InscriptionsUI." + key, args);
@@ -38,9 +36,7 @@ internal static class AcheronCharmsInspectorRenderer
         _cachedWrapKey = null;
         _cachedWrapWidth = 0;
         _cachedDescSource = null;
-        _cachedLoreSource = null;
         _descWrapScratch.Clear();
-        _loreWrapScratch.Clear();
         AcheronCharmsRichText.ResetCache();
     }
 
@@ -215,22 +211,12 @@ internal static class AcheronCharmsInspectorRenderer
         }
 
         const float textScale = 0.74f;
-        const float loreScale = 0.68f;
         float lineH = font.LineSpacing * textScale;
-        float loreH = font.LineSpacing * loreScale;
 
         int wrapWidth = Math.Max(40, maxW - 8);
         string descText = AcheronCharmsCatalog.GetDescription(charm.Key);
-        EnsureInspectorWrapCache(
-            font,
-            charm.Key,
-            descText,
-            charm.Lore,
-            wrapWidth,
-            textScale,
-            loreScale
-        );
-        float totalH = _descWrapScratch.Count * lineH + 14f + _loreWrapScratch.Count * loreH + 8f;
+        EnsureInspectorWrapCache(font, charm.Key, descText, wrapWidth, textScale);
+        float totalH = _descWrapScratch.Count * lineH + 14f;
         float maxScroll = Math.Max(0f, totalH - layout.InspectorBody.Height);
         float drawScroll;
         if (context.IsHoverPreview)
@@ -253,7 +239,7 @@ internal static class AcheronCharmsInspectorRenderer
             return;
 
         float y = layout.InspectorBody.Y - drawScroll;
-        float descH = ChrysosLedger.DrawWrappedWithTerms(
+        ChrysosLedger.DrawWrappedWithTerms(
             sb,
             descText,
             new Vector2(x, y),
@@ -264,27 +250,14 @@ internal static class AcheronCharmsInspectorRenderer
             context.Alpha,
             200
         );
-        y += descH + 12f;
-        AcheronCharmsRichText.DrawWrappedRichLines(
-            sb,
-            font,
-            _loreWrapScratch,
-            x,
-            ref y,
-            loreH,
-            loreScale,
-            context.Alpha
-        );
     }
 
     private static void EnsureInspectorWrapCache(
         DynamicSpriteFont font,
         string charmKey,
         string descText,
-        string loreText,
         int wrapWidth,
-        float textScale,
-        float loreScale
+        float textScale
     )
     {
         if (
@@ -292,7 +265,6 @@ internal static class AcheronCharmsInspectorRenderer
             && _cachedWrapWidth == wrapWidth
             && string.Equals(_cachedWrapKey, charmKey, StringComparison.Ordinal)
             && string.Equals(_cachedDescSource, descText, StringComparison.Ordinal)
-            && string.Equals(_cachedLoreSource, loreText, StringComparison.Ordinal)
         )
             return;
 
@@ -304,19 +276,10 @@ internal static class AcheronCharmsInspectorRenderer
             NihilityLedgerTheme.PaperWhite,
             _descWrapScratch
         );
-        AcheronCharmsRichText.WrapRichText(
-            font,
-            loreText,
-            wrapWidth,
-            loreScale,
-            NihilityLedgerTheme.CosmicTextDim,
-            _loreWrapScratch
-        );
         _cachedWrapFont = font;
         _cachedWrapKey = charmKey;
         _cachedWrapWidth = wrapWidth;
         _cachedDescSource = descText;
-        _cachedLoreSource = loreText;
     }
 
     internal static void DrawScrollbar(
