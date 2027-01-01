@@ -143,8 +143,7 @@ public partial class NaughtPlayer : ModPlayer
             return;
 
         NaughtBalanceProfile profile = WeepBalance.Active;
-        if (IsStillWaterActive)
-            modifiers.CritDamage += profile.StillWaterCritDamage;
+        NaughtCombatMath.ApplyStaticHitModifiers(ref modifiers, IsStillWaterActive);
 
         bool isTrueUlt = IsTrueUltimateStrike(sourceProj);
         bool isE6InheritedUlt = IsCurrentE6InheritedUltimateStrike(sourceProj);

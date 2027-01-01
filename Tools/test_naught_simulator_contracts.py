@@ -125,7 +125,7 @@ class SimulatorContractTests(unittest.TestCase):
         self.assertGreater(e4["kit_mult"], e3["kit_mult"])
 
     def test_audit_rows_strips_domain_def_shred_on_dr_bosses_and_stays_monotonic(self):
-        wb = simulator.load_weep_balance()
+        wb = dict(simulator.load_weep_balance(), minor_traces=[])
         st = {
             "dmg_pct": 0.9, "dmg_true_melee": 0.1, "crit_pct": 40.0, "crit_dmg_pct": 0.0,
             "atk_spd": 0.2, "armor_pen": 10.0, "minions": 1.0,
@@ -386,7 +386,7 @@ class SimulatorContractTests(unittest.TestCase):
         self.assertEqual(next(e for is_lmb, e in captured_35 if not is_lmb)["armor_pen"], 4.0)
 
     def test_audit_rows_only_enables_ex_followup_for_post_ml_stages(self):
-        wb = simulator.load_weep_balance()
+        wb = dict(simulator.load_weep_balance(), minor_traces=[])
         stats = {
             ("calamity_hm", "Pre-Moon Lord", "M"): {
                 "dmg_pct": 0.8, "dmg_true_melee": 0.0, "crit_pct": 40.0, "crit_dmg_pct": 0.1,
@@ -470,9 +470,13 @@ class SimulatorContractTests(unittest.TestCase):
 
         balance_text = (simulator.WEEP_ROOT / "Common" / "Tuning" / "WeepBalance.cs").read_text(encoding="utf-8")
         lc_text = (simulator.WEEP_ROOT / "Common" / "Tuning" / "WeepLightConeTuning.cs").read_text(encoding="utf-8")
+        prog_text = (simulator.WEEP_ROOT / "Common" / "Systems" / "NihilityProgression.cs").read_text(encoding="utf-8")
         with tempfile.TemporaryDirectory() as temp:
             common = Path(temp) / "Common" / "Tuning"
             common.mkdir(parents=True)
+            systems = Path(temp) / "Common" / "Systems"
+            systems.mkdir(parents=True)
+            (systems / "NihilityProgression.cs").write_text(prog_text, encoding="utf-8")
             (common / "WeepBalance.cs").write_text(
                 re.sub(r".*SureHitRailDefPen.*\n", "", balance_text),
                 encoding="utf-8",

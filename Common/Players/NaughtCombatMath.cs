@@ -2,6 +2,7 @@ using System;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
+using WeepForTheDeparted.Common.Systems;
 
 namespace WeepForTheDeparted.Common.Players;
 
@@ -187,8 +188,29 @@ internal static class NaughtCombatMath
         ref StatModifier damage
     )
     {
-        if (WeepProjectileKinds.IsNaughtItemType(item.type) && isThunderCoreActive)
+        if (!WeepProjectileKinds.IsNaughtItemType(item.type))
+            return;
+
+        if (isThunderCoreActive)
             damage += WeepBalance.Active.ThunderCoreBuffDamage;
+        float minorTraceDamageBonus = NihilityProgression.GetActiveMinorTraceTotals().DamageBonus;
+        if (minorTraceDamageBonus > 0f)
+            damage += minorTraceDamageBonus;
+    }
+
+    internal static void ApplyStaticHitModifiers(
+        ref NPC.HitModifiers modifiers,
+        bool isStillWaterActive
+    )
+    {
+        if (isStillWaterActive)
+            modifiers.CritDamage += WeepBalance.Active.StillWaterCritDamage;
+        NihilityProgression.MinorTraceTotals totals =
+            NihilityProgression.GetActiveMinorTraceTotals();
+        if (totals.CritDamageBonus > 0f)
+            modifiers.CritDamage += totals.CritDamageBonus;
+        if (totals.DefPenBonus > 0f)
+            modifiers.ScalingArmorPenetration += totals.DefPenBonus;
     }
 
     internal static void ApplyModifyWeaponCrit(

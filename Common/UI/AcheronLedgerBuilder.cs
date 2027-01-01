@@ -224,6 +224,21 @@ internal static partial class AcheronLedgerBuilder
                 new Color(180, 210, 255)
             ),
             Stat(
+                "Stats.MinorTraces",
+                static _ =>
+                {
+                    NihilityProgression.MinorTraceTotals totals =
+                        NihilityProgression.GetActiveMinorTraceTotals();
+                    return Language.GetTextValue(
+                        LedgerPrefix + "Stats.MinorTracesFormat",
+                        (int)MathF.Round(totals.DamageBonus * 100f),
+                        (int)MathF.Round(totals.CritDamageBonus * 100f),
+                        (int)MathF.Round(totals.DefPenBonus * 100f)
+                    );
+                },
+                new Color(245, 208, 120)
+            ),
+            Stat(
                 "Stats.ActiveInscriptions",
                 static p => AcheronHudQueries.FormatEquippedSummary(p.GetModPlayer<NaughtPlayer>()),
                 new Color(255, 196, 150)

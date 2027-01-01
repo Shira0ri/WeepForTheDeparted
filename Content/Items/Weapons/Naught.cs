@@ -216,6 +216,20 @@ public class Naught : ModItem
                 )
             )
         );
+        NihilityProgression.MinorTraceTotals minorTraces =
+            NihilityProgression.GetActiveMinorTraceTotals();
+        tooltips.Add(
+            new TooltipLine(
+                Mod,
+                "MinorTraceBonuses",
+                Language.GetTextValue(
+                    prefix + "MinorTraces",
+                    (int)MathF.Round(minorTraces.DamageBonus * 100f),
+                    (int)MathF.Round(minorTraces.CritDamageBonus * 100f),
+                    (int)MathF.Round(minorTraces.DefPenBonus * 100f)
+                )
+            )
+        );
     }
 
     public override void AddRecipes()

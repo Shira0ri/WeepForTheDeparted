@@ -97,120 +97,58 @@ internal static partial class AcheronLedgerBuilder
             },
         };
 
-    private static ChrysosLedgerMiniTrace[] BuildMiniStatTraces() =>
-        [
-            // Left A2 branch (indices 0..2)
-            BuildMiniTrace(
-                "MiniCrit_EoC",
-                ChrysosLedgerMiniStatKind.CritDamage,
-                ChrysosVanillaStage.PostEoC,
-                "Eye of Cthulhu"
-            ),
-            BuildMiniTrace(
-                "MiniDmg_Skeletron",
-                ChrysosLedgerMiniStatKind.Damage,
-                ChrysosVanillaStage.PostSkeletron,
-                "Skeletron"
-            ),
-            BuildMiniTrace(
-                "MiniCrit_WoF",
-                ChrysosLedgerMiniStatKind.CritDamage,
-                ChrysosVanillaStage.PostWallOfFlesh,
-                "Wall of Flesh"
-            ),
-            // Right A4 branch (indices 3..5)
-            BuildMiniTrace(
-                "MiniDmg_WoF",
-                ChrysosLedgerMiniStatKind.Damage,
-                ChrysosVanillaStage.PostWallOfFlesh,
-                "Wall of Flesh"
-            ),
-            BuildMiniTrace(
-                "MiniCrit_Mech2",
-                ChrysosLedgerMiniStatKind.CritDamage,
-                ChrysosVanillaStage.PostMech2,
-                "2nd Mechanical Boss"
-            ),
-            BuildMiniTrace(
-                "MiniDmg_AllMechs",
-                ChrysosLedgerMiniStatKind.Damage,
-                ChrysosVanillaStage.PostAllMechs,
-                "All 3 Mechanical Bosses"
-            ),
-            // Top A6 branch (indices 6..7)
-            BuildMiniTrace(
-                "MiniDmg_Plantera",
-                ChrysosLedgerMiniStatKind.Damage,
-                ChrysosVanillaStage.PostPlantera,
-                "Plantera"
-            ),
-            BuildMiniTrace(
-                "MiniCrit_Golem",
-                ChrysosLedgerMiniStatKind.CritDamage,
-                ChrysosVanillaStage.PostGolem,
-                "Golem"
-            ),
-            // Bottom Domain branch (indices 8..9)
-            BuildMiniTrace(
-                "MiniDmg_Cultist",
-                ChrysosLedgerMiniStatKind.Damage,
-                ChrysosVanillaStage.PostCultist,
-                "Lunatic Cultist"
-            ),
-            BuildMiniTrace(
-                "MiniCrit_MoonLord",
-                ChrysosLedgerMiniStatKind.CritDamage,
-                ChrysosVanillaStage.PostMoonLord,
-                "Moon Lord"
-            ),
-        ];
+    private static ChrysosLedgerMiniTrace[] BuildMiniStatTraces()
+    {
+        NihilityProgression.MinorTraceDefinition[] defs = NihilityProgression.MinorTraces;
+        var result = new ChrysosLedgerMiniTrace[defs.Length];
+        for (int i = 0; i < defs.Length; i++)
+            result[i] = BuildMiniTrace(defs[i]);
+        return result;
+    }
 
     private static ChrysosLedgerMiniTrace BuildMiniTrace(
-        string id,
-        ChrysosLedgerMiniStatKind kind,
-        ChrysosVanillaStage reqStage,
-        string bossName
+        NihilityProgression.MinorTraceDefinition def
     )
     {
-        bool isCrit = kind == ChrysosLedgerMiniStatKind.CritDamage;
-        string nameKey = LedgerPrefix + (isCrit ? "MiniTraces.CritName" : "MiniTraces.DamageName");
-        string bonusKey =
-            LedgerPrefix + (isCrit ? "MiniTraces.CritBonus" : "MiniTraces.DamageBonus");
-        string descKey =
-            LedgerPrefix + (isCrit ? "MiniTraces.CritDescription" : "MiniTraces.DamageDescription");
+        (ChrysosLedgerMiniStatKind kind, string nameKey, string bonusKey, string descKey) =
+            def.Stat switch
+            {
+                NihilityProgression.MinorTraceStat.CritDamage => (
+                    ChrysosLedgerMiniStatKind.CritDamage,
+                    "MiniTraces.CritName",
+                    "MiniTraces.CritBonus",
+                    "MiniTraces.CritDescription"
+                ),
+                NihilityProgression.MinorTraceStat.DefPen => (
+                    ChrysosLedgerMiniStatKind.DefPen,
+                    "MiniTraces.DefPenName",
+                    "MiniTraces.DefPenBonus",
+                    "MiniTraces.DefPenDescription"
+                ),
+                _ => (
+                    ChrysosLedgerMiniStatKind.Damage,
+                    "MiniTraces.DamageName",
+                    "MiniTraces.DamageBonus",
+                    "MiniTraces.DamageDescription"
+                ),
+            };
+        int pct = (int)MathF.Round(def.Bonus * 100f);
 
         return new ChrysosLedgerMiniTrace
         {
-            Id = id,
+            Id = def.Id,
             StatKind = kind,
-            GetName = () => Language.GetTextValue(nameKey),
-            GetBonusLabel = () =>
-                Language.GetTextValue(
-                    bonusKey,
-                    GetStageTableValue(WeepCompatibility.IsCalamityBalanceActive, reqStage, isCrit)
-                ),
-            GetUnlockBossName = () => bossName,
-            IsUnlocked = () => IsMiniTraceUnlocked(reqStage),
+            GetName = () => Language.GetTextValue(LedgerPrefix + nameKey),
+            GetBonusLabel = () => Language.GetTextValue(LedgerPrefix + bonusKey, pct),
+            GetUnlockBossName = () => def.UnlockBossName,
+            IsUnlocked = () => IsMiniTraceUnlocked(def.RequiredStage),
             GetDescription = _ =>
-            {
-                bool isCal = WeepCompatibility.IsCalamityBalanceActive;
-                int val = GetStageTableValue(isCal, reqStage, isCrit);
-                string profile = Language.GetTextValue(GetBalanceProfileLabelKey(isCal));
-                return Language.GetTextValue(descKey, bossName, val, profile);
-            },
+                Language.GetTextValue(LedgerPrefix + descKey, def.UnlockBossName, pct),
         };
     }
 
-    internal static bool IsMiniTraceUnlocked(ChrysosVanillaStage reqVanilla)
-    {
-        if (ChrysosProgression.IsCalamityLoaded)
-        {
-            return (int)ChrysosProgression.CalamityStage
-                >= NihilityProgression.MapVanillaToCalamityStageIndex(reqVanilla);
-        }
-
-        return ChrysosProgression.VanillaStage >= reqVanilla;
-    }
+    internal static bool IsMiniTraceUnlocked(ChrysosVanillaStage reqVanilla) =>
+        NihilityProgression.IsMinorTraceUnlocked(reqVanilla);
 
     internal static int GetStageTableValue(
         bool isCalamity,

@@ -44,8 +44,8 @@
       "StatKind": "Damage"
     },
     {
-      "Id": "MiniCrit_WoF",
-      "StatKind": "CritDamage"
+      "Id": "MiniPen_WoF",
+      "StatKind": "DefPen"
     },
     {
       "Id": "MiniDmg_WoF",
@@ -60,8 +60,8 @@
       "StatKind": "Damage"
     },
     {
-      "Id": "MiniDmg_Plantera",
-      "StatKind": "Damage"
+      "Id": "MiniPen_Plantera",
+      "StatKind": "DefPen"
     },
     {
       "Id": "MiniCrit_Golem",
@@ -72,10 +72,10 @@
       "StatKind": "Damage"
     },
     {
-      "Id": "MiniCrit_MoonLord",
-      "StatKind": "CritDamage"
+      "Id": "MiniDmg_MoonLord",
+      "StatKind": "Damage"
     }
   ],
   "EidolonCount": 7,
-  "CustomStatCount": 7
+  "CustomStatCount": 8
 }

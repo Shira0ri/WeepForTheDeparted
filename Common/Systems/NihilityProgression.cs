@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.InteropServices;
 using ChrysosLib;
 using Terraria;
 using Terraria.ModLoader;
@@ -8,11 +9,161 @@ namespace WeepForTheDeparted.Common.Systems;
 
 /// <summary>
 /// Progression bridge between ChrysosLib's global stage tracker and WeepForTheDeparted's
-/// weapon scaling, Ascension Traces (A2/A4/A6), Eidolons (E1-E6 + EX), and 15 Nihility Inscriptions.
+/// weapon scaling, Ascension Traces (A2/A4/A6), Minor Traces, Eidolons (E1-E6 + EX), and 15 Nihility Inscriptions.
 /// </summary>
 public static class NihilityProgression
 {
     public const string AcheronHeirKey = "Acheron";
+
+    internal enum MinorTraceStat
+    {
+        Damage = 0,
+        CritDamage = 1,
+        DefPen = 2,
+    }
+
+    internal readonly record struct MinorTraceDefinition(
+        string Id,
+        MinorTraceStat Stat,
+        ChrysosVanillaStage RequiredStage,
+        string UnlockBossName,
+        float Bonus
+    );
+
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct MinorTraceTotals(
+        float DamageBonus,
+        float CritDamageBonus,
+        float DefPenBonus
+    );
+
+    internal static readonly MinorTraceDefinition[] MinorTraces =
+    [
+        // Left A2 branch (indices 0..2)
+        new(
+            "MiniCrit_EoC",
+            MinorTraceStat.CritDamage,
+            ChrysosVanillaStage.PostEoC,
+            "Eye of Cthulhu",
+            0.05f
+        ),
+        new(
+            "MiniDmg_Skeletron",
+            MinorTraceStat.Damage,
+            ChrysosVanillaStage.PostSkeletron,
+            "Skeletron",
+            0.04f
+        ),
+        new(
+            "MiniPen_WoF",
+            MinorTraceStat.DefPen,
+            ChrysosVanillaStage.PostWallOfFlesh,
+            "Wall of Flesh",
+            0.05f
+        ),
+        // Right A4 branch (indices 3..5)
+        new(
+            "MiniDmg_WoF",
+            MinorTraceStat.Damage,
+            ChrysosVanillaStage.PostWallOfFlesh,
+            "Wall of Flesh",
+            0.05f
+        ),
+        new(
+            "MiniCrit_Mech2",
+            MinorTraceStat.CritDamage,
+            ChrysosVanillaStage.PostMech2,
+            "2nd Mechanical Boss",
+            0.08f
+        ),
+        new(
+            "MiniDmg_AllMechs",
+            MinorTraceStat.Damage,
+            ChrysosVanillaStage.PostAllMechs,
+            "All 3 Mechanical Bosses",
+            0.06f
+        ),
+        // Top A6 branch (indices 6..7)
+        new(
+            "MiniPen_Plantera",
+            MinorTraceStat.DefPen,
+            ChrysosVanillaStage.PostPlantera,
+            "Plantera",
+            0.07f
+        ),
+        new(
+            "MiniCrit_Golem",
+            MinorTraceStat.CritDamage,
+            ChrysosVanillaStage.PostGolem,
+            "Golem",
+            0.11f
+        ),
+        // Bottom Domain branch (indices 8..9)
+        new(
+            "MiniDmg_Cultist",
+            MinorTraceStat.Damage,
+            ChrysosVanillaStage.PostCultist,
+            "Lunatic Cultist",
+            0.07f
+        ),
+        new(
+            "MiniDmg_MoonLord",
+            MinorTraceStat.Damage,
+            ChrysosVanillaStage.PostMoonLord,
+            "Moon Lord",
+            0.08f
+        ),
+    ];
+
+    internal static bool IsMinorTraceUnlocked(ChrysosVanillaStage reqVanilla)
+    {
+        if (ChrysosProgression.IsCalamityLoaded)
+        {
+            return (int)ChrysosProgression.CalamityStage
+                >= MapVanillaToCalamityStageIndex(reqVanilla);
+        }
+
+        return ChrysosProgression.VanillaStage >= reqVanilla;
+    }
+
+    internal static MinorTraceTotals GetActiveMinorTraceTotals() =>
+        GetMinorTraceTotalsForUnlocked(IsMinorTraceUnlocked);
+
+    internal static MinorTraceTotals GetMinorTraceTotalsForStage(ChrysosVanillaStage stage) =>
+        GetMinorTraceTotalsForUnlocked(req => stage >= req);
+
+    internal static MinorTraceTotals GetMinorTraceTotalsForCalamityStage(
+        ChrysosCalamityStage stage
+    ) => GetMinorTraceTotalsForUnlocked(req => (int)stage >= MapVanillaToCalamityStageIndex(req));
+
+    private static MinorTraceTotals GetMinorTraceTotalsForUnlocked(
+        Func<ChrysosVanillaStage, bool> isUnlocked
+    )
+    {
+        float dmg = 0f;
+        float critDmg = 0f;
+        float defPen = 0f;
+        foreach (MinorTraceDefinition trace in MinorTraces)
+        {
+            if (!isUnlocked(trace.RequiredStage))
+                continue;
+
+            switch (trace.Stat)
+            {
+                case MinorTraceStat.Damage:
+                    dmg += trace.Bonus;
+                    break;
+                case MinorTraceStat.CritDamage:
+                    critDmg += trace.Bonus;
+                    break;
+                case MinorTraceStat.DefPen:
+                    defPen += trace.Bonus;
+                    break;
+            }
+        }
+
+        return new MinorTraceTotals(dmg, critDmg, defPen);
+    }
 
     public static bool IsAscensionUnlocked(int index) =>
         index switch

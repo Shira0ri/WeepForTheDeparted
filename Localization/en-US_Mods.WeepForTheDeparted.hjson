@@ -6,6 +6,7 @@ Items: {
 		LedgerHintBound: Press [[c/F5D078:{0}]] or click the HUD to open the Chrysos Ledger for abilities, Traces, and Eidolons.
 		LedgerHintUnbound: Click the HUD (or bind a key in Controls) to open the Chrysos Ledger for abilities, Traces, and Eidolons.
 		Scaling: Profile: [c/F5D078:{0}] · Stage: [c/F5D078:{1}] · Base DMG: [c/F5D078:{2} (+{3})] · Bonus CRIT Rate: [c/F5D078:+{4}%]
+		MinorTraces: Minor Traces: [c/F5D078:+{0}%] DMG · [c/F5D078:+{1}%] CRIT DMG · [c/F5D078:+{2}%] DEF Pen
 	}
 
 	NihilityDebugItem: {
@@ -227,6 +228,8 @@ NihilityLedger: {
 		SlashedDream: Slashed Dream
 		OverflowDreamCap: Overflow Dream Cap
 		BalanceProfile: Balance Profile
+		MinorTraces: Minor Traces
+		MinorTracesFormat: "+{0}% DMG · +{1}% CDMG · +{2}% PEN"
 		ActiveInscriptions: Active Inscriptions
 	}
 
@@ -372,12 +375,15 @@ NihilityLedger: {
 	}
 
 	MiniTraces: {
-		DamageName: DMG Scaling
-		CritName: CRIT Scaling
-		DamageBonus: Base DMG: {0}
-		CritBonus: Bonus CRIT: +{0}%
-		DamageDescription: World-progression milestone tracking Naught's base DMG table after defeating {0} (Base DMG: [c/F5D078:{1}], [c/B8A8C8:{2}] profile). Ledger display only; no separate stat bonus is stacked on top of weapon scaling.
-		CritDescription: World-progression milestone tracking Naught's bonus CRIT Rate table after defeating {0} (Bonus CRIT Rate: [c/F5D078:+{1}%], [c/B8A8C8:{2}] profile). Ledger display only; no separate stat bonus is stacked on top of weapon scaling.
+		DamageName: DMG Boost
+		CritName: CRIT DMG Boost
+		DefPenName: DEF Pen Boost
+		DamageBonus: +{0}% Naught DMG
+		CritBonus: +{0}% CRIT DMG
+		DefPenBonus: +{0}% DEF Pen
+		DamageDescription: Minor Trace unlocked after defeating {0}. Increases Naught's weapon DMG by [c/F5D078:+{1}%] (additive with gear and [c/C896FF:Thunder Core]).
+		CritDescription: Minor Trace unlocked after defeating {0}. Increases Naught's CRIT DMG by [c/F5D078:+{1}%] (additive with [c/C896FF:Still Water]).
+		DefPenDescription: Minor Trace unlocked after defeating {0}. Grants Naught [c/F5D078:+{1}%] Scaling DEF Pen (additive with [c/C896FF:Karma Sever] and the 4th-strike Precision Rail).
 	}
 
 	Eidolons: {

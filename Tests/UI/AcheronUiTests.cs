@@ -609,6 +609,7 @@ public static class AcheronUiTests
         var miniIds = new HashSet<string>(StringComparer.Ordinal);
         int dmgCount = 0;
         int critCount = 0;
+        int defPenCount = 0;
         foreach (ChrysosLedgerMiniTrace mini in minis!)
         {
             Check(
@@ -620,11 +621,20 @@ public static class AcheronUiTests
                 mini.StatKind
                     is ChrysosLedgerMiniStatKind.Damage
                         or ChrysosLedgerMiniStatKind.CritDamage
+                        or ChrysosLedgerMiniStatKind.DefPen
             );
-            if (mini.StatKind == ChrysosLedgerMiniStatKind.Damage)
-                dmgCount++;
-            else
-                critCount++;
+            switch (mini.StatKind)
+            {
+                case ChrysosLedgerMiniStatKind.Damage:
+                    dmgCount++;
+                    break;
+                case ChrysosLedgerMiniStatKind.CritDamage:
+                    critCount++;
+                    break;
+                case ChrysosLedgerMiniStatKind.DefPen:
+                    defPenCount++;
+                    break;
+            }
             Check(mini.GetName is not null && !string.IsNullOrEmpty(mini.GetName()));
             Check(mini.GetBonusLabel is not null && !string.IsNullOrEmpty(mini.GetBonusLabel()));
             Check(
@@ -637,8 +647,41 @@ public static class AcheronUiTests
             );
         }
 
-        Check(dmgCount > 0 && critCount > 0);
+        Check(dmgCount == 5 && critCount == 3 && defPenCount == 2);
+        VerifyMinorTraceProgressionTotals();
         VerifyStageTableValueParity();
+    }
+
+    private static void VerifyMinorTraceProgressionTotals()
+    {
+        NihilityProgression.MinorTraceTotals preBoss =
+            NihilityProgression.GetMinorTraceTotalsForStage(ChrysosVanillaStage.PreBoss);
+        Check(
+            preBoss.DamageBonus == 0f && preBoss.CritDamageBonus == 0f && preBoss.DefPenBonus == 0f
+        );
+
+        NihilityProgression.MinorTraceTotals wof = NihilityProgression.GetMinorTraceTotalsForStage(
+            ChrysosVanillaStage.PostWallOfFlesh
+        );
+        Check(MathF.Abs(wof.DamageBonus - 0.09f) < 0.0001f);
+        Check(MathF.Abs(wof.CritDamageBonus - 0.05f) < 0.0001f);
+        Check(MathF.Abs(wof.DefPenBonus - 0.05f) < 0.0001f);
+
+        NihilityProgression.MinorTraceTotals postMl =
+            NihilityProgression.GetMinorTraceTotalsForStage(ChrysosVanillaStage.PostMoonLord);
+        Check(MathF.Abs(postMl.DamageBonus - 0.30f) < 0.0001f);
+        Check(MathF.Abs(postMl.CritDamageBonus - 0.24f) < 0.0001f);
+        Check(MathF.Abs(postMl.DefPenBonus - 0.12f) < 0.0001f);
+
+        NihilityProgression.MinorTraceTotals calPostMl =
+            NihilityProgression.GetMinorTraceTotalsForCalamityStage(
+                ChrysosCalamityStage.PostMoonLord
+            );
+        Check(
+            MathF.Abs(calPostMl.DamageBonus - 0.30f) < 0.0001f
+                && MathF.Abs(calPostMl.CritDamageBonus - 0.24f) < 0.0001f
+                && MathF.Abs(calPostMl.DefPenBonus - 0.12f) < 0.0001f
+        );
     }
 
     private static void VerifyStageTableValueParity()

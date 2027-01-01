@@ -109,6 +109,52 @@ CALAMITY_STAGE_TO_TABLE_IDX = {
 }
 
 
+VANILLA_STAGE_ENUM = {
+    "PreBoss": 0,
+    "PostKingSlime": 1,
+    "PostEoC": 2,
+    "PostEvilBoss": 3,
+    "PostQueenBee": 4,
+    "PostSkeletron": 5,
+    "PostWallOfFlesh": 6,
+    "PostQueenSlime": 7,
+    "PostMech1": 8,
+    "PostMech2": 9,
+    "PostAllMechs": 10,
+    "PostPlantera": 11,
+    "PostGolem": 12,
+    "PostFishron": 13,
+    "PostEmpress": 14,
+    "PostCultist": 15,
+    "PostMoonLord": 16,
+}
+
+# Mirrors NihilityProgression.MapVanillaToCalamityStageIndex
+VANILLA_TO_CALAMITY_STAGE_IDX = {
+    0: 0, 1: 1, 2: 2, 3: 3, 4: 3, 5: 5, 6: 6, 7: 6,
+    8: 7, 9: 8, 10: 9, 11: 10, 12: 11, 13: 11, 14: 11, 15: 13, 16: 14,
+}
+
+
+def parse_minor_traces(text: str) -> list[dict]:
+    m = re.search(r"MinorTraces\s*=\s*\[(.*?)\];", text, re.S)
+    if not m:
+        raise ValueError("Could not find MinorTraces array in NihilityProgression.cs")
+    entries = []
+    for stat, stage, bonus in re.findall(
+        r'new\(\s*"[^"]+"\s*,\s*MinorTraceStat\.(\w+)\s*,\s*ChrysosVanillaStage\.(\w+)\s*,\s*"[^"]+"\s*,\s*([-+]?\d+(?:\.\d+)?)f?\s*\)',
+        m.group(1),
+    ):
+        entries.append({
+            "stat": stat,
+            "vanilla_stage": VANILLA_STAGE_ENUM[stage],
+            "bonus": float(bonus),
+        })
+    if not entries:
+        raise ValueError("Parsed empty MinorTraces array")
+    return entries
+
+
 def parse_cs_int_array(text: str, name: str) -> list[int]:
     m = re.search(rf"{name}\s*=\s*\{{([^}}]+)\}}", text, re.S)
     if not m:
@@ -174,6 +220,9 @@ def load_weep_balance() -> dict:
         "e4_ult_mult": parse_const("E4UltimateDamageMult"),
         "rail_def_pen": parse_const("SureHitRailDefPen"),
         "rail_knot_bonus": parse_const("SureHitRailKnotBonusPerStack"),
+        "minor_traces": parse_minor_traces(
+            (WEEP_ROOT / "Common" / "Systems" / "NihilityProgression.cs").read_text(encoding="utf-8")
+        ),
     }
 
 
@@ -206,6 +255,7 @@ def simulate_rotation(
     sure_hit_double_hit_mult: float = 0.45,
     e4_ult_mult: float = 1.18,
     is_post_ml: bool = False,
+    minor_def_pen: float = 0.0,
     soul_override: str | None = None,
     tide_override: str | None = None,
     ruin_override: str | None = None,
@@ -609,7 +659,7 @@ def simulate_rotation(
     active_domain_def_shred = prof["E4DomainDefenseShredFraction"] if ef["e4"] else prof["DomainDefenseShredFraction"]
     active_domain_dr_shred = prof["E4DomainDrShredFraction"] if ef["e4"] else prof["DomainDrShredFraction"]
     domain_def_shred = active_domain_def_shred * shred_uptime
-    scaling_def_shred = rail_def_pen * (dmg_hit4_rail / total_kit)
+    scaling_def_shred = minor_def_pen + rail_def_pen * (dmg_hit4_rail / total_kit)
     domain_dr_shred = active_domain_dr_shred * shred_uptime
     withered_dr_bypass = 0.0
     karma_dr_bypass = 0.0
@@ -661,6 +711,45 @@ def simulate_rotation(
             "charm": dmg_charm_procs / total_kit * 100.0,
         },
     }
+
+
+def _stage_minor_trace_bonuses(wb: dict, track: str, era: str, stage: str) -> tuple[float, float, float]:
+    """Return (damage_pct, crit_damage_pct, def_pen_pct) unlocked from MinorTraces at this stage."""
+    traces = wb.get("minor_traces") or ()
+    if not traces:
+        return 0.0, 0.0, 0.0
+    if track == "vanilla":
+        stage_idx = VANILLA_STAGE_TO_TABLE_IDX[stage]
+    else:
+        stage_idx = CALAMITY_STAGE_TO_TABLE_IDX[(era, stage)]
+    dmg = 0.0
+    crit_dmg = 0.0
+    def_pen = 0.0
+    for tr in traces:
+        req = tr["vanilla_stage"]
+        if track == "calamity":
+            req = VANILLA_TO_CALAMITY_STAGE_IDX[req]
+        if stage_idx < req:
+            continue
+        stat = tr["stat"]
+        if stat == "Damage":
+            dmg += tr["bonus"]
+        elif stat == "CritDamage":
+            crit_dmg += tr["bonus"]
+        elif stat == "DefPen":
+            def_pen += tr["bonus"]
+    return dmg, crit_dmg, def_pen
+
+
+def _solve_base_dmg_with_extras(target_kit_dps, st, boss_def, boss_dr, profile, kit, extra):
+    lo, hi = 1.0, 50000.0
+    for _ in range(40):
+        mid = 0.5 * (lo + hi)
+        if shb.eval_dps(mid, st, boss_def, boss_dr, profile, kit, extra=extra, is_lmb=False) < target_kit_dps:
+            lo = mid
+        else:
+            hi = mid
+    return max(1, round(hi))
 
 
 def _stage_bonus_crit_pct(wb: dict, track: str, era: str, stage: str, node: str, has_sig: bool) -> float:
@@ -723,8 +812,9 @@ def build_sim_profile(
         era, stage = rep_stage[node]
         st = stats[(era, stage, "M")]
         atk_spd = st["atk_spd"]
+        _, minor_crit_dmg, minor_def_pen = _stage_minor_trace_bonuses(wb, track, era, stage)
         crit_c = _stage_crit_and_tier(wb, track, era, stage, node, st["crit_pct"], has_sig)
-        crit_d = 2.0 + st["crit_dmg_pct"]
+        crit_d = 2.0 + st["crit_dmg_pct"] + minor_crit_dmg
         is_post_ml = (era == "calamity_post_ml") or (era == "vanilla" and stage == "Endgame")
         sim = simulate_rotation(
             prof,
@@ -743,6 +833,7 @@ def build_sim_profile(
             sure_hit_double_hit_mult=wb["sure_hit_double_hit_mult"],
             e4_ult_mult=wb["e4_ult_mult"],
             is_post_ml=is_post_ml,
+            minor_def_pen=minor_def_pen,
         )
         sim_rows.append(sim)
         kit_nodes[node] = {
@@ -799,13 +890,14 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
         if key not in stats:
             return None
         s_st = stats[key]
+        _, s_minor_crit_dmg, s_minor_def_pen = _stage_minor_trace_bonuses(wb, track_name, era_name, stage_name)
         s_crit_c = _stage_crit_and_tier(wb, track_name, era_name, stage_name, "E6", s_st["crit_pct"], has_sig)
         return simulate_rotation(
             wb[track_name],
             "E6",
             s_st["atk_spd"],
             crit_chance=s_crit_c,
-            crit_dmg_mult=2.0 + s_st["crit_dmg_pct"],
+            crit_dmg_mult=2.0 + s_st["crit_dmg_pct"] + s_minor_crit_dmg,
             scenario=scenario,
             has_sig=has_sig,
             ext_debuffs=ext_debuffs,
@@ -817,6 +909,7 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
             sure_hit_double_hit_mult=wb["sure_hit_double_hit_mult"],
             e4_ult_mult=wb["e4_ult_mult"],
             is_post_ml=post_ml,
+            minor_def_pen=s_minor_def_pen,
         )
 
     def _kit_from_sim(sim_data: dict) -> dict:
@@ -875,11 +968,21 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
             index = CALAMITY_STAGE_TO_TABLE_IDX[(era, stage)]
             current_damage = wb["calamity_dmg"][index]
         bonus_crit = _stage_bonus_crit_pct(wb, track, era, stage, node, has_sig)
+        minor_dmg, minor_crit_dmg, minor_def_pen = _stage_minor_trace_bonuses(wb, track, era, stage)
         target = float(source[target_col])
         boss_def = float(source["def"])
         boss_dr = float(source["dr"])
-        lmb_extras = {"crit_pct": float(bonus_crit)}
-        kit_extras = {"crit_pct": float(bonus_crit)}
+        lmb_extras = {
+            "crit_pct": float(bonus_crit),
+            "dmg_pct": minor_dmg,
+            "crit_dmg": minor_crit_dmg,
+            "def_shred": minor_def_pen,
+        }
+        kit_extras = {
+            "crit_pct": float(bonus_crit),
+            "dmg_pct": minor_dmg,
+            "crit_dmg": minor_crit_dmg,
+        }
         dr_to_ap = _zero_dr_armor_pen(kit, boss_def, boss_dr)
         if dr_to_ap > 0.0:
             kit_extras["armor_pen"] = dr_to_ap
@@ -890,13 +993,16 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
                 stage_kit["def_shred"] = kit["scaling_def_shred"]
             else:
                 stage_kit["def_shred"] = max(0.0, kit["def_shred"] - kit["domain_def_shred"])
-        solved_damage = solved[track][(era, stage)]["base_dmg"]
-        if override_sim is not None or stage_kit is not kit:
-            desired_kit = target * 1.10
-            mnl_raw = source.get("mnl_dps")
-            if mnl_raw:
-                desired_kit = min(desired_kit, float(mnl_raw))
+        desired_kit = target * 1.10
+        mnl_raw = source.get("mnl_dps")
+        if mnl_raw:
+            desired_kit = min(desired_kit, float(mnl_raw))
+        if wb.get("minor_traces"):
+            solved_damage = _solve_base_dmg_with_extras(desired_kit, st, boss_def, boss_dr, profile, stage_kit, kit_extras)
+        elif override_sim is not None or stage_kit is not kit:
             solved_damage = shb.solve_base_dmg(desired_kit, st, boss_def, boss_dr, profile, stage_kit)
+        else:
+            solved_damage = solved[track][(era, stage)]["base_dmg"]
         solved_damage = max(solved_damage, prev_solved[track])
         prev_solved[track] = solved_damage
         lmb_dps = shb.eval_dps(current_damage, st, boss_def, boss_dr, profile, stage_kit, extra=lmb_extras, is_lmb=True)
@@ -910,7 +1016,8 @@ def audit_rows(wb: dict, profiles: dict, sim_rows: dict, scenario: str, rail_hit
         "ext_debuffs": ext_debuffs, "target_source": source_provenance(CURVE_CSV),
         "input_source": source_provenance(STATS_CSV),
         "balance_source": [source_provenance(WEEP_ROOT / "Common" / "Tuning" / "WeepBalance.cs"),
-                           source_provenance(WEEP_ROOT / "Common" / "Tuning" / "WeepLightConeTuning.cs")],
+                           source_provenance(WEEP_ROOT / "Common" / "Tuning" / "WeepLightConeTuning.cs"),
+                           source_provenance(WEEP_ROOT / "Common" / "Systems" / "NihilityProgression.cs")],
     }
     for row in rows:
         row["comparability"] = provenance
