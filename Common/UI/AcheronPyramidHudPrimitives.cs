@@ -83,6 +83,7 @@ internal static class AcheronPyramidHudPrimitives
         int activeSegs = Math.Max(1, (int)MathF.Ceiling(totalSegs * clamped));
         float step = MathHelper.TwoPi / totalSegs;
         float segLength = (radius * step) + 0.85f;
+        var sourceRect = new Rectangle(0, 0, 1, 1);
         var origin = new Vector2(0.5f, 0.5f);
         var scale = new Vector2(segLength, thickness);
 
@@ -95,7 +96,7 @@ internal static class AcheronPyramidHudPrimitives
             sb.Draw(
                 pixel,
                 pos,
-                null,
+                sourceRect,
                 color,
                 angle + MathHelper.PiOver2,
                 origin,
