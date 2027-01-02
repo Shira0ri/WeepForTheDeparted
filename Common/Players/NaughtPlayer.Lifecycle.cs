@@ -33,7 +33,7 @@ public partial class NaughtPlayer : ModPlayer
     private void ResetCommonTransientTimers()
     {
         UltLockedSlot = -1;
-        suspendedState.Reset();
+        ChrysosSuspendedStateHelper.ClearSuspendedPlayer(Player, ref suspendedState);
         lastKnownNaughtItem = null;
         fallbackNaughtItem = null;
         ResetUltVisualAndCameraState(immediateCamera: true);
@@ -91,7 +91,7 @@ public partial class NaughtPlayer : ModPlayer
         DomainHoldTimer = 0;
         UltLockedSlot = -1;
         Debuffs.ClearLastHitCount();
-        suspendedState.Reset();
+        ChrysosSuspendedStateHelper.ClearSuspendedPlayer(Player, ref suspendedState);
         ResetUltVisualAndCameraState(immediateCamera: true);
     }
 

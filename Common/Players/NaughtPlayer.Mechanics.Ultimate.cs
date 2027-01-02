@@ -44,6 +44,7 @@ public partial class NaughtPlayer : ModPlayer
         if (Main.netMode != NetmodeID.SinglePlayer || isPartial)
             DomainNet.EndUlt(this, isPartial);
         UltLockedSlot = -1;
+        ChrysosSuspendedStateHelper.ClearSuspendedPlayer(Player);
         return false;
     }
 
