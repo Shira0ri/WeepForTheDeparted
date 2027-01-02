@@ -38,7 +38,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             CrimsonKnotPresentationBridge.SpawnAmbientDebuffDust(
                 npc,
                 hasWitheredRiver,
-                HasAbyssGripDebuff(npc),
                 CrimsonKnotStacks,
                 IsUltPresented()
             );

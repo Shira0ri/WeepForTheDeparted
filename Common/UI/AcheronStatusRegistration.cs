@@ -18,7 +18,6 @@ internal static class AcheronStatusRegistration
 {
     internal const string LocalizationPrefix = AcheronStatusSummaries.LocalizationPrefix;
 
-    internal const string AbyssGripId = "WeepForTheDeparted/AbyssGrip";
     internal const string WitheredRiverId = "WeepForTheDeparted/WitheredRiver";
     internal const string NihilityDomainId = "WeepForTheDeparted/NihilityDomain";
     internal const string MirageFizzleId = "WeepForTheDeparted/MirageFizzle";
@@ -43,7 +42,6 @@ internal static class AcheronStatusRegistration
 
     internal static readonly string[] AllIds =
     [
-        AbyssGripId,
         WitheredRiverId,
         NihilityDomainId,
         MirageFizzleId,
@@ -56,7 +54,6 @@ internal static class AcheronStatusRegistration
 
     [StructLayout(LayoutKind.Auto)]
     internal readonly record struct StatusBuffTypes(
-        int AbyssGrip,
         int WitheredRiver,
         int NihilityDomain,
         int MirageFizzle,
@@ -75,7 +72,6 @@ internal static class AcheronStatusRegistration
     public static void RegisterAll()
     {
         var buffTypes = new StatusBuffTypes(
-            AbyssGrip: ModContent.BuffType<AbyssGripDebuff>(),
             WitheredRiver: ModContent.BuffType<WitheredRiverDebuff>(),
             NihilityDomain: ModContent.BuffType<NihilityDomainDebuff>(),
             MirageFizzle: ModContent.BuffType<MirageFizzleDebuff>(),
@@ -122,14 +118,6 @@ internal static class AcheronStatusRegistration
                 "NihilityDomain",
                 "Crimson Nihility",
                 AcheronStatusSummaries.GetNihilityDomainSummary
-            ),
-            BuildDebuffDescriptor(
-                AbyssGripId,
-                buffTypes.AbyssGrip,
-                priority: 180,
-                "AbyssGrip",
-                "The Abyss",
-                AcheronStatusSummaries.GetAbyssGripSummary
             ),
             BuildDebuffDescriptor(
                 WitheredRiverId,

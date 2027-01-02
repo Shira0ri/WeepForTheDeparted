@@ -10,7 +10,6 @@ namespace WeepForTheDeparted.Tests;
 internal static class AcheronStatusRegistrationTests
 {
     private static readonly AcheronStatusRegistration.StatusBuffTypes TestBuffTypes = new(
-        AbyssGrip: 9001,
         WitheredRiver: 9002,
         NihilityDomain: 9003,
         MirageFizzle: 9004,
@@ -20,6 +19,7 @@ internal static class AcheronStatusRegistrationTests
     internal static void Run()
     {
         VerifyRegistrationMetadata();
+        VerifyRetiredAbyssGripNotRegistered();
         VerifyNullAndFreshNpcSafety();
         VerifySummaryAndDisplayNameAccuracy();
         VerifyTimedReadingHelpersAndSegments();
@@ -36,8 +36,8 @@ internal static class AcheronStatusRegistrationTests
             IReadOnlyList<ChrysosEnemyStatusDescriptor> heirEntries =
                 ChrysosStatusRegistry.GetDescriptorsForHeir(NihilityProgression.AcheronHeirKey);
             Check(
-                heirEntries.Count == 9,
-                $"Expected 9 registered statuses for Acheron, found {heirEntries.Count}."
+                heirEntries.Count == 8,
+                $"Expected 8 registered statuses for Acheron, found {heirEntries.Count}."
             );
 
             int debuffCount = 0;
@@ -115,9 +115,26 @@ internal static class AcheronStatusRegistrationTests
                 }
             }
 
-            Check(debuffCount == 5, $"Expected 5 debuffs, found {debuffCount}.");
+            Check(debuffCount == 4, $"Expected 4 debuffs, found {debuffCount}.");
             Check(markCount == 4, $"Expected 4 custom marks, found {markCount}.");
             Check(sawCrimsonKnot, "CrimsonKnot descriptor not checked.");
+        }
+        finally
+        {
+            AcheronStatusRegistration.Unload();
+        }
+    }
+
+    private static void VerifyRetiredAbyssGripNotRegistered()
+    {
+        AcheronStatusRegistration.Unload();
+        try
+        {
+            AcheronStatusRegistration.RegisterAllForTest(TestBuffTypes);
+            Check(
+                !ChrysosStatusRegistry.TryGetById("WeepForTheDeparted/AbyssGrip", out _),
+                "Retired AbyssGrip enemy status must not be registered."
+            );
         }
         finally
         {
@@ -198,19 +215,6 @@ internal static class AcheronStatusRegistrationTests
         {
             AcheronStatusRegistration.RegisterAllForTest(TestBuffTypes);
 
-            Check(
-                ChrysosStatusRegistry.TryGetById(
-                    AcheronStatusRegistration.AbyssGripId,
-                    out var abyss
-                ) && abyss is not null,
-                "Missing AbyssGrip descriptor."
-            );
-            string abyssName = abyss!.GetDisplayName!();
-            Check(
-                string.Equals(abyssName, "The Abyss", StringComparison.Ordinal),
-                $"Expected AbyssGrip display name 'The Abyss', got '{abyssName}'."
-            );
-
             string crucibleZero = AcheronStatusSummaries.FormatShadowCrucibleSummary(overlap: 0);
             Check(
                 crucibleZero.StartsWith("Void Affliction · 1x DoT amp;", StringComparison.Ordinal),
@@ -242,12 +246,6 @@ internal static class AcheronStatusRegistrationTests
                     && !withered.Contains("armor-pen fallback", StringComparison.Ordinal)
                     && !withered.Contains("Proportional", StringComparison.Ordinal),
                 $"WitheredRiver summary missing Void Affliction / Naught-only DR Bypass wording: '{withered}'."
-            );
-
-            string abyssSummary = AcheronStatusSummaries.GetAbyssGripSummary(null, default);
-            Check(
-                abyssSummary.StartsWith("Void Affliction ·", StringComparison.Ordinal),
-                $"AbyssGrip summary must start with Void Affliction label: '{abyssSummary}'."
             );
 
             string domainSummary = AcheronStatusSummaries.GetNihilityDomainSummary(null, default);
@@ -409,8 +407,7 @@ internal static class AcheronStatusRegistrationTests
             $"Expected 0 descriptors after Unload(), found {remaining.Count}."
         );
         Check(
-            !ChrysosStatusRegistry.TryGetByBuffType(TestBuffTypes.AbyssGrip, out _)
-                && !ChrysosStatusRegistry.TryGetByBuffType(TestBuffTypes.WitheredRiver, out _)
+            !ChrysosStatusRegistry.TryGetByBuffType(TestBuffTypes.WitheredRiver, out _)
                 && !ChrysosStatusRegistry.TryGetByBuffType(TestBuffTypes.NihilityDomain, out _)
                 && !ChrysosStatusRegistry.TryGetByBuffType(TestBuffTypes.MirageFizzle, out _)
                 && !ChrysosStatusRegistry.TryGetByBuffType(TestBuffTypes.ShadowCrucible, out _),

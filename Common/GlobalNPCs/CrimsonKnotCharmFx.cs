@@ -155,23 +155,6 @@ internal static class CrimsonKnotCharmFx
         }
     }
 
-    internal static void SpawnAbyssGripDust(NPC npc)
-    {
-        Vector2 dustPos =
-            npc.position
-            + new Vector2(Main.rand.NextFloat(npc.width), Main.rand.NextFloat(npc.height));
-        bool violetMote = Main.rand.NextBool(3);
-        var d = Dust.NewDustPerfect(
-            dustPos,
-            violetMote ? DustID.Shadowflame : DustID.CrimsonTorch,
-            new Vector2(Main.rand.NextFloat(-0.4f, 0.4f), Main.rand.NextFloat(-0.55f, 0.25f)),
-            130,
-            violetMote ? new Color(185, 75, 255) : new Color(235, 35, 75),
-            violetMote ? 0.90f : 0.80f
-        );
-        d.noGravity = true;
-    }
-
     internal static void SpawnCrucibleDetonationFx(
         Vector2 fxPos,
         int finalBurst,
@@ -239,7 +222,6 @@ internal static class CrimsonKnotCharmFx
     internal static void SpawnAmbientDebuffDust(
         NPC npc,
         bool hasWitheredRiver,
-        bool hasAbyssGrip,
         int crimsonKnotStacks,
         bool isUltPresented
     )
@@ -256,9 +238,6 @@ internal static class CrimsonKnotCharmFx
 
         if (hasWitheredRiver)
             SpawnWitheredRiverDust(npc);
-
-        if (hasAbyssGrip && Main.rand.NextBool(8))
-            SpawnAbyssGripDust(npc);
     }
 
     internal static Vector2 ComputeAnchorWorldPosition(NPC anchor, out bool isBoss)

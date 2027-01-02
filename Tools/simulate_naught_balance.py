@@ -229,6 +229,7 @@ def load_weep_balance() -> dict:
 def node_flags(node: str) -> dict:
     idx = shb.UNLOCK_ORDER.index(node)
     return {
+        "a4": idx >= shb.UNLOCK_ORDER.index("A4"),
         "e1": idx >= shb.UNLOCK_ORDER.index("E1"),
         "e2": idx >= shb.UNLOCK_ORDER.index("E2"),
         "e3": idx >= shb.UNLOCK_ORDER.index("E3"),
@@ -236,6 +237,13 @@ def node_flags(node: str) -> dict:
         "e5": idx >= shb.UNLOCK_ORDER.index("E5"),
         "e6": idx >= shb.UNLOCK_ORDER.index("E6"),
     }
+
+
+def compute_abyss_final_damage_bonus(distinct_debuffs: int, curve: list[float]) -> float:
+    """Mirror NaughtCombatMath.ComputeAbyssFinalDamageBonus."""
+    if distinct_debuffs <= 0 or not curve:
+        return 0.0
+    return float(curve[min(distinct_debuffs, len(curve)) - 1])
 
 
 def simulate_rotation(
@@ -268,11 +276,11 @@ def simulate_rotation(
     if scenario == "basekit":
         soul, tide, ruin = None, None, None
     elif scenario == "starter_charms":
-        soul, tide, ruin = "RedOni", "AbyssGrip", "ThunderCore"
+        soul, tide, ruin = "RedOni", None, "ThunderCore"
     else:
         # Charmed progression:
         # Soul: RedOni (Pre-Boss) -> NamelessDecoy (A2..E1) -> MirageWeft (E2+)
-        # Tide: AbyssGrip (Pre-Boss..A6) -> WitheredRiver (E1+)
+        # Tide: None (Pre-Boss..A6) -> WitheredRiver (E1+)  [A4 The Abyss is permanent base-kit]
         # Ruin: ThunderCore (Pre-Boss..E2) -> KarmaSever (E3..E5) -> SynchronizedExecution (E6)
         if idx == 0:
             soul = "RedOni"
@@ -280,7 +288,7 @@ def simulate_rotation(
             soul = "NamelessDecoy"
         else:
             soul = "MirageWeft"
-        tide = "AbyssGrip" if idx < shb.UNLOCK_ORDER.index("E1") else "WitheredRiver"
+        tide = None if idx < shb.UNLOCK_ORDER.index("E1") else "WitheredRiver"
         if idx < shb.UNLOCK_ORDER.index("E3"):
             ruin = "ThunderCore"
         elif idx < shb.UNLOCK_ORDER.index("E6"):
@@ -346,8 +354,7 @@ def simulate_rotation(
     domain_shred_timer = 0
     domain_shred_ticks = 0
     rail_shred_credit = 0.5
-    abyss_grip_applied = False
-    abyss_debuff_stack_sum = 0.0
+    has_a4 = ef["a4"]
 
     # Slashed Dream & Crimson Knot state
     dream = int(prof["RedOniOpenerDream"]) if soul == "RedOni" else 0
@@ -410,13 +417,11 @@ def simulate_rotation(
         knots = min(9, knots + 1)
 
     def apply_hit_debuffs():
-        nonlocal abyss_grip_applied, self_debuff_global_cd, self_debuff_tide_cd, self_debuff_sig_cd
+        nonlocal self_debuff_global_cd, self_debuff_tide_cd, self_debuff_sig_cd
         global_cd = int(prof["SelfDebuffGlobalCooldownTicks"])
         cd_ticks = int(prof["SelfDebuffCooldownTicks"])
-        if tide == "AbyssGrip":
-            abyss_grip_applied = True
         if (
-            tide in ("AbyssGrip", "WitheredRiver")
+            tide == "WitheredRiver"
             and self_debuff_global_cd <= 0
             and self_debuff_tide_cd <= 0
         ):
@@ -468,15 +473,6 @@ def simulate_rotation(
                 self_debuff_ext_cds[i] -= 1
         if thunder_buff_timer > 0:
             thunder_buff_timer -= 1
-
-        if tide == "AbyssGrip" and abyss_grip_applied:
-            active_unique = 1  # AbyssGripDebuff itself
-            if domain_shred_timer > 0:
-                active_unique += 1  # NihilityDomainDebuff
-            if has_sig:
-                active_unique += 1  # MirageFizzleDebuff
-            active_unique += max(0, ext_debuffs)
-            abyss_debuff_stack_sum += min(int(prof["AbyssGripMaxDebuffs"]), active_unique)
 
         # E2 passive Slashed Dream
         if ef["e2"]:
@@ -654,34 +650,41 @@ def simulate_rotation(
     pure_lmb_total = pure_lmb_hits_per_sec * pure_lmb_hit_mult * lmb_overcap * (SIM_TICKS / 60.0)
 
     dmg_ult_with_ex = dmg_ult + dmg_ex
-    total_kit = dmg_lmb + dmg_dash + dmg_volley + dmg_rift_dot + dmg_ult_with_ex + dmg_charm_procs
+    raw_total_kit = dmg_lmb + dmg_dash + dmg_volley + dmg_rift_dot + dmg_ult_with_ex + dmg_charm_procs
+    # A4 ("The Abyss"): permanent Post-Evil-Boss base-kit self-only Final DMG multiplier on Naught damage.
+    # Counts distinct non-Void-Affliction debuffs only (Mirage Fizzle + external debuffs; excludes Crimson Nihility / Withered River / Shadow Crucible).
+    non_void_debuffs = (1 if has_sig else 0) + max(0, ext_debuffs)
+    abyss_bonus = (
+        compute_abyss_final_damage_bonus(non_void_debuffs, prof["AbyssDamageBonusByDebuffCount"])
+        if has_a4
+        else 0.0
+    )
+    abyss_mult = 1.0 + abyss_bonus
+    total_kit = raw_total_kit * abyss_mult
     kit_mult = total_kit / pure_lmb_total
     shred_uptime = domain_shred_ticks / SIM_TICKS
     active_domain_def_shred = prof["E4DomainDefenseShredFraction"] if ef["e4"] else prof["DomainDefenseShredFraction"]
     active_domain_dr_shred = prof["E4DomainDrShredFraction"] if ef["e4"] else prof["DomainDrShredFraction"]
     domain_def_shred = active_domain_def_shred * shred_uptime
-    scaling_def_shred = minor_def_pen + rail_def_pen * (dmg_hit4_rail / total_kit)
+    scaling_def_shred = minor_def_pen + rail_def_pen * (dmg_hit4_rail / raw_total_kit)
     domain_dr_shred = active_domain_dr_shred * shred_uptime
     withered_dr_bypass = 0.0
     karma_dr_bypass = 0.0
     eff_vuln = 0.0
 
-    # Tide charm passive debuff multipliers
-    if tide == "AbyssGrip":
-        avg_abyss_debuffs = abyss_debuff_stack_sum / SIM_TICKS
-        eff_vuln += prof["AbyssGripPerDebuff"] * avg_abyss_debuffs
-    elif tide == "WitheredRiver":
+    # Tide / Ruin charm passive debuff multipliers
+    if tide == "WitheredRiver":
         withered_dr_bypass += prof["WitheredRiverDrPeel"]
     if ruin == "KarmaSever":
         # True-ult strikes get full def pen + DR bypass; E6 inherited strikes (NaughtHeldSwing, NaughtSlashVisual,
         # NaughtCycleSlash, OctoboltCrossRift — excluding NaughtDash) get KarmaSeverE6Scale DR bypass only.
         dmg_true_ult = dmg_ult_with_ex + dmg_true_ult_charm
         dmg_e6_inherited = dmg_lmb + dmg_volley + dmg_rift_dot
-        scaling_def_shred += prof["KarmaSeverUltDefPen"] * (dmg_true_ult / total_kit)
+        scaling_def_shred += prof["KarmaSeverUltDefPen"] * (dmg_true_ult / raw_total_kit)
         karma_weight = dmg_true_ult
         if ef["e6"]:
             karma_weight += prof["KarmaSeverE6Scale"] * dmg_e6_inherited
-        karma_dr_bypass += prof["KarmaSeverBossDrPeel"] * (karma_weight / total_kit)
+        karma_dr_bypass += prof["KarmaSeverBossDrPeel"] * (karma_weight / raw_total_kit)
 
     eff_def_shred = 1.0 - (1.0 - min(1.0, domain_def_shred)) * (1.0 - min(1.0, scaling_def_shred))
     charm_dr_bypass = withered_dr_bypass + karma_dr_bypass
@@ -691,6 +694,7 @@ def simulate_rotation(
         "node": node,
         "loadout": f"{soul or '-'}/{tide or '-'}/{ruin or '-'}",
         "kit_mult": kit_mult,
+        "abyss_final_dmg_bonus": abyss_bonus,
         "def_shred": eff_def_shred,
         "domain_def_shred": domain_def_shred,
         "scaling_def_shred": scaling_def_shred,
@@ -704,12 +708,12 @@ def simulate_rotation(
         "ult_casts": ult_casts,
         "ex_procs": ex_procs,
         "shares": {
-            "lmb": dmg_lmb / total_kit * 100.0,
-            "dash": dmg_dash / total_kit * 100.0,
-            "volley": dmg_volley / total_kit * 100.0,
-            "rift_dot": dmg_rift_dot / total_kit * 100.0,
-            "ult": dmg_ult_with_ex / total_kit * 100.0,
-            "charm": dmg_charm_procs / total_kit * 100.0,
+            "lmb": dmg_lmb / raw_total_kit * 100.0,
+            "dash": dmg_dash / raw_total_kit * 100.0,
+            "volley": dmg_volley / raw_total_kit * 100.0,
+            "rift_dot": dmg_rift_dot / raw_total_kit * 100.0,
+            "ult": dmg_ult_with_ex / raw_total_kit * 100.0,
+            "charm": dmg_charm_procs / raw_total_kit * 100.0,
         },
     }
 

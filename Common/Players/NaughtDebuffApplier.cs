@@ -26,24 +26,6 @@ internal static class NaughtDebuffApplier
         bool HasEidolon4
     );
 
-    internal static void TryApplyAbyssGrip(
-        Player player,
-        NPC target,
-        bool hasAuthority,
-        bool hasAbyssGrip,
-        int duration,
-        Func<Player, NPC, int, int, int> applyDebuff
-    )
-    {
-        if (target == null || !hasAuthority || !hasAbyssGrip)
-            return;
-        if (!CrimsonKnotTargeting.IsDebuffTarget(target))
-            return;
-
-        NPC anchor = CrimsonKnotTargeting.ResolveKnotAnchor(target) ?? target;
-        applyDebuff(player, anchor, ModContent.BuffType<AbyssGripDebuff>(), duration);
-    }
-
     internal static int ExtendInitialBossDebuff(
         NPC target,
         int debuffType,

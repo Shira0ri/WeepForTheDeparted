@@ -64,13 +64,6 @@ public partial class CrimsonKnotSystem : ModSystem
             CrimsonKnotGlobalNpc.ComputeKnotWorldPosition(npc, out isBoss);
     }
 
-    public override void PostSetupContent()
-    {
-        ChrysosCombatModifiers.RegisterCappedVulnerabilityProvider(
-            CrimsonKnotGlobalNpc.GetAbyssGripVulnerability
-        );
-    }
-
     private static void ClearProjectileCooldowns()
     {
         WeepBalance.AdvanceWorldGeneration();

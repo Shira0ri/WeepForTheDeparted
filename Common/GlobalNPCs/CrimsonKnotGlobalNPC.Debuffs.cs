@@ -104,25 +104,13 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             : -1;
     }
 
-    public static float GetAbyssGripVulnerability(NPC npc)
-    {
-        int debuffCount = CrimsonKnotDebuffCoordinator.GetAbyssGripDebuffCount(npc);
-        if (debuffCount <= 0)
-            return 0f;
-
-        NaughtPlayer.GetAbyssGripScaling(out float perDebuff, out int maxDebuffs);
-        return Math.Min(debuffCount, maxDebuffs) * perDebuff;
-    }
-
     private static bool HasWitheredRiverFallback(NPC npc) =>
-        npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var data)
+        ModContent.GetInstance<CrimsonKnotGlobalNpc>() is not null
+        && npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var data)
         && data.WitheredRiverFallbackTimer > 0;
 
     public static bool HasWitheredRiverDebuff(NPC npc) =>
         CrimsonKnotDebuffCoordinator.HasWitheredRiverDebuff(npc, HasWitheredRiverFallback);
-
-    public static bool HasAbyssGripDebuff(NPC npc) =>
-        CrimsonKnotDebuffCoordinator.HasAbyssGripDebuff(npc);
 
     public static int CountUniqueDebuffs(NPC target, int excludeBuffType = -1) =>
         CrimsonKnotTargeting.CountUniqueDebuffs(target, excludeBuffType);

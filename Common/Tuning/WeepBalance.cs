@@ -171,8 +171,7 @@ public static class WeepBalance
         StillWaterCritDamage = 0.06f,
 
         // Tide Charms
-        AbyssGripPerDebuff = 0.022f,
-        AbyssGripMaxDebuffs = 3,
+        AbyssDamageBonusByDebuffCount = ImmutableArray.Create(0.02f, 0.05f, 0.09f, 0.14f, 0.20f),
         BloodLotusBaseMult = 0.90f,
         BloodLotusKnotMult = 0.11f,
         BloodLotusMaxRadiusPx = 184f,
@@ -304,7 +303,6 @@ public static class WeepBalance
     public const int E2CombatTimeoutTicks = 360;
     public const int MarionetteCycleIntervalTicks = 900;
     public const int BalefireBindCooldownTicks = 540;
-    public const int AbyssGripDebuffDurationTicks = 360;
     public const int WitheredRiverDebuffDurationTicks = 360;
     public const int BaseCycleSlashCount = 4;
     public const int SureHitMiniCutMinTicks = 14;

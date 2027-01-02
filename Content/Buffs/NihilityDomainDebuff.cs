@@ -8,8 +8,6 @@ namespace WeepForTheDeparted.Content.Buffs;
 
 public class NihilityDomainDebuff : ModBuff
 {
-    public override string Texture => "WeepForTheDeparted/Content/Buffs/AbyssGripDebuff";
-
     public override void SetStaticDefaults()
     {
         Main.debuff[Type] = true;

@@ -141,11 +141,4 @@ public partial class NaughtPlayer : ModPlayer
         )
             TryApplyTideHitDebuffs(target);
     }
-
-    public static void GetAbyssGripScaling(out float perDebuff, out int maxDebuffs)
-    {
-        NaughtBalanceProfile profile = WeepBalance.Active;
-        perDebuff = profile.AbyssGripPerDebuff;
-        maxDebuffs = profile.AbyssGripMaxDebuffs;
-    }
 }

@@ -20,7 +20,7 @@ I'm looking for artists! The art assets listed below are currently AI-generated 
 
 - **Mod Icon:** `icon.png`
 - **Weapons & Items:** `Naught.png`, `NaughtBlade.png`, `NaughtSheath.png`, `NaughtSheathBody.png`, `NaughtUltBlade.png`, `NaughtUnsheathHilt.png`, `AlongThePassingShore.png`, `AlongThePassingShoreCard.png`
-- **Buff & Debuff Icons:** `AbyssGripDebuff.png`, `MirageFizzleDebuff.png`, `RainleafCooldownBuff.png`, `ShadowCrucibleDebuff.png`, `SiphonHasteBuff.png`, `StillWaterFocusBuff.png`, `WitheredRiverDebuff.png`
+- **Buff & Debuff Icons:** `MirageFizzleDebuff.png`, `NihilityDomainDebuff.png`, `RainleafCooldownBuff.png`, `ShadowCrucibleDebuff.png`, `SiphonHasteBuff.png`, `StillWaterFocusBuff.png`, `WitheredRiverDebuff.png`
 - **Projectiles & VFX Textures:** `CrimsonKnotPurple.png`, `CrimsonKnotRed.png`, `BloodLotusBloom.png`, `CrimsonFlowerBloom.png`, `DimensionalExplosion.png`, `DriftingPetal.png`
 
 If you're interested, DM me on Discord: **@katashihaya**.

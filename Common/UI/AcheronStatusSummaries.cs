@@ -50,25 +50,6 @@ internal static class AcheronStatusSummaries
         return CrimsonKnotTargeting.CountUniqueDebuffs(npc);
     }
 
-    internal static string GetAbyssGripSummary(NPC? npc, ChrysosCustomStatusReading reading)
-    {
-        NaughtPlayer.GetAbyssGripScaling(out float perDebuff, out int maxDebuffs);
-        int debuffCount = SafeCountUniqueDebuffs(npc);
-        int effectiveCount = Math.Min(debuffCount, maxDebuffs);
-        float vulnPct = effectiveCount * perDebuff * 100f;
-        float perPct = perDebuff * 100f;
-        int capPct = (int)MathF.Round(ChrysosLibTuning.MaxVulnerabilityFraction * 100f);
-        return StatusText(
-            "AbyssGrip.Summary",
-            "Void Affliction · {0:0.#}% Vulnerability (+{1:0.#}%/debuff, {2}/{3} debuffs; {4}% cap)",
-            vulnPct,
-            perPct,
-            effectiveCount,
-            maxDebuffs,
-            capPct
-        );
-    }
-
     internal static string GetWitheredRiverSummary(NPC? npc, ChrysosCustomStatusReading reading)
     {
         int peelPct = WeepTextFormatting.ToPercent(WeepBalance.Active.WitheredRiverDrPeel);

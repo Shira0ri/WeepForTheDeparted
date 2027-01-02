@@ -263,14 +263,12 @@ internal sealed class CrimsonKnotPresentationBridge
     internal static void SpawnAmbientDebuffDust(
         NPC npc,
         bool hasWitheredRiver,
-        bool hasAbyssGrip,
         int crimsonKnotStacks,
         bool isUltPresented
     ) =>
         CrimsonKnotCharmFx.SpawnAmbientDebuffDust(
             npc,
             hasWitheredRiver,
-            hasAbyssGrip,
             crimsonKnotStacks,
             isUltPresented
         );

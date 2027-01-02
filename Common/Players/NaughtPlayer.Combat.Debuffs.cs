@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -15,19 +16,8 @@ public partial class NaughtPlayer : ModPlayer
     {
         if (!WeepNet.Authority)
             return;
-        TryApplyAbyssGripDebuff(target);
         TryApplyWitheredRiverDebuff(target);
     }
-
-    public void TryApplyAbyssGripDebuff(NPC target) =>
-        NaughtDebuffApplier.TryApplyAbyssGrip(
-            Player,
-            target,
-            WeepNet.Authority,
-            HasAbyssGrip,
-            AbyssGripDebuffDuration,
-            static (p, a, d, dur) => AttributedNpcDebuffSystem.Apply(p, a, d, dur)
-        );
 
     public void TryApplyWitheredRiverDebuff(NPC target)
     {
@@ -125,6 +115,9 @@ public partial class NaughtPlayer : ModPlayer
     public bool IsUltimateProjectile(Projectile? proj) =>
         IsTrueUltimateStrike(proj) || IsE6InheritedUltimateStrike(proj);
 
+    internal void SetSuppressNaughtHitModifiersForTests(bool suppress) =>
+        strikeState.SuppressNaughtHitModifiers = suppress;
+
     public void ApplyNaughtHitModifiers(
         NPC target,
         ref NPC.HitModifiers modifiers,
@@ -136,10 +129,14 @@ public partial class NaughtPlayer : ModPlayer
     {
         ArgumentNullException.ThrowIfNull(damageType);
         if (
-            strikeState.SuppressNaughtHitModifiers
-            || target == null
+            target == null
             || !target.active
-            || !WeepCompatibility.IsNaughtDamageClass(damageType)
+            || NaughtCombatMath.ShouldSkipNaughtHitModifiers(
+                strikeState.SuppressNaughtHitModifiers,
+                TrueDamageHelper.IsDealingTrueDamage,
+                target,
+                damageType
+            )
         )
             return;
 
@@ -188,19 +185,23 @@ public partial class NaughtPlayer : ModPlayer
         );
         NaughtCombatMath.ApplyDrBypassModifiers(Player, target, ref modifiers, in bypassRequest);
 
-        if (
-            NaughtCombatMath.CanApplyE1NativeCritBonus(
-                damageType,
-                strikeState.IsInsideStrikeNPC,
-                HasEidolon1,
-                baseCritChanceForNative
-            )
-        )
-            NaughtCombatMath.ApplyE1NativeCritBonus(
+        bool canApplyAbyss = isNaughtHit && HasAbyssGrip;
+        bool canApplyE1Crit = NaughtCombatMath.CanApplyE1NativeCritBonus(
+            damageType,
+            strikeState.IsInsideStrikeNPC,
+            HasEidolon1,
+            baseCritChanceForNative
+        );
+        if (canApplyAbyss || canApplyE1Crit)
+        {
+            NaughtCombatMath.ApplyDebuffScaledHitModifiers(
                 CrimsonKnotTargeting.CountUniqueDebuffs(target),
                 ref modifiers,
                 profile,
+                canApplyAbyss,
+                canApplyE1Crit,
                 baseCritChanceForNative
             );
+        }
     }
 }

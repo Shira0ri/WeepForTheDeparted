@@ -133,11 +133,6 @@ Buffs: {
 		Description: Increases the wielder's True Melee CRIT Rate by [c/F5D078:{0}%] and CRIT DMG by [c/F5D078:{1}%] while using Naught.
 	}
 
-	AbyssGripDebuff: {
-		DisplayName: The Abyss
-		Description: "[c/C896FF:Void Affliction] · Inflicts Vulnerability on this enemy target for each distinct debuff on it (up to [c/F5D078:{0}%])."
-	}
-
 	WitheredRiverDebuff: {
 		DisplayName: Withered River
 		Description: "[c/C896FF:Void Affliction] · Incoming Naught hits against this enemy target gain [c/F5D078:{0}%] DR Bypass."
@@ -352,8 +347,8 @@ NihilityLedger: {
 			Name: The Abyss
 			Badge: A4
 			Cost: Ascension IV · Base Kit
-			Brief: Naught hits inflict The Abyss, increasing DMG taken based on distinct debuffs on the enemy target.
-			Description: Naught hits inflict the [c/C896FF:Void Affliction] The Abyss, applying [c/F5D078:{0}%] Vulnerability per distinct debuff on the enemy target, up to [c/F5D078:{1}%] at [c/F5D078:{2}] debuffs.
+			Brief: Naught deals increased Final DMG against debuffed enemy targets, escalating with up to [c/F5D078:5] distinct debuffs.
+			Description: Naught deals [c/F5D078:+{0}%] / [c/F5D078:+{1}%] / [c/F5D078:+{2}%] / [c/F5D078:+{3}%] / [c/F5D078:+{4}%] increased Final DMG against enemy targets afflicted with [c/F5D078:1] / [c/F5D078:2] / [c/F5D078:3] / [c/F5D078:4] / [c/F5D078:5+] distinct debuffs.
 		}
 
 		ThunderCore: {
@@ -582,11 +577,6 @@ InscriptionsUI: {
 
 UI: {
 	EnemyStatus: {
-		AbyssGrip: {
-			Name: The Abyss
-			Summary: Void Affliction · {0:0.#}% Vulnerability (+{1:0.#}%/debuff, {2}/{3} debuffs; {4}% cap)
-		}
-
 		WitheredRiver: {
 			Name: Withered River
 			Summary: Void Affliction · Incoming Naught hits gain {0}% DR Bypass ({1}% cap)

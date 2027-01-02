@@ -250,7 +250,6 @@ public partial class NaughtPlayer : ModPlayer
         LastRewardedThunderBarrage = lastThunderBarrage;
     }
 
-    public const int AbyssGripDebuffDuration = WeepBalance.AbyssGripDebuffDurationTicks;
     public const int WitheredRiverDebuffDuration = WeepBalance.WitheredRiverDebuffDurationTicks;
 
     public const int BaseCycleSlashCount = WeepBalance.BaseCycleSlashCount;

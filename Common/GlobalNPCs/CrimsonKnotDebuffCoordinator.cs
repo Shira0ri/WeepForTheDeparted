@@ -190,10 +190,4 @@ internal static class CrimsonKnotDebuffCoordinator
 
         return false;
     }
-
-    internal static bool HasAbyssGripDebuff(NPC npc) =>
-        CrimsonKnotCharmEngine.HasAnchorOrSelfDebuff(npc, ModContent.BuffType<AbyssGripDebuff>());
-
-    internal static int GetAbyssGripDebuffCount(NPC npc) =>
-        HasAbyssGripDebuff(npc) ? CrimsonKnotTargeting.CountUniqueDebuffs(npc) : 0;
 }

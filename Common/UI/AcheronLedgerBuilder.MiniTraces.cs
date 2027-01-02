@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Immutable;
 using System.Globalization;
 using ChrysosLib;
 using ChrysosLib.UI;
@@ -50,15 +51,18 @@ internal static partial class AcheronLedgerBuilder
                 Language.GetTextValue(LedgerPrefix + "Traces.AbyssGrip.Brief"),
             GetDescription = static _ =>
             {
-                NaughtBalanceProfile p = WeepBalance.Active;
+                ImmutableArray<float> curve = WeepBalance.Active.AbyssDamageBonusByDebuffCount;
+                static string FormatStep(ImmutableArray<float> steps, int index) =>
+                    index < steps.Length
+                        ? (steps[index] * 100f).ToString("0.#", CultureInfo.InvariantCulture)
+                        : "0";
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.AbyssGrip.Description",
-                    (p.AbyssGripPerDebuff * 100f).ToString("0.#", CultureInfo.InvariantCulture),
-                    (p.AbyssGripPerDebuff * p.AbyssGripMaxDebuffs * 100f).ToString(
-                        "0.#",
-                        CultureInfo.InvariantCulture
-                    ),
-                    p.AbyssGripMaxDebuffs
+                    FormatStep(curve, 0),
+                    FormatStep(curve, 1),
+                    FormatStep(curve, 2),
+                    FormatStep(curve, 3),
+                    FormatStep(curve, 4)
                 );
             },
         };

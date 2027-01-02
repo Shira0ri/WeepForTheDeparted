@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Immutable;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -436,6 +437,57 @@ internal static class NaughtCombatMath
             profile.KarmaSeverBossDrPeel * karmaEffectiveness,
             priorPeel
         );
+    }
+
+    internal static bool ShouldSkipNaughtHitModifiers(
+        bool suppressNaughtHitModifiers,
+        bool isDealingTrueDamage,
+        NPC? target,
+        DamageClass damageType
+    ) =>
+        suppressNaughtHitModifiers
+        || isDealingTrueDamage
+        || target == null
+        || !target.active
+        || !WeepCompatibility.IsNaughtDamageClass(damageType);
+
+    internal static float ComputeAbyssFinalDamageBonus(
+        int distinctDebuffs,
+        ImmutableArray<float> curve
+    )
+    {
+        if (distinctDebuffs <= 0 || curve.IsDefaultOrEmpty)
+            return 0f;
+
+        return curve[Math.Min(distinctDebuffs, curve.Length) - 1];
+    }
+
+    internal static void ApplyDebuffScaledHitModifiers(
+        int distinctDebuffs,
+        ref NPC.HitModifiers modifiers,
+        NaughtBalanceProfile profile,
+        bool applyAbyss,
+        bool applyE1Crit,
+        int baseCritChanceForNative
+    )
+    {
+        if (applyAbyss)
+        {
+            float abyssBonus = ComputeAbyssFinalDamageBonus(
+                distinctDebuffs,
+                profile.AbyssDamageBonusByDebuffCount
+            );
+            if (abyssBonus > 0f)
+                modifiers.FinalDamage *= 1f + abyssBonus;
+        }
+
+        if (applyE1Crit)
+            ApplyE1NativeCritBonus(
+                distinctDebuffs,
+                ref modifiers,
+                profile,
+                baseCritChanceForNative
+            );
     }
 
     internal static void ApplyE1NativeCritBonus(

@@ -307,24 +307,58 @@ class SimulatorContractTests(unittest.TestCase):
         )
         self.assertLess(big_dash["karma_dr_bypass"], full_scale["karma_dr_bypass"])
 
-    def test_abyss_grip_respects_max_debuffs_and_active_debuff_count(self):
+    def test_a4_abyss_permanent_convex_final_dmg_and_void_exclusion(self):
         wb = simulator.load_weep_balance()
+        expected_curve = [0.02, 0.05, 0.09, 0.14, 0.20]
+        for track in ("vanilla", "calamity"):
+            prof = wb[track]
+            self.assertNotIn("AbyssGripPerDebuff", prof)
+            self.assertNotIn("AbyssGripMaxDebuffs", prof)
+            self.assertEqual(prof["AbyssDamageBonusByDebuffCount"], expected_curve)
+
         prof = wb["vanilla"]
-        low_debuffs = simulator.simulate_rotation(
-            prof, "Pre-Boss", atk_spd_bonus=0.10, scenario="charmed", has_sig=False, ext_debuffs=0
+        # Pre-A4 nodes receive 0% A4 bonus and 0 vuln even with external debuffs.
+        pre_a4 = simulator.simulate_rotation(
+            prof, "A2", atk_spd_bonus=0.10, scenario="charmed", has_sig=True, ext_debuffs=4
         )
-        three_debuffs = simulator.simulate_rotation(
-            prof, "Pre-Boss", atk_spd_bonus=0.10, scenario="charmed", has_sig=True, ext_debuffs=1
+        self.assertEqual(pre_a4["abyss_final_dmg_bonus"], 0.0)
+        self.assertEqual(pre_a4["vuln"], 0.0)
+
+        # At A4 and beyond (including E1+ where WitheredRiver occupies Tide and basekit with no charms),
+        # A4 applies the exact convex curve as a self-only Final DMG multiplier and 0 team-wide vuln.
+        a4_zero = simulator.simulate_rotation(
+            prof, "A4", atk_spd_bonus=0.10, scenario="basekit", has_sig=False, ext_debuffs=0
         )
-        over_cap = simulator.simulate_rotation(
-            prof, "Pre-Boss", atk_spd_bonus=0.10, scenario="charmed", has_sig=True, ext_debuffs=5
+        self.assertEqual(a4_zero["abyss_final_dmg_bonus"], 0.0)
+        self.assertEqual(a4_zero["vuln"], 0.0)
+
+        # Verify Void Affliction exclusion: Domain Crimson Nihility is active during sim (shred_uptime > 0),
+        # yet 0 non-Void debuffs still yields 0.0 A4 bonus.
+        self.assertGreater(a4_zero["shred_uptime"], 0.0)
+
+        zero_curve_prof = copy.deepcopy(prof)
+        zero_curve_prof["AbyssDamageBonusByDebuffCount"] = [0.0, 0.0, 0.0, 0.0, 0.0]
+        for count, expected_bonus in [(1, 0.02), (2, 0.05), (3, 0.09), (4, 0.14), (5, 0.20), (8, 0.20)]:
+            with_a4 = simulator.simulate_rotation(
+                prof, "A4", atk_spd_bonus=0.10, scenario="basekit", has_sig=False, ext_debuffs=count
+            )
+            without_a4 = simulator.simulate_rotation(
+                zero_curve_prof, "A4", atk_spd_bonus=0.10, scenario="basekit", has_sig=False, ext_debuffs=count
+            )
+            self.assertAlmostEqual(with_a4["abyss_final_dmg_bonus"], expected_bonus, places=6)
+            self.assertEqual(with_a4["vuln"], 0.0)
+            self.assertAlmostEqual(
+                with_a4["kit_mult"] / without_a4["kit_mult"],
+                1.0 + expected_bonus,
+                places=6,
+            )
+
+        # E1+ with WitheredRiver equipped still keeps permanent A4 bonus (not replaced by WitheredRiver).
+        e1_with = simulator.simulate_rotation(
+            prof, "E1", atk_spd_bonus=0.10, scenario="charmed", has_sig=True, ext_debuffs=2
         )
-        per = prof["AbyssGripPerDebuff"]
-        max_d = prof["AbyssGripMaxDebuffs"]
-        self.assertGreater(three_debuffs["vuln"], per * 2.5)
-        self.assertLessEqual(three_debuffs["vuln"], per * max_d + 1e-9)
-        self.assertAlmostEqual(three_debuffs["vuln"], over_cap["vuln"], places=6)
-        self.assertLess(low_debuffs["vuln"], three_debuffs["vuln"])
+        self.assertAlmostEqual(e1_with["abyss_final_dmg_bonus"], 0.09, places=6)
+        self.assertEqual(e1_with["vuln"], 0.0)
 
     def test_stage_crit_includes_table_e1_and_lc_crit_and_clamps_at_one(self):
         wb = simulator.load_weep_balance()

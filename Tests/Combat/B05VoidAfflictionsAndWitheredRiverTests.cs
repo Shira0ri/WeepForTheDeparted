@@ -18,7 +18,6 @@ internal static class B05VoidAfflictionsAndWitheredRiverTests
     private const int SyntheticWitheredRiver = 301;
     private const int SyntheticCrimsonNihility = 302;
     private const int SyntheticShadowCrucible = 303;
-    private const int SyntheticAbyssGrip = 304;
     private const int SyntheticMirageFizzle = 305;
 
     internal static void Run()
@@ -40,7 +39,6 @@ internal static class B05VoidAfflictionsAndWitheredRiverTests
         WeepVoidAfflictions.Register(SyntheticWitheredRiver);
         WeepVoidAfflictions.Register(SyntheticCrimsonNihility);
         WeepVoidAfflictions.Register(SyntheticShadowCrucible);
-        WeepVoidAfflictions.Register(SyntheticAbyssGrip);
     }
 
     private static void TestVoidAfflictionsRegistryAndClear()
@@ -52,9 +50,8 @@ internal static class B05VoidAfflictionsAndWitheredRiverTests
             Check(
                 WeepVoidAfflictions.IsVoidAffliction(SyntheticWitheredRiver)
                     && WeepVoidAfflictions.IsVoidAffliction(SyntheticCrimsonNihility)
-                    && WeepVoidAfflictions.IsVoidAffliction(SyntheticShadowCrucible)
-                    && WeepVoidAfflictions.IsVoidAffliction(SyntheticAbyssGrip),
-                "All 4 registered Void Afflictions must return true."
+                    && WeepVoidAfflictions.IsVoidAffliction(SyntheticShadowCrucible),
+                "All 3 registered Void Afflictions must return true."
             );
             Check(
                 !WeepVoidAfflictions.IsVoidAffliction(SyntheticMirageFizzle)
@@ -69,8 +66,7 @@ internal static class B05VoidAfflictionsAndWitheredRiverTests
             Check(
                 !WeepVoidAfflictions.IsVoidAffliction(SyntheticWitheredRiver)
                     && !WeepVoidAfflictions.IsVoidAffliction(SyntheticCrimsonNihility)
-                    && !WeepVoidAfflictions.IsVoidAffliction(SyntheticShadowCrucible)
-                    && !WeepVoidAfflictions.IsVoidAffliction(SyntheticAbyssGrip),
+                    && !WeepVoidAfflictions.IsVoidAffliction(SyntheticShadowCrucible),
                 "WeepVoidAfflictions.Clear must remove all registered buff types."
             );
         }
@@ -91,7 +87,6 @@ internal static class B05VoidAfflictionsAndWitheredRiverTests
                 SyntheticWitheredRiver,
                 SyntheticCrimsonNihility,
                 SyntheticShadowCrucible,
-                SyntheticAbyssGrip,
                 SyntheticMirageFizzle,
                 BuffID.Electrified,
                 BuffID.OnFire
@@ -108,7 +103,6 @@ internal static class B05VoidAfflictionsAndWitheredRiverTests
                 SyntheticWitheredRiver,
                 SyntheticCrimsonNihility,
                 SyntheticShadowCrucible,
-                SyntheticAbyssGrip,
             ];
             for (int i = 0; i < voidIds.Length; i++)
             {
@@ -160,7 +154,6 @@ internal static class B05VoidAfflictionsAndWitheredRiverTests
                 SyntheticWitheredRiver,
                 SyntheticCrimsonNihility,
                 SyntheticShadowCrucible,
-                SyntheticAbyssGrip,
                 SyntheticMirageFizzle,
                 BuffID.Electrified,
                 BuffID.OnFire
@@ -175,8 +168,7 @@ internal static class B05VoidAfflictionsAndWitheredRiverTests
 
             SetBuffSlot(anchor, 0, SyntheticWitheredRiver, 180);
             SetBuffSlot(anchor, 1, SyntheticCrimsonNihility, 180);
-            SetBuffSlot(anchor, 2, SyntheticShadowCrucible, 180);
-            SetBuffSlot(segment, 0, SyntheticAbyssGrip, 180);
+            SetBuffSlot(segment, 0, SyntheticShadowCrucible, 180);
 
             Check(
                 CrimsonKnotTargeting.CountUniqueDebuffs(anchor) == 0,
@@ -217,7 +209,6 @@ internal static class B05VoidAfflictionsAndWitheredRiverTests
                 SyntheticWitheredRiver,
                 SyntheticCrimsonNihility,
                 SyntheticShadowCrucible,
-                SyntheticAbyssGrip,
             ];
             for (int i = 0; i < voidIds.Length; i++)
             {

@@ -75,8 +75,7 @@ public sealed record NaughtBalanceProfile
     public float StillWaterCritDamage { get; init; }
 
     // Tide Charms (Slot 1)
-    public float AbyssGripPerDebuff { get; init; }
-    public int AbyssGripMaxDebuffs { get; init; }
+    public ImmutableArray<float> AbyssDamageBonusByDebuffCount { get; init; }
     public float BloodLotusBaseMult { get; init; }
     public float BloodLotusKnotMult { get; init; }
     public float BloodLotusMaxRadiusPx { get; init; }
