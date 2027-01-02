@@ -1,106 +1,126 @@
+using System;
+using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
-using Terraria.ID;
 using WeepForTheDeparted.Common.Networking;
 
 namespace WeepForTheDeparted.Common.Players;
 
 /// <summary>
-/// Owned Thunder Core barrage queue, interval scheduler, and strike target resolver.
-/// Pure 0-cycle leaf; caller performs the actual projectile spawn.
+/// Owned Thunder Core chain-lightning pulse queue, search-before-shock resolver,
+/// and 3s empty-air hold scheduler. Pure 0-cycle leaf; caller spawns the projectile.
 /// </summary>
 internal sealed class ThunderCoreBarrageController
 {
-    private int pendingBolts;
+    private readonly List<NPC> aoeScratch = new(16);
+    private int pendingPulses;
     private int cooldown;
+    private int holdTicks;
+    private int thunderCoreStacks;
     private WeepNpcRef primaryTarget;
-    private Vector2 fallbackOrigin = Vector2.Zero;
     private DomainEligibilityParams domainEligibility;
-    private int barrageId;
 
-    internal int PendingBolts => pendingBolts;
+    internal int PendingPulses => pendingPulses;
+    internal int HoldTicks => holdTicks;
+    internal int ThunderCoreStacks => thunderCoreStacks;
     internal DomainEligibilityParams DomainEligibility => domainEligibility;
-    internal int LastRewardedBarrage { get; set; }
 
     internal void Clear()
     {
-        pendingBolts = 0;
+        pendingPulses = 0;
         cooldown = 0;
+        holdTicks = 0;
+        thunderCoreStacks = 0;
         primaryTarget = default;
-        fallbackOrigin = Vector2.Zero;
         domainEligibility = DomainEligibilityParams.None;
-    }
-
-    internal void ResetIds()
-    {
-        barrageId = 0;
-        LastRewardedBarrage = 0;
     }
 
     internal void Queue(
         int primaryTargetWhoAmI,
-        Vector2 fallbackPos,
+        int stacks = 0,
         DomainEligibilityParams eligibility = DomainEligibilityParams.None
     )
     {
-        pendingBolts = WeepBalance.ThunderBoltTotalCount;
+        pendingPulses = WeepBalance.ThunderCorePulseCount;
         cooldown = 0;
+        holdTicks = 0;
+        thunderCoreStacks = Math.Clamp(stacks, 0, WeepBalance.ThunderCoreMaxStacks);
         primaryTarget = WeepNpcRef.Of(primaryTargetWhoAmI);
-        fallbackOrigin = fallbackPos;
         domainEligibility = eligibility;
-        barrageId++;
     }
 
-    internal bool TryTickAndPrepareBolt(
+    internal bool TryTickAndPreparePulse(
         Player player,
         bool frozen,
-        out Vector2 strikePos,
-        out int currentBarrageId,
+        out NPC? target,
+        out int stacks,
+        out DomainEligibilityParams eligibility
+    ) =>
+        TryTickAndPreparePulse(
+            player.MountedCenter,
+            frozen,
+            out target,
+            out stacks,
+            out eligibility
+        );
+
+    internal bool TryTickAndPreparePulse(
+        Vector2 playerMountedCenter,
+        bool frozen,
+        out NPC? target,
+        out int stacks,
         out DomainEligibilityParams eligibility
     )
     {
-        strikePos = Vector2.Zero;
-        currentBarrageId = 0;
+        target = null;
+        stacks = 0;
         eligibility = DomainEligibilityParams.None;
 
-        if (pendingBolts <= 0 || frozen || ChrysosDebug.TickPassiveCooldown(ref cooldown))
+        if (pendingPulses <= 0 || frozen || ChrysosDebug.TickPassiveCooldown(ref cooldown))
             return false;
 
-        NPC? target = ResolveTarget(player.MountedCenter);
-        Vector2 resolvedFallback =
-            fallbackOrigin != Vector2.Zero
-                ? fallbackOrigin
-                : player.Center + new Vector2(player.direction * 200f, 0f);
-        Vector2 baseOrigin = target != null ? target.Center : resolvedFallback;
-        strikePos =
-            baseOrigin
-            + new Vector2(Main.rand.NextFloat(-68f, 68f), Main.rand.NextFloat(-24f, 24f));
-        currentBarrageId = barrageId;
+        NPC? resolved = ResolveTarget(playerMountedCenter);
+        if (resolved == null)
+        {
+            holdTicks++;
+            if (holdTicks >= WeepBalance.ThunderCoreHoldTimeoutTicks)
+                Clear();
+            return false;
+        }
+
+        holdTicks = 0;
+        target = resolved;
+        stacks = thunderCoreStacks;
         eligibility = domainEligibility;
 
-        pendingBolts--;
-        if (pendingBolts == 0)
-            domainEligibility = DomainEligibilityParams.None;
-        cooldown =
-            pendingBolts > 0
-                ? ChrysosDebug.PassiveCooldown(WeepBalance.ThunderBoltIntervalTicks)
-                : 0;
+        pendingPulses--;
+        if (pendingPulses == 0)
+            Clear();
+        else
+            cooldown = ChrysosDebug.PassiveCooldown(WeepBalance.ThunderCorePulseIntervalTicks);
         return true;
     }
 
     private NPC? ResolveTarget(Vector2 playerMountedCenter)
     {
         NPC? primary = primaryTarget.Resolve();
-        if (primary != null && ChrysosTargeting.IsDamageableEnemyTarget(primary))
+        if (
+            primary != null
+            && ChrysosTargeting.IsDamageableEnemyTarget(primary)
+            && ChrysosTargeting.IsWithinCanonicalAoeBounds(playerMountedCenter, primary)
+        )
             return primary;
 
-        NPC? fallback = ChrysosTargeting.SelectPrimaryTarget(
+        aoeScratch.Clear();
+        ChrysosTargeting.CollectAoeTargets(
             playerMountedCenter,
-            1600f,
-            requireDamageable: true,
-            routeToClosestDamageableSegment: true
+            aoeScratch,
+            out NPC? fallback,
+            customRadiusPx: null,
+            requireDamageable: true
         );
+        aoeScratch.Clear();
         primaryTarget = WeepNpcRef.Of(fallback?.whoAmI ?? -1);
         return fallback;
     }

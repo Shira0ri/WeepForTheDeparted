@@ -230,6 +230,7 @@ def node_flags(node: str) -> dict:
     idx = shb.UNLOCK_ORDER.index(node)
     return {
         "a4": idx >= shb.UNLOCK_ORDER.index("A4"),
+        "a6": idx >= shb.UNLOCK_ORDER.index("A6"),
         "e1": idx >= shb.UNLOCK_ORDER.index("E1"),
         "e2": idx >= shb.UNLOCK_ORDER.index("E2"),
         "e3": idx >= shb.UNLOCK_ORDER.index("E3"),
@@ -276,12 +277,12 @@ def simulate_rotation(
     if scenario == "basekit":
         soul, tide, ruin = None, None, None
     elif scenario == "starter_charms":
-        soul, tide, ruin = "RedOni", None, "ThunderCore"
+        soul, tide, ruin = "RedOni", None, None
     else:
         # Charmed progression:
         # Soul: RedOni (Pre-Boss) -> NamelessDecoy (A2..E1) -> MirageWeft (E2+)
         # Tide: None (Pre-Boss..A6) -> WitheredRiver (E1+)  [A4 The Abyss is permanent base-kit]
-        # Ruin: ThunderCore (Pre-Boss..E2) -> KarmaSever (E3..E5) -> SynchronizedExecution (E6)
+        # Ruin: None (Pre-Boss..E2) -> KarmaSever (E3..E5) -> SynchronizedExecution (E6)  [A6 Thunder Core is permanent base-kit]
         if idx == 0:
             soul = "RedOni"
         elif idx < shb.UNLOCK_ORDER.index("E2"):
@@ -290,7 +291,7 @@ def simulate_rotation(
             soul = "MirageWeft"
         tide = None if idx < shb.UNLOCK_ORDER.index("E1") else "WitheredRiver"
         if idx < shb.UNLOCK_ORDER.index("E3"):
-            ruin = "ThunderCore"
+            ruin = None
         elif idx < shb.UNLOCK_ORDER.index("E6"):
             ruin = "KarmaSever"
         else:
@@ -355,6 +356,7 @@ def simulate_rotation(
     domain_shred_ticks = 0
     rail_shred_credit = 0.5
     has_a4 = ef["a4"]
+    has_a6 = ef["a6"]
 
     # Slashed Dream & Crimson Knot state
     dream = int(prof["RedOniOpenerDream"]) if soul == "RedOni" else 0
@@ -365,7 +367,6 @@ def simulate_rotation(
     self_debuff_sig_cd = 0
     self_debuff_ext_cds = [0] * max(0, ext_debuffs)
     e2_dream_timer = 0
-    thunder_buff_timer = 0
 
     # Totals in "base weapon hit" equivalents
     dmg_lmb = 0.0
@@ -392,10 +393,6 @@ def simulate_rotation(
             return e4_ult_mult
         return 1.0
 
-    def thunder_mult() -> float:
-        # ThunderCore grants +9% additive melee damage; approximate as ~0.55x of that on net dmg_mult
-        return 1.0 + (prof["ThunderCoreBuffDamage"] * 0.55 if thunder_buff_timer > 0 else 0.0)
-
     def grant_debuff_proc():
         nonlocal dream, knots
         dream = min(14 if ef["e5"] else 12, dream + 1)
@@ -410,7 +407,7 @@ def simulate_rotation(
             prof["ExFollowUpAoeMult"]
             + int(prof["ExFollowUpBounceCount"]) * prof["ExFollowUpBounceMult"]
         )
-        dmg_ex += ex_mult * e4_mult(True, False) * thunder_mult()
+        dmg_ex += ex_mult * e4_mult(True, False)
         ex_cd = int(prof["ExFollowUpCooldownTicks"])
         ex_procs += 1
         dream = min(14 if ef["e5"] else 12, dream + 1)
@@ -471,8 +468,6 @@ def simulate_rotation(
         for i in range(len(self_debuff_ext_cds)):
             if self_debuff_ext_cds[i] > 0:
                 self_debuff_ext_cds[i] -= 1
-        if thunder_buff_timer > 0:
-            thunder_buff_timer -= 1
 
         # E2 passive Slashed Dream
         if ef["e2"]:
@@ -497,26 +492,34 @@ def simulate_rotation(
             res_karma = prof["KarmaSeverResurgeBonusMult"] if ruin == "KarmaSever" else 1.0
 
             ult_mult = 0.0
+            knotted_rainblades = 0
             k_rem = knots
             for _rb in range(3):
                 det = min(3, k_rem)
+                if det > 0:
+                    knotted_rainblades += 1
                 k_rem -= det
                 ult_mult += rb_base + det * rb_knot
             ult_mult += (res_base + k_rem * res_knot) * res_karma
             knots = 0
 
-            ult_dmg = ult_mult * ability_spd_scale * e4_mult(True, False) * thunder_mult()
+            ult_dmg = ult_mult * ability_spd_scale * e4_mult(True, False)
             dmg_ult += ult_dmg
 
-            if ruin == "ThunderCore":
-                # 9 staggered guaranteed-crit thunderbolts + 10s/12s +9% dmg buff + 1 Dream & 1 Knot
-                bolts = 9 * prof["ThunderCoreBoltMult"] * ability_spd_scale * guaranteed_crit_ratio * e4_mult(True, False)
-                dmg_charm_procs += bolts
-                dmg_true_ult_charm += bolts
-                thunder_buff_timer = int(prof["ThunderCoreBuffTicks"])
-                dream = min(14 if ef["e5"] else 12, dream + 1)
-                knots = min(9, knots + 1)
-            elif ruin == "SynchronizedExecution":
+            if has_a6:
+                # A6 Thunder Core (permanent Post-Skeletron base-kit): 6 normal-CRIT chain-lightning pulses
+                # scaled by knotted Rainblades (0..3), zero post-Ult DMG buff, zero Slashed Dream/Knot refund.
+                stack_mult = 1.0 + knotted_rainblades * prof["ThunderCoreStackDamageBonus"]
+                pulses = (
+                    6
+                    * prof["ThunderCorePulseMult"]
+                    * stack_mult
+                    * ability_spd_scale
+                    * e4_mult(True, False)
+                )
+                dmg_ult += pulses
+
+            if ruin == "SynchronizedExecution":
                 # Assume player aligns 4 clones before Ult ~75% of the time (avg 3 effective participating clones)
                 eff_clones = 3.0
                 mirror_rb = 3.0 * eff_clones * prof["SyncMirrorRainbladeMult"] * ability_spd_scale * e4_mult(True, False)
@@ -528,7 +531,7 @@ def simulate_rotation(
         # MirageWeftThread applies no debuff of its own; DebuffRewardSource.MirageWeft only gates existing debuff rewards.
         if soul == "MirageWeft" and mirage_thread_active and clones > 0 and mirage_hit_cd <= 0:
             mirage_hit_cd = eff_mirage_cd
-            dmg_charm_procs += prof["MirageWeftDamageMult"] * ability_spd_scale * thunder_mult()
+            dmg_charm_procs += prof["MirageWeftDamageMult"] * ability_spd_scale
             try_trigger_ex_followup()
 
         # Lingering Cross-Rift DoT ticks
@@ -539,7 +542,7 @@ def simulate_rotation(
             r[0] += 1
             if interval > 0 and RIFT_RIP_OPEN_END <= r[0] < RIFT_LIFETIME:
                 if (r[0] - RIFT_RIP_OPEN_END) % interval == 0:
-                    dmg_rift_dot += r[1] * linger_ratio * e4_mult(False, True) * thunder_mult()
+                    dmg_rift_dot += r[1] * linger_ratio * e4_mult(False, True)
                     apply_hit_debuffs()
             if r[0] < RIFT_LIFETIME:
                 next_rifts.append(r)
@@ -556,7 +559,7 @@ def simulate_rotation(
                 base_cuts_total = 0.30 * base_total
                 finale_mult = 0.70 * base_total * prof["OctoboltRiftBurstMult"]
                 volley_mult = (base_cuts_total + bonus_cuts * unit + finale_mult) * dash_overcap
-                dmg_volley += volley_mult * e4_mult(False, True) * thunder_mult()
+                dmg_volley += volley_mult * e4_mult(False, True)
                 active_rifts.append([1, finale_mult * dash_overcap])
                 rift_count += 1
                 apply_hit_debuffs()
@@ -586,7 +589,7 @@ def simulate_rotation(
 
             d_mults = prof["DashSlashDamageMults"]
             d_mult = d_mults[min(charge_idx, len(d_mults) - 1)]
-            dmg_dash += d_mult * dash_overcap * thunder_mult()
+            dmg_dash += d_mult * dash_overcap
             apply_hit_debuffs()
             combo_step = 0
             beat_elapsed = 0.0
@@ -608,7 +611,7 @@ def simulate_rotation(
                     # sure_hit_double_hit_mult (normal Beat 4 damage, no Rail bonuses).
                     # Inside Domain, off-rail targets still take a normal Beat 4 Sure-Hit (+ echo if in melee reach).
                     knot_mult = 1.0 + knots * rail_knot_bonus
-                    normal_beat4 = beat3_mult * lmb_overcap * e4_mult(False, True) * thunder_mult()
+                    normal_beat4 = beat3_mult * lmb_overcap * e4_mult(False, True)
                     rail_hit = normal_beat4 * knot_mult
                     hit4_rail_part = rail_hit * rail_hit_rate
                     hit4_arc_echo = normal_beat4 * sure_hit_double_hit_mult * (rail_hit_rate * double_hit_rate)
@@ -635,7 +638,7 @@ def simulate_rotation(
                 else:
                     # Beats 1-3 double-hit inside Domain (blade arc + Sure-Hit echo at melee uptime).
                     beat_double = (1.0 + double_hit_rate * sure_hit_double_hit_mult) if in_domain() else 1.0
-                    dmg_lmb += beat_double * lmb_overcap * e4_mult(False, True) * thunder_mult()
+                    dmg_lmb += beat_double * lmb_overcap * e4_mult(False, True)
                 apply_hit_debuffs()
             if beat_elapsed >= beat_dur:
                 combo_step = (combo_step + 1) % 4

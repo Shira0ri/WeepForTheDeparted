@@ -1,16 +1,16 @@
 // ============================================================================
 // ThunderCoreLightning.fx
-// Custom procedural lightning & impact scorch shader for Charm 13: Thunder Core
+// Custom procedural chain-lightning & node impact flash shader for A6: Thunder Core
 // Tuned to Naught's crimson/void-violet palette.
 //
 // BoltTech:
-//   - Dual-frequency jagged trunk converging cleanly onto impact point (v = 1)
-//   - Segmented side branches that grow on discharge and burn out in afterglow
+//   - Dual-frequency jagged trunk pinned cleanly at BOTH endpoints (v = 0 source -> v = 1 target)
+//   - Segmented side branches tapered near endpoints so short & long arcs stay crisp
 //   - Electric bloom + high-frequency flicker + 3-tier crimson/violet/white-hot palette
 //   - Smooth flash -> main discharge -> afterglow fade curve driven by uAge (0..1)
 //
-// ScorchTech:
-//   - Grounded elliptical impact scorch & plasma flash at TargetPos
+// NodeFlashTech:
+//   - Compact un-flattened circular electric core flash on impacted target nodes
 //
 // Premultiplied alpha output for BlendState.AlphaBlend (works inside & outside Nihility Domain)
 // vs_3_0 / ps_3_0
@@ -18,7 +18,7 @@
 
 float4x4 transformMatrix;
 float uTime;        // seconds (flicker)
-float uSeed;        // per-bolt random seed (0..1)
+float uSeed;        // per-arc random seed (0..1)
 float uAge;         // 0..1 normalized lifetime progress
 float uJitter;      // trunk displacement amplitude in UV space
 float uBranch;      // 0..1 side branch intensity
@@ -62,14 +62,15 @@ PSInput VertexShaderFunction(VSInput v)
     return o;
 }
 
-// Jagged trunk offset along vertical coordinate v (0 = sky, 1 = impact point)
+// Jagged trunk offset along arc coordinate v (0 = source node, 1 = target node)
 float TrunkOffset(float v)
 {
-    float n1 = tex2D(noiseSamp, float2(v * 2.4 + uSeed * 1.7, 0.17 + uSeed * 0.5)).r - 0.5;
-    float n2 = tex2D(noiseSamp, float2(v * 6.8 - uSeed * 0.9, 0.63 + uSeed * 0.3)).r - 0.5;
-    // Pin the bottom of the bolt cleanly onto the target impact point
-    float converge = 1.0 - smoothstep(0.64, 1.0, v);
-    return (n1 * 0.65 + n2 * 0.35) * uJitter * converge;
+    float n1 = tex2D(noiseSamp, float2(v * 2.6 + uSeed * 1.7, 0.17 + uSeed * 0.5)).r - 0.5;
+    float n2 = tex2D(noiseSamp, float2(v * 7.2 - uSeed * 0.9, 0.63 + uSeed * 0.3)).r - 0.5;
+    // Pin both endpoints (v = 0 and v = 1) cleanly onto their node centers (guard pow(0, y) NaN on FNA/GLSL)
+    float endSin = saturate(sin(v * 3.14159265));
+    float endPin = pow(max(endSin, 1e-4), 0.72) * saturate(endSin * 1000.0);
+    return (n1 * 0.65 + n2 * 0.35) * uJitter * endPin;
 }
 
 float4 BoltPS(PSInput input) : COLOR0
@@ -78,8 +79,8 @@ float4 BoltPS(PSInput input) : COLOR0
     float v = saturate(input.TexCoords.y);
     float x = (u - 0.5) * 2.0;
 
-    // Three-stage lifecycle: sky flash -> main discharge -> void-violet/crimson afterglow
-    float flash = 1.0 - smoothstep(0.0, 0.14, uAge);
+    // Three-stage lifecycle: arc flash -> main discharge -> void-violet/crimson afterglow
+    float flash = 1.0 - smoothstep(0.0, 0.16, uAge);
     float decay = smoothstep(0.42, 1.0, uAge);
     float live = 1.0 - decay;
 
@@ -90,15 +91,16 @@ float4 BoltPS(PSInput input) : COLOR0
     float d = abs(x - trunk);
 
     // Core & body tighten during main discharge, bloom slightly in afterglow
-    float halfWidth = lerp(0.28, 0.075, smoothstep(0.0, 0.32, uAge)) + flash * 0.30 + decay * 0.05;
-    float core = saturate(1.0 - d / max(halfWidth * 0.32, 1e-4));
+    float halfWidth = lerp(0.28, 0.08, smoothstep(0.0, 0.32, uAge)) + flash * 0.28 + decay * 0.05;
+    float core = saturate(1.0 - d / max(halfWidth * 0.34, 1e-4));
     float body = saturate(1.0 - d / max(halfWidth, 1e-4));
     float bloom = exp(-(d * d) / max(halfWidth * halfWidth * 2.4, 1e-4)) * 0.65;
 
-    // Jagged side branches shooting off the main trunk
+    // Jagged side branches shooting off the main trunk (tapered near both endpoints)
     float branch = 0.0;
     if (uBranch > 0.001)
     {
+        float branchEnv = saturate(sin(v * 3.14159265) * 1.45);
         [unroll]
         for (int i = 0; i < 3; i++)
         {
@@ -110,18 +112,17 @@ float4 BoltPS(PSInput input) : COLOR0
             float active = step(0.50, pick);
 
             float dir = (frac(pick * 13.37 + fi * 0.5) > 0.5) ? 1.0 : -1.0;
-            float grow = saturate(uAge / 0.28) * (1.0 - decay);
-            float reach = dir * (pick - 0.48) * 1.85 * grow;
+            float grow = saturate(uAge / 0.26) * (1.0 - decay);
+            float reach = dir * (pick - 0.48) * 1.75 * grow * branchEnv;
             float bx = trunk + reach * seg;
             float bw = 0.045 * (1.0 - seg) + 0.007;
-            branch += saturate(1.0 - abs(x - bx) / max(bw, 1e-4)) * (1.0 - seg) * uBranch * active;
+            branch += saturate(1.0 - abs(x - bx) / max(bw, 1e-4)) * (1.0 - seg) * uBranch * active * branchEnv;
         }
         branch = saturate(branch);
     }
 
+    // Both endpoints remain anchored with zero sky fade
     float alpha = saturate((body * body + core + bloom + branch * 0.90) * flicker);
-    // Fade top into the sky, keep bottom anchored at impact point
-    alpha *= smoothstep(0.0, 0.10, v);
     if (alpha <= 0.004)
         return float4(0, 0, 0, 0);
 
@@ -136,26 +137,24 @@ float4 BoltPS(PSInput input) : COLOR0
     return float4(col * alpha, alpha);
 }
 
-// Impact scorch & electric ground flash at TargetPos
-float4 ScorchPS(PSInput input) : COLOR0
+// Compact circular electric core micro-flash at impacted target nodes
+float4 NodeFlashPS(PSInput input) : COLOR0
 {
     float2 p = (input.TexCoords - 0.5) * 2.0;
-    // Flatten into an impact ellipse
-    p.y *= 2.3;
     float r = length(p);
-    float noise = tex2D(noiseSamp, input.TexCoords * 1.8 + float2(uSeed, uTime * 0.25)).r;
     if (r > 1.0)
         return float4(0, 0, 0, 0);
 
-    float ring = saturate(1.0 - r * (0.88 + 0.22 * noise));
+    float noise = tex2D(noiseSamp, input.TexCoords * 2.2 + float2(uSeed, uTime * 0.45)).r;
+    float core = saturate(1.0 - r * (0.94 + 0.18 * noise));
 
-    float flash = 1.0 - smoothstep(0.0, 0.22, uAge);
-    float decay = smoothstep(0.32, 1.0, uAge);
+    float flash = 1.0 - smoothstep(0.0, 0.24, uAge);
+    float decay = smoothstep(0.30, 1.0, uAge);
 
-    float3 col = lerp(uColCrimson, uColViolet, saturate(r * 0.9 + decay * 0.5));
-    col = lerp(col, uColHot, saturate(pow(max(ring, 1e-4), 4.5) * (1.0 - decay) + flash * 0.65));
+    float3 col = lerp(uColViolet, uColCrimson, saturate(core * 1.15));
+    col = lerp(col, uColHot, saturate(pow(max(core, 1e-4), 3.2) * (1.0 - decay) + flash * 0.72));
 
-    float alpha = pow(max(ring, 1e-4), 2.0) * uOpacity * (1.0 - decay * 0.88) * input.Color.a;
+    float alpha = pow(max(core, 1e-4), 2.4) * uOpacity * (1.0 - decay * 0.90) * input.Color.a;
     return float4(col * alpha, alpha);
 }
 
@@ -168,11 +167,11 @@ technique BoltTech
     }
 }
 
-technique ScorchTech
+technique NodeFlashTech
 {
     pass P0
     {
         VertexShader = compile vs_3_0 VertexShaderFunction();
-        PixelShader = compile ps_3_0 ScorchPS();
+        PixelShader = compile ps_3_0 NodeFlashPS();
     }
 }

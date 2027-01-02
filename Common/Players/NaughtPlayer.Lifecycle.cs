@@ -70,7 +70,6 @@ public partial class NaughtPlayer : ModPlayer
         SlashedDream = OverflowDream = 0;
         ResetCommonTransientTimers();
         Debuffs.AdvanceSession();
-        ThunderBarrage.ResetIds();
     }
 
     public override void OnRespawn()
@@ -82,6 +81,7 @@ public partial class NaughtPlayer : ModPlayer
     {
         if (WeepNet.Authority && !IsInUltimate)
             DomainNet.Remove(this);
+        ClearPendingThunderBarrage();
         Charms.ClearRedOniKnotPrimed();
         DomainHoldTimer = 0;
         UltLockedSlot = -1;
@@ -102,7 +102,6 @@ public partial class NaughtPlayer : ModPlayer
         ClearPendingThunderBarrage();
         ResetCommonTransientTimers();
         Debuffs.AdvanceSession();
-        ThunderBarrage.ResetIds();
     }
 
     public override void SetControls()

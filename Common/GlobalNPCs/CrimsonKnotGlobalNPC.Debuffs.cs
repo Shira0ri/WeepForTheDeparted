@@ -20,7 +20,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         int before,
         int after,
         DebuffRewardSource source = DebuffRewardSource.Normal,
-        int barrageId = 0,
         ulong? applicationTick = null
     )
     {
@@ -52,10 +51,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             after,
             previousOwner,
             source,
-            barrageId,
             now,
             data.MirageWeftDebuffReadyAt,
-            data.LastRewardedThunderBarrage,
             NaughtPlayer.SelfDebuffCooldownTicks,
             Main.netMode == NetmodeID.Server,
             receiver =>
@@ -73,7 +70,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         );
         if (before == 0 || (decision.Accepted && decision.NewOwner == inflictor.whoAmI))
             targetData.debuffOwners[debuffType] = (data, data.DebuffSession);
-        data.RecordSelfDebuffApplication(debuffType, now);
+        if (source != DebuffRewardSource.ThunderCore)
+            data.RecordSelfDebuffApplication(debuffType, now);
         if (!decision.Accepted)
             return false;
 
@@ -83,7 +81,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             if (receiver.TryAwardDebuffDream(data, debuffType, now))
                 WeepNet.SendDebuff(receiver, anchor, debuffType, 1);
         }
-        data.ApplyDebuffRewardCounters(decision.MirageReadyAt, decision.LastThunderBarrage);
+        data.ApplyDebuffRewardCounters(decision.MirageReadyAt);
         anchorData.SetContributor(data);
         anchorData.AddCrimsonKnot(anchor, decision.KnotDelta, inflictor.whoAmI);
         anchor.netUpdate = decision.Sync || anchor.netUpdate;

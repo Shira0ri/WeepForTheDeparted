@@ -93,10 +93,11 @@ public sealed record NaughtBalanceProfile
     public float CrucibleBossHpCapRatio { get; init; }
     public float CrucibleFloorPerDebuff { get; init; }
 
-    // Ruin Charms (Slot 2)
-    public float ThunderCoreBoltMult { get; init; }
-    public float ThunderCoreBuffDamage { get; init; }
-    public int ThunderCoreBuffTicks { get; init; }
+    // Ascension VI (Thunder Core) & Ruin Charms (Slot 2)
+    public float ThunderCorePulseMult { get; init; }
+    public float ThunderCoreStackDamageBonus { get; init; }
+    public float ThunderCoreNonPrimaryRatio { get; init; }
+    public float ThunderCoreWormBonusPoolRatio { get; init; }
     public float BladesongNeedleMult { get; init; }
     public int BladesongMaxHitsPerNpc { get; init; }
     public int BladesongHitCooldownUpdates { get; init; }

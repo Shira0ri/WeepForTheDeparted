@@ -229,7 +229,7 @@ class SimulatorContractTests(unittest.TestCase):
                     wb[track], "E2", atk_spd_bonus=0.25, crit_chance=0.40, scenario="charmed"
                 )
                 self.assertTrue(res_default["loadout"].startswith("MirageWeft/"))
-                # MirageWeft thread contributes charm damage even when ThunderCore also procs.
+                # MirageWeft thread contributes charm damage cleanly alongside Ruin charms.
                 res_mw_karma = simulator.simulate_rotation(
                     wb[track], "E3", atk_spd_bonus=0.25, crit_chance=0.40, scenario="charmed",
                     soul_override="MirageWeft", ruin_override="KarmaSever",
@@ -258,6 +258,64 @@ class SimulatorContractTests(unittest.TestCase):
                 self.assertEqual(res_zero["ult_casts"], res_dmg["ult_casts"])
                 self.assertGreater(res_dmg["kit_mult"], res_zero["kit_mult"])
                 self.assertGreater(res_dmg["shares"]["charm"], 0.0)
+
+    def test_a6_thunder_core_permanent_basekit_and_no_refund(self):
+        wb = simulator.load_weep_balance()
+        for track in ("vanilla", "calamity"):
+            with self.subTest(track=track):
+                prof = wb[track]
+                # ThunderCore is no longer a swappable Ruin charm in any progression loadout
+                for node in ("Pre-Boss", "A2", "A4", "A6", "E1", "E2"):
+                    res = simulator.simulate_rotation(
+                        prof, node, atk_spd_bonus=0.10, crit_chance=0.30, scenario="charmed"
+                    )
+                    self.assertNotIn("ThunderCore", res["loadout"])
+
+                # Basekit A6 includes permanent Thunder Core chain-lightning pulses; A4 does not
+                zero_pulse_prof = dict(prof, ThunderCorePulseMult=0.0)
+                a4_with = simulator.simulate_rotation(
+                    prof, "A4", atk_spd_bonus=0.10, crit_chance=0.30, scenario="basekit", ext_debuffs=0
+                )
+                a4_zero = simulator.simulate_rotation(
+                    zero_pulse_prof, "A4", atk_spd_bonus=0.10, crit_chance=0.30, scenario="basekit", ext_debuffs=0
+                )
+                self.assertAlmostEqual(a4_with["kit_mult"], a4_zero["kit_mult"], places=6)
+
+                a6_with = simulator.simulate_rotation(
+                    prof, "A6", atk_spd_bonus=0.10, crit_chance=0.30, scenario="basekit", ext_debuffs=0
+                )
+                a6_zero = simulator.simulate_rotation(
+                    zero_pulse_prof, "A6", atk_spd_bonus=0.10, crit_chance=0.30, scenario="basekit", ext_debuffs=0
+                )
+                self.assertGreater(a6_with["kit_mult"], a6_zero["kit_mult"])
+                # Zero Slashed Dream / Crimson Knot refund: ult_casts is unchanged when A6 pulses are toggled
+                self.assertEqual(a6_with["ult_casts"], a6_zero["ult_casts"])
+
+                # Rainblade knot stack bonus scales A6 pulse damage cleanly
+                no_stack_prof = dict(prof, ThunderCoreStackDamageBonus=0.0)
+                a6_no_stack = simulator.simulate_rotation(
+                    no_stack_prof, "A6", atk_spd_bonus=0.10, crit_chance=0.30, scenario="basekit", ext_debuffs=0
+                )
+                self.assertGreater(a6_with["kit_mult"], a6_no_stack["kit_mult"])
+
+                # Normal CRIT roll (no guaranteed_crit_ratio boost): delta from A6 does not scale with crit_chance
+                a6_low_crit = simulator.simulate_rotation(
+                    prof, "A6", atk_spd_bonus=0.10, crit_chance=0.10, scenario="basekit", ext_debuffs=0
+                )
+                a6_low_zero = simulator.simulate_rotation(
+                    zero_pulse_prof, "A6", atk_spd_bonus=0.10, crit_chance=0.10, scenario="basekit", ext_debuffs=0
+                )
+                a6_hi_crit = simulator.simulate_rotation(
+                    prof, "A6", atk_spd_bonus=0.10, crit_chance=0.80, scenario="basekit", ext_debuffs=0
+                )
+                a6_hi_zero = simulator.simulate_rotation(
+                    zero_pulse_prof, "A6", atk_spd_bonus=0.10, crit_chance=0.80, scenario="basekit", ext_debuffs=0
+                )
+                self.assertAlmostEqual(
+                    a6_low_crit["kit_mult"] - a6_low_zero["kit_mult"],
+                    a6_hi_crit["kit_mult"] - a6_hi_zero["kit_mult"],
+                    places=6,
+                )
 
     def test_post_ml_ex_followup_only_fires_when_post_ml_and_resets_on_ult(self):
         wb = simulator.load_weep_balance()

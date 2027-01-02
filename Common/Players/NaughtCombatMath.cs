@@ -183,17 +183,11 @@ internal static class NaughtCombatMath
             .ComputeFlashStep(meleeAttackSpeed, 1f, WeepBalance.Active)
             .RecastCooldownTicks;
 
-    internal static void ApplyModifyWeaponDamage(
-        Item item,
-        bool isThunderCoreActive,
-        ref StatModifier damage
-    )
+    internal static void ApplyModifyWeaponDamage(Item item, ref StatModifier damage)
     {
         if (!WeepProjectileKinds.IsNaughtItemType(item.type))
             return;
 
-        if (isThunderCoreActive)
-            damage += WeepBalance.Active.ThunderCoreBuffDamage;
         float minorTraceDamageBonus = NihilityProgression.GetActiveMinorTraceTotals().DamageBonus;
         if (minorTraceDamageBonus > 0f)
             damage += minorTraceDamageBonus;

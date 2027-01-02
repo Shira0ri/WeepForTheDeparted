@@ -145,22 +145,6 @@ public partial class NaughtPlayer : ModPlayer
 
     public bool IsStillWaterActive => Charms.IsStillWaterActive(IsNaughtActive);
 
-    internal int ThunderCoreBuffTimer
-    {
-        get => Charms.ThunderCoreBuffTimer;
-        set => Charms.ThunderCoreBuffTimer = value;
-    }
-
-    public bool IsThunderCoreActive => Charms.IsThunderCoreActive;
-    public const int ThunderBoltTotalCount = WeepBalance.ThunderBoltTotalCount;
-    public const int ThunderBoltIntervalTicks = WeepBalance.ThunderBoltIntervalTicks;
-
-    internal int LastRewardedThunderBarrage
-    {
-        get => ThunderBarrage.LastRewardedBarrage;
-        set => ThunderBarrage.LastRewardedBarrage = value;
-    }
-
     internal int EmancipatorCritBuffTimer
     {
         get => Charms.EmancipatorCritBuffTimer;
@@ -244,11 +228,8 @@ public partial class NaughtPlayer : ModPlayer
     internal void RecordSelfDebuffApplication(int debuffType, ulong applicationTick) =>
         Debuffs.RecordDebuffApplication(isSelf: true, debuffType, applicationTick);
 
-    internal void ApplyDebuffRewardCounters(ulong mirageReadyAt, int lastThunderBarrage)
-    {
+    internal void ApplyDebuffRewardCounters(ulong mirageReadyAt) =>
         MirageWeftDebuffReadyAt = mirageReadyAt;
-        LastRewardedThunderBarrage = lastThunderBarrage;
-    }
 
     public const int WitheredRiverDebuffDuration = WeepBalance.WitheredRiverDebuffDurationTicks;
 

@@ -24,13 +24,17 @@ internal static partial class WeepCueRouter
             CheckSound(WeepCueId.CycleSlashHit, 0, 1f / 3f, 0.083333336f, 0.48f);
             if (
                 BitConverter.SingleToInt32Bits(
-                    GetAuthoredCombatSound(WeepCueId.DashHit, 2, null).Pitch
+                    WeepCueRouterAudio.GetAuthoredCombatSound(WeepCueId.DashHit, 2, null).Pitch
                 ) != BitConverter.SingleToInt32Bits(0.11f)
             )
                 throw new InvalidOperationException("Dash charge pitch was lost.");
             Main.rand = new UnifiedRandom(42);
             var expected = new UnifiedRandom(42);
-            var thunder = GetAuthoredCombatSound(WeepCueId.ThunderCoreStrike, 0, null);
+            var thunder = WeepCueRouterAudio.GetAuthoredCombatSound(
+                WeepCueId.ThunderCoreStrike,
+                0,
+                null
+            );
             expected.NextDouble();
             if (
                 thunder.Pitch < 0.05f
@@ -39,6 +43,29 @@ internal static partial class WeepCueRouter
             )
                 throw new InvalidOperationException(
                     "Thunder pitch jitter did not consume exactly one authored draw."
+                );
+            var wave1 = WeepCueRouterAudio.GetAuthoredCombatSound(
+                WeepCueId.ThunderCoreStrike,
+                1,
+                null
+            );
+            var wave2 = WeepCueRouterAudio.GetAuthoredCombatSound(
+                WeepCueId.ThunderCoreStrike,
+                2,
+                null
+            );
+            var wave3 = WeepCueRouterAudio.GetAuthoredCombatSound(
+                WeepCueId.ThunderCoreStrike,
+                3,
+                null
+            );
+            if (
+                wave1.Volume >= thunder.Volume
+                || wave2.Pitch <= wave1.Pitch
+                || wave3.Pitch <= wave2.Pitch
+            )
+                throw new InvalidOperationException(
+                    "Thunder Core wave crackle audio must be softer than Wave 0 and rise in pitch."
                 );
             Main.netMode = NetmodeID.MultiplayerClient;
             CheckSound(WeepCueId.CycleSlashHit, 0, null, 0.02f, 0.5f);
@@ -171,7 +198,7 @@ internal static partial class WeepCueRouter
         float volume
     )
     {
-        var sound = GetAuthoredCombatSound(cue, variant, escalation);
+        var sound = WeepCueRouterAudio.GetAuthoredCombatSound(cue, variant, escalation);
         if (
             BitConverter.SingleToInt32Bits(sound.Pitch) != BitConverter.SingleToInt32Bits(pitch)
             || BitConverter.SingleToInt32Bits(sound.Volume)

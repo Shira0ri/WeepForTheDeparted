@@ -19,9 +19,7 @@ internal static class DebuffRewardPolicyTests
             100,
             -1,
             DebuffRewardSource.Normal,
-            4,
             100,
-            0,
             0,
             50,
             true
@@ -124,18 +122,13 @@ internal static class DebuffRewardPolicyTests
             players
         );
         Check(
-            decision.Accepted && decision.LastThunderBarrage == 4 && decision.Receivers.Length == 1,
-            "thunder update"
+            !decision.Accepted
+                && decision.NewOwner == 1
+                && decision.Receivers.Length == 0
+                && decision.KnotDelta == 0
+                && !decision.Sync,
+            "thunder core always rejects dream and knot rewards while retaining attribution owner"
         );
-        decision = DebuffRewardPolicy.Decide(
-            fact with
-            {
-                Source = DebuffRewardSource.ThunderCore,
-                LastThunderBarrage = 4,
-            },
-            players
-        );
-        Check(!decision.Accepted && decision.KnotDelta == 0, "thunder cap");
         decision = DebuffRewardPolicy.Decide(fact with { Authoritative = false }, players);
         Check(
             !decision.Accepted

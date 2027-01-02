@@ -128,8 +128,7 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
                 debuffType,
                 before,
                 after,
-                source.Kind,
-                source.BarrageId
+                source.Kind
             )
         )
             tracker?.RecordCommit(debuffType, mutation);

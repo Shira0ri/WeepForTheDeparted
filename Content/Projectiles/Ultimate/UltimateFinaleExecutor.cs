@@ -30,7 +30,13 @@ internal sealed class UltimateFinaleExecutor
     private Vector2 resurgeAnchorWorld;
     private bool resurgeAnchorInitialized;
 
-    internal void ClearPendingHits() => pendingResurgeHits.Clear();
+    private int knottedRainbladeMask;
+
+    internal void ClearPendingHits()
+    {
+        pendingResurgeHits.Clear();
+        knottedRainbladeMask = 0;
+    }
 
     internal bool ResurgeAnchorLocked { get; set; }
 
@@ -78,6 +84,8 @@ internal sealed class UltimateFinaleExecutor
     }
 
     internal int TotalKnotsDetonatedInUlt { get; private set; }
+    internal int KnottedRainbladeCount =>
+        System.Numerics.BitOperations.PopCount((uint)knottedRainbladeMask);
     internal int SiphonHealedHpInUlt { get; private set; }
 
     internal static float VoidHorizonDamageMult => WeepBalance.Active.VoidHorizonDamageMult;
@@ -89,17 +97,27 @@ internal sealed class UltimateFinaleExecutor
         Action<Vector2, Vector2> SpawnHealFeedback
     );
 
+    internal void RecordRainbladeKnotDetonation(int rainbladeIndex)
+    {
+        if (rainbladeIndex is >= 1 and <= WeepBalance.ThunderCoreMaxStacks)
+            knottedRainbladeMask |= 1 << (rainbladeIndex - 1);
+    }
+
     internal void TryTriggerDepartedSiphon(
         Player ownerPlayer,
         bool hasDepartedSiphon,
         Vector2 sourceCenter,
         int knotsDetonated,
         int maxSiphonKnots,
-        in SiphonHost host
+        in SiphonHost host,
+        int rainbladeIndex = 0
     )
     {
         if (knotsDetonated > 0)
+        {
             TotalKnotsDetonatedInUlt += knotsDetonated;
+            RecordRainbladeKnotDetonation(rainbladeIndex);
+        }
         if (!hasDepartedSiphon || knotsDetonated <= 0)
             return;
 
@@ -220,7 +238,7 @@ internal sealed class UltimateFinaleExecutor
         Func<NPC, uint> GetSpawnGeneration,
         Action<NPC, int, int, float> StrikeNpcCritical,
         Action<Vector2> SpawnResurgeImpactVisuals,
-        Action<int, Vector2> QueueThunderCoreBarrage,
+        Action<int, int> QueueThunderCoreBarrage,
         Action<NPC?> SpawnVoidHorizonFissures,
         Action<NPC?> PerformCloneCrossSlash,
         Action SetEmancipatorCritBuff,
@@ -309,13 +327,7 @@ internal sealed class UltimateFinaleExecutor
             primaryTarget = host.FindPrimaryTarget();
 
         if (ctx.HasThunderCore)
-        {
-            Vector2 strikeOrigin =
-                primaryTarget != null
-                    ? primaryTarget.Center
-                    : ctx.OwnerCenter + new Vector2(ctx.LockedFacingDir * 200f, 0f);
-            host.QueueThunderCoreBarrage(primaryTarget?.whoAmI ?? -1, strikeOrigin);
-        }
+            host.QueueThunderCoreBarrage(primaryTarget?.whoAmI ?? -1, KnottedRainbladeCount);
 
         if (ctx.HasVoidHorizon)
             host.SpawnVoidHorizonFissures(primaryTarget);

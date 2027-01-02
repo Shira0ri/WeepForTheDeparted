@@ -86,14 +86,16 @@ internal static partial class AcheronLedgerBuilder
                 NaughtBalanceProfile p = WeepBalance.Active;
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.ThunderCore.Description",
-                    AcheronCharmsCatalog.ToPercent(p.ThunderCoreBuffDamage),
-                    AcheronCharmsCatalog.FormatSeconds(p.ThunderCoreBuffTicks),
-                    NaughtPlayer.ThunderBoltTotalCount,
-                    AcheronCharmsCatalog.FormatSeconds(NaughtPlayer.ThunderBoltIntervalTicks),
-                    AcheronCharmsCatalog.FormatTiles(ThunderCoreBolt.StrikeRadius),
-                    AcheronCharmsCatalog.ToPercent(p.ThunderCoreBoltMult),
-                    3,
-                    1
+                    AcheronCharmsCatalog.ToPercent(p.ThunderCoreStackDamageBonus),
+                    WeepBalance.ThunderCorePulseCount,
+                    AcheronCharmsCatalog.FormatSeconds(WeepBalance.ThunderCorePulseIntervalTicks),
+                    AcheronCharmsCatalog.FormatTiles(WeepBalance.ThunderCoreBlastRadius),
+                    AcheronCharmsCatalog.FormatTiles(WeepBalance.ThunderCoreChainHopRadius),
+                    AcheronCharmsCatalog.ToPercent(p.ThunderCorePulseMult),
+                    AcheronCharmsCatalog.ToPercent(p.ThunderCoreNonPrimaryRatio),
+                    AcheronCharmsCatalog.FormatSeconds(
+                        WeepBalance.ThunderCoreElectrifiedDurationTicks
+                    )
                 );
             },
         };

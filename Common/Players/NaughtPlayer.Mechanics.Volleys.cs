@@ -14,37 +14,43 @@ public partial class NaughtPlayer : ModPlayer
 
     public void QueueThunderCoreBarrage(
         int primaryTargetWhoAmI,
-        Vector2 fallbackOrigin,
+        int thunderCoreStacks = 0,
         DomainEligibilityParams eligibility = DomainEligibilityParams.None
-    ) => ThunderBarrage.Queue(primaryTargetWhoAmI, fallbackOrigin, eligibility);
+    ) => ThunderBarrage.Queue(primaryTargetWhoAmI, thunderCoreStacks, eligibility);
 
     private void TryDispatchNextThunderBolt(bool frozen)
     {
         if (
-            !ThunderBarrage.TryTickAndPrepareBolt(
+            !ThunderBarrage.TryTickAndPreparePulse(
                 Player,
                 frozen,
-                out Vector2 strikePos,
-                out int barrageId,
+                out NPC? target,
+                out int thunderCoreStacks,
                 out DomainEligibilityParams eligibility
             )
+            || target == null
         )
             return;
 
+        float pulseMult = WeepBalance.ComputeThunderCorePulseMultiplier(
+            WeepBalance.Active,
+            thunderCoreStacks
+        );
         int boltIdx = CasterProjectile.Spawn(
             Player.GetSource_FromThis(),
-            strikePos,
+            target.Center,
             Vector2.Zero,
             WeepProjectileKinds.ThunderCoreBoltType,
-            GetNaughtAbilityDamage(WeepBalance.Active.ThunderCoreBoltMult),
+            GetNaughtAbilityDamage(pulseMult),
             4f,
             Player.whoAmI,
-            ai0: barrageId
+            ai0: target.whoAmI,
+            ai1: thunderCoreStacks
         );
         if (boltIdx >= 0 && boltIdx < Main.maxProjectiles)
         {
             Projectile proj = Main.projectile[boltIdx];
-            proj.Center = strikePos;
+            proj.Center = target.Center;
             if (proj.ModProjectile is WeepBalance.IDomainEligibleProjectile eligible)
                 eligible.DomainEligibilityParams = eligibility;
             if (Main.netMode == NetmodeID.Server)

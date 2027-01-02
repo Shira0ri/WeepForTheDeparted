@@ -256,7 +256,7 @@ public partial class NaughtPlayer
 
         owner.dead = false;
         player.DashCooldown = 40;
-        player.ThunderCoreBuffTimer = 30;
+        player.VoidPhasingCooldown = 30;
         player.Charms.ClientRainleafGraceTicks = 10;
         int savedMode = Main.netMode;
         try
@@ -264,7 +264,7 @@ public partial class NaughtPlayer
             Main.netMode = NetmodeID.SinglePlayer;
             NihilityTimeStopSystem.Enter("Wave2ReplicaTest");
             player.TickReplicaTimers();
-            if (player.DashCooldown != 40 || player.ThunderCoreBuffTimer != 30)
+            if (player.DashCooldown != 40 || player.VoidPhasingCooldown != 30)
                 throw new InvalidOperationException(
                     "TickReplicaTimers ticked frozen cooldowns during time stop."
                 );

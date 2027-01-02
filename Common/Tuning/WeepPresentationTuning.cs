@@ -25,6 +25,9 @@ internal static class WeepAudioTuning
     internal const float ThunderStrikePitchJitterMin = -0.10f;
     internal const float ThunderStrikePitchJitterMax = 0.15f;
     internal const float ThunderStrikeVolume = 0.80f;
+    internal const float ThunderChainCrackleBasePitch = 0.35f;
+    internal const float ThunderChainCracklePitchStep = 0.14f;
+    internal const float ThunderChainCrackleVolume = 0.34f;
 }
 
 internal static class WeepDistortionTuning

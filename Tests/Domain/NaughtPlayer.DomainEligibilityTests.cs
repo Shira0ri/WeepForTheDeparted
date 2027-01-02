@@ -38,13 +38,21 @@ public partial class NaughtPlayer
         if (player.GetAttackDomainEligibility(null) != DomainEligibilityParams.None)
             throw new InvalidOperationException("Eligibility escaped its strike context.");
         VerifyDescendantPayload();
-        player.QueueThunderCoreBarrage(-1, Vector2.One, DomainEligibilityParams.Partial);
-        if (player.ThunderBarrage.DomainEligibility != DomainEligibilityParams.Partial)
-            throw new InvalidOperationException("Barrage did not retain eligibility.");
+        player.QueueThunderCoreBarrage(
+            -1,
+            thunderCoreStacks: 2,
+            eligibility: DomainEligibilityParams.Partial
+        );
+        if (
+            player.ThunderBarrage.DomainEligibility != DomainEligibilityParams.Partial
+            || player.ThunderBarrage.ThunderCoreStacks != 2
+        )
+            throw new InvalidOperationException("Barrage did not retain eligibility or stacks.");
         player.ClearPendingThunderBarrage();
         if (
             player.ThunderBarrage.DomainEligibility != DomainEligibilityParams.None
-            || player.ThunderBarrage.PendingBolts != 0
+            || player.ThunderBarrage.PendingPulses != 0
+            || player.ThunderBarrage.ThunderCoreStacks != 0
         )
             throw new InvalidOperationException("Canceled barrage retained eligibility.");
     }

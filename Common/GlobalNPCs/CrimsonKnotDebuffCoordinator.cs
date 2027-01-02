@@ -19,10 +19,8 @@ internal static class CrimsonKnotDebuffCoordinator
         int After,
         int PreviousOwner,
         DebuffRewardSource Source,
-        int BarrageId,
         ulong Now,
         ulong MirageReadyAt,
-        int LastThunderBarrage,
         int SelfCooldownTicks,
         bool IsServer,
         Func<Player, bool> CanRecipientAward
@@ -84,10 +82,8 @@ internal static class CrimsonKnotDebuffCoordinator
             request.After,
             request.PreviousOwner,
             request.Source,
-            request.BarrageId,
             request.Now,
             request.MirageReadyAt,
-            request.LastThunderBarrage,
             request.SelfCooldownTicks,
             request.IsServer
         );

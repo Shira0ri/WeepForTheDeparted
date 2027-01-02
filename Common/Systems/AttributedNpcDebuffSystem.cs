@@ -31,11 +31,7 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
         Queue<NativeApplication>
     > pendingApplications = new();
 
-    internal readonly record struct DebuffSource(
-        Player Player,
-        DebuffRewardSource Kind,
-        int BarrageId
-    );
+    internal readonly record struct DebuffSource(Player Player, DebuffRewardSource Kind);
 
     internal readonly struct SourceScope : IDisposable
     {
@@ -167,8 +163,7 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
 
     internal static SourceScope EnterSource(
         Player? inflictor,
-        DebuffRewardSource source = DebuffRewardSource.Normal,
-        int barrageId = 0
+        DebuffRewardSource source = DebuffRewardSource.Normal
     )
     {
         DebuffSource previous = activeSource;
@@ -179,7 +174,7 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
         )
         {
             if (!ReferenceEquals(previous.Player, inflictor) || source != DebuffRewardSource.Normal)
-                activeSource = new DebuffSource(inflictor, source, barrageId);
+                activeSource = new DebuffSource(inflictor, source);
         }
         else
         {
@@ -233,8 +228,7 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
             debuffType,
             before,
             after,
-            source.Kind,
-            source.BarrageId
+            source.Kind
         );
     }
 }

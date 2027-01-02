@@ -189,10 +189,11 @@ public static class WeepBalance
         CrucibleBossHpCapRatio = 0.05f,
         CrucibleFloorPerDebuff = 0.85f,
 
-        // Ruin Charms
-        ThunderCoreBoltMult = 0.36f,
-        ThunderCoreBuffDamage = 0.09f,
-        ThunderCoreBuffTicks = 600,
+        // Ascension VI (Thunder Core) & Ruin Charms
+        ThunderCorePulseMult = 0.36f,
+        ThunderCoreStackDamageBonus = 0.15f,
+        ThunderCoreNonPrimaryRatio = 0.50f,
+        ThunderCoreWormBonusPoolRatio = 0.60f,
         BladesongNeedleMult = 0.44f,
         BladesongMaxHitsPerNpc = 2,
         BladesongHitCooldownUpdates = 42,
@@ -263,7 +264,6 @@ public static class WeepBalance
         CrucibleFloorPerDebuff = 0.90f,
 
         // Ruin Charms
-        ThunderCoreBuffTicks = 720,
         VoidHorizonRadiusPx = 136f,
         VoidHorizonFallbackDriftSpeed = 0.80f,
         KarmaSeverUltDefPen = 0.35f,
@@ -297,8 +297,25 @@ public static class WeepBalance
     public const float E3OdachiReachBonus = 0.15f;
     public const float E4UltimateDamageMult = 1.18f;
     public const int StillWaterFocusDurationTicks = 900;
-    public const int ThunderBoltTotalCount = 9;
-    public const int ThunderBoltIntervalTicks = 18;
+    public const int ThunderCorePulseCount = 6;
+    public const int ThunderCorePulseIntervalTicks = 18;
+    public const int ThunderCoreHoldTimeoutTicks = 180;
+    public const int ThunderCoreHopIntervalTicks = 2;
+    public const float ThunderCoreBlastRadius = 128f;
+    public const float ThunderCoreChainHopRadius = 240f;
+    public const int ThunderCoreMaxTargetsPerPulse = 128;
+    public const int ThunderCoreElectrifiedDurationTicks = 180;
+    public const int ThunderCoreMaxStacks = 3;
+
+    internal static float ComputeThunderCorePulseMultiplier(
+        NaughtBalanceProfile profile,
+        int stacks
+    )
+    {
+        int clamped = Math.Clamp(stacks, 0, ThunderCoreMaxStacks);
+        return profile.ThunderCorePulseMult * (1f + clamped * profile.ThunderCoreStackDamageBonus);
+    }
+
     public const int RedOniEncounterResetTicks = 300;
     public const int E2CombatTimeoutTicks = 360;
     public const int MarionetteCycleIntervalTicks = 900;

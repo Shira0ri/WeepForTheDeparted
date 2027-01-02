@@ -56,7 +56,6 @@ internal sealed class NaughtCharmRuntime
     internal int ClientRainleafGraceTicks { get; set; }
     internal bool TookAuthoritativeHurtThisTick { get; set; }
     internal int StillWaterFocusTimer { get; set; }
-    internal int ThunderCoreBuffTimer { get; set; }
     internal int EmancipatorCritBuffTimer { get; set; }
     internal int SiphonMoveSpeedTimer { get; set; }
     internal int FleetingStepDreamCooldown { get; set; }
@@ -69,7 +68,6 @@ internal sealed class NaughtCharmRuntime
     internal int NoBossAliveTicks { get; private set; }
 
     internal bool IsPhaseImmune => VoidPhasingTimer > 0 || ClientRainleafGraceTicks > 0;
-    internal bool IsThunderCoreActive => ThunderCoreBuffTimer > 0;
     internal bool IsEmancipatorCritActive => EmancipatorCritBuffTimer > 0;
     internal bool IsSiphonMoveSpeedActive => SiphonMoveSpeedTimer > 0;
     internal bool IsFleetingStepSlowActive => HasSoul("FleetingStep") && FleetingStepSlowTimer > 0;
@@ -194,7 +192,6 @@ internal sealed class NaughtCharmRuntime
         ClientRainleafGraceTicks = 0;
         TookAuthoritativeHurtThisTick = false;
         FleetingStepDreamCooldown = 0;
-        ThunderCoreBuffTimer = 0;
         RedOniBossEncounterTriggered = false;
         RedOniKnotPrimed = false;
         NoBossAliveTicks = 0;
@@ -347,9 +344,6 @@ internal sealed class NaughtCharmRuntime
 
     internal bool TickCharmBuffTimersAuthority(bool frozen, bool playerAlive, bool inUltimate)
     {
-        if (ThunderCoreBuffTimer > 0 && !frozen)
-            ThunderCoreBuffTimer--;
-
         if (!playerAlive || !HasRuin("EmancipatorWill"))
             EmancipatorCritBuffTimer = 0;
         else if (EmancipatorCritBuffTimer > 0 && !inUltimate && !frozen)
@@ -472,9 +466,6 @@ internal sealed class NaughtCharmRuntime
             SiphonMoveSpeedTimer = 0;
         else if (SiphonMoveSpeedTimer > 0 && !inUltimate && !frozen)
             SiphonMoveSpeedTimer--;
-
-        if (!frozen && ThunderCoreBuffTimer > 0)
-            ThunderCoreBuffTimer--;
 
         if (!alive || !hasEidolon2)
         {

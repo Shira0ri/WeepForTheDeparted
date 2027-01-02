@@ -1,22 +1,17 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Runtime.InteropServices;
 using ChrysosLib;
-using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Graphics;
-using ReLogic.Content;
 using Terraria;
-using Terraria.Audio;
-using Terraria.Graphics.CameraModifiers;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
+using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
-using WeepForTheDeparted.Common.Visuals;
-using WeepForTheDeparted.Content.Shaders;
-using WeepForTheDeparted.Content.Visuals.Particles;
+using static WeepForTheDeparted.Content.Projectiles.Charms.ThunderCoreChainPlanner;
 
 namespace WeepForTheDeparted.Content.Projectiles.Charms;
 
@@ -27,19 +22,41 @@ public sealed class ThunderCoreBolt : WeepProjectile, WeepBalance.IDomainEligibl
     internal override WeepBalance.ProjectileKind ProjectileKind =>
         WeepBalance.ProjectileKind.ThunderCoreBolt | WeepBalance.ProjectileKind.TrueUltimateStrike;
 
-    public const int MaxLifetime = 28;
-    public const float StrikeRadius = 110f;
-    private const float BoltHalfWidth = 90f;
-    private const float ScorchHalfWidth = 115f;
-    private const float ScorchHalfHeight = 60f;
+    internal override DebuffRewardSource DebuffRewardSource => DebuffRewardSource.ThunderCore;
+
+    public const int MaxLifetime = 24;
+    internal const int MaxPulseAgeTicks = 300;
+    private const int MaxWaveCracklesPerPulse = 3;
 
     public DomainEligibilityParams DomainEligibilityParams { get; set; }
-    internal Vector2 TargetPos;
-    internal Vector2 StrikeStart;
-    private bool initialized;
-    private bool struck;
-    private bool clientFxPlayed;
+
+    internal Vector2 PrimaryPos;
+    internal int PrimaryWhoAmI = -1;
+    internal Vector2 PrimaryHitboxSize = new(48f, 48f);
+
+    private readonly List<ChainArc> arcs = new(32);
+    private readonly List<ChainCandidate> candidatesScratch = new(32);
+    private readonly List<ChainHitStep> waveStepsScratch = new(32);
+    private readonly List<FrontierNode> frontier = new(32);
+    private readonly HashSet<int> visitedNpcs = new();
+    private readonly Dictionary<int, int> plannedWormSegmentsScratch = new();
+    private readonly DamageBudget damageBudget = new();
+    private readonly HashSet<(int Wave, int TargetWhoAmI)> clientSparkedNodes = new();
+
+    private bool wave0Executed;
+    private bool chainFinished;
+    private bool soloCoronaActive;
+    private bool clientWave0FxPlayed;
+    private int pulseAgeTicks;
+    private int waveCooldown;
+    private int currentWave;
+    private int waveCracklesEmitted;
     private float seed = -1f;
+
+    internal IReadOnlyList<ChainArc> ActiveArcs => arcs;
+    internal bool SoloCoronaActive => soloCoronaActive;
+    internal bool ChainFinished => chainFinished;
+    internal int PulseAgeTicks => pulseAgeTicks;
 
     public override void SetDefaults()
     {
@@ -58,251 +75,418 @@ public sealed class ThunderCoreBolt : WeepProjectile, WeepBalance.IDomainEligibl
 
     public override bool ShouldUpdatePosition() => false;
 
-    private void Init(Vector2 targetPos)
-    {
-        TargetPos = targetPos;
-        StrikeStart = targetPos - new Vector2(Main.rand.NextFloat(-52f, 52f), 720f);
-        Projectile.Center = targetPos;
-        seed = Main.rand.NextFloat();
-        initialized = true;
-        if (Main.netMode == NetmodeID.Server)
-            Projectile.netUpdate = true;
-    }
-
     internal override void WriteState(BinaryWriter writer)
     {
-        if (!initialized)
-            Init(Projectile.Center);
-        writer.WriteVector(TargetPos);
-        writer.WriteVector(StrikeStart);
+        EnsureSeed();
+        writer.WriteVector(PrimaryPos == Vector2.Zero ? Projectile.Center : PrimaryPos);
+        writer.Write((short)Math.Clamp(PrimaryWhoAmI, -1, Main.maxNPCs - 1));
+        writer.WriteVector(PrimaryHitboxSize);
         writer.Write(seed);
-        writer.Write((ushort)Math.Clamp(MaxLifetime - Projectile.timeLeft, 0, MaxLifetime));
-        writer.Write((byte)(struck ? 1 : 0));
+        writer.Write((ushort)Math.Clamp(pulseAgeTicks, 0, MaxPulseAgeTicks));
+        writer.Write((ushort)Math.Clamp(Projectile.timeLeft, 0, MaxPulseAgeTicks));
+
+        byte flags = (byte)(
+            (wave0Executed ? 1 : 0) | (chainFinished ? 2 : 0) | (soloCoronaActive ? 4 : 0)
+        );
+        writer.Write(flags);
+
+        int activeCount = 0;
+        for (
+            int i = 0;
+            i < arcs.Count && activeCount < WeepBalance.ThunderCoreMaxTargetsPerPulse;
+            i++
+        )
+        {
+            if (pulseAgeTicks - arcs[i].SpawnTick < MaxLifetime)
+                activeCount++;
+        }
+
+        writer.Write((byte)activeCount);
+        int written = 0;
+        for (int i = 0; i < arcs.Count && written < activeCount; i++)
+        {
+            ChainArc arc = arcs[i];
+            if (pulseAgeTicks - arc.SpawnTick >= MaxLifetime)
+                continue;
+
+            writer.Write((short)Math.Clamp(arc.SourceWhoAmI, -1, Main.maxNPCs - 1));
+            writer.Write((short)Math.Clamp(arc.TargetWhoAmI, -1, Main.maxNPCs - 1));
+            writer.WriteVector(arc.SourcePos);
+            writer.WriteVector(arc.TargetPos);
+            writer.Write((ushort)Math.Clamp(arc.SpawnTick, 0, MaxPulseAgeTicks));
+            writer.Write((byte)Math.Clamp(arc.WaveIndex, 0, byte.MaxValue));
+            written++;
+        }
     }
 
     internal override void ReadState(BinaryReader reader, bool accepted)
     {
-        Vector2 target = reader.ReadFiniteVector(),
-            launch = reader.ReadFiniteVector();
+        Vector2 primaryPos = reader.ReadFiniteVector();
+        short primaryWhoAmI = reader.ReadInt16();
+        Vector2 hitboxSize = reader.ReadFiniteVector();
         float visualSeed = reader.ReadSingle();
         ushort age = reader.ReadUInt16();
-        byte spent = reader.ReadByte();
-        if (!accepted || !float.IsFinite(visualSeed) || age > MaxLifetime || spent > 1)
+        ushort timeLeft = reader.ReadUInt16();
+        byte flags = reader.ReadByte();
+        byte arcCount = reader.ReadByte();
+
+        bool headerValid =
+            accepted
+            && primaryWhoAmI >= -1
+            && primaryWhoAmI < Main.maxNPCs
+            && hitboxSize.X >= 0f
+            && hitboxSize.Y >= 0f
+            && float.IsFinite(visualSeed)
+            && age <= MaxPulseAgeTicks
+            && timeLeft <= MaxPulseAgeTicks
+            && flags <= 7
+            && arcCount <= WeepBalance.ThunderCoreMaxTargetsPerPulse;
+
+        var parsedArcs = headerValid ? new List<ChainArc>(arcCount) : null;
+        for (int i = 0; i < arcCount; i++)
+        {
+            short srcWho = reader.ReadInt16();
+            short tgtWho = reader.ReadInt16();
+            Vector2 srcPos = reader.ReadFiniteVector();
+            Vector2 tgtPos = reader.ReadFiniteVector();
+            ushort spawnTick = reader.ReadUInt16();
+            byte waveIdx = reader.ReadByte();
+            if (
+                !headerValid
+                || srcWho < -1
+                || srcWho >= Main.maxNPCs
+                || tgtWho < -1
+                || tgtWho >= Main.maxNPCs
+                || spawnTick > MaxPulseAgeTicks
+            )
+            {
+                headerValid = false;
+                continue;
+            }
+
+            parsedArcs!.Add(new ChainArc(srcWho, tgtWho, srcPos, tgtPos, spawnTick, waveIdx));
+        }
+
+        if (!headerValid)
             return;
-        TargetPos = target;
-        StrikeStart = launch;
-        Projectile.Center = target;
-        Projectile.timeLeft = Math.Max(1, MaxLifetime - age);
+
+        PrimaryPos = primaryPos;
+        PrimaryWhoAmI = primaryWhoAmI;
+        PrimaryHitboxSize = hitboxSize;
+        Projectile.Center = primaryPos;
+        Projectile.timeLeft = Math.Max(1, (int)timeLeft);
         seed = visualSeed;
-        struck = spent == 1;
-        initialized = true;
+        pulseAgeTicks = age;
+        wave0Executed = (flags & 1) != 0;
+        chainFinished = (flags & 2) != 0;
+        soloCoronaActive = (flags & 4) != 0;
+
+        arcs.Clear();
+        arcs.AddRange(parsedArcs!);
     }
 
     public override void AI()
     {
-        if (!initialized)
-            Init(Projectile.Center);
+        EnsureSeed();
 
-        if (seed < 0f)
+        if (WeepNet.Authority)
         {
-            seed = (Projectile.identity * 0.6180339887f) % 1f;
-        }
-
-        if (WeepNet.Authority && !struck)
-        {
-            struck = true;
-            ExecuteStrike();
-        }
-        else if (!Main.dedServ && !clientFxPlayed && struck)
-        {
-            PlayClientStrikeFx(CasterProjectile.GetCaster(Projectile));
-        }
-
-        float age = MathHelper.Clamp(1f - (Projectile.timeLeft / (float)MaxLifetime), 0f, 1f);
-        float lightFade = 1f - age;
-        if (!Main.dedServ)
-            Lighting.AddLight(TargetPos, new Vector3(0.55f, 0.16f, 0.78f) * lightFade);
-    }
-
-    private void ExecuteStrike()
-    {
-        Player? owner = CasterProjectile.GetCaster(Projectile);
-        NaughtPlayer? np =
-            owner != null && owner.active ? owner.GetModPlayer<NaughtPlayer>() : null;
-
-        if (np != null)
-        {
-            Projectile.CritChance = np.GetNaughtCritChance();
-            WeepCueRouter.Emit(np, WeepCueId.ThunderCoreStrike, TargetPos);
-        }
-        else if (Main.netMode == NetmodeID.SinglePlayer)
-        {
-            WeepCueRouter.PlayCue(WeepCueId.ThunderCoreStrike, TargetPos);
-        }
-
-        if (!Main.dedServ && !clientFxPlayed)
-            PlayClientStrikeFx(owner);
-
-        if (WeepNet.Authority && np != null && owner != null && !owner.dead && !owner.ghost)
-            StrikeTargets(np);
-    }
-
-    private void PlayClientStrikeFx(Player? owner)
-    {
-        clientFxPlayed = true;
-        if (owner != null && owner.whoAmI == Main.myPlayer)
-        {
-            Main.instance.CameraModifiers.Add(
-                new PunchCameraModifier(
-                    TargetPos,
-                    Vector2.UnitY,
-                    3.5f,
-                    6f,
-                    8,
-                    1200f,
-                    "ThunderCoreBolt"
-                )
-            );
-        }
-
-        for (int i = 0; i < 12; i++)
-        {
-            float side = Main.rand.NextBool() ? 1f : -1f;
-            var vel = new Vector2(
-                side * Main.rand.NextFloat(2.5f, 7.5f),
-                -Main.rand.NextFloat(0.6f, 3.0f)
-            );
-            Color col;
-            if (i % 3 == 0)
-                col = new Color(255, 215, 255);
-            else if (i % 2 == 0)
-                col = new Color(185, 45, 255);
+            if (!wave0Executed)
+                ExecuteWave0();
             else
-                col = new Color(255, 40, 75);
-            WeepParticles.Spawn<VoidSparkPrt>(
-                TargetPos + Main.rand.NextVector2Circular(12f, 6f),
-                vel,
-                col,
-                Main.rand.NextFloat(0.75f, 1.05f)
-            );
+                TickAuthorityChain();
         }
+        else if (!Main.dedServ)
+        {
+            pulseAgeTicks = Math.Min(MaxPulseAgeTicks, pulseAgeTicks + 1);
+            if (wave0Executed)
+                PresentClientReplicaFx();
+        }
+
+        if (!Main.dedServ)
+            AddDynamicLighting();
     }
 
-    private void StrikeTargets(NaughtPlayer caster)
+    private void ExecuteWave0()
     {
+        wave0Executed = true;
+        pulseAgeTicks = 0;
+        currentWave = 0;
+        waveCooldown = WeepBalance.ThunderCoreHopIntervalTicks;
+
+        Player? owner = CasterProjectile.GetCaster(Projectile);
+        NaughtPlayer? caster =
+            owner != null && owner.active && !owner.dead && !owner.ghost
+                ? owner.GetModPlayer<NaughtPlayer>()
+                : null;
+        if (caster == null)
+        {
+            chainFinished = true;
+            Projectile.timeLeft = 1;
+            return;
+        }
+
+        int primaryIdx = (int)Projectile.ai[0];
+        int stacks = (int)Projectile.ai[1];
+        ThunderCoreChainPlanner.CollectLiveCandidates(candidatesScratch);
+        ReadOnlySpan<ChainCandidate> candidateSpan = CollectionsMarshal.AsSpan(candidatesScratch);
+
+        NaughtBalanceProfile profile = WeepBalance.Active;
+        float pulseMult = WeepBalance.ComputeThunderCorePulseMultiplier(profile, stacks);
+        int primaryDamage = caster.GetNaughtAbilityDamage(pulseMult);
+
+        ThunderCoreChainPlanner.CountReachableExtraSegmentsPerAnchor(
+            primaryIdx,
+            candidateSpan,
+            WeepBalance.ThunderCoreBlastRadius,
+            WeepBalance.ThunderCoreChainHopRadius,
+            WeepBalance.ThunderCoreMaxTargetsPerPulse,
+            plannedWormSegmentsScratch
+        );
+        damageBudget.Reset(
+            primaryDamage,
+            profile.ThunderCoreNonPrimaryRatio,
+            profile.ThunderCoreWormBonusPoolRatio,
+            plannedWormSegmentsScratch
+        );
+
+        ThunderCoreChainPlanner.PlanWave0(
+            primaryIdx,
+            candidateSpan,
+            WeepBalance.ThunderCoreBlastRadius,
+            WeepBalance.ThunderCoreMaxTargetsPerPulse,
+            visitedNpcs,
+            waveStepsScratch
+        );
+        if (waveStepsScratch.Count == 0)
+        {
+            chainFinished = true;
+            Projectile.timeLeft = 1;
+            return;
+        }
+
+        Projectile.CritChance = caster.GetNaughtCritChance();
+        ChainHitStep primaryStep = waveStepsScratch[0];
+        PrimaryWhoAmI = primaryStep.TargetWhoAmI;
+        PrimaryPos = primaryStep.TargetPos;
+        Projectile.Center = PrimaryPos;
+        if (PrimaryWhoAmI >= 0 && PrimaryWhoAmI < Main.maxNPCs && Main.npc[PrimaryWhoAmI] != null)
+            PrimaryHitboxSize = Main.npc[PrimaryWhoAmI].Size;
+        soloCoronaActive = waveStepsScratch.Count == 1;
+
+        ApplyWaveSteps(caster, waveStepsScratch);
+        WeepCueRouter.Emit(caster, WeepCueId.ThunderCoreStrike, PrimaryPos, variant: 0);
+        if (!Main.dedServ)
+            PresentClientWave0Fx(owner);
+
+        Projectile.timeLeft = MaxLifetime;
+        if (Main.netMode == NetmodeID.Server)
+            Projectile.netUpdate = true;
+    }
+
+    private void TickAuthorityChain()
+    {
+        pulseAgeTicks++;
+        if (chainFinished || pulseAgeTicks >= MaxPulseAgeTicks - MaxLifetime)
+        {
+            chainFinished = true;
+            return;
+        }
+
+        if (--waveCooldown > 0)
+            return;
+
+        Player? owner = CasterProjectile.GetCaster(Projectile);
+        NaughtPlayer? caster =
+            owner != null && owner.active && !owner.dead && !owner.ghost
+                ? owner.GetModPlayer<NaughtPlayer>()
+                : null;
+        if (caster == null || frontier.Count == 0)
+        {
+            chainFinished = true;
+            return;
+        }
+
+        RefreshLiveFrontierPositions();
+        ThunderCoreChainPlanner.CollectLiveCandidates(candidatesScratch);
+        ThunderCoreChainPlanner.PlanNextWave(
+            CollectionsMarshal.AsSpan(frontier),
+            CollectionsMarshal.AsSpan(candidatesScratch),
+            WeepBalance.ThunderCoreChainHopRadius,
+            WeepBalance.ThunderCoreMaxTargetsPerPulse,
+            currentWave + 1,
+            visitedNpcs,
+            waveStepsScratch
+        );
+        if (waveStepsScratch.Count == 0)
+        {
+            chainFinished = true;
+            return;
+        }
+
+        currentWave++;
+        waveCooldown = WeepBalance.ThunderCoreHopIntervalTicks;
+        ApplyWaveSteps(caster, waveStepsScratch);
+        if (waveCracklesEmitted < MaxWaveCracklesPerPulse)
+        {
+            waveCracklesEmitted++;
+            WeepCueRouter.Emit(
+                caster,
+                WeepCueId.ThunderCoreStrike,
+                waveStepsScratch[0].TargetPos,
+                variant: (byte)waveCracklesEmitted
+            );
+        }
+
+        Projectile.timeLeft = Math.Max(Projectile.timeLeft, MaxLifetime);
+        if (Main.netMode == NetmodeID.Server)
+            Projectile.netUpdate = true;
+    }
+
+    private void ApplyWaveSteps(NaughtPlayer caster, List<ChainHitStep> steps)
+    {
+        frontier.Clear();
+        DomainVfxQuality quality = ResolveVfxQuality();
+
         using var debuffSource = AttributedNpcDebuffSystem.EnterSource(
             caster.Player,
-            DebuffRewardSource.ThunderCore,
-            (int)Projectile.ai[0]
+            DebuffRewardSource.ThunderCore
         );
-        var targets = new System.Collections.Generic.List<NPC>(16);
-        ChrysosTargeting.CollectBlastTargets(
-            TargetPos,
-            StrikeRadius,
-            targets,
-            out _,
-            requireDamageable: true
-        );
-        for (int i = 0; i < targets.Count; i++)
+
+        for (int i = 0; i < steps.Count; i++)
         {
-            NPC npc = targets[i];
+            ChainHitStep step = steps[i];
+            frontier.Add(new FrontierNode(step.TargetWhoAmI, step.TargetPos));
+            if (!step.IsPrimary)
+            {
+                arcs.Add(
+                    new ChainArc(
+                        step.SourceWhoAmI,
+                        step.TargetWhoAmI,
+                        step.SourcePos,
+                        step.TargetPos,
+                        pulseAgeTicks,
+                        step.WaveIndex
+                    )
+                );
+                if (!Main.dedServ)
+                    ThunderCoreChainRenderer.SpawnNodeSparks(
+                        step.TargetPos,
+                        isPrimary: false,
+                        quality
+                    );
+            }
+
+            if (step.TargetWhoAmI < 0 || step.TargetWhoAmI >= Main.maxNPCs)
+                continue;
+
+            NPC npc = Main.npc[step.TargetWhoAmI];
             if (!ChrysosTargeting.IsDamageableEnemyTarget(npc))
                 continue;
 
+            int damage = damageBudget.AllocateDamage(step.AnchorWhoAmI, step.IsPrimary);
+            if (damage <= 0)
+                continue;
+
             int hitDir = npc.Center.X >= caster.Player.Center.X ? 1 : -1;
-            int damage = caster.GetNaughtAbilityDamage(WeepBalance.Active.ThunderCoreBoltMult);
             int dealt = caster.StrikeNPC(
                 npc,
                 damage,
                 hitDir,
-                crit: true,
-                knockBack: 6f,
+                crit: null,
+                knockBack: step.IsPrimary ? 6f : 3f,
                 sourceProj: Projectile,
                 isUltimate: true
             );
             if (dealt > 0 && npc.active)
-                AttributedNpcDebuffSystem.Apply(caster.Player, npc, BuffID.Electrified, 180);
+            {
+                AttributedNpcDebuffSystem.Apply(
+                    caster.Player,
+                    npc,
+                    BuffID.Electrified,
+                    WeepBalance.ThunderCoreElectrifiedDurationTicks,
+                    DebuffRewardSource.ThunderCore
+                );
+            }
         }
     }
+
+    private void RefreshLiveFrontierPositions()
+    {
+        for (int i = 0; i < frontier.Count; i++)
+        {
+            FrontierNode node = frontier[i];
+            if (
+                node.WhoAmI >= 0
+                && node.WhoAmI < Main.maxNPCs
+                && Main.npc[node.WhoAmI] is { active: true, life: > 0 } npc
+            )
+                frontier[i] = new FrontierNode(node.WhoAmI, npc.Center);
+        }
+    }
+
+    private void PresentClientWave0Fx(Player? owner)
+    {
+        clientWave0FxPlayed = true;
+        ThunderCoreChainRenderer.AddOwnerCameraPunch(owner, PrimaryPos);
+        ThunderCoreChainRenderer.SpawnNodeSparks(PrimaryPos, isPrimary: true, ResolveVfxQuality());
+    }
+
+    private void PresentClientReplicaFx()
+    {
+        DomainVfxQuality quality = ResolveVfxQuality();
+        if (wave0Executed && !clientWave0FxPlayed)
+            PresentClientWave0Fx(CasterProjectile.GetCaster(Projectile));
+
+        for (int i = 0; i < arcs.Count; i++)
+        {
+            ChainArc arc = arcs[i];
+            if (clientSparkedNodes.Add((arc.WaveIndex, arc.TargetWhoAmI)))
+            {
+                Vector2 pos = ThunderCoreChainRenderer.ResolveLivePos(
+                    arc.TargetWhoAmI,
+                    arc.TargetPos
+                );
+                ThunderCoreChainRenderer.SpawnNodeSparks(pos, isPrimary: false, quality);
+            }
+        }
+    }
+
+    private void AddDynamicLighting()
+    {
+        float primaryFade = MathHelper.Clamp(1f - (pulseAgeTicks / (float)MaxLifetime), 0f, 1f);
+        if (primaryFade > 0.05f)
+        {
+            Vector2 pos = ThunderCoreChainRenderer.ResolveLivePos(PrimaryWhoAmI, PrimaryPos);
+            Lighting.AddLight(pos, new Vector3(0.55f, 0.16f, 0.78f) * primaryFade);
+        }
+    }
+
+    private void EnsureSeed()
+    {
+        if (seed < 0f)
+            seed = MathF.Abs((Projectile.identity * 0.6180339887f) % 1f);
+    }
+
+    private static DomainVfxQuality ResolveVfxQuality() =>
+        WeepClientConfig.Instance?.DomainVfxQuality ?? DomainVfxQuality.Full;
 
     public override bool PreDraw(ref Color lightColor)
     {
         if (Main.dedServ)
             return false;
 
-        float age = MathHelper.Clamp(1f - (Projectile.timeLeft / (float)MaxLifetime), 0f, 1f);
-        if (DrawShaderLightning(age))
-            return false;
-
-        // Fallback if shader fails to load
-        float alpha = MathHelper.Clamp(Projectile.timeLeft / 20f, 0f, 1f);
-        Color core = new Color(255, 245, 255) * alpha;
-        Color glow = new Color(185, 45, 255) * (0.9f * alpha);
-
-        Vector2 p1 = StrikeStart - Main.screenPosition;
-        Vector2 p2 = TargetPos - Main.screenPosition;
-        Weep2DPrimitives.DrawGlowLine(Main.spriteBatch, p1, p2, core, glow, 3.5f, 16f);
+        ThunderCoreChainRenderer.DrawPulse(
+            PrimaryPos,
+            PrimaryWhoAmI,
+            PrimaryHitboxSize,
+            soloCoronaActive,
+            arcs,
+            pulseAgeTicks,
+            MaxLifetime,
+            seed < 0f ? 0.5f : seed,
+            ResolveVfxQuality()
+        );
         return false;
-    }
-
-    private bool DrawShaderLightning(float age)
-    {
-        Effect? fx = ShaderLoader.ThunderCoreShader;
-        if (
-            fx is not { IsDisposed: false }
-            || !WeepRenderScope.TryGetLoaded(ChrysosShaders.RiftNoise, out Texture2D? noise)
-        )
-            return false;
-
-        if (
-            fx.Techniques["BoltTech"] is not { } boltTech
-            || fx.Techniques["ScorchTech"] is not { } scorchTech
-        )
-            return false;
-
-        using var scope = WeepPrimitiveScope.Begin(Main.spriteBatch);
-        if (!scope.IsValid || scope.Device is null)
-            return false;
-
-        using var techScope = new ChrysosEffectTechniqueScope(fx);
-
-        fx.Parameters["transformMatrix"]?.SetValue(scope.ViewProjection);
-        fx.Parameters["uTime"]?.SetValue(Main.GlobalTimeWrappedHourly);
-        fx.Parameters["uSeed"]?.SetValue(seed);
-        fx.Parameters["uAge"]?.SetValue(age);
-        fx.Parameters["uJitter"]?.SetValue(0.52f);
-        fx.Parameters["uBranch"]?.SetValue(0.90f);
-        fx.Parameters["uOpacity"]?.SetValue(1.0f);
-        fx.Parameters["uColHot"]?.SetValue(new Vector3(1.85f, 1.45f, 1.75f));
-        fx.Parameters["uColCrimson"]?.SetValue(new Vector3(1.45f, 0.10f, 0.28f));
-        fx.Parameters["uColViolet"]?.SetValue(new Vector3(0.72f, 0.16f, 1.25f));
-        fx.Parameters["uNoiseTex"]?.SetValue(noise);
-
-        Vector2 axis = TargetPos - StrikeStart;
-        Vector2 perp =
-            axis.LengthSquared() > 1f
-                ? Vector2.Normalize(new Vector2(-axis.Y, axis.X)) * BoltHalfWidth
-                : new Vector2(BoltHalfWidth, 0f);
-
-        fx.CurrentTechnique = boltTech;
-        WeepRenderScope.DrawQuad(
-            scope.Device,
-            fx,
-            StrikeStart - perp,
-            StrikeStart + perp,
-            TargetPos - perp,
-            TargetPos + perp
-        );
-
-        fx.CurrentTechnique = scorchTech;
-        WeepRenderScope.DrawCenteredQuad(
-            scope.Device,
-            fx,
-            TargetPos,
-            ScorchHalfWidth,
-            ScorchHalfHeight
-        );
-
-        return true;
     }
 }

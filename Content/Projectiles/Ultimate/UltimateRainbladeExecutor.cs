@@ -161,7 +161,6 @@ internal sealed class UltimateRainbladeExecutor
     }
 
     internal static int SiphonMoveSpeedTicks => WeepBalance.SiphonMoveSpeedTicks;
-    internal static int ThunderCoreBuffTicks => WeepBalance.Active.ThunderCoreBuffTicks;
     internal static float SeamIntensity => RainbladeFlowerTuning.SeamIntensity;
 
     [StructLayout(LayoutKind.Auto)]
@@ -202,7 +201,7 @@ internal sealed class UltimateRainbladeExecutor
         Func<NPC, int, int> DetonateKnots,
         Action<NPC, int, int, float> StrikeNpc,
         Action<NPC, float, int, int, float> TriggerDismember,
-        Action<Vector2, int> TriggerSiphon,
+        Action<int, Vector2, int> TriggerSiphon,
         Action<NPC, Vector2, float, float, int> SpawnNeedle
     );
 
@@ -442,7 +441,7 @@ internal sealed class UltimateRainbladeExecutor
             ? host.DetonateKnots(root, 3)
             : 0;
         if (detonated > 0)
-            host.TriggerSiphon(target.Center, detonated);
+            host.TriggerSiphon(index, target.Center, detonated);
 
         if (ctx.HasBladesongRain && detonated > 0)
             SpawnBladesongNeedles(host, target, detonated, profile.BladesongNeedleMult);

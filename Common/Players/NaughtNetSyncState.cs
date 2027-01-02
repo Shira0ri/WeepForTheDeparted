@@ -21,22 +21,21 @@ internal sealed class NaughtNetSyncState
         VoidPhasingTimer = 3,
         VoidPhasingCooldown = 4,
         StillWaterFocus = 5,
-        ThunderCoreBuff = 6,
-        EmancipatorCritBuff = 7,
-        SiphonMoveSpeed = 8,
-        E2CombatActivity = 9,
-        E2PassiveDream = 10,
-        DashRecastCooldown = 11,
-        DashRecastWindow = 12,
-        DomainCooldown = 13,
-        DomainHold = 14,
-        FleetingStepSlow = 15,
-        MarionetteCycle = 16,
-        SelfDebuffGlobalCooldown = 17,
-        AlliedDebuffGlobalCooldown = 18,
-        MirageWeftCooldown = 19,
-        LastHitReadyDebuffs = 20,
-        Count = 21,
+        EmancipatorCritBuff = 6,
+        SiphonMoveSpeed = 7,
+        E2CombatActivity = 8,
+        E2PassiveDream = 9,
+        DashRecastCooldown = 10,
+        DashRecastWindow = 11,
+        DomainCooldown = 12,
+        DomainHold = 13,
+        FleetingStepSlow = 14,
+        MarionetteCycle = 15,
+        SelfDebuffGlobalCooldown = 16,
+        AlliedDebuffGlobalCooldown = 17,
+        MirageWeftCooldown = 18,
+        LastHitReadyDebuffs = 19,
+        Count = 20,
     }
 
     [StructLayout(LayoutKind.Auto)]
@@ -285,7 +284,6 @@ internal sealed class NaughtNetSyncState
         destination[(int)SyncTimer.VoidPhasingTimer] = ClampTimer(charms.VoidPhasingTimer);
         destination[(int)SyncTimer.VoidPhasingCooldown] = ClampTimer(charms.VoidPhasingCooldown);
         destination[(int)SyncTimer.StillWaterFocus] = ClampTimer(charms.StillWaterFocusTimer);
-        destination[(int)SyncTimer.ThunderCoreBuff] = ClampTimer(charms.ThunderCoreBuffTimer);
         destination[(int)SyncTimer.EmancipatorCritBuff] = ClampTimer(
             charms.EmancipatorCritBuffTimer
         );
@@ -493,7 +491,6 @@ internal sealed class NaughtNetSyncState
         if (charms.VoidPhasingTimer > 0 || charms.VoidPhasingCooldown > 0)
             charms.ClientRainleafGraceTicks = 0;
         charms.StillWaterFocusTimer = timers[(int)SyncTimer.StillWaterFocus];
-        charms.ThunderCoreBuffTimer = timers[(int)SyncTimer.ThunderCoreBuff];
         charms.EmancipatorCritBuffTimer = timers[(int)SyncTimer.EmancipatorCritBuff];
         charms.SiphonMoveSpeedTimer = timers[(int)SyncTimer.SiphonMoveSpeed];
         charms.E2CombatActivityTimer = timers[(int)SyncTimer.E2CombatActivity];

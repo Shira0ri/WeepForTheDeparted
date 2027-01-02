@@ -102,7 +102,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     slices,
                     intensity
                 ),
-            TriggerSiphon: (center, knots) => TryTriggerDepartedSiphon(naughtPlayer, center, knots),
+            TriggerSiphon: (rainbladeIndex, center, knots) =>
+                TryTriggerDepartedSiphon(naughtPlayer, center, knots, rainbladeIndex),
             SpawnNeedle: (target, needleVel, damageMult, launchUpdates, needleType) =>
                 SpawnBladesongNeedle(
                     naughtPlayer,
@@ -143,7 +144,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
     private void TryTriggerDepartedSiphon(
         NaughtPlayer naughtPlayer,
         Vector2 sourceCenter,
-        int knotsDetonated
+        int knotsDetonated,
+        int rainbladeIndex = 0
     )
     {
         int ownerSlot = CasterProjectile.Slot(Projectile);
@@ -160,7 +162,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
             sourceCenter,
             knotsDetonated,
             MaxSiphonKnotsPerUlt,
-            in host
+            in host,
+            rainbladeIndex
         );
     }
 

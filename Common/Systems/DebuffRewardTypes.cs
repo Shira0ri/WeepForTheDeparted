@@ -9,10 +9,8 @@ internal readonly record struct DebuffApplicationFact(
     int After,
     int PreviousOwner,
     DebuffRewardSource Source,
-    int BarrageId,
     ulong Tick,
     ulong MirageReadyAt,
-    int LastThunderBarrage,
     int MirageCooldown,
     bool Sync
 );
@@ -33,7 +31,6 @@ internal readonly record struct DebuffRewardDecision(
     int NewOwner,
     int[] Receivers,
     ulong MirageReadyAt,
-    int LastThunderBarrage,
     int KnotDelta,
     bool Sync
 );

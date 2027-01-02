@@ -355,12 +355,14 @@ NihilityLedger: {
 			Name: Thunder Core
 			Badge: A6
 			Cost: Ascension VI · Base Kit
-			Brief: After [c/FF5672:Slashed Dream Cries in Red] ends, boosts your True Melee DMG and calls down lightning bolts that deal [c/FF5672:Ultimate] DMG and inflict [c/C896FF:Electrified].
+			Brief: Rainblades that detonate [c/FF5672:Crimson Knot] empower [c/C896FF:Thunder Core]. After [c/FF5672:Slashed Dream Cries in Red] ends, unleashes chain-lightning pulses that deal [c/FF5672:Ultimate] DMG and inflict [c/C896FF:Electrified].
 			Description:
 				'''
-				After [c/FF5672:Slashed Dream Cries in Red] ends, your True Melee DMG increases by [c/F5D078:{0}%] for [c/F5D078:{1}s] and [c/F5D078:{2}] guaranteed-CRIT thunderbolts strike down ([c/F5D078:{3}s] apart).
+				Each [c/FF5672:Rainblade] that detonates [c/FF5672:Crimson Knot] grants [c/F5D078:1] stack of [c/C896FF:Thunder Core] (up to [c/F5D078:3]), increasing pulse DMG by [c/F5D078:{0}%] per stack.
 
-				Each bolt hits a [c/F5D078:{4}]-tile radius for [c/F5D078:{5}%] weapon DMG (True Melee [c/FF5672:Ultimate] DMG) and inflicts [c/C896FF:Electrified] for [c/F5D078:{6}s]. Across the volley, you gain up to [c/F5D078:{7}] [c/FF5672:Slashed Dream] and inflict [c/F5D078:{7}] stack of [c/FF5672:Crimson Knot].
+				After [c/FF5672:Slashed Dream Cries in Red] ends, unleashes [c/F5D078:{1}] chain-lightning pulses ([c/F5D078:{2}s] apart) from the Primary Target, Blasting nearby enemy targets within [c/F5D078:{3}] tiles and chaining to unhit enemy targets within [c/F5D078:{4}] tiles until none remain.
+
+				Deals [c/F5D078:{5}%] weapon DMG (True Melee [c/FF5672:Ultimate] DMG) to the Primary Target, [c/F5D078:{6}%] of that DMG to other enemy targets (capped bonus across shared-HP worm segments), and inflicts [c/C896FF:Electrified] for [c/F5D078:{7}s].
 				'''
 		}
 	}
@@ -372,7 +374,7 @@ NihilityLedger: {
 		DamageBonus: +{0}% Naught DMG
 		CritBonus: +{0}% CRIT DMG
 		DefPenBonus: +{0}% DEF Pen
-		DamageDescription: Minor Trace unlocked after defeating {0}. Increases Naught's weapon DMG by [c/F5D078:+{1}%] (additive with gear and [c/C896FF:Thunder Core]).
+		DamageDescription: Minor Trace unlocked after defeating {0}. Increases Naught's weapon DMG by [c/F5D078:+{1}%] (additive with gear).
 		CritDescription: Minor Trace unlocked after defeating {0}. Increases Naught's CRIT DMG by [c/F5D078:+{1}%] (additive with [c/C896FF:Still Water]).
 		DefPenDescription: Minor Trace unlocked after defeating {0}. Grants Naught [c/F5D078:+{1}%] Scaling DEF Pen (additive with [c/C896FF:Karma Sever] and the 4th-strike [c/C896FF:Void-Rending Slash]).
 	}

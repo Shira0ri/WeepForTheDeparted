@@ -113,16 +113,6 @@ public partial class SlashedDreamUltimate : WeepProjectile
                 np.ReleaseSuspendedStatePostUltimate();
             np.ResetUltVisualAndCameraState(immediateCamera: immediateCam);
 
-            if (
-                !AbortedByBossStart
-                && WeepNet.Authority
-                && slotPlayer.active
-                && !slotPlayer.dead
-                && sheathDamageDone
-                && NaughtPlayer.HasThunderCore
-            )
-                np.ThunderCoreBuffTimer = UltimateRainbladeExecutor.ThunderCoreBuffTicks;
-
             if (Main.netMode == NetmodeID.Server)
                 Publish(ended: true, casterOverride: np);
             if (WeepNet.Authority)

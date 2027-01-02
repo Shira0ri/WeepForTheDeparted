@@ -555,10 +555,21 @@ public partial class NaughtClone
         {
             w.Write(320f);
             w.Write(480f);
-            w.Write(300f);
-            w.Write(-240f);
+            w.Write((short)3);
+            w.Write(64f);
+            w.Write(48f);
             w.Write(0.5f);
-            w.Write((ushort)8);
+            w.Write((ushort)4);
+            w.Write((ushort)(ThunderCoreBolt.MaxLifetime - 4));
+            w.Write((byte)5);
+            w.Write((byte)1);
+            w.Write((short)3);
+            w.Write((short)7);
+            w.Write(320f);
+            w.Write(480f);
+            w.Write(420f);
+            w.Write(480f);
+            w.Write((ushort)2);
             w.Write((byte)1);
         }
         stream.Position = 0;
@@ -566,10 +577,13 @@ public partial class NaughtClone
         bolt.ReadState(r, accepted: true);
         if (
             bolt.Projectile.Center != new Microsoft.Xna.Framework.Vector2(320f, 480f)
-            || bolt.Projectile.timeLeft != ThunderCoreBolt.MaxLifetime - 8
+            || bolt.Projectile.timeLeft != ThunderCoreBolt.MaxLifetime - 4
+            || !bolt.SoloCoronaActive
+            || bolt.ActiveArcs.Count != 1
+            || bolt.ActiveArcs[0].TargetWhoAmI != 7
         )
             throw new InvalidOperationException(
-                "ThunderCoreBolt did not restore Center/timeLeft on ReadState."
+                "ThunderCoreBolt did not restore chain state/arcs on ReadState."
             );
     }
 

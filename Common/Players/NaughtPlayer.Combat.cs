@@ -64,7 +64,7 @@ public partial class NaughtPlayer : ModPlayer
     public override void ModifyWeaponDamage(Item item, ref StatModifier damage)
     {
         ArgumentNullException.ThrowIfNull(item);
-        NaughtCombatMath.ApplyModifyWeaponDamage(item, IsThunderCoreActive, ref damage);
+        NaughtCombatMath.ApplyModifyWeaponDamage(item, ref damage);
     }
 
     public override void ModifyWeaponCrit(Item item, ref float crit)

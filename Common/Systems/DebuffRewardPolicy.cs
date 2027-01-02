@@ -44,11 +44,8 @@ internal static class DebuffRewardPolicy
             owner = fact.Inflictor;
         bool competing = owner >= 0 && owner != fact.Inflictor && fact.After - fact.Before <= 60;
         if (
-            (fact.Source == DebuffRewardSource.MirageWeft && fact.Tick < fact.MirageReadyAt)
-            || (
-                fact.Source == DebuffRewardSource.ThunderCore
-                && fact.BarrageId <= fact.LastThunderBarrage
-            )
+            fact.Source == DebuffRewardSource.ThunderCore
+            || (fact.Source == DebuffRewardSource.MirageWeft && fact.Tick < fact.MirageReadyAt)
         )
             return Reject(fact, owner);
 
@@ -62,24 +59,13 @@ internal static class DebuffRewardPolicy
             fact.Source == DebuffRewardSource.MirageWeft
                 ? fact.Tick + (uint)fact.MirageCooldown
                 : fact.MirageReadyAt,
-            fact.Source == DebuffRewardSource.ThunderCore
-                ? fact.BarrageId
-                : fact.LastThunderBarrage,
             1,
             fact.Sync
         );
     }
 
     private static DebuffRewardDecision Reject(DebuffApplicationFact fact, int owner) =>
-        new(
-            false,
-            owner,
-            Array.Empty<int>(),
-            fact.MirageReadyAt,
-            fact.LastThunderBarrage,
-            0,
-            false
-        );
+        new(false, owner, Array.Empty<int>(), fact.MirageReadyAt, 0, false);
 
     private static int SelectRecipients(
         DebuffApplicationFact fact,

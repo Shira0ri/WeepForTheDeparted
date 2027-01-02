@@ -152,8 +152,8 @@ public partial class SlashedDreamUltimate : WeepProjectile
                     pos,
                     isResurge: true
                 ),
-            QueueThunderCoreBarrage: (targetWhoAmI, origin) =>
-                np.QueueThunderCoreBarrage(targetWhoAmI, origin, SnapEligibility),
+            QueueThunderCoreBarrage: (targetWhoAmI, stacks) =>
+                np.QueueThunderCoreBarrage(targetWhoAmI, stacks, SnapEligibility),
             SpawnVoidHorizonFissures: primary => SpawnVoidHorizonFissures(np, primary),
             PerformCloneCrossSlash: primary => PerformCloneSheathingCrossSlash(primary),
             SetEmancipatorCritBuff: () => np.EmancipatorCritBuffTimer = 600,
