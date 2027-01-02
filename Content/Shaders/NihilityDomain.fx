@@ -146,7 +146,7 @@ float4 PS_NihilityDomain(float2 coords : TEXCOORD0) : COLOR0
         waveMask = saturate(uOpacity * waveEdge);
     }
 
-    float2 split = WeepDomainSplit(uBreakMask, coords, uScreenSize, uSplitLine, uBreakParams);
+    float2 split = WeepDomainSplit(uBreakMask, coords, uSplitLine, uBreakParams);
     waveMask *= split.x;
     // Ahead of wave: 100% normal bright vanilla world (src).
     // Inside wave: 100% graded domain world (domainGraded).
@@ -174,7 +174,7 @@ float4 PS_CoreBloom(float2 coords : TEXCOORD0) : COLOR0
 {
     float3 scene = tex2D(uImage0, coords).rgb;
     float3 bloom = tex2D(uBloomMap, coords).rgb;
-    float4 breakMask = WeepBreakSample(uBreakMask, coords, uScreenSize, uSplitLine);
+    float4 breakMask = WeepBreakSample(uBreakMask, coords, uSplitLine);
     float split = 1.0 - saturate(max(breakMask.r * uBreakParams.x, breakMask.g * uBreakParams.y))
         * step(0.001, uBreakParams.w);
     float safeH = max(uScreenSize.y, 1.0);

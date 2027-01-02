@@ -23,11 +23,12 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     private static bool trackTarget;
     private static bool fast;
     private static bool aftermath;
-    private static int snapshotHandle;
     private static int age;
     private static int stale;
     private static float progress;
     private static bool endCaptureRan;
+    private static readonly Func<Vector2, Vector4> SplitLineProvider = static size =>
+        GetDomainSplit(size).Line;
     private static readonly Func<Texture2D?> BreakMaskGetter = static () => DomainBreakMask;
     private static readonly Func<Vector2, Vector2, bool> TearTester = IsPointInDomainTear;
     private static Vector2 heldAudienceOrigin;
@@ -164,7 +165,7 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
                 ScreenBreakFinisherTuning.DetonationBlurTicks
             );
         }
-        TryTriggerSnapshotFracture();
+        ScreenBreakGlassShards.TryTriggerSnapshot(fast, activeFacingDir, AudienceContainsScreen);
     }
 
     internal static void Cancel(int owner)
@@ -282,10 +283,9 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
             DomainPresentation.ClearBreakOverlay();
             return;
         }
-        var (splitLine, _) = GetDomainSplit(Vector2.One);
         DomainPresentation.SetBreakOverlay(
             new DomainPresentation.BreakOverlay(
-                splitLine,
+                SplitLineProvider,
                 GetDomainBreakWeights(),
                 BreakMaskGetter,
                 TearTester
@@ -297,9 +297,6 @@ public sealed partial class ScreenBreakFinisherSystem : ModSystem
     {
         endCaptureRan = false;
         ScreenBreakShardMesh.OffscreenReady = false;
-        if (snapshotHandle != 0)
-            ChrysosScreenFracture.Clear(snapshotHandle);
-        snapshotHandle = 0;
         activeOwner = -1;
         activeFacingDir = 1;
         heldAudienceOrigin = Vector2.Zero;

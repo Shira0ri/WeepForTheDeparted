@@ -1,8 +1,11 @@
 using System;
+using ChrysosLib;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
+using Terraria.ID;
+using Terraria.ModLoader;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -19,12 +22,87 @@ internal static class ScreenBreakGlassShards
     }
 
     private static readonly Shard[] Shards = new Shard[ScreenBreakFinisherTuning.ShardCount];
+    private static int snapshotHandle;
     private static BasicEffect? facetEffect;
     private static readonly VertexPositionColor[] facetVertexScratch = new VertexPositionColor[
         ScreenBreakFinisherTuning.ShardCount * 3
     ];
 
     internal static int Capacity => Shards.Length;
+    internal static bool HasActiveSnapshot => ChrysosScreenFracture.HasSnapshotFor(snapshotHandle);
+
+    internal static bool ShouldUseSnapshot(ChrysosVfxQuality quality, bool fullCoverage) =>
+        quality != ChrysosVfxQuality.Low && fullCoverage;
+
+    internal static ChrysosScreenFractureParams CreateFractureSettings(
+        Vector2 focal,
+        Matrix transform,
+        bool isFast,
+        float angle = 0f
+    )
+    {
+        var origin = Vector2.Transform(focal, transform);
+        var direction = Vector2.TransformNormal(
+            new Vector2(MathF.Cos(angle), MathF.Sin(angle)),
+            transform
+        );
+        return new ChrysosScreenFractureParams(
+            ChrysosScreenFractureParams.FracturePattern.SlashRadial,
+            origin,
+            direction,
+            isFast
+                ? ScreenBreakFinisherTuning.FastAftermathTicks
+                : ScreenBreakFinisherTuning.AftermathTicks,
+            ScreenBreakFinisherTuning.SnapshotOutwardSpeed,
+            ScreenBreakFinisherTuning.SnapshotAngularSpeed,
+            ScreenBreakFinisherTuning.SnapshotEdgeTint,
+            HoldTicks: 0,
+            Gravity: 0f,
+            Drag: ScreenBreakFinisherTuning.SnapshotDrag,
+            StylizedGlass: true
+        );
+    }
+
+    internal static void TryTriggerSnapshot(
+        bool fast,
+        int facingDir,
+        Func<Vector2, bool> audienceContainsScreen
+    )
+    {
+        Vector2 size = new(Main.screenWidth, Main.screenHeight);
+        if (Main.dedServ || Main.gameMenu || size.X <= 0f || size.Y <= 0f)
+            return;
+        bool fullCoverage =
+            Main.netMode != NetmodeID.MultiplayerClient || audienceContainsScreen(size);
+        if (!ShouldUseSnapshot(ModContent.GetInstance<ChrysosHudConfig>().VfxQuality, fullCoverage))
+            return;
+        Vector2 epicenter = ScreenBreakKinetics.GetEpicenterScreenPos(size, facingDir);
+        var settings = CreateFractureSettings(
+            epicenter,
+            Matrix.Identity,
+            fast,
+            ScreenBreakKinetics.GetSeamAngle(facingDir)
+        );
+        snapshotHandle = ChrysosScreenFracture.TriggerFracture(settings);
+    }
+
+    internal static void ValidateSnapshotCoverage(Func<Vector2, bool> audienceContainsScreen)
+    {
+        if (snapshotHandle == 0)
+            return;
+        Vector2 size = new(Main.screenWidth, Main.screenHeight);
+        if (!ChrysosScreenFracture.IsActiveFor(snapshotHandle))
+            snapshotHandle = 0;
+        else if (
+            size.X <= 0f
+            || size.Y <= 0f
+            || (Main.netMode == NetmodeID.MultiplayerClient && !audienceContainsScreen(size))
+        )
+        {
+            ChrysosScreenFracture.Clear(snapshotHandle);
+            snapshotHandle = 0;
+        }
+    }
 
     internal static void Spawn()
     {
@@ -67,7 +145,13 @@ internal static class ScreenBreakGlassShards
         }
     }
 
-    internal static void Clear() => Array.Clear(Shards);
+    internal static void Clear()
+    {
+        if (snapshotHandle != 0)
+            ChrysosScreenFracture.Clear(snapshotHandle);
+        snapshotHandle = 0;
+        Array.Clear(Shards);
+    }
 
     internal static void ResetResources()
     {
@@ -82,7 +166,7 @@ internal static class ScreenBreakGlassShards
             oldEffect.Dispose();
     }
 
-    internal static void DrawShards(SpriteBatch batch, int age, bool fast)
+    internal static void DrawShards(SpriteBatch batch, int age, bool fast, int facingDir)
     {
         float fade =
             1f
@@ -92,8 +176,9 @@ internal static class ScreenBreakGlassShards
                         ? ScreenBreakFinisherTuning.FastAftermathTicks
                         : ScreenBreakFinisherTuning.AftermathTicks
                 );
-        Vector2 screenCenter = new(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
-        int vertCount = BuildShardFacetVertices(screenCenter, fade);
+        Vector2 size = new(Main.screenWidth, Main.screenHeight);
+        Vector2 burstCenter = ScreenBreakKinetics.GetEpicenterScreenPos(size, facingDir);
+        int vertCount = BuildShardFacetVertices(burstCenter, fade);
         if (vertCount >= 3)
         {
             var snap = ChrysosSpriteBatchSnapshot.Capture(batch);
@@ -109,7 +194,7 @@ internal static class ScreenBreakGlassShards
                     snap.Restore(batch);
             }
         }
-        DrawShardEdges(batch, screenCenter, fade);
+        DrawShardEdges(batch, burstCenter, fade);
     }
 
     private static int BuildShardFacetVertices(Vector2 screenCenter, float fade)
@@ -183,9 +268,9 @@ internal static class ScreenBreakGlassShards
                             ? ScreenBreakFinisherTuning.ForegroundRim
                             : ScreenBreakFinisherTuning.MidgroundRim
                     ) * fade;
-                DrawGlassEdge(batch, tip, left, right, rim);
-                DrawGlassEdge(batch, left, right, tip, rim);
-                DrawGlassEdge(batch, right, tip, left, rim);
+                DrawGlassEdge(batch, tip, left, right, screenCenter, rim);
+                DrawGlassEdge(batch, left, right, tip, screenCenter, rim);
+                DrawGlassEdge(batch, right, tip, left, screenCenter, rim);
             }
         }
     }
@@ -279,6 +364,7 @@ internal static class ScreenBreakGlassShards
         Vector2 a,
         Vector2 b,
         Vector2 opposite,
+        Vector2 focus,
         Color rim
     )
     {
@@ -289,7 +375,7 @@ internal static class ScreenBreakGlassShards
         Vector2 midpoint = (a + b) * 0.5f;
         if (Vector2.Dot(normal, opposite - midpoint) < 0f)
             normal = -normal;
-        Vector2 toFocus = new Vector2(Main.screenWidth, Main.screenHeight) * 0.5f - midpoint;
+        Vector2 toFocus = focus - midpoint;
         float facing =
             toFocus.LengthSquared() > 0f
                 ? MathF.Max(0f, Vector2.Dot(-normal, Vector2.Normalize(toFocus)))

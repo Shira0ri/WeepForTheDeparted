@@ -293,7 +293,7 @@ float4 PixelShaderFunction(float4 sampleColor : COLOR0, float2 coords : TEXCOORD
         }
     }
 
-    finalAlpha *= WeepDomainSplit(uBreakMask, coords, uResolution, uSplitLine, uBreakParams).x;
+    finalAlpha *= WeepDomainSplit(uBreakMask, coords, uSplitLine, uBreakParams).x;
     return float4(finalColor * finalAlpha, finalAlpha);
 }
 
@@ -331,7 +331,7 @@ float4 ForegroundWaterPS(float4 sampleColor : COLOR0, float2 coords : TEXCOORD0)
                           * lerp(1.0, audience, step(0.5, uAudienceActive));
     // DomainSplit.x was already multiplied into the raymarch target (ray);
     // apply it here only to the full-res waterline seam so soft tear edges are never squared.
-    float splitMask = WeepDomainSplit(uBreakMask, coords, uResolution, uSplitLine, uBreakParams).x;
+    float splitMask = WeepDomainSplit(uBreakMask, coords, uSplitLine, uBreakParams).x;
     float seamAlpha = seamGlow * mask * splitMask;
     float waterWeight = below * saturate(uForegroundWaterAlpha + seamGlow);
     float4 water = ray * waterWeight;

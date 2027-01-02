@@ -43,6 +43,7 @@ internal static class ScreenBreakFinisherTests
         CheckShardClipTransform();
         CheckCenteredDomainSplit();
         CheckOffcenterEpicenterAndIsotropicAngle();
+        CheckLeftSlashEpicenterAndDistortionParity();
         CheckResurgeCameraFramingAndFacingCodec();
         CheckLosslessTexturePack();
         CheckRidgeSurge();
@@ -69,26 +70,26 @@ internal static class ScreenBreakFinisherTests
     private static void CheckSnapshotQualityAndCoverage()
     {
         Check(
-            ScreenBreakFinisherSystem.ShouldUseSnapshot(ChrysosVfxQuality.High, true),
+            ScreenBreakGlassShards.ShouldUseSnapshot(ChrysosVfxQuality.High, true),
             "high full coverage"
         );
         Check(
-            ScreenBreakFinisherSystem.ShouldUseSnapshot(ChrysosVfxQuality.Medium, true),
+            ScreenBreakGlassShards.ShouldUseSnapshot(ChrysosVfxQuality.Medium, true),
             "medium full coverage"
         );
         Check(
-            !ScreenBreakFinisherSystem.ShouldUseSnapshot(ChrysosVfxQuality.Low, true),
+            !ScreenBreakGlassShards.ShouldUseSnapshot(ChrysosVfxQuality.Low, true),
             "low fallback"
         );
         Check(
-            !ScreenBreakFinisherSystem.ShouldUseSnapshot(ChrysosVfxQuality.High, false),
+            !ScreenBreakGlassShards.ShouldUseSnapshot(ChrysosVfxQuality.High, false),
             "partial audience fallback"
         );
     }
 
     private static void CheckFractureSettings()
     {
-        var settings = ScreenBreakFinisherSystem.CreateFractureSettings(
+        var settings = ScreenBreakGlassShards.CreateFractureSettings(
             new Vector2(30f, 40f),
             Matrix.Identity,
             false,
@@ -101,7 +102,7 @@ internal static class ScreenBreakFinisherTests
             "fracture follows supplied seam angle"
         );
         Check(
-            ScreenBreakFinisherSystem
+            ScreenBreakGlassShards
                 .CreateFractureSettings(Vector2.Zero, Matrix.Identity, false)
                 .SlashDirection == Vector2.UnitX,
             "missing angle uses horizontal fallback"
@@ -114,7 +115,7 @@ internal static class ScreenBreakFinisherTests
             "snapshot shard motion"
         );
         Check(
-            ScreenBreakFinisherSystem
+            ScreenBreakGlassShards
                 .CreateFractureSettings(Vector2.Zero, Matrix.Identity, true)
                 .DurationTicks == ScreenBreakFinisherTuning.FastAftermathTicks,
             "fast fracture duration"
@@ -431,8 +432,33 @@ internal static class ScreenBreakFinisherTests
 
     private static void CheckClipParity(Vector2 size, int facing)
     {
-        Vector4 line = new(0.5f, 0.5f, facing < 0 ? -1f : 1f, 0f);
+        var (line, _) = ScreenBreakKinetics.ComputeDomainSplit(true, false, 0.6f, facing, size);
         Matrix transform = ScreenBreakKinetics.CreateShardClipTransform(size, line);
+        Matrix legacyTransform = ScreenBreakKinetics.CreateShardClipTransform(
+            size,
+            new Vector4(0.5f, 0.5f, facing < 0 ? -1f : 1f, 0f)
+        );
+        Check(
+            transform == legacyTransform,
+            $"clip transform matches legacy zero-W fallback on {size} facing {facing}"
+        );
+
+        // Verify smooth HLSL ArtToScreenScale and SplitSignX parity
+        Vector2 artToScreen = new(
+            line.Z / (line.Z * line.Z + 1e-6f),
+            line.W / (line.W * line.W + 1e-6f)
+        );
+        Check(
+            MathF.Abs(artToScreen.X * line.Z - 1f) < 1e-4f
+                && MathF.Abs(artToScreen.Y * line.W - 1f) < 1e-4f,
+            $"ArtToScreenScale inverts uSplitLine.zw on {size} facing {facing}"
+        );
+        float splitSignX = line.Z / MathF.Sqrt(line.Z * line.Z + 1e-8f);
+        Check(
+            MathF.Abs(splitSignX - (facing < 0 ? -1f : 1f)) < 1e-5f,
+            $"SplitSignX matches facing sign on {size} facing {facing}"
+        );
+
         float aspect = size.X / size.Y;
         float projScaleX = ScreenBreakFinisherTuning.CoverAspect / aspect;
         foreach (
@@ -454,7 +480,12 @@ internal static class ScreenBreakFinisherTests
             var screenClip = Vector2.Transform(projectedClip, transform);
             Vector2 uv = new((screenClip.X + 1f) * .5f, (1f - screenClip.Y) * .5f);
             Vector2 recovered = ScreenBreakKinetics.ScreenUvToArtUv(uv, size, facing);
-            Check(Vector2.Distance(recovered, art) < .0001f, "clip transform inverts ScreenUV");
+            Vector2 hlslArt = new((uv.X - line.X) * line.Z + 0.5f, (uv.Y - line.Y) * line.W + 0.5f);
+            Check(
+                Vector2.Distance(recovered, art) < .0001f
+                    && Vector2.Distance(hlslArt, art) < .0001f,
+                "clip transform and HLSL ScreenUV invert ArtUV"
+            );
             Vector2 roundTrip = ScreenBreakKinetics.ArtUvToScreenUv(art, size, facing);
             Check(
                 Vector2.Distance(roundTrip, uv) < .0001f,
@@ -771,27 +802,113 @@ internal static class ScreenBreakFinisherTests
         {
             Terraria.Main.dedServ = Terraria.Main.gameMenu = false;
             Vector2 far = new(9000f, -4000f);
-            ScreenBreakFinisherSystem.Start(0, far, ushort.MaxValue, 0);
-            ScreenBreakFinisherSystem.UpdateProgress(0, 0.6f, far, false);
-            var (line, splitParams) = ScreenBreakFinisherSystem.GetDomainSplit(new(1920, 1080));
-            Check(
-                line == new Vector4(0.5f, 0.5f, 1f, 0f)
-                    && MathF.Abs(splitParams.Y - 1f) < 0.0001f
-                    && splitParams.X > 0f,
-                "domain split stays centered and unrotated"
-            );
-            ScreenBreakFinisherSystem.Start(0, far, ushort.MaxValue, 0, facingDir: -1);
-            ScreenBreakFinisherSystem.UpdateProgress(0, 0.6f, far, false);
-            var (mirrorLine, _) = ScreenBreakFinisherSystem.GetDomainSplit(new(1920, 1080));
-            Check(
-                ScreenBreakFinisherSystem.ActiveFacingDir == -1
-                    && mirrorLine == new Vector4(0.5f, 0.5f, -1f, 0f),
-                "facing left mirrors domain split X"
-            );
+            Vector2[] viewports =
+            [
+                new(1920, 1080),
+                new(1920, 1200),
+                new(2560, 1080),
+                new(1440, 1080),
+            ];
+            foreach (Vector2 viewport in viewports)
+            {
+                ScreenBreakFinisherSystem.Start(0, far, ushort.MaxValue, 0, facingDir: 1);
+                ScreenBreakFinisherSystem.UpdateProgress(0, 0.6f, far, false);
+                var (rightLine, splitParams) = ScreenBreakFinisherSystem.GetDomainSplit(viewport);
+                Vector4 rightOverlay = DomainPresentation.GetActiveBreakSplitLine(viewport);
+                Check(
+                    rightLine == rightOverlay
+                        && MathF.Abs(rightLine.X - 0.5f) < 1e-5f
+                        && MathF.Abs(rightLine.Y - 0.5f) < 1e-5f
+                        && rightLine.Z > 0f
+                        && rightLine.W > 0f
+                        && MathF.Abs(splitParams.Y - 1f) < 0.0001f
+                        && splitParams.X > 0f,
+                    $"right domain split carries positive signed scale on {viewport}"
+                );
+
+                ScreenBreakFinisherSystem.Start(0, far, ushort.MaxValue, 0, facingDir: -1);
+                ScreenBreakFinisherSystem.UpdateProgress(0, 0.6f, far, false);
+                var (leftLine, _) = ScreenBreakFinisherSystem.GetDomainSplit(viewport);
+                Vector4 leftOverlay = DomainPresentation.GetActiveBreakSplitLine(viewport);
+                Check(
+                    ScreenBreakFinisherSystem.ActiveFacingDir == -1
+                        && leftLine == leftOverlay
+                        && MathF.Abs(leftLine.X - rightLine.X) < 1e-5f
+                        && MathF.Abs(leftLine.Y - rightLine.Y) < 1e-5f
+                        && MathF.Abs(leftLine.Z + rightLine.Z) < 1e-5f
+                        && MathF.Abs(leftLine.W - rightLine.W) < 1e-5f,
+                    $"left domain split mirrors Z exactly while keeping X/Y/W on {viewport}"
+                );
+            }
             Check(
                 ScreenBreakFinisherSystem.GetDomainSplit(Vector2.Zero).Line == Vector4.Zero,
                 "zero viewport returns zero split"
             );
+        }
+        finally
+        {
+            ScreenBreakFinisherSystem.ClearAll();
+            Terraria.Main.dedServ = prevDedServ;
+            Terraria.Main.gameMenu = prevMenu;
+        }
+    }
+
+    private static void CheckLeftSlashEpicenterAndDistortionParity()
+    {
+        bool prevDedServ = Terraria.Main.dedServ,
+            prevMenu = Terraria.Main.gameMenu;
+        try
+        {
+            Terraria.Main.dedServ = Terraria.Main.gameMenu = false;
+            foreach (
+                Vector2 viewport in new[]
+                {
+                    new Vector2(1920, 1080),
+                    new Vector2(1920, 1200),
+                    new Vector2(2560, 1080),
+                    new Vector2(1440, 1080),
+                }
+            )
+            {
+                Vector2 epRight = ScreenBreakKinetics.GetEpicenterScreenPos(viewport, 1);
+                Vector2 epLeft = ScreenBreakKinetics.GetEpicenterScreenPos(viewport, -1);
+                Check(
+                    MathF.Abs(epRight.X + epLeft.X - viewport.X) < 0.01f
+                        && MathF.Abs(epRight.Y - epLeft.Y) < 0.01f,
+                    $"epicenter mirrors across screen width on {viewport}"
+                );
+
+                ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0, facingDir: 1);
+                Check(
+                    WeepDualFieldDistortionSystem.TryBuildScreenBreakRing(
+                        (int)viewport.X,
+                        (int)viewport.Y,
+                        0.4f,
+                        out Vector2 ringRight,
+                        out _,
+                        out _,
+                        out _
+                    )
+                        && Vector2.Distance(ringRight, epRight) < 0.01f,
+                    $"distortion ring aligns with right epicenter on {viewport}"
+                );
+
+                ScreenBreakFinisherSystem.Start(0, Vector2.Zero, ushort.MaxValue, 0, facingDir: -1);
+                Check(
+                    WeepDualFieldDistortionSystem.TryBuildScreenBreakRing(
+                        (int)viewport.X,
+                        (int)viewport.Y,
+                        0.4f,
+                        out Vector2 ringLeft,
+                        out _,
+                        out _,
+                        out _
+                    )
+                        && Vector2.Distance(ringLeft, epLeft) < 0.01f
+                        && MathF.Abs(ringRight.X + ringLeft.X - viewport.X) < 0.01f,
+                    $"distortion ring aligns with left epicenter on {viewport}"
+                );
+            }
         }
         finally
         {

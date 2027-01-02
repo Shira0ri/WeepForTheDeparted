@@ -1,13 +1,11 @@
 using System;
 using System.IO;
-using ChrysosLib;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.Graphics.Effects;
 using Terraria.ID;
-using Terraria.ModLoader;
 using WeepForTheDeparted.Content.Shaders;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -64,38 +62,6 @@ public sealed partial class ScreenBreakFinisherSystem
         return ScreenBreakKinetics.SampleMaskTear(pixels, width, height, uv, weights);
     }
 
-    internal static bool ShouldUseSnapshot(ChrysosVfxQuality quality, bool fullCoverage) =>
-        quality != ChrysosVfxQuality.Low && fullCoverage;
-
-    internal static ChrysosScreenFractureParams CreateFractureSettings(
-        Vector2 focal,
-        Matrix transform,
-        bool isFast,
-        float angle = 0f
-    )
-    {
-        var origin = Vector2.Transform(focal, transform);
-        var direction = Vector2.TransformNormal(
-            new Vector2(MathF.Cos(angle), MathF.Sin(angle)),
-            transform
-        );
-        return new ChrysosScreenFractureParams(
-            ChrysosScreenFractureParams.FracturePattern.SlashRadial,
-            origin,
-            direction,
-            isFast
-                ? ScreenBreakFinisherTuning.FastAftermathTicks
-                : ScreenBreakFinisherTuning.AftermathTicks,
-            ScreenBreakFinisherTuning.SnapshotOutwardSpeed,
-            ScreenBreakFinisherTuning.SnapshotAngularSpeed,
-            ScreenBreakFinisherTuning.SnapshotEdgeTint,
-            HoldTicks: 0,
-            Gravity: 0f,
-            Drag: ScreenBreakFinisherTuning.SnapshotDrag,
-            StylizedGlass: true
-        );
-    }
-
     internal static bool AudienceContainsScreen(Vector2 size)
     {
         if (size.X <= 0f || size.Y <= 0f || !float.IsFinite(size.X) || !float.IsFinite(size.Y))
@@ -118,7 +84,7 @@ public sealed partial class ScreenBreakFinisherSystem
     {
         if (!HasAnyDrawable() || aftermath)
             return;
-        ValidateSnapshotCoverage();
+        ScreenBreakGlassShards.ValidateSnapshotCoverage(AudienceContainsScreen);
         Effect? effect = ShaderLoader.ScreenBreakFinisherShader;
         if (effect is not { IsDisposed: false })
             return;
@@ -138,7 +104,13 @@ public sealed partial class ScreenBreakFinisherSystem
     private static void PrepareShardFrame(GameTime time)
     {
         endCaptureRan = false;
-        ScreenBreakShardMesh.PrepareFrame(OwnerMod, HasAnyDrawable(), aftermath, progress);
+        ScreenBreakShardMesh.PrepareFrame(
+            OwnerMod,
+            HasAnyDrawable(),
+            aftermath,
+            progress,
+            activeFacingDir
+        );
     }
 
     private static void EndCaptureScreenBreak(
@@ -289,7 +261,7 @@ public sealed partial class ScreenBreakFinisherSystem
             }
             return;
         }
-        ValidateSnapshotCoverage();
+        ScreenBreakGlassShards.ValidateSnapshotCoverage(AudienceContainsScreen);
         Effect? effect = ShaderLoader.ScreenBreakFinisherShader;
         Vector2 size = new(Main.screenWidth, Main.screenHeight);
         if (
@@ -341,10 +313,10 @@ public sealed partial class ScreenBreakFinisherSystem
         if (
             !aftermath
             || batch is not { IsDisposed: false }
-            || ChrysosScreenFracture.HasSnapshotFor(snapshotHandle)
+            || ScreenBreakGlassShards.HasActiveSnapshot
         )
             return;
-        ScreenBreakGlassShards.DrawShards(batch, age, fast);
+        ScreenBreakGlassShards.DrawShards(batch, age, fast, activeFacingDir);
     }
 
     private static ScreenBreakRenderContext BuildRenderContext(Vector2 size)
@@ -368,45 +340,5 @@ public sealed partial class ScreenBreakFinisherSystem
             audienceRadius,
             allowsScreen
         );
-    }
-
-    private static void TryTriggerSnapshotFracture()
-    {
-        Vector2 size = new(Main.screenWidth, Main.screenHeight);
-        if (Main.dedServ || Main.gameMenu || size.X <= 0f || size.Y <= 0f)
-            return;
-        bool fullCoverage =
-            Main.netMode != NetmodeID.MultiplayerClient || AudienceContainsScreen(size);
-        if (!ShouldUseSnapshot(ModContent.GetInstance<ChrysosHudConfig>().VfxQuality, fullCoverage))
-            return;
-        Vector2 epicenter =
-            size.X > 0f && size.Y > 0f
-                ? ScreenBreakKinetics.GetEpicenterScreenPos(size, activeFacingDir)
-                : new Vector2(Main.screenWidth * 0.5f, Main.screenHeight * 0.5f);
-        var settings = CreateFractureSettings(
-            epicenter,
-            Matrix.Identity,
-            fast,
-            ScreenBreakKinetics.GetSeamAngle(activeFacingDir)
-        );
-        snapshotHandle = ChrysosScreenFracture.TriggerFracture(settings);
-    }
-
-    private static void ValidateSnapshotCoverage()
-    {
-        if (snapshotHandle == 0)
-            return;
-        Vector2 size = new(Main.screenWidth, Main.screenHeight);
-        if (!ChrysosScreenFracture.IsActiveFor(snapshotHandle))
-            snapshotHandle = 0;
-        else if (
-            size.X <= 0f
-            || size.Y <= 0f
-            || (Main.netMode == NetmodeID.MultiplayerClient && !AudienceContainsScreen(size))
-        )
-        {
-            ChrysosScreenFracture.Clear(snapshotHandle);
-            snapshotHandle = 0;
-        }
     }
 }

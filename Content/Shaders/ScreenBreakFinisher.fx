@@ -54,24 +54,25 @@ float uHdrEncodeScale;
 // Restored v70 off-center epicenter in canonical 960x540 (16:9) art UV space.
 static const float2 EPICENTER_ART = float2(340.0 / 960.0, 228.0 / 540.0);
 
-// Map screen UV into canonical 960x540 (16:9) art UV using isotropic cover scaling and runtime X-mirror.
-// uSplitLine.xy = center UV (0.5, 0.5); uSplitLine.z = facing mirror sign (+1 right, -1 left).
+// Map screen UV into canonical 960x540 (16:9) art UV using the CPU-precomputed signed affine transform.
+// uSplitLine.xy = center UV (0.5, 0.5); uSplitLine.zw = (signedScaleX, scaleY) from ScreenBreakKinetics.
+// Pure branchless MAD avoids D3D9 FX preshader (FXLC) cmp instructions on uSplitLine.
 float2 ScreenUV(float2 uv)
 {
-    float aspect = uScreenSize.x / max(uScreenSize.y, 1.0);
-    float coverScale = min(1.0, (16.0 / 9.0) / max(aspect, 0.001));
-    float flipX = uSplitLine.z < 0.0 ? -1.0 : 1.0;
-    float2 delta = uv - uSplitLine.xy;
-    return float2(delta.x * flipX * (aspect * (9.0 / 16.0)), delta.y) * coverScale + 0.5;
+    return (uv - uSplitLine.xy) * uSplitLine.zw + 0.5;
 }
 
 // Converts canonical 16:9 art-UV displacement vectors into viewport screen-UV offsets (matching ScreenUV).
+// Smooth branchless reciprocal preserves sign of uSplitLine.z and returns 0 when zeroed, with zero preshader cmp.
 float2 ArtToScreenScale()
 {
-    float aspect = uScreenSize.x / max(uScreenSize.y, 1.0);
-    float coverScale = min(1.0, (16.0 / 9.0) / max(aspect, 0.001));
-    float flipX = uSplitLine.z < 0.0 ? -1.0 : 1.0;
-    return float2(flipX / max(aspect * (9.0 / 16.0) * coverScale, 0.001), 1.0 / max(coverScale, 0.001));
+    return uSplitLine.zw / (uSplitLine.zw * uSplitLine.zw + 1e-6);
+}
+
+// Smooth branchless horizontal mirror sign (+1 right, -1 left, 0 when zeroed) with zero preshader cmp.
+float SplitSignX()
+{
+    return uSplitLine.z * rsqrt(uSplitLine.z * uSplitLine.z + 1e-8);
 }
 
 // Smooth border fade near the 960x540 frame boundary (eliminates hard vertical edge artifacts).
@@ -154,7 +155,7 @@ float4 PS_Snap1PreBreak(float2 uv : TEXCOORD0) : COLOR0
 
     // Directional planar shear along the -11.5 deg cut + per-cell Voronoi refraction displacement.
     float2 artToScreen = ArtToScreenScale();
-    float flipX = uSplitLine.z < 0.0 ? -1.0 : 1.0;
+    float flipX = SplitSignX();
     float shearAmt = smoothstep(0.08, 0.44, u) * (20.0 / 960.0);
     float sideSign = smoothstep(-0.003, 0.003, sBent) * 2.0 - 1.0;
     float2 shearOff = cutDir * (sideSign * shearAmt * float2(1.0, 16.0 / 9.0)) * artToScreen;
@@ -237,9 +238,10 @@ float4 PS_RefractAndCavity(float2 uv : TEXCOORD0) : COLOR0
     float specGain = 0.86 + 0.38 * holdSmooth;
     float lightAng = -0.9075712 + sweepRad;
 
+    float flipX = SplitSignX();
     float sGrad = shade.r * 2.0 - 1.0;
     float tiltAng = (shade.g * 2.0 - 1.0) * 3.14159265;
-    float ndotl = clamp(cos(tiltAng) * cos(lightAng) + sin(tiltAng) * sin(lightAng), -1.0, 1.0);
+    float ndotl = clamp(cos(tiltAng) * (cos(lightAng) * flipX) + sin(tiltAng) * sin(lightAng), -1.0, 1.0);
     float sweptGrad = clamp(sGrad + 0.32 * sin(sweepRad * 2.2) + 0.22 * ndotl, -1.0, 1.0);
 
     float lower = smoothstep(0.44, 0.53, art.y);

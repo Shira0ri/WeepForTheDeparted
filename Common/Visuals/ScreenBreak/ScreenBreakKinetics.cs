@@ -18,13 +18,13 @@ internal static class ScreenBreakKinetics
         if (!hasDrawable || aftermath || size.X <= 0f || size.Y <= 0f)
             return (Vector4.Zero, Vector2.Zero);
         float width = ScreenBreakFinisherTuning.SplitMaxHalfWidth * progress * progress;
-        float flipX = facingDir < 0 ? -1f : 1f;
+        Vector2 artScale = ComputeArtScale(size, facingDir);
         return (
             new Vector4(
                 ScreenBreakFinisherTuning.FocalFallback,
                 ScreenBreakFinisherTuning.FocalFallback,
-                flipX,
-                0f
+                artScale.X,
+                artScale.Y
             ),
             new Vector2(width, 1f)
         );
@@ -90,7 +90,22 @@ internal static class ScreenBreakKinetics
     }
 
     internal static float ComputeCoverScale(Vector2 size) =>
-        MathF.Min(1f, ScreenBreakFinisherTuning.CoverAspect / MathF.Max(size.X / size.Y, 0.001f));
+        size.X > 0f && size.Y > 0f
+            ? MathF.Min(
+                1f,
+                ScreenBreakFinisherTuning.CoverAspect
+                    / MathF.Max(size.X / MathF.Max(size.Y, 1f), 0.001f)
+            )
+            : 1f;
+
+    internal static Vector2 ComputeArtScale(Vector2 size, int facingDir)
+    {
+        float aspect = MathF.Max(size.X / MathF.Max(size.Y, 1f), 0.001f);
+        float coverScale = MathF.Min(1f, ScreenBreakFinisherTuning.CoverAspect / aspect);
+        float flipX = facingDir < 0 ? -1f : 1f;
+        float signedScaleX = flipX * (aspect / ScreenBreakFinisherTuning.CoverAspect) * coverScale;
+        return new Vector2(signedScaleX, coverScale);
+    }
 
     internal static float GetSeamAngle(int facingDir) =>
         facingDir < 0
@@ -101,34 +116,22 @@ internal static class ScreenBreakKinetics
     {
         if (screenSize.X <= 0f || screenSize.Y <= 0f)
             return screenUv;
-        float aspect = MathF.Max(screenSize.X / screenSize.Y, 0.001f);
-        float coverScale = ComputeCoverScale(screenSize);
-        float flipX = facingDir < 0 ? -1f : 1f;
-        Vector2 delta = screenUv - new Vector2(ScreenBreakFinisherTuning.FocalFallback);
-        return new Vector2(
-            delta.X * flipX * (aspect / ScreenBreakFinisherTuning.CoverAspect) * coverScale
-                + ScreenBreakFinisherTuning.FocalFallback,
-            delta.Y * coverScale + ScreenBreakFinisherTuning.FocalFallback
-        );
+        Vector2 artScale = ComputeArtScale(screenSize, facingDir);
+        Vector2 focal = new(ScreenBreakFinisherTuning.FocalFallback);
+        return (screenUv - focal) * artScale + focal;
     }
 
     internal static Vector2 ArtUvToScreenUv(Vector2 artUv, Vector2 screenSize, int facingDir)
     {
         if (screenSize.X <= 0f || screenSize.Y <= 0f)
             return artUv;
-        float aspect = MathF.Max(screenSize.X / screenSize.Y, 0.001f);
-        float coverScale = ComputeCoverScale(screenSize);
-        float flipX = facingDir < 0 ? -1f : 1f;
-        float scaleX = MathF.Max(
-            aspect / ScreenBreakFinisherTuning.CoverAspect * coverScale,
-            0.001f
-        );
-        float scaleY = MathF.Max(coverScale, 0.001f);
-        Vector2 offset = artUv - new Vector2(ScreenBreakFinisherTuning.FocalFallback);
-        return new Vector2(
-            ScreenBreakFinisherTuning.FocalFallback + offset.X * flipX / scaleX,
-            ScreenBreakFinisherTuning.FocalFallback + offset.Y / scaleY
-        );
+        Vector2 artScale = ComputeArtScale(screenSize, facingDir);
+        float safeX =
+            MathF.Abs(artScale.X) >= 0.001f ? artScale.X : MathF.CopySign(0.001f, artScale.X);
+        float safeY = MathF.Max(artScale.Y, 0.001f);
+        Vector2 focal = new(ScreenBreakFinisherTuning.FocalFallback);
+        Vector2 offset = artUv - focal;
+        return new Vector2(focal.X + offset.X / safeX, focal.Y + offset.Y / safeY);
     }
 
     internal static Vector2 GetSeamArtUv(float canonicalArtX)
@@ -156,7 +159,7 @@ internal static class ScreenBreakKinetics
     {
         if (size.X <= 0f || size.Y <= 0f)
             return Matrix.Identity;
-        float coverScale = ComputeCoverScale(size);
+        float coverScale = float.IsFinite(line.W) && line.W > 0f ? line.W : ComputeCoverScale(size);
         float inverseCover = 1f / MathF.Max(coverScale, 0.001f);
         float flipX = line.Z < 0f ? -1f : 1f;
         return new Matrix(

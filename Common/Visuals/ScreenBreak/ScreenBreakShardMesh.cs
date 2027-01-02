@@ -33,7 +33,13 @@ internal static class ScreenBreakShardMesh
             shardRenderer = new ChrysosPrismShardRenderer(shardGeometry, effect);
     }
 
-    internal static void PrepareFrame(Mod mod, bool hasDrawable, bool aftermath, float progress)
+    internal static void PrepareFrame(
+        Mod mod,
+        bool hasDrawable,
+        bool aftermath,
+        float progress,
+        int facingDir = 1
+    )
     {
         OffscreenReady = false;
         if (
@@ -47,7 +53,7 @@ internal static class ScreenBreakShardMesh
         {
             if (shardGeometry is null || shardRenderer is null)
                 LoadShardGeometry(mod);
-            BuildFrame(hasDrawable, aftermath, progress);
+            BuildFrame(hasDrawable, aftermath, progress, facingDir < 0);
             OffscreenReady = CanRenderOffscreen(aftermath);
         }
         catch (Exception exception)
@@ -61,14 +67,14 @@ internal static class ScreenBreakShardMesh
         }
     }
 
-    private static void BuildFrame(bool hasDrawable, bool aftermath, float progress)
+    private static void BuildFrame(bool hasDrawable, bool aftermath, float progress, bool mirrorX)
     {
         if (!hasDrawable || aftermath || shardGeometry is null || shardTransforms is null)
             return;
         float seconds = GetSnapSeconds(progress);
         for (int i = 0; i < shardTransforms.Length; i++)
             shardTransforms[i] = EvaluateTransform(shardGeometry.GetAnimationMeta(i), seconds);
-        shardGeometry.BuildLitVertices(shardTransforms, CreateLighting(seconds));
+        shardGeometry.BuildLitVertices(shardTransforms, CreateLighting(seconds), mirrorX);
     }
 
     internal static float GetSnapSeconds(float progress)

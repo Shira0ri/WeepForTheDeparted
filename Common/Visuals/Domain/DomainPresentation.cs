@@ -20,7 +20,7 @@ internal static class DomainPresentation
     );
 
     internal readonly record struct BreakOverlay(
-        Vector4 SplitLine,
+        Func<Vector2, Vector4>? GetSplitLine,
         Vector4 BreakWeights,
         Func<Texture2D?>? GetMask,
         Func<Vector2, Vector2, bool>? IsPointInTear
@@ -399,12 +399,20 @@ internal static class DomainPresentation
         effect.Parameters["uRippleActive"]?.SetValue(frame.RevealMaskActive ? 1.0f : 0.0f);
     }
 
+    internal static Vector4 GetActiveBreakSplitLine(Vector2 screenSize) =>
+        !Main.gameMenu
+        && screenSize.X > 0f
+        && screenSize.Y > 0f
+        && activeBreakOverlay.GetSplitLine is { } getSplitLine
+            ? getSplitLine(screenSize)
+            : Vector4.Zero;
+
     internal static void BindBreakShaderParams(Effect effect, Vector2 screenSize)
     {
         bool valid = !Main.gameMenu && screenSize.X > 0f && screenSize.Y > 0f;
         effect
             .Parameters["uSplitLine"]
-            ?.SetValue(valid ? activeBreakOverlay.SplitLine : Vector4.Zero);
+            ?.SetValue(valid ? GetActiveBreakSplitLine(screenSize) : Vector4.Zero);
         effect
             .Parameters["uBreakParams"]
             ?.SetValue(valid ? activeBreakOverlay.BreakWeights : Vector4.Zero);

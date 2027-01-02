@@ -51,7 +51,10 @@ internal static class WeepDualFieldDistortionSystem
         )
             return false;
 
-        center = new Vector2(screenWidth * 0.5f, screenHeight * 0.5f);
+        center = ScreenBreakKinetics.GetEpicenterScreenPos(
+            new Vector2(screenWidth, screenHeight),
+            ScreenBreakFinisherSystem.ActiveFacingDir
+        );
         float collapseSpan =
             ScreenBreakFinisherTuning.CrimsonStart - ScreenBreakFinisherTuning.CollapseStart;
         float collapse =
