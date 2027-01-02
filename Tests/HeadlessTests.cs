@@ -97,6 +97,7 @@ public static partial class HeadlessTests
         Run("B09ThunderCoreReworkTests.Run", B09ThunderCoreReworkTests.Run);
         Run("B10BalanceAndUltEconomyTests.Run", B10BalanceAndUltEconomyTests.Run);
         Run("PassingShoreAnomalyTests.Run", PassingShoreAnomalyTests.Run);
+        Run("RedBladeLightningTuningTests.Run", RedBladeLightningTuningTests.Run);
     }
 
     private static void RunCombatAndVisualSuites()

@@ -677,7 +677,7 @@
       "zone": "visuals",
       "domainKey": "visuals",
       "files": [
-        "Common/Visuals/Domain/{NihilityDomain*,BlackHoleSky,DomainStarSystem*,NaughtDomainAttackVisuals}.cs"
+        "Common/Visuals/Domain/{NihilityDomain*,BlackHoleSky,DomainStarSystem*,NaughtDomainAttack*}.cs"
       ],
       "responsibility": "Domain scenery, starfield lensing, bloom and stage attack snapshots",
       "isNoiseDefault": false

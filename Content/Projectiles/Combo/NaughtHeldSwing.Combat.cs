@@ -200,7 +200,8 @@ public partial class NaughtHeldSwing : WeepProjectile
             CasterProjectile.Slot(Projectile),
             target.Center,
             finisher,
-            a.DomainRed
+            a.DomainRed,
+            a.Aim
         );
         if (!Main.dedServ && ActiveSlashes.Count > 0 && a == ActiveSlashes[^1])
             bladePresenter.NotifyHitRecoil(Owner, in a.Def, a.Aim, a.Facing);

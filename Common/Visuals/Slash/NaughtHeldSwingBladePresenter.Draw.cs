@@ -10,14 +10,8 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 internal sealed partial class NaughtHeldSwingBladePresenter
 {
-    private const int RingCapacity = 8;
-    private const int SmearTicks = 3;
-    private const float MaxSliceSpan = 0.85f;
-    private const float SliceStepRad = 0.025f;
-    private const int MaxSlicesPerFrame = 36;
-
-    private static readonly Vector2 HiltUv = new(0.28f, 0.77f);
-    private static readonly Vector2 TipUv = new(0.944f, 0.039f);
+    private static readonly Vector2 HiltUv = NaughtHeldSwingVfx.BladeHiltUv;
+    private static readonly Vector2 TipUv = NaughtHeldSwingVfx.BladeTipUv;
 
     private const string NaughtBladePath = "WeepForTheDeparted/Content/Items/Weapons/NaughtBlade";
     private const string NaughtUltBladePath =
@@ -26,24 +20,10 @@ internal sealed partial class NaughtHeldSwingBladePresenter
     private static Asset<Texture2D>? naughtBladeAsset;
     private static Asset<Texture2D>? naughtUltBladeAsset;
 
-    private struct SmearSlice
-    {
-        public float EndAngle;
-        public float DeltaAngle;
-        public float EndDepth;
-        public float StartDepth;
-        public float DrawScale;
-        public bool FlipVertical;
-        public int TicksLeft;
-        public float Intensity;
-        public bool DomainRed;
-    }
-
-    private readonly SmearSlice[] smearRing = new SmearSlice[RingCapacity];
-    private int ringCursor;
+    private readonly NaughtHeldSwingSmearRing smearRing = new();
 
     internal bool NeedsFarBladeDraw =>
-        (bladeOpacity > 0.01f && 1f - FrontLayerWeight(bladeDepth) > 0.02f) || HasLiveSmears();
+        (bladeOpacity > 0.01f && 1f - FrontLayerWeight(bladeDepth) > 0.02f) || smearRing.HasLive();
 
     internal static void LoadTextures()
     {
@@ -78,50 +58,21 @@ internal sealed partial class NaughtHeldSwingBladePresenter
     private static float FarLayerShade(float depth) =>
         MathHelper.Lerp(1f, 0.72f, ChrysosEasing.Clamp01(-depth));
 
-    private void AgeSmearRing()
-    {
-        for (int i = 0; i < smearRing.Length; i++)
-        {
-            if (smearRing[i].TicksLeft > 0)
-                smearRing[i].TicksLeft--;
-        }
-    }
-
-    private bool HasLiveSmears()
-    {
-        for (int i = 0; i < smearRing.Length; i++)
-        {
-            if (smearRing[i].TicksLeft > 0)
-                return true;
-        }
-        return false;
-    }
+    private void AgeSmearRing() => smearRing.Age();
 
     private void RecordSmearSlice(float prevRotation, float prevDepth)
     {
-        if (Main.dedServ || bladeOpacity <= 0.05f)
-            return;
-
-        float delta = MathHelper.WrapAngle(bladeRotation - prevRotation);
-        float absDelta = MathF.Abs(delta);
-        if (absDelta < 0.09f)
-            return;
-
-        float span = MathF.Min(absDelta, MaxSliceSpan);
-        float tailRatio = 1f - span / absDelta;
-        smearRing[ringCursor] = new SmearSlice
-        {
-            EndAngle = bladeRotation,
-            DeltaAngle = MathF.Sign(delta) * span,
-            EndDepth = bladeDepth,
-            StartDepth = MathHelper.Lerp(prevDepth, bladeDepth, tailRatio),
-            DrawScale = bladeScale * DepthScaleFactor(bladeDepth),
-            FlipVertical = bladeFlipVertically,
-            TicksLeft = SmearTicks,
-            DomainRed = bladeDomainRed,
-            Intensity = MathHelper.Clamp((absDelta - 0.06f) / 0.42f, 0f, 1f) * bladeOpacity,
-        };
-        ringCursor = (ringCursor + 1) % RingCapacity;
+        var input = new NaughtHeldSwingSmearRing.RecordInput(
+            prevRotation,
+            bladeRotation,
+            prevDepth,
+            bladeDepth,
+            bladeScale * DepthScaleFactor(bladeDepth),
+            bladeFlipVertically,
+            bladeDomainRed,
+            bladeOpacity
+        );
+        smearRing.Record(in input);
     }
 
     internal void DrawBladeLayer(
@@ -196,55 +147,8 @@ internal sealed partial class NaughtHeldSwingBladePresenter
         }
     }
 
-    private void DrawSmearFan(SpriteBatch sb, Texture2D tex, bool nearSide)
-    {
-        for (int i = 0; i < RingCapacity; i++)
-        {
-            SmearSlice slice = smearRing[(ringCursor + i) % RingCapacity];
-            if (slice.TicksLeft <= 0)
-                continue;
-
-            float ageT = 1f - slice.TicksLeft / (float)SmearTicks;
-            float ageFade = 1f - ageT;
-            int steps = Math.Clamp(
-                (int)MathF.Ceiling(MathF.Abs(slice.DeltaAngle) / SliceStepRad),
-                2,
-                MaxSlicesPerFrame
-            );
-            float trimTail = ageT * 0.65f;
-            Color tint = NaughtDomainAttackVisuals.Tint(
-                Color.Lerp(new Color(195, 50, 255, 0), new Color(240, 35, 110, 0), ageT),
-                slice.DomainRed
-            );
-
-            for (int k = 0; k < steps; k++)
-            {
-                float u = k / (float)(steps - 1);
-                if (u < trimTail)
-                    continue;
-
-                float depth = MathHelper.Lerp(slice.StartDepth, slice.EndDepth, u);
-                float layerWeight = nearSide
-                    ? FrontLayerWeight(depth)
-                    : 1f - FrontLayerWeight(depth);
-                float leadRamp = MathHelper.Lerp(
-                    0.22f,
-                    1f,
-                    (u - trimTail) / MathF.Max(1f - trimTail, 0.01f)
-                );
-                float alpha = 0.16f * slice.Intensity * ageFade * leadRamp * layerWeight;
-                if (alpha <= 0.004f)
-                    continue;
-
-                Color c = tint * alpha;
-                if (!nearSide)
-                    c *= FarLayerShade(depth);
-
-                float angle = slice.EndAngle - slice.DeltaAngle * (1f - u);
-                DrawPinnedBlade(sb, tex, angle, slice.DrawScale, c, slice.FlipVertical);
-            }
-        }
-    }
+    private void DrawSmearFan(SpriteBatch sb, Texture2D tex, bool nearSide) =>
+        smearRing.Draw(sb, tex, bladeHandWorld, nearSide, FrontLayerWeight, FarLayerShade);
 
     private void DrawPinnedBlade(
         SpriteBatch sb,
@@ -256,24 +160,20 @@ internal sealed partial class NaughtHeldSwingBladePresenter
         Vector2 worldOffset = default
     )
     {
-        Vector2 dims = tex.Size();
-        Vector2 pivot = HiltUv * dims;
-        Vector2 tip = TipUv * dims;
-        SpriteEffects fx = SpriteEffects.None;
-        if (flipVertical)
-        {
-            fx = SpriteEffects.FlipVertically;
-            pivot.Y = dims.Y - pivot.Y;
-            tip.Y = dims.Y - tip.Y;
-        }
-
-        float baseAngle = (tip - pivot).ToRotation();
+        NaughtHeldSwingVfx.ResolvePinnedBladeDrawTransform(
+            tex.Size(),
+            angle,
+            flipVertical,
+            out Vector2 pivot,
+            out float drawRot,
+            out SpriteEffects fx
+        );
         sb.Draw(
             tex,
             bladeHandWorld + worldOffset - Main.screenPosition,
             null,
             tint,
-            angle - baseAngle,
+            drawRot,
             pivot,
             scale,
             fx,

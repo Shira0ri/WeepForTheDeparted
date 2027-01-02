@@ -221,7 +221,7 @@ public partial class NaughtHeldSwing : WeepProjectile, WeepBalance.ISureHitProje
             if (!Main.dedServ)
             {
                 UpdateBladePose();
-                bladePresenter.UpdateClientPlayerPose(Owner);
+                bladePresenter.UpdateClientPlayerPose(Owner, CasterProjectile.Slot(Projectile));
             }
         }
 

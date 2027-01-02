@@ -1,4 +1,5 @@
 using Microsoft.Xna.Framework;
+using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Visuals;
 
@@ -10,6 +11,25 @@ public sealed partial class NaughtExWave : IDomainWaterReflectable
 
     bool IDomainWaterReflectable.DrawWaterReflection(ref Color lightColor) =>
         PreDraw(ref lightColor);
+
+    private void UpdateWaveLightning()
+    {
+        if (
+            !DomainRed
+            || (
+                age != 1
+                && (age <= 0 || age % RedBladeLightningTuning.ExWaveChordIntervalTicks != 0)
+            )
+        )
+            return;
+
+        NaughtDomainAttackLightning.SpawnExWaveChordArc(
+            CasterProjectile.Slot(Projectile),
+            Projectile.Center,
+            Projectile.rotation,
+            WaveHalfWidth * NaughtExWaveRenderer.WaveVisualScale
+        );
+    }
 
     public override bool PreDraw(ref Color lightColor)
     {

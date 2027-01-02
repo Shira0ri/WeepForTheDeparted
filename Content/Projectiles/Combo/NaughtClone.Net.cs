@@ -114,9 +114,11 @@ public sealed partial class NaughtClone
         syncDissipateTimer = dissipate;
         ApplyReceivedCrossSlash(cross, start, end, target);
         if (!prevSyncDissipating && SyncDissipating && syncCrossSlashTimer > 0)
-            NaughtCloneVfx.SpawnCrossSlashPetals(
+            NaughtCloneVfx.SpawnCrossSlashReleaseVfx(
                 CasterProjectile.Slot(Projectile),
-                syncCrossSlashTargetCenter
+                syncCrossSlashTargetCenter,
+                syncCrossSlashEnd - syncCrossSlashStart,
+                DomainRed
             );
     }
 

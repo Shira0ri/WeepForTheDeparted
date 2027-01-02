@@ -45,6 +45,9 @@ internal sealed partial class NaughtHeldSwingBladePresenter
     private float impactRecoil;
     private float impactRecoilSign = 1f;
     private float bladeScalePulse;
+    private Vector2 lastBladeTexDims = NaughtHeldSwingVfx.DefaultBladeDims;
+    private int redCoilCooldown;
+    private bool wasBladeInBurst;
 
     internal float Rotation => bladeRotation;
     internal float Depth => bladeDepth;
@@ -85,6 +88,8 @@ internal sealed partial class NaughtHeldSwingBladePresenter
         bladeSpeedFade *= 0.55f;
         bladeOpacity = 0f;
         bladePoseInitialized = false;
+        redCoilCooldown = 0;
+        wasBladeInBurst = false;
     }
 
     internal void UpdateBladePose(
@@ -116,6 +121,7 @@ internal sealed partial class NaughtHeldSwingBladePresenter
         bladeFlipVertically = sweepDir < 0f;
 
         Texture2D? bladeTex = FetchBladeTexture(ownerSlot, owner.MountedCenter);
+        lastBladeTexDims = bladeTex != null ? bladeTex.Size() : NaughtHeldSwingVfx.DefaultBladeDims;
         float spriteLen = bladeTex != null ? MeasureSpriteBladeSpan(bladeTex) : 176f;
         bladeScale = active.ReachPx / spriteLen;
 
@@ -136,7 +142,7 @@ internal sealed partial class NaughtHeldSwingBladePresenter
         ApplyBladePose(targetRot, targetDepth);
     }
 
-    internal void UpdateClientPlayerPose(Player owner)
+    internal void UpdateClientPlayerPose(Player owner, int ownerSlot)
     {
         if (Main.dedServ)
             return;
@@ -145,6 +151,23 @@ internal sealed partial class NaughtHeldSwingBladePresenter
 
         float armAngle = bladeRotation - MathHelper.PiOver2;
         bladeHandWorld = owner.GetFrontHandPosition(bladeArmStretch, armAngle);
+        var state = new NaughtHeldSwingVfx.HeldBladeLightningState(
+            ownerSlot,
+            bladeDomainRed && bladePoseInitialized,
+            bladeInBurst,
+            bladeFlipVertically,
+            bladeOpacity,
+            bladeDepth,
+            bladeRotation,
+            bladeScale * DepthScaleFactor(bladeDepth) * (1f + bladeScalePulse),
+            bladeHandWorld,
+            lastBladeTexDims
+        );
+        NaughtHeldSwingVfx.TickHeldRedBladeLightning(
+            in state,
+            ref redCoilCooldown,
+            ref wasBladeInBurst
+        );
     }
 
     private static Vector2 HandPivot(Player owner, int facing) =>

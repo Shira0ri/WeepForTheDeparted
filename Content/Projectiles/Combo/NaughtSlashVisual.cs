@@ -34,6 +34,7 @@ public sealed class NaughtSlashVisual : WeepProjectile, INaughtMirrorRenderable
     internal bool AnchorToOwner = true;
     internal bool VisualOnly;
     private bool domainRed;
+    private bool redLightningSpawned;
 
     internal Vector3 ColHot = new(1.35f, 1.18f, 1.40f);
     internal Vector3 ColBright = new(0.92f, 0.22f, 1.25f);
@@ -221,10 +222,23 @@ public sealed class NaughtSlashVisual : WeepProjectile, INaughtMirrorRenderable
             && color.Z >= 0f;
     }
 
+    internal void SetDomainRed(bool value) => domainRed = value;
+
     public override void AI()
     {
         if (AnchorToOwner && Owner != null && Owner.active)
             Projectile.Center = Owner.MountedCenter;
+
+        if (!Main.dedServ && !Main.gamePaused && domainRed && VisualOnly && !redLightningSpawned)
+        {
+            redLightningSpawned = true;
+            NaughtCloneVfx.SpawnStrikeMicroArc(
+                CasterProjectile.Slot(Projectile),
+                Projectile.Center,
+                Projectile.rotation.ToRotationVector2(),
+                domainRed: true
+            );
+        }
     }
 
     private NaughtSlashArcDef BuildArcDef()

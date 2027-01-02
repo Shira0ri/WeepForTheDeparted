@@ -37,6 +37,7 @@ internal sealed class UltimateChoreoState
     internal bool PreRippleSpawned { get; set; }
     internal bool CoilRippleSpawned { get; set; }
     internal bool RealRibbonSpawned { get; set; }
+    internal int RedBladeLightningCooldown;
 
     private UltCoord3D prevHilt3D = UltCoord3D.Zero;
     private UltCoord3D prevTip3D = UltCoord3D.Zero;

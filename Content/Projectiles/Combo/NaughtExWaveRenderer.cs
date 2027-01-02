@@ -32,7 +32,7 @@ internal static class NaughtExWaveRenderer
         bool DomainRed
     );
 
-    private const float WaveVisualScale = 1.35f;
+    internal const float WaveVisualScale = 1.35f;
     private const float SplitVisualHalfSize = 260f;
     private const float OverheadArcReachPx = 165f;
 

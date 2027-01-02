@@ -132,6 +132,21 @@ internal static class OctoboltCycleSlashVisuals
                 0.90f + 0.16f * escalate
             );
         }
+
+        if (domainRed)
+        {
+            float halfLen = MathHelper.Lerp(
+                WeepOctoboltTuning.CollectorTargetCutHalfLen,
+                WeepOctoboltTuning.CollectorTargetCutMaxHalfLen,
+                escalate
+            );
+            NaughtDomainAttackLightning.SpawnOctoboltRimAccent(
+                casterSlot,
+                anchorWorld,
+                seamAngle,
+                halfLen
+            );
+        }
     }
 
     private static void DrawCollectorCleaveSeam(

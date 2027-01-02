@@ -75,7 +75,7 @@
 | Domain Water | `visuals` | `Common/Visuals/Water/*.cs` | Reflection capture/composite, wakes, waterline, tuning and ult ripples |
 | Ultimate Music | `visuals` | `Common/Visuals/Ultimate/UltMusicSystem.cs` | Client-singleton ultimate music lifecycle |
 | Volumetric Mist | `visuals` | `Common/Visuals/Core/WeepVolumetricMist.cs` | Shared volumetric mist renderer over leaf emitter contracts |
-| Domain, Starfield & Bloom | `visuals` | `Common/Visuals/Domain/{NihilityDomain*,BlackHoleSky,DomainStarSystem*,NaughtDomainAttackVisuals}.cs` | Domain scenery, starfield lensing, bloom and stage attack snapshots |
+| Domain, Starfield & Bloom | `visuals` | `Common/Visuals/Domain/{NihilityDomain*,BlackHoleSky,DomainStarSystem*,NaughtDomainAttack*}.cs` | Domain scenery, starfield lensing, bloom and stage attack snapshots |
 | Dismember | `visuals` | `Common/Visuals/Dismember/*.cs` | Actor geometry, target filtering, draw hook, tuning and capture |
 | Screen-Break Finisher | `visuals` | `Common/Visuals/ScreenBreak/*.cs` | Phase envelope, capture composition, shard presentation and overlay push |
 | Distortion & Entity Chains | `visuals` | `Common/Visuals/Core/{WeepDualFieldDistortionSystem,WeepEntityChainSystem}.cs` | Dual-field distortion masks and entity shader chains |

@@ -230,6 +230,7 @@ public sealed partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEl
             WaveHalfWidth,
             DomainRed
         );
+        UpdateWaveLightning();
 
         if (!WeepNet.Authority)
             return;

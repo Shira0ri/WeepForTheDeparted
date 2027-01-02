@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Content.Visuals.Particles;
@@ -6,6 +7,37 @@ namespace WeepForTheDeparted.Common.Visuals;
 
 internal static class NaughtCloneVfx
 {
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct MirrorRainbladeArcSpec(
+        float SlashAngle,
+        int FlipDir,
+        Vector3 ColHot,
+        Vector3 ColBright,
+        Vector3 ColDeep,
+        Vector3 ColDark
+    );
+
+    internal static MirrorRainbladeArcSpec BuildMirrorRainbladeArcSpec(int slashStage, Vector2 dir)
+    {
+        bool facingRight = dir.X >= 0f;
+        float slashAngle = slashStage switch
+        {
+            0 => facingRight ? -0.35f : MathHelper.Pi + 0.35f,
+            1 => facingRight ? 0.35f : MathHelper.Pi - 0.35f,
+            _ => facingRight ? 0.05f : MathHelper.Pi - 0.05f,
+        };
+        int baseFlip = facingRight ? 1 : -1;
+        int flipDir = slashStage == 1 ? -baseFlip : baseFlip;
+        return new MirrorRainbladeArcSpec(
+            slashAngle,
+            flipDir,
+            new Vector3(1.0f, 0.94f, 0.98f),
+            slashStage == 2 ? new Vector3(0.95f, 0.14f, 0.32f) : new Vector3(0.84f, 0.18f, 0.98f),
+            new Vector3(0.46f, 0.04f, 0.58f),
+            new Vector3(0.10f, 0.01f, 0.14f)
+        );
+    }
+
     internal static void SpawnCollectionPulseSparks(int ownerSlot, Vector2 center, bool domainRed)
     {
         if (Main.dedServ)
@@ -78,6 +110,30 @@ internal static class NaughtCloneVfx
             center,
             domainRed ? NaughtDomainAttackTuning.CloneLight : new Vector3(0.25f, 0.08f, 0.35f)
         );
+    }
+
+    internal static void SpawnStrikeMicroArc(
+        int ownerSlot,
+        Vector2 strikeCenter,
+        Vector2 strikeDir,
+        bool domainRed
+    )
+    {
+        if (!domainRed)
+            return;
+
+        NaughtDomainAttackLightning.SpawnCloneMicroArc(ownerSlot, strikeCenter, strikeDir);
+    }
+
+    internal static void SpawnCrossSlashReleaseVfx(
+        int ownerSlot,
+        Vector2 centerPos,
+        Vector2 strikeDir,
+        bool domainRed
+    )
+    {
+        SpawnCrossSlashPetals(ownerSlot, centerPos);
+        SpawnStrikeMicroArc(ownerSlot, centerPos, strikeDir, domainRed);
     }
 
     internal static void SpawnCrossSlashPetals(int ownerSlot, Vector2 centerPos)

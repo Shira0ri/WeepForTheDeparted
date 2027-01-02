@@ -194,34 +194,22 @@ public sealed partial class NaughtClone : WeepProjectile
         if (Owner == null)
             return;
 
-        bool facingRight = dir.X >= 0f;
-        float slashAngle = slashStage switch
-        {
-            0 => facingRight ? -0.35f : MathHelper.Pi + 0.35f,
-            1 => facingRight ? 0.35f : MathHelper.Pi - 0.35f,
-            _ => facingRight ? 0.05f : MathHelper.Pi - 0.05f,
-        };
-        int baseFlip = facingRight ? 1 : -1;
-        int flipDir = slashStage == 1 ? -baseFlip : baseFlip;
-
-        var colHot = new Vector3(1.0f, 0.94f, 0.98f);
-        Vector3 colBright =
-            slashStage == 2 ? new Vector3(0.95f, 0.14f, 0.32f) : new Vector3(0.84f, 0.18f, 0.98f);
-        var colDeep = new Vector3(0.46f, 0.04f, 0.58f);
-        var colDark = new Vector3(0.10f, 0.01f, 0.14f);
-
+        NaughtCloneVfx.MirrorRainbladeArcSpec spec = NaughtCloneVfx.BuildMirrorRainbladeArcSpec(
+            slashStage,
+            dir
+        );
         var slash = NaughtSlashVisual.SpawnSlashArc(
             Projectile.GetSource_FromThis(),
-            Projectile.Center + slashAngle.ToRotationVector2() * 32f,
-            slashAngle,
+            Projectile.Center + spec.SlashAngle.ToRotationVector2() * 32f,
+            spec.SlashAngle,
             175f,
             MathHelper.ToRadians(155f),
-            flipDir,
+            spec.FlipDir,
             18,
-            colHot,
-            colBright,
-            colDeep,
-            colDark,
+            spec.ColHot,
+            spec.ColBright,
+            spec.ColDeep,
+            spec.ColDark,
             damage: 0,
             knockback: 0f,
             parentWhoAmI: -1,
@@ -233,6 +221,8 @@ public sealed partial class NaughtClone : WeepProjectile
             slash.AnchorToOwner = false;
             slash.VisualOnly = true;
             slash.Projectile.friendly = false;
+            if (DomainRed)
+                slash.SetDomainRed(true);
         }
     }
 
@@ -263,7 +253,12 @@ public sealed partial class NaughtClone : WeepProjectile
 
     private void FinishSheathingCrossSlash(Vector2 centerPos)
     {
-        NaughtCloneVfx.SpawnCrossSlashPetals(CasterProjectile.Slot(Projectile), centerPos);
+        NaughtCloneVfx.SpawnCrossSlashReleaseVfx(
+            CasterProjectile.Slot(Projectile),
+            centerPos,
+            syncCrossSlashEnd - syncCrossSlashStart,
+            DomainRed
+        );
 
         SuppressCycleOnKill = true;
         SyncDissipating = true;

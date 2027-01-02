@@ -188,7 +188,7 @@ internal static partial class WeepCueRouter
                 break;
             case WeepCueId.SlashHit:
                 PlayCue(cueId, position, variant);
-                NaughtHeldSwingVfx.PresentSureHitClient(slot, position);
+                NaughtHeldSwingVfx.PresentSureHitClient(slot, position, variant);
                 break;
             default:
                 DispatchDefaultCue(

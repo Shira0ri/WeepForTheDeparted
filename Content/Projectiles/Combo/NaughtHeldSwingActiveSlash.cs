@@ -23,6 +23,7 @@ internal sealed class NaughtHeldSwingActiveSlash
     public bool SureHitSweepFinished;
     public bool SureHitJuiceTriggered;
     public bool RailExecutionJuiceTriggered;
+    public bool RedLightningRimSpawned;
     public float LastSureHitCheckAge = float.NegativeInfinity;
     public readonly HashSet<int> ArcHitTargets = new();
     public readonly HashSet<int> SureHitTargets = new();

@@ -69,8 +69,30 @@ internal static class UltimateChoreographyEvaluator
             input.UnsheathDuration,
             input.IsSheathing
         );
+        bool hadRealRibbon = state.RealRibbonSpawned;
         int firstNewAfterimage = scene.Afterimages.Count;
         UpdateChoreographyAndBlade(state, scene, owner, in input, isSheathPoseActive);
+
+        bool strikeReleased = !hadRealRibbon && state.RealRibbonSpawned;
+        var lightningFrame = new UltimateVfxPresenter.UltBladeLightningFrame(
+            input.OwnerSlot,
+            state.Hilt3D,
+            state.Tip3D,
+            state.BladeMidZ,
+            state.PlayerPos3D.Z,
+            state.BladeGlowIntensity,
+            state.VisualDrawDirection,
+            input.SafeFrameOrigin,
+            input.LockedFacingDir,
+            IsSheathPoseActive: isSheathPoseActive,
+            IsSheathing: input.IsSheathing,
+            IsScreenBreakActive: UltimateFinisherBridge.IsFinisherPresentingFor(input.OwnerSlot),
+            StrikeReleased: strikeReleased
+        );
+        UltimateVfxPresenter.UpdateUltBladeLightning(
+            in lightningFrame,
+            ref state.RedBladeLightningCooldown
+        );
 
         var poseInput = new UltimatePlayerPoseBuilder.PlayerPoseInput
         {

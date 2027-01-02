@@ -486,7 +486,7 @@ internal static class NaughtSureHitAndE4Tests
             AssertAuthoritativePose(Main.player[0], projectile, expectedFacing: -1);
 
             var presenter = new NaughtHeldSwingBladePresenter();
-            presenter.UpdateClientPlayerPose(owner);
+            presenter.UpdateClientPlayerPose(owner, 0);
             Check(
                 MathF.Abs(owner.itemRotation - 0.42f) < 0.0001f,
                 "NaughtHeldSwingBladePresenter.UpdateClientPlayerPose must be a no-op on dedServ."

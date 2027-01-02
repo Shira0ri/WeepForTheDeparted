@@ -1,8 +1,11 @@
 using System;
+using System.Runtime.InteropServices;
+using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
+using WeepForTheDeparted.Common.Visuals.Ult3D;
 using WeepForTheDeparted.Common.Visuals.Water;
 using WeepForTheDeparted.Content.Visuals.Particles;
 
@@ -369,6 +372,86 @@ internal static class UltimateVfxPresenter
                 0.75f
             );
         }
+    }
+
+    [StructLayout(LayoutKind.Auto)]
+    internal readonly record struct UltBladeLightningFrame(
+        int OwnerSlot,
+        UltCoord3D Hilt3D,
+        UltCoord3D Tip3D,
+        float BladeMidZ,
+        float PlayerPosZ,
+        float BladeGlowIntensity,
+        int VisualDrawDirection,
+        Vector2 SafeFrameOrigin,
+        int LockedFacingDir,
+        bool IsSheathPoseActive,
+        bool IsSheathing,
+        bool IsScreenBreakActive,
+        bool StrikeReleased
+    );
+
+    internal static void UpdateUltBladeLightning(in UltBladeLightningFrame frame, ref int cooldown)
+    {
+        if (Main.dedServ || Main.gamePaused)
+            return;
+
+        if (
+            !NaughtDomainAttackLightningPolicy.ShouldEmitUltBladeLightning(
+                frame.IsSheathPoseActive,
+                frame.IsSheathing,
+                frame.IsScreenBreakActive,
+                frame.StrikeReleased
+            )
+            || frame.BladeGlowIntensity <= RedBladeLightningTuning.UltMinGlowIntensity
+        )
+        {
+            cooldown = 0;
+            return;
+        }
+
+        Vector2 hilt2D = Ult3DProjection.Project(
+            frame.Hilt3D,
+            frame.SafeFrameOrigin,
+            frame.LockedFacingDir,
+            out _
+        );
+        Vector2 tip2D = Ult3DProjection.Project(
+            frame.Tip3D,
+            frame.SafeFrameOrigin,
+            frame.LockedFacingDir,
+            out _
+        );
+        ChrysosTrailLayer layer = NaughtDomainAttackLightningPolicy.ResolveUltBladeLayer(
+            frame.BladeMidZ,
+            frame.PlayerPosZ
+        );
+
+        if (frame.StrikeReleased)
+        {
+            NaughtDomainAttackLightning.SpawnUltPeakBurst(frame.OwnerSlot, hilt2D, tip2D, layer);
+            cooldown = Main.rand.Next(
+                RedBladeLightningTuning.UltCoilCooldownMin,
+                RedBladeLightningTuning.UltCoilCooldownMax + 1
+            );
+            return;
+        }
+
+        if (cooldown > 0)
+        {
+            cooldown--;
+            return;
+        }
+
+        var style = NaughtDomainAttackLightningPolicy.CoilStyle.UltBlade(
+            frame.BladeGlowIntensity,
+            frame.VisualDrawDirection < 0 ? -1f : 1f
+        );
+        NaughtDomainAttackLightning.SpawnBladeCoil(frame.OwnerSlot, hilt2D, tip2D, layer, in style);
+        cooldown = Main.rand.Next(
+            RedBladeLightningTuning.UltCoilCooldownMin,
+            RedBladeLightningTuning.UltCoilCooldownMax + 1
+        );
     }
 
     internal static void PlayKatanaVariantSound(Vector2 center, int variant)

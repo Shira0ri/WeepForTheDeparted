@@ -96,3 +96,150 @@ public enum DomainEligibilityParams
     Partial,
     Full,
 }
+
+internal static class RedBladeLightningTuning
+{
+    internal static readonly ChrysosLightningPalette Palette = new(
+        Hot: new Color(255, 242, 245),
+        Bright: new Color(255, 26, 55),
+        Deep: new Color(168, 8, 32),
+        Dark: new Color(22, 2, 8),
+        Glint: new Color(255, 107, 132)
+    );
+
+    internal static readonly Color SparkHot = new(255, 242, 245);
+    internal static readonly Color SparkCrimson = new(255, 26, 55);
+
+    internal const float CoreWidth = 0.24f;
+    internal const float CrackAmp = 0.16f;
+    internal const float DarkEdge = 0.70f;
+    internal const float TaperEnds = 0.90f;
+
+    internal const float SubtleFlash = 0.75f;
+    internal const float DefaultFlash = 0.85f;
+    internal const float PeakFlash = 1.0f;
+    internal const float SoftenedFlashCap = 0.35f;
+    internal const float SoftenedOpacityScale = 0.85f;
+
+    internal const int MaxStackPolylinePoints = 8;
+    internal const float MinBoltLengthPx = 4f;
+    internal const float SeedMax = 100f;
+
+    internal const float HeldMinOpacity = 0.25f;
+    internal const float HeldBehindDepthThreshold = -0.15f;
+    internal const int HeldCoilCooldownMin = 6;
+    internal const int HeldCoilCooldownMax = 9;
+    internal const int HeldCoilPointsMin = 5;
+    internal const int HeldCoilPointsMax = 7;
+    internal const float HeldCoilOffsetMinPx = 8f;
+    internal const float HeldCoilOffsetMaxPx = 14f;
+    internal const float HeldCoilTipOvershootFrac = 0.08f;
+    internal const float HeldCoilHalfWidth = 4.5f;
+    internal const int HeldCoilDurationMin = 3;
+    internal const int HeldCoilDurationMax = 4;
+    internal const int HeldCoilFadeDelay = 1;
+    internal const float HeldCoilOpacity = 0.92f;
+    internal const int HeldBurstSparkCountMin = 1;
+    internal const int HeldBurstSparkCountMax = 2;
+    internal const float HeldBurstSparkMinSpeed = 2.4f;
+    internal const float HeldBurstSparkMaxSpeed = 4.8f;
+    internal const float HeldBurstSparkScale = 0.72f;
+
+    internal const float NormalRimTriggerSweepP = 0.52f;
+    internal const int NormalRimPointCount = 5;
+    internal const float NormalRimSpanMin = 0.28f;
+    internal const float NormalRimSpanMax = 0.42f;
+    internal const float NormalRimJitterMinPx = 6f;
+    internal const float NormalRimJitterMaxPx = 10f;
+    internal const float NormalRimHalfWidth = 5.0f;
+    internal const int NormalRimDurationMin = 4;
+    internal const int NormalRimDurationMax = 5;
+    internal const int NormalRimFadeDelay = 1;
+    internal const float NormalRimOpacity = 0.85f;
+
+    internal const float OctoboltRimSpanFrac = 0.82f;
+    internal const float OctoboltRimMinHalfSpanPx = 16f;
+    internal const float OctoboltRimBowPx = 12f;
+
+    internal const int ExWaveChordIntervalTicks = 7;
+    internal const int ExWaveChordPointCount = 5;
+    internal const float ExWaveChordHalfWidth = 4.5f;
+    internal const int ExWaveChordDuration = 4;
+    internal const int ExWaveChordFadeDelay = 1;
+    internal const float ExWaveChordOpacity = 0.85f;
+    internal const float ExWaveChordLeadOffsetPx = 30f;
+    internal const float ExWaveChordEdgeSpanScale = 0.85f;
+    internal const float ExWaveChordMinHalfSpanPx = 20f;
+    internal const float ExWaveChordBowPx = 16f;
+    internal const float ExWaveChordJitterMinPx = 5f;
+    internal const float ExWaveChordJitterMaxPx = 9f;
+
+    internal const int Beat4RimPointCount = 6;
+    internal const float Beat4RimSpanMin = 0.34f;
+    internal const float Beat4RimSpanMax = 0.46f;
+    internal const float Beat4RimJitterMinPx = 8f;
+    internal const float Beat4RimJitterMaxPx = 14f;
+    internal const float Beat4RimHalfWidth = 6.8f;
+    internal const int Beat4RimDurationMin = 6;
+    internal const int Beat4RimDurationMax = 7;
+    internal const int Beat4RimFadeDelay = 1;
+    internal const float Beat4RimOpacity = 1.0f;
+
+    internal const float Beat4TipDischargeHalfWidth = 5.5f;
+    internal const int Beat4TipDischargeDurationMin = 5;
+    internal const int Beat4TipDischargeDurationMax = 6;
+    internal const int Beat4TipDischargeFadeDelay = 1;
+    internal const float Beat4TipDischargeOpacity = 0.96f;
+    internal const float Beat4TipDischargeLengthPx = 92f;
+    internal const float Beat4TipDischargeJitterPx = 18f;
+    internal const int Beat4TipDischargeSubdivisions = 3;
+    internal const int Beat4TipDischargeForkMin = 1;
+    internal const int Beat4TipDischargeForkMax = 2;
+
+    internal const int HitDirectionalSparkCountMin = 3;
+    internal const int HitDirectionalSparkCountMax = 5;
+    internal const float HitDirectionalSparkMinSpeed = 6.5f;
+    internal const float HitDirectionalSparkMaxSpeed = 11.5f;
+    internal const float HitDirectionalSparkSpreadRad = 0.32f;
+    internal const float HitDirectionalSparkScale = 0.92f;
+    internal const float HitFinisherArcHalfWidth = 4.5f;
+    internal const int HitFinisherArcDuration = 4;
+    internal const int HitFinisherArcFadeDelay = 1;
+    internal const float HitFinisherArcOpacity = 0.92f;
+    internal const float HitFinisherArcLengthPx = 68f;
+    internal const float HitFinisherArcAngleJitterRad = 0.35f;
+    internal const float HitFinisherArcJitterPx = 14f;
+    internal const int HitFinisherArcSubdivisions = 2;
+    internal const int HitFinisherArcForkCount = 1;
+
+    internal const float UltMinGlowIntensity = 0.20f;
+    internal const float UltBehindPlayerZOffset = 6f;
+    internal const int UltCoilCooldownMin = 5;
+    internal const int UltCoilCooldownMax = 7;
+    internal const float UltCoilHalfWidth = 4.8f;
+    internal const int UltCoilDurationMin = 3;
+    internal const int UltCoilDurationMax = 4;
+    internal const int UltCoilFadeDelay = 1;
+    internal const float UltCoilMinOpacity = 0.72f;
+    internal const float UltCoilOpacity = 0.95f;
+    internal const float UltCoilOffsetMinPx = 8f;
+    internal const float UltCoilOffsetMaxPx = 15f;
+    internal const float UltPeakBurstHalfWidth = 6.5f;
+    internal const int UltPeakBurstDurationMin = 5;
+    internal const int UltPeakBurstDurationMax = 6;
+    internal const int UltPeakBurstFadeDelay = 1;
+    internal const float UltPeakBurstOpacity = 1.0f;
+    internal const float UltPeakBurstJitterPx = 16f;
+    internal const int UltPeakBurstSubdivisions = 3;
+    internal const int UltPeakBurstForkMin = 1;
+    internal const int UltPeakBurstForkMax = 2;
+    internal const float UltPeakBurstTipOvershootFrac = 0.16f;
+
+    internal const float CloneMicroArcHalfWidth = 3.5f;
+    internal const int CloneMicroArcDuration = 3;
+    internal const int CloneMicroArcFadeDelay = 0;
+    internal const float CloneMicroArcOpacity = 0.50f;
+    internal const float CloneMicroArcHalfLengthPx = 44f;
+    internal const float CloneMicroArcJitterPx = 8f;
+    internal const int CloneMicroArcSubdivisions = 2;
+}

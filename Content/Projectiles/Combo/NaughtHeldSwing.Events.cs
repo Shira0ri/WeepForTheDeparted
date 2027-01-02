@@ -57,7 +57,9 @@ public partial class NaughtHeldSwing
                     a.DomainRed,
                     lt,
                     center,
-                    sweepP
+                    sweepP,
+                    speedMult,
+                    ref a.RedLightningRimSpawned
                 );
             }
 
