@@ -35,7 +35,16 @@ internal static class NaughtSureHitAndE4Tests
             int damageDone
         ) { }
 
+        public void OnRailExecutionHit(NPC target, int damageDone) { }
+
         public void TriggerMiniCut(NPC target, float cutAngle, int durationTicks) { }
+
+        public void TriggerRailBand(
+            NPC target,
+            Vector2 originWorld,
+            Vector2 aimDir,
+            bool inDomain
+        ) { }
     }
 
     private static NPC?[] SaveAndClearNpcs()

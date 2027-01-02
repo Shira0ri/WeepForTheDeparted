@@ -282,7 +282,7 @@ public static class WeepBalance
 
     public const float SureHitRangePx = 1360f;
     public const float SureHitDomainRangePx = 1600f;
-    public const float SureHitPointBlankGracePx = 96f;
+    public const float SureHitPointBlankGracePx = 48f;
     public const float SureHitRailHalfWidthPx = 45f;
     public const float SureHitRailDefPen = 0.50f;
     public const float SureHitRailKnotBonusPerStack = 0.05f;

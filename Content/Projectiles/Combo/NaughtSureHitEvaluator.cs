@@ -77,14 +77,11 @@ internal static class NaughtSureHitEvaluator
         float aim,
         float speedMult,
         int targetIndex,
-        bool isRailExecution,
         out float cutAngle,
         out int miniCutDuration
     )
     {
         float beatTicks = (beat == 3 ? 20f : 14f) / MathF.Max(0.1f, speedMult);
-        if (isRailExecution)
-            beatTicks *= 1.25f;
         miniCutDuration = Math.Clamp(
             (int)(beatTicks * 2.6f),
             WeepBalance.SureHitMiniCutMinTicks,
@@ -92,6 +89,6 @@ internal static class NaughtSureHitEvaluator
         );
         float diagonalSign = ((beat + targetIndex) & 1) == 0 ? 1f : -1f;
         float fanOffset = ((targetIndex / 2) % 3 - 1) * 0.14f;
-        cutAngle = isRailExecution ? aim : aim + diagonalSign * 0.62f + fanOffset;
+        cutAngle = aim + diagonalSign * 0.62f + fanOffset;
     }
 }

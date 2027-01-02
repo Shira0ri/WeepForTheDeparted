@@ -32,23 +32,21 @@ public partial class NaughtPlayer : ModPlayer
             DomainNet.Toggle(this);
     }
 
-    internal void TryApplyDomainShred(NPC target, int damageDone, Projectile? sourceProj = null)
+    internal void TryApplyCrimsonNihilityFromRail(NPC target, int damageDone)
     {
-        bool allowShred = NaughtCombatMath.AllowsDomainShred(
-            GetAttackDomainEligibility(sourceProj),
-            IsFullDomainActive,
-            IsTargetInFullDomain(target.Center)
-        );
-        var request = new NaughtDebuffApplier.DomainShredRequest(
+        if (target is null)
+            return;
+
+        var request = new NaughtDebuffApplier.RailCrimsonNihilityRequest(
             Player,
             target,
             damageDone,
             WeepNet.Authority,
-            strikeState.IsPropagatingMarionette,
-            allowShred,
+            IsFullDomainActive,
+            IsTargetInFullDomain(target.Center),
             HasEidolon4
         );
-        NaughtDebuffApplier.TryApplyDomainShred(in request, static (p, a, d, dur) =>
+        NaughtDebuffApplier.TryApplyCrimsonNihilityFromRail(in request, static (p, a, d, dur) =>
             AttributedNpcDebuffSystem.Apply(p, a, d, dur)
         );
     }

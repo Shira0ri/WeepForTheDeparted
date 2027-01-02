@@ -345,6 +345,7 @@ def simulate_rotation(
     domain_cd = 0
     domain_shred_timer = 0
     domain_shred_ticks = 0
+    rail_shred_credit = 0.5
     abyss_grip_applied = False
     abyss_debuff_stack_sum = 0.0
 
@@ -353,7 +354,6 @@ def simulate_rotation(
     knots = int(prof["RedOniOpenerFloor"]) if soul == "RedOni" else 0
     red_oni_milestones = 3 if soul == "RedOni" else 0
     self_debuff_global_cd = 0
-    self_debuff_domain_cd = 0
     self_debuff_tide_cd = 0
     self_debuff_sig_cd = 0
     self_debuff_ext_cds = [0] * max(0, ext_debuffs)
@@ -410,18 +410,11 @@ def simulate_rotation(
         knots = min(9, knots + 1)
 
     def apply_hit_debuffs():
-        nonlocal domain_shred_timer, abyss_grip_applied, self_debuff_global_cd, self_debuff_domain_cd, self_debuff_tide_cd, self_debuff_sig_cd
+        nonlocal abyss_grip_applied, self_debuff_global_cd, self_debuff_tide_cd, self_debuff_sig_cd
         global_cd = int(prof["SelfDebuffGlobalCooldownTicks"])
         cd_ticks = int(prof["SelfDebuffCooldownTicks"])
         if tide == "AbyssGrip":
             abyss_grip_applied = True
-        if in_domain():
-            shred_dur = prof["E4DomainShredDurationTicks"] if ef["e4"] else prof["DomainShredDurationTicks"]
-            domain_shred_timer = int(shred_dur)
-            if self_debuff_global_cd <= 0 and self_debuff_domain_cd <= 0:
-                self_debuff_global_cd = global_cd
-                self_debuff_domain_cd = cd_ticks
-                grant_debuff_proc()
         if (
             tide in ("AbyssGrip", "WitheredRiver")
             and self_debuff_global_cd <= 0
@@ -467,8 +460,6 @@ def simulate_rotation(
             domain_shred_ticks += 1
         if self_debuff_global_cd > 0:
             self_debuff_global_cd -= 1
-        if self_debuff_domain_cd > 0:
-            self_debuff_domain_cd -= 1
         if self_debuff_tide_cd > 0:
             self_debuff_tide_cd -= 1
         if self_debuff_sig_cd > 0:
@@ -618,14 +609,16 @@ def simulate_rotation(
             if not beat_hit_done and beat_elapsed >= 4.0:
                 beat_hit_done = True
                 if combo_step == 3:
-                    # Hit 4 Precision Rail Execution + Double-Hit Echo:
-                    # Precision Rail ALWAYS fires FIRST at 100% (Guaranteed Crit + 50% Def Pen + Knot Resonance).
+                    # Hit 4 Void-Rending Slash + Double-Hit Echo:
+                    # Void-Rending Slash ALWAYS fires FIRST at 100% (normal Naught CRIT + E1,
+                    # 50% Scaling Def Pen, Knot Resonance). Inside Full Domain, rail hits also
+                    # apply/refresh Crimson Nihility (Void Affliction).
                     # When in melee reach (double_hit_rate), the normal blade arc lands second as an echo at
                     # sure_hit_double_hit_mult (normal Beat 4 damage, no Rail bonuses).
                     # Inside Domain, off-rail targets still take a normal Beat 4 Sure-Hit (+ echo if in melee reach).
                     knot_mult = 1.0 + knots * rail_knot_bonus
                     normal_beat4 = beat3_mult * lmb_overcap * e4_mult(False, True) * thunder_mult()
-                    rail_hit = normal_beat4 * knot_mult * guaranteed_crit_ratio
+                    rail_hit = normal_beat4 * knot_mult
                     hit4_rail_part = rail_hit * rail_hit_rate
                     hit4_arc_echo = normal_beat4 * sure_hit_double_hit_mult * (rail_hit_rate * double_hit_rate)
                     hit4_graze_part = (
@@ -635,6 +628,16 @@ def simulate_rotation(
                     )
                     dmg_hit4_rail += hit4_rail_part
                     dmg_lmb += hit4_rail_part + hit4_arc_echo + hit4_graze_part
+                    if in_domain() and rail_hit_rate > 0.0:
+                        rail_shred_credit += rail_hit_rate
+                        if rail_shred_credit >= 1.0 - 1e-9:
+                            rail_shred_credit -= 1.0
+                            shred_dur = (
+                                prof["E4DomainShredDurationTicks"]
+                                if ef["e4"]
+                                else prof["DomainShredDurationTicks"]
+                            )
+                            domain_shred_timer = int(shred_dur)
                 else:
                     # Beats 1-3 double-hit inside Domain (blade arc + Sure-Hit echo at melee uptime).
                     beat_double = (1.0 + double_hit_rate * sure_hit_double_hit_mult) if in_domain() else 1.0

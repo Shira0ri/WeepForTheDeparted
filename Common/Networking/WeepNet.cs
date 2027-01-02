@@ -163,6 +163,9 @@ internal static class WeepNet
             case WeepPacketType.DismemberCut:
                 DismemberNet.Receive(reader);
                 break;
+            case WeepPacketType.DismemberRailBand:
+                DismemberNet.ReceiveRailBand(reader);
+                break;
             case WeepPacketType.PresentationCue:
                 WeepCueRouter.Receive(reader);
                 break;

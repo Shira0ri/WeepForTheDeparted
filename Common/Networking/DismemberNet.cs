@@ -33,15 +33,22 @@ internal static partial class DismemberNet
         ushort Duration,
         ushort Hold,
         float Scale,
-        float SeamIntensity
+        float SeamIntensity,
+        bool IsRailBand = false,
+        bool InDomain = false
     )
     {
         internal uint Age => unchecked(WeepNet.Tick - Birth);
 
         internal void Send(int toWho)
         {
-            using WeepNetPacket packet = WeepNet.Packet(WeepPacketType.DismemberCut);
-            WritePayload(packet);
+            using WeepNetPacket packet = WeepNet.Packet(
+                IsRailBand ? WeepPacketType.DismemberRailBand : WeepPacketType.DismemberCut
+            );
+            if (IsRailBand)
+                WriteRailBandPayload(packet);
+            else
+                WritePayload(packet);
             packet.Send(toWho);
         }
 
@@ -61,6 +68,20 @@ internal static partial class DismemberNet
             packet.Write(Hold);
             packet.Write(Scale);
             packet.Write(SeamIntensity);
+        }
+
+        internal void WriteRailBandPayload(BinaryWriter packet)
+        {
+            packet.Write(Caster);
+            packet.Write(Session);
+            packet.Write(EventId);
+            packet.Write(Age);
+            packet.Write(Target);
+            packet.Write(Generation);
+            packet.WriteVector(Point);
+            packet.Write(Angle);
+            packet.Write(Duration);
+            packet.Write(InDomain);
         }
     }
 
@@ -227,12 +248,84 @@ internal static partial class DismemberNet
         cut.Send(-1);
     }
 
+    internal static void TriggerRailBand(
+        Player owner,
+        NPC target,
+        Vector2 originWorld,
+        Vector2 aimDir,
+        bool inDomain
+    )
+    {
+        if (
+            owner is not { active: true }
+            || target is not { active: true }
+            || !float.IsFinite(originWorld.X)
+            || !float.IsFinite(originWorld.Y)
+            || !float.IsFinite(aimDir.X)
+            || !float.IsFinite(aimDir.Y)
+        )
+            return;
+
+        float aimLenSq = aimDir.LengthSquared();
+        if (!float.IsFinite(aimLenSq) || aimLenSq <= 1e-6f)
+            return;
+
+        Vector2 normAim = aimDir / MathF.Sqrt(aimLenSq);
+        if (Main.netMode == NetmodeID.SinglePlayer)
+        {
+            NihilityDismember.TriggerRailBand(target, originWorld, normAim, inDomain);
+            return;
+        }
+
+        if (!WeepNet.Authority)
+            return;
+
+        NaughtPlayer caster = owner.GetModPlayer<NaughtPlayer>();
+        caster.EnsureSession();
+        uint generation = target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration;
+        ushort duration = (ushort)
+            Math.Clamp(NihilityDismemberTuning.RailBandDurationTicks, 1, MaxCutDurationTicks);
+        Cut band = new(
+            (byte)owner.whoAmI,
+            caster.NetworkSession,
+            0,
+            NextEventId(),
+            WeepNet.Tick,
+            (ushort)target.whoAmI,
+            generation,
+            originWorld - target.Center,
+            normAim.ToRotation(),
+            duration,
+            0,
+            1f,
+            1f,
+            IsRailBand: true,
+            InDomain: inDomain
+        );
+        ReplaceRailBandForTarget(band);
+        band.Send(-1);
+    }
+
+    private static void ReplaceRailBandForTarget(Cut band)
+    {
+        for (int i = cuts.Count - 1; i >= 0; i--)
+        {
+            if (!cuts[i].IsRailBand || cuts[i].Target != band.Target)
+                continue;
+            displayed.Remove(cuts[i].EventId);
+            cuts.RemoveAt(i);
+        }
+
+        if (cuts.Count < MaxServerCuts)
+            cuts.Add(band);
+    }
+
     private static void TrimMiniCutsForTarget(ushort target)
     {
         int activeForTarget = 0;
         for (int i = cuts.Count - 1; i >= 0; i--)
         {
-            if (cuts[i].Cast != 0 || cuts[i].Target != target)
+            if (cuts[i].Cast != 0 || cuts[i].IsRailBand || cuts[i].Target != target)
                 continue;
 
             activeForTarget++;
@@ -299,6 +392,17 @@ internal static partial class DismemberNet
             return false;
 
         int age = (int)cut.Age;
+        if (cut.IsRailBand)
+            return NihilityDismember.TriggerRailBand(
+                npc,
+                npc.Center + cut.Point,
+                cut.Angle.ToRotationVector2(),
+                cut.InDomain,
+                cut.Duration,
+                age,
+                cut.Generation
+            );
+
         if (cut.Cast == 0)
         {
             if (
@@ -385,5 +489,54 @@ internal static partial class DismemberNet
             if (cast == 0)
                 TrimMiniCutsForTarget(slot);
         }
+    }
+
+    internal static void ReceiveRailBand(BinaryReader reader)
+    {
+        byte caster = reader.ReadByte();
+        uint session = reader.ReadUInt32(),
+            id = reader.ReadUInt32(),
+            snapshotAge = reader.ReadUInt32();
+        ushort slot = reader.ReadUInt16();
+        uint generation = reader.ReadUInt32();
+        Vector2 originOffset = reader.ReadFiniteVector();
+        float aimAngle = reader.ReadSingle();
+        ushort duration = reader.ReadUInt16();
+        bool inDomain = reader.ReadBoolean();
+        if (
+            !WeepNet.Complete(reader)
+            || caster >= Main.maxPlayers
+            || slot >= Main.maxNPCs
+            || generation == 0
+            || session == 0
+            || id == 0
+            || !float.IsFinite(originOffset.X)
+            || !float.IsFinite(originOffset.Y)
+            || !float.IsFinite(aimAngle)
+            || duration is < 1 or > MaxCutDurationTicks
+            || snapshotAge >= duration
+            || cuts.Exists(cut => cut.EventId == id)
+        )
+            return;
+
+        ReplaceRailBandForTarget(
+            new Cut(
+                caster,
+                session,
+                0,
+                id,
+                unchecked(WeepNet.Tick - snapshotAge),
+                slot,
+                generation,
+                originOffset,
+                aimAngle,
+                duration,
+                0,
+                1f,
+                1f,
+                IsRailBand: true,
+                InDomain: inDomain
+            )
+        );
     }
 }

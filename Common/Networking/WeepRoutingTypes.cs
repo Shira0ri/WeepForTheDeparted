@@ -33,6 +33,7 @@ internal enum WeepPacketType : byte
     PresentationCue = 10,
     PlayerVitals = 11,
     AlliedDebuff = 13,
+    DismemberRailBand = 14,
 }
 
 internal static class WeepProjectileGeneration

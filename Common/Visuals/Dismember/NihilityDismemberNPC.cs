@@ -155,7 +155,7 @@ public sealed partial class NihilityDismemberNpc : GlobalNPC
 
         int batchSize = SyncBatchBuffers(fx);
         int vertCount = shardVerts.Count;
-        if (vertCount >= 3 && actor.Planes.Count > 0 && batchSize > 0)
+        if (vertCount >= 3 && actor.HasActiveContent && batchSize > 0)
         {
             if (drawVertBuffer.Length < vertCount)
                 drawVertBuffer = new VertexPositionColorTexture[vertCount];
@@ -164,9 +164,23 @@ public sealed partial class NihilityDismemberNpc : GlobalNPC
             BindSharedUniforms(viewProjection, actor, rt, fx);
             int primCount = vertCount / 3;
 
+            if (actor.Planes.Count == 0)
+            {
+                fx.Parameters["uActiveCuts"]?.SetValue(0);
+                fx.Parameters["uBasePass"]?.SetValue(1f);
+                NihilityRailBand.BindUniforms(actor, fx, isBasePass: true);
+                foreach (EffectPass pass in fx.CurrentTechnique.Passes)
+                {
+                    pass.Apply();
+                    gd.DrawUserPrimitives(PrimitiveType.TriangleList, drawVertBuffer, 0, primCount);
+                }
+                return;
+            }
+
             for (int offset = 0; offset < actor.Planes.Count; offset += batchSize)
             {
                 BindPlaneBatch(actor, fx, offset, batchSize);
+                NihilityRailBand.BindUniforms(actor, fx, isBasePass: offset == 0);
                 foreach (EffectPass pass in fx.CurrentTechnique.Passes)
                 {
                     pass.Apply();
@@ -199,8 +213,8 @@ public sealed partial class NihilityDismemberNpc : GlobalNPC
         Effect fx
     )
     {
-        bool pureMiniCut = actor.IsPureMiniCut;
-        float chillProgress = pureMiniCut
+        bool noChill = actor.Planes.Count == 0 || actor.IsPureMiniCut;
+        float chillProgress = noChill
             ? 0f
             : NihilityDismemberGeometry.SlideEase(
                 actor.Age - actor.Planes[0].SpawnTick,
@@ -313,8 +327,8 @@ public sealed partial class NihilityDismemberNpc : GlobalNPC
         float invW = 1f / actor.SnapshotWidth;
         float invH = 1f / actor.SnapshotHeight;
         Vector2 halfDims = new(actor.SnapshotWidth * 0.5f, actor.SnapshotHeight * 0.5f);
-        bool pureMiniCut = actor.IsPureMiniCut;
-        Color tint = ComputeShardTint(drawColor, actor.Opacity, pureMiniCut);
+        bool noMotion = actor.IsPureMiniCut || actor.IsPureRailBand;
+        Color tint = ComputeShardTint(drawColor, actor.Opacity, noMotion);
 
         for (int s = 0; s < actor.Shards.Count; s++)
         {
@@ -325,7 +339,7 @@ public sealed partial class NihilityDismemberNpc : GlobalNPC
 
             Vector2 shift = Vector2.Zero;
             float angle = 0f;
-            if (!pureMiniCut)
+            if (!noMotion)
                 NihilityDismemberGeometry.EvaluateShardMotion(
                     actor,
                     shard,

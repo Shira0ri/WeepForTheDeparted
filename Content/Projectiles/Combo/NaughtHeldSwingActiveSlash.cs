@@ -78,4 +78,82 @@ internal sealed class NaughtHeldSwingActiveSlash
             MathHelper.Clamp(sweepP, 0.05f, 0.95f),
             lt
         );
+
+    internal static NaughtHeldSwingActiveSlash? FindDamaging(
+        List<NaughtHeldSwingActiveSlash> slashes,
+        Player? owner,
+        float comboAge,
+        NPC target
+    )
+    {
+        if (owner is null)
+            return null;
+
+        Rectangle greedyBox = target.Hitbox;
+        greedyBox.Inflate(24, 24);
+        for (int i = slashes.Count - 1; i >= 0; i--)
+        {
+            NaughtHeldSwingActiveSlash a = slashes[i];
+            if (
+                !a.ArcHitTargets.Contains(target.whoAmI)
+                && a.IntersectsArc(owner.MountedCenter, comboAge, greedyBox)
+            )
+                return a;
+        }
+        return null;
+    }
+
+    internal static NaughtHeldSwingActiveSlash? ResolveArc(
+        List<NaughtHeldSwingActiveSlash> slashes,
+        Player? owner,
+        float comboAge,
+        NPC target
+    )
+    {
+        NaughtHeldSwingActiveSlash? slash = FindDamaging(slashes, owner, comboAge, target);
+        if (slash is null && slashes.Count > 0)
+        {
+            NaughtHeldSwingActiveSlash latest = slashes[^1];
+            if (!latest.ArcHitTargets.Contains(target.whoAmI))
+                slash = latest;
+        }
+        return slash;
+    }
+
+    internal static bool AnyIntersects(
+        List<NaughtHeldSwingActiveSlash> slashes,
+        Player? owner,
+        float comboAge,
+        Rectangle targetHitbox
+    )
+    {
+        if (owner is null)
+            return false;
+
+        Rectangle greedyBox = targetHitbox;
+        greedyBox.Inflate(24, 24);
+        for (int i = slashes.Count - 1; i >= 0; i--)
+        {
+            if (slashes[i].IntersectsArc(owner.MountedCenter, comboAge, greedyBox))
+                return true;
+        }
+        return false;
+    }
+
+    internal static bool AnyDamageActive(
+        List<NaughtHeldSwingActiveSlash> slashes,
+        Player? owner,
+        float comboAge
+    )
+    {
+        if (owner is null)
+            return false;
+
+        for (int i = slashes.Count - 1; i >= 0; i--)
+        {
+            if (slashes[i].IsDamageActive(comboAge))
+                return true;
+        }
+        return false;
+    }
 }

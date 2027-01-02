@@ -1,4 +1,5 @@
 using System;
+using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Common;
 using WeepForTheDeparted.Common.GlobalNPCs;
@@ -33,6 +34,12 @@ public partial class NaughtHeldSwing : NaughtHeldSwingSureHitExecutor.IHost
         int damageDone
     ) => HandleBeatStrikeOnHit(slash, target, hit, damageDone, isSureHit: true);
 
+    void NaughtHeldSwingSureHitExecutor.IHost.OnRailExecutionHit(NPC target, int damageDone)
+    {
+        if (Owner is { } owner)
+            owner.GetModPlayer<NaughtPlayer>().TryApplyCrimsonNihilityFromRail(target, damageDone);
+    }
+
     void NaughtHeldSwingSureHitExecutor.IHost.TriggerMiniCut(
         NPC target,
         float cutAngle,
@@ -49,6 +56,17 @@ public partial class NaughtHeldSwing : NaughtHeldSwingSureHitExecutor.IHost
                 WeepBalance.SureHitMiniCutHoldTicks
             );
         }
+    }
+
+    void NaughtHeldSwingSureHitExecutor.IHost.TriggerRailBand(
+        NPC target,
+        Vector2 originWorld,
+        Vector2 aimDir,
+        bool inDomain
+    )
+    {
+        if (Owner is { } owner)
+            DismemberNet.TriggerRailBand(owner, target, originWorld, aimDir, inDomain);
     }
 
     private void ExecuteSureHit(NaughtHeldSwingActiveSlash slash)

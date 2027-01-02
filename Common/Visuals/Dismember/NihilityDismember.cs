@@ -4,7 +4,6 @@ using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
-using Terraria.Audio;
 using Terraria.ID;
 using Terraria.ModLoader;
 
@@ -19,7 +18,6 @@ public partial class NihilityDismember : ModSystem
     public const int MaxShardCount = NihilityDismemberGeometry.MaxShardCount;
 
     internal const int MiniCutCasterSlot = -2;
-    private const int MaxMiniCutsPerActor = 4;
     private const float DefaultMiniCutScale = 0.55f;
 
     internal static readonly List<SeveredActor> Actors = new();
@@ -29,7 +27,6 @@ public partial class NihilityDismember : ModSystem
     > Targets = new();
 
     private static readonly List<NPC> groupBuffer = new();
-    private static uint lastAudioTick;
 
     /// <summary>
     /// Normalized convergence [0, 1] pulling severed shards back together on sheath.
@@ -156,31 +153,8 @@ public partial class NihilityDismember : ModSystem
         float safeScale = float.IsFinite(scale) && scale > 0f ? scale : DefaultMiniCutScale;
         uint generation = WeepVisualHost.TryGetNpcGeneration(npc, out uint npcGen) ? npcGen : 0u;
 
-        SeveredActor? actor = FindActor(npc.whoAmI, caster: MiniCutCasterSlot, cast: 0);
-        if (actor == null || actor.TypeId != npc.type || actor.GenerationId != generation)
-        {
-            if (actor != null)
-                DiscardActor(actor);
-
-            actor = AllocateActor(
-                npc,
-                durationTicks,
-                cast: 0,
-                caster: MiniCutCasterSlot,
-                generation: generation,
-                age: 0,
-                trackLive: true
-            );
-            Actors.Add(actor);
-        }
-        else
-        {
-            actor.MaxAge = Math.Max(actor.MaxAge, actor.Age + durationTicks);
-            actor.FollowActor = true;
-            actor.WorldPivot = npc.Center;
-        }
-
-        EnforceMiniCutCap(actor);
+        SeveredActor actor = FindOrAllocateOverlayActor(npc, durationTicks, generation);
+        NihilityDismemberGeometry.EnforceMiniCutCap(actor);
         NihilityDismemberGeometry.AppendPlane(
             actor,
             npc.Center,
@@ -214,47 +188,6 @@ public partial class NihilityDismember : ModSystem
         SeverPlane plane = actor.Planes[lastIdx];
         plane.SpawnTick = actor.Age - age;
         actor.Planes[lastIdx] = plane;
-    }
-
-    internal static void EnforceMiniCutCap(SeveredActor actor)
-    {
-        while (CountMiniCuts(actor) >= MaxMiniCutsPerActor)
-        {
-            if (!TryRemoveOldestMiniCut(actor))
-                break;
-        }
-    }
-
-    internal static int CountMiniCuts(SeveredActor actor)
-    {
-        int count = 0;
-        for (int i = 0; i < actor.Planes.Count; i++)
-        {
-            if (actor.Planes[i].IsMiniCut)
-                count++;
-        }
-        return count;
-    }
-
-    internal static bool TryRemoveOldestMiniCut(SeveredActor actor)
-    {
-        int oldestIndex = -1;
-        int oldestTick = int.MaxValue;
-        for (int i = 0; i < actor.Planes.Count; i++)
-        {
-            SeverPlane plane = actor.Planes[i];
-            if (plane.IsMiniCut && plane.SpawnTick < oldestTick)
-            {
-                oldestTick = plane.SpawnTick;
-                oldestIndex = i;
-            }
-        }
-
-        if (oldestIndex < 0)
-            return false;
-
-        NihilityDismemberGeometry.RemovePlaneAt(actor, oldestIndex);
-        return true;
     }
 
     private static SeveredActor? FindActor(int slot, int caster, uint cast)
@@ -430,38 +363,6 @@ public partial class NihilityDismember : ModSystem
         return WeepVisualHost.TryGetNpcGeneration(part, out uint gen) ? gen : 0u;
     }
 
-    private static void EmitSeverBurst(SeveredActor actor, SeverPlane plane)
-    {
-        if (!plane.IsMiniCut && Main.GameUpdateCount != lastAudioTick)
-        {
-            lastAudioTick = Main.GameUpdateCount;
-            SoundEngine.PlaySound(
-                SoundID.Item71 with
-                {
-                    Pitch = 0.4f,
-                    Volume = 0.65f,
-                },
-                actor.WorldPivot
-            );
-        }
-
-        float scale = plane.EffectiveScale;
-        int sparkCount = plane.IsMiniCut ? 3 : 6;
-        float dustScale = plane.IsMiniCut ? 1.0f : 1.4f;
-        Vector2 along = new(-plane.UnitNormal.Y, plane.UnitNormal.X);
-        float spread = Math.Min(actor.SnapshotWidth, actor.SnapshotHeight) * 0.35f * scale;
-        for (int k = 0; k < sparkCount; k++)
-        {
-            Vector2 pos =
-                actor.WorldPivot + plane.AnchorLocal + along * Main.rand.NextFloat(-spread, spread);
-            Vector2 vel =
-                plane.UnitNormal * Main.rand.NextFloat(2f, 5f) * (Main.rand.NextBool() ? 1f : -1f)
-                + along * Main.rand.NextFloat(-1f, 1f);
-            var spark = Dust.NewDustPerfect(pos, DustID.CrimsonTorch, vel, 100, default, dustScale);
-            spark.noGravity = true;
-        }
-    }
-
     public override void PostUpdateEverything()
     {
         if (Main.dedServ)
@@ -486,7 +387,7 @@ public partial class NihilityDismember : ModSystem
             }
 
             PruneExpiredPlanes(actor);
-            if (actor.Planes.Count == 0 || (!actor.HasAnyTimedPlane && actor.Age >= actor.MaxAge))
+            if (NihilityRailBand.TickAndShouldDiscard(actor))
             {
                 DiscardActorAt(i);
                 continue;
@@ -499,7 +400,7 @@ public partial class NihilityDismember : ModSystem
             {
                 SeverPlane plane = actor.Planes[p];
                 if (plane.HoldTicks > 0 && actor.Age - plane.SpawnTick == plane.HoldTicks)
-                    EmitSeverBurst(actor, plane);
+                    NihilityDismemberBurst.Emit(actor, plane);
             }
         }
     }
@@ -546,7 +447,7 @@ public partial class NihilityDismember : ModSystem
         SnapBackAll();
         groupBuffer.Clear();
         NihilityDismemberGeometry.ClearScratch();
-        lastAudioTick = 0;
+        NihilityDismemberBurst.Reset();
     }
 
     public override void OnWorldLoad() => ResetSession();

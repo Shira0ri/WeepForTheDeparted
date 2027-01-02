@@ -172,7 +172,7 @@ public static partial class NihilityDismemberRender
         && (
             !actor.HasSnapshot
             || (
-                actor.IsPureMiniCut
+                (actor.IsPureMiniCut || actor.IsPureRailBand)
                 && (
                     actor.LastCaptureAge < 0
                     || actor.Age - actor.LastCaptureAge >= MiniCutRecaptureInterval

@@ -27,7 +27,11 @@ internal static class NaughtHeldSwingSureHitExecutor
             int damageDone
         );
 
+        void OnRailExecutionHit(NPC target, int damageDone);
+
         void TriggerMiniCut(NPC target, float cutAngle, int durationTicks);
+
+        void TriggerRailBand(NPC target, Vector2 originWorld, Vector2 aimDir, bool inDomain);
     }
 
     internal readonly record struct Context(
@@ -217,7 +221,7 @@ internal static class NaughtHeldSwingSureHitExecutor
             if (isDoubleHitEcho)
                 modifiers.FinalDamage *= WeepBalance.SureHitDoubleHitMult;
 
-            bool crit = isRailExecution || Main.rand.Next(100) < projectile.CritChance;
+            bool crit = Main.rand.Next(100) < projectile.CritChance;
             var hit = modifiers.ToHitInfo(
                 beatDamage,
                 crit,
@@ -236,6 +240,7 @@ internal static class NaughtHeldSwingSureHitExecutor
             NPCLoader.OnHitByProjectile(npc, projectile, hit, damageDone);
             PlayerLoader.OnHitNPCWithProj(owner, projectile, npc, hit, damageDone);
             host.OnSureHitApplied(slash, npc, hit, damageDone);
+            NotifyRailExecutionIfApplicable(host, npc, damageDone, isRailExecution);
 
             SendSureHitStrikeToClients(npc, hit);
         }
@@ -244,25 +249,57 @@ internal static class NaughtHeldSwingSureHitExecutor
             host.IsExecutingSureHit = false;
         }
 
+        DispatchPostStrikeVisual(slash, in ctx, host, npc, targetIndex, isRailExecution);
+    }
+
+    internal static void NotifyRailExecutionIfApplicable(
+        IHost host,
+        NPC npc,
+        int damageDone,
+        bool isRailExecution
+    )
+    {
+        if (isRailExecution && damageDone > 0)
+            host.OnRailExecutionHit(npc, damageDone);
+    }
+
+    internal static void DispatchPostStrikeVisual(
+        NaughtHeldSwingActiveSlash slash,
+        in Context ctx,
+        IHost host,
+        NPC npc,
+        int targetIndex,
+        bool isRailExecution
+    )
+    {
+        if (isRailExecution)
+        {
+            host.TriggerRailBand(
+                npc,
+                ctx.Owner.Center,
+                slash.Aim.ToRotationVector2(),
+                ctx.InDomain
+            );
+            return;
+        }
+
         NaughtSureHitEvaluator.ComputeMiniCutParams(
             slash.Beat,
             slash.Aim,
             ctx.SpeedMult,
             targetIndex,
-            isRailExecution,
             out float cutAngle,
             out int miniCutDuration
         );
         host.TriggerMiniCut(npc, cutAngle, miniCutDuration);
     }
 
-    private static void ApplyRailExecutionModifiers(
+    internal static void ApplyRailExecutionModifiers(
         IHost host,
         NPC npc,
         ref NPC.HitModifiers modifiers
     )
     {
-        modifiers.SetCrit();
         modifiers.ScalingArmorPenetration += WeepBalance.SureHitRailDefPen;
         int knotStacks = host.GetRailKnotStacks(npc);
         if (knotStacks >= 0)

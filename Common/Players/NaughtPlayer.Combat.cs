@@ -121,10 +121,7 @@ public partial class NaughtPlayer : ModPlayer
         MarkE2CombatActivity(target, damageDone);
 
         if (!strikeState.SuppressNaughtItemOnHit && WeepProjectileKinds.IsNaughtItemType(item.type))
-        {
             TryApplyTideHitDebuffs(target);
-            TryApplyDomainShred(target, damageDone);
-        }
     }
 
     public override void OnHitNPCWithProj(
@@ -142,10 +139,7 @@ public partial class NaughtPlayer : ModPlayer
             proj.ModProjectile?.Mod == Mod
             && WeepCompatibility.IsNaughtDamageClass(proj.DamageType)
         )
-        {
             TryApplyTideHitDebuffs(target);
-            TryApplyDomainShred(target, damageDone, proj);
-        }
     }
 
     public static void GetAbyssGripScaling(out float perDebuff, out int maxDebuffs)

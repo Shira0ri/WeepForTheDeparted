@@ -61,7 +61,6 @@ public partial class NaughtPlayer : ModPlayer
             GetNaughtCritChance,
             MarkE2CombatActivity,
             TryApplyTideHitDebuffs,
-            TryApplyDomainShred,
             RunMarionetteDamageShare,
             IsUltimateProjectile,
             IsTrueUltimateStrike,

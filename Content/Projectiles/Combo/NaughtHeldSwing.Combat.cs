@@ -103,34 +103,11 @@ public partial class NaughtHeldSwing : WeepProjectile
             || latest.SureHitTargets.Contains(npcWhoAmI);
     }
 
-    private bool IsSlashHittingTarget(NaughtHeldSwingActiveSlash a, Rectangle greedyBox) =>
-        Owner != null && a.IntersectsArc(Owner.MountedCenter, ComboAge, greedyBox);
+    private NaughtHeldSwingActiveSlash? FindDamagingSlash(NPC target) =>
+        NaughtHeldSwingActiveSlash.FindDamaging(ActiveSlashes, Owner, ComboAge, target);
 
-    private NaughtHeldSwingActiveSlash? FindDamagingSlash(NPC target)
-    {
-        Rectangle greedyBox = target.Hitbox;
-        greedyBox.Inflate(24, 24);
-
-        for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
-        {
-            NaughtHeldSwingActiveSlash a = ActiveSlashes[i];
-            if (!a.ArcHitTargets.Contains(target.whoAmI) && IsSlashHittingTarget(a, greedyBox))
-                return a;
-        }
-        return null;
-    }
-
-    private NaughtHeldSwingActiveSlash? ResolveArcSlash(NPC target)
-    {
-        NaughtHeldSwingActiveSlash? slash = FindDamagingSlash(target);
-        if (slash is null && ActiveSlashes.Count > 0)
-        {
-            NaughtHeldSwingActiveSlash latest = ActiveSlashes[^1];
-            if (!latest.ArcHitTargets.Contains(target.whoAmI))
-                slash = latest;
-        }
-        return slash;
-    }
+    private NaughtHeldSwingActiveSlash? ResolveArcSlash(NPC target) =>
+        NaughtHeldSwingActiveSlash.ResolveArc(ActiveSlashes, Owner, ComboAge, target);
 
     public override bool? CanHitNPC(NPC target)
     {
@@ -138,31 +115,11 @@ public partial class NaughtHeldSwing : WeepProjectile
         return FindDamagingSlash(target) != null ? base.CanHitNPC(target) : false;
     }
 
-    public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox)
-    {
-        Rectangle greedyBox = targetHitbox;
-        greedyBox.Inflate(24, 24);
+    public override bool? Colliding(Rectangle projHitbox, Rectangle targetHitbox) =>
+        NaughtHeldSwingActiveSlash.AnyIntersects(ActiveSlashes, Owner, ComboAge, targetHitbox);
 
-        for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
-        {
-            if (IsSlashHittingTarget(ActiveSlashes[i], greedyBox))
-                return true;
-        }
-        return false;
-    }
-
-    public override bool? CanCutTiles()
-    {
-        if (Owner == null)
-            return false;
-
-        for (int i = ActiveSlashes.Count - 1; i >= 0; i--)
-        {
-            if (ActiveSlashes[i].IsDamageActive(ComboAge))
-                return true;
-        }
-        return false;
-    }
+    public override bool? CanCutTiles() =>
+        NaughtHeldSwingActiveSlash.AnyDamageActive(ActiveSlashes, Owner, ComboAge);
 
     public override void CutTiles()
     {

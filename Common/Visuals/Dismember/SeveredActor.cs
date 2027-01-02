@@ -20,6 +20,7 @@ internal sealed class SeveredActor
     public bool HasSnapshot;
     public int LastCaptureAge = -1;
     public int FailedCaptures;
+    public RailBandEffect RailBand;
     public readonly List<SeverPlane> Planes = new();
     public readonly List<SeverShard> Shards = new();
 
@@ -29,6 +30,10 @@ internal sealed class SeveredActor
 
     public float Opacity =>
         1f - MathHelper.Clamp((Age - (MaxAge - FadeTicks)) / (float)FadeTicks, 0f, 1f);
+
+    public bool IsPureRailBand => Planes.Count == 0 && RailBand.Active;
+
+    public bool HasActiveContent => Planes.Count > 0 || RailBand.Active;
 
     public bool IsPureMiniCut
     {

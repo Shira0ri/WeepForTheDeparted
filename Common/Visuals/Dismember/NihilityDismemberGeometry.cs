@@ -15,6 +15,7 @@ internal static class NihilityDismemberGeometry
     public const int MaxShardCount = 64;
 
     private const int MaxPlanesPerActor = 12;
+    private const int MaxMiniCutsPerActor = 4;
     private const float PadFraction = 0.25f;
     private const float MinPadPx = 24f;
     private const float MaxPadPx = 160f;
@@ -30,6 +31,47 @@ internal static class NihilityDismemberGeometry
         posHalfScratch.Clear();
         negHalfScratch.Clear();
         nextShardsScratch.Clear();
+    }
+
+    internal static void EnforceMiniCutCap(SeveredActor actor)
+    {
+        while (CountMiniCuts(actor) >= MaxMiniCutsPerActor)
+        {
+            if (!TryRemoveOldestMiniCut(actor))
+                break;
+        }
+    }
+
+    internal static int CountMiniCuts(SeveredActor actor)
+    {
+        int count = 0;
+        for (int i = 0; i < actor.Planes.Count; i++)
+        {
+            if (actor.Planes[i].IsMiniCut)
+                count++;
+        }
+        return count;
+    }
+
+    internal static bool TryRemoveOldestMiniCut(SeveredActor actor)
+    {
+        int oldestIndex = -1;
+        int oldestTick = int.MaxValue;
+        for (int i = 0; i < actor.Planes.Count; i++)
+        {
+            SeverPlane plane = actor.Planes[i];
+            if (plane.IsMiniCut && plane.SpawnTick < oldestTick)
+            {
+                oldestTick = plane.SpawnTick;
+                oldestIndex = i;
+            }
+        }
+
+        if (oldestIndex < 0)
+            return false;
+
+        RemovePlaneAt(actor, oldestIndex);
+        return true;
     }
 
     private static Vector2 MeasureRotatedBounds(NPC npc)

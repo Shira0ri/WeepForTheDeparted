@@ -160,7 +160,7 @@ Buffs: {
 
 	NihilityDomainDebuff: {
 		DisplayName: Crimson Nihility
-		Description: "[c/C896FF:Void Affliction] · Inflicts [c/F5D078:{1}%] DR Shred ([c/F5D078:{2}%] DEF Shred fallback). Refreshes for [c/F5D078:{0}s] on Naught hits inside the full [c/FF5672:Nihility Domain]."
+		Description: "[c/C896FF:Void Affliction] · Inflicts [c/F5D078:{1}%] DR Shred ([c/F5D078:{2}%] DEF Shred fallback). Applied and refreshed for [c/F5D078:{0}s] by [c/C896FF:Void-Rending Slash] inside the full [c/FF5672:Nihility Domain]."
 	}
 
 	MirageFizzleDebuff: {
@@ -247,7 +247,7 @@ NihilityLedger: {
 				'''
 				Swings through a 4-strike True Melee combo. Any strike can cancel into [c/C896FF:Octobolt Flash].
 
-				"Void-Rending Slash": The 4th strike carves a [c/F5D078:{7}]-tile-wide line forward (or [c/F5D078:{8}] tiles point-blank), requiring aim and line of sight. It always CRITs, ignores [c/F5D078:{4}%] DEF, and gains [c/F5D078:+{5}%] DMG per stack of [c/FF5672:Crimson Knot] (up to [c/F5D078:+{6}%]).
+				"Void-Rending Slash": The 4th strike carves a [c/F5D078:{7}]-tile-wide line forward (or [c/F5D078:{8}] tiles point-blank), requiring aim and line of sight. It ignores [c/F5D078:{4}%] DEF, gains [c/F5D078:+{5}%] DMG per stack of [c/FF5672:Crimson Knot] (up to [c/F5D078:+{6}%]), and inflicts [c/FF5672:Crimson Nihility] inside [c/FF5672:Nihility Domain].
 
 				"Horizon Cut": Counts as True Melee, triggers on-hit effects, and can double-hit alongside the blade arc. The second hit deals [c/F5D078:{3}%] DMG, and Void-Rending Slash always lands first at full DMG. Inside [c/FF5672:Nihility Domain], every strike unleashes an omnidirectional Horizon Cut that ignores walls—though Void-Rending Slash bonuses still need forward-line or point-blank aim.
 
@@ -326,12 +326,12 @@ NihilityLedger: {
 			MetaLabel: Duration / CD
 			MetaValue: "{0}s · {1}s"
 			Cost: "[{0}] · {1}s Field · {2}s CD"
-			Brief: Opens [c/FF5672:Nihility Domain]. While inside, every strike hits all enemy targets on screen regardless of distance or line of sight, inflicting a [c/C896FF:Void Affliction] that shreds enemy targets' DR.
+			Brief: Opens [c/FF5672:Nihility Domain]. While inside, every strike hits all enemy targets on screen regardless of distance or line of sight, and [c/C896FF:Void-Rending Slash] inflicts [c/FF5672:Crimson Nihility], shredding enemy targets' DR.
 			Description:
 				'''
 				Press [[c/F5D078:{0}]] while Naught is active to open [c/FF5672:Nihility Domain] for [c/F5D078:{1}s]. Its [c/F5D078:{2}s] CD starts once it closes.
 
-				"Crimson Nihility": Naught hits inside inflict the [c/C896FF:Void Affliction] [c/FF5672:Crimson Nihility] for [c/F5D078:{3}s], shredding [c/F5D078:{4}%] DR (or [c/F5D078:{5}%] DEF as fallback).
+				"Crimson Nihility": [c/C896FF:Void-Rending Slash] hits inside [c/FF5672:Nihility Domain] inflict the [c/C896FF:Void Affliction] [c/FF5672:Crimson Nihility] for [c/F5D078:{3}s], shredding [c/F5D078:{4}%] DR (or [c/F5D078:{5}%] DEF as fallback).
 
 				While inside the [c/FF5672:Domain], every strike is a [c/C896FF:Horizon Cut].
 

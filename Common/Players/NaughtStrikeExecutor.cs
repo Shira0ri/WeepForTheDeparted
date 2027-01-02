@@ -62,7 +62,6 @@ internal static class NaughtStrikeExecutor
         Func<int> GetNaughtCritChance,
         Action<NPC, int> MarkE2CombatActivity,
         Action<NPC> TryApplyTideHitDebuffs,
-        Action<NPC, int, Projectile?> TryApplyDomainShred,
         Action<NPC, int, bool> RunMarionetteDamageShare,
         Func<Projectile?, bool> IsUltimateProjectile,
         Func<Projectile?, bool> IsTrueUltimateStrike,
@@ -299,11 +298,6 @@ internal static class NaughtStrikeExecutor
             && WeepCompatibility.IsNaughtDamageClass(request.DamageType)
         )
             callbacks.TryApplyTideHitDebuffs(request.Target);
-        if (
-            !request.NativeProjectileHit
-            && WeepCompatibility.IsNaughtDamageClass(request.DamageType)
-        )
-            callbacks.TryApplyDomainShred(request.Target, damageDone, request.SourceProj);
 
         if (
             WeepCompatibility.IsNaughtDamageClass(request.DamageType)

@@ -41,6 +41,7 @@ internal static partial class DismemberNet
         VerifyTriggerInputSanitization();
         VerifyUltimateSlashingBound();
         VerifyUltimateSessionOrdering();
+        VerifyRailBandRoundTrip();
     }
 
     private static void VerifyTriggerInputSanitization()
@@ -320,6 +321,64 @@ internal static partial class DismemberNet
             Receive(reader);
             if (cuts.Count != (age < duration ? 1 : 0) || (cuts.Count > 0 && cuts[0] != sent))
                 throw new InvalidOperationException("Mini-cut snapshot age was not preserved.");
+        }
+        finally
+        {
+            cuts.Clear();
+        }
+    }
+
+    private static void VerifyRailBandRoundTrip()
+    {
+        cuts.Clear();
+        try
+        {
+            Cut sent = new(
+                0,
+                19,
+                0,
+                88,
+                unchecked(WeepNet.Tick - 3),
+                4,
+                31,
+                new Vector2(-120f, 34f),
+                0.45f,
+                21,
+                0,
+                1f,
+                1f,
+                IsRailBand: true,
+                InDomain: true
+            );
+            using var stream = new MemoryStream();
+            using var writer = new BinaryWriter(stream);
+            sent.WriteRailBandPayload(writer);
+            writer.Flush();
+            stream.Position = 0;
+            using var reader = new BinaryReader(stream);
+            ReceiveRailBand(reader);
+            if (
+                ReadCutsCount() != 1
+                || !cuts[0].IsRailBand
+                || !cuts[0].InDomain
+                || cuts[0].Target != 4
+                || cuts[0].Age != 3
+            )
+                throw new InvalidOperationException("ReceiveRailBand failed round-trip decode.");
+
+            // Second rail band for same target replaces the prior one cleanly.
+            Cut replacement = sent with { EventId = 89, InDomain = false };
+            using var stream2 = new MemoryStream();
+            using var writer2 = new BinaryWriter(stream2);
+            replacement.WriteRailBandPayload(writer2);
+            writer2.Flush();
+            stream2.Position = 0;
+            using var reader2 = new BinaryReader(stream2);
+            ReceiveRailBand(reader2);
+            if (ReadCutsCount() != 1 || cuts[0].EventId != 89 || cuts[0].InDomain)
+                throw new InvalidOperationException(
+                    "ReceiveRailBand did not replace prior rail band for target."
+                );
         }
         finally
         {

@@ -18,13 +18,8 @@ public partial class NaughtPlayer
             || !NaughtCombatMath.AllowsDomainE4(DomainEligibilityParams.None, true)
         )
             throw new InvalidOperationException("Any-domain eligibility mismatch.");
-        if (
-            !NaughtCombatMath.AllowsDomainShred(DomainEligibilityParams.Full, false, false)
-            || NaughtCombatMath.AllowsDomainShred(DomainEligibilityParams.Partial, true, true)
-            || NaughtCombatMath.AllowsDomainShred(DomainEligibilityParams.None, true, false)
-            || !NaughtCombatMath.AllowsDomainShred(DomainEligibilityParams.None, true, true)
-        )
-            throw new InvalidOperationException("Full-domain eligibility mismatch.");
+
+        VerifyRailOnlyFullDomainCrimsonNihilityGating();
 
         var player = new NaughtPlayer();
         var source = new Projectile();
@@ -87,5 +82,124 @@ public partial class NaughtPlayer
             )
                 throw new InvalidOperationException("Fresh projectile retained eligibility.");
         }
+    }
+
+    private static void VerifyRailOnlyFullDomainCrimsonNihilityGating()
+    {
+        NPC?[] savedNpcs = SnapshotAndClearNpcs();
+        try
+        {
+            var owner = new Player { whoAmI = 0, active = true };
+            var head = new NPC
+            {
+                whoAmI = 4,
+                active = true,
+                life = 500,
+                lifeMax = 500,
+                realLife = 4,
+            };
+            var body = new NPC
+            {
+                whoAmI = 6,
+                active = true,
+                life = 500,
+                lifeMax = 500,
+                realLife = 4,
+            };
+            Main.npc[4] = head;
+            Main.npc[6] = body;
+
+            int appliedCount = 0;
+            NPC? appliedAnchor = null;
+            int appliedDuration = 0;
+            int Capture(Player _, NPC anchor, int buffType, int duration)
+            {
+                appliedCount++;
+                appliedAnchor = anchor;
+                appliedDuration = duration;
+                return duration;
+            }
+
+            var fullReq = new NaughtDebuffApplier.RailCrimsonNihilityRequest(
+                owner,
+                body,
+                DamageDone: 120,
+                HasAuthority: true,
+                IsFullDomainActive: true,
+                IsTargetInFullDomain: true,
+                HasEidolon4: false
+            );
+            NaughtDebuffApplier.TryApplyCrimsonNihilityFromRail(in fullReq, Capture);
+            if (
+                appliedCount != 1
+                || !ReferenceEquals(appliedAnchor, head)
+                || appliedDuration != WeepBalance.ActiveDomainShredDurationTicks(false)
+            )
+                throw new InvalidOperationException(
+                    "Full-domain rail hit did not apply Crimson Nihility to worm anchor."
+                );
+
+            var e4Req = fullReq with { HasEidolon4 = true };
+            NaughtDebuffApplier.TryApplyCrimsonNihilityFromRail(in e4Req, Capture);
+            if (
+                appliedCount != 2
+                || appliedDuration != WeepBalance.ActiveDomainShredDurationTicks(true)
+            )
+                throw new InvalidOperationException("E4 Crimson Nihility duration mismatch.");
+
+            VerifyRailCrimsonNihilityRejections(in fullReq, Capture, expectedCount: 2, () =>
+                appliedCount
+            );
+        }
+        finally
+        {
+            for (int i = 0; i < Main.maxNPCs; i++)
+                Main.npc[i] = savedNpcs[i];
+        }
+    }
+
+    private static void VerifyRailCrimsonNihilityRejections(
+        in NaughtDebuffApplier.RailCrimsonNihilityRequest fullReq,
+        Func<Player, NPC, int, int, int> capture,
+        int expectedCount,
+        Func<int> readCount
+    )
+    {
+        var rejected = new[]
+        {
+            fullReq with
+            {
+                IsFullDomainActive = false,
+            },
+            fullReq with
+            {
+                IsTargetInFullDomain = false,
+            },
+            fullReq with
+            {
+                DamageDone = 0,
+            },
+            fullReq with
+            {
+                HasAuthority = false,
+            },
+        };
+        foreach (var req in rejected)
+            NaughtDebuffApplier.TryApplyCrimsonNihilityFromRail(in req, capture);
+        if (readCount() != expectedCount)
+            throw new InvalidOperationException(
+                "Crimson Nihility applied despite failing Full-Domain / authority / damage gate."
+            );
+    }
+
+    private static NPC?[] SnapshotAndClearNpcs()
+    {
+        var saved = new NPC?[Main.maxNPCs];
+        for (int i = 0; i < Main.maxNPCs; i++)
+        {
+            saved[i] = Main.npc[i];
+            Main.npc[i] = new NPC { whoAmI = i };
+        }
+        return saved;
     }
 }

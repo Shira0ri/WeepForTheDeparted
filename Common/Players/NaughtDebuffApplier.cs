@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -15,13 +16,13 @@ internal static class NaughtDebuffApplier
         Action<Player, NPC, int, int, int> NotifyEffectiveApplication
     );
 
-    internal readonly record struct DomainShredRequest(
+    internal readonly record struct RailCrimsonNihilityRequest(
         Player Player,
         NPC Target,
         int DamageDone,
         bool HasAuthority,
-        bool IsPropagatingMarionette,
-        bool AllowShred,
+        bool IsFullDomainActive,
+        bool IsTargetInFullDomain,
         bool HasEidolon4
     );
 
@@ -121,21 +122,19 @@ internal static class NaughtDebuffApplier
         return true;
     }
 
-    internal static void TryApplyDomainShred(
-        in DomainShredRequest request,
+    internal static void TryApplyCrimsonNihilityFromRail(
+        in RailCrimsonNihilityRequest request,
         Func<Player, NPC, int, int, int> applyDebuff
     )
     {
         if (
             !request.HasAuthority
-            || !request.Player.active
-            || request.Player.dead
-            || request.Player.ghost
+            || request.Player is not { active: true, dead: false, ghost: false }
             || request.DamageDone <= 0
             || ChrysosLib.TrueDamageHelper.IsDealingTrueDamage
-            || request.IsPropagatingMarionette
-            || !CrimsonKnotTargeting.IsDebuffTarget(request.Target)
-            || !request.AllowShred
+            || !request.IsFullDomainActive
+            || !request.IsTargetInFullDomain
+            || !ChrysosTargeting.IsEnemyTarget(request.Target)
         )
             return;
 

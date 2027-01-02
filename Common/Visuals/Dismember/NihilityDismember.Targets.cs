@@ -1,5 +1,6 @@
 using System;
 using ChrysosLib.Rendering;
+using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 
@@ -7,6 +8,91 @@ namespace WeepForTheDeparted.Common.Visuals.Dismember;
 
 public partial class NihilityDismember
 {
+    internal static bool TriggerRailBand(
+        NPC npc,
+        Vector2 originWorld,
+        Vector2 aimDir,
+        bool inDomain,
+        int durationTicks = NihilityDismemberTuning.RailBandDurationTicks,
+        int age = 0,
+        uint generationOverride = 0
+    )
+    {
+        if (
+            Main.dedServ
+            || npc is not { active: true }
+            || !NihilityRailBand.TryNormalizeAim(aimDir, out Vector2 normAim)
+            || !NihilityRailBand.IsValidRequest(originWorld, durationTicks, age)
+        )
+            return false;
+
+        uint generation = generationOverride;
+        if (generation == 0 && WeepVisualHost.TryGetNpcGeneration(npc, out uint npcGen))
+            generation = npcGen;
+
+        int remaining = durationTicks - age;
+        SeveredActor? existing = GetEntry(npc.whoAmI);
+        SeveredActor actor;
+        if (
+            existing != null
+            && existing.TypeId == npc.type
+            && IsGenerationMatch(existing.GenerationId, generation)
+        )
+        {
+            if (generation != 0 && existing.GenerationId == 0)
+                existing.GenerationId = generation;
+            if (existing.Planes.Count == 0 || existing.HasAnyTimedPlane)
+                existing.MaxAge = Math.Max(existing.MaxAge, existing.Age + remaining);
+            if (existing.FollowActor)
+                existing.WorldPivot = npc.Center;
+            actor = existing;
+        }
+        else
+        {
+            actor = FindOrAllocateOverlayActor(npc, remaining, generation);
+        }
+
+        actor.RailBand = NihilityRailBand.CreateEffect(
+            originWorld - actor.WorldPivot,
+            normAim,
+            age,
+            durationTicks,
+            inDomain
+        );
+        return true;
+    }
+
+    internal static SeveredActor FindOrAllocateOverlayActor(
+        NPC npc,
+        int durationTicks,
+        uint generation
+    )
+    {
+        SeveredActor? actor = FindActor(npc.whoAmI, caster: MiniCutCasterSlot, cast: 0);
+        if (actor == null || actor.TypeId != npc.type || actor.GenerationId != generation)
+        {
+            if (actor != null)
+                DiscardActor(actor);
+
+            actor = AllocateActor(
+                npc,
+                durationTicks,
+                cast: 0,
+                caster: MiniCutCasterSlot,
+                generation: generation,
+                age: 0,
+                trackLive: true
+            );
+            Actors.Add(actor);
+            return actor;
+        }
+
+        actor.MaxAge = Math.Max(actor.MaxAge, actor.Age + durationTicks);
+        actor.FollowActor = true;
+        actor.WorldPivot = npc.Center;
+        return actor;
+    }
+
     internal static void ReleaseTarget(RenderTarget2D? rt)
     {
         if (Main.dedServ || rt is null || rt.IsDisposed)

@@ -457,14 +457,6 @@ internal static class NaughtCombatMath
     internal static bool AllowsDomainE4(DomainEligibilityParams eligibility, bool inside) =>
         eligibility != DomainEligibilityParams.None || inside;
 
-    internal static bool AllowsDomainShred(
-        DomainEligibilityParams eligibility,
-        bool full,
-        bool inside
-    ) =>
-        eligibility == DomainEligibilityParams.Full
-        || (eligibility == DomainEligibilityParams.None && full && inside);
-
     internal static DomainEligibilityParams GetModProjectileDomainEligibility(
         ModProjectile? source
     ) =>
