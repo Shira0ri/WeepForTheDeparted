@@ -142,29 +142,15 @@ public sealed partial class AttributedNpcDebuffSystem : ModSystem
         int before,
         int after,
         int elapsed
-    )
-    {
-        if (
-            before > 0
-            || !CrimsonKnotGlobalNpc.IsBossTarget(target)
-            || !player.TryGetModPlayer<NaughtPlayer>(out var naught)
-            || !naught.HasWitheredRiver
-        )
-            return after;
-
-        int index = target.FindBuffIndex(debuffType);
-        if (index < 0 || target.buffTime[index] <= 0)
-            return after;
-
-        int extendedDuration = (int)
-            Math.Clamp(
-                Math.Round((double)after * WeepBalance.Active.WitheredRiverBossDurationMult),
-                0d,
-                int.MaxValue
-            );
-        target.buffTime[index] = Math.Max(target.buffTime[index], extendedDuration - elapsed);
-        return extendedDuration;
-    }
+    ) =>
+        NaughtDebuffApplier.ExtendInitialBossDebuff(
+            target,
+            debuffType,
+            before,
+            after,
+            elapsed,
+            player.TryGetModPlayer<NaughtPlayer>(out var naught) && naught.HasWitheredRiver
+        );
 
     private static void ScopeItemUse(On_Player.orig_ItemCheck orig, Player player)
     {

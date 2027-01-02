@@ -130,12 +130,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             if (preHitRatio > anchorData.HighestObservedHpRatio)
                 anchorData.HighestObservedHpRatio = preHitRatio;
         }
-
-        CrimsonKnotDebuffCoordinator.ApplyIncomingWitheredRiverDrPeel(
-            npc,
-            ref modifiers,
-            HasWitheredRiverFallback
-        );
     }
 
     private static bool HasWitheredRiverFallback(NPC npc) =>

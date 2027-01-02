@@ -135,17 +135,17 @@ Buffs: {
 
 	AbyssGripDebuff: {
 		DisplayName: The Abyss
-		Description: Inflicts Vulnerability on this enemy target for each distinct debuff on it (up to [c/F5D078:{0}%]).
+		Description: "[c/C896FF:Void Affliction] · Inflicts Vulnerability on this enemy target for each distinct debuff on it (up to [c/F5D078:{0}%])."
 	}
 
 	WitheredRiverDebuff: {
 		DisplayName: Withered River
-		Description: Incoming Naught hits against this enemy target gain [c/F5D078:{0}%] DR Bypass.
+		Description: "[c/C896FF:Void Affliction] · Incoming Naught hits against this enemy target gain [c/F5D078:{0}%] DR Bypass."
 	}
 
 	ShadowCrucibleDebuff: {
 		DisplayName: Shadow Crucible
-		Description: Amplifies DoT taken inside [c/C896FF:Shadow Clone] auras and stores it for detonation when the [c/C896FF:Mirage Sequence] ends.
+		Description: "[c/C896FF:Void Affliction] · Amplifies DoT taken inside [c/C896FF:Shadow Clone] auras and stores it for detonation when the [c/C896FF:Mirage Sequence] ends."
 	}
 
 	SiphonHasteBuff: {
@@ -160,7 +160,7 @@ Buffs: {
 
 	NihilityDomainDebuff: {
 		DisplayName: Crimson Nihility
-		Description: Inflicts [c/F5D078:{1}%] DR Shred ([c/F5D078:{2}%] DEF Shred fallback). Refreshes for [c/F5D078:{0}s] on Naught hits inside the full [c/FF5672:Nihility Domain]. Counts as a debuff for kit triggers.
+		Description: "[c/C896FF:Void Affliction] · Inflicts [c/F5D078:{1}%] DR Shred ([c/F5D078:{2}%] DEF Shred fallback). Refreshes for [c/F5D078:{0}s] on Naught hits inside the full [c/FF5672:Nihility Domain]."
 	}
 
 	MirageFizzleDebuff: {
@@ -287,6 +287,8 @@ NihilityLedger: {
 				At [c/F5D078:{0}] [c/FF5672:Slashed Dream], [c/FF5672:Slashed Dream Cries in Red] can be unleashed. While Naught is Resonating, whenever you or an ally debuff an enemy target, gain [c/F5D078:1] [c/FF5672:Slashed Dream] and inflict [c/F5D078:1] stack of [c/FF5672:Crimson Knot] (up to [c/F5D078:{0}] per enemy target). Extra [c/FF5672:Slashed Dream] beyond [c/F5D078:{0}] is stored as [c/FF5672:Overflow Dream] (up to [c/F5D078:{5}] stacks) and refunded after your [c/FF5672:Ultimate] ends.
 
 				Your own debuffs can trigger this once every [c/F5D078:{1}s], with a [c/F5D078:{2}s] cooldown per debuff type. Allies' debuffs share a separate [c/F5D078:{3}s] cooldown, with a [c/F5D078:{4}s] cooldown per debuff type.
+
+				Debuffs applied by Naught's kit are [c/C896FF:Void Afflictions] and do not count toward [c/FF5672:Slashed Dream], [c/FF5672:Crimson Knot], or other debuff-counting effects.
 				'''
 			LiveStatus: Slashed Dream: {0}/{1} · Overflow: {2}/{3}
 		}
@@ -324,12 +326,12 @@ NihilityLedger: {
 			MetaLabel: Duration / CD
 			MetaValue: "{0}s · {1}s"
 			Cost: "[{0}] · {1}s Field · {2}s CD"
-			Brief: Opens [c/FF5672:Nihility Domain]. While inside, every strike hits all enemy targets on screen regardless of distance or line of sight, inflicting a debuff that shreds enemy targets' DR.
+			Brief: Opens [c/FF5672:Nihility Domain]. While inside, every strike hits all enemy targets on screen regardless of distance or line of sight, inflicting a [c/C896FF:Void Affliction] that shreds enemy targets' DR.
 			Description:
 				'''
 				Press [[c/F5D078:{0}]] while Naught is active to open [c/FF5672:Nihility Domain] for [c/F5D078:{1}s]. Its [c/F5D078:{2}s] CD starts once it closes.
 
-				"Crimson Nihility": Naught hits inside inflict [c/FF5672:Crimson Nihility] for [c/F5D078:{3}s], shredding [c/F5D078:{4}%] DR (or [c/F5D078:{5}%] DEF as fallback).
+				"Crimson Nihility": Naught hits inside inflict the [c/C896FF:Void Affliction] [c/FF5672:Crimson Nihility] for [c/F5D078:{3}s], shredding [c/F5D078:{4}%] DR (or [c/F5D078:{5}%] DEF as fallback).
 
 				While inside the [c/FF5672:Domain], every strike is a [c/C896FF:Horizon Cut].
 
@@ -355,7 +357,7 @@ NihilityLedger: {
 			Badge: A4
 			Cost: Ascension IV · Base Kit
 			Brief: Naught hits inflict The Abyss, increasing DMG taken based on distinct debuffs on the enemy target.
-			Description: Naught hits inflict The Abyss, applying [c/F5D078:{0}%] Vulnerability per distinct debuff on the enemy target, up to [c/F5D078:{1}%] at [c/F5D078:{2}] debuffs.
+			Description: Naught hits inflict the [c/C896FF:Void Affliction] The Abyss, applying [c/F5D078:{0}%] Vulnerability per distinct debuff on the enemy target, up to [c/F5D078:{1}%] at [c/F5D078:{2}] debuffs.
 		}
 
 		ThunderCore: {
@@ -505,8 +507,8 @@ NihilityInscriptions: {
 		CategoryTag: Tide Inscription · Debuff Attrition & DR Bypass
 		Description:
 			'''
-			Extends newly applied allied debuffs on bosses by [c/F5D078:{0}%].
-			Naught hits inflict Withered River, granting [c/F5D078:{1}%] DR Bypass.
+			Extends newly applied debuffs you inflict on bosses by [c/F5D078:{0}%].
+			Naught hits inflict the [c/C896FF:Void Affliction] Withered River, granting incoming Naught hits against afflicted enemy targets [c/F5D078:{1}%] DR Bypass.
 			'''
 	}
 
@@ -514,7 +516,7 @@ NihilityInscriptions: {
 		Title: Shadow Crucible
 		ShortTitle: Shadow Crucible
 		CategoryTag: Tide Inscription · DoT Furnace & Detonation
-		Description: "[c/C896FF:Shadow Clones] project a [c/F5D078:{0}]-tile aura that inflicts Shadow Crucible and amplifies DoT by [c/F5D078:{1}x] / [c/F5D078:{2}x] / [c/F5D078:{3}x] with [c/F5D078:{4}]–[c/F5D078:{5}] overlapping auras. When the [c/C896FF:Mirage Sequence] ends, stored DoT detonates as True Melee DMG ignoring [c/F5D078:100%] DEF, dealing [c/F5D078:{6}%] of stored damage (at least [c/F5D078:{7}%] per other debuff, up to [c/F5D078:{10}]). Detonation damage is capped at [c/F5D078:{8}%] ability DMG or [c/F5D078:{9}%] of a boss's Max HP."
+		Description: "[c/C896FF:Shadow Clones] project a [c/F5D078:{0}]-tile aura that inflicts the [c/C896FF:Void Affliction] Shadow Crucible and amplifies DoT by [c/F5D078:{1}x] / [c/F5D078:{2}x] / [c/F5D078:{3}x] with [c/F5D078:{4}]–[c/F5D078:{5}] overlapping auras. When the [c/C896FF:Mirage Sequence] ends, stored DoT detonates as True Melee DMG ignoring [c/F5D078:100%] DEF, dealing [c/F5D078:{6}%] of stored damage (at least [c/F5D078:{7}%] per other debuff, up to [c/F5D078:{10}]). Detonation damage is capped at [c/F5D078:{8}%] ability DMG or [c/F5D078:{9}%] of a boss's Max HP."
 	}
 
 	DepartedSiphon: {
@@ -586,17 +588,17 @@ UI: {
 	EnemyStatus: {
 		AbyssGrip: {
 			Name: The Abyss
-			Summary: "{0:0.#}% Vulnerability (+{1:0.#}%/debuff, {2}/{3} debuffs; {4}% cap)"
+			Summary: Void Affliction · {0:0.#}% Vulnerability (+{1:0.#}%/debuff, {2}/{3} debuffs; {4}% cap)
 		}
 
 		WitheredRiver: {
 			Name: Withered River
-			Summary: Proportional {0}% DR bypass (up to {1}% cap); armor-pen fallback vs 0% DR
+			Summary: Void Affliction · Incoming Naught hits gain {0}% DR Bypass ({1}% cap)
 		}
 
 		NihilityDomain: {
 			Name: Crimson Nihility
-			Summary: -{0}% DR ({1}% DEF fallback)
+			Summary: Void Affliction · -{0}% DR ({1}% DEF fallback)
 		}
 
 		MirageFizzle: {
@@ -606,7 +608,7 @@ UI: {
 
 		ShadowCrucible: {
 			Name: Shadow Crucible
-			Summary: "{0:0.##}x DoT amp; stores {1}% for Mirage Sequence detonation"
+			Summary: Void Affliction · {0:0.##}x DoT amp; stores {1}% for Mirage Sequence detonation
 		}
 
 		CrimsonKnot: {

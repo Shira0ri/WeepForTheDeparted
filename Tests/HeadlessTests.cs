@@ -87,6 +87,10 @@ public static partial class HeadlessTests
         Run("NaughtPlayerStateTests.Run", NaughtPlayerStateTests.Run);
         Run("B01TargetingAndBossResetTests.Run", B01TargetingAndBossResetTests.Run);
         Run("B03CalamityRipperLifecycleTests.Run", B03CalamityRipperLifecycleTests.Run);
+        Run(
+            "B05VoidAfflictionsAndWitheredRiverTests.Run",
+            B05VoidAfflictionsAndWitheredRiverTests.Run
+        );
         Run("KnotVisualPolicyTests.Run", KnotVisualPolicyTests.Run);
         Run("DebuffRewardPolicyTests.Run", DebuffRewardPolicyTests.Run);
         Run(nameof(NihilityAfterimageRenderer.RunRimTests), NihilityAfterimageRenderer.RunRimTests);

@@ -19,6 +19,9 @@ internal static class WeepProjectileKinds
     internal static bool IsNaughtItemType(int itemType) =>
         itemType > 0 && itemType == NaughtItemType;
 
+    internal static bool IsNaughtProjectileType(int projectileType) =>
+        projectileType > 0 && kindsByType.ContainsKey(projectileType);
+
     internal static bool IsMirageWeftThread(int projectileType) =>
         HasFlag(projectileType, WeepBalance.ProjectileKind.MirageWeftThread);
 

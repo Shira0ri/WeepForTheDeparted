@@ -43,6 +43,32 @@ internal static class NaughtDebuffApplier
         applyDebuff(player, anchor, ModContent.BuffType<AbyssGripDebuff>(), duration);
     }
 
+    internal static int ExtendInitialBossDebuff(
+        NPC target,
+        int debuffType,
+        int before,
+        int after,
+        int elapsed,
+        bool hasWitheredRiver
+    )
+    {
+        if (before > 0 || !hasWitheredRiver || !CrimsonKnotTargeting.IsBossTarget(target))
+            return after;
+
+        int index = target.FindBuffIndex(debuffType);
+        if (index < 0 || target.buffTime[index] <= 0)
+            return after;
+
+        int extendedDuration = (int)
+            Math.Clamp(
+                Math.Round((double)after * WeepBalance.Active.WitheredRiverBossDurationMult),
+                0d,
+                int.MaxValue
+            );
+        target.buffTime[index] = Math.Max(target.buffTime[index], extendedDuration - elapsed);
+        return extendedDuration;
+    }
+
     internal static bool TryApplyWitheredRiver(
         Player player,
         NPC target,

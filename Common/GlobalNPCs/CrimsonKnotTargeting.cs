@@ -6,6 +6,7 @@ using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
 using WeepForTheDeparted.Common.Networking;
+using WeepForTheDeparted.Content.Buffs;
 
 namespace WeepForTheDeparted.Common.GlobalNPCs;
 
@@ -74,6 +75,7 @@ internal static class CrimsonKnotTargeting
                 && buff != excludeBuffType
                 && buff < Main.debuff.Length
                 && Main.debuff[buff]
+                && !WeepVoidAfflictions.IsVoidAffliction(buff)
                 && npc.buffTime[b] > 0
             )
             {

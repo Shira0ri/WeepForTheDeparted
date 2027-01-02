@@ -344,6 +344,70 @@ internal static class NaughtCombatMath
             modifiers.FinalDamage *= WeepBalance.E4UltimateDamageMult;
     }
 
+    internal readonly record struct DrBypassRequest(
+        NaughtBalanceProfile Profile,
+        bool IsNaughtHit,
+        bool HasWitheredRiver,
+        bool HasKarmaSever,
+        bool IsTrueUlt,
+        bool IsBossTarget,
+        float KarmaEffectiveness,
+        float ExternalPeel
+    );
+
+    internal static void ApplyDrBypassModifiers(
+        Player player,
+        NPC target,
+        ref NPC.HitModifiers modifiers,
+        in DrBypassRequest request
+    )
+    {
+        float witheredPeel = ApplyWitheredRiverDrBypass(
+            player,
+            target,
+            ref modifiers,
+            request.Profile,
+            request.IsNaughtHit,
+            request.HasWitheredRiver,
+            request.ExternalPeel
+        );
+        ApplyKarmaSeverModifiers(
+            player,
+            target,
+            ref modifiers,
+            request.Profile,
+            request.HasKarmaSever,
+            request.IsTrueUlt,
+            request.IsBossTarget,
+            request.KarmaEffectiveness,
+            request.ExternalPeel + witheredPeel
+        );
+    }
+
+    internal static float ApplyWitheredRiverDrBypass(
+        Player player,
+        NPC target,
+        ref NPC.HitModifiers modifiers,
+        NaughtBalanceProfile profile,
+        bool isNaughtHit,
+        bool hasWitheredRiver,
+        float priorExtraBypass = 0f
+    )
+    {
+        if (!isNaughtHit || !hasWitheredRiver)
+            return 0f;
+
+        float peel = profile.WitheredRiverDrPeel;
+        WeepCompatibility.ApplyProportionalDrBypass(
+            player,
+            target,
+            ref modifiers,
+            peel,
+            priorExtraBypass
+        );
+        return peel;
+    }
+
     internal static void ApplyKarmaSeverModifiers(
         Player player,
         NPC target,

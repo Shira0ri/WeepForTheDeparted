@@ -16,5 +16,6 @@ public class ShadowCrucibleDebuff : ModBuff
         Main.pvpBuff[Type] = true;
         Main.buffNoSave[Type] = true;
         BuffID.Sets.NurseCannotRemoveDebuff[Type] = true;
+        WeepVoidAfflictions.Register(Type);
     }
 }

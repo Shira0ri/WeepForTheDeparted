@@ -213,13 +213,16 @@ internal static class AcheronStatusRegistrationTests
 
             string crucibleZero = AcheronStatusSummaries.FormatShadowCrucibleSummary(overlap: 0);
             Check(
-                crucibleZero.StartsWith("1x DoT amp;", StringComparison.Ordinal),
-                $"ShadowCrucible summary at overlap 0 must report 1x DoT amp, got '{crucibleZero}'."
+                crucibleZero.StartsWith("Void Affliction · 1x DoT amp;", StringComparison.Ordinal),
+                $"ShadowCrucible summary at overlap 0 must report Void Affliction · 1x DoT amp, got '{crucibleZero}'."
             );
             string crucibleOne = AcheronStatusSummaries.FormatShadowCrucibleSummary(overlap: 1);
             Check(
-                crucibleOne.StartsWith("1.75x DoT amp;", StringComparison.Ordinal),
-                $"ShadowCrucible summary at overlap 1 must report 1.75x DoT amp, got '{crucibleOne}'."
+                crucibleOne.StartsWith(
+                    "Void Affliction · 1.75x DoT amp;",
+                    StringComparison.Ordinal
+                ),
+                $"ShadowCrucible summary at overlap 1 must report Void Affliction · 1.75x DoT amp, got '{crucibleOne}'."
             );
 
             string mirage = AcheronStatusSummaries.GetMirageFizzleSummary(null, default);
@@ -232,10 +235,25 @@ internal static class AcheronStatusRegistrationTests
 
             string withered = AcheronStatusSummaries.GetWitheredRiverSummary(null, default);
             Check(
-                withered.Contains("DR bypass", StringComparison.Ordinal)
+                withered.StartsWith("Void Affliction ·", StringComparison.Ordinal)
+                    && withered.Contains("Incoming Naught hits", StringComparison.Ordinal)
+                    && withered.Contains("DR Bypass", StringComparison.Ordinal)
                     && withered.Contains("cap", StringComparison.Ordinal)
-                    && withered.Contains("armor-pen fallback", StringComparison.Ordinal),
-                $"WitheredRiver summary missing proportional cap/armor-pen fallback wording: '{withered}'."
+                    && !withered.Contains("armor-pen fallback", StringComparison.Ordinal)
+                    && !withered.Contains("Proportional", StringComparison.Ordinal),
+                $"WitheredRiver summary missing Void Affliction / Naught-only DR Bypass wording: '{withered}'."
+            );
+
+            string abyssSummary = AcheronStatusSummaries.GetAbyssGripSummary(null, default);
+            Check(
+                abyssSummary.StartsWith("Void Affliction ·", StringComparison.Ordinal),
+                $"AbyssGrip summary must start with Void Affliction label: '{abyssSummary}'."
+            );
+
+            string domainSummary = AcheronStatusSummaries.GetNihilityDomainSummary(null, default);
+            Check(
+                domainSummary.StartsWith("Void Affliction ·", StringComparison.Ordinal),
+                $"NihilityDomain summary must start with Void Affliction label: '{domainSummary}'."
             );
         }
         finally

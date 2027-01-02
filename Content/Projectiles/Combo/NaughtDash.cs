@@ -51,6 +51,7 @@ public partial class NaughtDash : WeepProjectile
         Projectile.ignoreWater = true;
         Projectile.penetrate = -1;
         Projectile.timeLeft = DashDuration;
+        Projectile.DamageType = WeepCompatibility.TrueMelee;
     }
 
     public override bool? CanDamage() => false;

@@ -130,7 +130,8 @@ public partial class NaughtPlayer : ModPlayer
         ref NPC.HitModifiers modifiers,
         DamageClass damageType,
         Projectile? sourceProj = null,
-        int baseCritChanceForNative = 0
+        int baseCritChanceForNative = 0,
+        bool isNaughtHit = false
     )
     {
         ArgumentNullException.ThrowIfNull(damageType);
@@ -167,28 +168,25 @@ public partial class NaughtPlayer : ModPlayer
             allowDomainE4
         );
 
+        bool hasWitheredRiver = isNaughtHit && CrimsonKnotGlobalNpc.HasWitheredRiverDebuff(target);
         float karmaEffectiveness = HasKarmaSever ? GetKarmaSeverEffectiveness(sourceProj) : 0f;
         bool isBossTarget =
             HasKarmaSever && karmaEffectiveness > 0f && CrimsonKnotTargeting.IsBossTarget(target);
-        float priorPeel = 0f;
-        if (isBossTarget)
-        {
-            float witheredPeel = CrimsonKnotGlobalNpc.HasWitheredRiverDebuff(target)
-                ? profile.WitheredRiverDrPeel
+        float externalPeel =
+            hasWitheredRiver || isBossTarget
+                ? Math.Max(0f, LegacyBladeCompatBridge.ConsumeIncomingPeel(target) ?? 0f)
                 : 0f;
-            priorPeel = LegacyBladeCompatBridge.ConsumeIncomingPeel(target) ?? witheredPeel;
-        }
-        NaughtCombatMath.ApplyKarmaSeverModifiers(
-            Player,
-            target,
-            ref modifiers,
+        var bypassRequest = new NaughtCombatMath.DrBypassRequest(
             profile,
+            isNaughtHit,
+            hasWitheredRiver,
             HasKarmaSever,
             isTrueUlt,
             isBossTarget,
             karmaEffectiveness,
-            priorPeel
+            externalPeel
         );
+        NaughtCombatMath.ApplyDrBypassModifiers(Player, target, ref modifiers, in bypassRequest);
 
         if (
             NaughtCombatMath.CanApplyE1NativeCritBonus(

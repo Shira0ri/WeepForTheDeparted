@@ -15,6 +15,7 @@ public class WitheredRiverDebuff : ModBuff
         Main.buffNoSave[Type] = true;
         BuffID.Sets.NurseCannotRemoveDebuff[Type] = true;
         BuffID.Sets.LongerExpertDebuff[Type] = false;
+        WeepVoidAfflictions.Register(Type);
     }
 
     public override void ModifyBuffText(ref string buffName, ref string tip, ref int rare)

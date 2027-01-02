@@ -88,7 +88,8 @@ public partial class NaughtPlayer : ModPlayer
                 ref modifiers,
                 item.DamageType,
                 sourceProj: null,
-                baseCritChanceForNative: Player.GetWeaponCrit(item)
+                baseCritChanceForNative: Player.GetWeaponCrit(item),
+                isNaughtHit: WeepProjectileKinds.IsNaughtItemType(item.type)
             );
         }
     }
@@ -107,7 +108,8 @@ public partial class NaughtPlayer : ModPlayer
                 ref modifiers,
                 proj.DamageType,
                 sourceProj: proj,
-                baseCritChanceForNative: proj.CritChance
+                baseCritChanceForNative: proj.CritChance,
+                isNaughtHit: WeepProjectileKinds.IsNaughtProjectileType(proj.type)
             );
         }
     }

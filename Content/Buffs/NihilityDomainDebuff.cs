@@ -15,6 +15,7 @@ public class NihilityDomainDebuff : ModBuff
         Main.debuff[Type] = true;
         Main.pvpBuff[Type] = true;
         Main.buffNoSave[Type] = true;
+        WeepVoidAfflictions.Register(Type);
         ChrysosCombatModifiers.RegisterDynamicDamageReductionShredBuff(
             Type,
             static () =>

@@ -60,7 +60,7 @@ internal static class AcheronStatusSummaries
         int capPct = (int)MathF.Round(ChrysosLibTuning.MaxVulnerabilityFraction * 100f);
         return StatusText(
             "AbyssGrip.Summary",
-            "{0:0.#}% Vulnerability (+{1:0.#}%/debuff, {2}/{3} debuffs; {4}% cap)",
+            "Void Affliction · {0:0.#}% Vulnerability (+{1:0.#}%/debuff, {2}/{3} debuffs; {4}% cap)",
             vulnPct,
             perPct,
             effectiveCount,
@@ -75,7 +75,7 @@ internal static class AcheronStatusSummaries
         int capPct = WeepTextFormatting.ToPercent(ChrysosLibTuning.MaxDamageBypassFraction);
         return StatusText(
             "WitheredRiver.Summary",
-            "Proportional {0}% DR bypass (up to {1}% cap); armor-pen fallback vs 0% DR",
+            "Void Affliction · Incoming Naught hits gain {0}% DR Bypass ({1}% cap)",
             peelPct,
             capPct
         );
@@ -88,7 +88,12 @@ internal static class AcheronStatusSummaries
         int defPct = WeepTextFormatting.ToPercent(
             WeepBalance.ActiveDomainDefenseShredFraction(hasE4)
         );
-        return StatusText("NihilityDomain.Summary", "-{0}% DR ({1}% DEF fallback)", drPct, defPct);
+        return StatusText(
+            "NihilityDomain.Summary",
+            "Void Affliction · -{0}% DR ({1}% DEF fallback)",
+            drPct,
+            defPct
+        );
     }
 
     internal static string GetMirageFizzleSummary(NPC? npc, ChrysosCustomStatusReading reading)
@@ -122,7 +127,7 @@ internal static class AcheronStatusSummaries
         int popPct = WeepTextFormatting.ToPercent(WeepBalance.Active.CruciblePopRatio);
         return StatusText(
             "ShadowCrucible.Summary",
-            "{0:0.##}x DoT amp; stores {1}% for cycle detonation",
+            "Void Affliction · {0:0.##}x DoT amp; stores {1}% for Mirage Sequence detonation",
             dotMult,
             popPct
         );

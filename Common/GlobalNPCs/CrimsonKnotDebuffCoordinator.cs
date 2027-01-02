@@ -67,6 +67,7 @@ internal static class CrimsonKnotDebuffCoordinator
         && debuffType > 0
         && debuffType < Main.debuff.Length
         && Main.debuff[debuffType]
+        && !WeepVoidAfflictions.IsVoidAffliction(debuffType)
         && before >= 0
         && after > before;
 
@@ -132,20 +133,22 @@ internal static class CrimsonKnotDebuffCoordinator
         return count;
     }
 
-    internal static bool HasWitheredRiverDebuff(NPC npc, FallbackCheck hasFallback)
+    internal static bool HasWitheredRiverDebuff(NPC npc, FallbackCheck hasFallback) =>
+        HasWitheredRiverDebuff(npc, ModContent.BuffType<WitheredRiverDebuff>(), hasFallback);
+
+    internal static bool HasWitheredRiverDebuff(NPC npc, int buffType, FallbackCheck hasFallback)
     {
         if (npc == null || !npc.active)
             return false;
 
-        int buffType = ModContent.BuffType<WitheredRiverDebuff>();
-        if (npc.HasBuff(buffType) || hasFallback(npc))
+        if ((buffType > 0 && npc.HasBuff(buffType)) || hasFallback(npc))
             return true;
 
         NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
         return anchor != null
             && anchor.active
             && anchor.whoAmI != npc.whoAmI
-            && (anchor.HasBuff(buffType) || hasFallback(anchor));
+            && ((buffType > 0 && anchor.HasBuff(buffType)) || hasFallback(anchor));
     }
 
     internal static bool TryGetWitheredRiverVisualState(
@@ -193,19 +196,4 @@ internal static class CrimsonKnotDebuffCoordinator
 
     internal static int GetAbyssGripDebuffCount(NPC npc) =>
         HasAbyssGripDebuff(npc) ? CrimsonKnotTargeting.CountUniqueDebuffs(npc) : 0;
-
-    internal static void ApplyIncomingWitheredRiverDrPeel(
-        NPC npc,
-        ref NPC.HitModifiers modifiers,
-        FallbackCheck hasFallback
-    )
-    {
-        if (HasWitheredRiverDebuff(npc, hasFallback))
-            WeepCompatibility.ApplyProportionalDrBypass(
-                attacker: null,
-                npc,
-                ref modifiers,
-                WeepBalance.Active.WitheredRiverDrPeel
-            );
-    }
 }

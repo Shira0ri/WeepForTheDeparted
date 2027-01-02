@@ -186,13 +186,12 @@ public partial class CrimsonKnotSystem : ModSystem
         && duration >= MinPropagatedDebuffDurationTicks
         && !isInternal
         && !alreadyShared
-        && !IsNonCombatMarkerDebuff(debuffType);
+        && !IsNonCombatMarkerDebuff(debuffType)
+        && !WeepVoidAfflictions.IsVoidAffliction(debuffType);
 
     private static bool IsInternalWeepDebuff(int buffType)
     {
-        return buffType == ModContent.BuffType<AbyssGripDebuff>()
-            || buffType == ModContent.BuffType<WitheredRiverDebuff>()
-            || buffType == ModContent.BuffType<ShadowCrucibleDebuff>()
+        return WeepVoidAfflictions.IsVoidAffliction(buffType)
             || buffType == ModContent.BuffType<RainleafCooldownBuff>()
             || LegacyBladeCompatBridge.IsSharedDebuff(buffType);
     }

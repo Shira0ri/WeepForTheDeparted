@@ -9,6 +9,7 @@ using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.Networking;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
+using WeepForTheDeparted.Content.Buffs;
 
 namespace WeepForTheDeparted;
 
@@ -38,6 +39,7 @@ public class WeepForTheDepartedMod : Mod
         );
         OctoboltVolleyController.ClearStaticScratch();
         WeepProjectileKinds.Clear();
+        WeepVoidAfflictions.Clear();
         WeepBalance.AdvanceWorldGeneration();
         WeepCompatibility.Unload();
         WeepModRuntime.Clear();
@@ -63,10 +65,8 @@ public class WeepForTheDepartedMod : Mod
     {
         if (args is ["BeginIncomingPeelV2"])
             return true;
-        if (args is ["GetIncomingPeelV2", NPC target])
-            return target is { active: true } && CrimsonKnotGlobalNpc.HasWitheredRiverDebuff(target)
-                ? WeepBalance.Active.WitheredRiverDrPeel
-                : 0f;
+        if (args is ["GetIncomingPeelV2", NPC])
+            return 0f;
 
         if (
             Main.netMode == NetmodeID.MultiplayerClient
