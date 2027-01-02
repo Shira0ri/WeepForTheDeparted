@@ -139,7 +139,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     public override void UpdateLifeRegen(NPC npc, ref int damage)
     {
         if (
-            !CrimsonKnotCrucibleController.IsLifeRegenCandidate(
+            npc is null
+            || !CrimsonKnotCrucibleController.IsLifeRegenCandidate(
                 npc,
                 WeepNet.Authority,
                 NihilityTimeStopSystem.IsFrozen
@@ -148,10 +149,8 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             return;
 
         RefreshCrucibleOverlapsIfNeeded();
-
-        NPC? targetAnchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
         if (
-            targetAnchor != null
+            CrimsonKnotTargeting.ResolveKnotAnchor(npc) is { } targetAnchor
             && targetAnchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData)
             && anchorData.Crucible.OverlapCount > 0
             && npc.lifeRegen < 0

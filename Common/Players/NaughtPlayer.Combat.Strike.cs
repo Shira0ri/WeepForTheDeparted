@@ -1,3 +1,4 @@
+using ChrysosLib;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -28,14 +29,7 @@ public partial class NaughtPlayer : ModPlayer
         bool isE6InheritedUlt = false
     )
     {
-        if (
-            target == null
-            || !target.active
-            || target.friendly
-            || damage <= 0
-            || (target.dontTakeDamage && target.type != NPCID.TargetDummy)
-            || !WeepNet.Authority
-        )
+        if (damage <= 0 || !WeepNet.Authority || !ChrysosTargeting.IsDamageableEnemyTarget(target))
             return 0;
 
         using var debuffSource = AttributedNpcDebuffSystem.EnterSource(Player);

@@ -17,6 +17,19 @@ public partial class NaughtPlayer : ModPlayer
 {
     private ChrysosSuspendedState suspendedState;
 
+    internal bool HasActiveSuspendedState => suspendedState.IsActive;
+
+    internal void ClearReplicaUltimateFlag() => NetSync.ReplicaUltimate = false;
+
+    internal void ReleaseSuspendedStatePostUltimate() =>
+        ChrysosSuspendedStateHelper.ReleaseSuspendedState(Player, ref suspendedState);
+
+    internal void ClearKitTimersForBossStart()
+    {
+        UltLockedSlot = -1;
+        ResetCooldownsAndVolleys();
+    }
+
     private void ResetCommonTransientTimers()
     {
         UltLockedSlot = -1;
@@ -24,9 +37,14 @@ public partial class NaughtPlayer : ModPlayer
         lastKnownNaughtItem = null;
         fallbackNaughtItem = null;
         ResetUltVisualAndCameraState(immediateCamera: true);
+        ClientSync.Reset();
+        ResetCooldownsAndVolleys();
+    }
+
+    private void ResetCooldownsAndVolleys()
+    {
         ClearPendingCycleVolley();
         ClearPendingThunderBarrage();
-        ClientSync.Reset();
         LastCloneCycleFrame = 0;
         HasLastCloneCycleFrame = false;
         Dash.Reset();

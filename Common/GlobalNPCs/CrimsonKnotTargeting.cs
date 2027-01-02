@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -14,63 +15,17 @@ internal static class CrimsonKnotTargeting
 
     internal static void ResetScratch() => uniqueDebuffScratch.Clear();
 
-    internal static NPC? ResolveKnotAnchor(NPC? npc)
-    {
-        if (npc == null || !npc.active)
-            return null;
+    internal static NPC? ResolveKnotAnchor(NPC? npc) => ChrysosTargeting.ResolveTargetAnchor(npc);
 
-        if (
-            npc.realLife >= 0
-            && npc.realLife < Main.maxNPCs
-            && Main.npc[npc.realLife] is { active: true } anchor
-        )
-            return anchor;
+    internal static bool IsVanillaEoWSegment(NPC npc) => ChrysosTargeting.IsVanillaEoWSegment(npc);
 
-        return npc;
-    }
-
-    internal static bool IsVanillaEoWSegment(NPC npc)
-    {
-        return npc != null
-            && npc.realLife < 0
-            && (
-                npc.type == NPCID.EaterofWorldsHead
-                || npc.type == NPCID.EaterofWorldsBody
-                || npc.type == NPCID.EaterofWorldsTail
-            );
-    }
-
-    internal static bool IsBossTarget(NPC npc)
-    {
-        if (npc == null || !npc.active)
-            return false;
-
-        if (npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || IsVanillaEoWSegment(npc))
-            return true;
-
-        if (npc.realLife >= 0 && npc.realLife < Main.maxNPCs)
-        {
-            NPC anchor = Main.npc[npc.realLife];
-            if (anchor.active && (anchor.boss || NPCID.Sets.ShouldBeCountedAsBoss[anchor.type]))
-                return true;
-        }
-
-        return false;
-    }
+    internal static bool IsBossTarget(NPC npc) => ChrysosTargeting.IsBossTarget(npc);
 
     internal static bool IsKnotBoss(NPC npc) =>
-        npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || npc.realLife >= 0;
+        ChrysosTargeting.IsBossTarget(npc) || (npc is not null && npc.realLife >= 0);
 
-    internal static bool IsDebuffTarget([NotNullWhen(true)] NPC? npc)
-    {
-        return npc is { active: true, life: > 0 }
-            && (uint)npc.whoAmI < Main.maxNPCs
-            && ReferenceEquals(Main.npc[npc.whoAmI], npc)
-            && (
-                npc.type == NPCID.TargetDummy
-                || (!npc.friendly && !npc.isLikeATownNPC && !npc.CountsAsACritter)
-            );
-    }
+    internal static bool IsDebuffTarget([NotNullWhen(true)] NPC? npc) =>
+        ChrysosTargeting.IsEnemyTarget(npc);
 
     internal static int CountUniqueDebuffs(NPC target, int excludeBuffType = -1)
     {
@@ -229,20 +184,10 @@ internal static class CrimsonKnotTargeting
         {
             NPC other = Main.npc[i];
             if (
-                !other.active
-                || other.whoAmI == excludeWhoAmI
-                || other.life <= 0
-                || other.friendly
-                || other.isLikeATownNPC
-                || other.lifeMax <= 5
+                other.whoAmI == excludeWhoAmI
+                || !ChrysosTargeting.IsEnemyTarget(other)
+                || Vector2.DistanceSquared(searchOrigin, other.Center) >= maxDistanceSq
             )
-                continue;
-
-            bool isDummy = other.type == NPCID.TargetDummy;
-            bool isBoss = IsBossTarget(other);
-            if (!other.CanBeChasedBy() && !isDummy && !isBoss)
-                continue;
-            if (Vector2.DistanceSquared(searchOrigin, other.Center) >= maxDistanceSq)
                 continue;
 
             NPC? anchor = ResolveKnotAnchor(other);
@@ -255,9 +200,7 @@ internal static class CrimsonKnotTargeting
                 continue;
 
             bool maxed = isMaxed != null && isMaxed(anchor);
-            int priority = isBoss ? 2 : 0;
-            if (!isBoss && !isDummy)
-                priority = 1;
+            int priority = ChrysosTargeting.GetTargetPriorityTier(anchor);
             destination[count++] = new TopHpCandidate(
                 anchor.whoAmI,
                 maxed,
@@ -269,39 +212,8 @@ internal static class CrimsonKnotTargeting
         return count;
     }
 
-    internal static NPC? FindClosestDamageableSegment(NPC? anchor, Vector2 origin)
-    {
-        if (anchor == null)
-            return null;
-
-        NPC? best = null;
-        float bestDistSq = float.MaxValue;
-        if (anchor.active && (!anchor.dontTakeDamage || anchor.type == NPCID.TargetDummy))
-        {
-            best = anchor;
-            bestDistSq = Vector2.DistanceSquared(anchor.Center, origin);
-        }
-
-        for (int i = 0; i < Main.maxNPCs; i++)
-        {
-            NPC seg = Main.npc[i];
-            if (
-                !seg.active
-                || seg.realLife != anchor.whoAmI
-                || (seg.dontTakeDamage && seg.type != NPCID.TargetDummy)
-            )
-                continue;
-
-            float dSq = Vector2.DistanceSquared(seg.Center, origin);
-            if (dSq < bestDistSq)
-            {
-                bestDistSq = dSq;
-                best = seg;
-            }
-        }
-
-        return best;
-    }
+    internal static NPC? FindClosestDamageableSegment(NPC? anchor, Vector2 origin) =>
+        ChrysosTargeting.FindClosestDamageableSegment(anchor, origin);
 
     internal static NPC FindBestVisibleSegment(NPC anchor, Vector2 screenPos)
     {
@@ -337,35 +249,8 @@ internal static class CrimsonKnotTargeting
         return best ?? anchor;
     }
 
-    internal static NPC? FindBestDamageableSegment(NPC? anchor, Vector2 screenPos)
-    {
-        if (anchor == null)
-            return null;
-
-        NPC? visible = FindBestVisibleSegment(anchor, screenPos);
-        if (
-            visible != null
-            && visible.active
-            && (!visible.dontTakeDamage || visible.type == NPCID.TargetDummy)
-        )
-            return visible;
-
-        if (anchor.active && (!anchor.dontTakeDamage || anchor.type == NPCID.TargetDummy))
-            return anchor;
-
-        for (int i = 0; i < Main.maxNPCs; i++)
-        {
-            NPC seg = Main.npc[i];
-            if (
-                seg.active
-                && seg.realLife == anchor.whoAmI
-                && (!seg.dontTakeDamage || seg.type == NPCID.TargetDummy)
-            )
-                return seg;
-        }
-
-        return null;
-    }
+    internal static NPC? FindBestDamageableSegment(NPC? anchor, Vector2 screenPos) =>
+        ChrysosTargeting.FindBestDamageableSegment(anchor, screenPos);
 
     internal static NPC ResolveIndicatorDrawTarget(
         NPC anchor,
@@ -386,7 +271,7 @@ internal static class CrimsonKnotTargeting
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC npc = Main.npc[i];
-            if (npc.active && npc.lifeMax > 5 && IsBossTarget(npc))
+            if (npc.active && npc.lifeMax > 5 && ChrysosTargeting.IsBossTarget(npc))
                 return true;
         }
 
@@ -401,7 +286,7 @@ internal static class CrimsonKnotTargeting
             NPC npc = Main.npc[i];
             if (
                 npc.active
-                && IsBossTarget(npc)
+                && ChrysosTargeting.IsBossTarget(npc)
                 && Vector2.DistanceSquared(origin, npc.Center) <= maxDistSq
             )
                 return true;
@@ -410,18 +295,34 @@ internal static class CrimsonKnotTargeting
         return false;
     }
 
-    internal static bool IsValidCycleSlashTarget(NPC? npc)
+    internal static bool IsValidCycleSlashTarget(NPC? npc) =>
+        ChrysosTargeting.IsDamageableEnemyTarget(npc);
+
+    internal static NPC? SelectOctoboltBlastTarget(
+        Vector2 searchOrigin,
+        Dictionary<WeepNpcRef, int>? dashHitCounts
+    )
     {
-        if (npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC || npc.life <= 0)
-            return false;
+        if (dashHitCounts is { Count: > 0 })
+        {
+            NPC? dashed = ChrysosTargeting.SelectPrimaryTarget(
+                searchOrigin,
+                1800f,
+                requireDamageable: true,
+                tieBreaker: anchor =>
+                    dashHitCounts.TryGetValue(WeepNpcRef.Of(anchor.whoAmI), out int hits)
+                        ? hits
+                        : 0,
+                anchorFilter: anchor =>
+                    dashHitCounts.TryGetValue(WeepNpcRef.Of(anchor.whoAmI), out int hits)
+                    && hits > 0,
+                routeToClosestDamageableSegment: true
+            );
+            if (dashed != null)
+                return dashed;
+        }
 
-        if (npc.type == NPCID.TargetDummy)
-            return true;
-
-        if (npc.dontTakeDamage)
-            return false;
-
-        return IsBossTarget(npc) || npc.CanBeChasedBy();
+        return ChrysosTargeting.SelectBlastAnchor(searchOrigin, 1800f, requireDamageable: true);
     }
 
     internal static NPC? FindPrioritizedEnemy(
@@ -434,119 +335,21 @@ internal static class CrimsonKnotTargeting
         Func<NPC, bool>? isKnotMaxed = null
     )
     {
-        NPC? target = null;
-        int highestPriority = -1;
-        int highestDashHits = -1;
-        int highestHp = 0;
+        Func<NPC, int>? tieBreaker = dashHitCounts is { Count: > 0 }
+            ? anchor =>
+                dashHitCounts.TryGetValue(WeepNpcRef.Of(anchor.whoAmI), out int hits) ? hits : 0
+            : null;
+        Predicate<NPC>? anchorFilter =
+            ignoreMaxedKnots && isKnotMaxed != null ? anchor => !isKnotMaxed(anchor) : null;
 
-        for (int i = 0; i < Main.maxNPCs; i++)
-        {
-            NPC other = Main.npc[i];
-            if (
-                !TryGetEnemyPriority(
-                    other,
-                    ignoreMaxedKnots,
-                    ignoreInvulnerable,
-                    isKnotMaxed,
-                    out NPC? knotAnchor,
-                    out int priority
-                )
-            )
-                continue;
-
-            if (knotAnchor != null && (knotAnchor == excludedAnchor || knotAnchor.life <= 0))
-                continue;
-
-            if (Vector2.Distance(searchOrigin, other.Center) >= maxDistance)
-                continue;
-
-            int dashHits = 0;
-            if (dashHitCounts is { Count: > 0 })
-            {
-                NPC anchorForHits = knotAnchor ?? other;
-                dashHitCounts.TryGetValue(WeepNpcRef.Of(anchorForHits.whoAmI), out dashHits);
-            }
-
-            if (
-                IsBetterEnemyTarget(
-                    priority,
-                    dashHits,
-                    other.life,
-                    highestPriority,
-                    highestDashHits,
-                    highestHp
-                )
-            )
-            {
-                highestPriority = priority;
-                highestDashHits = dashHits;
-                highestHp = other.life;
-                target = other;
-            }
-        }
-
-        return target != null ? ResolveKnotAnchor(target) : null;
-    }
-
-    private static bool TryGetEnemyPriority(
-        NPC other,
-        bool ignoreMaxedKnots,
-        bool ignoreInvulnerable,
-        Func<NPC, bool>? isKnotMaxed,
-        out NPC? knotAnchor,
-        out int priority
-    )
-    {
-        knotAnchor = null;
-        priority = -1;
-        if (!other.active || other.friendly || other.isLikeATownNPC || other.lifeMax <= 5)
-            return false;
-
-        bool isDummy = other.type == NPCID.TargetDummy;
-        bool isBoss = IsBossTarget(other);
-        if (!other.CanBeChasedBy() && !isDummy && !isBoss)
-            return false;
-
-        if (ignoreInvulnerable && other.dontTakeDamage && !isDummy)
-            return false;
-
-        knotAnchor = ResolveKnotAnchor(other);
-        if (
-            ignoreInvulnerable
-            && knotAnchor != null
-            && knotAnchor.dontTakeDamage
-            && knotAnchor.type != NPCID.TargetDummy
-        )
-            return false;
-
-        if (
-            ignoreMaxedKnots
-            && knotAnchor != null
-            && isKnotMaxed != null
-            && isKnotMaxed(knotAnchor)
-        )
-            return false;
-
-        if (isBoss)
-            priority = 2;
-        else if (!isDummy)
-            priority = 1;
-        else
-            priority = 0;
-        return true;
-    }
-
-    private static bool IsBetterEnemyTarget(
-        int priority,
-        int dashHits,
-        int hp,
-        int bestPriority,
-        int bestDashHits,
-        int bestHp
-    ) =>
-        priority > bestPriority
-        || (
-            priority == bestPriority
-            && (dashHits > bestDashHits || (dashHits == bestDashHits && hp > bestHp))
+        return ChrysosTargeting.SelectPrimaryTarget(
+            searchOrigin,
+            maxDistance,
+            requireDamageable: ignoreInvulnerable,
+            tieBreaker: tieBreaker,
+            anchorFilter: anchorFilter,
+            excludeAnchorWhoAmI: excludedAnchor?.whoAmI ?? -1,
+            routeToClosestDamageableSegment: ignoreInvulnerable
         );
+    }
 }

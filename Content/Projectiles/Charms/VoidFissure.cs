@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using ChrysosLib;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -289,15 +290,14 @@ public sealed partial class VoidFissure
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC npc = Main.npc[i];
-            if (!npc.active || npc.friendly)
+            if (!ChrysosTargeting.IsEnemyTarget(npc))
                 continue;
 
             int slotIndex = slotBase + i;
             uint generation = npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration;
             SyncNpcGeneration(slotIndex, generation);
 
-            bool isDummy = npc.type == NPCID.TargetDummy;
-            if (npc.dontTakeDamage && !isDummy)
+            if (!ChrysosTargeting.IsDamageableEnemyTarget(npc))
                 continue;
 
             Vector2 closestPoint = npc.Hitbox.ClosestPointInRect(anchorCenter);

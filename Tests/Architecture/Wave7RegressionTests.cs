@@ -70,6 +70,17 @@ public static class Wave7RegressionTests
                 && keys.Contains("NihilityLedger.Eidolons.EX.Description"),
             "Expected NihilityLedger localization keys were missing."
         );
+        Check(
+            raw.Contains("On Battle Start", StringComparison.Ordinal)
+                && !raw.Contains("When a boss fight begins", StringComparison.OrdinalIgnoreCase),
+            "Red Oni / Battle Start prose must use canonical 'On Battle Start' wording."
+        );
+        Check(
+            raw.Contains("\"[Single Target]\"", StringComparison.Ordinal)
+                && raw.Contains("\"[Blast]\"", StringComparison.Ordinal)
+                && raw.Contains("\"[AoE]\"", StringComparison.Ordinal),
+            "Ledger ability TagLabels must retain canonical [Single Target], [Blast], and [AoE] tags."
+        );
     }
 
     private static HashSet<string> CollectHjsonKeys(string raw)

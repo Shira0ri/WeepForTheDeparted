@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -208,56 +209,13 @@ internal sealed class UltimateRainbladeExecutor
     internal static NPC? FindPrimaryTarget(
         Vector2 ownerMountedCenter,
         Func<NPC, KnotTargetInfo> resolveKnot
-    )
-    {
-        NPC? bestTarget = null;
-        int highestPriority = -1;
-        int highestKnots = -1;
-        int highestHp = -1;
-
-        for (int i = 0; i < Main.maxNPCs; i++)
-        {
-            NPC target = Main.npc[i];
-            if (
-                !UltimateStrikePlanner.IsValidUltimateTarget(target)
-                || Vector2.Distance(ownerMountedCenter, target.Center) >= 2200f
-            )
-                continue;
-
-            int knots = resolveKnot(target).Stacks;
-            bool isBoss =
-                target.boss
-                || NPCID.Sets.ShouldBeCountedAsBoss[target.type]
-                || (
-                    target.realLife >= 0
-                    && target.realLife < Main.maxNPCs
-                    && Main.npc[target.realLife].boss
-                );
-            int priority;
-            if (isBoss)
-                priority = 2;
-            else if (target.type != NPCID.TargetDummy)
-                priority = 1;
-            else
-                priority = 0;
-
-            if (
-                priority > highestPriority
-                || (
-                    priority == highestPriority
-                    && (knots > highestKnots || (knots == highestKnots && target.life > highestHp))
-                )
-            )
-            {
-                highestPriority = priority;
-                highestKnots = knots;
-                highestHp = target.life;
-                bestTarget = target;
-            }
-        }
-
-        return bestTarget;
-    }
+    ) =>
+        ChrysosTargeting.SelectPrimaryTarget(
+            ownerMountedCenter,
+            2200f,
+            requireDamageable: false,
+            tieBreaker: anchor => resolveKnot(anchor).Stacks
+        );
 
     internal static void ExecutePreemptiveRainblade(
         in RainbladeContext ctx,
@@ -380,8 +338,11 @@ internal sealed class UltimateRainbladeExecutor
             if (!UltimateStrikePlanner.IsValidUltimateTarget(target))
                 continue;
 
-            if (!target.dontTakeDamage || target.type == NPCID.TargetDummy)
-                host.StrikeNpc(target, preDamage, ctx.LockedFacingDir, 2f);
+            NPC? hitTarget = ChrysosTargeting.IsDamageableEnemyTarget(target)
+                ? target
+                : ChrysosTargeting.FindClosestDamageableSegment(target, ctx.OwnerMountedCenter);
+            if (hitTarget != null)
+                host.StrikeNpc(hitTarget, preDamage, ctx.LockedFacingDir, 2f);
 
             UltimateVfxPresenter.SpawnPreemptiveImpactVisuals(ctx.OwnerSlot, target.Center, angle);
             enemiesHit++;
@@ -493,8 +454,11 @@ internal sealed class UltimateRainbladeExecutor
             detonated,
             ctx.HasEidolon3
         );
-        if (!target.dontTakeDamage || target.type == NPCID.TargetDummy)
-            host.StrikeNpc(target, strikeDamage, ctx.LockedFacingDir, 4f);
+        NPC? hitTarget = ChrysosTargeting.IsDamageableEnemyTarget(target)
+            ? target
+            : ChrysosTargeting.FindClosestDamageableSegment(target, ctx.OwnerMountedCenter);
+        if (hitTarget != null)
+            host.StrikeNpc(hitTarget, strikeDamage, ctx.LockedFacingDir, 4f);
 
         if (cutRootsScratch.Add(root.whoAmI))
             host.TriggerDismember(target, angle, 240, 14, SeamIntensity);

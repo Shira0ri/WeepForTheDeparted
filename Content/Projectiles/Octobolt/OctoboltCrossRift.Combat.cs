@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -12,7 +13,7 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class OctoboltCrossRift
 {
-    private readonly HashSet<int> hitAnchorsScratch = new();
+    private readonly List<NPC> blastTargetsScratch = new(16);
 
     private void Detonate(NPC? primary)
     {
@@ -37,24 +38,50 @@ public partial class OctoboltCrossRift
             return;
 
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
-        hitAnchorsScratch.Clear();
+        blastTargetsScratch.Clear();
         try
         {
-            StrikePrimaryRiftTarget(primary, naughtPlayer, hitAnchorsScratch);
+            ChrysosTargeting.CollectBlastTargets(
+                Projectile.Center,
+                riftRadius,
+                blastTargetsScratch,
+                out NPC? areaPrimary,
+                requireDamageable: true
+            );
+            NPC? chosenPrimary = areaPrimary
+                ?? (ChrysosTargeting.IsDamageableEnemyTarget(primary) ? primary : null);
+            int primaryAnchor = ChrysosTargeting.ResolveTargetAnchorWhoAmI(chosenPrimary);
+
+            if (chosenPrimary != null)
+                StrikePrimaryRiftTarget(chosenPrimary, naughtPlayer);
 
             if (splashDamage <= 0)
                 return;
 
-            StrikeRiftArea(
-                naughtPlayer,
-                splashDamage,
-                Projectile.knockBack * 0.6f,
-                hitAnchorsScratch
-            );
+            for (int i = 0; i < blastTargetsScratch.Count; i++)
+            {
+                NPC npc = blastTargetsScratch[i];
+                if (
+                    !ChrysosTargeting.IsDamageableEnemyTarget(npc)
+                    || ChrysosTargeting.ResolveTargetAnchorWhoAmI(npc) == primaryAnchor
+                )
+                    continue;
+
+                int hitDir = npc.Center.X >= Projectile.Center.X ? 1 : -1;
+                naughtPlayer.StrikeNPC(
+                    npc,
+                    splashDamage,
+                    hitDir,
+                    crit: null,
+                    knockBack: Projectile.knockBack * 0.6f,
+                    sourceProj: Projectile,
+                    isUltimate: false
+                );
+            }
         }
         finally
         {
-            hitAnchorsScratch.Clear();
+            blastTargetsScratch.Clear();
         }
     }
 
@@ -82,52 +109,37 @@ public partial class OctoboltCrossRift
 
         int tickDamage = Math.Max(1, (int)MathF.Round(Projectile.damage * ratio));
         Projectile.CritChance = naughtPlayer.GetNaughtCritChance();
-        hitAnchorsScratch.Clear();
+        blastTargetsScratch.Clear();
         try
         {
-            StrikeRiftArea(naughtPlayer, tickDamage, knockBack: 0f, hitAnchorsScratch);
+            ChrysosTargeting.CollectBlastTargets(
+                Projectile.Center,
+                riftRadius,
+                blastTargetsScratch,
+                out _,
+                requireDamageable: true
+            );
+            for (int i = 0; i < blastTargetsScratch.Count; i++)
+            {
+                NPC npc = blastTargetsScratch[i];
+                if (!ChrysosTargeting.IsDamageableEnemyTarget(npc))
+                    continue;
+
+                int hitDir = npc.Center.X >= Projectile.Center.X ? 1 : -1;
+                naughtPlayer.StrikeNPC(
+                    npc,
+                    tickDamage,
+                    hitDir,
+                    crit: null,
+                    knockBack: 0f,
+                    sourceProj: Projectile,
+                    isUltimate: false
+                );
+            }
         }
         finally
         {
-            hitAnchorsScratch.Clear();
-        }
-    }
-
-    private void StrikeRiftArea(
-        NaughtPlayer naughtPlayer,
-        int damage,
-        float knockBack,
-        HashSet<int> hitAnchors
-    )
-    {
-        float radiusSq = riftRadius * riftRadius;
-        for (int i = 0; i < Main.maxNPCs; i++)
-        {
-            NPC npc = Main.npc[i];
-            if (!IsValidRiftTarget(npc))
-                continue;
-
-            var closest = Vector2.Clamp(
-                Projectile.Center,
-                npc.Hitbox.TopLeft(),
-                npc.Hitbox.BottomRight()
-            );
-            if (Vector2.DistanceSquared(Projectile.Center, closest) > radiusSq)
-                continue;
-
-            if (!hitAnchors.Add(ResolveAnchorWhoAmI(npc)))
-                continue;
-
-            int hitDir = npc.Center.X >= Projectile.Center.X ? 1 : -1;
-            naughtPlayer.StrikeNPC(
-                npc,
-                damage,
-                hitDir,
-                crit: null,
-                knockBack: knockBack,
-                sourceProj: Projectile,
-                isUltimate: false
-            );
+            blastTargetsScratch.Clear();
         }
     }
 
@@ -156,47 +168,17 @@ public partial class OctoboltCrossRift
         );
     }
 
-    private static bool IsValidRiftTarget(NPC npc)
+    private void StrikePrimaryRiftTarget(NPC primary, NaughtPlayer naughtPlayer)
     {
-        if (
-            npc == null
-            || !npc.active
-            || npc.friendly
-            || npc.isLikeATownNPC
-            || npc.lifeMax <= 5
-            || npc.life <= 0
-        )
-            return false;
-
-        return npc.type == NPCID.TargetDummy || !npc.dontTakeDamage;
-    }
-
-    private static int ResolveAnchorWhoAmI(NPC npc) =>
-        npc.realLife >= 0 && npc.realLife < Main.maxNPCs && Main.npc[npc.realLife].active
-            ? Main.npc[npc.realLife].whoAmI
-            : npc.whoAmI;
-
-    private void StrikePrimaryRiftTarget(
-        NPC? primary,
-        NaughtPlayer naughtPlayer,
-        HashSet<int> hitAnchors
-    )
-    {
-        if (primary != null && IsValidRiftTarget(primary))
-        {
-            hitAnchors.Add(ResolveAnchorWhoAmI(primary));
-            hitAnchors.Add(primary.whoAmI);
-
-            int hitDir = primary.Center.X >= naughtPlayer.Player.MountedCenter.X ? 1 : -1;
-            naughtPlayer.StrikeNPC(
-                primary,
-                Projectile.damage,
-                hitDir,
-                crit: null,
-                knockBack: Projectile.knockBack,
-                sourceProj: Projectile,
-                isUltimate: false
-            );
-        }
+        int hitDir = primary.Center.X >= naughtPlayer.Player.MountedCenter.X ? 1 : -1;
+        naughtPlayer.StrikeNPC(
+            primary,
+            Projectile.damage,
+            hitDir,
+            crit: null,
+            knockBack: Projectile.knockBack,
+            sourceProj: Projectile,
+            isUltimate: false
+        );
     }
 }

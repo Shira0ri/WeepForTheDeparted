@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using ChrysosLib;
 using ChrysosLib.Rendering;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -194,17 +195,18 @@ public sealed class ThunderCoreBolt : WeepProjectile, WeepBalance.IDomainEligibl
             DebuffRewardSource.ThunderCore,
             (int)Projectile.ai[0]
         );
-        for (int i = 0; i < Main.maxNPCs; i++)
+        var targets = new System.Collections.Generic.List<NPC>(16);
+        ChrysosTargeting.CollectBlastTargets(
+            TargetPos,
+            StrikeRadius,
+            targets,
+            out _,
+            requireDamageable: true
+        );
+        for (int i = 0; i < targets.Count; i++)
         {
-            NPC npc = Main.npc[i];
-            if (
-                !npc.active
-                || npc.friendly
-                || (npc.dontTakeDamage && npc.type != NPCID.TargetDummy)
-            )
-                continue;
-
-            if (Vector2.DistanceSquared(TargetPos, npc.Center) > StrikeRadius * StrikeRadius)
+            NPC npc = targets[i];
+            if (!ChrysosTargeting.IsDamageableEnemyTarget(npc))
                 continue;
 
             int hitDir = npc.Center.X >= caster.Player.Center.X ? 1 : -1;

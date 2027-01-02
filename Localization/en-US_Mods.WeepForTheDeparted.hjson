@@ -140,7 +140,7 @@ Buffs: {
 
 	WitheredRiverDebuff: {
 		DisplayName: Withered River
-		Description: Incoming Naught hits against this target gain [c/F5D078:{0}%] DR Bypass.
+		Description: Incoming Naught hits against this enemy target gain [c/F5D078:{0}%] DR Bypass.
 	}
 
 	ShadowCrucibleDebuff: {
@@ -165,7 +165,7 @@ Buffs: {
 
 	MirageFizzleDebuff: {
 		DisplayName: Mirage Fizzle
-		Description: Increases the wearer's Final Melee DMG to this target based on distinct debuffs on it and proximity.
+		Description: Increases the wearer's Final Melee DMG to this enemy target based on distinct debuffs on it and proximity.
 	}
 }
 
@@ -213,7 +213,7 @@ NihilityLedger: {
 
 			"Steerer": Increases the wearer's Melee DMG by [c/F5D078:{0}%] and Melee CRIT Rate by [c/F5D078:{1}%]. When the wearer lands a Melee CRIT on an enemy target, inflicts [c/C896FF:Mirage Fizzle] for [c/F5D078:{2}s]. Direct melee swings and True Melee CRITs apply at any distance; other Melee CRITs require True Melee Range.
 
-			"Mirage Fizzle": Deals up to [c/F5D078:{3}%] increased Final Melee DMG to afflicted targets, scaling linearly per distinct debuff up to [c/F5D078:{4}] debuffs. Direct and True Melee hits apply at [c/F5D078:100%] effectiveness; other Melee hits decay linearly from [c/F5D078:100%] inside True Melee Range to [c/F5D078:0%] at [c/F5D078:{5}x] range.
+			"Mirage Fizzle": Deals up to [c/F5D078:{3}%] increased Final Melee DMG to afflicted enemy targets, scaling linearly per distinct debuff up to [c/F5D078:{4}] debuffs. Direct and True Melee hits apply at [c/F5D078:100%] effectiveness; other Melee hits decay linearly from [c/F5D078:100%] inside True Melee Range to [c/F5D078:0%] at [c/F5D078:{5}x] range.
 			'''
 		StatusEquipped: Steerer Active
 		StatusUnequipped: Not Equipped
@@ -268,7 +268,7 @@ NihilityLedger: {
 				'''
 				Blinks forward [c/F5D078:{0:0.0}-{1:0.0} tiles] up to [c/F5D078:{2}] times in a row, cutting through enemy targets for [c/F5D078:{6}%] / [c/F5D078:{7}%] / [c/F5D078:{8}%] / [c/F5D078:{9}%] weapon DMG (True Melee) and leaving a [c/C896FF:Shadow Clone] where you started. Each recast has a [c/F5D078:{3}s] delay and a [c/F5D078:{4}s] window; the [c/F5D078:{5}s] CD starts after your last blink or once the window runs out.
 
-				[c/F5D078:{10}s] after the blink chain ends, your clones begin a "[c/C896FF:Mirage Sequence]". They converge with [c/C896FF:Mirage Cuts] (with 3+ clones, each deals [c/F5D078:{11}%] True Melee DMG), then unleash a [c/C896FF:Void Rift] for [c/F5D078:{12}%] primary DMG and [c/F5D078:{13}%] AoE DMG ([c/F5D078:{14}%] total). Grants [c/F5D078:1] [c/FF5672:Slashed Dream] and inflicts [c/F5D078:1] stack of [c/FF5672:Crimson Knot].
+				[c/F5D078:{10}s] after the blink chain ends, your clones begin a "[c/C896FF:Mirage Sequence]". They converge with [c/C896FF:Mirage Cuts] (with 3+ clones, each deals [c/F5D078:{11}%] True Melee DMG), then unleash a [c/C896FF:Void Rift] for [c/F5D078:{12}%] Primary Target DMG and [c/F5D078:{13}%] Blast DMG ([c/F5D078:{14}%] total). Grants [c/F5D078:1] [c/FF5672:Slashed Dream] and inflicts [c/F5D078:1] stack of [c/FF5672:Crimson Knot].
 				'''
 			LiveStatus: Octobolt Flash: {0} · Active Clones: {1}
 		}
@@ -304,7 +304,7 @@ NihilityLedger: {
 				'''
 				At [c/F5D078:{0}] [c/FF5672:Slashed Dream], press [[c/F5D078:{1}]] to enter Suspended State, unleashing [c/FF5672:Rainblade] [c/F5D078:3] times followed by [c/FF5672:Stygian Resurge] [c/F5D078:1] time.
 
-				"Rainblade": Deals True Melee [c/FF5672:Ultimate] DMG equal to [c/F5D078:{3:0.00}x] weapon DMG, plus [c/F5D078:{4:0.00}x] per stack of [c/FF5672:Crimson Knot] on the target.
+				"Rainblade": Deals True Melee [c/FF5672:Ultimate] DMG equal to [c/F5D078:{3:0.00}x] weapon DMG, plus [c/F5D078:{4:0.00}x] per stack of [c/FF5672:Crimson Knot] on the enemy target.
 
 				"Stygian Resurge": Deals True Melee [c/FF5672:Ultimate] DMG equal to [c/F5D078:{5:0.00}x] weapon DMG, plus [c/F5D078:{6:0.00}x] per stack of [c/FF5672:Crimson Knot], then clears all [c/FF5672:Crimson Knots] and refunds stored [c/FF5672:Overflow Dream].
 
@@ -341,10 +341,10 @@ NihilityLedger: {
 			Name: Red Oni
 			Badge: A2
 			Cost: Ascension II · Base Kit
-			Brief: When a boss fight begins, raises [c/FF5672:Slashed Dream] and inflicts [c/FF5672:Crimson Knot] on the strongest enemy target. Boss HP thresholds grant extra [c/FF5672:Slashed Dream].
+			Brief: On Battle Start, raises [c/FF5672:Slashed Dream] and inflicts [c/FF5672:Crimson Knot] on the strongest enemy target. Boss HP thresholds grant extra [c/FF5672:Slashed Dream].
 			Description:
 				'''
-				When a boss fight begins, raises [c/FF5672:Slashed Dream] to at least [c/F5D078:{0}] and inflicts [c/F5D078:{0}] stacks of [c/FF5672:Crimson Knot] on the strongest enemy target (once per fight).
+				On Battle Start, raises [c/FF5672:Slashed Dream] to at least [c/F5D078:{0}] and inflicts [c/F5D078:{0}] stacks of [c/FF5672:Crimson Knot] on the strongest enemy target.
 
 				Whenever an active boss drops past [c/F5D078:{2}%], [c/F5D078:{3}%], and [c/F5D078:{4}%] Max HP, gain [c/F5D078:{1}] [c/FF5672:Slashed Dream].
 				'''
@@ -422,7 +422,7 @@ NihilityLedger: {
 
 		EX: {
 			Title: Horizon's Severance
-			Description: When you, an ally, a summon, or a [c/C896FF:Shadow Clone] hit an enemy target afflicted with [c/FF5672:Crimson Knot], an afterimage slices reality open into [c/FF5672:Nihility Domain]. Deals [c/F5D078:{0}%] weapon DMG (True Melee [c/FF5672:Ultimate] DMG) to all enemy targets in the rift, followed by [c/F5D078:{1}] staggered strikes on random enemy targets for [c/F5D078:{2}%] each. Grants [c/F5D078:1] [c/FF5672:Slashed Dream] and inflicts [c/F5D078:1] [c/FF5672:Crimson Knot] on the enemy target with the most stacks. Can trigger once every [c/F5D078:{3:0.#}s], resetting on [c/FF5672:Ultimate] cast.
+			Description: When you, an ally, a summon, or a [c/C896FF:Shadow Clone] hit an enemy target afflicted with [c/FF5672:Crimson Knot], an afterimage slices reality open into [c/FF5672:Nihility Domain]. Deals [c/F5D078:{0}%] weapon DMG (True Melee [c/FF5672:Ultimate] DMG) to all enemy targets in the rift, followed by [c/F5D078:{1}] Bounce strikes on random enemy targets for [c/F5D078:{2}%] each. Grants [c/F5D078:1] [c/FF5672:Slashed Dream] and inflicts [c/F5D078:1] [c/FF5672:Crimson Knot] on the enemy target with the most stacks. Can trigger once every [c/F5D078:{3:0.#}s], resetting on [c/FF5672:Ultimate] cast.
 		}
 	}
 }
@@ -535,7 +535,7 @@ NihilityInscriptions: {
 		Title: Rift of the Void Horizon
 		ShortTitle: Void Horizon
 		CategoryTag: Ruin Inscription · Dimensional Void Portals
-		Description: "[c/FF5672:Stygian Resurge] tears open [c/C896FF:Void Fissures] lasting [c/F5D078:{0}s] at active [c/C896FF:Shadow Clones] (or at the target). Each fissure pulls non-bosses within [c/F5D078:{1}] tiles, slows enemy targets by [c/F5D078:{2}%] inside a [c/F5D078:{3}]-tile core, and deals [c/F5D078:{4}%] weapon DMG (True Melee) every [c/F5D078:{5}s].{6}"
+		Description: "[c/FF5672:Stygian Resurge] tears open [c/C896FF:Void Fissures] lasting [c/F5D078:{0}s] at active [c/C896FF:Shadow Clones] (or at the Primary Target). Each fissure pulls non-bosses within [c/F5D078:{1}] tiles, slows enemy targets by [c/F5D078:{2}%] inside a [c/F5D078:{3}]-tile core, and deals [c/F5D078:{4}%] weapon DMG (True Melee) every [c/F5D078:{5}s].{6}"
 		FallbackDrift: " Without active clones, the fissure drifts toward bosses at [c/F5D078:{0}] tiles/s."
 	}
 

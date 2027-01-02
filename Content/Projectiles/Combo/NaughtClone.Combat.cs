@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -12,6 +13,12 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public sealed partial class NaughtClone : WeepProjectile
 {
+    internal override bool OnBossFightStartClear()
+    {
+        SuppressCycleOnKill = true;
+        return true;
+    }
+
     private void PruneInactiveMarionetteTethers()
     {
         for (int i = MarionetteTetherNPCs.Count - 1; i >= 0; i--)
@@ -34,22 +41,15 @@ public sealed partial class NaughtClone : WeepProjectile
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC npc = Main.npc[i];
-            if (!npc.active || npc.friendly || npc.isLikeATownNPC || npc.lifeMax <= 5)
-                continue;
-
-            bool isDummy = npc.type == NPCID.TargetDummy;
-            if (npc.dontTakeDamage && !isDummy)
+            if (!ChrysosTargeting.IsDamageableEnemyTarget(npc))
                 continue;
 
             float distSq = Vector2.DistanceSquared(Projectile.Center, npc.Center);
             if (distSq >= maxDistSq)
                 continue;
 
-            NPC? anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(npc);
-            if (anchor == null || !anchor.active)
-                continue;
-
-            if (anchor.dontTakeDamage && anchor.type != NPCID.TargetDummy)
+            NPC? anchor = ChrysosTargeting.ResolveTargetAnchor(npc);
+            if (anchor == null || !ChrysosTargeting.IsEnemyTarget(anchor))
                 continue;
 
             if (
@@ -105,26 +105,29 @@ public sealed partial class NaughtClone : WeepProjectile
         SpawnMirrorRainbladeArc(slashStage, dir);
 
         int hitDir = Math.Sign(dir.X);
-        for (int i = 0; i < Main.maxNPCs; i++)
+        var targets = new System.Collections.Generic.List<NPC>(16);
+        ChrysosTargeting.CollectBlastTargets(
+            Projectile.Center,
+            220f,
+            targets,
+            out _,
+            requireDamageable: true
+        );
+        for (int i = 0; i < targets.Count; i++)
         {
-            NPC npc = Main.npc[i];
-            if (
-                npc.active
-                && !npc.friendly
-                && (!npc.dontTakeDamage || npc.type == NPCID.TargetDummy)
-                && Vector2.Distance(Projectile.Center, npc.Center) < 220f
-            )
-            {
-                naughtPlayer.StrikeNPC(
-                    npc,
-                    damage,
-                    hitDir,
-                    crit: null,
-                    knockBack: 4f,
-                    sourceProj: Projectile,
-                    isUltimate: true
-                );
-            }
+            NPC npc = targets[i];
+            if (!ChrysosTargeting.IsDamageableEnemyTarget(npc))
+                continue;
+
+            naughtPlayer.StrikeNPC(
+                npc,
+                damage,
+                hitDir,
+                crit: null,
+                knockBack: 4f,
+                sourceProj: Projectile,
+                isUltimate: true
+            );
         }
     }
 
@@ -174,11 +177,7 @@ public sealed partial class NaughtClone : WeepProjectile
 
         WeepCueRouter.Emit(naughtPlayer, WeepCueId.CloneSyncRupture, centerPos);
 
-        if (
-            hasLiveTarget
-            && target != null
-            && (!target.dontTakeDamage || target.type == NPCID.TargetDummy)
-        )
+        if (hasLiveTarget && ChrysosTargeting.IsDamageableEnemyTarget(target))
             StrikeSheathingCrossSlashTarget(
                 naughtPlayer,
                 target,

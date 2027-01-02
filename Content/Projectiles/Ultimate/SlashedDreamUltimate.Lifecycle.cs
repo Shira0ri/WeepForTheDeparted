@@ -11,6 +11,22 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 public partial class SlashedDreamUltimate : WeepProjectile
 {
+    internal override bool IsUltimateBossResetFirst => true;
+
+    internal override bool OnBossFightStartClear()
+    {
+        AbortForBossStart();
+        return false;
+    }
+
+    internal bool AbortedByBossStart { get; private set; }
+
+    internal void AbortForBossStart()
+    {
+        AbortedByBossStart = true;
+        Projectile.Kill();
+    }
+
     internal static void ApplyUltInvulnerability(Player player)
     {
         player.immune = true;
@@ -48,54 +64,24 @@ public partial class SlashedDreamUltimate : WeepProjectile
             );
     }
 
-    private int ResolveInitialFacingDir(Player owner)
-    {
-        NPC? primary = FindPrimaryTarget();
-        if (primary != null)
-        {
-            float dx = primary.Center.X - owner.MountedCenter.X;
-            if (Math.Abs(dx) > 4f)
-                return dx >= 0f ? 1 : -1;
-        }
-
-        if (WeepNet.Authority)
-        {
-            float dx = owner.GetModPlayer<NaughtPlayer>().AimWorld.X - owner.MountedCenter.X;
-            if (Math.Abs(dx) > 4f)
-                return dx >= 0f ? 1 : -1;
-        }
-
-        return owner.direction >= 0 ? 1 : -1;
-    }
+    private int ResolveInitialFacingDir(Player owner) =>
+        UltimateStrikePlanner.ResolveInitialFacingDir(
+            FindPrimaryTarget(),
+            owner.MountedCenter,
+            WeepNet.Authority,
+            WeepNet.Authority ? owner.GetModPlayer<NaughtPlayer>().AimWorld : Vector2.Zero,
+            owner.direction
+        );
 
     public NPC? FindPrimaryTarget() =>
         Owner == null
             ? null
             : UltimateRainbladeExecutor.FindPrimaryTarget(Owner.MountedCenter, ResolveKnotInfo);
 
-    private NPC? FindPrimaryTargetForCamera()
-    {
-        uint tick = Main.GameUpdateCount;
-        if (
-            cameraDirector.TryGetCachedPrimaryTarget(tick, out NPC? cached, out uint expectedGen)
-            && (
-                cached == null
-                || (
-                    UltimateStrikePlanner.IsValidUltimateTarget(cached)
-                    && cached.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration == expectedGen
-                )
-            )
-        )
-            return cached;
-
-        NPC? target = FindPrimaryTarget();
-        cameraDirector.CachePrimaryTarget(
-            tick,
-            target != null ? target.whoAmI : -1,
-            target != null ? target.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration : 0u
+    private NPC? FindPrimaryTargetForCamera() =>
+        cameraDirector.ResolvePrimaryTarget(Main.GameUpdateCount, FindPrimaryTarget, static npc =>
+            npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().SpawnGeneration
         );
-        return target;
-    }
 
     public override void OnKill(int timeLeft)
     {
@@ -117,13 +103,19 @@ public partial class SlashedDreamUltimate : WeepProjectile
             )
         )
         {
-            if (WeepNet.Authority)
+            bool immediateCam =
+                !AbortedByBossStart && (!slotPlayer.active || slotPlayer.dead || slotPlayer.ghost);
+            if (AbortedByBossStart)
+                np.ClearReplicaUltimateFlag();
+            else if (WeepNet.Authority)
                 np.StartUltimateRecastCooldown();
-            bool immediateCam = !slotPlayer.active || slotPlayer.dead || slotPlayer.ghost;
+            if (!immediateCam)
+                np.ReleaseSuspendedStatePostUltimate();
             np.ResetUltVisualAndCameraState(immediateCamera: immediateCam);
 
             if (
-                WeepNet.Authority
+                !AbortedByBossStart
+                && WeepNet.Authority
                 && slotPlayer.active
                 && !slotPlayer.dead
                 && sheathDamageDone
@@ -134,7 +126,16 @@ public partial class SlashedDreamUltimate : WeepProjectile
             if (Main.netMode == NetmodeID.Server)
                 Publish(ended: true, casterOverride: np);
             if (WeepNet.Authority)
-                DomainNet.EndUlt(np, IsPartialDomain, interruptedBeforeClick: !sheathDamageDone);
+            {
+                if (AbortedByBossStart)
+                    DomainNet.AbortForBossStart(np);
+                else
+                    DomainNet.EndUlt(
+                        np,
+                        IsPartialDomain,
+                        interruptedBeforeClick: !sheathDamageDone
+                    );
+            }
         }
 
         DismemberNet.EndCast(ownerSlot, CastId);
@@ -142,33 +143,17 @@ public partial class SlashedDreamUltimate : WeepProjectile
         finaleExecutor.ClearPendingHits();
         Scene.Clear();
 
-        ApplyPostUltimateSiphonHaste();
-    }
-
-    private void ApplyPostUltimateSiphonHaste()
-    {
         if (
-            WeepNet.Authority
+            !AbortedByBossStart
+            && WeepNet.Authority
             && Owner != null
-            && Owner.active
-            && !Owner.dead
-            && !Owner.ghost
-            && finaleExecutor.TotalKnotsDetonatedInUlt > 0
+            && Owner.TryGetModPlayer<NaughtPlayer>(out var siphonNp)
         )
-        {
-            var naughtPlayer = Owner.GetModPlayer<NaughtPlayer>();
-            if (naughtPlayer.HasDepartedSiphon)
-            {
-                naughtPlayer.SiphonMoveSpeedTimer = UltimateRainbladeExecutor.SiphonMoveSpeedTicks;
-                if (Owner.whoAmI == Main.myPlayer)
-                {
-                    UltimateCuePresenter.SpawnSiphonHasteFeedback(
-                        CasterProjectile.Slot(Projectile),
-                        Owner.Center,
-                        Owner.MountedCenter
-                    );
-                }
-            }
-        }
+            finaleExecutor.ApplyPostUltimateSiphonHaste(
+                Owner,
+                CasterProjectile.Slot(Projectile),
+                siphonNp.HasDepartedSiphon,
+                ticks => siphonNp.SiphonMoveSpeedTimer = ticks
+            );
     }
 }

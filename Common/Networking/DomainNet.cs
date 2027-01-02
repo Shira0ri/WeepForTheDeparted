@@ -26,6 +26,7 @@ internal static partial class DomainNet
         internal byte Phase,
             Wave;
         internal bool IsPartial;
+        internal bool MechanicallyEnded;
         internal int HoldTicks;
         internal Vector2 Origin,
             CloseCenter,
@@ -130,20 +131,30 @@ internal static partial class DomainNet
         return maxRadius + NihilityDomainVisualTuning.RevealSurgeDistance * s2 * s2;
     }
 
-    private static bool Eligible(Field field) =>
+    private static bool IsVisuallyPresent(Field? field) =>
         field != null && field.Phase != 0 && (field.Phase != 3 || field.Radius > 0f);
 
+    private static bool IsMechanicallyActive(Field? field) =>
+        IsVisuallyPresent(field) && !field!.MechanicallyEnded;
+
     internal static bool IsActive(int slot) =>
-        (uint)slot < (uint)fields.Length && Eligible(fields[slot]);
+        (uint)slot < (uint)fields.Length && IsMechanicallyActive(fields[slot]);
 
     internal static bool IsFullActive(int slot) =>
-        (uint)slot < (uint)fields.Length && Eligible(fields[slot]) && !fields[slot].IsPartial;
+        (uint)slot < (uint)fields.Length
+        && IsMechanicallyActive(fields[slot])
+        && !fields[slot].IsPartial;
 
-    internal static bool CanCast(int slot) => fields[slot] is { IsPartial: false, Phase: 1 or 2 };
+    internal static bool CanCast(int slot) =>
+        fields[slot] is { IsPartial: false, MechanicallyEnded: false, Phase: 1 or 2 };
 
     internal static bool Contains(int slot, Vector2 position)
     {
-        if ((uint)slot >= (uint)fields.Length || fields[slot] is not { } field || !Eligible(field))
+        if (
+            (uint)slot >= (uint)fields.Length
+            || fields[slot] is not { } field
+            || !IsMechanicallyActive(field)
+        )
             return false;
         if (Main.netMode == NetmodeID.SinglePlayer && !field.IsPartial && field.Phase == 2)
             return true;
@@ -174,7 +185,7 @@ internal static partial class DomainNet
         if ((field.IsPartial || field.Phase == 3) && !ChrysosDebug.BypassActiveLocks)
             return;
 
-        if (field.Phase is 1 or 2 && !field.IsPartial)
+        if (field.Phase is 1 or 2 && !field.IsPartial && !field.MechanicallyEnded)
         {
             field.StartRadius = field.Radius;
             field.Phase = 3;
@@ -188,6 +199,7 @@ internal static partial class DomainNet
                 return;
 
             field.IsPartial = false;
+            field.MechanicallyEnded = false;
             field.HoldTicks = WeepBalance.Active.DomainHoldDurationTicks;
             caster.DomainHoldTimer = field.HoldTicks;
             field.Phase = 1;
@@ -211,7 +223,7 @@ internal static partial class DomainNet
         if (field == null || !caster.MatchesSession(field.Session))
             fields[slot] = field = new Field { Session = caster.NetworkSession };
 
-        if (!field.IsPartial && field.Phase is 1 or 2 or 3 && Eligible(field))
+        if (!field.IsPartial && field.Phase is 1 or 2 or 3 && IsMechanicallyActive(field))
         {
             field.Phase = 2;
             field.PhaseDuration = 0;
@@ -222,6 +234,7 @@ internal static partial class DomainNet
         }
 
         field.IsPartial = true;
+        field.MechanicallyEnded = false;
         field.Phase = 2;
         field.Wave = 0;
         field.PhaseDuration = 0;
@@ -321,11 +334,43 @@ internal static partial class DomainNet
         field.Phase = field.Wave = 0;
         field.PhaseDuration = field.WaveDuration = 0;
         field.IsPartial = false;
+        field.MechanicallyEnded = false;
         field.HoldTicks = 0;
         field.StartRadius = 0f;
         field.WaveStartRadius = 0f;
         caster.DomainHoldTimer = 0;
         field.Start = field.WaveStart = WeepNet.Tick;
+        Send(slot);
+    }
+
+    internal static void AbortForBossStart(NaughtPlayer caster)
+    {
+        int slot = caster.Player.whoAmI;
+        if (
+            (uint)slot >= (uint)fields.Length
+            || fields[slot] is not { Phase: > 0 } field
+            || !caster.MatchesSession(field.Session)
+        )
+            return;
+
+        bool alreadyMechanicallyEnded = field.MechanicallyEnded && field.Phase == 3;
+        field.MechanicallyEnded = true;
+        field.HoldTicks = 0;
+        caster.DomainHoldTimer = 0;
+
+        if (!alreadyMechanicallyEnded)
+        {
+            float currentRadius = field.Wave == 3 ? field.WaveRadius : field.Radius;
+            field.StartRadius = currentRadius > 16f ? currentRadius : field.ActiveMaxRadius;
+            field.Wave = 0;
+            field.WaveDuration = 0;
+            field.Phase = 3;
+            field.PhaseDuration = ScalePhaseDuration(BaseCloseDurationTicks);
+            field.CloseCenter = caster.Player.Center;
+            field.Start = WeepNet.Tick;
+            WeepCueRouter.Emit(caster, WeepCueId.DomainClose, field.CloseCenter);
+        }
+
         Send(slot);
     }
 
@@ -347,7 +392,7 @@ internal static partial class DomainNet
         {
             Field field = fields[i];
             Player caster = Main.player[i];
-            if (!Eligible(field) || caster is not { active: true, dead: false })
+            if (!IsVisuallyPresent(field) || caster is not { active: true, dead: false })
                 continue;
 
             var naught = caster.GetModPlayer<NaughtPlayer>();

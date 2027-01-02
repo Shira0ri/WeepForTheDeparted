@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -243,8 +244,7 @@ internal sealed class CrimsonKnotCrucibleController
             NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
             if (
                 anchor == null
-                || !anchor.active
-                || (anchor.dontTakeDamage && anchor.type != NPCID.TargetDummy)
+                || !ChrysosTargeting.IsEnemyTarget(anchor)
                 || !crucibleTouchedAnchors.Add(anchor.whoAmI)
             )
                 continue;
@@ -280,13 +280,7 @@ internal sealed class CrimsonKnotCrucibleController
     }
 
     internal static bool IsLifeRegenCandidate(NPC? npc, bool isAuthority, bool isTimeFrozen) =>
-        isAuthority
-        && !isTimeFrozen
-        && npc != null
-        && npc.active
-        && !npc.friendly
-        && !npc.isLikeATownNPC
-        && (!npc.dontTakeDamage || npc.type == NPCID.TargetDummy);
+        isAuthority && !isTimeFrozen && ChrysosTargeting.IsDamageableEnemyTarget(npc);
 
     internal static void TryDetonateAnchor(
         NPC npc,
@@ -294,7 +288,7 @@ internal sealed class CrimsonKnotCrucibleController
         ref bool playedAudio
     )
     {
-        if (!npc.active || npc.friendly || npc.isLikeATownNPC || npc.lifeMax <= 5)
+        if (!ChrysosTargeting.IsEnemyTarget(npc))
             return;
 
         NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);

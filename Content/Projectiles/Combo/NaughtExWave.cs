@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -36,7 +37,6 @@ public sealed partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEl
     private const int BounceIntervalTicks = 3;
 
     private static readonly List<NPC> candidateScratch = new(32);
-    private static readonly HashSet<int> seenAnchorScratch = new(32);
 
     public override string Texture => "ChrysosLib/Assets/Textures/SlashBrush01";
 
@@ -302,7 +302,13 @@ public sealed partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEl
         List<NPC> targets;
         try
         {
-            CollectValidSplitTargets(profile.ExFollowUpRiftRadiusPx);
+            ChrysosTargeting.CollectAoeTargets(
+                Projectile.Center,
+                candidateScratch,
+                out _,
+                customRadiusPx: profile.ExFollowUpRiftRadiusPx,
+                requireDamageable: true
+            );
             if (candidateScratch.Count == 0)
                 return;
             targets = new List<NPC>(candidateScratch);
@@ -310,7 +316,6 @@ public sealed partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEl
         finally
         {
             candidateScratch.Clear();
-            seenAnchorScratch.Clear();
         }
 
         int aoeDamage = naughtPlayer.GetNaughtDamage(profile.ExFollowUpAoeMult);
@@ -423,20 +428,14 @@ public sealed partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEl
             return;
 
         NaughtBalanceProfile profile = WeepBalance.Active;
-        NPC target;
-        try
-        {
-            CollectValidSplitTargets(profile.ExFollowUpRiftRadiusPx);
-            if (candidateScratch.Count == 0)
-                return;
-
-            target = candidateScratch[Main.rand.Next(candidateScratch.Count)];
-        }
-        finally
-        {
-            candidateScratch.Clear();
-            seenAnchorScratch.Clear();
-        }
+        NPC? target = ChrysosTargeting.SelectBounceTarget(
+            owner.MountedCenter,
+            Main.rand,
+            customRadiusPx: null,
+            requireDamageable: true
+        );
+        if (target == null)
+            return;
 
         var naughtPlayer = owner.GetModPlayer<NaughtPlayer>();
         int bounceDamage = naughtPlayer.GetNaughtDamage(profile.ExFollowUpBounceMult);
@@ -462,30 +461,6 @@ public sealed partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEl
             WeepBalance.SureHitMiniCutHoldTicks
         );
     }
-
-    private void CollectValidSplitTargets(float radiusPx)
-    {
-        candidateScratch.Clear();
-        seenAnchorScratch.Clear();
-        float radiusSq = radiusPx * radiusPx;
-
-        foreach (NPC npc in Main.ActiveNPCs)
-        {
-            if (npc.friendly || npc.lifeMax <= 5 || !IsEligibleSplitTarget(npc))
-                continue;
-
-            NPC anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(npc) ?? npc;
-            if (!IsEligibleSplitTarget(anchor) || !seenAnchorScratch.Add(anchor.whoAmI))
-                continue;
-
-            Vector2 closest = anchor.Hitbox.ClosestPointInRect(Projectile.Center);
-            if (Vector2.DistanceSquared(Projectile.Center, closest) <= radiusSq)
-                candidateScratch.Add(anchor);
-        }
-    }
-
-    private static bool IsEligibleSplitTarget(NPC npc) =>
-        npc.active && !npc.dontTakeDamage && (!npc.immortal || npc.type == NPCID.TargetDummy);
 
     private NPC? ResolveLiveTarget()
     {

@@ -172,15 +172,7 @@ public partial class NaughtDash : WeepProjectile
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC npc = Main.npc[i];
-            if (
-                npc == null
-                || !npc.active
-                || npc.friendly
-                || npc.isLikeATownNPC
-                || npc.lifeMax <= 5
-                || (npc.dontTakeDamage && npc.type != NPCID.TargetDummy)
-                || hitNPCs.Contains(npc.whoAmI)
-            )
+            if (!ChrysosTargeting.IsDamageableEnemyTarget(npc) || hitNPCs.Contains(npc.whoAmI))
                 continue;
 
             if (!DoesDashPathHit(npc, checkSweptPath, inflatePx: slashInflatePx))
@@ -237,14 +229,7 @@ public partial class NaughtDash : WeepProjectile
         }
     }
 
-    private static bool IsFleetingStepTarget(NPC npc)
-    {
-        if (npc == null || !npc.active || npc.friendly || npc.isLikeATownNPC || npc.lifeMax <= 5)
-            return false;
-        return !npc.dontTakeDamage
-            || CrimsonKnotGlobalNpc.IsBossTarget(npc)
-            || npc.type == NPCID.TargetDummy;
-    }
+    private static bool IsFleetingStepTarget(NPC npc) => ChrysosTargeting.IsEnemyTarget(npc);
 
     private void TryTriggerFleetingStep(NaughtPlayer naughtPlayer, bool checkSweptPath)
     {

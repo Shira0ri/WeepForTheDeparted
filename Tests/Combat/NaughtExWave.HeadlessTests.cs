@@ -51,11 +51,12 @@ public partial class NaughtExWave
             var wave = (NaughtExWave)new NaughtExWave().NewInstance(new Projectile { owner = 0 });
             NPC target = Main.npc[0];
             target.active = true;
+            target.life = 100;
             target.lifeMax = 100;
             target.realLife = -1;
             target.position = new Vector2(10000f, 0f);
             wave.ExecuteRandomBounceHit();
-            bool emptyBounceReleased = candidateScratch.Count == 0 && seenAnchorScratch.Count == 0;
+            bool emptyBounceReleased = candidateScratch.Count == 0;
 
             target.position = Vector2.Zero;
             Main.rand = new FailingBounceRandom();
@@ -78,7 +79,7 @@ public partial class NaughtExWave
                 throw new InvalidOperationException(
                     "Bounce did not reach random target selection."
                 );
-            if (candidateScratch.Count != 0 || seenAnchorScratch.Count != 0)
+            if (candidateScratch.Count != 0)
                 throw new InvalidOperationException(
                     "EX scratch retained targets after interrupted bounce selection."
                 );
@@ -90,7 +91,6 @@ public partial class NaughtExWave
         finally
         {
             candidateScratch.Clear();
-            seenAnchorScratch.Clear();
             Main.netMode = savedMode;
             Main.npc = savedNpcs;
             Main.player[0] = savedOwner;
@@ -102,7 +102,7 @@ public partial class NaughtExWave
     {
         public override int Next(int maxValue)
         {
-            if (maxValue != 1 || candidateScratch.Count != 1 || seenAnchorScratch.Count != 1)
+            if (maxValue != 1)
                 throw new InvalidOperationException(
                     "Bounce did not collect its target before selection."
                 );

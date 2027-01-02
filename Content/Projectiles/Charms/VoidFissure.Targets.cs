@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -21,22 +22,11 @@ public sealed partial class VoidFissure
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC npc = Main.npc[i];
-            if (!npc.active || npc.friendly || npc.immortal || npc.lifeMax <= 5)
-                continue;
-
-            bool isBoss =
-                npc.boss
-                || NPCID.Sets.ShouldBeCountedAsBoss[npc.type]
-                || (
-                    npc.realLife >= 0
-                    && npc.realLife < Main.maxNPCs
-                    && Main.npc[npc.realLife].active
-                    && (
-                        Main.npc[npc.realLife].boss
-                        || NPCID.Sets.ShouldBeCountedAsBoss[Main.npc[npc.realLife].type]
-                    )
-                );
-            if (!isBoss)
+            if (
+                !ChrysosTargeting.IsEnemyTarget(npc)
+                || npc.immortal
+                || !ChrysosTargeting.IsBossTarget(npc)
+            )
                 continue;
 
             float dSq = Vector2.DistanceSquared(origin, npc.Center);
@@ -53,31 +43,16 @@ public sealed partial class VoidFissure
     private static bool IsValidCrowdControlTarget(NPC npc)
     {
         if (
-            npc.boss
-            || NPCID.Sets.ShouldBeCountedAsBoss[npc.type]
-            || npc.townNPC
-            || npc.isLikeATownNPC
+            !ChrysosTargeting.IsDamageableEnemyTarget(npc)
+            || ChrysosTargeting.IsBossTarget(npc)
             || npc.immortal
             || npc.type == NPCID.TargetDummy
-            || npc.lifeMax <= 5
+            || npc.knockBackResist <= 0f
         )
             return false;
 
-        if (npc.knockBackResist <= 0f)
-            return false;
-
         // Multi-segment worm safety: never pull body/tail segments or any segment of a boss worm
-        if (npc.realLife >= 0)
-        {
-            if (npc.realLife != npc.whoAmI || npc.realLife >= Main.maxNPCs)
-                return false;
-
-            NPC head = Main.npc[npc.realLife];
-            if (!head.active || head.boss || NPCID.Sets.ShouldBeCountedAsBoss[head.type])
-                return false;
-        }
-
-        return true;
+        return npc.realLife < 0 || npc.realLife == npc.whoAmI;
     }
 
     private void ApplyVortexPull(NPC npc, float dist)

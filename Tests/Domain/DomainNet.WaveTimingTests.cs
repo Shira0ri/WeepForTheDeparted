@@ -178,7 +178,7 @@ internal static partial class DomainNet
                 throw new InvalidOperationException("Closure masks diverged in origin.");
         }
         CheckWaveValue(field.Radius, 0f);
-        if (!ValidDurations(field))
+        if (!DomainNetCodec.ValidDurations(ToPacketState(field, field.Revision)))
             throw new InvalidOperationException("Unified closure rejected by packet validation.");
     }
 

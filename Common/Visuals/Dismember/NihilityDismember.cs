@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -98,8 +99,7 @@ public partial class NihilityDismember : ModSystem
 
         bool trackLive =
             cast != 0
-            || npc.boss
-            || NPCID.Sets.ShouldBeCountedAsBoss[npc.type]
+            || ChrysosTargeting.IsBossTarget(npc)
             || npc.realLife >= 0
             || npc.type == NPCID.TargetDummy
             || !npc.noGravity

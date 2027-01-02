@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -112,10 +113,7 @@ internal sealed class CrimsonKnotMarionetteController
                 int targetId = target.whoAmI;
                 if (
                     (uint)targetId >= (uint)countsByNpc.Length
-                    || !target.active
-                    || target.friendly
-                    || target.isLikeATownNPC
-                    || (target.dontTakeDamage && target.type != NPCID.TargetDummy)
+                    || !ChrysosTargeting.IsDamageableEnemyTarget(target)
                 )
                     continue;
 

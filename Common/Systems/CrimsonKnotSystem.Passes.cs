@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -55,11 +56,7 @@ public partial class CrimsonKnotSystem : ModSystem
         {
             NPC npc = Main.npc[i];
             if (
-                !npc.active
-                || npc.friendly
-                || npc.isLikeATownNPC
-                || npc.lifeMax <= 5
-                || (npc.dontTakeDamage && npc.type != NPCID.TargetDummy)
+                !ChrysosTargeting.IsDamageableEnemyTarget(npc)
                 || Vector2.DistanceSquared(clonePos, npc.Hitbox.ClosestPointInRect(clonePos))
                     >= radiusSq
             )
@@ -85,13 +82,7 @@ public partial class CrimsonKnotSystem : ModSystem
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC npc = Main.npc[i];
-            if (
-                !npc.active
-                || npc.friendly
-                || npc.isLikeATownNPC
-                || npc.lifeMax <= 5
-                || (npc.dontTakeDamage && npc.type != NPCID.TargetDummy)
-            )
+            if (!ChrysosTargeting.IsDamageableEnemyTarget(npc))
                 continue;
 
             NPC? anchor = CrimsonKnotGlobalNpc.ResolveKnotAnchor(npc);

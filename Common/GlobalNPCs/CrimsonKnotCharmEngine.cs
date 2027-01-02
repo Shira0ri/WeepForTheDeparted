@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -120,11 +121,7 @@ internal static class CrimsonKnotCharmEngine
     }
 
     internal static bool IsCrucibleOverlapCandidate(NPC npc, Vector2 clonePos, float radiusSq) =>
-        npc.active
-        && !npc.friendly
-        && !npc.isLikeATownNPC
-        && npc.lifeMax > 5
-        && (!npc.dontTakeDamage || npc.type == NPCID.TargetDummy)
+        ChrysosTargeting.IsDamageableEnemyTarget(npc)
         && Vector2.DistanceSquared(clonePos, npc.Hitbox.ClosestPointInRect(clonePos)) < radiusSq;
 
     internal static void AmplifyCrucibleLifeRegen(

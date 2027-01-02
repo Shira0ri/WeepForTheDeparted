@@ -92,29 +92,16 @@ internal sealed class ThunderCoreBarrageController
     private NPC? ResolveTarget(Vector2 playerMountedCenter)
     {
         NPC? primary = primaryTarget.Resolve();
-        if (primary != null && IsValidTarget(primary))
+        if (primary != null && ChrysosTargeting.IsDamageableEnemyTarget(primary))
             return primary;
 
-        NPC? nearest = null;
-        float bestDistSq = 1600f * 1600f;
-        for (int i = 0; i < Main.maxNPCs; i++)
-        {
-            NPC candidate = Main.npc[i];
-            if (!IsValidTarget(candidate))
-                continue;
-
-            float dSq = Vector2.DistanceSquared(playerMountedCenter, candidate.Center);
-            if (dSq < bestDistSq)
-            {
-                bestDistSq = dSq;
-                nearest = candidate;
-            }
-        }
-
-        primaryTarget = WeepNpcRef.Of(nearest?.whoAmI ?? -1);
-        return nearest;
+        NPC? fallback = ChrysosTargeting.SelectPrimaryTarget(
+            playerMountedCenter,
+            1600f,
+            requireDamageable: true,
+            routeToClosestDamageableSegment: true
+        );
+        primaryTarget = WeepNpcRef.Of(fallback?.whoAmI ?? -1);
+        return fallback;
     }
-
-    private static bool IsValidTarget(NPC npc) =>
-        npc.active && !npc.friendly && (!npc.dontTakeDamage || npc.type == NPCID.TargetDummy);
 }

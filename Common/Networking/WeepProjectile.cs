@@ -15,6 +15,10 @@ public abstract class WeepProjectile : ModProjectile, IWeepCasterProjectile
 
     internal virtual bool ExemptFromTimeStop => false;
 
+    internal virtual bool IsUltimateBossResetFirst => false;
+
+    internal virtual bool OnBossFightStartClear() => true;
+
     internal virtual WeepBalance.ProjectileKind ProjectileKind => WeepBalance.ProjectileKind.None;
 
     internal virtual void OnCasterLost() { }

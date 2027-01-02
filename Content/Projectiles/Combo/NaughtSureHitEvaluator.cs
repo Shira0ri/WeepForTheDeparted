@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -14,15 +15,9 @@ internal static class NaughtSureHitEvaluator
     private const float SureHitPointBlankGraceSq =
         WeepBalance.SureHitPointBlankGracePx * WeepBalance.SureHitPointBlankGracePx;
 
-    internal static bool IsSureHitCandidate(NPC npc)
-    {
-        bool isDummy = npc.type == NPCID.TargetDummy;
-        return npc.active
-            && !npc.friendly
-            && !npc.dontTakeDamage
-            && npc.lifeMax > 5
-            && (!npc.immortal || isDummy);
-    }
+    internal static bool IsSureHitCandidate(NPC npc) =>
+        ChrysosTargeting.IsDamageableEnemyTarget(npc)
+        && (!npc.immortal || npc.type == NPCID.TargetDummy);
 
     internal static bool IsSureHitTarget(
         Vector2 ownerCenter,

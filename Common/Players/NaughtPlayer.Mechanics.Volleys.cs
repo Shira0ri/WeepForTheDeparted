@@ -86,11 +86,8 @@ public partial class NaughtPlayer : ModPlayer
         Dictionary<WeepNpcRef, int>? dashHitCounts = null
     )
     {
-        NPC? target = FindPrioritizedEnemy(
+        NPC? target = CrimsonKnotTargeting.SelectOctoboltBlastTarget(
             preferredOrigin,
-            1800f,
-            ignoreMaxedKnots: false,
-            ignoreInvulnerable: true,
             dashHitCounts
         );
         if (IsValidCycleSlashTarget(target))
@@ -98,11 +95,8 @@ public partial class NaughtPlayer : ModPlayer
 
         if (preferredOrigin != Player.MountedCenter)
         {
-            target = FindPrioritizedEnemy(
+            target = CrimsonKnotTargeting.SelectOctoboltBlastTarget(
                 Player.MountedCenter,
-                1800f,
-                ignoreMaxedKnots: false,
-                ignoreInvulnerable: true,
                 dashHitCounts
             );
             if (IsValidCycleSlashTarget(target))

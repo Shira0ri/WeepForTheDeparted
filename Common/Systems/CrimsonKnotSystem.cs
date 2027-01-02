@@ -87,10 +87,15 @@ public partial class CrimsonKnotSystem : ModSystem
         ModContent.GetInstance<CrimsonKnotSystem>()?.vanillaEoWMilestones.Remove(session);
     }
 
-    public override void ClearWorld()
+    internal void ResetVanillaEoWState()
     {
         vanillaEoWPeakTotalLife = 0;
         vanillaEoWMilestones.Clear();
+    }
+
+    public override void ClearWorld()
+    {
+        ResetVanillaEoWState();
         DebuffTick = 0;
         ClearProjectileCooldowns();
     }
@@ -226,9 +231,7 @@ public partial class CrimsonKnotSystem : ModSystem
 
             int sourceId = sourceNpc.whoAmI;
             if (
-                !sourceNpc.active
-                || sourceNpc.friendly
-                || sourceNpc.isLikeATownNPC
+                !ChrysosTargeting.IsEnemyTarget(sourceNpc)
                 || !sourceNpc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var sourceData)
             )
                 continue;
@@ -270,10 +273,7 @@ public partial class CrimsonKnotSystem : ModSystem
             if (targetNpc == null || targetNpc.whoAmI == sourceId)
                 continue;
             if (
-                !targetNpc.active
-                || targetNpc.friendly
-                || targetNpc.isLikeATownNPC
-                || (targetNpc.dontTakeDamage && targetNpc.type != NPCID.TargetDummy)
+                !ChrysosTargeting.IsEnemyTarget(targetNpc)
                 || (debuffType < targetNpc.buffImmune.Length && targetNpc.buffImmune[debuffType])
                 || !targetNpc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var targetData)
             )
@@ -328,13 +328,10 @@ public partial class CrimsonKnotSystem : ModSystem
     private static void ApplyMarionetteCrowdControlToNpc(NPC npc)
     {
         if (
-            !npc.active
-            || npc.friendly
-            || npc.isLikeATownNPC
+            !ChrysosTargeting.IsEnemyTarget(npc)
             || npc.immortal
-            || npc.CountsAsACritter
             || npc.type == NPCID.TargetDummy
-            || CrimsonKnotGlobalNpc.IsBossTarget(npc)
+            || ChrysosTargeting.IsBossTarget(npc)
             || !npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var kd)
             || kd.MarionetteTetherCount <= 0
         )

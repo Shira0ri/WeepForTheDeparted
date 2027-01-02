@@ -135,6 +135,31 @@ internal sealed class UltimateFinaleExecutor
             host.SpawnHealFeedback(ownerPlayer.Center, ownerPlayer.MountedCenter);
     }
 
+    internal void ApplyPostUltimateSiphonHaste(
+        Player owner,
+        int ownerSlot,
+        bool hasDepartedSiphon,
+        Action<int> setSiphonMoveSpeedTimer
+    )
+    {
+        if (
+            !owner.active
+            || owner.dead
+            || owner.ghost
+            || !hasDepartedSiphon
+            || TotalKnotsDetonatedInUlt <= 0
+        )
+            return;
+
+        setSiphonMoveSpeedTimer(UltimateRainbladeExecutor.SiphonMoveSpeedTicks);
+        if (owner.whoAmI == Main.myPlayer)
+            UltimateCuePresenter.SpawnSiphonHasteFeedback(
+                ownerSlot,
+                owner.Center,
+                owner.MountedCenter
+            );
+    }
+
     [StructLayout(LayoutKind.Auto)]
     internal readonly record struct ResurgeContext(
         int OwnerSlot,
@@ -456,20 +481,20 @@ internal sealed class UltimateFinaleExecutor
                 continue;
 
             NPC target = Main.npc[hit.NpcWhoAmI];
-            if (
-                !target.active
-                || target.life <= 0
-                || target.friendly
-                || (target.dontTakeDamage && target.type != NPCID.TargetDummy)
-                || host.GetSpawnGeneration(target) != hit.Generation
-            )
+            if (host.GetSpawnGeneration(target) != hit.Generation)
                 continue;
 
-            if (primaryTarget == null || target.boss)
-                primaryTarget = target;
+            NPC? strikeTarget = ChrysosTargeting.IsDamageableEnemyTarget(target)
+                ? target
+                : ChrysosTargeting.FindClosestDamageableSegment(target, ctx.OwnerCenter);
+            if (strikeTarget == null)
+                continue;
 
-            host.StrikeNpcCritical(target, hit.Damage, ctx.LockedFacingDir, 10f);
-            host.SpawnResurgeImpactVisuals(target.Center);
+            if (primaryTarget == null || ChrysosTargeting.IsBossTarget(strikeTarget))
+                primaryTarget = strikeTarget;
+
+            host.StrikeNpcCritical(strikeTarget, hit.Damage, ctx.LockedFacingDir, 10f);
+            host.SpawnResurgeImpactVisuals(strikeTarget.Center);
         }
 
         return primaryTarget;

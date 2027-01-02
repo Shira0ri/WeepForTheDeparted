@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.ID;
@@ -179,10 +180,7 @@ public partial class BloodBlossomNeedle : WeepProjectile
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC npc = Main.npc[i];
-            if (!npc.active || npc.friendly || npc.dontTakeDamage || npc.lifeMax <= 5)
-                continue;
-
-            if (!npc.CanBeChasedBy() && npc.type != NPCID.TargetDummy)
+            if (!ChrysosTargeting.IsDamageableEnemyTarget(npc))
                 continue;
 
             if (

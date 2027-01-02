@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using ChrysosLib;
 using Terraria;
 using Terraria.ID;
 using Terraria.ModLoader;
@@ -19,10 +20,22 @@ public class WeepForTheDepartedMod : Mod
     {
         WeepModRuntime.Bind(() => GetPacket(), Logger);
         WeepCompatibility.Load();
+        ChrysosBossTracker.SubscribeBossFightStarted(
+            CrimsonKnotSystemBossReset.OnBossFightStartedServer
+        );
+        ChrysosBossTracker.SubscribeBossFightStartedClient(
+            CrimsonKnotSystemBossReset.OnBossFightStartedClient
+        );
     }
 
     public override void Unload()
     {
+        ChrysosBossTracker.UnsubscribeBossFightStarted(
+            CrimsonKnotSystemBossReset.OnBossFightStartedServer
+        );
+        ChrysosBossTracker.UnsubscribeBossFightStartedClient(
+            CrimsonKnotSystemBossReset.OnBossFightStartedClient
+        );
         OctoboltVolleyController.ClearStaticScratch();
         WeepProjectileKinds.Clear();
         WeepBalance.AdvanceWorldGeneration();

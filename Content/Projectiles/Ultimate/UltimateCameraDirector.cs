@@ -107,6 +107,33 @@ internal sealed class UltimateCameraDirector
         cachedPrimaryTargetGen = generation;
     }
 
+    internal NPC? ResolvePrimaryTarget(
+        uint tick,
+        Func<NPC?> findPrimaryTarget,
+        Func<NPC, uint> getSpawnGeneration
+    )
+    {
+        if (
+            TryGetCachedPrimaryTarget(tick, out NPC? cached, out uint expectedGen)
+            && (
+                cached == null
+                || (
+                    UltimateStrikePlanner.IsValidUltimateTarget(cached)
+                    && getSpawnGeneration(cached) == expectedGen
+                )
+            )
+        )
+            return cached;
+
+        NPC? target = findPrimaryTarget();
+        CachePrimaryTarget(
+            tick,
+            target != null ? target.whoAmI : -1,
+            target != null ? getSpawnGeneration(target) : 0u
+        );
+        return target;
+    }
+
     internal static Vector2 ComputeResurgeFrameScreenPos(
         Vector2 targetWorld,
         int facingDir,

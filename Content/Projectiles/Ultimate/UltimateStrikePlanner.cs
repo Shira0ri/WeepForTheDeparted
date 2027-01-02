@@ -12,18 +12,31 @@ namespace WeepForTheDeparted.Content.Projectiles;
 
 internal static class UltimateStrikePlanner
 {
-    internal static bool IsValidUltimateTarget(NPC? npc)
+    internal static bool IsValidUltimateTarget(NPC? npc) => ChrysosTargeting.IsEnemyTarget(npc);
+
+    internal static int ResolveInitialFacingDir(
+        NPC? primary,
+        Vector2 ownerMountedCenter,
+        bool hasAuthorityAim,
+        Vector2 aimWorld,
+        int ownerDirection
+    )
     {
-        if (npc == null || !npc.active || npc.life <= 0 || npc.friendly || npc.isLikeATownNPC)
-            return false;
+        if (primary != null)
+        {
+            float dx = primary.Center.X - ownerMountedCenter.X;
+            if (MathF.Abs(dx) > 4f)
+                return dx >= 0f ? 1 : -1;
+        }
 
-        if (npc.type == NPCID.TargetDummy)
-            return true;
+        if (hasAuthorityAim)
+        {
+            float dx = aimWorld.X - ownerMountedCenter.X;
+            if (MathF.Abs(dx) > 4f)
+                return dx >= 0f ? 1 : -1;
+        }
 
-        if (npc.boss || NPCID.Sets.ShouldBeCountedAsBoss[npc.type] || npc.realLife >= 0)
-            return true;
-
-        return npc.CanBeChasedBy();
+        return ownerDirection >= 0 ? 1 : -1;
     }
 
     internal static int ResolveResurgeFacingDir(

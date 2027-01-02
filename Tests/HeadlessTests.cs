@@ -85,6 +85,7 @@ public static partial class HeadlessTests
         Run("ScreenBreakFinisherTests.Run", ScreenBreakFinisherTests.Run);
         Run("UltimateChoreographyTests.Run", UltimateChoreographyTests.Run);
         Run("NaughtPlayerStateTests.Run", NaughtPlayerStateTests.Run);
+        Run("B01TargetingAndBossResetTests.Run", B01TargetingAndBossResetTests.Run);
         Run("KnotVisualPolicyTests.Run", KnotVisualPolicyTests.Run);
         Run("DebuffRewardPolicyTests.Run", DebuffRewardPolicyTests.Run);
         Run(nameof(NihilityAfterimageRenderer.RunRimTests), NihilityAfterimageRenderer.RunRimTests);

@@ -1,4 +1,5 @@
 using System;
+using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
 using Terraria.Audio;
@@ -174,13 +175,7 @@ public partial class NaughtCycleSlash : WeepProjectile
     private NPC? ResolveTarget()
     {
         NPC? npc = targetRef.Resolve();
-        return
-            npc != null
-            && !npc.friendly
-            && !npc.isLikeATownNPC
-            && (npc.type == NPCID.TargetDummy || !npc.dontTakeDamage)
-            ? npc
-            : null;
+        return ChrysosTargeting.IsDamageableEnemyTarget(npc) ? npc : null;
     }
 
     public override void AI()

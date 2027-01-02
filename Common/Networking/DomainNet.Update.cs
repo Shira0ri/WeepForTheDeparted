@@ -35,6 +35,7 @@ internal static partial class DomainNet
         field.Phase = field.Wave = 0;
         field.PhaseDuration = field.WaveDuration = 0;
         field.IsPartial = false;
+        field.MechanicallyEnded = false;
         field.HoldTicks = 0;
         caster.DomainHoldTimer = 0;
         Send(slot);
@@ -82,11 +83,13 @@ internal static partial class DomainNet
             if (field.Progress <= 0f)
             {
                 bool isPartial = field.IsPartial;
+                bool wasMechanicallyEnded = field.MechanicallyEnded;
                 field.Phase = field.Wave = 0;
                 field.PhaseDuration = field.WaveDuration = 0;
                 field.IsPartial = false;
+                field.MechanicallyEnded = false;
                 WeepCueRouter.Emit(caster, WeepCueId.DomainFinish, field.CloseCenter);
-                if (!isPartial)
+                if (!isPartial && !wasMechanicallyEnded)
                     caster.StartDomainCooldown();
                 return true;
             }
