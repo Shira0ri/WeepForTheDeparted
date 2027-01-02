@@ -4,8 +4,6 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common.Visuals.Dismember;
 using WeepForTheDeparted.Common.Visuals.Ult3D;
 using WeepForTheDeparted.Common.Visuals.Water;
-using WeepProjectileBucket = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileBucket;
-using WeepProjectileSnapshot = WeepForTheDeparted.Common.Visuals.WeepProjectileBucketClassifier.WeepProjectileSnapshot;
 
 namespace WeepForTheDeparted.Common.Visuals;
 
@@ -104,6 +102,13 @@ public sealed class WeepWorldRenderHub : ModSystem
 
         ChrysosWorldRender.RegisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
+            PassingShoreAnomalyRenderer.Draw,
+            isActive: PassingShoreAnomalyRenderer.HasWork,
+            weight: 1.15f
+        );
+
+        ChrysosWorldRender.RegisterWorldPass(
+            ChrysosWorldRenderPass.AfterPlayers,
             Ult3DRenderHandle.DrawAfterPlayers,
             isActive: static () =>
                 !Main.gameMenu && WeepVisualFrameBuckets.ActiveUltScenes.Count > 0,
@@ -148,6 +153,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         DomainAtmosphereSystem.Unload();
         NihilityAfterimageRenderer.ResetState();
         RainbladeFlowerSystem.Unload();
+        PassingShoreAnomalyRenderer.Unload();
         NihilityDismemberRender.ResetSession();
         ScreenBreakFinisherSystem.ClearAll();
         DomainPresentation.ClearBreakState();
@@ -202,6 +208,10 @@ public sealed class WeepWorldRenderHub : ModSystem
         );
         ChrysosWorldRender.UnregisterWorldPass(
             ChrysosWorldRenderPass.AfterPlayers,
+            PassingShoreAnomalyRenderer.Draw
+        );
+        ChrysosWorldRender.UnregisterWorldPass(
+            ChrysosWorldRenderPass.AfterPlayers,
             Ult3DRenderHandle.DrawAfterPlayers
         );
         ChrysosWorldRender.UnregisterWorldPass(
@@ -239,6 +249,7 @@ public sealed class WeepWorldRenderHub : ModSystem
         DomainAtmosphereSystem.Reset();
         NihilityAfterimageRenderer.ResetState();
         RainbladeFlowerSystem.Reset();
+        PassingShoreAnomalyRenderer.Reset();
         WeepEntityChainSystem.Reset();
         NihilityDismemberRender.ResetSession();
     }
@@ -265,12 +276,13 @@ public sealed class WeepWorldRenderHub : ModSystem
             WeepVisualFrameBuckets.ClearAll();
             OctoboltPortalRenderSystem.ClearFrameBuckets();
             DomainPresentation.ClearBreakState();
+            PassingShoreAnomalyRenderer.Reset();
             NihilityDismember.ResetSession();
             NihilityDismemberRender.ResetSession();
         }
         else
         {
-            RefreshProjectileBuckets();
+            WeepProjectileBucketClassifier.RefreshActiveBuckets();
         }
 
         DomainPresentationFrame domainFrame = DomainPresentation.ResolveFrame();
@@ -279,75 +291,5 @@ public sealed class WeepWorldRenderHub : ModSystem
         RainbladeFlowerSystem.Update();
         WeepDualFieldDistortionSystem.Update();
         WeepEntityChainSystem.Update();
-    }
-
-    private static void RefreshProjectileBuckets()
-    {
-        WeepVisualFrameBuckets.Clear();
-        OctoboltPortalRenderSystem.ClearFrameBuckets();
-        if (Main.gameMenu)
-            return;
-
-        for (int i = 0; i < Main.maxProjectiles; i++)
-            AddProjectile(Main.projectile[i]);
-    }
-
-    private static void AddProjectile(Projectile projectile)
-    {
-        if (!projectile.active)
-            return;
-
-        ModProjectile? modProj = projectile.ModProjectile;
-        if (modProj is null)
-            return;
-
-        WeepProjectileBucket kind = modProj switch
-        {
-            IRiftRenderable => WeepProjectileBucket.Rift,
-            ICycleSlashRenderable => WeepProjectileBucket.CycleSlash,
-            INaughtSwingRenderable => WeepProjectileBucket.Swing,
-            INaughtMirrorRenderable => WeepProjectileBucket.Mirror,
-            IUltSceneProvider => WeepProjectileBucket.Ultimate,
-            _ => WeepProjectileBucket.None,
-        };
-        if (kind == WeepProjectileBucket.None)
-            return;
-
-        Player? owner = modProj switch
-        {
-            INaughtSwingRenderable swing => swing.RenderOwner,
-            INaughtMirrorRenderable mirror => mirror.RenderOwner,
-            IUltSceneProvider ult => ult.RenderOwner,
-            _ => null,
-        };
-        var snapshot = new WeepProjectileSnapshot(
-            kind,
-            projectile.active,
-            owner != null,
-            owner?.active ?? false,
-            owner?.dead ?? false,
-            owner?.ghost ?? false,
-            owner == null || WeepVisualHost.CanPresentPlayer(owner)
-        );
-        switch (WeepProjectileBucketClassifier.Classify(snapshot))
-        {
-            case WeepProjectileBucket.Rift:
-                OctoboltPortalRenderSystem.AddRift((IRiftRenderable)modProj);
-                break;
-            case WeepProjectileBucket.CycleSlash:
-                OctoboltPortalRenderSystem.AddCycleSlash((ICycleSlashRenderable)modProj);
-                break;
-            case WeepProjectileBucket.Swing:
-                WeepVisualFrameBuckets.AddSwing((INaughtSwingRenderable)modProj);
-                break;
-            case WeepProjectileBucket.Mirror:
-                WeepVisualFrameBuckets.AddMirror((INaughtMirrorRenderable)modProj);
-                break;
-            case WeepProjectileBucket.Ultimate:
-                var ultimate = (IUltSceneProvider)modProj;
-                ultimate.SyncScene();
-                WeepVisualFrameBuckets.AddUltScene(ultimate.Scene);
-                break;
-        }
     }
 }

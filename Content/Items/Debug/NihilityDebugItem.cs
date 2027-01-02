@@ -62,23 +62,11 @@ public class NihilityDebugItem : ModItem
                     + "While equipped, ALL True Melee (or Melee) strikes inflict 8+ unique debuffs on enemies:\n"
                     + "  - Hellfire, Frostbite, Shadowflame, Ichor, Cursed Inferno, Electrified, Venom, Midas\n"
                     + "  - Plus Calamity debuffs (Brimstone Flames, Plague, God Slayer Inferno, Whispering Death) if Calamity is loaded.\n"
-                    + "Crafted freely with 1 Dirt Block for testing Slashed Dream & Crimson Knot mechanics!"
+                    + "Single Player only — spawn via cheat or debug mod to test Slashed Dream & Crimson Knot mechanics."
             )
             {
                 OverrideColor = new Color(245, 120, 180),
             }
         );
-    }
-
-    public override void AddRecipes()
-    {
-        CreateRecipe()
-            .AddIngredient(ItemID.DirtBlock, 1)
-            .AddCondition(
-                new Condition("Mods.WeepForTheDeparted.Conditions.SinglePlayerOnly", static () =>
-                    Main.netMode == NetmodeID.SinglePlayer
-                )
-            )
-            .Register();
     }
 }

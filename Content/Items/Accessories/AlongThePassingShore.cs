@@ -4,7 +4,6 @@ using System.Globalization;
 using ChrysosLib;
 using ChrysosLib.UI;
 using Terraria;
-using Terraria.ID;
 using Terraria.Localization;
 using Terraria.ModLoader;
 using WeepForTheDeparted.Common;
@@ -16,6 +15,8 @@ public class AlongThePassingShore : ModItem
 {
     internal const string CardArtPath =
         "WeepForTheDeparted/Assets/Textures/AlongThePassingShoreCard";
+
+    public override void SetStaticDefaults() => WeepProjectileKinds.SignatureItemType = Type;
 
     public override void SetDefaults()
     {
@@ -48,17 +49,6 @@ public class AlongThePassingShore : ModItem
             Math.Clamp(insertIndex, 0, tooltips.Count),
             BuildLightConeTooltipLines(tier)
         );
-    }
-
-    public override void AddRecipes()
-    {
-        CreateRecipe()
-            .AddIngredient(ItemID.Silk, WeepLightConeTuning.RecipeSilk)
-            .AddIngredient(ItemID.FallenStar, WeepLightConeTuning.RecipeFallenStars)
-            .AddRecipeGroup(RecipeGroupID.IronBar, WeepLightConeTuning.RecipeIronBars)
-            .AddIngredient(ItemID.Ruby, WeepLightConeTuning.RecipeRubies)
-            .AddTile(TileID.Anvils)
-            .Register();
     }
 
     private List<TooltipLine> BuildLightConeTooltipLines(int tier)

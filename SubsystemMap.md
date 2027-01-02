@@ -7,13 +7,13 @@
 | Entry & Routing Primitives | `sealed` | `zero` | 3 |
 | Balance, Tuning & Config | `tuning` | `zero` | 3 |
 | Progression | `sealed` | `zero` | 1 |
-| Leaf State Controllers | `sealed` | `zero` | 4 |
+| Leaf State Controllers | `sealed` | `zero` | 5 |
 | Time Control | `sealed` | `zero` | 1 |
-| Visuals & Rendering | `sealed` | `zero` | 22 |
+| Visuals & Rendering | `sealed` | `zero` | 23 |
 | Shaders | `sealed` | `zero` | 1 |
 | Particles | `sealed` | `zero` | 1 |
 | UI & Ledger | `sealed` | `zero` | 1 |
-| Combat & Kit Peers | `combat-peer` | `exactMembers` | 13 |
+| Combat & Kit Peers | `combat-peer` | `exactMembers` | 14 |
 
 ## Entry & Routing Primitives
 
@@ -45,6 +45,7 @@
 | Player Leaf Helpers | `leaf-controllers` | `Common/Players/{UltCameraController,NaughtClientSync,NaughtCombatMath,NaughtDebuffTracker,ThunderCoreBarrageController}.cs` | Pure leaf camera, client-sync, combat-math, debuff-tracker and barrage helpers |
 | Ultimate Camera & Strike Planners | `leaf-controllers` | `Content/Projectiles/Ultimate/Ultimate{CameraDirector,StrikePlanner}.cs` | Pure leaf ultimate camera director and strike/damage/cue planners |
 | Swing Geometry & Sure-Hit Evaluators | `leaf-controllers` | `Content/Projectiles/Combo/{Beat3HitGeometry,NaughtSureHitEvaluator}.cs` | Pure leaf precision-rail geometry and sure-hit target/debug evaluators |
+| Passing Shore Anomaly Planners | `leaf-controllers` | `Common/Tuning/PassingShoreAnomalyTuning.cs`, `Common/Systems/PassingShoreAnomaly{Placement,Timeline}.cs` | Pure leaf outer-ocean anomaly tuning, waterline placement, rite timeline, eligibility, lease and ownership scan |
 
 ## Time Control
 
@@ -62,6 +63,7 @@
 | Swing, Clone & Cross-Rift Presentation | `visuals` | `Common/Visuals/Slash/{NaughtClone*,NaughtHeldSwing*,NaughtSureHitDebugRenderer}.cs`, `Common/Visuals/Octobolt/{OctoboltCrossRift*,OctoboltCycleSlashVisuals}.cs` | Presenters, pose renderers, geometry and VFX for swing, clone and cross-rift |
 | Render Scopes & Primitives | `visuals` | `Common/Visuals/Core/{WeepRenderScope*,WeepPrimitiveScope,WeepSpriteBatchScope,Weep2DPrimitives}.cs` | Primitive, SpriteBatch and reflection scopes, quads, lines and circles |
 | Domain Presentation | `visuals` | `Common/Visuals/Domain/DomainPresentation*.cs` | Pure leaf domain live/hold snapshot seam, mask/waterline and shader params |
+| Passing Shore Anomaly Visuals | `visuals` | `Common/Visuals/Anomaly/*.cs` | Pure leaf anomaly snapshot seam, floating horizon renderer, rain needles and map marker |
 | Ultimate 3D Data | `visuals` | `Common/Visuals/Ult3D/{Ult3DScene,Ult3DProjection,Ult3DTypes,UltCoord3D,UltSlashRibbon3D,UltRenderTuning}.cs` | Pure per-cast Ult3DScene seam, 3D geometry, projection and tuning |
 | Slash Geometry | `visuals` | `Common/Visuals/Slash/{NaughtSlashArcTypes,NaughtSlashArcGeometry*}.cs` | Server-safe deterministic slash arc geometry and beat presets |
 | Afterimages & Sheath | `visuals` | `Common/Visuals/Slash/{NihilityAfterimage*,NaughtSheathLayer,NaughtSheathTuning}.cs` | Player trails, sheath layer and sheath offsets/palette tuning |
@@ -101,6 +103,7 @@
 
 | Subsystem | Zone | Files | Responsibility |
 |---|---|---|---|
+| Passing Shore Anomaly Acquisition | `combat-peer` | `Common/Systems/PassingShoreAnomaly{Authority,System}.cs`, `Common/Players/PassingShoreAnomaly*.cs` | Single-per-world outer-ocean singularity lock, rite execution, MP sync, lighting tint and map marker |
 | Items | `combat-peer` | `Content/Items/{Weapons/Naught,Accessories/AlongThePassingShore,Debug/NihilityDebugItem}.cs` | Weapon input dispatch, Signature Light Cone accessory and debug controls |
 | Player State & Combat | `combat-peer` | `Common/Players/{NaughtPlayer*,NaughtArmPoseHook,NaughtStrikeExecutor,NaughtDebuffApplier,AcheronLightConePlayer,NihilityDebugPlayer,UltCameraSystem}.cs` | NaughtPlayer combat/domain/net/input, Light Cone runtime, debug and camera |
 | Octobolt Controller | `combat-peer` | `Common/Players/OctoboltVolleyController*.cs` | Player-owned volley state, planning, rewards and execution |
@@ -117,7 +120,7 @@
 
 ## ModSystem Roster
 
-Declared concrete `ModSystem` subclasses: 16 (`exact`).
+Declared concrete `ModSystem` subclasses: 17 (`exact`).
 
 ## Architectural Invariants
 
@@ -128,4 +131,4 @@ Declared concrete `ModSystem` subclasses: 16 (`exact`).
 - WeepVisualHost is the sole visual consumer of IWeepDomainVisualHost; DomainNet never touches Projectiles or GlobalNPCs; WeepNetworkSystem never touches Projectiles.
 - UltimateTimeline, NaughtDashState, and NaughtCharmRuntime remain pure leaf controllers.
 - ModContent.GetInstance<WeepForTheDepartedMod>() is banned outside WeepForTheDepartedMod; callers use WeepModRuntime.
-- All 16 concrete ModSystem subclasses are locked in arch_rules.json (New-System Gate).
+- All 17 concrete ModSystem subclasses are locked in arch_rules.json (New-System Gate).

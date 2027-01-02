@@ -290,6 +290,30 @@
       "isNoiseDefault": false
     },
     {
+      "id": "anomaly-planners",
+      "name": "Passing Shore Anomaly Planners",
+      "zone": "leaf-controllers",
+      "domainKey": "world",
+      "files": [
+        "Common/Tuning/PassingShoreAnomalyTuning.cs",
+        "Common/Systems/PassingShoreAnomaly{Placement,Timeline}.cs"
+      ],
+      "responsibility": "Pure leaf outer-ocean anomaly tuning, waterline placement, rite timeline, eligibility, lease and ownership scan",
+      "isNoiseDefault": false
+    },
+    {
+      "id": "passing-shore-acquisition",
+      "name": "Passing Shore Anomaly Acquisition",
+      "zone": "combat-peer",
+      "domainKey": "world",
+      "files": [
+        "Common/Systems/PassingShoreAnomaly{Authority,System}.cs",
+        "Common/Players/PassingShoreAnomaly*.cs"
+      ],
+      "responsibility": "Single-per-world outer-ocean singularity lock, rite execution, MP sync, lighting tint and map marker",
+      "isNoiseDefault": false
+    },
+    {
       "id": "time-control",
       "name": "Time Stop & Fleeting",
       "zone": "time-control",
@@ -516,6 +540,17 @@
       "isNoiseDefault": false
     },
     {
+      "id": "anomaly-visuals",
+      "name": "Passing Shore Anomaly Visuals",
+      "zone": "visuals",
+      "domainKey": "visuals",
+      "files": [
+        "Common/Visuals/Anomaly/*.cs"
+      ],
+      "responsibility": "Pure leaf anomaly snapshot seam, floating horizon renderer, rain needles and map marker",
+      "isNoiseDefault": false
+    },
+    {
       "id": "ult-3d-data",
       "name": "Ultimate 3D Data",
       "zone": "visuals",
@@ -737,6 +772,7 @@
       "WeepForTheDeparted.Common.Systems.CrimsonKnotSystem",
       "WeepForTheDeparted.Common.Systems.LegacyBladeCompatBridge",
       "WeepForTheDeparted.Common.Systems.NihilityTimeStopSystem",
+      "WeepForTheDeparted.Common.Systems.PassingShoreAnomalySystem",
       "WeepForTheDeparted.Common.Systems.WeepSnapshotSystem",
       "WeepForTheDeparted.Common.UI.AcheronChrysosRegistration",
       "WeepForTheDeparted.Common.Visuals.Dismember.NihilityDismember",
@@ -792,7 +828,8 @@
       "name": "visual-leaves-no-hubs",
       "sourceTypes": [
         "WeepForTheDeparted.Common.Visuals.WeepVisualFrameBuckets",
-        "WeepForTheDeparted.Common.Visuals.DomainPresentation"
+        "WeepForTheDeparted.Common.Visuals.DomainPresentation",
+        "WeepForTheDeparted.Common.Visuals.PassingShorePresentation"
       ],
       "forbiddenTargetTypes": [
         "WeepForTheDeparted.Common.Visuals.WeepWorldRenderHub",
@@ -1245,6 +1282,6 @@
     "WeepVisualHost is the sole visual consumer of IWeepDomainVisualHost; DomainNet never touches Projectiles or GlobalNPCs; WeepNetworkSystem never touches Projectiles.",
     "UltimateTimeline, NaughtDashState, and NaughtCharmRuntime remain pure leaf controllers.",
     "ModContent.GetInstance<WeepForTheDepartedMod>() is banned outside WeepForTheDepartedMod; callers use WeepModRuntime.",
-    "All 16 concrete ModSystem subclasses are locked in arch_rules.json (New-System Gate)."
+    "All 17 concrete ModSystem subclasses are locked in arch_rules.json (New-System Gate)."
   ]
 }

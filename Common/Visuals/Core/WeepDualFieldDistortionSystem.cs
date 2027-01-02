@@ -5,6 +5,7 @@ using Microsoft.Xna.Framework.Graphics;
 using Terraria;
 using Terraria.GameContent;
 using Terraria.ID;
+using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.Visuals.Ult3D;
 
 namespace WeepForTheDeparted.Common.Visuals;
@@ -16,6 +17,7 @@ internal static class WeepDualFieldDistortionSystem
         if (Main.dedServ || Main.gameMenu)
             return;
         bool queued = QueueScreenBreak();
+        queued |= QueuePassingShoreAnomaly();
         foreach (Projectile projectile in Main.ActiveProjectiles)
             queued |= QueueProjectile(projectile);
         if (queued)
@@ -117,12 +119,42 @@ internal static class WeepDualFieldDistortionSystem
         return true;
     }
 
-    private static bool QueueRing(Vector2 world, float radius)
+    private static bool QueuePassingShoreAnomaly()
     {
-        if (!WeepVolumetricMist.IsValidCircle(world, radius))
+        if (
+            (WeepClientConfig.Instance?.DomainVfxQuality ?? DomainVfxQuality.Full)
+            != DomainVfxQuality.Full
+        )
+            return false;
+
+        PassingShorePresentation.VisualSnapshot anomaly = PassingShorePresentation.Current;
+        if (
+            !anomaly.IsVisible
+            || anomaly.LensingRadiusPx <= 1f
+            || anomaly.LensingStrength <= 0.001f
+        )
+            return false;
+
+        return QueueRing(
+            anomaly.WorldAnchor,
+            anomaly.LensingRadiusPx,
+            WeepDistortionTuning.Strength * anomaly.LensingStrength
+        );
+    }
+
+    private static bool QueueRing(Vector2 world, float radius) =>
+        QueueRing(world, radius, WeepDistortionTuning.Strength);
+
+    private static bool QueueRing(Vector2 world, float radius, float strength)
+    {
+        if (
+            !WeepVolumetricMist.IsValidCircle(world, radius)
+            || !float.IsFinite(strength)
+            || strength <= 0f
+        )
             return false;
         ChrysosDualFieldDistortion.EnqueueDistortion(batch =>
-            DrawWorldRing(batch, world, radius, WeepDistortionTuning.Strength)
+            DrawWorldRing(batch, world, radius, strength)
         );
         return true;
     }

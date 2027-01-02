@@ -36,6 +36,7 @@ public sealed class ShaderLoader : ModSystem
         ScreenBreakFinisher,
         DomainWaterWake,
         ModPanel,
+        PassingShoreAnomaly,
         Count,
     }
 
@@ -267,6 +268,8 @@ public sealed class ShaderLoader : ModSystem
     public static Effect? ScreenBreakFinisherShader =>
         Get(Slot.ScreenBreakFinisher, "Content/Shaders/ScreenBreakFinisher");
     internal static Effect? ModPanelShader => Get(Slot.ModPanel, "Content/Shaders/WeepModPanel");
+    internal static Effect? PassingShoreAnomalyShader =>
+        Get(Slot.PassingShoreAnomaly, "Content/Shaders/PassingShoreAnomaly");
 
     private static void BindModPanel(Effect effect)
     {

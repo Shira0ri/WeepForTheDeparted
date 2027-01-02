@@ -34,6 +34,8 @@ internal enum WeepPacketType : byte
     PlayerVitals = 11,
     AlliedDebuff = 13,
     DismemberRailBand = 14,
+    PassingShoreAnomalySync = 15,
+    PassingShoreRiteAction = 16,
 }
 
 internal static class WeepProjectileGeneration

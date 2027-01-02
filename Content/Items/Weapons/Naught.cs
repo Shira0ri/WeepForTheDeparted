@@ -231,14 +231,4 @@ public class Naught : ModItem
             )
         );
     }
-
-    public override void AddRecipes()
-    {
-        CreateRecipe()
-            .AddRecipeGroup(RecipeGroupID.IronBar, 10)
-            .AddIngredient(ItemID.FallenStar, 5)
-            .AddRecipeGroup(RecipeGroupID.Wood, 15)
-            .AddTile(TileID.Anvils)
-            .Register();
-    }
 }

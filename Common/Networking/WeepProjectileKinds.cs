@@ -7,6 +7,7 @@ internal static class WeepProjectileKinds
     private static readonly Dictionary<int, WeepBalance.ProjectileKind> kindsByType = new();
 
     internal static int NaughtItemType { get; set; }
+    internal static int SignatureItemType { get; set; }
     internal static int BloodLotusShockwaveType { get; private set; }
     internal static int BloodBlossomNeedleType { get; private set; }
     internal static int ThunderCoreBoltType { get; private set; }
@@ -70,6 +71,7 @@ internal static class WeepProjectileKinds
     {
         kindsByType.Clear();
         NaughtItemType = 0;
+        SignatureItemType = 0;
         BloodLotusShockwaveType = 0;
         BloodBlossomNeedleType = 0;
         ThunderCoreBoltType = 0;

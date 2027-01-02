@@ -190,7 +190,7 @@ NihilityLedger: {
 		RoleTag: Nihility · True Melee
 		PathName: Nihility
 		CombatType: True Melee
-		WeaponAcquisition: 10 Iron/Lead Bar + 5 Fallen Star + 15 Wood @ Anvil
+		WeaponAcquisition: Found at the black-hole anomaly over the outer Ocean
 		Introduction:
 			'''
 			A long odachi drawn from the edge of Nihility. Base DMG and CRIT Rate scale with defeated bosses.
@@ -202,7 +202,7 @@ NihilityLedger: {
 	LightCone: {
 		Name: Along the Passing Shore
 		Subtitle: Signature Light Cone · Accessory (Pre-Hardmode / Hardmode / Post-Moon Lord)
-		Acquisition: 10 Silk + 5 Fallen Star + 8 Iron/Lead Bar + 1 Ruby @ Anvil
+		Acquisition: Claimed alongside Naught at the outer Ocean black-hole anomaly
 		Description:
 			'''
 			[c/B8A8C8:"Flowing between existence and nothingness, the ice-cold tides lap against the shore — and it's always raining here."]
@@ -621,4 +621,9 @@ UI: {
 	}
 }
 
-Conditions.SinglePlayerOnly: Only craftable in Single Player
+PassingShoreAnomaly: {
+	JoinWhisper: A silent horizon gathers beyond the distant shores...
+	PromptClaim: Right-Click — Reach into the Horizon
+	PromptReclaim: Right-Click — Reclaim from the Horizon
+	MapMarker: Silent Horizon
+}

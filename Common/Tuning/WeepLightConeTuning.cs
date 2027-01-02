@@ -22,11 +22,6 @@ internal static class WeepLightConeTuning
     internal const float MinWeaponScale = 0.85f;
     internal const float OuterFalloffMultiplier = 2f;
 
-    internal const int RecipeSilk = 10;
-    internal const int RecipeFallenStars = 5;
-    internal const int RecipeIronBars = 8;
-    internal const int RecipeRubies = 1;
-
     internal static int ClampTierIndex(int tierIndex) =>
         Math.Clamp(tierIndex, 0, MaxFizzleFinalDamageBonus.Length - 1);
 

@@ -7,6 +7,7 @@ using Terraria.ModLoader;
 using WeepForTheDeparted.Common.GlobalNPCs;
 using WeepForTheDeparted.Common.GlobalProjectiles;
 using WeepForTheDeparted.Common.Players;
+using WeepForTheDeparted.Common.Systems;
 
 namespace WeepForTheDeparted.Common.Networking;
 
@@ -134,6 +135,12 @@ internal static class WeepNet
         if ((uint)sender >= Main.maxPlayers || Main.player[sender] is not { active: true } player)
             return;
 
+        if (type == WeepPacketType.PassingShoreRiteAction)
+        {
+            PassingShoreAnomalyAuthority.ReceiveRiteAction(reader, sender);
+            return;
+        }
+
         NaughtPlayer naught = player.GetModPlayer<NaughtPlayer>();
         if (type == WeepPacketType.LoadoutRequest)
             naught.ReceiveLoadout(reader);
@@ -174,6 +181,9 @@ internal static class WeepNet
                 break;
             case WeepPacketType.AlliedDebuff:
                 ReceiveDebuff(reader);
+                break;
+            case WeepPacketType.PassingShoreAnomalySync:
+                PassingShoreAnomalyAuthority.ReceiveSync(reader);
                 break;
         }
     }
