@@ -6,6 +6,7 @@ using Terraria;
 using Terraria.Audio;
 using Terraria.ID;
 using Terraria.Localization;
+using WeepForTheDeparted.Common.Configs;
 using WeepForTheDeparted.Common.Players;
 using WeepForTheDeparted.Common.Systems;
 
@@ -25,6 +26,7 @@ internal static partial class AcheronCharmsTab
     private static float _inspectorMaxScroll;
 
     private static readonly List<AcheronCharmDef> _slotCharms = new(6);
+    private static readonly List<ChrysosLedgerUnlockable> _unlockablesScratch = new(15);
 
     public static ChrysosLedgerCustomTab CreateTab()
     {
@@ -37,7 +39,51 @@ internal static partial class AcheronCharmsTab
             Draw = Draw,
             HandleClick = HandleClick,
             HandleScroll = HandleScroll,
+            GetUnlockables = BuildUnlockables,
+            IsUnlockOverrideActive = static () =>
+                WeepConfig.Instance?.UnlockAllInscriptions == true,
+            SelectNode = FocusCharmFromDeepLink,
         };
+    }
+
+    internal static IReadOnlyList<ChrysosLedgerUnlockable> BuildUnlockables(Player _)
+    {
+        _unlockablesScratch.Clear();
+        AcheronCharmDef[] all = AcheronCharmsCatalog.AllCharms;
+        for (int i = 0; i < all.Length; i++)
+        {
+            AcheronCharmDef charm = all[i];
+            _unlockablesScratch.Add(
+                new ChrysosLedgerUnlockable
+                {
+                    Id = charm.Key,
+                    Title = charm.Title,
+                    Subtitle = charm.Subtitle,
+                    IsUnlocked = NihilityProgression.IsCharmUnlocked(charm.Key),
+                    Category = ChrysosUnlockCategory.Inscription,
+                    TargetTab = LedgerTab.Custom,
+                }
+            );
+        }
+
+        return _unlockablesScratch;
+    }
+
+    internal static void FocusCharmFromDeepLink(string charmKey)
+    {
+        if (!AcheronCharmsCatalog.TryFind(charmKey, out AcheronCharmDef charm))
+            return;
+
+        _selectedSlot = charm.Slot;
+        _focusedCharmKey = charm.Key;
+        _isHoverPreview = false;
+        _gridScroll = 0f;
+        _inspectorScroll = 0f;
+        ChrysosNotifications.MarkNodeRead(
+            NihilityProgression.AcheronHeirKey,
+            LedgerTab.Custom,
+            charm.Key
+        );
     }
 
     internal static void ResetSessionState()
@@ -50,6 +96,7 @@ internal static partial class AcheronCharmsTab
         _inspectorScroll = 0f;
         _inspectorMaxScroll = 0f;
         _slotCharms.Clear();
+        _unlockablesScratch.Clear();
         AcheronCharmsInspectorRenderer.ResetWrapCache();
     }
 
@@ -199,6 +246,11 @@ internal static partial class AcheronCharmsTab
             AcheronCharmDef charm = _slotCharms[i];
             _focusedCharmKey = charm.Key;
             _inspectorScroll = 0f;
+            ChrysosNotifications.MarkNodeRead(
+                NihilityProgression.AcheronHeirKey,
+                LedgerTab.Custom,
+                charm.Key
+            );
 
             if (!NihilityProgression.IsCharmUnlocked(charm.Key))
             {

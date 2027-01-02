@@ -24,6 +24,7 @@ public static class AcheronUiTests
         TestInspectorHoverPreviewScroll();
         TestLiveLocalizationResolvers();
         TestNihilityLedgerWeaponOnlyLocalization();
+        TestCharmsTabNotificationIntegration();
     }
 
     private static void TestTabLayout()
@@ -757,6 +758,28 @@ public static class AcheronUiTests
         }
 
         Check(inLedger && sawDisplayName && sawPathName && sawCombatType);
+    }
+
+    private static void TestCharmsTabNotificationIntegration()
+    {
+        ChrysosLedgerCustomTab tab = AcheronCharmsTab.CreateTab();
+        Check(tab.GetUnlockables is not null);
+        Check(tab.IsUnlockOverrideActive is not null);
+        Check(tab.SelectNode is not null);
+
+        IReadOnlyList<ChrysosLedgerUnlockable> unlockables = tab.GetUnlockables!(new Player());
+        Check(unlockables.Count == AcheronCharmsCatalog.AllCharms.Length);
+        Check(unlockables.Count == 15);
+        for (int i = 0; i < unlockables.Count; i++)
+        {
+            Check(!string.IsNullOrEmpty(unlockables[i].Id));
+            Check(unlockables[i].Category == ChrysosUnlockCategory.Inscription);
+            Check(unlockables[i].TargetTab == LedgerTab.Custom);
+        }
+
+        AcheronCharmsTab.ResetSessionState();
+        tab.SelectNode!("WitheredRiver");
+        AcheronCharmsTab.ResetSessionState();
     }
 
     private static int CountBraceDelta(string line)

@@ -21,6 +21,7 @@ public class AcheronChrysosRegistration : ModSystem
 {
     private const string EmblemTexturePath =
         "WeepForTheDeparted/Content/Visuals/CrimsonFlowerBloom";
+    private const string UltDeferralPredicateKey = "WeepForTheDeparted.AcheronUltimate";
 
     private static Asset<Texture2D>? _emblemAsset;
 
@@ -44,6 +45,10 @@ public class AcheronChrysosRegistration : ModSystem
         {
             ChrysosHud.Register(BuildHudDescriptor());
             ChrysosLedger.Register(AcheronLedgerBuilder.BuildDescriptor());
+            ChrysosNotifications.RegisterDeferralPredicate(
+                UltDeferralPredicateKey,
+                IsLocalPlayerInAcheronUltimateOrSuspended
+            );
             WeepModPanelStyle.Load(Mod);
             ChrysosModPanel.Register(WeepModPanelStyle.BuildDescriptor());
         }
@@ -67,6 +72,7 @@ public class AcheronChrysosRegistration : ModSystem
 
     public override void Unload()
     {
+        ChrysosNotifications.UnregisterDeferralPredicate(UltDeferralPredicateKey);
         _emblemAsset = null;
         AcheronStatusRegistration.Unload();
         AcheronUltOrbRenderer.Unload();
@@ -230,6 +236,16 @@ public class AcheronChrysosRegistration : ModSystem
         sb.Append('\n');
         sb.Append(HudText("DashLine", AcheronHudQueries.FormatDashStatus(mp)));
         return sb.ToString();
+    }
+
+    private static bool IsLocalPlayerInAcheronUltimateOrSuspended()
+    {
+        Player? player = Main.LocalPlayer;
+        if (player is null || !player.active)
+            return false;
+
+        return ChrysosSuspendedStateHelper.IsPlayerSuspended(player)
+            || player.GetModPlayer<NaughtPlayer>().IsInUltimate;
     }
 
     private static string HudText(string key, params object[] args) =>
