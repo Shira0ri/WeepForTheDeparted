@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -36,6 +37,8 @@ internal static class NaughtSureHitAndE4Tests
         ) { }
 
         public void OnRailExecutionHit(NPC target, int damageDone) { }
+
+        public void OnRailExecutionBatchCompleted(IReadOnlyList<NPC> struckTargets) { }
 
         public void TriggerMiniCut(NPC target, float cutAngle, int durationTicks) { }
 

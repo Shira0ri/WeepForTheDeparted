@@ -395,13 +395,14 @@ public static class NaughtPlayerStateTests
     private static void VerifyRedOniAndFleetingStep(NaughtCharmRuntime charms)
     {
         charms.MarkRedOniBossEncounterTriggered();
-        if (charms.CanTriggerRedOniBossEncounter)
-            throw new InvalidOperationException("Red Oni encounter flag did not latch.");
+        charms.ArmRedOniKnotPrimed();
+        if (charms.CanTriggerRedOniBossEncounter || !charms.RedOniKnotPrimed)
+            throw new InvalidOperationException("Red Oni encounter/primed flags did not latch.");
         for (int i = 0; i < WeepBalance.RedOniEncounterResetTicks; i++)
             charms.TickRedOniBossEncounterReset(frozen: false, anyBossAlive: false);
-        if (!charms.CanTriggerRedOniBossEncounter)
+        if (!charms.CanTriggerRedOniBossEncounter || charms.RedOniKnotPrimed)
             throw new InvalidOperationException(
-                "Red Oni encounter flag did not reset after timeout."
+                "Red Oni encounter/primed flags did not reset after timeout."
             );
 
         charms.Equipped[0] = "FleetingStep";

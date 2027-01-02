@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using Terraria;
@@ -76,6 +77,8 @@ internal static class B06VoidRendingSlashAndCrimsonNihilityTests
         ) { }
 
         public void OnRailExecutionHit(NPC target, int damageDone) => RailHitCalls++;
+
+        public void OnRailExecutionBatchCompleted(IReadOnlyList<NPC> struckTargets) { }
 
         public void TriggerMiniCut(NPC target, float cutAngle, int durationTicks) => MiniCutCalls++;
 

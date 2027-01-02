@@ -106,4 +106,59 @@ internal static class AcheronPyramidHudPrimitives
             );
         }
     }
+
+    internal static void DrawRedOniPrimedGlint(
+        SpriteBatch sb,
+        Texture2D pixel,
+        Vector2 center,
+        float radius,
+        float time
+    )
+    {
+        float pulse = 0.5f + (0.5f * MathF.Sin(time * AcheronPyramidHudTuning.RedOniPulseSpeed));
+        float haloRadius = radius + (1.4f * pulse);
+        DrawFilledDisc(sb, pixel, center, radius, AcheronPyramidHudTuning.DiscFill);
+        DrawRadialArc(
+            sb,
+            pixel,
+            center,
+            haloRadius,
+            1f,
+            1.4f,
+            AcheronPyramidHudTuning.RedOniGlintCrimson * (0.38f + (0.32f * pulse))
+        );
+        DrawRadialArc(
+            sb,
+            pixel,
+            center,
+            radius,
+            1f,
+            1.6f,
+            AcheronPyramidHudTuning.RedOniGlintCrimson * (0.80f + (0.20f * pulse))
+        );
+        float coreSize = MathF.Max(2f, (radius * 0.72f) + (0.8f * pulse));
+        sb.Draw(
+            pixel,
+            center,
+            new Rectangle(0, 0, 1, 1),
+            Color.Lerp(
+                AcheronPyramidHudTuning.RedOniGlintCrimson,
+                AcheronPyramidHudTuning.RedOniGlintCore,
+                0.55f + (0.45f * pulse)
+            ),
+            MathHelper.PiOver4,
+            new Vector2(0.5f, 0.5f),
+            new Vector2(coreSize, coreSize),
+            SpriteEffects.None,
+            0f
+        );
+    }
+
+    internal static bool IsInsideRedOniApex(Vector2 mouse, Vector2 apexCenter)
+    {
+        float r =
+            AcheronPyramidHudTuning.RedOniApexRadiusPx
+            + AcheronPyramidHudTuning.RedOniApexHoverPadPx;
+        return Vector2.DistanceSquared(mouse, apexCenter) <= r * r;
+    }
 }

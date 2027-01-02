@@ -151,48 +151,12 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         }
     }
 
-    public int EvaluateRedOniMilestones(float currentRatio, bool canAward, NaughtPlayer player)
-    {
-        ArgumentNullException.ThrowIfNull(player);
-        player.EnsureSession();
-        return CrimsonKnotCharmEngine.EvaluateRedOniMilestones(
-            redOniBySession,
-            ref HighestObservedHpRatio,
-            currentRatio,
-            canAward,
-            player.NetworkSession,
-            RedOniThresholds
-        );
-    }
-
-    public static void TriggerMilestoneFeedback(Player player, NPC? bossAnchor, int dreamGain)
-    {
-        if (player == null || !player.active)
-            return;
-        if (Main.netMode == NetmodeID.Server)
-        {
-            if (bossAnchor == null)
-                return;
-            WeepCueRouter.EmitTargeted(
-                player.GetModPlayer<NaughtPlayer>(),
-                WeepCueId.RedOniMilestone,
-                bossAnchor.Center,
-                WeepCueTarget.FromNpc(bossAnchor),
-                value: dreamGain
-            );
-            return;
-        }
-
-        CrimsonKnotPresentationBridge.TriggerMilestoneFeedbackClient(player, bossAnchor, dreamGain);
-    }
-
     public override void OnKill(NPC npc)
     {
         if (!WeepNet.Authority || npc == null)
             return;
 
         ResetTransientDebuffState();
-        AwardKillRedOniMilestones(npc);
 
         NPC deadAnchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc) ?? npc;
         NaughtPlayer? naughtPlayer =
@@ -234,36 +198,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         WitheredRiverFallbackTimer = 0;
         WitheredRiverVisualFade = 0f;
         WitheredRiverApplyFlash = 0f;
-    }
-
-    private void AwardKillRedOniMilestones(NPC npc)
-    {
-        if (
-            npc.lifeMax <= 5
-            || !CrimsonKnotTargeting.IsBossTarget(npc)
-            || CrimsonKnotTargeting.IsVanillaEoWSegment(npc)
-            || (CrimsonKnotTargeting.ResolveKnotAnchor(npc) ?? npc) != npc
-        )
-            return;
-
-        foreach (Player player in Main.ActivePlayers)
-        {
-            var naught = player.GetModPlayer<NaughtPlayer>();
-            if (
-                player.dead
-                || !NaughtPlayer.HasRedOniTrace
-                || !naught.HasNaughtInInventory()
-                || Vector2.DistanceSquared(player.Center, npc.Center) > 2400f * 2400f
-            )
-                continue;
-            int crossed = EvaluateRedOniMilestones(0f, true, naught);
-            if (crossed > 0)
-            {
-                int gain = crossed * WeepBalance.Active.RedOniMilestoneDream;
-                naught.AddSlashedDream(gain);
-                TriggerMilestoneFeedback(player, npc, gain);
-            }
-        }
     }
 
     private int TransferKnotsOnKill(NPC npc, NaughtPlayer? naughtPlayer)

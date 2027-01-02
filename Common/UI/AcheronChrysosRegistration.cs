@@ -209,7 +209,13 @@ public class AcheronChrysosRegistration : ModSystem
         NaughtPlayer mp = player.GetModPlayer<NaughtPlayer>();
         string domainKey = WeepTextFormatting.ResolveKey(ChrysosKeybinds.SkillKeybind, "C");
 
-        StringBuilder sb = new(128);
+        StringBuilder sb = new(160);
+        if (mp.RedOniKnotPrimed)
+        {
+            sb.Append(AcheronHudQueries.FormatRedOniPrimedLine());
+            sb.Append('\n');
+        }
+
         if (mp.OverflowDream > 0)
         {
             sb.Append(

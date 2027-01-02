@@ -20,6 +20,12 @@ internal static class AcheronHudQueries
     internal static int CountActiveClones(Player? player) =>
         player != null && player.active ? NaughtClone.CountForOwner(player.whoAmI) : 0;
 
+    internal static string FormatRedOniPrimedLine() =>
+        Language.GetTextValue(
+            HudLocalizationPrefix + "RedOniPrimedLine",
+            WeepBalance.Active.RedOniOpenerKnots
+        );
+
     internal static string FormatDomainStatus(Player player, NaughtPlayer mp)
     {
         if (IsDomainActiveFor(player))

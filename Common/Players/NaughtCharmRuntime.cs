@@ -65,6 +65,7 @@ internal sealed class NaughtCharmRuntime
     internal int E2PassiveDreamTimer { get; set; }
     internal int MarionetteCycleTimer { get; set; }
     internal bool RedOniBossEncounterTriggered { get; private set; }
+    internal bool RedOniKnotPrimed { get; private set; }
     internal int NoBossAliveTicks { get; private set; }
 
     internal bool IsPhaseImmune => VoidPhasingTimer > 0 || ClientRainleafGraceTicks > 0;
@@ -195,6 +196,7 @@ internal sealed class NaughtCharmRuntime
         FleetingStepDreamCooldown = 0;
         ThunderCoreBuffTimer = 0;
         RedOniBossEncounterTriggered = false;
+        RedOniKnotPrimed = false;
         NoBossAliveTicks = 0;
         MarionetteCycleTimer = 0;
 
@@ -216,9 +218,15 @@ internal sealed class NaughtCharmRuntime
         NoBossAliveTicks = 0;
     }
 
+    internal void ArmRedOniKnotPrimed() => RedOniKnotPrimed = true;
+
+    internal void ClearRedOniKnotPrimed() => RedOniKnotPrimed = false;
+
+    internal void SetRedOniKnotPrimed(bool primed) => RedOniKnotPrimed = primed;
+
     internal void TickRedOniBossEncounterReset(bool frozen, bool anyBossAlive)
     {
-        if (!RedOniBossEncounterTriggered)
+        if (!RedOniBossEncounterTriggered && !RedOniKnotPrimed)
             return;
 
         if (anyBossAlive)
@@ -231,6 +239,7 @@ internal sealed class NaughtCharmRuntime
             if (NoBossAliveTicks >= WeepBalance.RedOniEncounterResetTicks)
             {
                 RedOniBossEncounterTriggered = false;
+                RedOniKnotPrimed = false;
                 NoBossAliveTicks = 0;
             }
         }

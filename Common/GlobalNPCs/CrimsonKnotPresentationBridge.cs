@@ -284,10 +284,4 @@ internal sealed class CrimsonKnotPresentationBridge
 
     internal static void PresentMarionetteSharedHitSparksClient(Vector2 position) =>
         CrimsonKnotCharmFx.PresentMarionetteSharedHitSparksClient(position);
-
-    internal static void TriggerMilestoneFeedbackClient(
-        Player player,
-        NPC? bossAnchor,
-        int dreamGain
-    ) => CrimsonKnotCharmFx.TriggerMilestoneFeedbackClient(player, bossAnchor, dreamGain);
 }

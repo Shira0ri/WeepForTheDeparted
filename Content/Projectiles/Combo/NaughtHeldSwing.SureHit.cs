@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Microsoft.Xna.Framework;
 using Terraria;
 using WeepForTheDeparted.Common;
@@ -38,6 +39,14 @@ public partial class NaughtHeldSwing : NaughtHeldSwingSureHitExecutor.IHost
     {
         if (Owner is { } owner)
             owner.GetModPlayer<NaughtPlayer>().TryApplyCrimsonNihilityFromRail(target, damageDone);
+    }
+
+    void NaughtHeldSwingSureHitExecutor.IHost.OnRailExecutionBatchCompleted(
+        IReadOnlyList<NPC> struckTargets
+    )
+    {
+        if (Owner is { } owner)
+            owner.GetModPlayer<NaughtPlayer>().TryConsumeRedOniRailPayload(struckTargets);
     }
 
     void NaughtHeldSwingSureHitExecutor.IHost.TriggerMiniCut(

@@ -137,7 +137,6 @@ public sealed class WeepNetworkSystem : ModSystem
                 {
                     foreach (Player player in Main.ActivePlayers)
                         player.GetModPlayer<NaughtPlayer>().SyncPlayer(slot, -1, false);
-                    Main.player[slot].GetModPlayer<NaughtPlayer>().HandleServerPlayerJoin();
                     FleetingStepSystem.SendJoinState(slot);
                     DismemberNet.SendJoinState(slot);
                 }

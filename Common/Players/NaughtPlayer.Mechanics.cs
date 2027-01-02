@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using ChrysosLib;
 using Microsoft.Xna.Framework;
 using Terraria;
@@ -41,42 +42,63 @@ public partial class NaughtPlayer : ModPlayer
 
     public void MarkRedOniBossEncounterTriggered() => Charms.MarkRedOniBossEncounterTriggered();
 
-    public void TryTriggerRedOniOpener(bool applyKnots = true)
+    public void TryTriggerRedOniOpener()
     {
-        if (!WeepNet.Authority || !HasRedOniTrace)
+        if (
+            !WeepNet.Authority
+            || !Player.active
+            || Player.dead
+            || Player.ghost
+            || !HasRedOniTrace
+            || !HasNaughtInInventory()
+        )
             return;
 
-        int floor = WeepBalance.Active.RedOniOpenerFloor;
-        bool gainedDream = false;
-        if (SlashedDream < floor)
+        Charms.MarkRedOniBossEncounterTriggered();
+        int openerDream = Math.Clamp(WeepBalance.Active.RedOniOpenerDream, 0, MaxSlashedDream);
+        if (SlashedDream < openerDream)
+            SlashedDream = openerDream;
+        Charms.ArmRedOniKnotPrimed();
+        EmitRedOniOpenerCue(Player.MountedCenter);
+    }
+
+    internal bool TryConsumeRedOniRailPayload(
+        IReadOnlyList<NPC> struckTargets,
+        Action<NPC, int>? deliverKnots = null
+    )
+    {
+        if (!WeepNet.Authority || !Charms.RedOniKnotPrimed)
+            return false;
+
+        NPC? winner = CrimsonKnotTargeting.SelectRedOniRailWinner(
+            struckTargets,
+            Player.MountedCenter
+        );
+        if (winner == null)
+            return false;
+
+        Charms.ClearRedOniKnotPrimed();
+        int knotCount = WeepBalance.Active.RedOniOpenerKnots;
+        if (deliverKnots != null)
         {
-            SlashedDream = floor;
-            gainedDream = true;
+            deliverKnots(winner, knotCount);
+            return true;
         }
 
-        bool appliedKnots = false;
-        if (applyKnots)
-        {
-            NPC? target = FindHighestHpEnemy(Player.MountedCenter, 1800f, ignoreMaxedKnots: true);
-            if (target != null && target.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var knotData))
-            {
-                int toAdd = Math.Max(0, floor - knotData.CrimsonKnotStacks);
-                if (toAdd > 0)
-                {
-                    CrimsonKnotGlobalNpc.AddKnot(target, toAdd, this);
-                    WeepCueRouter.EmitTransferBeam(this, Player.MountedCenter, target);
-                    appliedKnots = true;
-                }
-            }
-        }
+        CrimsonKnotGlobalNpc.AddKnot(winner, knotCount, this);
+        WeepCueRouter.EmitTransferBeam(this, Player.MountedCenter, winner);
+        EmitRedOniOpenerCue(winner.Center);
+        if (Main.netMode == NetmodeID.Server)
+            PublishState(force: true);
+        return true;
+    }
 
-        if (gainedDream || appliedKnots)
-        {
-            if (Main.netMode == NetmodeID.Server)
-                WeepCueRouter.Emit(this, WeepCueId.RedOniOpener, Player.MountedCenter);
-            else
-                PlayRedOniOpenerSoundClient(Player.MountedCenter);
-        }
+    private void EmitRedOniOpenerCue(Vector2 position)
+    {
+        if (Main.netMode == NetmodeID.Server)
+            WeepCueRouter.Emit(this, WeepCueId.RedOniOpener, position);
+        else
+            PlayRedOniOpenerSoundClient(position);
     }
 
     internal static void PlayRedOniOpenerSoundClient(Vector2 pos) =>

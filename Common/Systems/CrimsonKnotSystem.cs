@@ -17,16 +17,13 @@ namespace WeepForTheDeparted.Common.Systems;
 
 /// <summary>
 /// ModSystem that ensures Crimson Knot debuff tracking, pop animation timers,
-/// ambient particles, and Red Oni boss openers/milestones update reliably for ALL NPCs every frame.
+/// and ambient particles update reliably for ALL NPCs every frame.
 /// Running in PostUpdateNPCs guarantees it cannot be skipped or bypassed by any
 /// NPCLoader.NPCAI or custom AI detour hooks (such as Calamity Overhaul's Brutal NPCs).
 /// </summary>
 public partial class CrimsonKnotSystem : ModSystem
 {
     internal static ulong DebuffTick { get; private set; }
-
-    private int vanillaEoWPeakTotalLife;
-    private readonly Dictionary<uint, byte> vanillaEoWMilestones = new();
 
     public override void Load()
     {
@@ -80,22 +77,8 @@ public partial class CrimsonKnotSystem : ModSystem
         CrimsonKnotTransferBeam.ClearClientBeams();
     }
 
-    internal static void OnPlayerDisconnect(uint session)
-    {
-        if (session == 0)
-            return;
-        ModContent.GetInstance<CrimsonKnotSystem>()?.vanillaEoWMilestones.Remove(session);
-    }
-
-    internal void ResetVanillaEoWState()
-    {
-        vanillaEoWPeakTotalLife = 0;
-        vanillaEoWMilestones.Clear();
-    }
-
     public override void ClearWorld()
     {
-        ResetVanillaEoWState();
         DebuffTick = 0;
         ClearProjectileCooldowns();
     }
@@ -141,9 +124,6 @@ public partial class CrimsonKnotSystem : ModSystem
         {
             PropagateMarionetteDebuffs();
             UpdateMarionetteTetherCrowdControl();
-            foreach (Player player in Main.ActivePlayers)
-                if (!player.dead && !player.ghost)
-                    ProcessRedOniBossPass(player, player.GetModPlayer<NaughtPlayer>());
             foreach (NPC npc in Main.ActiveNPCs)
                 npc.GetGlobalNPC<CrimsonKnotGlobalNpc>().MarkNetChanges(npc);
         }

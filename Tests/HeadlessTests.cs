@@ -95,6 +95,7 @@ public static partial class HeadlessTests
             "B06VoidRendingSlashAndCrimsonNihilityTests.Run",
             B06VoidRendingSlashAndCrimsonNihilityTests.Run
         );
+        Run("B07RedOniReworkTests.Run", B07RedOniReworkTests.Run);
         Run("KnotVisualPolicyTests.Run", KnotVisualPolicyTests.Run);
         Run("DebuffRewardPolicyTests.Run", DebuffRewardPolicyTests.Run);
         Run(nameof(NihilityAfterimageRenderer.RunRimTests), NihilityAfterimageRenderer.RunRimTests);

@@ -30,14 +30,6 @@ public partial class NaughtPlayer
     internal bool MatchesActiveSession(uint session) =>
         Player is { active: true } && NetSync.MatchesSession(session);
 
-    internal void HandleServerPlayerJoin()
-    {
-        if (Main.netMode != NetmodeID.Server)
-            return;
-        if (HasRedOniTrace)
-            TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
-    }
-
     internal void WritePlayerRef(BinaryWriter writer)
     {
         writer.Write((byte)Player.whoAmI);
@@ -233,6 +225,7 @@ public partial class NaughtPlayer
         else if (!inUltFlag)
             UltLockedSlot = -1;
         Charms.ApplyLoadout(data.Loadout);
+        Charms.SetRedOniKnotPrimed((data.Flags & 8) != 0);
         SlashedDream = data.Dream;
         OverflowDream = data.Overflow;
         DashCharges = data.DashCharges;

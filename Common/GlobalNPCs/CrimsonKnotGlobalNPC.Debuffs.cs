@@ -114,24 +114,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         return Math.Min(debuffCount, maxDebuffs) * perDebuff;
     }
 
-    public override void ModifyIncomingHit(NPC npc, ref NPC.HitModifiers modifiers)
-    {
-        NPC? anchor = CrimsonKnotTargeting.ResolveKnotAnchor(npc);
-        if (
-            anchor != null
-            && anchor.active
-            && anchor.lifeMax > 5
-            && CrimsonKnotTargeting.IsBossTarget(anchor)
-            && !CrimsonKnotTargeting.IsVanillaEoWSegment(anchor)
-            && anchor.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var anchorData)
-        )
-        {
-            float preHitRatio = MathHelper.Clamp(anchor.life / (float)anchor.lifeMax, 0f, 1f);
-            if (preHitRatio > anchorData.HighestObservedHpRatio)
-                anchorData.HighestObservedHpRatio = preHitRatio;
-        }
-    }
-
     private static bool HasWitheredRiverFallback(NPC npc) =>
         npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var data)
         && data.WitheredRiverFallbackTimer > 0;

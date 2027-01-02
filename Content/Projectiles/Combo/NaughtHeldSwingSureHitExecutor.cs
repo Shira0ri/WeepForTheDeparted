@@ -13,6 +13,7 @@ namespace WeepForTheDeparted.Content.Projectiles;
 internal static class NaughtHeldSwingSureHitExecutor
 {
     private static readonly Dictionary<int, int> nonRailCandidatesScratch = new();
+    private static readonly List<NPC> railStruckTargetsScratch = new();
 
     internal interface IHost
     {
@@ -28,6 +29,8 @@ internal static class NaughtHeldSwingSureHitExecutor
         );
 
         void OnRailExecutionHit(NPC target, int damageDone);
+
+        void OnRailExecutionBatchCompleted(IReadOnlyList<NPC> struckTargets);
 
         void TriggerMiniCut(NPC target, float cutAngle, int durationTicks);
 
@@ -80,6 +83,7 @@ internal static class NaughtHeldSwingSureHitExecutor
         Vector2 railHitPos = ctx.Owner.Center;
 
         nonRailCandidatesScratch.Clear();
+        railStruckTargetsScratch.Clear();
         try
         {
             foreach (NPC npc in Main.ActiveNPCs)
@@ -99,7 +103,7 @@ internal static class NaughtHeldSwingSureHitExecutor
 
                 if (isRailExecution)
                 {
-                    ExecuteResolvedSureHit(
+                    int damageDone = ExecuteResolvedSureHit(
                         slash,
                         in ctx,
                         host,
@@ -108,6 +112,8 @@ internal static class NaughtHeldSwingSureHitExecutor
                         hitCount++,
                         isRailExecution: true
                     );
+                    if (ctx.IsAuthority && damageDone > 0)
+                        railStruckTargetsScratch.Add(npc);
                     if (!hasRailExecution)
                     {
                         hasRailExecution = true;
@@ -129,6 +135,9 @@ internal static class NaughtHeldSwingSureHitExecutor
                     nonRailCandidatesScratch[anchorWhoAmI] = npc.whoAmI;
             }
 
+            if (ctx.IsAuthority && railStruckTargetsScratch.Count > 0)
+                host.OnRailExecutionBatchCompleted(railStruckTargetsScratch);
+
             foreach (var entry in nonRailCandidatesScratch)
             {
                 NPC npc = Main.npc[entry.Value];
@@ -149,12 +158,13 @@ internal static class NaughtHeldSwingSureHitExecutor
         finally
         {
             nonRailCandidatesScratch.Clear();
+            railStruckTargetsScratch.Clear();
         }
 
         return (hasRailExecution, railHitPos);
     }
 
-    private static void ExecuteResolvedSureHit(
+    private static int ExecuteResolvedSureHit(
         NaughtHeldSwingActiveSlash slash,
         in Context ctx,
         IHost host,
@@ -165,9 +175,18 @@ internal static class NaughtHeldSwingSureHitExecutor
     )
     {
         if (ctx.IsAuthority)
-            ApplySureHitStrike(slash, in ctx, host, npc, beatDamage, targetIndex, isRailExecution);
-        else
-            slash.SureHitTargets.Add(npc.whoAmI);
+            return ApplySureHitStrike(
+                slash,
+                in ctx,
+                host,
+                npc,
+                beatDamage,
+                targetIndex,
+                isRailExecution
+            );
+
+        slash.SureHitTargets.Add(npc.whoAmI);
+        return 0;
     }
 
     internal static int ResolveAnchorWhoAmI(NPC target) =>
@@ -192,7 +211,7 @@ internal static class NaughtHeldSwingSureHitExecutor
         return false;
     }
 
-    private static void ApplySureHitStrike(
+    private static int ApplySureHitStrike(
         NaughtHeldSwingActiveSlash slash,
         in Context ctx,
         IHost host,
@@ -209,6 +228,7 @@ internal static class NaughtHeldSwingSureHitExecutor
         NPC.HitModifiers modifiers = npc.GetIncomingStrikeModifiers(projectile.DamageType, hitDir);
         modifiers.ArmorPenetration +=
             owner.GetTotalArmorPenetration(projectile.DamageType) + projectile.ArmorPenetration;
+        int damageDone;
         host.IsExecutingSureHit = true;
         try
         {
@@ -232,7 +252,7 @@ internal static class NaughtHeldSwingSureHitExecutor
 
             if (Main.netMode == NetmodeID.Server)
                 npc.PlayerInteraction(owner.whoAmI);
-            int damageDone = npc.StrikeNPC(hit);
+            damageDone = npc.StrikeNPC(hit);
             if (damageDone > 0)
                 owner.addDPS(damageDone);
 
@@ -250,6 +270,7 @@ internal static class NaughtHeldSwingSureHitExecutor
         }
 
         DispatchPostStrikeVisual(slash, in ctx, host, npc, targetIndex, isRailExecution);
+        return damageDone;
     }
 
     internal static void NotifyRailExecutionIfApplicable(

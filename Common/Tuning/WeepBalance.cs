@@ -153,8 +153,8 @@ public static class WeepBalance
         ResurgeKnotMult = 2.06f,
 
         // Soul Charms
-        RedOniOpenerFloor = 3,
-        RedOniMilestoneDream = 1,
+        RedOniOpenerDream = 5,
+        RedOniOpenerKnots = 5,
         NamelessDecoyBonusSlashCap = 4,
         FleetingStepDashCdMult = 0.85f,
         FleetingStepSlowTicks = 180,
@@ -241,7 +241,6 @@ public static class WeepBalance
         OctoboltRiftRadiiPx = ImmutableArray.Create(150f, 195f, 250f),
 
         // Soul Charms
-        RedOniOpenerFloor = 4,
         FleetingStepDashCdMult = 0.80f,
         FleetingStepCooldownTicks = 2100,
         MirageWeftDashCdMult = 0.75f,

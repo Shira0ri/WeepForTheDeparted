@@ -71,23 +71,18 @@ public partial class NaughtPlayer : ModPlayer
         ResetCommonTransientTimers();
         Debuffs.AdvanceSession();
         ThunderBarrage.ResetIds();
-
-        if (WeepNet.Authority && HasRedOniTrace)
-            TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
     }
 
     public override void OnRespawn()
     {
         ResetCommonTransientTimers();
-
-        if (WeepNet.Authority && HasRedOniTrace)
-            TryTriggerRedOniOpener(applyKnots: HasNaughtInInventory());
     }
 
     public override void UpdateDead()
     {
         if (WeepNet.Authority && !IsInUltimate)
             DomainNet.Remove(this);
+        Charms.ClearRedOniKnotPrimed();
         DomainHoldTimer = 0;
         UltLockedSlot = -1;
         Debuffs.ClearLastHitCount();
@@ -100,8 +95,7 @@ public partial class NaughtPlayer : ModPlayer
         if (WeepNet.Authority)
             DomainNet.Remove(this);
         FleetingStepSystem.OnPlayerDisconnect(Player.whoAmI);
-        CrimsonKnotSystem.OnPlayerDisconnect(NetworkSession);
-        CrimsonKnotGlobalNpc.OnPlayerDisconnect(this, NetworkSession, DebuffSession);
+        CrimsonKnotGlobalNpc.OnPlayerDisconnect(this, DebuffSession);
         ResetNetworkState();
         Charms.PreferredLoadout = null;
         SlashedDream = OverflowDream = 0;

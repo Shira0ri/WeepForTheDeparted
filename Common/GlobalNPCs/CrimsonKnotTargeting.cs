@@ -18,8 +18,6 @@ internal static class CrimsonKnotTargeting
 
     internal static NPC? ResolveKnotAnchor(NPC? npc) => ChrysosTargeting.ResolveTargetAnchor(npc);
 
-    internal static bool IsVanillaEoWSegment(NPC npc) => ChrysosTargeting.IsVanillaEoWSegment(npc);
-
     internal static bool IsBossTarget(NPC npc) => ChrysosTargeting.IsBossTarget(npc);
 
     internal static bool IsKnotBoss(NPC npc) =>
@@ -273,7 +271,7 @@ internal static class CrimsonKnotTargeting
         for (int i = 0; i < Main.maxNPCs; i++)
         {
             NPC npc = Main.npc[i];
-            if (npc.active && npc.lifeMax > 5 && ChrysosTargeting.IsBossTarget(npc))
+            if (npc.active && npc.life > 0 && npc.lifeMax > 5 && ChrysosTargeting.IsBossTarget(npc))
                 return true;
         }
 
@@ -353,5 +351,51 @@ internal static class CrimsonKnotTargeting
             excludeAnchorWhoAmI: excludedAnchor?.whoAmI ?? -1,
             routeToClosestDamageableSegment: ignoreInvulnerable
         );
+    }
+
+    internal static NPC? SelectRedOniRailWinner(
+        IReadOnlyList<NPC> struckTargets,
+        Vector2 ownerMountedCenter
+    )
+    {
+        if (struckTargets == null || struckTargets.Count == 0)
+            return null;
+
+        NPC? bestAnchor = null;
+        bool bestIsBoss = false;
+        int bestLife = -1;
+        float bestDistSq = float.MaxValue;
+
+        for (int i = 0; i < struckTargets.Count; i++)
+        {
+            NPC? npc = struckTargets[i];
+            if (!ChrysosTargeting.IsEnemyTarget(npc))
+                continue;
+
+            NPC anchor = ResolveKnotAnchor(npc) ?? npc;
+            if (!ChrysosTargeting.IsEnemyTarget(anchor))
+                continue;
+
+            bool isBoss = IsBossTarget(npc) || IsBossTarget(anchor);
+            int life = anchor.life;
+            float distSq = Vector2.DistanceSquared(ownerMountedCenter, anchor.Center);
+
+            if (
+                bestAnchor == null
+                || (isBoss != bestIsBoss && isBoss)
+                || (
+                    isBoss == bestIsBoss
+                    && (life > bestLife || (life == bestLife && distSq < bestDistSq))
+                )
+            )
+            {
+                bestAnchor = anchor;
+                bestIsBoss = isBoss;
+                bestLife = life;
+                bestDistSq = distSq;
+            }
+        }
+
+        return bestAnchor;
     }
 }

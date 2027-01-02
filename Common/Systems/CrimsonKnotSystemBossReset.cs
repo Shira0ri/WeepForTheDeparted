@@ -17,7 +17,6 @@ internal static class CrimsonKnotSystemBossReset
         if (!WeepNet.Authority)
             return;
 
-        ModContent.GetInstance<CrimsonKnotSystem>()?.ResetVanillaEoWState();
         ClearPreExistingCrimsonKnotsServer();
         ClearActiveKitProjectilesServer();
 
@@ -75,6 +74,8 @@ internal static class CrimsonKnotSystemBossReset
             if (Main.netMode == NetmodeID.Server)
                 NetMessage.SendData(MessageID.PlayerBuffs, -1, -1, null, np.Player.whoAmI);
         }
+
+        np.TryTriggerRedOniOpener();
 
         if (Main.netMode == NetmodeID.Server)
             np.PublishState(force: true);

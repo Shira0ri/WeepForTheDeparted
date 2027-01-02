@@ -76,7 +76,7 @@ public partial class NaughtPlayer : ModPlayer
                 ExFollowUpCooldown--;
         }
 
-        if (Charms.RedOniBossEncounterTriggered)
+        if (Charms.RedOniBossEncounterTriggered || Charms.RedOniKnotPrimed)
             Charms.TickRedOniBossEncounterReset(
                 frozen,
                 CrimsonKnotTargeting.IsAnyBossAliveInWorld()

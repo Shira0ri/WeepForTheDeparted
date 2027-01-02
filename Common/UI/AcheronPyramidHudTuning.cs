@@ -9,6 +9,9 @@ internal static class AcheronPyramidHudTuning
     internal const float ColumnPitchPx = 32f;
     internal const float RowPitchPx = 27f;
     internal const float OrbTopClearancePx = 6f;
+    internal const float RedOniApexOffsetPx = 19f;
+    internal const float RedOniApexRadiusPx = 5.5f;
+    internal const float RedOniApexHoverPadPx = 4f;
 
     // Ring & text drawing
     internal const int RingSegments = 24;
@@ -25,6 +28,7 @@ internal static class AcheronPyramidHudTuning
     internal const float LastHitPulseDurationSec = 0.45f;
     internal const float LastHitPulseScaleAmp = 0.22f;
     internal const float ActiveGlowPulseSpeed = 4.6f;
+    internal const float RedOniPulseSpeed = 5.2f;
 
     // Non-WeepBalance duration mirrors
     internal const int EmancipatorCritBuffDurationTicks = 600;
@@ -46,4 +50,6 @@ internal static class AcheronPyramidHudTuning
     internal static readonly Color CountZeroColor = new(148, 134, 152, 200);
     internal static readonly Color CountHitHot = new(255, 216, 228, 255);
     internal static readonly Color PulseFlashColor = new(255, 92, 132, 255);
+    internal static readonly Color RedOniGlintCrimson = new(255, 68, 108, 255);
+    internal static readonly Color RedOniGlintCore = new(255, 224, 232, 255);
 }

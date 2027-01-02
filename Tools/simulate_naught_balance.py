@@ -350,9 +350,9 @@ def simulate_rotation(
     abyss_debuff_stack_sum = 0.0
 
     # Slashed Dream & Crimson Knot state
-    dream = int(prof["RedOniOpenerFloor"]) if soul == "RedOni" else 0
-    knots = int(prof["RedOniOpenerFloor"]) if soul == "RedOni" else 0
-    red_oni_milestones = 3 if soul == "RedOni" else 0
+    dream = int(prof["RedOniOpenerDream"]) if soul == "RedOni" else 0
+    knots = 0
+    red_oni_knot_primed = soul == "RedOni"
     self_debuff_global_cd = 0
     self_debuff_tide_cd = 0
     self_debuff_sig_cd = 0
@@ -435,11 +435,6 @@ def simulate_rotation(
         try_trigger_ex_followup()
 
     for t in range(SIM_TICKS):
-        # Red Oni 75% / 50% / 25% HP milestones spread across 180s fight
-        if red_oni_milestones > 0 and t in (SIM_TICKS // 4, SIM_TICKS // 2, 3 * SIM_TICKS // 4):
-            dream = min(14 if ef["e5"] else 12, dream + int(prof["RedOniMilestoneDream"]))
-            red_oni_milestones -= 1
-
         # Timers
         if dash_cd > 0:
             dash_cd -= 1
@@ -628,6 +623,9 @@ def simulate_rotation(
                     )
                     dmg_hit4_rail += hit4_rail_part
                     dmg_lmb += hit4_rail_part + hit4_arc_echo + hit4_graze_part
+                    if red_oni_knot_primed and rail_hit_rate > 0.0:
+                        red_oni_knot_primed = False
+                        knots = min(9, knots + int(prof["RedOniOpenerKnots"]))
                     if in_domain() and rail_hit_rate > 0.0:
                         rail_shred_credit += rail_hit_rate
                         if rail_shred_credit >= 1.0 - 1e-9:

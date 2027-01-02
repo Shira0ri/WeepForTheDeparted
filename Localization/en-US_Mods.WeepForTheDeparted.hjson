@@ -173,6 +173,7 @@ AcheronHud: {
 	UltChargeLabel: Slashed Dream
 	SecondaryStackLabel: Clones
 	OverflowDreamLine: Overflow Dream: [c/F5D078:{0}/{1}]
+	RedOniPrimedLine: "[c/FF5672:Red Oni]: Ready ([c/F5D078:+{0}] [c/FF5672:Crimson Knot] on next [c/C896FF:Void-Rending Slash])"
 	DomainLine: "[c/FF5672:Nihility Domain] [[c/F5D078:{0}]]: {1}"
 	DashLine: "[c/C896FF:Octobolt Flash] [[c/F5D078:RMB]]: {0}"
 	DomainActive: Active ({0:0.0}s)
@@ -343,13 +344,8 @@ NihilityLedger: {
 			Name: Red Oni
 			Badge: A2
 			Cost: Ascension II · Base Kit
-			Brief: On Battle Start, raises [c/FF5672:Slashed Dream] and inflicts [c/FF5672:Crimson Knot] on the strongest enemy target. Boss HP thresholds grant extra [c/FF5672:Slashed Dream].
-			Description:
-				'''
-				On Battle Start, raises [c/FF5672:Slashed Dream] to at least [c/F5D078:{0}] and inflicts [c/F5D078:{0}] stacks of [c/FF5672:Crimson Knot] on the strongest enemy target.
-
-				Whenever an active boss drops past [c/F5D078:{2}%], [c/F5D078:{3}%], and [c/F5D078:{4}%] Max HP, gain [c/F5D078:{1}] [c/FF5672:Slashed Dream].
-				'''
+			Brief: On Battle Start, grants [c/FF5672:Slashed Dream] and primes your next [c/C896FF:Void-Rending Slash] to inflict [c/FF5672:Crimson Knot].
+			Description: On Battle Start, grants [c/F5D078:{0}] [c/FF5672:Slashed Dream] and primes your next [c/C896FF:Void-Rending Slash] for the encounter. The first [c/C896FF:Void-Rending Slash] to strike an enemy target inflicts [c/F5D078:{1}] stacks of [c/FF5672:Crimson Knot] (prioritizing bosses, then the highest current HP enemy target struck).
 		}
 
 		AbyssGrip: {

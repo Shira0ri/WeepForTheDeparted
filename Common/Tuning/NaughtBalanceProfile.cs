@@ -57,8 +57,8 @@ public sealed record NaughtBalanceProfile
     public float ResurgeKnotMult { get; init; }
 
     // Soul Charms (Slot 0)
-    public int RedOniOpenerFloor { get; init; }
-    public int RedOniMilestoneDream { get; init; }
+    public int RedOniOpenerDream { get; init; }
+    public int RedOniOpenerKnots { get; init; }
     public int NamelessDecoyBonusSlashCap { get; init; }
     public float FleetingStepDashCdMult { get; init; }
     public int FleetingStepSlowTicks { get; init; }

@@ -29,11 +29,8 @@ internal static partial class AcheronLedgerBuilder
                 NaughtBalanceProfile p = WeepBalance.Active;
                 return Language.GetTextValue(
                     LedgerPrefix + "Traces.RedOni.Description",
-                    p.RedOniOpenerFloor,
-                    p.RedOniMilestoneDream,
-                    75,
-                    50,
-                    25
+                    p.RedOniOpenerDream,
+                    p.RedOniOpenerKnots
                 );
             },
         };

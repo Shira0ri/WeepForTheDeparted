@@ -335,7 +335,10 @@ internal sealed class NaughtNetSyncState
     {
         NaughtCharmRuntime.CharmLoadout loadout = charms.CaptureLoadout();
         stateScratch[0] = (byte)(
-            (playerActive ? 1 : 0) | (inUltimate ? 2 : 0) | (domainActive ? 4 : 0)
+            (playerActive ? 1 : 0)
+            | (inUltimate ? 2 : 0)
+            | (domainActive ? 4 : 0)
+            | (charms.RedOniKnotPrimed ? 8 : 0)
         );
         stateScratch[1] = loadout.Soul;
         stateScratch[2] = loadout.Tide;
@@ -451,7 +454,7 @@ internal sealed class NaughtNetSyncState
 
     internal bool CanAcceptPlayerState(uint session, in PlayerStatePacketData data) =>
         session != 0
-        && data.Flags <= 7
+        && data.Flags <= 15
         && data.Loadout.Valid
         && data.Dream <= WeepBalance.MaxSlashedDream
         && data.Overflow <= WeepBalance.E5MaxOverflowDream

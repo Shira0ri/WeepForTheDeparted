@@ -253,38 +253,4 @@ internal static class CrimsonKnotCharmEngine
         )
             target.velocity.X *= 0.65f;
     }
-
-    internal static int EvaluateRedOniMilestones(
-        Dictionary<uint, byte> redOniBySession,
-        ref float highestObservedHpRatio,
-        float currentRatio,
-        bool canAward,
-        uint networkSession,
-        float[] thresholds
-    )
-    {
-        if (currentRatio > highestObservedHpRatio)
-            highestObservedHpRatio = currentRatio;
-
-        redOniBySession.TryGetValue(networkSession, out byte mask);
-        int newlyCrossed = 0;
-        for (int i = 0; i < thresholds.Length; i++)
-        {
-            byte bit = (byte)(1 << i);
-            float threshold = thresholds[i];
-            if (
-                (mask & bit) == 0
-                && highestObservedHpRatio > threshold
-                && currentRatio <= threshold
-            )
-            {
-                mask |= bit;
-                if (canAward)
-                    newlyCrossed++;
-            }
-        }
-
-        redOniBySession[networkSession] = mask;
-        return newlyCrossed;
-    }
 }

@@ -24,7 +24,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     internal readonly CrimsonKnotPresentationBridge KnotVisual = new();
     private NaughtPlayer? contributor;
     private uint contributorSession;
-    private readonly Dictionary<uint, byte> redOniBySession = new();
 
     public override void Load() =>
         WeepNpcGeneration.SetResolver(static npc =>
@@ -47,11 +46,7 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         CrimsonKnotPresentationBridge.ResetStatics();
     }
 
-    internal static void OnPlayerDisconnect(
-        NaughtPlayer player,
-        uint networkSession,
-        uint debuffSession
-    )
+    internal static void OnPlayerDisconnect(NaughtPlayer player, uint debuffSession)
     {
         int slot = player.Player.whoAmI;
         foreach (NPC npc in Main.ActiveNPCs)
@@ -59,8 +54,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
             if (!npc.TryGetGlobalNPC<CrimsonKnotGlobalNpc>(out var data))
                 continue;
 
-            if (networkSession != 0)
-                data.redOniBySession.Remove(networkSession);
             if (ReferenceEquals(data.contributor, player))
             {
                 data.contributor = null;
@@ -83,12 +76,10 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
         netCodec.Reset();
         contributor = null;
         contributorSession = 0;
-        redOniBySession.Clear();
         CrimsonKnotStacks = PopTimer = 0;
         LastUpdatedFrame = ulong.MaxValue;
         Marionette.Reset();
         Crucible.ClearState();
-        HighestObservedHpRatio = 0f;
         WitheredRiverFallbackTimer = 0;
         WitheredRiverVisualFade = WitheredRiverApplyFlash = 0f;
         debuffOwners.Clear();
@@ -211,9 +202,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     public const int MaxPopTimer = 16;
 
     internal ulong LastUpdatedFrame = ulong.MaxValue;
-
-    internal float HighestObservedHpRatio;
-    public static readonly float[] RedOniThresholds = { 0.75f, 0.50f, 0.25f };
 
     internal int WitheredRiverFallbackTimer;
     internal float WitheredRiverVisualFade;
@@ -359,9 +347,6 @@ public partial class CrimsonKnotGlobalNpc : GlobalNPC
     internal void ForgetDebuffOwner(int debuffType) => debuffOwners.Remove(debuffType);
 
     public static NPC? ResolveKnotAnchor(NPC? npc) => CrimsonKnotTargeting.ResolveKnotAnchor(npc);
-
-    public static bool IsVanillaEoWSegment(NPC npc) =>
-        CrimsonKnotTargeting.IsVanillaEoWSegment(npc);
 
     public static bool IsBossTarget(NPC npc) => CrimsonKnotTargeting.IsBossTarget(npc);
 

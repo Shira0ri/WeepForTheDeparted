@@ -18,7 +18,6 @@ internal enum WeepCueId : byte
     CloneSyncSlash = 14,
     CloneSyncRupture = 15,
     KnotTransferBeam = 16,
-    RedOniMilestone = 18,
     FleetingStepTrigger = 19,
     DashSprint = 20,
     SlashHit = 22,

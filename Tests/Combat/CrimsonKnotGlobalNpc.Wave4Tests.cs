@@ -16,7 +16,6 @@ public partial class CrimsonKnotGlobalNpc
         var npc = new NPC { whoAmI = 0, active = true };
         global.CrimsonKnotStacks = 5;
         global.PopTimer = 8;
-        global.HighestObservedHpRatio = 0.9f;
         global.WitheredRiverFallbackTimer = 40;
         global.Crucible.OverlapCount = 2;
         global.Crucible.OwnerWhoAmI = 0;
@@ -24,7 +23,6 @@ public partial class CrimsonKnotGlobalNpc
         global.Crucible.ExposedThisCycle = true;
         global.Crucible.DisplayedChargeRatio = 0.5f;
         global.Marionette.SharedDebuffs.Add(BuffID.OnFire);
-        global.redOniBySession[42u] = 1;
         global.Crucible.Owners.Add(0);
         global.ResetTransientDebuffState();
         if (global.Crucible.Owners.Count != 0)
@@ -43,7 +41,6 @@ public partial class CrimsonKnotGlobalNpc
         if (
             global.CrimsonKnotStacks != 0
             || global.PopTimer != 0
-            || global.HighestObservedHpRatio != 0f
             || global.WitheredRiverFallbackTimer != 0
             || global.Crucible.OverlapCount != 0
             || global.Crucible.OwnerWhoAmI != -1
@@ -51,7 +48,6 @@ public partial class CrimsonKnotGlobalNpc
             || global.Crucible.ExposedThisCycle
             || global.Crucible.DisplayedChargeRatio != 0f
             || global.Marionette.SharedDebuffs.Count != 0
-            || global.redOniBySession.Count != 0
             || global.Crucible.Owners.Count != 0
         )
             throw new InvalidOperationException(

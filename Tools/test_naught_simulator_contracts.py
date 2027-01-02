@@ -93,6 +93,42 @@ class SimulatorContractTests(unittest.TestCase):
                         self.assertAlmostEqual(sum(res["shares"].values()), 100.0, places=6)
                         self.assertGreaterEqual(res["ult_casts"], 0)
 
+    def test_red_oni_opener_no_milestones_and_first_beat4_knots(self):
+        wb = simulator.load_weep_balance()
+        for track in ("vanilla", "calamity"):
+            prof = wb[track]
+            self.assertEqual(prof["RedOniOpenerDream"], 5)
+            self.assertEqual(prof["RedOniOpenerKnots"], 5)
+            self.assertNotIn("RedOniOpenerFloor", prof)
+            self.assertNotIn("RedOniMilestoneDream", prof)
+
+        def ult_dmg(res: dict) -> float:
+            return res["kit_mult"] * (res["shares"]["ult"] / 100.0)
+
+        prof = dict(wb["vanilla"])
+        zero_opener = dict(prof, RedOniOpenerDream=0, RedOniOpenerKnots=0)
+        dream_only = dict(prof, RedOniOpenerDream=5, RedOniOpenerKnots=0)
+        full_opener = dict(prof, RedOniOpenerDream=5, RedOniOpenerKnots=5)
+        r_zero = simulator.simulate_rotation(
+            zero_opener, "Pre-Boss", atk_spd_bonus=0.0, scenario="starter_charms",
+            has_sig=False, ext_debuffs=0, rail_hit_rate=1.0,
+        )
+        r_dream = simulator.simulate_rotation(
+            dream_only, "Pre-Boss", atk_spd_bonus=0.0, scenario="starter_charms",
+            has_sig=False, ext_debuffs=0, rail_hit_rate=1.0,
+        )
+        r_full = simulator.simulate_rotation(
+            full_opener, "Pre-Boss", atk_spd_bonus=0.0, scenario="starter_charms",
+            has_sig=False, ext_debuffs=0, rail_hit_rate=1.0,
+        )
+        r_whiff = simulator.simulate_rotation(
+            full_opener, "Pre-Boss", atk_spd_bonus=0.0, scenario="starter_charms",
+            has_sig=False, ext_debuffs=0, rail_hit_rate=0.0,
+        )
+        self.assertGreaterEqual(r_dream["ult_casts"], r_zero["ult_casts"])
+        self.assertGreater(ult_dmg(r_full), ult_dmg(r_dream))
+        self.assertLess(ult_dmg(r_whiff), ult_dmg(r_full))
+
     def test_sure_hit_double_hit_and_e4_domain_shred_upgrades(self):
         wb = simulator.load_weep_balance()
         self.assertGreater(wb["sure_hit_double_hit_mult"], 0.0)

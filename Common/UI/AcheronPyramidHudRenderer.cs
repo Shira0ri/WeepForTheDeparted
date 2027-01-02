@@ -22,6 +22,7 @@ internal static class AcheronPyramidHudRenderer
         Vector2 Slot2,
         Vector2 DebuffCd,
         Vector2 LastHit,
+        Vector2 RedOniApex,
         float Radius
     );
 
@@ -32,7 +33,8 @@ internal static class AcheronPyramidHudRenderer
         CharmCellState Slot2,
         int SelfCd,
         int AlliedCd,
-        int LastHitCount
+        int LastHitCount,
+        bool RedOniPrimed
     );
 
     private static readonly string[] SlotNumerals = ["I", "II", "III"];
@@ -84,6 +86,7 @@ internal static class AcheronPyramidHudRenderer
             new Vector2(orbCenter.X + col, baseY),
             new Vector2(orbCenter.X - halfCol, topY),
             new Vector2(orbCenter.X + halfCol, topY),
+            new Vector2(orbCenter.X, topY - AcheronPyramidHudTuning.RedOniApexOffsetPx),
             radius
         );
         var state = new PyramidState(
@@ -92,7 +95,8 @@ internal static class AcheronPyramidHudRenderer
             AcheronPyramidHudState.BuildCharmCellState(mp, 2),
             AcheronPyramidHudState.GetSelfDebuffCd(mp),
             AcheronPyramidHudState.GetAlliedDebuffCd(mp),
-            mp.Debuffs.LastHitReadyDebuffCount
+            mp.Debuffs.LastHitReadyDebuffCount,
+            mp.RedOniKnotPrimed
         );
 
         DrawCharmCell(sb, pixel, font, layout.Slot0, radius, 0, state.Slot0, time);
@@ -108,6 +112,14 @@ internal static class AcheronPyramidHudRenderer
             state.AlliedCd
         );
         DrawLastHitCountCell(sb, pixel, font, layout.LastHit, radius, state.LastHitCount);
+        if (state.RedOniPrimed)
+            AcheronPyramidHudPrimitives.DrawRedOniPrimedGlint(
+                sb,
+                pixel,
+                layout.RedOniApex,
+                AcheronPyramidHudTuning.RedOniApexRadiusPx,
+                time
+            );
 
         HandleHoverTooltip(player, in layout, in state);
     }
@@ -438,6 +450,11 @@ internal static class AcheronPyramidHudRenderer
             tooltip = FormatDebuffCooldownTooltip(state.SelfCd, state.AlliedCd);
         else if (Vector2.DistanceSquared(mouse, layout.LastHit) <= hitRadiusSq)
             tooltip = FormatLastHitTooltip(state.LastHitCount);
+        else if (
+            state.RedOniPrimed
+            && AcheronPyramidHudPrimitives.IsInsideRedOniApex(mouse, layout.RedOniApex)
+        )
+            tooltip = AcheronHudQueries.FormatRedOniPrimedLine();
 
         if (tooltip is null)
             return;

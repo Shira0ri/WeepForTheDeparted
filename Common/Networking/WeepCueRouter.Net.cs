@@ -69,8 +69,7 @@ internal static partial class WeepCueRouter
         WriteImpactTarget(packet, target.WireNpcSlot, target.Generation, target.ImpactSize);
         packet.Write(variant);
         packet.Write(value);
-        int toClient = cue == WeepCueId.RedOniMilestone ? caster.Player.whoAmI : -1;
-        packet.Send(toClient);
+        packet.Send();
     }
 
     internal static void Receive(BinaryReader reader)
@@ -109,14 +108,11 @@ internal static partial class WeepCueRouter
         Vector2 audience = IsUltimateCue(cueId)
             ? DomainNet.GetAudienceOrigin(slot, position)
             : position;
-        bool bypassProximity =
-            cueId == WeepCueId.RedOniMilestone && caster.Player.whoAmI == Main.myPlayer;
-        if (!bypassProximity && !DomainNet.IsNearby(listener.Center, audience))
+        if (!DomainNet.IsNearby(listener.Center, audience))
             return;
 
         DispatchReceivedCue(
             cueId,
-            caster,
             listener,
             slot,
             cast,
@@ -137,7 +133,6 @@ internal static partial class WeepCueRouter
 
     private static void DispatchReceivedCue(
         WeepCueId cueId,
-        NaughtPlayer caster,
         Player listener,
         int slot,
         uint cast,
@@ -151,13 +146,6 @@ internal static partial class WeepCueRouter
     {
         switch (cueId)
         {
-            case WeepCueId.RedOniMilestone:
-                if (caster.Player.whoAmI == Main.myPlayer && value > 0)
-                {
-                    NPC? boss = ResolveValidatedCueTarget(target, targetGeneration);
-                    CrimsonKnotCharmFx.TriggerMilestoneFeedbackClient(caster.Player, boss, value);
-                }
-                break;
             case WeepCueId.KnotTransferBeam:
                 if (ResolveValidatedCueTarget(target, targetGeneration) != null)
                     transferBeamSpawner?.Invoke(listener.GetSource_FromThis(), position, target);

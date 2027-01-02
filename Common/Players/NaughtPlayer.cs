@@ -194,6 +194,7 @@ public partial class NaughtPlayer : ModPlayer
     public int UltimateRecastCooldown { get; set; }
 
     public const int RedOniEncounterResetTicks = WeepBalance.RedOniEncounterResetTicks;
+    internal bool RedOniKnotPrimed => Charms.RedOniKnotPrimed;
 
     private uint nextCloneSequence;
 
