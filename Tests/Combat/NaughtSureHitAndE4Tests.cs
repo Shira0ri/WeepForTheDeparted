@@ -298,8 +298,8 @@ internal static class NaughtSureHitAndE4Tests
     {
         float e4UltMult = WeepBalance.E4UltimateDamageMult;
         Check(
-            MathF.Abs(e4UltMult - 1.18f) < 0.0001f,
-            $"E4UltimateDamageMult expected 1.18f, got {e4UltMult}."
+            MathF.Abs(e4UltMult - 1.10f) < 0.0001f,
+            $"E4UltimateDamageMult expected 1.10f, got {e4UltMult}."
         );
         Check(
             MathF.Abs(WeepBalance.ActiveDomainDrShredFraction(false) - 0.10f) < 0.0001f

@@ -102,8 +102,11 @@ class SimulatorContractTests(unittest.TestCase):
             self.assertNotIn("RedOniOpenerFloor", prof)
             self.assertNotIn("RedOniMilestoneDream", prof)
 
-        def ult_dmg(res: dict) -> float:
-            return res["kit_mult"] * (res["shares"]["ult"] / 100.0)
+        def ult_dmg(res: dict, rail_rate: float) -> float:
+            _, pure_cycle, _ = simulator._pure_lmb_cycle_metrics(
+                wb["beat3_mult"], rail_rate, simulator.DEFAULT_MELEE_UPTIME, wb["sure_hit_double_hit_mult"]
+            )
+            return res["kit_mult"] * pure_cycle * (res["shares"]["ult"] / 100.0)
 
         prof = dict(wb["vanilla"])
         zero_opener = dict(prof, RedOniOpenerDream=0, RedOniOpenerKnots=0)
@@ -126,8 +129,8 @@ class SimulatorContractTests(unittest.TestCase):
             has_sig=False, ext_debuffs=0, rail_hit_rate=0.0,
         )
         self.assertGreaterEqual(r_dream["ult_casts"], r_zero["ult_casts"])
-        self.assertGreater(ult_dmg(r_full), ult_dmg(r_dream))
-        self.assertLess(ult_dmg(r_whiff), ult_dmg(r_full))
+        self.assertGreater(ult_dmg(r_full, 1.0), ult_dmg(r_dream, 1.0))
+        self.assertLess(ult_dmg(r_whiff, 0.0), ult_dmg(r_full, 1.0))
 
     def test_sure_hit_double_hit_and_e4_domain_shred_upgrades(self):
         wb = simulator.load_weep_balance()
@@ -183,11 +186,13 @@ class SimulatorContractTests(unittest.TestCase):
         fake_prof = {"name": "t", "class": "M", "archetype": "true_melee", "track": "calamity", "weapon_prefix": "godly",
                      "base_crit": 4.0, "scales_atk_spd": True, "lmb_hits_per_sec": 4.5, "lmb_hit_mult": 1.03, "kit_nodes": {"E6": kit}}
         fake_sim = {"node": "E6", "shares": {"lmb": 50, "dash": 10, "volley": 10, "rift_dot": 5, "ult": 20, "charm": 5}}
-        seen_def_shreds = []
+        seen_final_def_shreds = {}
 
-        def fake_eval(_dmg, _st, _def, _dr, _prof, k, extra=None, is_lmb=False):
+        def fake_eval(dmg, _st, boss_def, _dr, _prof, k, extra=None, is_lmb=False):
             if not is_lmb:
-                seen_def_shreds.append(k["def_shred"])
+                seen_final_def_shreds[boss_def] = k["def_shred"]
+                # Return deterministic DPS linear in dmg so binary search converges to 240 for def=90 and 210 for def=50.
+                return dmg * (3060.0 / 240.0 if boss_def == 90.0 else 3060.0 / 210.0)
             return 100.0
 
         fake_solver = SimpleNamespace(
@@ -201,23 +206,18 @@ class SimulatorContractTests(unittest.TestCase):
             load_inputs=lambda: (curve, stats),
             menacing_bonus=lambda _e, _s: 0.28,
             resolve_kit_node=lambda _p, _n: kit,
-            run_solver=lambda _p, use_menacing=True: [
-                {"era": "calamity_post_ml", "stage": "Pre-Polterghast", "base_dmg": 200},
-                {"era": "calamity_post_ml", "stage": "Pre-Devourer of Gods", "base_dmg": 210},
-            ],
-            solve_base_dmg=lambda _target, _st, _def, _dr, _prof, _k: 240,
             eval_dps=fake_eval,
         )
         with mock.patch.object(simulator, "shb", fake_solver):
             report = simulator.audit_rows(
                 wb, {"vanilla": fake_prof, "calamity": fake_prof},
                 {"vanilla": [fake_sim], "calamity": [fake_sim]},
-                "charmed", 0.90, True, 1,
+                "charmed", 0.95, True, 1,
             )
-        # DR boss (Pre-Polterghast) receives only scaling_def_shred (0.12); 0%-DR boss (Pre-DoG) keeps full def_shred (0.56).
-        self.assertAlmostEqual(seen_def_shreds[0], 0.12, places=6)
-        self.assertAlmostEqual(seen_def_shreds[1], 0.56, places=6)
-        # Monotonic clamp prevents Pre-DoG's pre-solved 210 from dropping below Pre-Polterghast's re-solved 240.
+        # DR boss (Pre-Polterghast, def=90) receives only scaling_def_shred (0.12); 0%-DR boss (Pre-DoG, def=50) keeps full def_shred (0.56).
+        self.assertAlmostEqual(seen_final_def_shreds[90.0], 0.12, places=6)
+        self.assertAlmostEqual(seen_final_def_shreds[50.0], 0.56, places=6)
+        # Monotonic clamp prevents Pre-DoG's solved 210 from dropping below Pre-Polterghast's 240.
         self.assertEqual(report["rows"][0]["solved_damage"], 240)
         self.assertEqual(report["rows"][1]["solved_damage"], 240)
 
@@ -317,7 +317,7 @@ class SimulatorContractTests(unittest.TestCase):
                     places=6,
                 )
 
-    def test_post_ml_ex_followup_only_fires_when_post_ml_and_resets_on_ult(self):
+    def test_post_ml_ex_followup_only_fires_when_post_ml_with_no_dream_or_ult_reset(self):
         wb = simulator.load_weep_balance()
         pre_ml = simulator.simulate_rotation(
             wb["calamity"], "E6", atk_spd_bonus=0.30, crit_chance=0.60, scenario="charmed", is_post_ml=False
@@ -329,8 +329,9 @@ class SimulatorContractTests(unittest.TestCase):
         self.assertGreater(post_ml["ex_procs"], 0)
         self.assertGreater(post_ml["kit_mult"], pre_ml["kit_mult"])
         self.assertGreater(post_ml["shares"]["ult"], pre_ml["shares"]["ult"])
-        # EX cooldown (1080 ticks = 18s -> max 10 natural procs in 180s) resets on Ult casts.
-        self.assertGreater(post_ml["ex_procs"], 180 * 60 // int(wb["calamity"]["ExFollowUpCooldownTicks"]))
+        # B10: EX cooldown (1800 ticks = 30s) does NOT reset on Ult and grants 0 Slashed Dream.
+        self.assertLessEqual(post_ml["ex_procs"], 180 * 60 // int(wb["calamity"]["ExFollowUpCooldownTicks"]))
+        self.assertEqual(post_ml["ult_casts"], pre_ml["ult_casts"])
 
     def test_karma_sever_e6_scale_increases_charm_dr_bypass(self):
         wb = simulator.load_weep_balance()
@@ -486,12 +487,17 @@ class SimulatorContractTests(unittest.TestCase):
         lmb_call = next(extra for is_lmb, extra in captured_extras if is_lmb)
         # Uses domain_def_shred (0.0, ignoring ScalingArmorPenetration 0.35) and floors separately:
         # floor(40 * 0.10) + floor(40 * 0.05) = 4 + 2 = 6.
+        # LMB receives WitheredRiver proportional bypass only: floor(40 * 0.10) = 4.
         self.assertEqual(kit_call["armor_pen"], 6.0)
-        self.assertNotIn("armor_pen", lmb_call)
-        # Both kit and LMB receive matching table + LC crit (no E1 at A6).
+        self.assertEqual(lmb_call["armor_pen"], 4.0)
+        # Both kit and LMB receive matching table + LC crit, LC dmg, and Mirage Fizzle Final DMG (no E1 at A6).
         expected_crit = wb["vanilla_crit"][simulator.VANILLA_STAGE_TO_TABLE_IDX["Pre-Wall of Flesh"]] + wb["lc_crit"][0]
         self.assertAlmostEqual(kit_call["crit_pct"], expected_crit, places=6)
         self.assertAlmostEqual(lmb_call["crit_pct"], expected_crit, places=6)
+        expected_fizzle = wb["lc_fizzle"][0] * (2.0 / wb["lc_fizzle_cap"])
+        self.assertAlmostEqual(kit_call["mult_dmg"], expected_fizzle, places=6)
+        self.assertAlmostEqual(lmb_call["mult_dmg"], expected_fizzle, places=6)
+        self.assertGreaterEqual(kit_call["dmg_pct"], wb["lc_dmg"][0] - 1e-9)
         # Verify separate flooring differs from combined flooring (def=35 -> floor(3.5)+floor(1.75)=3+1=4 vs floor(5.25)=5).
         self.assertEqual(simulator._stage_bonus_crit_pct(wb, "vanilla", "vanilla", "Pre-Wall of Flesh", "A6", True), expected_crit)
         fake_kit_35 = dict(fake_kit, domain_def_shred=0.0)
@@ -529,15 +535,16 @@ class SimulatorContractTests(unittest.TestCase):
             {"era": "calamity_hm", "stage": "Pre-Moon Lord", "def": "50", "dr": "15.0", "true_melee_100": "2081.0"},
             {"era": "calamity_post_ml", "stage": "Pre-Yharon", "def": "90", "dr": "0.0", "true_melee_100": "21610.0"},
         ]
-        post_ml_kit = {"kit_mult": 2.30, "def_shred": 0.2, "vuln": 0.0, "dr_bypass": 0.15, "charm_dr_bypass": 0.10, "true_dmg_share": 0.0}
+        post_ml_kit = {"kit_mult": 3.10, "def_shred": 0.2, "vuln": 0.0, "dr_bypass": 0.15, "charm_dr_bypass": 0.10, "true_dmg_share": 0.0}
         fake_prof = {"name": "t", "class": "M", "archetype": "true_melee", "track": "calamity", "weapon_prefix": "godly",
-                     "base_crit": 4.0, "scales_atk_spd": True, "lmb_hits_per_sec": 3.871, "lmb_hit_mult": 1.10, "kit_nodes": {"E6": post_ml_kit}}
+                     "base_crit": 4.0, "scales_atk_spd": True, "lmb_hits_per_sec": 1.6935, "lmb_hit_mult": 1.164, "kit_nodes": {"E6": post_ml_kit}}
         fake_sim = {"node": "E6", "shares": {"lmb": 40, "dash": 10, "volley": 10, "rift_dot": 5, "ult": 30, "charm": 5}}
-        seen_kits = []
+        seen_kits = {}
 
-        def fake_eval(_dmg, _st, _def, _dr, _prof, kit, extra=None, is_lmb=False):
+        def fake_eval(dmg, _st, boss_def, _dr, _prof, kit, extra=None, is_lmb=False):
             if not is_lmb:
-                seen_kits.append(kit["kit_mult"])
+                seen_kits[boss_def] = kit["kit_mult"]
+                return dmg * (1273.572 / 99.0 if kit["kit_mult"] < 3.0 else 13225.32 / 400.0)
             return 100.0
 
         fake_solver = SimpleNamespace(
@@ -551,24 +558,59 @@ class SimulatorContractTests(unittest.TestCase):
             load_inputs=lambda: (curve, stats),
             menacing_bonus=lambda _e, _s: 0.24,
             resolve_kit_node=lambda _p, _n: post_ml_kit,
-            run_solver=lambda _p, use_menacing=True: [
-                {"era": "calamity_hm", "stage": "Pre-Moon Lord", "base_dmg": 80},
-                {"era": "calamity_post_ml", "stage": "Pre-Yharon", "base_dmg": 400},
-            ],
-            solve_base_dmg=lambda _target, _st, _def, _dr, _prof, kit: 99 if kit["kit_mult"] < 2.15 else 400,
             eval_dps=fake_eval,
         )
         with mock.patch.object(simulator, "shb", fake_solver):
             report = simulator.audit_rows(
                 wb, {"vanilla": fake_prof, "calamity": fake_prof},
                 {"vanilla": [fake_sim], "calamity": [fake_sim]},
-                "charmed", 0.90, True, 1,
+                "charmed", 0.95, True, 1,
             )
-        # Pre-Moon Lord must use simulated pre-ML E6 (< 2.15) for both kit_mult and solved_damage.
-        self.assertLess(seen_kits[0], 2.15)
-        self.assertEqual(seen_kits[1], 2.30)
+        # Pre-Moon Lord (def=50) must use simulated pre-ML E6 (< 3.0) for both kit_mult and solved_damage.
+        self.assertLess(seen_kits[50.0], 3.0)
+        self.assertEqual(seen_kits[90.0], 3.10)
         self.assertEqual(report["rows"][0]["solved_damage"], 99)
         self.assertEqual(report["rows"][1]["solved_damage"], 400)
+
+    def test_b10_sig_slot_swap_withered_zero_dream_and_cadence_diagnostic(self):
+        wb = simulator.load_weep_balance()
+        # WitheredRiver is a Void Affliction (B05) and must grant 0 Slashed Dream even when equipped.
+        with_wr = simulator.simulate_rotation(
+            wb["calamity"], "E2", atk_spd_bonus=0.25, scenario="charmed",
+            has_sig=False, ext_debuffs=0, tide_override="WitheredRiver",
+        )
+        no_wr = simulator.simulate_rotation(
+            wb["calamity"], "E2", atk_spd_bonus=0.25, scenario="charmed",
+            has_sig=False, ext_debuffs=0, tide_override=None,
+        )
+        self.assertEqual(with_wr["ult_casts"], no_wr["ult_casts"])
+        self.assertEqual(with_wr["first_ult_s"], no_wr["first_ult_s"])
+
+        # Signature slot swap deducts replaced accessory stats only when has_sig=True.
+        raw_st = {
+            "dmg_pct": 1.00, "dmg_true_melee": 0.10, "crit_pct": 40.0,
+            "crit_dmg_pct": 0.10, "atk_spd": 0.30, "armor_pen": 12.0,
+            "swap_dmg_pct": 0.13, "swap_dmg_true_melee": 0.0, "swap_crit_pct": 5.0,
+            "swap_crit_dmg_pct": 0.0, "swap_speed_m": 0.12, "swap_armor_pen": 0.0,
+        }
+        swapped = simulator._apply_sig_slot_swap(raw_st, True)
+        unswapped = simulator._apply_sig_slot_swap(raw_st, False)
+        self.assertAlmostEqual(swapped["dmg_pct"], 0.87, places=6)
+        self.assertAlmostEqual(swapped["crit_pct"], 35.0, places=6)
+        self.assertAlmostEqual(swapped["atk_spd"], 0.18, places=6)
+        self.assertAlmostEqual(unswapped["dmg_pct"], 1.00, places=6)
+
+        # Cadence diagnostic returns first_ult_s and steady_state_ult_s for Solo (ext=0) and Max (ext=8).
+        fake_stats = {
+            ("calamity_hm", "Post-Mechanical Boss 1", "M"): {"atk_spd": 0.30, "crit_pct": 35.0, "crit_dmg_pct": 0.0},
+            ("calamity_post_ml", "Pre-Yharon", "M"): {"atk_spd": 0.25, "crit_pct": 50.0, "crit_dmg_pct": 0.0},
+        }
+        with mock.patch.object(simulator.shb, "load_inputs", return_value=([], fake_stats)):
+            cad = simulator.compute_ult_cadence_diagnostic(wb, "calamity", has_sig=True)
+        self.assertIsNotNone(cad["solo_ext0_e2"]["steady_state_ult_s"])
+        self.assertIsNotNone(cad["max_ext8_e6"]["steady_state_ult_s"])
+        self.assertGreater(cad["solo_ext0_e2"]["steady_state_ult_s"], cad["max_ext8_e6"]["steady_state_ult_s"])
+        self.assertLessEqual(cad["solo_ext0_e2"]["first_ult_s"], 35.0)
 
     def test_balance_profile_parser_parity_and_missing_const_or_lc_raises(self):
         import re

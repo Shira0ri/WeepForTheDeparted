@@ -17,17 +17,17 @@ public static class WeepBalance
         4,
         4,
         7,
-        18,
-        18,
-        18,
-        18,
-        20,
-        45,
-        45,
-        45,
-        45,
-        55,
-        55,
+        16,
+        16,
+        16,
+        16,
+        19,
+        43,
+        43,
+        43,
+        43,
+        57,
+        58,
     };
 
     public static readonly int[] VanillaBonusCritTable =
@@ -53,28 +53,28 @@ public static class WeepBalance
 
     public static readonly int[] CalamityBaseDamageTable =
     {
-        8,
-        8,
-        8,
-        8,
-        8,
         9,
-        46,
-        67,
-        67,
-        67,
-        80,
-        80,
-        80,
-        80,
-        104,
-        188,
-        188,
-        290,
-        302,
-        302,
-        326,
-        380,
+        9,
+        9,
+        9,
+        9,
+        10,
+        44,
+        62,
+        62,
+        62,
+        81,
+        81,
+        81,
+        81,
+        109,
+        196,
+        196,
+        316,
+        319,
+        319,
+        348,
+        405,
     };
 
     public static readonly int[] CalamityBonusCritTable =
@@ -136,10 +136,10 @@ public static class WeepBalance
         MultiplayerLiveUltMult = 2.20f,
         MultiplayerBladeUltWeight = 0.40f,
         BladeE6UltScale = 0.35f,
-        SelfDebuffGlobalCooldownTicks = 240,
-        SelfDebuffCooldownTicks = 2160,
-        AlliedDebuffGlobalCooldownTicks = 360,
-        AlliedDebuffCooldownTicks = 3240,
+        SelfDebuffGlobalCooldownTicks = 480,
+        SelfDebuffCooldownTicks = 2700,
+        AlliedDebuffGlobalCooldownTicks = 600,
+        AlliedDebuffCooldownTicks = 3600,
         CycleSlashDamageMult = 1.65f,
         E5CycleSlashDamageMult = 1.80f,
         OctoboltRiftBurstMult = 1.59f,
@@ -147,10 +147,10 @@ public static class WeepBalance
         OctoboltRiftLingerDamageRatio = 0.016f,
         OctoboltRiftLingerIntervalTicks = 15,
         OctoboltRiftRadiiPx = ImmutableArray.Create(135f, 175f, 225f),
-        RainbladeBaseMult = 8.10f,
-        RainbladeKnotMult = 2.38f,
-        ResurgeBaseMult = 25.39f,
-        ResurgeKnotMult = 2.06f,
+        RainbladeBaseMult = 3.89f,
+        RainbladeKnotMult = 1.14f,
+        ResurgeBaseMult = 12.19f,
+        ResurgeKnotMult = 0.99f,
 
         // Soul Charms
         RedOniOpenerDream = 5,
@@ -167,8 +167,8 @@ public static class WeepBalance
         RainleafSpeedMult = 1.30f,
         RainleafDreamGrant = 1,
         RainleafCooldownTicks = 7200,
-        StillWaterCritChance = 4f,
-        StillWaterCritDamage = 0.06f,
+        StillWaterCritChance = 3f,
+        StillWaterCritDamage = 0.04f,
 
         // Tide Charms
         AbyssDamageBonusByDebuffCount = ImmutableArray.Create(0.02f, 0.05f, 0.09f, 0.14f, 0.20f),
@@ -179,7 +179,7 @@ public static class WeepBalance
         SiphonHealPerKnot = 0.015f,
         WitheredRiverBossDurationMult = 1.50f,
         WitheredRiverDrPeel = 0.10f,
-        WitheredRiverVanillaDamageMult = 1.065f,
+        WitheredRiverVanillaDamageMult = 1.04f,
         MarionetteSharePerClone = 0.10f,
         MarionetteShareCap = 0.35f,
         MarionetteUltShareScale = 0.50f,
@@ -190,7 +190,7 @@ public static class WeepBalance
         CrucibleFloorPerDebuff = 0.85f,
 
         // Ascension VI (Thunder Core) & Ruin Charms
-        ThunderCorePulseMult = 0.36f,
+        ThunderCorePulseMult = 0.30f,
         ThunderCoreStackDamageBonus = 0.15f,
         ThunderCoreNonPrimaryRatio = 0.50f,
         ThunderCoreWormBonusPoolRatio = 0.60f,
@@ -201,37 +201,37 @@ public static class WeepBalance
         VoidHorizonDamageMult = 0.68f,
         VoidHorizonRadiusPx = 120f,
         VoidHorizonFallbackDriftSpeed = 0f,
-        KarmaSeverUltDefPen = 0.30f,
+        KarmaSeverUltDefPen = 0.15f,
         KarmaSeverBossDrPeel = 0.10f,
-        KarmaSeverVanillaBossMult = 1.12f,
-        KarmaSeverResurgeBonusMult = 1.25f,
+        KarmaSeverVanillaBossMult = 1.05f,
+        KarmaSeverResurgeBonusMult = 1.12f,
         KarmaSeverE6Scale = 0.40f,
-        EmancipatorMaxDreamRefund = 2,
-        EmancipatorCritBonus = 5f,
-        SyncMirrorRainbladeMult = 0.72f,
-        SyncCrossSlashMult = 1.85f,
+        EmancipatorMaxDreamRefund = 1,
+        EmancipatorCritBonus = 3f,
+        SyncMirrorRainbladeMult = 0.35f,
+        SyncCrossSlashMult = 0.89f,
         SyncSoftCapClones = 4.5f,
 
         // Eidolons
-        E1CritBonus = 4f,
-        E2PassiveDreamIntervalTicks = 1200,
-        E3RainbladeBaseMult = 8.73f,
-        E3RainbladeKnotMult = 2.62f,
+        E1CritBonus = 3f,
+        E2PassiveDreamIntervalTicks = 2160,
+        E3RainbladeBaseMult = 4.19f,
+        E3RainbladeKnotMult = 1.26f,
         E4DomainShredDurationTicks = 540,
         E4DomainDrShredFraction = 0.15f,
         E4DomainDefenseShredFraction = 0.75f,
-        E5ResurgeBaseMult = 26.98f,
-        E5ResurgeKnotMult = 2.31f,
+        E5ResurgeBaseMult = 12.95f,
+        E5ResurgeKnotMult = 1.11f,
         ExFollowUpAoeMult = 1.25f,
         ExFollowUpBounceMult = 0.32f,
         ExFollowUpBounceCount = 6,
         ExFollowUpRiftRadiusPx = 960f,
-        ExFollowUpCooldownTicks = 1080,
+        ExFollowUpCooldownTicks = 1800,
     };
 
     public static readonly NaughtBalanceProfile Calamity = Vanilla with
     {
-        BaseSwordDamage = 8,
+        BaseSwordDamage = 9,
 
         // Basekit Combat & Ability Scaling
         ComboBaseReachPx = ImmutableArray.Create(113f, 120f, 124f, 142f),
@@ -250,7 +250,6 @@ public static class WeepBalance
         RainleafSpeedMult = 1.35f,
         RainleafDreamGrant = 2,
         RainleafCooldownTicks = 6300,
-        StillWaterCritDamage = 0.07f,
 
         // Tide Charms
         BloodLotusBaseMult = 0.95f,
@@ -266,13 +265,7 @@ public static class WeepBalance
         // Ruin Charms
         VoidHorizonRadiusPx = 136f,
         VoidHorizonFallbackDriftSpeed = 0.80f,
-        KarmaSeverUltDefPen = 0.35f,
-        EmancipatorCritBonus = 6f,
         SyncSoftCapClones = 5.0f,
-
-        // Eidolons
-        E1CritBonus = 5f,
-        E2PassiveDreamIntervalTicks = 1080,
     };
 
     public static NaughtBalanceProfile Active =>
@@ -282,12 +275,12 @@ public static class WeepBalance
     public const float SureHitDomainRangePx = 1600f;
     public const float SureHitPointBlankGracePx = 48f;
     public const float SureHitRailHalfWidthPx = 45f;
-    public const float SureHitRailDefPen = 0.50f;
+    public const float SureHitRailDefPen = 0.30f;
     public const float SureHitRailKnotBonusPerStack = 0.05f;
     public const float SureHitBeat3ReachMult = 1.30f;
     public const float SureHitOtherBeatReachMult = 1.10f;
     public const float SureHitNonFinalBeat3DamageMult = 1.40f;
-    public const float SureHitDoubleHitMult = 0.45f;
+    public const float SureHitDoubleHitMult = 0.35f;
     public const float ExFollowUpTriggerMaxDistPx = 2400f;
     public const int SiphonMoveSpeedTicks = 480;
     public const float SiphonMoveSpeedMult = 1.15f;
@@ -295,7 +288,7 @@ public static class WeepBalance
     public const int BaseMaxOverflowDream = 3;
     public const int E5MaxOverflowDream = 5;
     public const float E3OdachiReachBonus = 0.15f;
-    public const float E4UltimateDamageMult = 1.18f;
+    public const float E4UltimateDamageMult = 1.10f;
     public const int StillWaterFocusDurationTicks = 900;
     public const int ThunderCorePulseCount = 6;
     public const int ThunderCorePulseIntervalTicks = 18;

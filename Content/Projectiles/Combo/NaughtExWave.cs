@@ -18,8 +18,8 @@ namespace WeepForTheDeparted.Content.Projectiles;
 /// Eidolon EX (Horizon's Severance) Follow-Up ATK projectile:
 /// Phase 0 (Wave): autonomous overhead afterimage slash launches a lightly-homing spatial wave.
 /// Phase 1 (Split): wave crashes into target, splits the dimension to reveal Domain space,
-/// deals 1 AoE True Ultimate hit + 6 staggered random bounce hits, and grants +1 Slashed Dream
-/// and +1 Crimson Knot on the highest-knot target in range.
+/// deals 1 AoE True Ultimate hit + 6 staggered random bounce hits, and inflicts +1 Crimson Knot
+/// on the highest-knot target in range.
 /// </summary>
 public sealed partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEligibleProjectile
 {
@@ -344,12 +344,8 @@ public sealed partial class NaughtExWave : WeepProjectile, WeepBalance.IDomainEl
                 );
         }
 
-        if (hitCount > 0)
-        {
-            naughtPlayer.AddSlashedDream(1);
-            if (bestKnotTarget != null && bestKnotTarget.active)
-                CrimsonKnotGlobalNpc.AddKnot(bestKnotTarget, 1, naughtPlayer);
-        }
+        if (hitCount > 0 && bestKnotTarget != null && bestKnotTarget.active)
+            CrimsonKnotGlobalNpc.AddKnot(bestKnotTarget, 1, naughtPlayer);
     }
 
     private bool TryApplySplitAoeHit(

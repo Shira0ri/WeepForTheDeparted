@@ -417,7 +417,7 @@ NihilityLedger: {
 
 		EX: {
 			Title: Horizon's Severance
-			Description: When you, an ally, a summon, or a [c/C896FF:Shadow Clone] hit an enemy target afflicted with [c/FF5672:Crimson Knot], an afterimage slices reality open into [c/FF5672:Nihility Domain]. Deals [c/F5D078:{0}%] weapon DMG (True Melee [c/FF5672:Ultimate] DMG) to all enemy targets in the rift, followed by [c/F5D078:{1}] Bounce strikes on random enemy targets for [c/F5D078:{2}%] each. Grants [c/F5D078:1] [c/FF5672:Slashed Dream] and inflicts [c/F5D078:1] [c/FF5672:Crimson Knot] on the enemy target with the most stacks. Can trigger once every [c/F5D078:{3:0.#}s], resetting on [c/FF5672:Ultimate] cast.
+			Description: When you, an ally, a summon, or a [c/C896FF:Shadow Clone] hit an enemy target afflicted with [c/FF5672:Crimson Knot], an afterimage slices reality open into [c/FF5672:Nihility Domain]. Deals [c/F5D078:{0}%] weapon DMG (True Melee [c/FF5672:Ultimate] DMG) to all enemy targets in the rift, followed by [c/F5D078:{1}] Bounce strikes on random enemy targets for [c/F5D078:{2}%] each. Inflicts [c/F5D078:1] [c/FF5672:Crimson Knot] on the enemy target with the most stacks. Can trigger once every [c/F5D078:{3:0.#}s].
 		}
 	}
 }

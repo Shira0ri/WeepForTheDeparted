@@ -45,21 +45,21 @@ public static class NihilityProgression
             MinorTraceStat.CritDamage,
             ChrysosVanillaStage.PostEoC,
             "Eye of Cthulhu",
-            0.05f
+            0.03f
         ),
         new(
             "MiniDmg_Skeletron",
             MinorTraceStat.Damage,
             ChrysosVanillaStage.PostSkeletron,
             "Skeletron",
-            0.04f
+            0.02f
         ),
         new(
             "MiniPen_WoF",
             MinorTraceStat.DefPen,
             ChrysosVanillaStage.PostWallOfFlesh,
             "Wall of Flesh",
-            0.05f
+            0.02f
         ),
         // Right A4 branch (indices 3..5)
         new(
@@ -67,21 +67,21 @@ public static class NihilityProgression
             MinorTraceStat.Damage,
             ChrysosVanillaStage.PostWallOfFlesh,
             "Wall of Flesh",
-            0.05f
+            0.02f
         ),
         new(
             "MiniCrit_Mech2",
             MinorTraceStat.CritDamage,
             ChrysosVanillaStage.PostMech2,
             "2nd Mechanical Boss",
-            0.08f
+            0.04f
         ),
         new(
             "MiniDmg_AllMechs",
             MinorTraceStat.Damage,
             ChrysosVanillaStage.PostAllMechs,
             "All 3 Mechanical Bosses",
-            0.06f
+            0.03f
         ),
         // Top A6 branch (indices 6..7)
         new(
@@ -89,14 +89,14 @@ public static class NihilityProgression
             MinorTraceStat.DefPen,
             ChrysosVanillaStage.PostPlantera,
             "Plantera",
-            0.07f
+            0.04f
         ),
         new(
             "MiniCrit_Golem",
             MinorTraceStat.CritDamage,
             ChrysosVanillaStage.PostGolem,
             "Golem",
-            0.11f
+            0.05f
         ),
         // Bottom Domain branch (indices 8..9)
         new(
@@ -104,14 +104,14 @@ public static class NihilityProgression
             MinorTraceStat.Damage,
             ChrysosVanillaStage.PostCultist,
             "Lunatic Cultist",
-            0.07f
+            0.03f
         ),
         new(
             "MiniDmg_MoonLord",
             MinorTraceStat.Damage,
             ChrysosVanillaStage.PostMoonLord,
             "Moon Lord",
-            0.08f
+            0.05f
         ),
     ];
 

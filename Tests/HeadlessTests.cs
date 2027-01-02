@@ -71,6 +71,7 @@ public static partial class HeadlessTests
             Run("RainbladeFlowerTests.Run", RainbladeFlowerTests.Run);
             Run(nameof(NihilityDismember.RunShardCapTests), NihilityDismember.RunShardCapTests);
             Run(nameof(DismemberNet.RunCutAgeTests), DismemberNet.RunCutAgeTests);
+            RunReworkBatchSuites();
             RunCombatAndVisualSuites();
         }
         finally
@@ -79,12 +80,8 @@ public static partial class HeadlessTests
         }
     }
 
-    private static void RunCombatAndVisualSuites()
+    private static void RunReworkBatchSuites()
     {
-        Run("WeepProjectileBucketClassifierTests.Run", WeepProjectileBucketClassifierTests.Run);
-        Run("ScreenBreakFinisherTests.Run", ScreenBreakFinisherTests.Run);
-        Run("UltimateChoreographyTests.Run", UltimateChoreographyTests.Run);
-        Run("NaughtPlayerStateTests.Run", NaughtPlayerStateTests.Run);
         Run("B01TargetingAndBossResetTests.Run", B01TargetingAndBossResetTests.Run);
         Run("B03CalamityRipperLifecycleTests.Run", B03CalamityRipperLifecycleTests.Run);
         Run(
@@ -98,6 +95,15 @@ public static partial class HeadlessTests
         Run("B07RedOniReworkTests.Run", B07RedOniReworkTests.Run);
         Run("B08AbyssReworkTests.Run", B08AbyssReworkTests.Run);
         Run("B09ThunderCoreReworkTests.Run", B09ThunderCoreReworkTests.Run);
+        Run("B10BalanceAndUltEconomyTests.Run", B10BalanceAndUltEconomyTests.Run);
+    }
+
+    private static void RunCombatAndVisualSuites()
+    {
+        Run("WeepProjectileBucketClassifierTests.Run", WeepProjectileBucketClassifierTests.Run);
+        Run("ScreenBreakFinisherTests.Run", ScreenBreakFinisherTests.Run);
+        Run("UltimateChoreographyTests.Run", UltimateChoreographyTests.Run);
+        Run("NaughtPlayerStateTests.Run", NaughtPlayerStateTests.Run);
         Run("KnotVisualPolicyTests.Run", KnotVisualPolicyTests.Run);
         Run("DebuffRewardPolicyTests.Run", DebuffRewardPolicyTests.Run);
         Run(nameof(NihilityAfterimageRenderer.RunRimTests), NihilityAfterimageRenderer.RunRimTests);

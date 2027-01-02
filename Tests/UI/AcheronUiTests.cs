@@ -663,24 +663,24 @@ public static class AcheronUiTests
         NihilityProgression.MinorTraceTotals wof = NihilityProgression.GetMinorTraceTotalsForStage(
             ChrysosVanillaStage.PostWallOfFlesh
         );
-        Check(MathF.Abs(wof.DamageBonus - 0.09f) < 0.0001f);
-        Check(MathF.Abs(wof.CritDamageBonus - 0.05f) < 0.0001f);
-        Check(MathF.Abs(wof.DefPenBonus - 0.05f) < 0.0001f);
+        Check(MathF.Abs(wof.DamageBonus - 0.04f) < 0.0001f);
+        Check(MathF.Abs(wof.CritDamageBonus - 0.03f) < 0.0001f);
+        Check(MathF.Abs(wof.DefPenBonus - 0.02f) < 0.0001f);
 
         NihilityProgression.MinorTraceTotals postMl =
             NihilityProgression.GetMinorTraceTotalsForStage(ChrysosVanillaStage.PostMoonLord);
-        Check(MathF.Abs(postMl.DamageBonus - 0.30f) < 0.0001f);
-        Check(MathF.Abs(postMl.CritDamageBonus - 0.24f) < 0.0001f);
-        Check(MathF.Abs(postMl.DefPenBonus - 0.12f) < 0.0001f);
+        Check(MathF.Abs(postMl.DamageBonus - 0.15f) < 0.0001f);
+        Check(MathF.Abs(postMl.CritDamageBonus - 0.12f) < 0.0001f);
+        Check(MathF.Abs(postMl.DefPenBonus - 0.06f) < 0.0001f);
 
         NihilityProgression.MinorTraceTotals calPostMl =
             NihilityProgression.GetMinorTraceTotalsForCalamityStage(
                 ChrysosCalamityStage.PostMoonLord
             );
         Check(
-            MathF.Abs(calPostMl.DamageBonus - 0.30f) < 0.0001f
-                && MathF.Abs(calPostMl.CritDamageBonus - 0.24f) < 0.0001f
-                && MathF.Abs(calPostMl.DefPenBonus - 0.12f) < 0.0001f
+            MathF.Abs(calPostMl.DamageBonus - 0.15f) < 0.0001f
+                && MathF.Abs(calPostMl.CritDamageBonus - 0.12f) < 0.0001f
+                && MathF.Abs(calPostMl.DefPenBonus - 0.06f) < 0.0001f
         );
     }
 

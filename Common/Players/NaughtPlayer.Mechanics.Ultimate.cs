@@ -65,9 +65,8 @@ public partial class NaughtPlayer : ModPlayer
         return !IsInUltimate || ChrysosDebug.BypassActiveLocks;
     }
 
-    private void ConfigureSpawnedUltimate(Projectile proj, bool isPartial)
+    internal void ConfigureSpawnedUltimate(Projectile proj, bool isPartial)
     {
-        ExFollowUpCooldown = 0;
         proj.CritChance = GetNaughtCritChance();
         if (proj.ModProjectile is SlashedDreamUltimate ult)
             ult.IsPartialDomain = isPartial;

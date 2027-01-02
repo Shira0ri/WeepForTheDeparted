@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 SCHEMA_VERSION = 1
-DEFAULT_BANDS = {"kit": [100.0, 120.0], "lmb": [50.0, 72.0]}
+DEFAULT_BANDS = {"kit": [95.0, 110.0], "lmb": [40.0, 68.0]}
 COMPARABILITY_KEYS = ("scenario", "rail_hit_rate", "has_sig", "ext_debuffs", "target_source", "input_source")
 COMPARABILITY_FIELDS = set(COMPARABILITY_KEYS) | {"balance_source"}
 METRICS = ("kit_pct", "lmb_pct")
